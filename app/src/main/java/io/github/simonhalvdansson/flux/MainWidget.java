@@ -191,12 +191,12 @@ public class MainWidget extends AppWidgetProvider {
         }
 
         ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
-        views.setTextViewText(R.id.current_price_unit, renderData.unitText);
+        WidgetFont.setText(views, R.id.current_price_unit, renderData.unitText);
 
         views.setViewVisibility(R.id.widget_time_container, View.VISIBLE);
         int displayedCount = renderData.barDisplayEntries.size();
-        views.setTextViewText(R.id.max_price_text, renderData.maxText);
-        views.setTextViewText(R.id.min_price_text, renderData.minText);
+        WidgetFont.setText(views, R.id.max_price_text, renderData.maxText);
+        WidgetFont.setText(views, R.id.min_price_text, renderData.minText);
 
         if (chartMode == WidgetPreferences.CHART_MODE_BARS) {
             views.setViewVisibility(R.id.bar_graph_container, View.VISIBLE);
@@ -261,8 +261,8 @@ public class MainWidget extends AppWidgetProvider {
             views.setImageViewBitmap(R.id.graph_image, graphBitmap);
         }
 
-        views.setTextViewText(R.id.current_price_imageview, renderData.currentPriceText);
-        views.setTextViewText(R.id.current_price_header, renderData.currentTimeText);
+        WidgetFont.setText(views, R.id.current_price_imageview, renderData.currentPriceText);
+        WidgetFont.setText(views, R.id.current_price_header, renderData.currentTimeText);
 
         int[] timeBarIndices = {0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22};
         for (int t = 0; t < timeLabelIds.length; t++) {
@@ -272,9 +272,9 @@ public class MainWidget extends AppWidgetProvider {
                 PriceFetcher.PriceEntry e = renderData.barDisplayEntries.get(barIndex);
                 ZonedDateTime start = e.startTime.atZoneSameInstant(ZoneId.systemDefault());
                 String label = String.format("%02d", start.getHour());
-                views.setTextViewText(tvId, label);
+                WidgetFont.setText(views, tvId, label);
             } else {
-                views.setTextViewText(tvId, "");
+                WidgetFont.setText(views, tvId, "");
             }
         }
 
@@ -298,7 +298,7 @@ public class MainWidget extends AppWidgetProvider {
             double tickValue = ChartYAxisUtils.normalizeTickValue(
                     safeScaleMax * ChartYAxisUtils.TICK_FRACTIONS[i]
             );
-            views.setTextViewText(
+            WidgetFont.setText(views,
                     yAxisLabelIds[i],
                     ChartYAxisUtils.formatAxisValue(tickValue, countryCode)
             );
@@ -308,7 +308,7 @@ public class MainWidget extends AppWidgetProvider {
     }
 
     private static void showApiErrorState(AppWidgetManager appWidgetManager, int appWidgetId, RemoteViews views) {
-        views.setTextViewText(R.id.api_error_text, "ENTSO-E API error");
+        WidgetFont.setText(views, R.id.api_error_text, "ENTSO-E API error");
 
         views.setViewVisibility(R.id.current_price_header, View.GONE);
         views.setViewVisibility(R.id.current_price_imageview, View.GONE);
@@ -328,7 +328,7 @@ public class MainWidget extends AppWidgetProvider {
 
     private static void showEmptyState(Context context, AppWidgetManager appWidgetManager, int appWidgetId,
                                        RemoteViews views, boolean shortWidget, int chartMode) {
-        views.setTextViewText(R.id.current_price_imageview, "--");
+        WidgetFont.setText(views, R.id.current_price_imageview, "--");
 
         for (int barId : barIds) {
             views.setInt(barId, "setMinimumHeight", 0);

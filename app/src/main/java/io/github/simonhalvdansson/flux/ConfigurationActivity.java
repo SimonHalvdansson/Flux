@@ -70,6 +70,7 @@ public class ConfigurationActivity extends AppCompatActivity {
         LinearLayout listPoolContainer = findViewById(R.id.list_pool_container);
         MaterialButtonToggleGroup listPoolToggleGroup = findViewById(R.id.list_pool_toggle_group);
         View chartWidgetPreview = findViewById(R.id.chart_widget_preview);
+        WidgetFont.applyToPreview(chartWidgetPreview);
         View doneButton = findViewById(R.id.done_button);
 
         syncChartModeButtonIconTints();

@@ -140,9 +140,9 @@ public class ListWidgetService extends RemoteViewsService {
             String tText = String.format("%02d:%02d", s.getHour(), s.getMinute());
             String pText = priceTexts.get(position);
             RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.list_item);
-            rv.setTextViewText(R.id.item_time, tText);
+            WidgetFont.setText(rv, R.id.item_time, tText);
             rv.setViewLayoutWidth(R.id.item_price, priceColumnWidthDp, TypedValue.COMPLEX_UNIT_DIP);
-            rv.setTextViewText(R.id.item_price, pText);
+            WidgetFont.setText(rv, R.id.item_price, pText);
             if (showBar && maxAbsolutePrice > 0) {
                 int barWidth = (int) (Math.abs(e.pricePerKwh) / maxAbsolutePrice * maxBarWidthPx);
                 barWidth = Math.max(0, Math.min(maxBarWidthPx, barWidth));

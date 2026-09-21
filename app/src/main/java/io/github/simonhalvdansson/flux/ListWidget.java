@@ -91,7 +91,7 @@ public class ListWidget extends AppWidgetProvider {
         views.setViewVisibility(R.id.current_price_unit, View.VISIBLE);
 
         String unitText = PriceDisplayUtils.getUnitText(country, prefs);
-        views.setTextViewText(R.id.current_price_unit, unitText);
+        WidgetFont.setText(views, R.id.current_price_unit, unitText);
 
         if (apiError || combinedJson == null || combinedJson.trim().isEmpty()) {
             showApiErrorState(appWidgetManager, appWidgetId, views);
@@ -111,12 +111,12 @@ public class ListWidget extends AppWidgetProvider {
         PriceFetcher.PriceEntry currentEntry = allData.get(currentIndex);
         double currentPrice = currentEntry.pricePerKwh;
         String priceText = PriceDisplayUtils.formatPrice(currentPrice, country, prefs);
-        views.setTextViewText(R.id.current_price_imageview, priceText);
+        WidgetFont.setText(views, R.id.current_price_imageview, priceText);
 
         ZonedDateTime start = currentEntry.startTime.atZoneSameInstant(ZoneId.systemDefault());
         ZonedDateTime end = currentEntry.endTime.atZoneSameInstant(ZoneId.systemDefault());
         String timeText = String.format("%02d:%02d-%02d:%02d:", start.getHour(), start.getMinute(), end.getHour(), end.getMinute());
-        views.setTextViewText(R.id.current_price_header_list, timeText);
+        WidgetFont.setText(views, R.id.current_price_header_list, timeText);
 
         Bundle options = appWidgetManager.getAppWidgetOptions(appWidgetId);
         int minWidth = options != null ? options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) : 0;
@@ -132,7 +132,7 @@ public class ListWidget extends AppWidgetProvider {
     }
 
     private static void showApiErrorState(AppWidgetManager appWidgetManager, int appWidgetId, RemoteViews views) {
-        views.setTextViewText(R.id.api_error_text, "ENTSO-E API error");
+        WidgetFont.setText(views, R.id.api_error_text, "ENTSO-E API error");
 
         views.setViewVisibility(R.id.current_price_header_list, View.GONE);
         views.setViewVisibility(R.id.current_price_imageview, View.GONE);
