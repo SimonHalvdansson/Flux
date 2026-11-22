@@ -1,0 +1,22 @@
+<resources>
+    <string name="licenses">Licenses</string>
+    <string name="license_dependency">Dependency</string>
+    <string name="license_creator">Creator</string>
+    <string name="license_project">Project website</string>
+    <string name="license_row_description">%1$s, %2$s, by %3$s</string>
+    <string name="license_earth_notice">The globe uses Natural Earth’s public-domain map data, created by Tom Patterson, Nathaniel Vaughn Kelso, and contributors.</string>
+    <string name="license_product_sans_notice">Google retains the rights to Product Sans. Google’s font licensing page gives the usage terms for this typeface.</string>
+    <string name="license_notice_unavailable">Visit the project website to read its license.</string>
+    <style name="FluxLicenseLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/google_sans_flex_rounded</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="FluxLicenseColumn" parent="FluxLicenseLabel">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>

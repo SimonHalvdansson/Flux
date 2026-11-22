@@ -1,0 +1,113 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/welcome_market_form"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityHeading="true"
+        android:fontFamily="@font/google_sans_flex_rounded"
+        android:letterSpacing="-0.035"
+        android:text="@string/welcome_title"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="38sp"
+        android:textStyle="bold" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:fontFamily="@font/google_sans_flex_rounded"
+        android:text="@string/welcome_market_explanation"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textSize="16sp" />
+    <LinearLayout
+        android:id="@+id/welcome_country_field"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="16dp" android:orientation="vertical">
+        <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="6dp" android:labelFor="@+id/welcome_country"
+            android:fontFamily="@font/google_sans_flex_rounded" android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="13sp" android:text="@string/country_label" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@id/welcome_country" style="@style/Widget.Flux.MenuField"
+            android:paddingStart="20dp" android:paddingEnd="20dp" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/welcome_area_field"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:orientation="vertical">
+        <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="6dp" android:labelFor="@+id/welcome_area"
+            android:fontFamily="@font/google_sans_flex_rounded" android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="13sp" android:text="@string/settings_area" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@id/welcome_area" style="@style/Widget.Flux.MenuField" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:accessibilityLiveRegion="polite"
+        android:background="@drawable/welcome_picker_background"
+        android:gravity="center_vertical"
+        android:minHeight="82dp"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="10dp">
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/google_sans_flex_rounded"
+                android:text="@string/current_price_label"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="13sp" />
+            <TextView
+                android:id="@+id/welcome_price_value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/google_sans_flex_rounded"
+                android:text="@string/welcome_price_loading"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/welcome_price_basis"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/google_sans_flex_rounded"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="13sp"
+                android:visibility="gone" />
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/welcome_price_retry"
+            style="@style/Widget.Flux.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:minHeight="48dp"
+            android:text="@string/price_error_retry"
+            android:visibility="gone" />
+    </LinearLayout>
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/welcome_confirm"
+        style="@style/Widget.Flux.Button.Filled"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:minHeight="56dp"
+        android:text="@string/welcome_confirm"
+        android:textSize="16sp"
+        app:icon="@drawable/ic_welcome_arrow"
+        app:iconGravity="textEnd"
+        app:iconPadding="10dp" />
+</LinearLayout>

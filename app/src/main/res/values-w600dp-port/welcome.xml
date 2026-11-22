@@ -1,0 +1,9 @@
+<resources>
+    <dimen name="welcome_globe_height">428dp</dimen>
+    <style name="FluxWelcomePage" parent="android:Widget.ScrollView">
+        <item name="android:layout_width">568dp</item>
+    </style>
+    <style name="FluxWelcomeContent">
+        <item name="android:gravity">center_vertical</item>
+    </style>
+</resources>

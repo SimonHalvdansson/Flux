@@ -11,12 +11,9 @@ import android.view.View;
 import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
 
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -87,11 +84,12 @@ public class ListWidgetService extends RemoteViewsService {
             }
 
             int currentIndex = CurrentPriceResolver.findCurrentIndex(allData);
-
-            List<PriceFetcher.PriceEntry> futureEntries = new ArrayList<>();
-            for (int i = currentIndex + 1; i < allData.size(); i++) {
-                futureEntries.add(allData.get(i));
+            if (currentIndex < 0) {
+                updateMaxBarWidthPx();
+                return;
             }
+
+            List<PriceFetcher.PriceEntry> futureEntries = allData.subList(currentIndex + 1, allData.size());
 
             int incrementMinutes = WidgetPreferences.getListIncrementMinutes(prefs, appWidgetId);
             int poolMode = WidgetPreferences.getListPoolMode(prefs, appWidgetId);
@@ -136,7 +134,7 @@ public class ListWidgetService extends RemoteViewsService {
                 return null;
             }
             PriceFetcher.PriceEntry e = items.get(position);
-            ZonedDateTime s = e.startTime.atZoneSameInstant(ZoneId.systemDefault());
+            ZonedDateTime s = e.startTime.atZoneSameInstant(RegionConfig.getZoneId(country));
             String tText = String.format("%02d:%02d", s.getHour(), s.getMinute());
             String pText = priceTexts.get(position);
             RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.list_item);
@@ -179,41 +177,14 @@ public class ListWidgetService extends RemoteViewsService {
 
         private List<PriceFetcher.PriceEntry> trimToNextAlignedBoundary(List<PriceFetcher.PriceEntry> entries,
                                                                         int incrementMinutes) {
-            if (entries.isEmpty()) {
-                return Collections.emptyList();
-            }
-
-            OffsetDateTime nextAlignedStart = getNextAlignedStart(incrementMinutes);
-            List<PriceFetcher.PriceEntry> trimmedEntries = new ArrayList<>();
-            boolean started = false;
-            for (PriceFetcher.PriceEntry entry : entries) {
-                if (entry == null || entry.startTime == null || entry.endTime == null) {
-                    continue;
+            for (int i = 0; i < entries.size(); i++) {
+                ZonedDateTime start = entries.get(i).startTime.atZoneSameInstant(RegionConfig.getZoneId(country));
+                int minuteOfDay = start.getHour() * 60 + start.getMinute();
+                if (minuteOfDay % incrementMinutes == 0) {
+                    return entries.subList(i, entries.size());
                 }
-
-                ZonedDateTime entryStart = entry.startTime.atZoneSameInstant(ZoneId.systemDefault());
-                if (!started) {
-                    if (entryStart.toOffsetDateTime().isBefore(nextAlignedStart) || !isAlignedStart(entryStart, incrementMinutes)) {
-                        continue;
-                    }
-                    started = true;
-                }
-                trimmedEntries.add(entry);
             }
-            return trimmedEntries;
-        }
-
-        private OffsetDateTime getNextAlignedStart(int incrementMinutes) {
-            ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
-            ZonedDateTime dayStart = now.toLocalDate().atStartOfDay(now.getZone());
-            int minuteOfDay = (now.getHour() * 60) + now.getMinute();
-            int nextBucketMinuteOfDay = ((minuteOfDay / incrementMinutes) + 1) * incrementMinutes;
-            return dayStart.plusMinutes(nextBucketMinuteOfDay).toOffsetDateTime();
-        }
-
-        private boolean isAlignedStart(ZonedDateTime start, int incrementMinutes) {
-            int minuteOfDay = (start.getHour() * 60) + start.getMinute();
-            return minuteOfDay % incrementMinutes == 0;
+            return Collections.emptyList();
         }
 
         private void updateMaxBarWidthPx() {

@@ -67,7 +67,7 @@ final class MainWidgetRenderDataResolver {
         boolean apiError = prefs.getBoolean(PriceUpdateJobService.KEY_API_ERROR, false);
         String combinedJson = prefs.getString(PriceRepository.KEY_JSON_DATA, null);
 
-        if (!apiError && combinedJson != null && !combinedJson.trim().isEmpty()) {
+        if (combinedJson != null && !combinedJson.trim().isEmpty()) {
             RenderData renderData = buildRenderData(
                     prefs,
                     country,
@@ -87,7 +87,7 @@ final class MainWidgetRenderDataResolver {
                     country,
                     unitText,
                     false,
-                    buildSampleEntries(),
+                    buildSampleEntries(RegionConfig.getZoneId(country)),
                     barPoolMode
             );
         }
@@ -161,10 +161,11 @@ final class MainWidgetRenderDataResolver {
             }
         }
 
+        ZoneId marketZone = RegionConfig.getZoneId(country);
         String maxText = "\u2191";
         if (maxEntry != null) {
-            ZonedDateTime start = maxEntry.startTime.atZoneSameInstant(ZoneId.systemDefault());
-            ZonedDateTime end = maxEntry.endTime.atZoneSameInstant(ZoneId.systemDefault());
+            ZonedDateTime start = maxEntry.startTime.atZoneSameInstant(marketZone);
+            ZonedDateTime end = maxEntry.endTime.atZoneSameInstant(marketZone);
             maxText = String.format(
                     "\u2191 %s %s",
                     PriceDisplayUtils.formatPrice(maxEntry.pricePerKwh, country, prefs),
@@ -174,8 +175,8 @@ final class MainWidgetRenderDataResolver {
 
         String minText = "\u2193";
         if (minEntry != null) {
-            ZonedDateTime start = minEntry.startTime.atZoneSameInstant(ZoneId.systemDefault());
-            ZonedDateTime end = minEntry.endTime.atZoneSameInstant(ZoneId.systemDefault());
+            ZonedDateTime start = minEntry.startTime.atZoneSameInstant(marketZone);
+            ZonedDateTime end = minEntry.endTime.atZoneSameInstant(marketZone);
             minText = String.format(
                     "\u2193 %s %s",
                     PriceDisplayUtils.formatPrice(minEntry.pricePerKwh, country, prefs),
@@ -183,8 +184,8 @@ final class MainWidgetRenderDataResolver {
             );
         }
 
-        ZonedDateTime currentStart = currentEntry.startTime.atZoneSameInstant(ZoneId.systemDefault());
-        ZonedDateTime currentEnd = currentEntry.endTime.atZoneSameInstant(ZoneId.systemDefault());
+        ZonedDateTime currentStart = currentEntry.startTime.atZoneSameInstant(marketZone);
+        ZonedDateTime currentEnd = currentEntry.endTime.atZoneSameInstant(marketZone);
         String currentTimeText = String.format(
                 "%02d:%02d-%02d:%02d:",
                 currentStart.getHour(),
@@ -269,9 +270,9 @@ final class MainWidgetRenderDataResolver {
         return entriesInRange;
     }
 
-    private static List<PriceFetcher.PriceEntry> buildSampleEntries() {
+    private static List<PriceFetcher.PriceEntry> buildSampleEntries(ZoneId marketZone) {
         List<PriceFetcher.PriceEntry> entries = new ArrayList<>();
-        ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault())
+        ZonedDateTime now = ZonedDateTime.now(marketZone)
                 .truncatedTo(ChronoUnit.MINUTES);
         int alignedMinute = (now.getMinute() / 15) * 15;
         ZonedDateTime start = now.withMinute(alignedMinute).withSecond(0).withNano(0).minusHours(6);

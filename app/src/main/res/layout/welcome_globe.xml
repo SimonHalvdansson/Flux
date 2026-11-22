@@ -1,0 +1,12 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/welcome_globe_height"
+    android:background="@drawable/welcome_globe_frame"
+    android:clipToOutline="true"
+    android:importantForAccessibility="noHideDescendants">
+
+    <io.github.simonhalvdansson.flux.MarketGlobeView
+        android:id="@+id/welcome_globe"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+</FrameLayout>

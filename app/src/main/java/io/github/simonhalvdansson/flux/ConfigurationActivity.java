@@ -375,16 +375,12 @@ public class ConfigurationActivity extends AppCompatActivity {
     private void finishWithSuccess() {
         Context appContext = getApplicationContext();
         WidgetPresenceUtils.ensureUpdateJobScheduled(this);
-        PriceUpdateScheduler.schedulePriceUpdateJob(this);
 
         Intent result = new Intent();
         result.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
         setResult(RESULT_OK, result);
         finish();
 
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            MainWidget.updateAllWidgets(appContext);
-            ListWidget.updateAllWidgets(appContext);
-        }, 250L);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> WidgetPresenceUtils.updateAllWidgets(appContext), 250L);
     }
 }

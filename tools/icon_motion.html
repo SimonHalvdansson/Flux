@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flux · Icon motion</title>
+<style>
+  :root { color-scheme: light dark; font: 100% system-ui, sans-serif; color: light-dark(#302c39,#f3edf6); background: light-dark(#eae7ee,#232027); accent-color: #95637c }
+  * { box-sizing: border-box }
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center; }
+  main { width: min(100% - 40px, 940px); margin-block: 32px }
+  h1 { margin: 0 0 20px; font-size: clamp(1.5rem,4vw,2.2rem); letter-spacing: -.045em }
+  section { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px }
+  article { display: flex; flex-direction: column; padding: clamp(16px,3vw,28px); background: light-dark(#fbf9fc,#302c35); border-radius: 24px }
+  .icon { display: block; width: min(78%,150px); margin: 20px auto 32px; overflow: visible }
+  h2 { margin: 0; font-size: 1.09rem; letter-spacing: -.02em }
+  p { margin: 6px 0 0; font-size: .92rem; line-height: 1.45; color: light-dark(#605969,#c7becd) }
+  footer { margin-top: 16px; padding: 12px 16px; display: flex; align-items: center; flex-wrap: wrap; gap: 12px }
+  button,select { background: light-dark(#fbf9fc,#302c35); color: inherit; font: inherit; border: 1px solid light-dark(#c2b8c7,#6d6273); border-radius: 12px; padding: 8px 12px }
+  button { cursor: pointer; min-width: 7em }
+  input { flex: 1; min-width: 100px; cursor: pointer }
+  output { font-size: .85rem; font-variant-numeric: tabular-nums; min-width: 5ch; text-align: end }
+  @media (max-width: 590px) { main { width: min(100% - 24px,440px) } section { grid-template-columns: 1fr; gap: 8px } article { display: grid; grid-template-columns: 92px 1fr; column-gap: 18px } .icon { grid-row: span 2; width: 84px; margin: auto } h2 { align-self: end } footer { position: sticky; bottom: 0; margin: 8px 0 0; border-radius: 18px; background: light-dark(#eae7ee,#232027) } input { order: 4; flex-basis: 100% } }
+</style>
+<main>
+  <h1>Flux icon motion</h1>
+  <section aria-label="Three animation options"><!-- studies --></section>
+  <footer>
+    <button id="play" type="button">Play all</button>
+    <input type="range" id="position" min="0" max="__DURATION__" value="0" aria-label="Animation time in milliseconds">
+    <output id="time" for="position"></output>
+    <label>Speed <select id="speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option></select></label>
+  </footer>
+</main>
+<script>
+  const icons = [...document.querySelectorAll('.icon')]
+  const position = document.querySelector('#position')
+  const play = document.querySelector('#play')
+  const time = document.querySelector('#time')
+  const speed = document.querySelector('#speed')
+  const duration = Number(position.max)
+  let frame = 0, elapsed = 0, previous = 0
+
+  function seek(ms) {
+    elapsed = ms
+    for (const icon of icons) icon.setCurrentTime(ms / 1000)
+    position.value = Math.round(ms)
+    time.value = Math.round(ms) + ' ms'
+  }
+  function pause() {
+    cancelAnimationFrame(frame)
+    frame = 0
+    play.textContent = elapsed >= duration ? 'Replay all' : 'Play all'
+  }
+  function tick(now) {
+    seek(Math.min(duration, elapsed + (now - previous) * Number(speed.value)))
+    previous = now
+    if (elapsed < duration) frame = requestAnimationFrame(tick)
+    else pause()
+  }
+  function start() {
+    if (elapsed >= duration) seek(0)
+    previous = performance.now()
+    play.textContent = 'Pause'
+    frame = requestAnimationFrame(tick)
+  }
+  play.onclick = () => frame ? pause() : start()
+  position.oninput = () => { seek(Number(position.value)); pause() }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && frame) pause() })
+  window.addEventListener('load', () => {
+    if (!icons.length) {
+      document.querySelector('main').textContent = 'Run python tools/preview_icon.py and open build/icon-motion.html.'
+      return
+    }
+    for (const icon of icons) icon.pauseAnimations()
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { seek(duration); pause() }
+    else { seek(0); start() }
+  })
+</script>
+</html>

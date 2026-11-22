@@ -29,6 +29,10 @@ final class WidgetFont {
     private WidgetFont() {
     }
 
+    static String familyName() {
+        return ResolvedFont.AVAILABLE ? ROUNDED_FAMILY : "sans-serif";
+    }
+
     static void setText(RemoteViews views, int viewId, CharSequence text) {
         if (!ResolvedFont.AVAILABLE || text == null || text.length() == 0) {
             views.setTextViewText(viewId, text);

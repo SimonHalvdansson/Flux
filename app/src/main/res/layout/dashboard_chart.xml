@@ -1,0 +1,287 @@
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/bar_chart_section"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginVertical="14dp"
+    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+    app:cardCornerRadius="24dp"
+    app:cardElevation="0dp"
+    app:strokeWidth="0dp">
+
+    <LinearLayout
+        android:id="@+id/price_data_content"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="16dp"
+        android:orientation="vertical">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:accessibilityHeading="true"
+                android:text="@string/dashboard_curve"
+                android:textAppearance="@style/FluxSectionTitle" />
+            <TextView
+                android:id="@+id/curve_unit"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textAppearance="?attr/textAppearanceLabelMedium" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="bottom"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/chart_y_axis_container"
+                android:layout_width="32dp"
+                android:layout_height="160dp"
+                android:layout_marginEnd="0dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/chart_y_axis_top_value"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|start"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/google_sans_flex_rounded"
+                    android:textFontWeight="500"
+                    android:gravity="start"
+                    android:maxLines="1"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/chart_y_axis_upper_mid_value"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|start"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/google_sans_flex_rounded"
+                    android:textFontWeight="500"
+                    android:gravity="start"
+                    android:maxLines="1"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/chart_y_axis_lower_mid_value"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|start"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/google_sans_flex_rounded"
+                    android:textFontWeight="500"
+                    android:gravity="start"
+                    android:maxLines="1"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/chart_y_axis_bottom_value"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|start"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/google_sans_flex_rounded"
+                    android:textFontWeight="500"
+                    android:gravity="start"
+                    android:maxLines="1"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="11sp" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/chart_visual_container"
+                android:layout_width="0dp"
+                android:layout_height="160dp"
+                android:layout_weight="1"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+
+                <FrameLayout
+                    android:id="@+id/chart_y_axis_guides"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone">
+
+                    <View
+                        android:id="@+id/chart_y_axis_top_guide"
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_gravity="top"
+                        android:alpha="0.18"
+                        android:background="?attr/colorOnSurfaceVariant" />
+
+                    <View
+                        android:id="@+id/chart_y_axis_upper_mid_guide"
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_gravity="top"
+                        android:alpha="0.12"
+                        android:background="?attr/colorOnSurfaceVariant" />
+
+                    <View
+                        android:id="@+id/chart_y_axis_lower_mid_guide"
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_gravity="top"
+                        android:alpha="0.12"
+                        android:background="?attr/colorOnSurfaceVariant" />
+
+                    <View
+                        android:id="@+id/chart_y_axis_bottom_guide"
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_gravity="top"
+                        android:alpha="0.18"
+                        android:background="?attr/colorOnSurfaceVariant" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/chart_mode_content_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
+
+                    <LinearLayout
+                        android:id="@+id/bar_chart_container"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:gravity="bottom"
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp"
+                        android:orientation="horizontal">
+
+                        <View android:id="@+id/bar_0" style="@style/FluxChartBar" android:background="@drawable/bar_rounded_old" />
+                        <View android:id="@+id/bar_1" style="@style/FluxChartBar" android:background="@drawable/bar_rounded_old" />
+                        <View android:id="@+id/bar_2" style="@style/FluxChartBar" android:background="@drawable/bar_rounded_old" />
+                        <View android:id="@+id/bar_3" style="@style/FluxChartBar" android:background="@drawable/bar_rounded_current" />
+                        <View android:id="@+id/bar_4" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_5" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_6" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_7" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_8" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_9" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_10" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_11" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_12" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_13" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_14" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_15" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_16" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_17" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_18" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_19" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_20" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_21" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_22" style="@style/FluxChartBar" />
+                        <View android:id="@+id/bar_23" style="@style/FluxChartBar" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/graph_image"
+                        android:contentDescription="@null"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:adjustViewBounds="true"
+                        android:scaleType="fitXY"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <View
+                    android:id="@+id/chart_touch_overlay"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    android:clickable="true"
+                    android:focusable="true" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal"
+            android:translationY="-4dp">
+
+            <View
+                android:id="@+id/chart_y_axis_spacer"
+                android:layout_width="32dp"
+                android:layout_height="1dp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+
+                <TextView android:id="@+id/time0" style="@style/FluxChartTime" />
+                <TextView android:id="@+id/time1" style="@style/FluxChartTime" />
+                <TextView android:id="@+id/time2" style="@style/FluxChartTime" />
+                <TextView android:id="@+id/time3" style="@style/FluxChartTime" />
+                <TextView android:id="@+id/time4" style="@style/FluxChartTime" />
+                <TextView android:id="@+id/time5" style="@style/FluxChartTime" />
+                <TextView android:id="@+id/time6" style="@style/FluxChartTime" />
+                <TextView android:id="@+id/time7" style="@style/FluxChartTime" />
+                <TextView android:id="@+id/time8" style="@style/FluxChartTime" />
+                <TextView android:id="@+id/time9" style="@style/FluxChartTime" />
+                <TextView android:id="@+id/time10" style="@style/FluxChartTime" />
+                <TextView android:id="@+id/time11" style="@style/FluxChartTime" />
+            </LinearLayout>
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/main_chart_toggle_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/main_chart_bars_button"
+                style="@style/Widget.Flux.Segment"
+                android:text="@string/chart_bars"
+                app:icon="@drawable/ic_chart_mode_bars"
+                app:iconGravity="textStart"
+                app:iconSize="18dp"
+                app:iconPadding="5dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/main_chart_graph_button"
+                style="@style/Widget.Flux.Segment"
+                android:text="@string/chart_graph"
+                app:icon="@drawable/ic_chart_mode_smooth"
+                app:iconGravity="textStart"
+                app:iconSize="18dp"
+                app:iconPadding="5dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/main_chart_lines_button"
+                style="@style/Widget.Flux.Segment"
+                android:text="@string/chart_lines"
+                app:icon="@drawable/ic_chart_mode_exact"
+                app:iconGravity="textStart"
+                app:iconSize="18dp"
+                app:iconPadding="5dp" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

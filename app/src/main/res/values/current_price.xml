@@ -1,0 +1,7 @@
+<resources>
+    <string name="current_price_expanded">Expanded</string>
+    <string name="current_price_collapsed">Collapsed</string>
+    <string name="current_price_exact">Exact price</string>
+    <string name="current_price_euros">Euro equivalent</string>
+    <string name="current_price_interval">Price interval</string>
+</resources>

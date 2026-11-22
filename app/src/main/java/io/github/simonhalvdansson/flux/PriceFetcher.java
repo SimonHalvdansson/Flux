@@ -6,11 +6,13 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -20,10 +22,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
+import okhttp3.Call;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
-import okhttp3.ResponseBody;
 
 /**
  * Helper class to fetch and parse prices from the ENTSOE-Mirror repository.
@@ -91,23 +93,13 @@ public class PriceFetcher {
         }
     }
 
-    private static class MirrorParseResult {
+    static class MirrorParseResult {
         final List<PriceEntry> entries;
         final boolean apiError;
 
         MirrorParseResult(List<PriceEntry> entries, boolean apiError) {
             this.entries = entries;
             this.apiError = apiError;
-        }
-    }
-
-    private static class NormalizedPriceValues {
-        final double pricePerKwh;
-        final double pricePerKwhEur;
-
-        NormalizedPriceValues(double pricePerKwh, double pricePerKwhEur) {
-            this.pricePerKwh = pricePerKwh;
-            this.pricePerKwhEur = pricePerKwhEur;
         }
     }
 
@@ -142,45 +134,13 @@ public class PriceFetcher {
         List<PriceEntry> list = new ArrayList<>();
         boolean apiError = false;
 
-        String countrySlug = COUNTRY_CODE_TO_SLUG.get(country);
-        if (countrySlug == null) {
-            Log.e(TAG, "Unsupported country code: " + country);
-            return new PriceFetchResult(list, true);
-        }
-
-        ZoneId zoneId = RegionConfig.getZoneId(country);
-        if (zoneId == null) {
-            Log.e(TAG, "Unknown country: " + country);
-            return new PriceFetchResult(list, true);
-        }
-
-        String url = MIRROR_BASE_URL + countrySlug + ".json";
-        Log.d(TAG, "Fetching mirror data: " + url + " (area=" + area + ")");
-
         try {
-            Request request = new Request.Builder()
-                    .url(url)
-                    .header("User-Agent", "Flux-Android")
-                    .build();
-
-            try (Response response = HttpClientHolder.CLIENT.newCall(request).execute()) {
-                if (!response.isSuccessful()) {
-                    Log.w(TAG, "HTTP code: " + response.code() + " for " + url);
-                    return new PriceFetchResult(list, true);
-                }
-
-                ResponseBody body = response.body();
-                if (body == null) {
-                    Log.w(TAG, "Empty response body for " + url);
-                    return new PriceFetchResult(list, true);
-                }
-
-                MirrorParseResult parsed = parseMirrorResponse(body.string(), zoneId, area);
-                list.addAll(parsed.entries);
-                apiError = parsed.apiError;
-            }
+            JSONObject document = new JSONObject(fetchCountryDocument(country));
+            MirrorParseResult parsed = parseMirrorResponse(document, RegionConfig.getZoneId(country), area, false);
+            list.addAll(parsed.entries);
+            apiError = parsed.apiError;
         } catch (Exception e) {
-            Log.e(TAG, "Error fetching prices from mirror", e);
+            Log.e(TAG, "Unable to fetch prices for " + country, e);
             apiError = true;
         }
 
@@ -191,6 +151,29 @@ public class PriceFetcher {
         return new PriceFetchResult(list, apiError);
     }
 
+    static String fetchCountryDocument(String country) throws IOException {
+        return fetchCountryDocument(newCountryRequest(country));
+    }
+
+    static Call newCountryRequest(String country) throws IOException {
+        String slug = COUNTRY_CODE_TO_SLUG.get(country);
+        if (slug == null) throw new IOException("Unknown price market: " + country);
+        Request request = new Request.Builder()
+                .url(MIRROR_BASE_URL + slug + ".json")
+                .header("User-Agent", "Flux-Android")
+                .build();
+        return HttpClientHolder.CLIENT.newCall(request);
+    }
+
+    static String fetchCountryDocument(Call call) throws IOException {
+        try (Response response = call.execute()) {
+            if (!response.isSuccessful() || response.body() == null) {
+                throw new IOException("Price mirror returned HTTP " + response.code());
+            }
+            return response.body().string();
+        }
+    }
+
     private static class HttpClientHolder {
         private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
@@ -198,18 +181,12 @@ public class PriceFetcher {
                 .build();
     }
 
-    private static MirrorParseResult parseMirrorResponse(String responseString,
-                                                         ZoneId zoneId,
-                                                         String areaCode) {
+    static MirrorParseResult parseMirrorResponse(JSONObject root, ZoneId zoneId,
+                                                String areaCode, boolean allowEuroOnly) {
         List<PriceEntry> entries = new ArrayList<>();
         boolean apiError = false;
 
-        if (responseString == null || responseString.isEmpty()) {
-            return new MirrorParseResult(entries, true);
-        }
-
         try {
-            JSONObject root = new JSONObject(responseString);
             if (!root.isNull("error") && root.optString("error", "").length() > 0) {
                 apiError = true;
             }
@@ -247,12 +224,17 @@ public class PriceFetcher {
                 }
 
                 double pricePerKwh = obj.optDouble("price_per_kwh", Double.NaN);
-                double pricePerKwhEur = obj.optDouble("price_per_kwh_eur", Double.NaN);
                 double pricePerMwhEur = obj.optDouble("price_per_mwh_eur", Double.NaN);
-                if (Double.isNaN(pricePerKwh) && !Double.isNaN(pricePerKwhEur)) {
-                    pricePerKwh = pricePerKwhEur;
+                double pricePerKwhEur = resolveEuroPricePerKwh(
+                        obj.optDouble("price_per_kwh_eur", Double.NaN), pricePerMwhEur);
+                String entryCurrency = obj.optString("currency", payloadCurrency);
+                if ("EUR".equals(entryCurrency)) {
+                    pricePerKwh = resolveEuroPricePerKwh(pricePerKwh, pricePerMwhEur);
                 }
-                if (Double.isNaN(pricePerKwh)) {
+                if (!Double.isFinite(pricePerKwh)) {
+                    pricePerKwh = pricePerKwhEur * exchangeRatePerEur;
+                }
+                if (!Double.isFinite(pricePerKwh) && !(allowEuroOnly && Double.isFinite(pricePerKwhEur))) {
                     continue;
                 }
 
@@ -260,25 +242,18 @@ public class PriceFetcher {
                         obj.optString("start_utc", null), zoneId);
                 OffsetDateTime end = parseMirrorTime(obj.optString("end_local", null),
                         obj.optString("end_utc", null), zoneId);
-                if (start == null || end == null) {
+                if (start == null || end == null || !end.isAfter(start)) {
                     continue;
                 }
 
-                String entryCurrency = obj.optString("currency", payloadCurrency);
-                NormalizedPriceValues normalizedPriceValues = normalizePriceValues(
-                        pricePerKwh,
-                        pricePerKwhEur,
-                        pricePerMwhEur,
-                        entryCurrency
-                );
-
                 PriceEntry entry = new PriceEntry();
-                entry.pricePerKwh = normalizedPriceValues.pricePerKwh;
-                entry.pricePerKwhEur = normalizedPriceValues.pricePerKwhEur;
+                entry.pricePerKwh = pricePerKwh;
+                entry.pricePerKwhEur = pricePerKwhEur;
                 entry.exchangeRatePerEur = exchangeRatePerEur;
                 entry.currency = entryCurrency;
                 entry.startTime = start;
                 entry.endTime = end;
+                normalizeLegacyCurrency(entry);
                 entries.add(entry);
             }
         } catch (Exception e) {
@@ -310,19 +285,9 @@ public class PriceFetcher {
             return root;
         }
 
-        if (areas != null) {
-            for (int i = 0; i < areas.length(); i++) {
-                JSONObject area = areas.optJSONObject(i);
-                if (area != null && area.optJSONArray("prices") != null && area.optJSONArray("prices").length() > 0) {
-                    return area;
-                }
-            }
-            if (areas.length() > 0) {
-                return areas.optJSONObject(0);
-            }
-        }
-
-        return root;
+        // Older single-area payloads have an unlabelled prices array at the root.
+        // When the mirror does supply area codes, never substitute a different market.
+        return areas == null && rootAreaCode == null ? root : null;
     }
 
     private static OffsetDateTime parseMirrorTime(String localIso, String utcIso, ZoneId zoneId) {
@@ -376,40 +341,38 @@ public class PriceFetcher {
         try {
             JSONArray arr = new JSONArray(combinedJson);
             for (int i = 0; i < arr.length(); i++) {
-                JSONObject obj = arr.getJSONObject(i);
+                JSONObject obj = arr.optJSONObject(i);
+                if (obj == null) {
+                    continue;
+                }
                 double pricePerKwh = obj.optDouble("price_per_kWh", Double.NaN);
                 if (Double.isNaN(pricePerKwh)) {
                     pricePerKwh = obj.optDouble("price_per_kwh", Double.NaN);
                 }
-                if (Double.isNaN(pricePerKwh)) {
+                if (!Double.isFinite(pricePerKwh)) {
                     continue;
                 }
 
-                double pricePerKwhEur = obj.optDouble("price_per_kwh_eur", Double.NaN);
-                String currency = obj.optString("currency", null);
-                NormalizedPriceValues normalizedPriceValues = normalizePriceValues(
-                        pricePerKwh,
-                        pricePerKwhEur,
-                        Double.NaN,
-                        currency
-                );
-
                 PriceEntry e = new PriceEntry();
-                e.pricePerKwh = normalizedPriceValues.pricePerKwh;
-                e.pricePerKwhEur = normalizedPriceValues.pricePerKwhEur;
+                e.pricePerKwh = pricePerKwh;
+                e.pricePerKwhEur = obj.optDouble("price_per_kwh_eur", Double.NaN);
                 e.exchangeRatePerEur = obj.optDouble("exchange_rate_per_eur", Double.NaN);
-                e.currency = currency;
-                String startTimeStr = obj.optString("time_start");
-                String endTimeStr = obj.optString("time_end");
-                e.startTime = OffsetDateTime.parse(startTimeStr, ISO_OFFSET_FORMATTER);
-                e.endTime = OffsetDateTime.parse(endTimeStr, ISO_OFFSET_FORMATTER);
-                list.add(e);
+                e.currency = obj.optString("currency", null);
+                try {
+                    e.startTime = OffsetDateTime.parse(obj.optString("time_start"), ISO_OFFSET_FORMATTER);
+                    e.endTime = OffsetDateTime.parse(obj.optString("time_end"), ISO_OFFSET_FORMATTER);
+                    if (e.endTime.isAfter(e.startTime)) {
+                        normalizeLegacyCurrency(e);
+                        list.add(e);
+                    }
+                } catch (DateTimeParseException ignored) {
+                    // A damaged cached interval should not hide the remaining published prices.
+                }
             }
         } catch (JSONException e) {
             Log.e(TAG, "JSON parse error in parseCombinedJson()", e);
         }
 
-        Log.d(TAG, describeEntriesForLog("parseCombinedJson", list));
         return list;
     }
 
@@ -487,40 +450,22 @@ public class PriceFetcher {
         return time.atZoneSameInstant(ZoneId.systemDefault()).format(LOG_TIME_FORMATTER);
     }
 
-    private static NormalizedPriceValues normalizePriceValues(double pricePerKwh,
-                                                              double pricePerKwhEur,
-                                                              double pricePerMwhEur,
-                                                              String currency) {
-        double normalizedPricePerKwh = pricePerKwh;
-        double normalizedPricePerKwhEur = pricePerKwhEur;
-
-        boolean explicitMwhMatch = !Double.isNaN(pricePerMwhEur)
-                && !Double.isNaN(normalizedPricePerKwh)
-                && nearlyEqual(normalizedPricePerKwh, pricePerMwhEur);
-        boolean suspiciousEuroPrice = !Double.isNaN(normalizedPricePerKwh)
-                && normalizedPricePerKwh >= 1.0d
-                && ("EUR".equals(currency)
-                || (!Double.isNaN(normalizedPricePerKwhEur)
-                && nearlyEqual(normalizedPricePerKwh, normalizedPricePerKwhEur)));
-
-        if (explicitMwhMatch || suspiciousEuroPrice) {
-            Log.w(TAG, "Normalizing suspicious EUR/MWh price to EUR/kWh"
-                    + " currency=" + currency
-                    + " pricePerKwh=" + normalizedPricePerKwh
-                    + " pricePerKwhEur=" + normalizedPricePerKwhEur
-                    + " pricePerMwhEur=" + pricePerMwhEur);
-            normalizedPricePerKwh /= 1000.0d;
-            if (!Double.isNaN(normalizedPricePerKwhEur)) {
-                normalizedPricePerKwhEur /= 1000.0d;
-            }
+    private static void normalizeLegacyCurrency(PriceEntry entry) {
+        if ("BGN".equals(entry.currency)) {
+            entry.pricePerKwh = Double.isFinite(entry.pricePerKwhEur)
+                    ? entry.pricePerKwhEur : entry.pricePerKwh / RegionConfig.BGN_PER_EUR;
+            entry.pricePerKwhEur = entry.pricePerKwh;
+            entry.exchangeRatePerEur = 1;
+            entry.currency = "EUR";
         }
-
-        return new NormalizedPriceValues(normalizedPricePerKwh, normalizedPricePerKwhEur);
     }
 
-    private static boolean nearlyEqual(double left, double right) {
-        double tolerance = Math.max(0.000001d, Math.max(Math.abs(left), Math.abs(right)) * 0.000001d);
-        return Math.abs(left - right) <= tolerance;
+    static double resolveEuroPricePerKwh(double perKwh, double perMwh) {
+        // Some older mirror entries copied the MWh field into both columns.
+        if (Double.isFinite(perMwh) && (!Double.isFinite(perKwh) || perKwh == perMwh)) {
+            return perMwh / 1000.0;
+        }
+        return perKwh;
     }
 
     public static List<PriceEntry> aggregateToHourly(List<PriceEntry> entries) {
@@ -625,11 +570,8 @@ public class PriceFetcher {
     }
 
     private static OffsetDateTime getAlignedBucketStart(OffsetDateTime startTime, int intervalMinutes) {
-        OffsetDateTime localStart = startTime.atZoneSameInstant(ZoneId.systemDefault()).toOffsetDateTime();
-        OffsetDateTime dayStart = localStart.toLocalDate().atStartOfDay().atOffset(localStart.getOffset());
-        int minuteOfDay = (localStart.getHour() * 60) + localStart.getMinute();
-        int bucketMinuteOfDay = (minuteOfDay / intervalMinutes) * intervalMinutes;
-        return dayStart.plusMinutes(bucketMinuteOfDay);
+        int minuteOfDay = startTime.getHour() * 60 + startTime.getMinute();
+        return startTime.truncatedTo(ChronoUnit.MINUTES).minusMinutes(minuteOfDay % intervalMinutes);
     }
 
     private static void addAggregate(List<PriceEntry> output,

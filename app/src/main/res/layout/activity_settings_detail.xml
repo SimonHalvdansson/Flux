@@ -1,0 +1,18 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:theme="@style/FluxSettingsPalette" android:background="?attr/fluxSettingsPageColor"
+    android:orientation="vertical">
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/detail_toolbar" android:layout_width="match_parent" android:layout_height="64dp"
+        app:titleTextAppearance="@style/FluxSettingsToolbarTitle"
+        app:navigationContentDescription="@string/settings_back" app:navigationIcon="@drawable/ic_settings_back"
+        app:navigationIconTint="?attr/colorOnSurface" />
+    <io.github.simonhalvdansson.flux.SettingsScrollView android:id="@+id/detail_scroll" android:clipToPadding="false"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:fillViewport="true" android:scrollbars="none">
+        <LinearLayout android:id="@+id/detail_content" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_gravity="center_horizontal"
+            android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingBottom="24dp" />
+    </io.github.simonhalvdansson.flux.SettingsScrollView>
+</LinearLayout>

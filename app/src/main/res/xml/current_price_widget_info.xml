@@ -1,0 +1,10 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/current_widget_description"
+    android:initialLayout="@layout/current_price_widget_loading"
+    android:previewLayout="@layout/current_price_widget_preview"
+    android:minWidth="180dp" android:minHeight="100dp"
+    android:minResizeWidth="150dp" android:minResizeHeight="90dp"
+    android:targetCellWidth="3" android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

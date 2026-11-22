@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="planner_title">Cheapest window</string>
+    <string name="planner_now">Now</string>
+    <string name="planner_through">Through %1$s, %2$s</string>
+    <string name="planner_one_hour">1 hour</string>
+    <string name="planner_two_hours">2 hours</string>
+    <string name="planner_four_hours">4 hours</string>
+    <string name="planner_pair">%1$s · %2$s</string>
+    <string name="planner_time_range">%1$s – %2$s</string>
+    <string name="planner_day_span">%1$s to %2$s</string>
+    <string name="planner_average">%1$s %2$s avg.</string>
+    <string name="planner_vat">incl. VAT</string>
+    <string name="planner_before_vat">before VAT</string>
+    <string name="planner_vat_and_fee">incl. VAT and grid fee</string>
+    <string name="planner_fee">incl. grid fee, before VAT</string>
+    <string name="planner_support">support enabled</string>
+    <string name="planner_waiting">Waiting for prices</string>
+    <string name="planner_missing_run">Published prices don’t yet cover a continuous %1$d-hour run.</string>
+
+    <style name="PlannerDayLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/google_sans_flex_rounded</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/colorTertiary</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+    <style name="PlannerInfoChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingHorizontal">10dp</item>
+        <item name="android:paddingVertical">4dp</item>
+        <item name="android:background">@drawable/planner_info_fill</item>
+        <item name="android:fontFamily">@font/google_sans_flex_rounded</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+</resources>

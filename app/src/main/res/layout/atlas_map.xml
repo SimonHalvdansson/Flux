@@ -1,0 +1,167 @@
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipToOutline="true"
+    app:cardCornerRadius="@dimen/atlas_map_radius"
+    app:cardBackgroundColor="#10152A"
+    app:cardElevation="0dp"
+    app:strokeWidth="0dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <FrameLayout
+            android:id="@+id/atlas_viewport"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/atlas_height">
+            <io.github.simonhalvdansson.flux.MarketGlobeView
+                android:id="@+id/atlas_globe"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/atlas_center"
+                style="@style/AtlasMapButton"
+                android:layout_gravity="bottom|start"
+                android:layout_marginStart="12dp"
+                android:layout_marginBottom="8dp"
+                app:icon="@drawable/ic_atlas_center"
+                android:contentDescription="@string/atlas_recenter" />
+
+            <com.google.android.material.button.MaterialButtonGroup
+                android:id="@+id/atlas_zoom_controls"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:layout_marginEnd="12dp"
+                android:layout_marginBottom="8dp"
+                android:orientation="horizontal"
+                android:spacing="2dp"
+                app:innerCornerSize="5dp">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/atlas_minus"
+                    style="@style/AtlasMapButton"
+                    app:icon="@drawable/ic_atlas_minus"
+                    android:contentDescription="@string/atlas_zoom_out" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/atlas_plus"
+                    style="@style/AtlasMapButton"
+                    app:icon="@drawable/ic_atlas_plus"
+                    android:contentDescription="@string/atlas_zoom_in" />
+            </com.google.android.material.button.MaterialButtonGroup>
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:paddingHorizontal="16dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/atlas_low"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="12sp"
+                android:textColor="#E2E7F5" />
+
+            <View
+                android:id="@+id/atlas_ramp"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="5dp"
+                android:layout_marginHorizontal="8dp" />
+
+            <TextView
+                android:id="@+id/atlas_high"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="12sp"
+                android:textColor="#E2E7F5" />
+
+            <View
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_marginStart="14dp"
+                android:layout_marginEnd="5dp"
+                android:background="#68738F" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/atlas_no_data_key"
+                android:textSize="12sp"
+                android:textColor="#C5CADB" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/atlas_time_controls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="10dp"
+            android:paddingBottom="6dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/atlas_time"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="4dp"
+                    android:fontFamily="@font/google_sans_flex_rounded"
+                    android:textSize="15sp"
+                    android:textColor="#F3F2FF" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/atlas_time_action"
+                    style="@style/Widget.Flux.Button.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:maxWidth="152dp"
+                    android:text="@string/atlas_return_now"
+                    android:textColor="#C7D4FF"
+                    android:visibility="invisible"
+                    app:rippleColor="#38495D89" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/atlas_previous"
+                    style="@style/AtlasMapButton"
+                    app:icon="@drawable/ic_atlas_back"
+                    android:contentDescription="@string/atlas_earlier" />
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/atlas_scrubber"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:saveEnabled="false"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:stepSize="1"
+                    android:contentDescription="@string/atlas_scrub_time"
+                    app:trackColorActive="#B7C8FF"
+                    app:trackColorInactive="#45526C"
+                    app:thumbColor="#DBE3FF"
+                    app:tickVisible="false" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/atlas_next"
+                    style="@style/AtlasMapButton"
+                    app:icon="@drawable/ic_atlas_next"
+                    android:contentDescription="@string/atlas_later" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="close_dialog">Close</string>
+    <style name="FluxDialogWindowMotion">
+        <item name="android:windowEnterAnimation">@anim/flux_dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/flux_dialog_exit</item>
+    </style>
+</resources>

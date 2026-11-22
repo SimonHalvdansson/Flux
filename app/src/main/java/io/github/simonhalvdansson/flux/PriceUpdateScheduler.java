@@ -4,7 +4,6 @@ import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
 import android.content.ComponentName;
 import android.content.Context;
-import android.os.Build;
 import android.util.Log;
 
 /**
@@ -21,18 +20,17 @@ public class PriceUpdateScheduler {
     public static void schedulePriceUpdateJob(Context context) {
         ComponentName component = new ComponentName(context, PriceUpdateJobService.class);
 
-        JobInfo.Builder builder = new JobInfo.Builder(JOB_ID, component)
-                // run roughly every hour (on Android 12+, intervals can be clamped to 15min or so)
+        JobInfo job = new JobInfo.Builder(JOB_ID, component)
                 .setPeriodic(60 * 60 * 1000)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setPersisted(true); // so it persists reboots if we have RECEIVE_BOOT_COMPLETED
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // .setRequiresBatteryNotLow(true) etc. if desired
-        }
+                .setPersisted(true)
+                .build();
 
         JobScheduler scheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-        int result = scheduler.schedule(builder.build());
+        if (job.equals(scheduler.getPendingJob(JOB_ID))) {
+            return;
+        }
+        int result = scheduler.schedule(job);
         if (result == JobScheduler.RESULT_SUCCESS) {
             Log.d(TAG, "Job scheduled successfully");
         } else {

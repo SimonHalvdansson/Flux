@@ -27,6 +27,14 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".WelcomeActivity" android:exported="false" />
+        <activity android:name=".EuropePricesActivity" android:exported="false" android:label="@string/atlas_title" />
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="@string/settings_title"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -71,6 +79,31 @@
             android:name=".ListWidgetService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <receiver android:name=".CurrentPriceWidget" android:exported="false"
+            android:label="@string/current_price_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/current_price_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".PlanWidget"
+            android:exported="false"
+            android:label="@string/plan_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/plan_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

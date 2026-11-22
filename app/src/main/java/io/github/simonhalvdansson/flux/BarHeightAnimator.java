@@ -6,7 +6,6 @@ import android.animation.AnimatorSet;
 import android.animation.ValueAnimator;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
 
 import androidx.interpolator.view.animation.LinearOutSlowInInterpolator;
 
@@ -14,13 +13,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class BarHeightAnimator {
-    private final View root;
-    private final int[] barIds;
+    private final View[] bars;
     private AnimatorSet animator;
 
     BarHeightAnimator(View root, int[] barIds) {
-        this.root = root;
-        this.barIds = barIds;
+        bars = new View[barIds.length];
+        for (int i = 0; i < barIds.length; i++) {
+            bars[i] = root.findViewById(barIds[i]);
+        }
     }
 
     void animate(int[] startHeightsPx,
@@ -33,8 +33,8 @@ final class BarHeightAnimator {
         List<Animator> animators = new ArrayList<>();
         LinearOutSlowInInterpolator interpolator = new LinearOutSlowInInterpolator();
 
-        for (int i = 0; i < barIds.length; i++) {
-            ImageView bar = findBar(i);
+        for (int i = 0; i < bars.length; i++) {
+            View bar = bars[i];
             if (!targetVisibilities[i] && startHeightsPx[i] <= 0) {
                 bar.setVisibility(View.INVISIBLE);
                 setBarHeight(bar, 0);
@@ -89,17 +89,17 @@ final class BarHeightAnimator {
     }
 
     int[] getCurrentHeights() {
-        int[] heightsPx = new int[barIds.length];
-        for (int i = 0; i < barIds.length; i++) {
-            ViewGroup.LayoutParams params = findBar(i).getLayoutParams();
+        int[] heightsPx = new int[bars.length];
+        for (int i = 0; i < bars.length; i++) {
+            ViewGroup.LayoutParams params = bars[i].getLayoutParams();
             heightsPx[i] = params != null ? params.height : 0;
         }
         return heightsPx;
     }
 
     void applyState(int[] targetHeightsPx, boolean[] targetVisibilities) {
-        for (int i = 0; i < barIds.length; i++) {
-            ImageView bar = findBar(i);
+        for (int i = 0; i < bars.length; i++) {
+            View bar = bars[i];
             setBarHeight(bar, targetHeightsPx[i]);
             bar.setVisibility(targetVisibilities[i] ? View.VISIBLE : View.INVISIBLE);
         }
@@ -116,21 +116,17 @@ final class BarHeightAnimator {
     private boolean hasStateChanges(int[] currentHeightsPx,
                                     int[] targetHeightsPx,
                                     boolean[] targetVisibilities) {
-        for (int i = 0; i < barIds.length; i++) {
+        for (int i = 0; i < bars.length; i++) {
             int targetVisibility = targetVisibilities[i] ? View.VISIBLE : View.INVISIBLE;
             if (currentHeightsPx[i] != targetHeightsPx[i]
-                    || findBar(i).getVisibility() != targetVisibility) {
+                    || bars[i].getVisibility() != targetVisibility) {
                 return true;
             }
         }
         return false;
     }
 
-    private ImageView findBar(int index) {
-        return root.findViewById(barIds[index]);
-    }
-
-    private static void setBarHeight(ImageView bar, int heightPx) {
+    private static void setBarHeight(View bar, int heightPx) {
         ViewGroup.LayoutParams params = bar.getLayoutParams();
         if (params.height != heightPx) {
             params.height = heightPx;

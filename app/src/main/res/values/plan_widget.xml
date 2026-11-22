@@ -1,0 +1,21 @@
+<resources>
+    <string name="current_widget_description">The current electricity price and its interval in your selected bidding zone.</string>
+    <string name="current_widget_example_area" translatable="false">NO1</string>
+    <string name="current_widget_example_price" translatable="false">1,24</string>
+    <string name="current_widget_example_unit" translatable="false">kr/kWh</string>
+    <string name="current_widget_example_interval" translatable="false">14:00 – 14:15</string>
+    <color name="widget_plan_surface">@android:color/system_secondary_container_light</color>
+    <string name="plan_widget_name">Cheapest window</string>
+    <string name="plan_widget_description">See the cheapest time to run an appliance for your selected duration.</string>
+    <string name="plan_widget_duration">%1$d h</string>
+    <string name="plan_widget_day_area">%1$s · %2$s</string>
+    <string name="plan_widget_empty_title">No window yet</string>
+    <string name="plan_widget_empty_detail">Open Flux to check prices</string>
+    <string name="plan_widget_loading">Finding a window…</string>
+    <string name="plan_widget_example_duration" translatable="false">2 h</string>
+    <string name="plan_widget_example_day">Tomorrow · SE3</string>
+    <string name="plan_widget_example_range" translatable="false">02:00–04:00</string>
+    <string name="plan_widget_example_average">0,58 kr/kWh avg.</string>
+    <color name="plan_widget_badge">@android:color/system_secondary_light</color>
+    <color name="plan_widget_badge_text">@android:color/system_on_secondary_light</color>
+</resources>

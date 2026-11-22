@@ -1,0 +1,53 @@
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_market">Electricity market</string>
+    <string name="settings_chart">Price chart</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_system">System</string>
+    <string name="settings_light">Light</string>
+    <string name="settings_dark">Dark</string>
+    <string name="settings_background">Dashboard background</string>
+    <string name="settings_aurora">Aurora</string>
+    <string name="settings_paper">Paper</string>
+    <string name="settings_area">Bidding zone</string>
+    <string name="settings_tax_summary">Include the %1$s%% tax in displayed prices</string>
+    <string name="settings_row_description">%1$s, %2$s</string>
+    <string name="settings_grid_fee_format">%1$s %2$s</string>
+    <string name="settings_fee_invalid">Enter a valid fee of zero or more.</string>
+    <string name="settings_axis">Price scale</string>
+    <string name="settings_axis_summary">Show values along the chart axis</string>
+    <string name="settings_pool">Hourly bars</string>
+    <string name="settings_pool_average">Average price</string>
+    <string name="settings_pool_min">Lowest price</string>
+    <string name="settings_pool_max">Highest price</string>
+    <string name="settings_back">Navigate back</string>
+    <string name="settings_save">Save</string>
+    <item name="settings_fee_field" type="id"/>
+    <string name="settings_more">More</string>
+    <string name="settings_chart_summary">Chart style, price scale and hourly bars</string>
+    <string name="settings_preview">Chart preview</string>
+    <string name="settings_preview_sample">Preview with sample prices</string>
+    <string name="settings_chart_options">Chart options</string>
+    <string name="settings_debug">Debug</string>
+    <string name="settings_replay">Replay welcome</string>
+    <string name="settings_replay_summary">Try the region picker and opening animation</string>
+    <string name="grid_fee_help">For your own average, divide your grid charges (including fixed fees and taxes) by the kWh on the same bill.</string>
+    <string name="fee_use_estimate">Use average · %1$s %2$s</string>
+    <string name="fee_view_source">Source</string>
+    <string name="fee_source_eurostat">Eurostat, 2025. National average for homes in %1$s using 2,500–4,999 kWh/year. Includes fixed charges, levies and estimated VAT.</string>
+    <string name="fee_source_czech">ERÚ, 2026. Average regulated low-voltage charge for homes and small businesses, including electricity duty and VAT.</string>
+    <string name="fee_source_german">BDEW, Oct 2026. Average household tariff at 3,500 kWh/year, including grid charges, levies and VAT.</string>
+    <plurals name="fee_source_norwegian">
+        <item quantity="one">NVE, Nov 2026. Based on %2$d operator in %1$s at 6,000 kWh/year, including capacity charges and taxes.</item>
+        <item quantity="other">NVE, Nov 2026. Based on %2$d operators in %1$s at 6,000 kWh/year, including capacity charges and taxes.</item>
+    </plurals>
+    <string name="fee_source_danish">Forsyningstilsynet, Oct 2026. Average for %1$s at 4,000 kWh/year, including grid subscriptions, electricity duty and VAT.</string>
+    <plurals name="fee_source_swedish">
+        <item quantity="one">Ei, Jan 2026. Based on %2$d operator in %1$s for a 16 A home using 5,000 kWh/year, including fixed charges, electricity duty and VAT.</item>
+        <item quantity="other">Ei, Jan 2026. Based on %2$d operators in %1$s for a 16 A home using 5,000 kWh/year, including fixed charges, electricity duty and VAT.</item>
+    </plurals>
+    <string name="fee_source_italian">ARERA, Oct–Dec 2026. National benchmark for a 3 kW home using 2,000 kWh/year, including meter, capacity, system charges and taxes.</string>
+    <string name="fee_source_swiss">ElCom, 2026. Average across 2,110 municipalities for a home using 4,500 kWh/year, including the meter, levies and VAT.</string>
+    <string name="fee_source_dutch">CBS, Oct 2026. At 1,747 kWh/year, the annual electricity tax credit offsets much of the grid charge and energy tax. Includes VAT.</string>
+</resources>

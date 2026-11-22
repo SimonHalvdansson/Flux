@@ -190,7 +190,8 @@ public class MainWidget extends AppWidgetProvider {
             return;
         }
 
-        ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
+        ZoneId marketZone = RegionConfig.getZoneId(renderData.country);
+        ZonedDateTime now = ZonedDateTime.now(marketZone);
         WidgetFont.setText(views, R.id.current_price_unit, renderData.unitText);
 
         views.setViewVisibility(R.id.widget_time_container, View.VISIBLE);
@@ -270,7 +271,7 @@ public class MainWidget extends AppWidgetProvider {
             int barIndex = timeBarIndices[t];
             if (barIndex < displayedCount) {
                 PriceFetcher.PriceEntry e = renderData.barDisplayEntries.get(barIndex);
-                ZonedDateTime start = e.startTime.atZoneSameInstant(ZoneId.systemDefault());
+                ZonedDateTime start = e.startTime.atZoneSameInstant(marketZone);
                 String label = String.format("%02d", start.getHour());
                 WidgetFont.setText(views, tvId, label);
             } else {

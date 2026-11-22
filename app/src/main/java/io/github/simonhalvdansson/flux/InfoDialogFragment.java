@@ -9,11 +9,10 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.fragment.app.DialogFragment;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-public class InfoDialogFragment extends DialogFragment {
+public class InfoDialogFragment extends FluxDialogFragment {
     private static final String ARG_TITLE = "title";
     private static final String ARG_MESSAGE = "message";
 
@@ -50,6 +49,7 @@ public class InfoDialogFragment extends DialogFragment {
 
         return new MaterialAlertDialogBuilder(requireContext())
                 .setView(contentView)
+                .setPositiveButton(R.string.close_dialog, null)
                 .create();
     }
 }

@@ -19,7 +19,6 @@ import java.util.Random;
 public class NoiseOverlayView extends View {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-    private Bitmap noiseTile;
 
     public NoiseOverlayView(Context context) {
         super(context);
@@ -78,7 +77,7 @@ public class NoiseOverlayView extends View {
         float darkBaseAlpha = isNightMode ? 0.015f : 0.06f;
         float darkAlphaRange = isNightMode ? 0.04f : 0.14f;
 
-        noiseTile = Bitmap.createBitmap(tileSize, tileSize, Bitmap.Config.ARGB_8888);
+        int[] pixels = new int[tileSize * tileSize];
         Random random = new Random((((long) width) << 32) ^ height);
 
         for (int y = 0; y < tileSize; y++) {
@@ -90,10 +89,11 @@ public class NoiseOverlayView extends View {
                 } else if (sample < darkChance) {
                     color = withAlpha(darkColor, darkBaseAlpha + (random.nextFloat() * darkAlphaRange));
                 }
-                noiseTile.setPixel(x, y, color);
+                pixels[y * tileSize + x] = color;
             }
         }
 
+        Bitmap noiseTile = Bitmap.createBitmap(pixels, tileSize, tileSize, Bitmap.Config.ARGB_8888);
         paint.setShader(new BitmapShader(noiseTile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
     }
 

@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <TextView android:id="@+id/chart_preview_label" style="@style/FluxSettingsHeading" android:text="@string/settings_preview" />
+    <include layout="@layout/dashboard_chart" />
+    <TextView style="@style/FluxSettingsHeading" android:text="@string/settings_chart_options" />
+    <LinearLayout android:id="@+id/chart_options_card" style="@style/FluxSettingsCard" />
+</LinearLayout>

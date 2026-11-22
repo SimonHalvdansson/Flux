@@ -1,0 +1,6 @@
+<resources>
+    <dimen name="atlas_height">350dp</dimen>
+    <dimen name="atlas_map_gutter">16dp</dimen>
+    <dimen name="atlas_map_radius">26dp</dimen>
+    <bool name="atlas_edge_map">false</bool>
+</resources>

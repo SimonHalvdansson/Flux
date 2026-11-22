@@ -13,8 +13,6 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
-import android.transition.Transition;
-import android.transition.TransitionManager;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -27,18 +25,18 @@ import androidx.activity.BackEventCompat;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.OneShotPreDrawListener;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import androidx.interpolator.view.animation.LinearOutSlowInInterpolator;
 
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.color.MaterialColors;
-import com.google.android.material.shape.ShapeAppearanceModel;
-import com.google.android.material.transition.platform.MaterialArcMotion;
-import com.google.android.material.transition.platform.MaterialContainerTransform;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,23 +48,12 @@ final class AverageDetailsController {
             "state_average_details_increment_minutes";
     private static final String STATE_SCROLL_Y = "state_average_details_scroll_y";
     private static final int NO_RESTORE = Integer.MIN_VALUE;
-    private static final long TRANSITION_DURATION_MS = 460L;
-    private static final long SCRIM_DURATION_MS = 180L;
     private static final int MAX_WIDTH_DP = 520;
     private static final int SIDE_MARGIN_DP = 24;
-    private static final int CONTAINER_TRANSFORM_ELEVATION_DP = 10;
     private static final long ROW_HIGHLIGHT_DELAY_MS = 220L;
     private static final long ROW_HIGHLIGHT_HOLD_MS = 850L;
     private static final long ROW_HIGHLIGHT_FADE_MS = 900L;
     private static final int ROW_HIGHLIGHT_ALPHA = 96;
-    private static final int SOURCE_CARD_CORNER_RADIUS_DP = 8;
-    private static final int DETAILS_CARD_CORNER_RADIUS_DP = 28;
-    private static final int PREDICTIVE_BACK_TRANSLATION_X_DP = 56;
-    private static final int PREDICTIVE_BACK_TRANSLATION_Y_DP = 18;
-    private static final float PREDICTIVE_BACK_MIN_SCALE = 0.9f;
-    private static final float PREDICTIVE_BACK_MIN_SCRIM_ALPHA = 0.45f;
-    private static final DateTimeFormatter DATE_FORMATTER =
-            DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH);
 
     private final AppCompatActivity activity;
     private final FrameLayout activityRoot;
@@ -92,15 +79,16 @@ final class AverageDetailsController {
 
         @Override
         public void handleOnBackPressed() {
-            if (predictiveBackActive) {
-                commitPredictiveBack();
-            } else {
-                dismiss(true);
-            }
+            dismiss(true);
         }
     };
 
-    private View overlay;
+    private FrameLayout overlay;
+    private DayCardMorph morph;
+    private ValueAnimator motion;
+    private float openFraction;
+    private boolean closing;
+    private int dashboardAccessibility;
     private View activeSourceCard;
     private int activeDayOffset = NO_RESTORE;
     private int activeIncrementMinutes = WidgetPreferences.INCREMENT_60_MINUTES;
@@ -142,7 +130,7 @@ final class AverageDetailsController {
     }
 
     void onSaveInstanceState(Bundle outState) {
-        if (overlay == null || activeDayOffset == NO_RESTORE) {
+        if (overlay == null || closing || activeDayOffset == NO_RESTORE) {
             return;
         }
         outState.putInt(STATE_DAY_OFFSET, activeDayOffset);
@@ -175,63 +163,19 @@ final class AverageDetailsController {
             return;
         }
 
-        predictiveBackActive = false;
-        View currentOverlay = overlay;
-        View sourceCard = activeSourceCard;
-        View detailsContainer = currentOverlay.findViewById(R.id.average_details_container);
-        backCallback.setEnabled(false);
-
-        if (!animate || sourceCard == null || !sourceCard.isAttachedToWindow()) {
-            removeOverlay(sourceCard);
+        if (!animate || !ValueAnimator.areAnimatorsEnabled()
+                || activeSourceCard == null || !activeSourceCard.isAttachedToWindow()) {
+            removeOverlay(activeSourceCard);
             return;
         }
-
-        currentOverlay.findViewById(R.id.average_details_scrim)
-                .animate()
-                .alpha(0f)
-                .setDuration(SCRIM_DURATION_MS)
-                .start();
-
-        MaterialContainerTransform transform = createContainerTransform(detailsContainer, sourceCard);
-        transform.setTransitionDirection(MaterialContainerTransform.TRANSITION_DIRECTION_RETURN);
-        transform.addTarget(sourceCard);
-        transform.addListener(new Transition.TransitionListener() {
-            private boolean finished;
-
-            @Override
-            public void onTransitionStart(Transition transition) {
-            }
-
-            @Override
-            public void onTransitionEnd(Transition transition) {
-                finish();
-            }
-
-            @Override
-            public void onTransitionCancel(Transition transition) {
-                finish();
-            }
-
-            @Override
-            public void onTransitionPause(Transition transition) {
-            }
-
-            @Override
-            public void onTransitionResume(Transition transition) {
-            }
-
-            private void finish() {
-                if (finished) {
-                    return;
-                }
-                finished = true;
-                removeOverlay(sourceCard);
-            }
-        });
-
-        TransitionManager.beginDelayedTransition(activityRoot, transform);
-        detailsContainer.setVisibility(View.INVISIBLE);
-        sourceCard.setVisibility(View.VISIBLE);
+        if (closing) return;
+        if (openFraction == 0f && morph == null) {
+            removeOverlay(activeSourceCard);
+            return;
+        }
+        closing = true;
+        predictiveBackActive = false;
+        animateCard(0f);
     }
 
     private void restorePendingState(Bundle savedInstanceState) {
@@ -263,7 +207,7 @@ final class AverageDetailsController {
         if (!details.summary.hasData()) {
             return;
         }
-        View currentOverlay = activity.getLayoutInflater()
+        FrameLayout currentOverlay = (FrameLayout) activity.getLayoutInflater()
                 .inflate(R.layout.dialog_average_details, activityRoot, false);
         View scrim = currentOverlay.findViewById(R.id.average_details_scrim);
         View detailsContainer = currentOverlay.findViewById(R.id.average_details_container);
@@ -275,6 +219,17 @@ final class AverageDetailsController {
 
         bindDialog(currentOverlay, details, activeIncrementMinutes, initialScrollY);
         scrim.setOnClickListener(v -> dismiss(true));
+        currentOverlay.findViewById(R.id.average_details_close).setOnClickListener(v -> dismiss(true));
+        View dashboard = activityRoot.findViewById(R.id.main_container);
+        dashboardAccessibility = dashboard.getImportantForAccessibility();
+        dashboard.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        ViewCompat.setAccessibilityPaneTitle(currentOverlay, activity.getString(details.titleResId));
+        ViewCompat.replaceAccessibilityAction(currentOverlay,
+                AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_DISMISS, null,
+                (view, args) -> {
+                    dismiss(true);
+                    return true;
+                });
 
         activityRoot.addView(currentOverlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -284,11 +239,13 @@ final class AverageDetailsController {
         backCallback.setEnabled(true);
         currentOverlay.requestFocus();
 
-        activityRoot.post(() -> {
-            applyContainerSize(detailsContainer);
-            if (animate) {
-                startEnterTransition(sourceCard, currentOverlay, detailsContainer);
+        applyContainerSize(detailsContainer);
+        OneShotPreDrawListener.add(currentOverlay, () -> {
+            if (overlay != currentOverlay || closing) return;
+            if (animate && ValueAnimator.areAnimatorsEnabled()) {
+                animateCard(1f);
             } else {
+                openFraction = 1f;
                 scrim.setAlpha(1f);
                 sourceCard.setVisibility(View.INVISIBLE);
                 detailsContainer.setVisibility(View.VISIBLE);
@@ -296,104 +253,39 @@ final class AverageDetailsController {
         });
     }
 
-    private void startPredictiveBack(@NonNull BackEventCompat backEvent) {
-        if (overlay == null) {
-            return;
-        }
-
+    private void startPredictiveBack(@NonNull BackEventCompat event) {
+        if (overlay == null || morph != null || closing || !ValueAnimator.areAnimatorsEnabled()) return;
         predictiveBackActive = true;
-        View detailsContainer = overlay.findViewById(R.id.average_details_container);
-        View scrim = overlay.findViewById(R.id.average_details_scrim);
-        detailsContainer.animate().cancel();
-        scrim.animate().cancel();
-        updatePredictiveBack(backEvent);
+        overlay.findViewById(R.id.average_details_container).animate().cancel();
+        overlay.findViewById(R.id.average_details_scrim).animate().cancel();
+        updatePredictiveBack(event);
     }
 
-    private void updatePredictiveBack(@NonNull BackEventCompat backEvent) {
-        if (overlay == null) {
-            return;
-        }
-
-        if (!predictiveBackActive) {
-            startPredictiveBack(backEvent);
-            return;
-        }
-
-        float clampedProgress = clamp(backEvent.getProgress());
-        View detailsContainer = overlay.findViewById(R.id.average_details_container);
-        View scrim = overlay.findViewById(R.id.average_details_scrim);
-        applyPredictiveBackProgress(
-                detailsContainer,
-                scrim,
-                clampedProgress,
-                backEvent.getSwipeEdge(),
-                backEvent.getTouchY()
-        );
+    private void updatePredictiveBack(@NonNull BackEventCompat event) {
+        if (!predictiveBackActive || overlay == null) return;
+        float remaining = 1f - event.getProgress();
+        float progress = 0.42f * (1f - remaining * remaining);
+        float wave = (float) Math.sin(Math.PI * progress);
+        int direction = event.getSwipeEdge() == BackEventCompat.EDGE_RIGHT ? -1 : 1;
+        View card = overlay.findViewById(R.id.average_details_container);
+        card.setScaleX(1f - 0.18f * progress);
+        card.setScaleY(1f - 0.18f * progress);
+        card.setTranslationX(direction * dpToPx(32) * wave);
+        card.setTranslationY(dpToPx(10) * wave);
+        overlay.findViewById(R.id.average_details_scrim).setAlpha(1f - 0.75f * progress / 0.42f);
     }
 
     private void cancelPredictiveBack() {
-        if (!predictiveBackActive || overlay == null) {
-            return;
-        }
-
+        if (!predictiveBackActive || overlay == null) return;
         predictiveBackActive = false;
-        View detailsContainer = overlay.findViewById(R.id.average_details_container);
-        View scrim = overlay.findViewById(R.id.average_details_scrim);
-        detailsContainer.animate()
-                .translationX(0f)
-                .translationY(0f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(TRANSITION_DURATION_MS)
-                .setListener(null)
-                .start();
-        scrim.animate()
-                .alpha(1f)
-                .setDuration(TRANSITION_DURATION_MS)
-                .start();
+        settleOpen();
     }
 
-    private void commitPredictiveBack() {
-        if (overlay == null) {
-            return;
-        }
-
-        predictiveBackActive = false;
-        View detailsContainer = overlay.findViewById(R.id.average_details_container);
-        View scrim = overlay.findViewById(R.id.average_details_scrim);
-        detailsContainer.animate().cancel();
-        scrim.animate().cancel();
-        dismiss(true);
-    }
-
-    private void applyPredictiveBackProgress(View detailsContainer,
-                                             View scrim,
-                                             float progress,
-                                             int swipeEdge,
-                                             float touchY) {
-        float easedProgress = 1f - ((1f - progress) * (1f - progress));
-        float scale = 1f - ((1f - PREDICTIVE_BACK_MIN_SCALE) * easedProgress);
-        float edgeDirection = swipeEdge == BackEventCompat.EDGE_RIGHT ? -1f : 1f;
-
-        detailsContainer.setPivotX(edgeDirection > 0f ? 0f : detailsContainer.getWidth());
-        detailsContainer.setPivotY(touchY > 0f
-                ? Math.max(0f, Math.min(
-                        detailsContainer.getHeight(),
-                        touchY - detailsContainer.getTop()
-                ))
-                : detailsContainer.getHeight() / 2f);
-        detailsContainer.setScaleX(scale);
-        detailsContainer.setScaleY(scale);
-        detailsContainer.setTranslationX(edgeDirection
-                * dpToPx(PREDICTIVE_BACK_TRANSLATION_X_DP)
-                * easedProgress);
-        detailsContainer.setTranslationY(dpToPx(PREDICTIVE_BACK_TRANSLATION_Y_DP)
-                * easedProgress);
-        scrim.setAlpha(1f - ((1f - PREDICTIVE_BACK_MIN_SCRIM_ALPHA) * easedProgress));
-    }
-
-    private float clamp(float value) {
-        return Math.max(0f, Math.min(1f, value));
+    private void settleOpen() {
+        View card = overlay.findViewById(R.id.average_details_container);
+        card.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f)
+                .setDuration(180).setInterpolator(new FastOutSlowInInterpolator()).start();
+        overlay.findViewById(R.id.average_details_scrim).animate().alpha(1f).setDuration(180).start();
     }
 
     private void bindDialog(View currentOverlay,
@@ -479,7 +371,9 @@ final class AverageDetailsController {
     }
 
     private String formatDate(LocalDate date) {
-        return date.format(DATE_FORMATTER);
+        Locale locale = activity.getResources().getConfiguration().getLocales().get(0);
+        String pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMMd");
+        return date.format(DateTimeFormatter.ofPattern(pattern, locale));
     }
 
     private void configureChipAnimation(ChipGroup chipGroup) {
@@ -708,15 +602,7 @@ final class AverageDetailsController {
         if (entry == null || entry.startTime == null || entry.endTime == null) {
             return "";
         }
-        ZonedDateTime start = entry.startTime.atZoneSameInstant(zoneId);
-        ZonedDateTime end = entry.endTime.atZoneSameInstant(zoneId);
-        return String.format(
-                "%02d:%02d-%02d:%02d",
-                start.getHour(),
-                start.getMinute(),
-                end.getHour(),
-                end.getMinute()
-        );
+        return PriceWindowFormatter.range(activity, entry.startTime.toInstant(), entry.endTime.toInstant(), zoneId);
     }
 
     private AveragePriceSummaryResolver.DaySummary buildDayDetails(int dayOffset) {
@@ -751,108 +637,69 @@ final class AverageDetailsController {
         detailsContainer.setLayoutParams(params);
     }
 
-    private void startEnterTransition(View sourceCard, View currentOverlay, View detailsContainer) {
-        View scrim = currentOverlay.findViewById(R.id.average_details_scrim);
-        scrim.animate()
-                .alpha(1f)
-                .setDuration(SCRIM_DURATION_MS)
-                .start();
-
-        MaterialContainerTransform transform = createContainerTransform(sourceCard, detailsContainer);
-        transform.setTransitionDirection(MaterialContainerTransform.TRANSITION_DIRECTION_ENTER);
-        transform.addTarget(detailsContainer);
-        transform.addListener(new Transition.TransitionListener() {
+    private void animateCard(float target) {
+        cancelMotion();
+        MaterialCardView row = (MaterialCardView) activeSourceCard;
+        MaterialCardView card = overlay.findViewById(R.id.average_details_container);
+        View scrim = overlay.findViewById(R.id.average_details_scrim);
+        scrim.animate().cancel();
+        card.animate().cancel();
+        if (morph == null) {
+            morph = new DayCardMorph(overlay, row, card);
+            overlay.getOverlay().add(morph);
+            morph.layout(0, 0, overlay.getWidth(), overlay.getHeight());
+            row.setVisibility(View.INVISIBLE);
+            card.setVisibility(View.INVISIBLE);
+        }
+        float start = openFraction;
+        float startDim = scrim.getAlpha();
+        motion = ValueAnimator.ofFloat(0f, 1f);
+        motion.setDuration(Math.round(Math.abs(target - start) * (target == 1f ? 330 : 260)));
+        motion.setInterpolator(new FastOutSlowInInterpolator());
+        motion.addUpdateListener(animation -> {
+            float step = (float) animation.getAnimatedValue();
+            openFraction = start + (target - start) * step;
+            morph.setFraction(openFraction);
+            scrim.setAlpha(startDim + (target - startDim) * step);
+        });
+        motion.addListener(new AnimatorListenerAdapter() {
             @Override
-            public void onTransitionStart(Transition transition) {
-            }
-
-            @Override
-            public void onTransitionEnd(Transition transition) {
-                detailsContainer.setVisibility(View.VISIBLE);
-                sourceCard.setVisibility(View.INVISIBLE);
-            }
-
-            @Override
-            public void onTransitionCancel(Transition transition) {
-                detailsContainer.setVisibility(View.VISIBLE);
-                sourceCard.setVisibility(View.INVISIBLE);
-            }
-
-            @Override
-            public void onTransitionPause(Transition transition) {
-            }
-
-            @Override
-            public void onTransitionResume(Transition transition) {
+            public void onAnimationEnd(Animator animation) {
+                motion = null;
+                overlay.getOverlay().remove(morph);
+                morph = null;
+                if (target == 1f) {
+                    card.setVisibility(View.VISIBLE);
+                } else {
+                    removeOverlay(row);
+                }
             }
         });
-
-        TransitionManager.beginDelayedTransition(activityRoot, transform);
-        sourceCard.setVisibility(View.INVISIBLE);
-        detailsContainer.setVisibility(View.VISIBLE);
+        motion.start();
     }
 
-    private MaterialContainerTransform createContainerTransform(View startView, View endView) {
-        MaterialContainerTransform transform = new MaterialContainerTransform();
-        transform.setStartView(startView);
-        transform.setEndView(endView);
-        transform.setDrawingViewId(R.id.activity_root);
-        transform.setDuration(TRANSITION_DURATION_MS);
-        transform.setScrimColor(Color.TRANSPARENT);
-        transform.setFadeMode(MaterialContainerTransform.FADE_MODE_THROUGH);
-        transform.setFitMode(MaterialContainerTransform.FIT_MODE_AUTO);
-        transform.setPathMotion(new MaterialArcMotion());
-        transform.setElevationShadowEnabled(true);
-        transform.setStartShapeAppearanceModel(createContainerShape(startView));
-        transform.setEndShapeAppearanceModel(createContainerShape(endView));
-        transform.setScaleMaskProgressThresholds(createContainerProgressThresholds());
-        transform.setShapeMaskProgressThresholds(createContainerProgressThresholds());
-        transform.setAllContainerColors(getContainerColor(endView));
-        transform.setStartElevation(getContainerElevation(startView));
-        transform.setEndElevation(getContainerElevation(endView));
-        return transform;
-    }
-
-    private MaterialContainerTransform.ProgressThresholds createContainerProgressThresholds() {
-        return new MaterialContainerTransform.ProgressThresholds(0f, 1f);
-    }
-
-    private ShapeAppearanceModel createContainerShape(View view) {
-        int cornerRadiusDp = view.getId() == R.id.average_details_container
-                ? DETAILS_CARD_CORNER_RADIUS_DP
-                : SOURCE_CARD_CORNER_RADIUS_DP;
-        return ShapeAppearanceModel.builder()
-                .setAllCornerSizes(dpToPx(cornerRadiusDp))
-                .build();
-    }
-
-    private float getContainerElevation(View view) {
-        if (view.getId() == R.id.average_details_container) {
-            return dpToPx(CONTAINER_TRANSFORM_ELEVATION_DP);
-        }
-        if (view instanceof MaterialCardView) {
-            return ((MaterialCardView) view).getCardElevation();
-        }
-        return view.getElevation();
-    }
-
-    private int getContainerColor(View view) {
-        if (view instanceof MaterialCardView) {
-            return ((MaterialCardView) view).getCardBackgroundColor().getDefaultColor();
-        }
-        return MaterialColors.getColor(
-                view,
-                com.google.android.material.R.attr.colorSurfaceContainerHigh
-        );
+    private void cancelMotion() {
+        if (motion == null) return;
+        motion.removeAllListeners();
+        motion.cancel();
+        motion = null;
     }
 
     private void removeOverlay(View sourceCard) {
+        cancelMotion();
+        if (overlay != null && morph != null) overlay.getOverlay().remove(morph);
+        morph = null;
+        closing = false;
+        predictiveBackActive = false;
+        openFraction = 0f;
         if (sourceCard != null) {
             sourceCard.setVisibility(View.VISIBLE);
         }
         if (overlay != null) {
             overlay.animate().cancel();
             activityRoot.removeView(overlay);
+            activityRoot.findViewById(R.id.main_container).setImportantForAccessibility(dashboardAccessibility);
+            if (sourceCard != null && !sourceCard.isInTouchMode()) sourceCard.requestFocus();
         }
         overlay = null;
         activeSourceCard = null;

@@ -1,6 +1,13 @@
 <resources>
 
     <style name="Theme.Flux" parent="Theme.Material3Expressive.DayNight.NoActionBar">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/flux_splash_motion</item>
+        <item name="android:windowSplashScreenBackground">?attr/colorSurface</item>
+        <item name="materialButtonStyle">@style/Widget.Flux.Button.Filled</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.Flux.Button.Outlined</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.Flux.Button.Text</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.Flux.Button.Text</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.Flux.Button.Text</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
         <item name="settingsLabelTextColor">?attr/colorOnSurfaceVariant</item>
@@ -76,9 +83,5 @@
         <item name="android:textSize">10sp</item>
     </style>
 
-    <style name="ChartTooltipAnimation">
-        <item name="android:windowEnterAnimation">@anim/chart_tooltip_fade_in</item>
-        <item name="android:windowExitAnimation">@anim/chart_tooltip_fade_out</item>
-    </style>
 
 </resources>

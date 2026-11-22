@@ -1,0 +1,32 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/atlas_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/colorSurface">
+
+    <include android:id="@+id/atlas_body" layout="@layout/atlas_body" />
+
+    <FrameLayout
+        android:id="@+id/atlas_app_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <View
+            android:id="@+id/atlas_app_bar_fill"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#17203B" />
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/atlas_toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:background="@android:color/transparent"
+            app:navigationContentDescription="@string/settings_back"
+            app:navigationIcon="@drawable/ic_settings_back"
+            app:navigationIconTint="?attr/colorOnSurface"
+            app:title="@string/atlas_title"
+            app:titleTextAppearance="@style/FluxSectionTitle" />
+    </FrameLayout>
+</FrameLayout>

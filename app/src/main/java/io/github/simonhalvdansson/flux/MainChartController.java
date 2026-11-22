@@ -3,19 +3,19 @@ package io.github.simonhalvdansson.flux;
 import android.content.SharedPreferences;
 import android.graphics.Outline;
 import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
 import android.util.Log;
 import android.util.TypedValue;
-import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewConfiguration;
 import android.view.ViewOutlineProvider;
-import android.widget.FrameLayout;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.PopupWindow;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -25,7 +25,6 @@ import androidx.interpolator.view.animation.LinearOutSlowInInterpolator;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.color.MaterialColors;
-import com.google.android.material.materialswitch.MaterialSwitch;
 
 import java.time.Duration;
 import java.time.OffsetDateTime;
@@ -39,13 +38,14 @@ final class MainChartController {
     private static final String TAG = "MainChartController";
     static final String KEY_CHART_MODE = "main_activity_chart_mode";
     static final String KEY_BAR_POOL_MODE = "main_activity_bar_pool_mode";
-    private static final String KEY_SHOW_Y_AXIS = "main_activity_show_y_axis";
+    static final String KEY_SHOW_Y_AXIS = "main_activity_show_y_axis";
     private static final int MODE_BARS = 0;
     private static final int MODE_GRAPH = 1;
     private static final int MODE_LINES = 2;
     private static final int TOOLTIP_VERTICAL_OFFSET_DP = 6;
     private static final int TOOLTIP_HORIZONTAL_PADDING_DP = 12;
     private static final int TOOLTIP_VERTICAL_PADDING_DP = 10;
+    private static final int TOOLTIP_FADE_MS = 120;
     private static final long CHART_MODE_SCALE_OUT_DURATION_MS = 135L;
     private static final long CHART_MODE_SCALE_IN_DURATION_MS = 180L;
     private static final float CHART_MODE_SCALE_OUT = 0.94f;
@@ -90,29 +90,29 @@ final class MainChartController {
     private View chartYAxisBottomGuide;
     private LinearLayout barChartContainer;
     private ImageView graphImageView;
+    private GraphUtils.SelectionMarker graphSelection;
     private View chartTouchOverlay;
     private MaterialButtonToggleGroup chartToggleGroup;
-    private MaterialSwitch chartYAxisSwitch;
-    private View barPoolContainer;
-    private MaterialButtonToggleGroup barPoolToggleGroup;
     private TextView chartYAxisTopValue;
     private TextView chartYAxisUpperMidValue;
+    private ZoneId marketZone;
     private TextView chartYAxisLowerMidValue;
     private TextView chartYAxisBottomValue;
     private BarHeightAnimator barHeightAnimator;
-    private PopupWindow chartTooltipPopup;
+    private final int[] chartPosition = new int[2];
+    private TextView tooltipText;
     private boolean shouldAnimateInitialChart;
     private boolean suppressNextBarHeightAnimation;
     private boolean suppressNextChartModePreferenceRender;
     private int chartModeTransitionId;
     private List<PriceFetcher.PriceEntry> displayedBarEntries = new ArrayList<>();
     private List<List<PriceFetcher.PriceEntry>> displayedBucketEntries = new ArrayList<>();
+    private String[] tooltipLabels = new String[0];
     private List<PriceFetcher.PriceEntry> displayedGraphEntries = new ArrayList<>();
     private double displayedGraphMaxPrice = 1.0;
     private double displayedChartScaleMax = 1.0;
     private int selectedChartBucketIndex = -1;
     private float selectedChartFraction = Float.NaN;
-    private boolean suppressNextTooltipDismissCallback;
 
     MainChartController(AppCompatActivity activity,
                         SharedPreferences sharedPreferences,
@@ -125,7 +125,7 @@ final class MainChartController {
     }
 
     static boolean isRenderPreferenceKey(String key) {
-        return KEY_CHART_MODE.equals(key) || KEY_BAR_POOL_MODE.equals(key);
+        return KEY_CHART_MODE.equals(key) || KEY_BAR_POOL_MODE.equals(key) || KEY_SHOW_Y_AXIS.equals(key);
     }
 
     void setup() {
@@ -143,17 +143,13 @@ final class MainChartController {
         graphImageView = activity.findViewById(R.id.graph_image);
         chartTouchOverlay = activity.findViewById(R.id.chart_touch_overlay);
         chartToggleGroup = activity.findViewById(R.id.main_chart_toggle_group);
-        chartYAxisSwitch = activity.findViewById(R.id.main_chart_y_axis_switch);
-        barPoolContainer = activity.findViewById(R.id.main_bar_pool_container);
-        barPoolToggleGroup = activity.findViewById(R.id.main_bar_pool_toggle_group);
         chartYAxisTopValue = activity.findViewById(R.id.chart_y_axis_top_value);
         chartYAxisUpperMidValue = activity.findViewById(R.id.chart_y_axis_upper_mid_value);
         chartYAxisLowerMidValue = activity.findViewById(R.id.chart_y_axis_lower_mid_value);
         chartYAxisBottomValue = activity.findViewById(R.id.chart_y_axis_bottom_value);
         barHeightAnimator = new BarHeightAnimator(chartContainer, BAR_IDS);
 
-        setupYAxisSwitch();
-        setupBarPoolToggle();
+        updateYAxisVisibility(isYAxisEnabled());
         setupChartModeToggle();
         setupTouchOverlay();
         configureBarShadows();
@@ -178,6 +174,8 @@ final class MainChartController {
     }
 
     void render(List<PriceFetcher.PriceEntry> allData) {
+        // The live preview can change the chart mode while the dashboard is stopped.
+        chartToggleGroup.check(getChartModeButtonId(getChartMode()));
         clearSelection(false);
 
         if (allData == null || allData.isEmpty()) {
@@ -199,9 +197,8 @@ final class MainChartController {
         chartContainer.setVisibility(View.VISIBLE);
         chartTouchOverlay.setEnabled(true);
 
-        int currentIndex = CurrentPriceResolver.findCurrentIndex(allData);
-        PriceFetcher.PriceEntry currentEntry = allData.get(currentIndex);
-        OffsetDateTime currentHourStart = currentEntry.startTime.truncatedTo(ChronoUnit.HOURS);
+        marketZone = RegionConfig.getZoneId(PriceRepository.getSelectedCountryCode(activity, sharedPreferences));
+        OffsetDateTime currentHourStart = OffsetDateTime.now(marketZone).truncatedTo(ChronoUnit.HOURS);
 
         int currentHourIndex = 0;
         long bestDiff = Long.MAX_VALUE;
@@ -224,9 +221,10 @@ final class MainChartController {
 
         displayedBarEntries = BarChartUtils.applyCurrentPriceToDisplayedBars(
                 new ArrayList<>(hourlyData.subList(firstHourIndex, lastHourIndex + 1)),
-                currentEntry
+                CurrentPriceResolver.findCurrentEntry(allData)
         );
         displayedBucketEntries = buildDisplayedBucketEntries(displayedBarEntries, allData);
+        tooltipLabels = new String[displayedBucketEntries.size()];
         displayedGraphEntries = getEntriesInRange(
                 allData,
                 displayedBarEntries.get(0).startTime,
@@ -253,43 +251,16 @@ final class MainChartController {
             renderGraph(chartMode, displayedGraphEntries, displayedChartScaleMax);
         }
 
-        logChartDiagnostics(allData, hourlyData, displayedGraphEntries, chartMode);
+        if (Log.isLoggable(TAG, Log.VERBOSE)) {
+            logChartDiagnostics(allData, hourlyData, displayedGraphEntries, chartMode);
+        }
         updateTimeLabels(displayedBarEntries);
-    }
-
-    private void setupYAxisSwitch() {
-        chartYAxisSwitch.setChecked(isYAxisEnabled());
-        updateYAxisVisibility(chartYAxisSwitch.isChecked());
-        chartYAxisSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            sharedPreferences.edit()
-                    .putBoolean(KEY_SHOW_Y_AXIS, isChecked)
-                    .apply();
-            updateYAxisVisibility(isChecked);
-            clearSelection(false);
-            chartVisualContainer.post(renderCallback);
-        });
-    }
-
-    private void setupBarPoolToggle() {
-        barPoolToggleGroup.setSelectionRequired(true);
-        barPoolToggleGroup.check(getBarPoolButtonId(getBarPoolMode()));
-        barPoolToggleGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            if (!isChecked) {
-                return;
-            }
-            sharedPreferences.edit()
-                    .putInt(KEY_BAR_POOL_MODE, getBarPoolModeForButton(checkedId))
-                    .apply();
-            clearSelection(false);
-            renderCallback.run();
-        });
     }
 
     private void setupChartModeToggle() {
         syncChartModeButtonIconTints();
         chartToggleGroup.setSelectionRequired(true);
         chartToggleGroup.check(getChartModeButtonId(getChartMode()));
-        updateBarPoolVisibility(getChartMode());
         chartToggleGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (!isChecked) {
                 return;
@@ -303,7 +274,6 @@ final class MainChartController {
             sharedPreferences.edit()
                     .putInt(KEY_CHART_MODE, chartMode)
                     .apply();
-            updateBarPoolVisibility(chartMode);
             clearSelection(false);
             animateChartModeChange();
         });
@@ -321,32 +291,91 @@ final class MainChartController {
             return;
         }
         button.setIconTint(button.getTextColors());
-    }
-
-    private void updateBarPoolVisibility(int chartMode) {
-        boolean visible = chartMode == MODE_BARS;
-        barPoolContainer.setVisibility(visible ? View.VISIBLE : View.GONE);
-        setViewEnabled(barPoolContainer, visible);
-    }
-
-    private void setViewEnabled(View view, boolean enabled) {
-        view.setEnabled(enabled);
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                setViewEnabled(group.getChildAt(i), enabled);
-            }
+        if (activity.getResources().getConfiguration().fontScale >= 1.3f) {
+            button.setIcon(null);
         }
     }
 
     private void setupTouchOverlay() {
-        chartTouchOverlay.setOnTouchListener((v, event) -> {
-            if (event.getAction() == MotionEvent.ACTION_UP) {
-                v.performClick();
-                showTooltip(event);
-                return true;
+        chartTouchOverlay.setContentDescription(activity.getString(R.string.chart_inspect_label));
+        chartTouchOverlay.setOnClickListener(v -> {
+            if (tooltipText == null) inspectBucket(currentInspectionBucket());
+        });
+        chartTouchOverlay.setOnKeyListener((v, code, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT) return inspectBucket(currentInspectionBucket() - 1);
+            if (code == KeyEvent.KEYCODE_DPAD_RIGHT) return inspectBucket(currentInspectionBucket() + 1);
+            return false;
+        });
+        chartTouchOverlay.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                int bucket = currentInspectionBucket();
+                if (bucket > 0) {
+                    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+                            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, activity.getString(R.string.chart_previous_hour)));
+                }
+                if (bucket + 1 < displayedBarEntries.size()) {
+                    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+                            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, activity.getString(R.string.chart_next_hour)));
+                }
             }
-            return event.getAction() == MotionEvent.ACTION_DOWN;
+
+            @Override
+            public boolean performAccessibilityAction(View host, int action, Bundle arguments) {
+                if (action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) return inspectBucket(currentInspectionBucket() - 1);
+                if (action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) return inspectBucket(currentInspectionBucket() + 1);
+                return super.performAccessibilityAction(host, action, arguments);
+            }
+        });
+
+        chartTouchOverlay.setOnTouchListener(new View.OnTouchListener() {
+            private final int slop = ViewConfiguration.get(activity).getScaledTouchSlop();
+            private float downX, downY;
+            private boolean scrubbing, scrolling;
+
+            @Override
+            public boolean onTouch(View view, MotionEvent event) {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downX = event.getX();
+                        downY = event.getY();
+                        scrubbing = scrolling = false;
+                        view.getParent().requestDisallowInterceptTouchEvent(true);
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        if (scrolling) return true;
+                        float dx = Math.abs(event.getX() - downX);
+                        float dy = Math.abs(event.getY() - downY);
+                        if (!scrubbing && Math.max(dx, dy) > slop) {
+                            if (dy >= dx) {
+                                scrolling = true;
+                                clearSelection(true);
+                                view.getParent().requestDisallowInterceptTouchEvent(false);
+                                return true;
+                            }
+                            scrubbing = true;
+                        }
+                        if (scrubbing) inspectAt(event.getX());
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        view.getParent().requestDisallowInterceptTouchEvent(false);
+                        if (!scrolling) {
+                            inspectAt(event.getX());
+                            if (!scrubbing) view.performClick();
+                        }
+                        return true;
+                    case MotionEvent.ACTION_POINTER_DOWN:
+                    case MotionEvent.ACTION_CANCEL:
+                        scrolling = true;
+                        clearSelection(true);
+                        view.getParent().requestDisallowInterceptTouchEvent(false);
+                        return true;
+                    default:
+                        return true;
+                }
+            }
         });
     }
 
@@ -439,7 +468,7 @@ final class MainChartController {
         );
 
         for (int barId : BAR_IDS) {
-            ImageView bar = activity.findViewById(barId);
+            View bar = activity.findViewById(barId);
             bar.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
@@ -471,12 +500,12 @@ final class MainChartController {
         boolean suppressBarHeightAnimation = suppressNextBarHeightAnimation;
         suppressNextBarHeightAnimation = false;
 
-        ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
+        ZonedDateTime now = ZonedDateTime.now(marketZone);
         int maxBarHeightPx = resolveMaxBarHeightPx();
         int[] targetHeightsPx = new int[BAR_IDS.length];
         boolean[] targetVisibilities = new boolean[BAR_IDS.length];
         for (int i = 0; i < BAR_IDS.length; i++) {
-            ImageView bar = activity.findViewById(BAR_IDS[i]);
+            View bar = activity.findViewById(BAR_IDS[i]);
             if (i < displayEntries.size()) {
                 PriceFetcher.PriceEntry entry = displayEntries.get(i);
                 targetHeightsPx[i] = Math.round(
@@ -558,8 +587,7 @@ final class MainChartController {
                     graphDisplayEntries,
                     graphMaxPrice,
                     width,
-                    height,
-                    selectedChartFraction
+                    height
             ));
             animateGraphIfNeeded();
             return;
@@ -571,21 +599,27 @@ final class MainChartController {
                 graphMaxPrice,
                 width,
                 height,
-                ZonedDateTime.now(ZoneId.systemDefault()),
-                selectedChartFraction
+                ZonedDateTime.now(marketZone)
         ));
         animateGraphIfNeeded();
     }
 
     private void updateTimeLabels(List<PriceFetcher.PriceEntry> displayEntries) {
+        boolean use24Hours = android.text.format.DateFormat.is24HourFormat(activity);
+        java.time.format.DateTimeFormatter hourFormat = java.time.format.DateTimeFormatter.ofPattern(
+                use24Hours ? "HH" : "ha", activity.getResources().getConfiguration().getLocales().get(0));
         for (int i = 0; i < TIME_LABEL_IDS.length; i++) {
             TextView label = activity.findViewById(TIME_LABEL_IDS[i]);
             int barIndex = TIME_BAR_INDICES[i];
-            if (barIndex < displayEntries.size()) {
+            boolean dense = use24Hours && activity.getResources().getConfiguration().fontScale < 1.3f;
+            boolean showSlot = dense || i % 2 == 0;
+            label.setVisibility(showSlot ? View.VISIBLE : View.GONE);
+            label.setSingleLine();
+            if (barIndex < displayEntries.size() && showSlot) {
                 ZonedDateTime start = displayEntries.get(barIndex)
                         .startTime
-                        .atZoneSameInstant(ZoneId.systemDefault());
-                label.setText(String.format("%02d", start.getHour()));
+                        .atZoneSameInstant(marketZone);
+                label.setText(hourFormat.format(start));
             } else {
                 label.setText("");
             }
@@ -613,42 +647,45 @@ final class MainChartController {
             List<PriceFetcher.PriceEntry> buckets,
             List<PriceFetcher.PriceEntry> allEntries) {
         List<List<PriceFetcher.PriceEntry>> bucketEntries = new ArrayList<>();
+        int first = 0;
         for (PriceFetcher.PriceEntry bucket : buckets) {
             List<PriceFetcher.PriceEntry> entries = new ArrayList<>();
-            for (PriceFetcher.PriceEntry entry : allEntries) {
-                if (entry.endTime.isAfter(bucket.startTime) && entry.startTime.isBefore(bucket.endTime)) {
-                    entries.add(entry);
-                } else if (entry.startTime.isAfter(bucket.endTime)) {
-                    break;
-                }
+            while (first < allEntries.size() && !allEntries.get(first).endTime.isAfter(bucket.startTime)) first++;
+            for (int i = first; i < allEntries.size(); i++) {
+                PriceFetcher.PriceEntry entry = allEntries.get(i);
+                if (!entry.startTime.isBefore(bucket.endTime)) break;
+                if (entry.endTime.isAfter(bucket.startTime)) entries.add(entry);
             }
             bucketEntries.add(entries);
         }
         return bucketEntries;
     }
 
-    private void showTooltip(MotionEvent event) {
-        if (displayedBarEntries.isEmpty()) {
-            return;
-        }
+    private int currentInspectionBucket() {
+        if (selectedChartBucketIndex >= 0) return selectedChartBucketIndex;
+        return Math.max(0, CurrentPriceResolver.findCurrentIndex(displayedBarEntries));
+    }
 
+    private boolean inspectBucket(int bucket) {
+        if (bucket < 0 || bucket >= displayedBarEntries.size() || !chartTouchOverlay.isEnabled()) return false;
+        inspectAt(chartTouchOverlay.getWidth() * (bucket + 0.5f) / displayedBarEntries.size());
+        return true;
+    }
+
+    private void inspectAt(float localX) {
         int width = chartTouchOverlay.getWidth();
-        if (width <= 0) {
-            return;
+        int count = displayedBarEntries.size();
+        if (width <= 0 || count == 0) return;
+        float fraction = Math.max(0f, Math.min(1f, localX / width));
+        int bucket = Math.min(count - 1, (int) (fraction * count));
+        boolean newBucket = bucket != selectedChartBucketIndex || tooltipText == null;
+        if (newBucket || getChartMode() != MODE_BARS) updateSelection(bucket, fraction);
+        if (newBucket) {
+            if (tooltipLabels[bucket] == null) tooltipLabels[bucket] = buildTooltipText(bucket);
+            String text = tooltipLabels[bucket];
+            chartTouchOverlay.setStateDescription(text);
+            showTooltip(text, width * (bucket + 0.5f) / count);
         }
-
-        float clampedX = Math.max(0f, Math.min(event.getX(), width - 1f));
-        float selectedFraction = clampedX / (float) Math.max(1, width - 1);
-        int bucketIndex = Math.min(
-                displayedBarEntries.size() - 1,
-                Math.max(0, (int) ((clampedX / (float) width) * displayedBarEntries.size()))
-        );
-        updateSelection(bucketIndex, selectedFraction);
-        showTooltipPopup(
-                buildTooltipText(bucketIndex),
-                event.getRawX(),
-                event.getRawY()
-        );
     }
 
     private String buildTooltipText(int bucketIndex) {
@@ -702,108 +739,83 @@ final class MainChartController {
     }
 
     private String formatTimeRangeForTooltip(OffsetDateTime startTime, OffsetDateTime endTime) {
-        ZonedDateTime start = startTime.atZoneSameInstant(ZoneId.systemDefault());
-        ZonedDateTime end = endTime.atZoneSameInstant(ZoneId.systemDefault());
-        long minutes = Duration.between(start, end).toMinutes();
-        if (minutes == 15) {
-            return String.format("%02d:%02d", start.getHour(), start.getMinute());
-        }
-        return String.format(
-                "%02d:%02d-%02d:%02d",
-                start.getHour(),
-                start.getMinute(),
-                end.getHour(),
-                end.getMinute()
-        );
+        return PriceWindowFormatter.range(activity, startTime.toInstant(), endTime.toInstant(), marketZone);
     }
 
-    private void showTooltipPopup(String text, float rawX, float rawY) {
-        if (text == null || text.isEmpty()) {
-            clearSelection(true);
-            return;
+    private void showTooltip(String text, float localX) {
+        ViewGroup root = (ViewGroup) activity.getWindow().getDecorView();
+        if (tooltipText == null) {
+            createTooltip();
+            root.getOverlay().add(tooltipText);
+            tooltipText.setAlpha(0f);
+            tooltipText.animate().alpha(1f).setDuration(TOOLTIP_FADE_MS).start();
         }
+        tooltipText.setText(text);
+        int margin = dpToPx(4);
+        var insets = root.getRootWindowInsets().getInsets(android.view.WindowInsets.Type.systemBars()
+                | android.view.WindowInsets.Type.displayCutout());
+        int available = Math.max(1, root.getWidth() - insets.left - insets.right - 2 * margin);
+        tooltipText.measure(View.MeasureSpec.makeMeasureSpec(available, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int width = tooltipText.getMeasuredWidth(), height = tooltipText.getMeasuredHeight();
+        chartTouchOverlay.getLocationInWindow(chartPosition);
+        int x = Math.max(insets.left + margin, Math.min(Math.round(chartPosition[0] + localX - width / 2f),
+                root.getWidth() - insets.right - width - margin));
+        int y = Math.max(insets.top + margin, chartPosition[1] - height - dpToPx(TOOLTIP_VERTICAL_OFFSET_DP));
+        tooltipText.layout(x, y, x + width, y + height);
+    }
 
-        dismissTooltipPopup(true);
+    void dismissTooltipOnOutsideTouch(MotionEvent event) {
+        if (tooltipText == null || event.getActionMasked() != MotionEvent.ACTION_DOWN) return;
+        chartTouchOverlay.getLocationInWindow(chartPosition);
+        float x = event.getX() - chartPosition[0], y = event.getY() - chartPosition[1];
+        if (x < 0 || x >= chartTouchOverlay.getWidth() || y < 0 || y >= chartTouchOverlay.getHeight()) {
+            clearSelection(true);
+        }
+    }
 
-        TextView tooltipView = new TextView(activity);
-        tooltipView.setText(text);
-        tooltipView.setTextColor(MaterialColors.getColor(
-                tooltipView,
+    private void createTooltip() {
+        tooltipText = new TextView(activity);
+        tooltipText.setTextColor(MaterialColors.getColor(
+                tooltipText,
                 com.google.android.material.R.attr.colorOnSurface
         ));
-        tooltipView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        tooltipView.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
+        tooltipText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        tooltipText.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         int horizontalPadding = dpToPx(TOOLTIP_HORIZONTAL_PADDING_DP);
         int verticalPadding = dpToPx(TOOLTIP_VERTICAL_PADDING_DP);
-        tooltipView.setPadding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding);
+        tooltipText.setPadding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding);
 
         GradientDrawable background = new GradientDrawable();
         background.setColor(MaterialColors.getColor(
-                tooltipView,
+                tooltipText,
                 com.google.android.material.R.attr.colorSurfaceContainerHighest
         ));
         background.setCornerRadius(dpToPx(14));
-        tooltipView.setBackground(background);
-        tooltipView.setElevation(dpToPx(12));
-
-        int shadowPadding = dpToPx(24);
-        FrameLayout tooltipContainer = new FrameLayout(activity);
-        tooltipContainer.setClipChildren(false);
-        tooltipContainer.setClipToPadding(false);
-        tooltipContainer.setPadding(shadowPadding, shadowPadding, shadowPadding, shadowPadding);
-        tooltipContainer.addView(tooltipView, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT
-        ));
-
-        tooltipContainer.measure(
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        );
-
-        chartTooltipPopup = new PopupWindow(tooltipContainer, -2, -2, false);
-        chartTooltipPopup.setAnimationStyle(R.style.ChartTooltipAnimation);
-        chartTooltipPopup.setBackgroundDrawable(new ColorDrawable(android.graphics.Color.TRANSPARENT));
-        chartTooltipPopup.setOutsideTouchable(true);
-        chartTooltipPopup.setClippingEnabled(false);
-        chartTooltipPopup.setOnDismissListener(() -> {
-            chartTooltipPopup = null;
-            if (suppressNextTooltipDismissCallback) {
-                suppressNextTooltipDismissCallback = false;
-                return;
-            }
-            clearSelection(true);
-        });
-
-        View root = activity.getWindow().getDecorView();
-        int popupWidth = tooltipContainer.getMeasuredWidth();
-        int popupHeight = tooltipContainer.getMeasuredHeight();
-        int margin = dpToPx(4);
-        int x = Math.round(rawX - (popupWidth / 2f));
-        x = Math.max(margin, Math.min(x, root.getWidth() - popupWidth - margin));
-        int y = Math.round(rawY - popupHeight - dpToPx(TOOLTIP_VERTICAL_OFFSET_DP));
-        y = Math.max(margin, y);
-
-        chartTooltipPopup.showAtLocation(root, Gravity.NO_GRAVITY, x, y);
-    }
-
-    private void dismissTooltipPopup(boolean suppressDismissCallback) {
-        if (chartTooltipPopup == null) {
-            return;
-        }
-        suppressNextTooltipDismissCallback = suppressDismissCallback;
-        PopupWindow popup = chartTooltipPopup;
-        chartTooltipPopup = null;
-        popup.dismiss();
+        tooltipText.setBackground(background);
+        tooltipText.setElevation(dpToPx(12));
     }
 
     private void clearSelection(boolean rerenderChart) {
-        dismissTooltipPopup(true);
-        boolean hadSelection = selectedChartBucketIndex >= 0 || !Float.isNaN(selectedChartFraction);
+        if (tooltipText != null) {
+            TextView label = tooltipText;
+            tooltipText = null;
+            ViewGroup root = (ViewGroup) activity.getWindow().getDecorView();
+            label.animate().cancel();
+            if (rerenderChart) {
+                label.animate().alpha(0f).setDuration(TOOLTIP_FADE_MS)
+                        .withEndAction(() -> root.getOverlay().remove(label)).start();
+            } else {
+                root.getOverlay().remove(label);
+            }
+        }
+        if (selectedChartBucketIndex >= 0) chartTouchOverlay.setStateDescription(null);
+        clearGraphSelection();
+        int previous = selectedChartBucketIndex;
         selectedChartBucketIndex = -1;
         selectedChartFraction = Float.NaN;
-        if (hadSelection && rerenderChart) {
-            rerenderSelectionState();
+        if (previous >= 0 && rerenderChart) {
+            rerenderSelectionState(previous);
         }
     }
 
@@ -812,38 +824,45 @@ final class MainChartController {
                 && Math.abs(selectedChartFraction - selectionFraction) < 0.0001f) {
             return;
         }
+        int previous = selectedChartBucketIndex;
         selectedChartBucketIndex = bucketIndex;
         selectedChartFraction = selectionFraction;
-        rerenderSelectionState();
+        rerenderSelectionState(previous);
     }
 
-    private void rerenderSelectionState() {
+    private void rerenderSelectionState(int previous) {
         if (chartContainer.getVisibility() != View.VISIBLE) {
             return;
         }
         int chartMode = getChartMode();
         if (chartMode == MODE_BARS) {
-            updateBarSelectionState();
+            ZonedDateTime now = ZonedDateTime.now(marketZone);
+            setBarSelected(previous, false, now);
+            setBarSelected(selectedChartBucketIndex, true, now);
             return;
         }
-        if (!displayedGraphEntries.isEmpty()) {
-            renderGraph(chartMode, displayedGraphEntries, displayedChartScaleMax);
+        if (Float.isNaN(selectedChartFraction) || displayedGraphEntries.isEmpty()) return;
+        if (graphSelection == null) {
+            graphSelection = new GraphUtils.SelectionMarker(activity, displayedGraphEntries,
+                    displayedChartScaleMax, chartMode == MODE_LINES);
+            graphImageView.getOverlay().add(graphSelection);
+        }
+        boolean overPrice = graphSelection.moveTo(selectedChartFraction, graphImageView.getWidth(), graphImageView.getHeight());
+        int opacity = overPrice ? 255 : 0;
+        if (graphSelection.getAlpha() != opacity) graphSelection.setAlpha(opacity);
+    }
+
+    private void clearGraphSelection() {
+        if (graphSelection != null) {
+            graphImageView.getOverlay().remove(graphSelection);
+            graphSelection = null;
         }
     }
 
-    private void updateBarSelectionState() {
-        ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
-        for (int i = 0; i < BAR_IDS.length; i++) {
-            ImageView bar = activity.findViewById(BAR_IDS[i]);
-            if (i >= displayedBarEntries.size()) {
-                continue;
-            }
-            bar.setBackgroundResource(BarChartUtils.resolveBarBackgroundRes(
-                    displayedBarEntries.get(i),
-                    now,
-                    i == selectedChartBucketIndex
-            ));
-        }
+    private void setBarSelected(int index, boolean selected, ZonedDateTime now) {
+        if (index < 0 || index >= displayedBarEntries.size()) return;
+        barChartContainer.findViewById(BAR_IDS[index]).setBackgroundResource(
+                BarChartUtils.resolveBarBackgroundRes(displayedBarEntries.get(index), now, selected));
     }
 
     private int getChartMode() {
@@ -878,26 +897,6 @@ final class MainChartController {
         int storedMode = sharedPreferences.getInt(KEY_BAR_POOL_MODE, WidgetPreferences.POOL_MODE_AVERAGE);
         if (storedMode == WidgetPreferences.POOL_MODE_MIN || storedMode == WidgetPreferences.POOL_MODE_MAX) {
             return storedMode;
-        }
-        return WidgetPreferences.POOL_MODE_AVERAGE;
-    }
-
-    private int getBarPoolButtonId(int poolMode) {
-        if (poolMode == WidgetPreferences.POOL_MODE_MIN) {
-            return R.id.main_bar_pool_min_button;
-        }
-        if (poolMode == WidgetPreferences.POOL_MODE_MAX) {
-            return R.id.main_bar_pool_max_button;
-        }
-        return R.id.main_bar_pool_average_button;
-    }
-
-    private int getBarPoolModeForButton(int buttonId) {
-        if (buttonId == R.id.main_bar_pool_min_button) {
-            return WidgetPreferences.POOL_MODE_MIN;
-        }
-        if (buttonId == R.id.main_bar_pool_max_button) {
-            return WidgetPreferences.POOL_MODE_MAX;
         }
         return WidgetPreferences.POOL_MODE_AVERAGE;
     }
@@ -981,6 +980,7 @@ final class MainChartController {
         };
         String countryCode = getSelectedCountryCode();
 
+        int labelWidth = dpToPx(32);
         for (int i = 0; i < ChartYAxisUtils.TICK_FRACTIONS.length; i++) {
             double tickValue = ChartYAxisUtils.normalizeTickValue(
                     safeMaxPrice * ChartYAxisUtils.TICK_FRACTIONS[i]
@@ -992,6 +992,14 @@ final class MainChartController {
                     ChartYAxisUtils.TICK_FRACTIONS[i],
                     countryCode
             );
+            TextView label = tickLabels[i];
+            labelWidth = Math.max(labelWidth,
+                    (int) Math.ceil(label.getPaint().measureText(label.getText().toString())) + dpToPx(4));
+        }
+        if (chartYAxisContainer.getLayoutParams().width != labelWidth) {
+            chartYAxisContainer.getLayoutParams().width = labelWidth;
+            chartYAxisSpacer.getLayoutParams().width = labelWidth;
+            chartContainer.requestLayout();
         }
         setYAxisTicksVisible(true);
     }

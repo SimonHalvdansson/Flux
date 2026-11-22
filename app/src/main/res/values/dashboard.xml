@@ -1,0 +1,55 @@
+<resources>
+    <string name="chart_inspect_label">Inspect electricity prices</string>
+    <string name="chart_next_hour">Next hour</string>
+    <string name="chart_previous_hour">Previous hour</string>
+    <string name="dashboard_settings">Settings</string>
+    <string name="dashboard_curve">Price curve</string>
+    <string name="dashboard_daily">Daily averages</string>
+    <string name="dashboard_loading">Fetching prices…</string>
+    <string name="dashboard_no_interval">No price for this interval</string>
+    <string name="dashboard_day_price">%1$s %2$s</string>
+    <string name="dashboard_day_range">↓ %1$s   ↑ %2$s</string>
+    <string name="dashboard_spoken_range">Low %1$s, high %2$s %3$s</string>
+    <string name="dashboard_pending">Awaiting prices</string>
+    <dimen name="dashboard_gutter">16dp</dimen>
+    <style name="FluxSectionTitle" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:fontFamily">@font/google_sans_flex_rounded</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textSize">22sp</item>
+    </style>
+    <style name="FluxChartBar" parent="android:Widget">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">8dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginHorizontal">1dp</item>
+        <item name="android:background">@drawable/bar_rounded</item>
+        <item name="android:contentDescription">@null</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+    <style name="FluxChartTime" parent="android:Widget.TextView">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:fontFamily">@font/productsans_medium</item>
+        <item name="android:gravity">start</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <string name="replay_icon">Replay Flux icon animation</string>
+    <style name="FluxMarketName">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:fontFamily">@font/google_sans_flex_rounded</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+</resources>

@@ -1,0 +1,48 @@
+<resources>
+    <string name="atlas_link">Europe</string>
+    <string name="atlas_title">European prices</string>
+    <string name="atlas_recenter">Recenter on Europe</string>
+    <string name="atlas_zoom_in">Zoom in</string>
+    <string name="atlas_zoom_out">Zoom out</string>
+    <string name="atlas_earlier">Previous 15 minutes</string>
+    <string name="atlas_later">Next 15 minutes</string>
+    <string name="atlas_live_time">Now · %1$s</string>
+    <string name="atlas_browse_time">%1$s · %2$s</string>
+    <string name="atlas_return_now">Back to now</string>
+    <string name="atlas_nearest">Show published prices</string>
+    <string name="atlas_scrub_time">Browse price intervals</string>
+    <string name="atlas_markets">Markets</string>
+    <string name="atlas_sort_price">Lowest first</string>
+    <string name="atlas_sort_name">A–Z</string>
+    <string name="atlas_sort_label">Sort markets</string>
+    <string name="atlas_unit">€/MWh</string>
+    <string name="atlas_sort_to_name">Sort alphabetically</string>
+    <string name="atlas_sort_to_price">Sort by lowest price</string>
+    <string name="atlas_legend_high">%1$s €/MWh</string>
+    <string name="atlas_count_unit">%1$s · €/MWh</string>
+    <string name="atlas_single">Wholesale price</string>
+    <string name="atlas_zone_mean">Mean of %1$d bidding zones</string>
+    <string name="atlas_partial">Mean of %1$d of %2$d zones</string>
+    <string name="atlas_loading">Loading market prices…</string>
+    <string name="atlas_missing">No published price</string>
+    <string name="atlas_no_coverage">No prices for this country in the feed</string>
+    <string name="atlas_coverage">%1$d of %2$d countries reporting</string>
+    <string name="atlas_fetch_issue">Some markets could not refresh. Showing available published prices.</string>
+    <string name="atlas_source">ENTSO-E day-ahead wholesale prices, before taxes and fees. Each country shows the arithmetic mean of its available bidding zones.</string>
+    <string name="atlas_zone_price">%1$s   %2$s</string>
+    <string name="atlas_accessible_row">%1$s, %2$s euros per megawatt-hour</string>
+    <string name="atlas_no_data_key">No data</string>
+    <dimen name="atlas_height">340dp</dimen>
+    <dimen name="atlas_map_gutter">0dp</dimen>
+    <dimen name="atlas_map_radius">0dp</dimen>
+    <bool name="atlas_edge_map">true</bool>
+    <style name="AtlasMapButton" parent="Widget.Flux.Button.IconTonal">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:insetTop">4dp</item>
+        <item name="android:insetBottom">4dp</item>
+        <item name="iconSize">20dp</item>
+        <item name="backgroundTint">#E22A354F</item>
+        <item name="iconTint">#F4F6FF</item>
+    </style>
+</resources>

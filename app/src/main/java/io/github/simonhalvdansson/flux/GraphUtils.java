@@ -4,6 +4,13 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.LinearGradient;
+import android.graphics.Shader;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.view.Gravity;
 import android.util.TypedValue;
 
 import androidx.core.content.ContextCompat;
@@ -28,6 +35,7 @@ public class GraphUtils {
     private static final float GRID_ALPHA = 0.25f;
     private static final float SELECTION_DOT_RADIUS_DP = 5f;
     private static final float SELECTION_DOT_HALO_RADIUS_DP = 9f;
+    private static final int CUBIC_SUBDIVISIONS = 8;
     private static final int FILL_TOP_ALPHA = 140;
 
     private static final class GraphPalette {
@@ -82,18 +90,6 @@ public class GraphUtils {
         android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
         float lineWidthPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, LINE_WIDTH_DP, dm);
         float circleRadius = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, CIRCLE_RADIUS_DP, dm);
-        float padSlopPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, PAD_SLOP_DP, dm);
-        float selectionDotRadius = TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP,
-                SELECTION_DOT_RADIUS_DP,
-                dm
-        );
-        float selectionHaloRadius = TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP,
-                SELECTION_DOT_HALO_RADIUS_DP,
-                dm
-        );
-
         final int n = data.size();
         float[] magnitudes = new float[n];
         for (int i = 0; i < n; i++) {
@@ -114,7 +110,7 @@ public class GraphUtils {
             }
         }
 
-        final int subdiv = 8;
+        final int subdiv = CUBIC_SUBDIVISIONS;
         final int totalPts = (n - 1) * subdiv + 1;
 
         Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -122,15 +118,11 @@ public class GraphUtils {
         line.setStrokeWidth(lineWidthPx);
         line.setStrokeCap(Paint.Cap.ROUND);
 
-        float padX = lineWidthPx / 2f + padSlopPx;
-        float padTop = Math.max(lineWidthPx / 2f + padSlopPx, circleRadius + padSlopPx);
-        float padBottom = lineWidthPx / 2f + padSlopPx;
-
-        float usableW = Math.max(1f, widthPx - (2f * padX));
-        float usableH = Math.max(1f, heightPx - padTop - padBottom);
-        float stepX = usableW / (float) (totalPts - 1);
-        float leftX = padX;
-        float bottomY = heightPx - padBottom;
+        PlotArea area = new PlotArea(widthPx, heightPx, dm.density, false);
+        float usableH = area.height;
+        float stepX = area.width / (float) (totalPts - 1);
+        float leftX = area.left;
+        float bottomY = area.bottom;
 
         ZonedDateTime firstStart = data.get(0).startTime.atZoneSameInstant(ZoneId.systemDefault());
         float stepsFromStart = (float) (Duration.between(firstStart, now).toMinutes() / (float) stepMinutes);
@@ -146,18 +138,20 @@ public class GraphUtils {
         float nowYVal = catmullRom(magnitudes[i0c], magnitudes[i1c], magnitudes[i2c], magnitudes[i3c], tNow);
         float nowYClamped = Math.max(0f, Math.min((float) maxPrice, nowYVal));
         float currentX = leftX + (nowPt * stepX);
-        float currentY = heightPx - padBottom - ((nowYClamped / (float) maxPrice) * usableH);
+        float currentY = bottomY - ((nowYClamped / (float) maxPrice) * usableH);
         boolean currentIsNegative = isEntryNegative(data, base);
 
         int layerId = canvas.saveLayer(0, 0, widthPx, heightPx, null);
 
         float y0c = Math.max(0f, Math.min((float) maxPrice, magnitudes[0]));
         float prevX = leftX;
-        float prevY = heightPx - padBottom - ((y0c / (float) maxPrice) * usableH);
+        float prevY = bottomY - ((y0c / (float) maxPrice) * usableH);
         int ptIndex = 1;
 
-        float[] ySamp = new float[totalPts];
-        ySamp[0] = prevY;
+        Path fillPath = new Path();
+        Paint positiveFill = fillPaint(heightPx, positivePalette.future);
+        Paint negativePastFill = fillPaint(heightPx, negativePalette.past);
+        Paint negativeFutureFill = fillPaint(heightPx, negativePalette.future);
 
         for (int i = 0; i < n - 1; i++) {
             int i0 = Math.max(0, i - 1);
@@ -167,34 +161,33 @@ public class GraphUtils {
             boolean segmentIsNegative = data.get(i).pricePerKwh < 0;
             int segmentPastColor = resolveLineColor(segmentIsNegative, true, positivePalette, negativePalette);
             int segmentFutureColor = resolveLineColor(segmentIsNegative, false, positivePalette, negativePalette);
-            int segmentPastFillColor = resolveEffectColor(segmentIsNegative, true, positivePalette, negativePalette);
-            int segmentFutureFillColor = resolveEffectColor(segmentIsNegative, false, positivePalette, negativePalette);
+            Paint pastFill = segmentIsNegative ? negativePastFill : positiveFill;
+            Paint futureFill = segmentIsNegative ? negativeFutureFill : positiveFill;
 
             for (int s = 1; s <= subdiv; s++) {
                 float t = s / (float) subdiv;
                 float yInterp = catmullRom(magnitudes[i0], magnitudes[i1], magnitudes[i2], magnitudes[i3], t);
                 float yVal = Math.max(0f, Math.min((float) maxPrice, yInterp));
                 float x = leftX + (ptIndex * stepX);
-                float yPix = heightPx - padBottom - ((yVal / (float) maxPrice) * usableH);
+                float yPix = bottomY - ((yVal / (float) maxPrice) * usableH);
 
                 if (prevX < currentX && x > currentX) {
                     float ratio = (currentX - prevX) / (x - prevX);
                     float splitY = prevY + (ratio * (yPix - prevY));
-                    drawFillSegment(canvas, prevX, prevY, currentX, splitY, bottomY, heightPx, segmentPastFillColor);
+                    drawFillSegment(canvas, fillPath, pastFill, prevX, prevY, currentX, splitY, bottomY);
                     line.setColor(segmentPastColor);
                     canvas.drawLine(prevX, prevY, currentX, splitY, line);
-                    drawFillSegment(canvas, currentX, splitY, x, yPix, bottomY, heightPx, segmentFutureFillColor);
+                    drawFillSegment(canvas, fillPath, futureFill, currentX, splitY, x, yPix, bottomY);
                     line.setColor(segmentFutureColor);
                     canvas.drawLine(currentX, splitY, x, yPix, line);
                 } else {
                     int segmentColor = x <= currentX ? segmentPastColor : segmentFutureColor;
-                    int effectColor = x <= currentX ? segmentPastFillColor : segmentFutureFillColor;
-                    drawFillSegment(canvas, prevX, prevY, x, yPix, bottomY, heightPx, effectColor);
+                    Paint fill = x <= currentX ? pastFill : futureFill;
+                    drawFillSegment(canvas, fillPath, fill, prevX, prevY, x, yPix, bottomY);
                     line.setColor(segmentColor);
                     canvas.drawLine(prevX, prevY, x, yPix, line);
                 }
 
-                ySamp[ptIndex] = yPix;
                 prevX = x;
                 prevY = yPix;
                 ptIndex++;
@@ -284,32 +277,7 @@ public class GraphUtils {
 
         canvas.restoreToCount(layerId);
 
-        if (!Float.isNaN(selectedFraction)) {
-            float clampedSelectedFraction = Math.max(0f, Math.min(1f, selectedFraction));
-            float selectedX = leftX + (usableW * clampedSelectedFraction);
-            float selectedPosition = (selectedX - leftX) / stepX;
-            int lowerIndex = Math.max(0, Math.min(totalPts - 1, (int) Math.floor(selectedPosition)));
-            int upperIndex = Math.max(0, Math.min(totalPts - 1, lowerIndex + 1));
-            float segmentFraction = Math.max(0f, Math.min(1f, selectedPosition - lowerIndex));
-            float selectedY = ySamp[lowerIndex] + ((ySamp[upperIndex] - ySamp[lowerIndex]) * segmentFraction);
-            boolean selectedIsNegative = isEntryNegative(
-                    data,
-                    Math.max(0, Math.min(n - 1, (int) Math.floor(selectedPosition / subdiv)))
-            );
-            drawSelectionDot(
-                    canvas,
-                    selectedX,
-                    selectedY,
-                    selectionDotRadius,
-                    selectionHaloRadius,
-                    resolveFutureColor(selectedIsNegative, positivePalette, negativePalette),
-                    ColorUtils.setAlphaComponent(
-                            resolveCurrentColor(selectedIsNegative, positivePalette, negativePalette),
-                            96
-                    )
-            );
-        }
-
+        drawSelectionIfPresent(context, canvas, data, maxPrice, widthPx, heightPx, selectedFraction, false);
         return bitmap;
     }
 
@@ -338,24 +306,12 @@ public class GraphUtils {
 
         android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
         float lineWidthPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, STEP_LINE_WIDTH_DP, dm);
-        float padX = lineWidthPx / 2f + TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, PAD_SLOP_DP, dm);
-        float padY = lineWidthPx / 2f + TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, PAD_SLOP_DP, dm);
-        float selectionDotRadius = TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP,
-                SELECTION_DOT_RADIUS_DP,
-                dm
-        );
-        float selectionHaloRadius = TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP,
-                SELECTION_DOT_HALO_RADIUS_DP,
-                dm
-        );
-
-        float usableW = Math.max(1f, widthPx - (2f * padX));
-        float usableH = Math.max(1f, heightPx - (2f * padY));
-        float leftX = padX;
-        float topY = padY;
-        float bottomY = heightPx - padY;
+        PlotArea area = new PlotArea(widthPx, heightPx, dm.density, true);
+        float usableW = area.width;
+        float usableH = area.height;
+        float leftX = area.left;
+        float topY = area.top;
+        float bottomY = area.bottom;
 
         OffsetDateTime windowStart = data.get(0).startTime;
         OffsetDateTime windowEnd = data.get(data.size() - 1).endTime;
@@ -374,9 +330,6 @@ public class GraphUtils {
         line.setStrokeCap(Paint.Cap.BUTT);
         line.setStrokeJoin(Paint.Join.MITER);
 
-        float clampedSelectedFraction = Math.max(0f, Math.min(1f, selectedFraction));
-        float selectedX = leftX + (usableW * clampedSelectedFraction);
-        float selectedY = Float.NaN;
         android.graphics.Path wholeStepPath = buildStepPath(data, maxPrice, windowStart, totalMinutes, leftX, usableW, usableH, topY, bottomY);
 
         for (int i = 0; i < data.size(); i++) {
@@ -386,8 +339,6 @@ public class GraphUtils {
             float startX = leftX + (usableW * startFraction);
             float endX = leftX + (usableW * endFraction);
             boolean isNegative = entry.pricePerKwh < 0;
-            float y = bottomY - (((float) Math.abs(entry.pricePerKwh) / (float) maxPrice) * usableH);
-            y = Math.max(topY, Math.min(bottomY, y));
             ZonedDateTime start = entry.startTime.atZoneSameInstant(ZoneId.systemDefault());
             ZonedDateTime end = entry.endTime.atZoneSameInstant(ZoneId.systemDefault());
             boolean isCurrent = (now.isEqual(start) || now.isAfter(start)) && now.isBefore(end);
@@ -399,40 +350,9 @@ public class GraphUtils {
             canvas.clipRect(startX - lineWidthPx, 0f, endX + lineWidthPx, heightPx);
             canvas.drawPath(wholeStepPath, line);
             canvas.restoreToCount(clipSave);
-
-            if (!Float.isNaN(selectedFraction)
-                    && selectedFraction >= startFraction
-                    && (selectedFraction <= endFraction || i == data.size() - 1)) {
-                selectedY = y;
-            }
         }
 
-        if (!Float.isNaN(selectedY)) {
-            PriceFetcher.PriceEntry selectedEntry = data.get(data.size() - 1);
-            for (PriceFetcher.PriceEntry entry : data) {
-                float startFraction = Duration.between(windowStart, entry.startTime).toMinutes() / (float) totalMinutes;
-                float endFraction = Duration.between(windowStart, entry.endTime).toMinutes() / (float) totalMinutes;
-                if (selectedFraction >= startFraction
-                        && (selectedFraction <= endFraction || entry == data.get(data.size() - 1))) {
-                    selectedEntry = entry;
-                    break;
-                }
-            }
-            boolean selectedIsNegative = selectedEntry.pricePerKwh < 0;
-            drawSelectionDot(
-                    canvas,
-                    selectedX,
-                    selectedY,
-                    selectionDotRadius,
-                    selectionHaloRadius,
-                    resolveFutureColor(selectedIsNegative, positivePalette, negativePalette),
-                    ColorUtils.setAlphaComponent(
-                            resolveCurrentColor(selectedIsNegative, positivePalette, negativePalette),
-                            96
-                    )
-            );
-        }
-
+        drawSelectionIfPresent(context, canvas, data, maxPrice, widthPx, heightPx, selectedFraction, true);
         return bitmap;
     }
 
@@ -483,12 +403,6 @@ public class GraphUtils {
                                            GraphPalette positivePalette,
                                            GraphPalette negativePalette) {
         return (isNegative ? negativePalette : positivePalette).current;
-    }
-
-    private static int resolveFutureColor(boolean isNegative,
-                                          GraphPalette positivePalette,
-                                          GraphPalette negativePalette) {
-        return (isNegative ? negativePalette : positivePalette).future;
     }
 
     private static int resolveStepGuideColor(boolean isNegative,
@@ -562,50 +476,135 @@ public class GraphUtils {
         return path;
     }
 
-    private static void drawFillSegment(Canvas canvas,
-                                        float startX,
-                                        float startY,
-                                        float endX,
-                                        float endY,
-                                        float bottomY,
-                                        int heightPx,
-                                        int segmentColor) {
-        android.graphics.Path fillPath = new android.graphics.Path();
-        fillPath.moveTo(startX, bottomY);
-        fillPath.lineTo(startX, startY);
-        fillPath.lineTo(endX, endY);
-        fillPath.lineTo(endX, bottomY);
-        fillPath.close();
-
-        Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fillPaint.setStyle(Paint.Style.FILL);
-        fillPaint.setShader(new android.graphics.LinearGradient(
-                0,
-                0,
-                0,
-                heightPx,
-                ColorUtils.setAlphaComponent(segmentColor, FILL_TOP_ALPHA),
-                ColorUtils.setAlphaComponent(segmentColor, 0),
-                android.graphics.Shader.TileMode.CLAMP
-        ));
-        canvas.drawPath(fillPath, fillPaint);
+    private static Paint fillPaint(int height, int color) {
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fill.setShader(new LinearGradient(0, 0, 0, height,
+                ColorUtils.setAlphaComponent(color, FILL_TOP_ALPHA),
+                ColorUtils.setAlphaComponent(color, 0), Shader.TileMode.CLAMP));
+        return fill;
     }
 
-    private static void drawSelectionDot(Canvas canvas,
-                                         float centerX,
-                                         float centerY,
-                                         float dotRadius,
-                                         float haloRadius,
-                                         int dotColor,
-                                         int haloColor) {
-        Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
-        halo.setStyle(Paint.Style.FILL);
-        halo.setColor(haloColor);
-        canvas.drawCircle(centerX, centerY, haloRadius, halo);
+    private static void drawFillSegment(Canvas canvas, Path path, Paint paint,
+                                        float startX, float startY, float endX, float endY, float bottomY) {
+        path.rewind();
+        path.moveTo(startX, bottomY);
+        path.lineTo(startX, startY);
+        path.lineTo(endX, endY);
+        path.lineTo(endX, bottomY);
+        path.close();
+        canvas.drawPath(path, paint);
+    }
 
-        Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
-        dot.setStyle(Paint.Style.FILL);
-        dot.setColor(dotColor);
-        canvas.drawCircle(centerX, centerY, dotRadius, dot);
+    private static final class PlotArea {
+        final float left, top, bottom, width, height;
+
+        PlotArea(int widthPx, int heightPx, float density, boolean stepped) {
+            float lineWidth = stepped ? STEP_LINE_WIDTH_DP : LINE_WIDTH_DP;
+            left = (lineWidth / 2f + PAD_SLOP_DP) * density;
+            top = stepped ? left : Math.max(left, (CIRCLE_RADIUS_DP + PAD_SLOP_DP) * density);
+            bottom = heightPx - left;
+            width = Math.max(1f, widthPx - 2f * left);
+            height = Math.max(1f, bottom - top);
+        }
+    }
+
+    private static void drawSelectionIfPresent(Context context, Canvas canvas,
+                                                List<PriceFetcher.PriceEntry> entries, double maxPrice,
+                                                int width, int height, float fraction, boolean stepped) {
+        if (!Float.isFinite(fraction) || entries.isEmpty()) return;
+        SelectionMarker marker = new SelectionMarker(context, entries, maxPrice, stepped);
+        if (marker.moveTo(fraction, width, height)) marker.draw(canvas);
+    }
+
+    /** A drag moves one drawable over the unchanged graph. Stepped interval edges use bitmap coordinates. */
+    static final class SelectionMarker extends LayerDrawable {
+        private final List<PriceFetcher.PriceEntry> entries;
+        private final double maxPrice;
+        private final float density;
+        private final int halo;
+        private final GraphPalette positive, negative;
+        private GraphPalette current;
+        private final float[] starts, ends;
+        private PlotArea area;
+        private int plotWidth, plotHeight;
+
+        SelectionMarker(Context context, List<PriceFetcher.PriceEntry> entries, double maxPrice, boolean stepped) {
+            super(new Drawable[]{circle(0), circle(0)});
+            this.entries = entries;
+            this.maxPrice = maxPrice;
+            density = context.getResources().getDisplayMetrics().density;
+            positive = resolvePositivePalette(context);
+            negative = resolveNegativePalette(context);
+            int dot = Math.max(1, Math.round(2 * SELECTION_DOT_RADIUS_DP * density));
+            halo = Math.max(1, Math.round(2 * SELECTION_DOT_HALO_RADIUS_DP * density));
+            setLayerGravity(1, Gravity.CENTER);
+            setLayerSize(1, dot, dot);
+            if (stepped) {
+                starts = new float[entries.size()];
+                ends = new float[entries.size()];
+                OffsetDateTime start = entries.get(0).startTime;
+                long minutes = Math.max(1, Duration.between(start, entries.get(entries.size() - 1).endTime).toMinutes());
+                for (int i = 0; i < entries.size(); i++) {
+                    starts[i] = Duration.between(start, entries.get(i).startTime).toMinutes() / (float) minutes;
+                    ends[i] = Duration.between(start, entries.get(i).endTime).toMinutes() / (float) minutes;
+                }
+            } else {
+                starts = ends = null;
+            }
+        }
+
+        boolean moveTo(float fraction, int width, int height) {
+            boolean stepped = starts != null;
+            if ((!stepped && entries.size() < 2) || maxPrice <= 0 || width <= 0 || height <= 0) return false;
+            if (area == null || plotWidth != width || plotHeight != height) {
+                plotWidth = width;
+                plotHeight = height;
+                area = new PlotArea(width, height, density, stepped);
+            }
+            fraction = Math.max(0f, Math.min(1f, fraction));
+            int index;
+            float level;
+            if (stepped) {
+                index = 0;
+                while (index + 1 < ends.length && fraction >= ends[index]) index++;
+                if (fraction < starts[index]) return false;
+                level = Math.min((float) maxPrice, (float) Math.abs(entries.get(index).pricePerKwh));
+            } else {
+                float position = fraction * (entries.size() - 1);
+                index = (int) position;
+                int last = entries.size() - 1;
+                float p0 = (float) Math.abs(entries.get(Math.max(0, index - 1)).pricePerKwh);
+                float p1 = (float) Math.abs(entries.get(index).pricePerKwh);
+                float p2 = (float) Math.abs(entries.get(Math.min(last, index + 1)).pricePerKwh);
+                float p3 = (float) Math.abs(entries.get(Math.min(last, index + 2)).pricePerKwh);
+                // Interpolate the two actual samples on either side of the tap just as the bitmap does.
+                float sample = (position - index) * CUBIC_SUBDIVISIONS;
+                int lower = (int) sample;
+                float first = Math.max(0f, Math.min((float) maxPrice,
+                        catmullRom(p0, p1, p2, p3, lower / (float) CUBIC_SUBDIVISIONS)));
+                float next = Math.max(0f, Math.min((float) maxPrice,
+                        catmullRom(p0, p1, p2, p3, (lower + 1) / (float) CUBIC_SUBDIVISIONS)));
+                level = first + (next - first) * (sample - lower);
+            }
+
+            GraphPalette palette = entries.get(index).pricePerKwh < 0 ? negative : positive;
+            if (palette != current) {
+                current = palette;
+                ((GradientDrawable) getDrawable(0)).setColor(ColorUtils.setAlphaComponent(palette.current, 96));
+                ((GradientDrawable) getDrawable(1)).setColor(palette.future);
+            }
+            int left = Math.round(area.left + area.width * fraction - halo / 2f);
+            int top = Math.round(area.bottom - level / (float) maxPrice * area.height - halo / 2f);
+            setBounds(left, top, left + halo, top + halo);
+            invalidateSelf();
+            return true;
+        }
+    }
+
+    private static Drawable circle(int color) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setShape(GradientDrawable.OVAL);
+        shape.setColor(color);
+        return shape;
     }
 }

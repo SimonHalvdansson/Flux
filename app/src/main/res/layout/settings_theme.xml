@@ -1,0 +1,18 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingVertical="12dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:fontFamily="@font/google_sans_flex_rounded" android:textColor="?attr/colorOnSurface"
+        android:textSize="16sp" android:text="@string/settings_theme" />
+    <com.google.android.material.button.MaterialButtonToggleGroup
+        android:id="@+id/theme_mode" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" app:singleSelection="true" app:selectionRequired="true">
+        <com.google.android.material.button.MaterialButton android:id="@+id/theme_system"
+            style="@style/Widget.Flux.Segment" android:text="@string/settings_system" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/theme_light"
+            style="@style/Widget.Flux.Segment" android:text="@string/settings_light" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/theme_dark"
+            style="@style/Widget.Flux.Segment" android:text="@string/settings_dark" />
+    </com.google.android.material.button.MaterialButtonToggleGroup>
+</LinearLayout>

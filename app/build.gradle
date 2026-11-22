@@ -1,6 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.compose.compiler)
 }
 
 android {
@@ -24,6 +24,7 @@ android {
         }
     }
     buildFeatures {
+        compose true
         viewBinding true
         buildConfig true
     }
@@ -31,10 +32,11 @@ android {
 
 dependencies {
 
-    //noinspection UseTomlInstead
-    implementation 'com.google.android.material:material:1.14.0'
+    implementation libs.material
+    implementation libs.glance.appwidget
+    implementation libs.work.runtime
 
-    implementation libs.androidx.core.ktx
+    implementation libs.androidx.core
     implementation libs.okhttp
     testImplementation libs.junit
     androidTestImplementation libs.androidx.junit

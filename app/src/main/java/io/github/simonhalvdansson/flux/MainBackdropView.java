@@ -7,10 +7,8 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
-import android.graphics.RenderEffect;
 import android.graphics.Shader;
 import android.util.AttributeSet;
-import android.util.TypedValue;
 import android.view.View;
 
 import androidx.core.content.ContextCompat;
@@ -25,28 +23,14 @@ public class MainBackdropView extends View {
 
     public MainBackdropView(Context context) {
         super(context);
-        init();
     }
 
     public MainBackdropView(Context context, AttributeSet attrs) {
         super(context, attrs);
-        init();
     }
 
     public MainBackdropView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
-        init();
-    }
-
-    private void init() {
-        if (!isInEditMode()) {
-            float blurRadius = dpToPx(96f);
-            setRenderEffect(RenderEffect.createBlurEffect(
-                    blurRadius,
-                    blurRadius,
-                    Shader.TileMode.CLAMP
-            ));
-        }
     }
 
     @Override
@@ -63,6 +47,7 @@ public class MainBackdropView extends View {
             return;
         }
 
+        paint.setColor(Color.WHITE);
         paint.setShader(baseGradient);
         canvas.drawRect(0f, 0f, getWidth(), getHeight(), paint);
 
@@ -138,14 +123,6 @@ public class MainBackdropView extends View {
         int alpha = Math.round(Color.alpha(color) * alphaScale);
         alpha = Math.max(0, Math.min(255, alpha));
         return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color));
-    }
-
-    private float dpToPx(float dp) {
-        return TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP,
-                dp,
-                getResources().getDisplayMetrics()
-        );
     }
 
     private static final class Blob {

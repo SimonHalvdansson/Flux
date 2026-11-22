@@ -15,6 +15,7 @@ import java.util.Objects;
  * Centralised configuration for countries, regions and related metadata.
  */
 public final class RegionConfig {
+    static final double BGN_PER_EUR = 1.95583;
 
     public static final class Area {
         private final String code;
@@ -222,11 +223,11 @@ public final class RegionConfig {
                 "Bulgaria",
                 20.0,
                 "VAT",
-                "BGN",
+                "EUR",
                 ZoneId.of("Europe/Sofia"),
                 Locale.forLanguageTag("bg-BG"),
-                1.0,
-                "лв./kWh",
+                100.0,
+                "c/kWh",
                 List.of(area("BG", "Bulgaria", "10YCA-BULGARIA-R"))
         ));
 

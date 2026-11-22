@@ -237,7 +237,7 @@ final class ChartWidgetPreviewBinder {
             if (barIndex < renderData.barDisplayEntries.size()) {
                 ZonedDateTime start = renderData.barDisplayEntries.get(barIndex)
                         .startTime
-                        .atZoneSameInstant(ZonedDateTime.now().getZone());
+                        .atZoneSameInstant(RegionConfig.getZoneId(renderData.country));
                 label.setText(String.format("%02d", start.getHour()));
             } else {
                 label.setText("");

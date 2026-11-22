@@ -1,0 +1,19 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/dashboard_daily"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:layout_marginBottom="10dp"
+        android:accessibilityHeading="true"
+        android:textAppearance="@style/FluxSectionTitle"
+        android:fontFamily="@font/google_sans_flex_rounded"
+        android:textStyle="bold"
+        android:text="@string/dashboard_daily" />
+    <include android:id="@+id/yesterday_average_card" layout="@layout/dashboard_day" />
+    <include android:id="@+id/today_average_card" layout="@layout/dashboard_day" />
+    <include android:id="@+id/tomorrow_average_card" layout="@layout/dashboard_day" />
+</LinearLayout>

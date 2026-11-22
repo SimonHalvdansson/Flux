@@ -1,0 +1,4 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/plan_widget_badge" />
+    <corners android:radius="50dp" />
+</shape>

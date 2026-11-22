@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/settings_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:theme="@style/FluxSettingsPalette"
+    android:background="?attr/fluxSettingsPageColor"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/settings_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:background="@android:color/transparent"
+        app:title="@string/settings_title"
+        app:titleTextAppearance="@style/FluxSettingsToolbarTitle"
+        app:navigationContentDescription="@string/settings_back"
+        app:navigationIcon="@drawable/ic_settings_back"
+        app:navigationIconTint="?attr/colorOnSurface"/>
+
+    <io.github.simonhalvdansson.flux.SettingsScrollView
+        android:id="@+id/settings_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:id="@+id/settings_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="24dp">
+
+            <LinearLayout
+                android:id="@+id/settings_columns"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/settings_first_column"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/settings_appearance_heading" style="@style/FluxSettingsHeading" android:text="@string/settings_appearance"/>
+                    <LinearLayout android:id="@+id/settings_appearance_card" style="@style/FluxSettingsCard"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/settings_second_column"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/settings_market_heading" style="@style/FluxSettingsHeading" android:text="@string/settings_market"/>
+                    <LinearLayout android:id="@+id/settings_market_card" style="@style/FluxSettingsCard"/>
+                    <LinearLayout
+                        android:id="@+id/settings_chart_section"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+                        <TextView android:id="@+id/settings_chart_heading" style="@style/FluxSettingsHeading" android:text="@string/settings_more"/>
+                        <LinearLayout android:id="@+id/settings_chart_card" style="@style/FluxSettingsCard"/>
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/settings_debug_section"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:visibility="gone">
+                <TextView style="@style/FluxSettingsHeading" android:text="@string/settings_debug" />
+                <LinearLayout android:id="@+id/settings_debug_card" style="@style/FluxSettingsCard" />
+            </LinearLayout>
+        </LinearLayout>
+    </io.github.simonhalvdansson.flux.SettingsScrollView>
+</LinearLayout>

@@ -73,7 +73,6 @@ public class ListWidget extends AppWidgetProvider {
         SharedPreferences prefs = PriceRepository.getPreferences(context);
         String combinedJson = prefs.getString(PriceRepository.KEY_JSON_DATA, null);
         String country = PriceRepository.getSelectedCountryCode(context, prefs);
-        boolean apiError = prefs.getBoolean(PriceUpdateJobService.KEY_API_ERROR, false);
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.list_widget);
 
@@ -93,28 +92,25 @@ public class ListWidget extends AppWidgetProvider {
         String unitText = PriceDisplayUtils.getUnitText(country, prefs);
         WidgetFont.setText(views, R.id.current_price_unit, unitText);
 
-        if (apiError || combinedJson == null || combinedJson.trim().isEmpty()) {
+        if (combinedJson == null || combinedJson.trim().isEmpty()) {
             showApiErrorState(appWidgetManager, appWidgetId, views);
             return;
         }
 
         List<PriceFetcher.PriceEntry> allData = CurrentPriceResolver.getAdjustedEntries(context, prefs);
 
-        if (allData.isEmpty()) {
-            Log.w(TAG, "No price data available; showing API error state.");
+        PriceFetcher.PriceEntry currentEntry = CurrentPriceResolver.findCurrentEntry(allData);
+        if (currentEntry == null) {
             showApiErrorState(appWidgetManager, appWidgetId, views);
             return;
         }
-
-        int currentIndex = CurrentPriceResolver.findCurrentIndex(allData);
-
-        PriceFetcher.PriceEntry currentEntry = allData.get(currentIndex);
         double currentPrice = currentEntry.pricePerKwh;
         String priceText = PriceDisplayUtils.formatPrice(currentPrice, country, prefs);
         WidgetFont.setText(views, R.id.current_price_imageview, priceText);
 
-        ZonedDateTime start = currentEntry.startTime.atZoneSameInstant(ZoneId.systemDefault());
-        ZonedDateTime end = currentEntry.endTime.atZoneSameInstant(ZoneId.systemDefault());
+        ZoneId marketZone = RegionConfig.getZoneId(country);
+        ZonedDateTime start = currentEntry.startTime.atZoneSameInstant(marketZone);
+        ZonedDateTime end = currentEntry.endTime.atZoneSameInstant(marketZone);
         String timeText = String.format("%02d:%02d-%02d:%02d:", start.getHour(), start.getMinute(), end.getHour(), end.getMinute());
         WidgetFont.setText(views, R.id.current_price_header_list, timeText);
 

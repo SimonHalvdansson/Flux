@@ -11,15 +11,21 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 
 public final class PriceRepository {
 
     private static final String TAG = "PriceRepository";
     private static final String FALLBACK_COUNTRY_CODE = "NO";
+    private static final Object REFRESH_LOCK = new Object();
+    private static FutureTask<Void> currentRefresh;
+    private static long locationGeneration;
 
     public static final String PREFS_NAME = "spot_price_prefs";
     public static final String KEY_JSON_DATA = "combined_json_data";
@@ -35,10 +41,12 @@ public final class PriceRepository {
         return getSelectedCountryCode(context, getPreferences(context));
     }
 
+    static String getStoredCountryCode(SharedPreferences prefs) {
+        return normalizeCountryCode(prefs.getString(PriceUpdateJobService.KEY_SELECTED_COUNTRY, null));
+    }
+
     public static String getSelectedCountryCode(Context context, SharedPreferences prefs) {
-        String storedCountry = normalizeCountryCode(
-                prefs.getString(PriceUpdateJobService.KEY_SELECTED_COUNTRY, null)
-        );
+        String storedCountry = getStoredCountryCode(prefs);
         if (RegionConfig.getCountry(storedCountry) != null) {
             return storedCountry;
         }
@@ -48,100 +56,159 @@ public final class PriceRepository {
         return inferredCountry;
     }
 
-    public static void invalidateCachedPrices(SharedPreferences prefs) {
-        invalidateCachedPrices(prefs.edit()).apply();
+    static boolean changeMarket(Context context, SharedPreferences prefs, String country, String area) {
+        synchronized (REFRESH_LOCK) {
+            if (country.equals(getStoredCountryCode(prefs)) && area.equals(getSelectedArea(prefs, country))) return false;
+            if (prefs.contains(GridFeePreferences.KEY_GRID_FEE)) {
+                GridFeePreferences.getSavedGridFee(prefs, getSelectedCountryCode(context, prefs));
+            }
+            editNewLocation(prefs, country, area).apply();
+        }
+        WidgetPresenceUtils.runUpdateAsync(context, app -> {
+            PriceUpdateScheduler.schedulePriceUpdateJob(app);
+            WidgetPresenceUtils.updateAllWidgets(app);
+        });
+        return true;
     }
 
-    public static Editor invalidateCachedPrices(Editor editor) {
-        return editor
+    private static Editor editNewLocation(SharedPreferences prefs, String country, String area) {
+        locationGeneration++;
+        currentRefresh = null;
+        Editor editor = prefs.edit()
+                .putString(PriceUpdateJobService.KEY_SELECTED_COUNTRY, country)
+                .putString(PriceUpdateJobService.KEY_SELECTED_AREA, area)
                 .remove(KEY_JSON_DATA)
                 .putBoolean(PriceUpdateJobService.KEY_API_ERROR, false);
+        if (!"NO".equals(country)) editor.putBoolean(PriceUpdateJobService.KEY_APPLY_STROMSTOTTE, false);
+        return editor;
+    }
+
+    static final String WELCOME_CONFIRMED = "welcome_market_confirmed";
+
+    static void confirmMarket(SharedPreferences prefs, String country, String area,
+                              String previousCache, String previewCache) {
+        synchronized (REFRESH_LOCK) {
+            boolean changed = !country.equals(getStoredCountryCode(prefs)) || !area.equals(getSelectedArea(prefs, country));
+            Editor editor = changed ? editNewLocation(prefs, country, area) : prefs.edit()
+                    .putString(PriceUpdateJobService.KEY_SELECTED_COUNTRY, country)
+                    .putString(PriceUpdateJobService.KEY_SELECTED_AREA, area);
+            String existing = prefs.getString(KEY_JSON_DATA, null);
+            // A refresh that finished after the preview was prepared owns the newer same-market cache.
+            if (previewCache != null && (changed || existing == null || existing.equals(previousCache))) {
+                editor.putString(KEY_JSON_DATA, previewCache).putBoolean(PriceUpdateJobService.KEY_API_ERROR, false);
+            }
+            editor.putBoolean(WELCOME_CONFIRMED, true).apply();
+        }
+    }
+
+    static String preparePreviewCache(String sameMarketCache, List<PriceFetcher.PriceEntry> preview) throws JSONException {
+        if (preview.isEmpty()) return null;
+        List<PriceFetcher.PriceEntry> existing = PriceFetcher.parseCombinedJson(sameMarketCache);
+        if (existing.isEmpty()) return serialize(preview);
+        if (CurrentPriceResolver.findCurrentEntry(existing) != null) return sameMarketCache;
+        List<PriceFetcher.PriceEntry> combined = new ArrayList<>(existing);
+        for (PriceFetcher.PriceEntry interval : preview) {
+            if (CurrentPriceResolver.findCurrentIndex(existing, interval.startTime.toInstant()) == -1) {
+                combined.add(interval);
+            }
+        }
+        combined.sort(Comparator.comparing(interval -> interval.startTime.toInstant()));
+        return serialize(combined);
     }
 
     public static void refreshCachedPrices(Context context) {
         Context appContext = context.getApplicationContext();
         SharedPreferences prefs = getPreferences(appContext);
-
-        String country = getSelectedCountryCode(appContext, prefs);
-        List<RegionConfig.Area> availableAreas = RegionConfig.getAreas(country);
-        String defaultArea = !availableAreas.isEmpty() ? availableAreas.get(0).getCode() : "NO1";
-        String area = prefs.getString(PriceUpdateJobService.KEY_SELECTED_AREA, defaultArea);
-        if (RegionConfig.getEicCodeForArea(area) == null) {
-            area = defaultArea;
-            if (area != null) {
-                prefs.edit().putString(PriceUpdateJobService.KEY_SELECTED_AREA, area).apply();
+        FutureTask<Void> task;
+        synchronized (REFRESH_LOCK) {
+            if (currentRefresh == null || currentRefresh.isDone()) {
+                String country = getSelectedCountryCode(appContext, prefs);
+                String area = getSelectedArea(prefs, country);
+                long generation = locationGeneration;
+                currentRefresh = new FutureTask<>(() -> {
+                    fetchAndStore(appContext, prefs, country, area, generation);
+                    return null;
+                });
             }
+            task = currentRefresh;
         }
-
-        if (area == null) {
-            Log.e(TAG, "No valid area configured; aborting fetch");
-            prefs.edit()
-                    .putString(KEY_JSON_DATA, "[]")
-                    .putBoolean(PriceUpdateJobService.KEY_API_ERROR, true)
-                    .apply();
-            return;
-        }
-
-        PriceFetcher.PriceFetchResult result = PriceFetcher.fetchAvailablePrices(country, area);
-        boolean apiError = result.apiError;
-        Log.d(TAG, PriceFetcher.describeEntriesForLog(
-                "refreshCachedPrices fetched country=" + country + " area=" + area,
-                result.entries
-        ));
-
-        ZoneId zoneId = RegionConfig.getZoneId(country);
-        OffsetDateTime now = OffsetDateTime.now(zoneId);
-        boolean hasCurrentOrFutureEntry = false;
-        for (PriceFetcher.PriceEntry entry : result.entries) {
-            if (entry != null && entry.endTime != null && entry.endTime.isAfter(now)) {
-                hasCurrentOrFutureEntry = true;
-                break;
-            }
-        }
-        if (!hasCurrentOrFutureEntry) {
-            Log.w(TAG, "No current/future entries available; marking API error to avoid stale prices");
-            apiError = true;
-        }
-
-        JSONArray combined = new JSONArray();
+        // An activity refresh and the periodic job can share the same network call.
+        task.run();
         try {
-            for (PriceFetcher.PriceEntry entry : result.entries) {
-                JSONObject obj = new JSONObject();
-                obj.put("price_per_kWh", entry.pricePerKwh);
-                if (!Double.isNaN(entry.pricePerKwhEur)) {
-                    obj.put("price_per_kwh_eur", entry.pricePerKwhEur);
-                }
-                if (!Double.isNaN(entry.exchangeRatePerEur)) {
-                    obj.put("exchange_rate_per_eur", entry.exchangeRatePerEur);
-                }
-                if (entry.currency != null && !entry.currency.isEmpty()) {
-                    obj.put("currency", entry.currency);
-                }
-                obj.put("time_start", entry.startTime.toString());
-                obj.put("time_end", entry.endTime.toString());
-                combined.put(obj);
-            }
-        } catch (JSONException e) {
-            Log.e(TAG, "JSON building error", e);
-            apiError = true;
+            task.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException e) {
+            Log.e(TAG, "Unable to refresh prices", e.getCause());
         }
-
-        if (combined.length() == 0) {
-            apiError = true;
-        }
-
-        prefs.edit()
-                .putString(KEY_JSON_DATA, combined.toString())
-                .putBoolean(PriceUpdateJobService.KEY_API_ERROR, apiError)
-                .apply();
-
-        Log.d(TAG, "refreshCachedPrices storedEntryCount=" + combined.length() + " apiError=" + apiError);
-
-        MainWidget.updateAllWidgets(appContext);
-        ListWidget.updateAllWidgets(appContext);
     }
 
-    private static String inferDefaultCountryCode(Context context) {
+    static String getSelectedArea(SharedPreferences prefs, String country) {
+        String selected = prefs.getString(PriceUpdateJobService.KEY_SELECTED_AREA, null);
+        if (RegionConfig.getAreaLabel(country, selected) != null) {
+            return selected;
+        }
+        return RegionConfig.getAreas(country).get(0).getCode();
+    }
+
+    private static void fetchAndStore(Context appContext, SharedPreferences prefs, String country,
+                                      String area, long generation) {
+        PriceFetcher.PriceFetchResult result = PriceFetcher.fetchAvailablePrices(country, area);
+        Instant now = Instant.now();
+        boolean usable = hasUpcomingPrices(result.entries, now);
+        String json = null;
+        if (usable) {
+            try {
+                json = serialize(result.entries);
+            } catch (JSONException e) {
+                Log.w(TAG, "Unable to store fetched prices", e);
+            }
+        }
+        synchronized (REFRESH_LOCK) {
+            if (generation != locationGeneration) {
+                return;
+            }
+            Editor editor = prefs.edit();
+            if (json != null) {
+                editor.putString(KEY_JSON_DATA, json);
+            }
+            // A failed or expired response must not erase previously published intervals.
+            editor.putBoolean(PriceUpdateJobService.KEY_API_ERROR, result.apiError || json == null).apply();
+        }
+        WidgetPresenceUtils.updateAllWidgets(appContext);
+    }
+
+    static boolean hasUpcomingPrices(List<PriceFetcher.PriceEntry> entries, Instant now) {
+        for (PriceFetcher.PriceEntry entry : entries) {
+            if (entry.endTime != null && entry.endTime.toInstant().isAfter(now)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String serialize(List<PriceFetcher.PriceEntry> entries) throws JSONException {
+        JSONArray combined = new JSONArray();
+        for (PriceFetcher.PriceEntry entry : entries) {
+            JSONObject obj = new JSONObject();
+            obj.put("price_per_kWh", entry.pricePerKwh);
+            if (!Double.isNaN(entry.pricePerKwhEur)) {
+                obj.put("price_per_kwh_eur", entry.pricePerKwhEur);
+            }
+            if (!Double.isNaN(entry.exchangeRatePerEur)) {
+                obj.put("exchange_rate_per_eur", entry.exchangeRatePerEur);
+            }
+            if (entry.currency != null && !entry.currency.isEmpty()) {
+                obj.put("currency", entry.currency);
+            }
+            obj.put("time_start", entry.startTime.toString());
+            obj.put("time_end", entry.endTime.toString());
+            combined.put(obj);
+        }
+        return combined.toString();
+    }
+
+    static String inferDefaultCountryCode(Context context) {
         Context appContext = context.getApplicationContext();
         TelephonyManager telephonyManager = appContext.getSystemService(TelephonyManager.class);
         PackageManager packageManager = appContext.getPackageManager();

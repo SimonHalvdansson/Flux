@@ -1,0 +1,33 @@
+<resources>
+    <string name="welcome_title">Welcome to Flux</string>
+    <string name="welcome_market_explanation">Choose the market where you use electricity.</string>
+    <string name="welcome_confirm">Get started</string>
+    <string name="welcome_price_value">%1$s %2$s</string>
+    <string name="welcome_price_detail">%1$s · %2$s</string>
+    <string name="welcome_price_loading">Checking price…</string>
+    <string name="welcome_price_unavailable">Price unavailable</string>
+    <style name="Widget.Flux.MenuField" parent="Widget.Material3Expressive.Button.TonalButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minWidth">112dp</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:paddingHorizontal">16dp</item>
+        <item name="android:fontFamily">@font/google_sans_flex_rounded</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="backgroundTint">?attr/colorSurfaceContainerHigh</item>
+        <item name="cornerRadius">16dp</item>
+        <item name="icon">@drawable/ic_chevron_down_24</item>
+        <item name="iconGravity">textEnd</item>
+        <item name="iconSize">20dp</item>
+        <item name="iconTint">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <dimen name="welcome_globe_height">260dp</dimen>
+    <style name="FluxWelcomePage" parent="android:Widget.ScrollView">
+        <item name="android:layout_width">match_parent</item>
+    </style>
+    <style name="FluxWelcomeContent">
+        <item name="android:gravity">top</item>
+    </style>
+</resources>

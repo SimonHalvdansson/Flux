@@ -3,78 +3,52 @@ package io.github.simonhalvdansson.flux;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
 public final class CurrentPriceResolver {
-
-    public static final class Snapshot {
-        public final boolean hasData;
-        public final boolean apiError;
-        public final String country;
-        public final String formattedPrice;
-        public final String unitText;
-
-        Snapshot(boolean hasData, boolean apiError, String country, String formattedPrice, String unitText) {
-            this.hasData = hasData;
-            this.apiError = apiError;
-            this.country = country;
-            this.formattedPrice = formattedPrice;
-            this.unitText = unitText;
-        }
-
-        public String getDisplayPrice() {
-            if (!hasData) {
-                return null;
-            }
-            return formattedPrice + " " + unitText;
-        }
-    }
+    // Dashboard, previews and widgets read the same document. Publish its key and
+    // sorted source rows together; each caller still owns its adjusted entries.
+    private record ParsedPrices(String json, List<PriceFetcher.PriceEntry> rows) {}
+    private static volatile ParsedPrices lastDocument;
 
     private CurrentPriceResolver() {
     }
 
-    public static Snapshot resolve(Context context) {
-        SharedPreferences prefs = PriceRepository.getPreferences(context);
-        String country = PriceRepository.getSelectedCountryCode(context, prefs);
-        String unitText = PriceDisplayUtils.getUnitText(country, prefs);
-        boolean apiError = prefs.getBoolean(PriceUpdateJobService.KEY_API_ERROR, false);
-
-        List<PriceFetcher.PriceEntry> entries = getAdjustedEntries(context, prefs);
-        PriceFetcher.PriceEntry currentEntry = findCurrentEntry(entries);
-        if (currentEntry == null) {
-            return new Snapshot(false, apiError, country, null, unitText);
-        }
-
-        return new Snapshot(
-                true,
-                apiError,
-                country,
-                PriceDisplayUtils.formatPrice(currentEntry.pricePerKwh, country, prefs),
-                unitText
-        );
-    }
-
     public static List<PriceFetcher.PriceEntry> getAdjustedEntries(Context context, SharedPreferences prefs) {
         String combinedJson = prefs.getString(PriceRepository.KEY_JSON_DATA, null);
-        if (combinedJson == null || combinedJson.trim().isEmpty()) {
-            return PriceFetcher.parseCombinedJson(null);
+        if (combinedJson == null || combinedJson.isEmpty()) {
+            return new ArrayList<>();
         }
 
         String country = PriceRepository.getSelectedCountryCode(context, prefs);
         boolean applyVat = prefs.getBoolean(PriceUpdateJobService.KEY_APPLY_VAT, true);
-        boolean applyStromstotte = prefs.getBoolean(PriceUpdateJobService.KEY_APPLY_STROMSTOTTE, false);
+        boolean applyStromstotte = "NO".equals(country)
+                && prefs.getBoolean(PriceUpdateJobService.KEY_APPLY_STROMSTOTTE, false);
         double gridFee = PriceDisplayUtils.parseGridFee(
                 GridFeePreferences.getSavedGridFee(prefs, country),
                 country,
                 prefs
         );
 
-        List<PriceFetcher.PriceEntry> entries = PriceFetcher.parseCombinedJson(combinedJson);
-        for (PriceFetcher.PriceEntry entry : entries) {
-            double rawLocalPrice = entry.pricePerKwh;
+        ParsedPrices document = lastDocument;
+        if (document == null || !combinedJson.equals(document.json)) {
+            List<PriceFetcher.PriceEntry> parsed = PriceFetcher.parseCombinedJson(combinedJson);
+            parsed.sort(Comparator.comparing(o -> o.startTime));
+            document = new ParsedPrices(combinedJson, parsed);
+            lastDocument = document;
+        }
+        List<PriceFetcher.PriceEntry> entries = new ArrayList<>(document.rows.size());
+        for (PriceFetcher.PriceEntry source : document.rows) {
+            PriceFetcher.PriceEntry entry = new PriceFetcher.PriceEntry();
+            entry.startTime = source.startTime;
+            entry.endTime = source.endTime;
+            entry.currency = source.currency;
+            entry.exchangeRatePerEur = source.exchangeRatePerEur;
+            entry.pricePerKwhEur = source.pricePerKwhEur;
+            double rawLocalPrice = source.pricePerKwh;
             double adjustedLocalPrice = PriceDisplayUtils.applyPriceAdjustments(
                     rawLocalPrice,
                     country,
@@ -90,8 +64,8 @@ public final class CurrentPriceResolver {
                     entry.pricePerKwhEur = entry.pricePerKwhEur * (adjustedLocalPrice / rawLocalPrice);
                 }
             }
+            entries.add(entry);
         }
-        entries.sort(Comparator.comparing(o -> o.startTime));
         return entries;
     }
 
@@ -104,22 +78,19 @@ public final class CurrentPriceResolver {
     }
 
     public static int findCurrentIndex(List<PriceFetcher.PriceEntry> entries) {
+        return findCurrentIndex(entries, Instant.now());
+    }
+
+    static int findCurrentIndex(List<PriceFetcher.PriceEntry> entries, Instant now) {
         if (entries == null || entries.isEmpty()) {
             return -1;
         }
-
-        ZonedDateTime now = ZonedDateTime.now(ZoneId.systemDefault());
         for (int i = 0; i < entries.size(); i++) {
-            ZonedDateTime start = entries.get(i).startTime.atZoneSameInstant(ZoneId.systemDefault());
-            ZonedDateTime end = entries.get(i).endTime.atZoneSameInstant(ZoneId.systemDefault());
-            if ((now.isEqual(start) || now.isAfter(start)) && now.isBefore(end)) {
+            PriceFetcher.PriceEntry entry = entries.get(i);
+            if (!now.isBefore(entry.startTime.toInstant()) && now.isBefore(entry.endTime.toInstant())) {
                 return i;
             }
         }
-
-        if (now.isBefore(entries.get(0).startTime.atZoneSameInstant(ZoneId.systemDefault()))) {
-            return 0;
-        }
-        return entries.size() - 1;
+        return -1;
     }
 }

@@ -1,0 +1,6 @@
+<resources>
+    <style name="FluxSettingsPalette">
+        <item name="fluxSettingsPageColor">?attr/colorSurface</item>
+        <item name="fluxSettingsCardColor">?attr/colorSurfaceContainer</item>
+    </style>
+</resources>

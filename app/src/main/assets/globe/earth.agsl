@@ -1,0 +1,58 @@
+// Orthographic inverse projection. Texture rows 0…1023 cover Earth, 1024…2047 Europe.
+uniform shader atlas;
+uniform shader palette;
+uniform float2 center;
+uniform float radius;
+uniform float density;
+uniform float3 camera; // sin(latitude), cos(latitude), longitude in radians
+uniform float selected;
+
+half4 main(float2 pos) {
+    float2 q = (pos - center) / radius;
+    float edge = length(q);
+    float edgePx = (1.0 - edge) * radius;
+    float litRim = clamp(0.60 - 0.14 * q.x - 0.30 * q.y, 0.1, 1.0);
+    if (edgePx < -0.7) {
+        float glow = 0.30 * litRim * exp(edgePx / max(density * 7.0, radius * 0.024));
+        return half4(half3(0.37, 0.57, 0.91) * glow, glow);
+    }
+    float z = sqrt(max(0.0, 1.0 - dot(q, q)));
+    float lat = asin(clamp(camera.x * z - camera.y * q.y, -1.0, 1.0));
+    float lon = atan(q.x, camera.y * z + camera.x * q.y) + camera.z;
+    float lonDeg = fract(lon / 6.2831853 + 0.5) * 360.0 - 180.0;
+    float latDeg = lat * 57.2957795;
+    float2 uv = float2((lonDeg + 180.0) * 2048.0 / 360.0, (90.0 - latDeg) * 1024.0 / 180.0);
+    float degreesPerTexel = 360.0 / 2048.0;
+    if (lonDeg > -28.0 && lonDeg < 47.0 && latDeg > 29.0 && latDeg < 74.0) {
+        uv = float2((lonDeg + 28.0) * 2048.0 / 75.0, 1024.0 + (74.0 - latDeg) * 1024.0 / 45.0);
+        degreesPerTexel = 45.0 / 1024.0;
+    }
+    // Sample the ID at the texel center. Terrain and the border distance use linear filtering.
+    float id = floor(atlas.eval(floor(uv) + 0.5).r * 255.0 + 0.5);
+    half2 terrain = atlas.eval(uv).gb;
+    half3 color = palette.eval(float2(id + 0.5, 0.5)).rgb;
+    float sun = clamp(dot(float3(q.x, -q.y, z), float3(-0.43, 0.57, 0.70)), -1.0, 1.0);
+    float lighting = 0.63 + 0.39 * smoothstep(-0.6, 0.9, sun);
+    if (id > 0.5) {
+        color *= 1.0 + (terrain.x - 0.5) * 0.38;
+        float frontierPx = terrain.y * 6.0 * degreesPerTexel * 0.0174533 * radius;
+        float border = (1.0 - smoothstep(0.15 * density, 1.05 * density, frontierPx))
+                * (1.0 - smoothstep(0.90, 1.0, float(terrain.y)));
+        color = mix(color, half3(0.17, 0.23, 0.37), border * 0.64);
+        if (abs(id - selected) < 0.5) {
+            color = mix(color, half3(0.90, 1.0, 1.0), border * 0.88);
+        }
+    } else {
+        color += half3(0.018, 0.032, 0.058) * smoothstep(-0.6, 0.9, sun);
+    }
+    // Meridians converge near the poles. Their falloff follows the surface rather than the viewport.
+    float2 grid = abs(fract(float2(lonDeg, latDeg) / 15.0 + 0.5) - 0.5) * 15.0;
+    float gridPx = min(grid.x * max(0.04, cos(lat)), grid.y) * 0.0174533 * radius;
+    float gridLine = (1.0 - smoothstep(0.0, density * 0.72, gridPx)) * smoothstep(0.12, 0.42, z);
+    color = mix(color, half3(0.72, 0.82, 1.0), gridLine * (id < 0.5 ? 0.27 : 0.095));
+    color *= lighting;
+    color = mix(color, half3(0.51, 0.70, 0.93), pow(1.0 - z, 3.6) * litRim * 0.65);
+    color = mix(color, half3(0.77, 0.89, 1.0), (1.0 - smoothstep(0.0, density * 1.4, edgePx)) * litRim);
+    float alpha = smoothstep(-0.7, 0.7, edgePx);
+    return half4(color * alpha, alpha);
+}
