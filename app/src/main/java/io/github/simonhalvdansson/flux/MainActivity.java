@@ -335,26 +335,27 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void bindDay(View card, AveragePriceSummaryResolver.DaySummary day, String unitText) {
-        boolean available = day.summary.hasData();
+        boolean complete = day.complete;
         ((TextView) card.findViewById(R.id.day_date)).setText(String.valueOf(day.date.getDayOfMonth()));
         ((TextView) card.findViewById(R.id.day_label)).setText(day.titleResId);
         TextView range = card.findViewById(R.id.day_extrema);
-        range.setVisibility(available ? View.VISIBLE : View.GONE);
-        if (available) {
+        range.setVisibility(complete ? View.VISIBLE : View.GONE);
+        if (complete) {
             String low = PriceDisplayUtils.formatPrice(day.summary.minPrice(), day.countryCode, prefs);
             String high = PriceDisplayUtils.formatPrice(day.summary.maxPrice(), day.countryCode, prefs);
             range.setText(getString(R.string.dashboard_day_range, low, high));
             range.setContentDescription(getString(R.string.dashboard_spoken_range, low, high, unitText));
         }
         TextView value = card.findViewById(R.id.day_price);
-        value.setText(available ? getString(R.string.dashboard_day_price,
+        value.setText(complete ? getString(R.string.dashboard_day_price,
                 PriceDisplayUtils.formatPrice(day.summary.average(), day.countryCode, prefs), unitText)
-                : getString(day.titleResId == R.string.average_tomorrow_label
-                        ? R.string.dashboard_pending : R.string.average_unavailable_short));
-        card.setClickable(available);
-        card.setFocusable(available);
-        card.setEnabled(available);
-        card.findViewById(R.id.day_chevron).setVisibility(available ? View.VISIBLE : View.INVISIBLE);
+                : getString(day.summary.hasData() ? R.string.dashboard_partial_data
+                        : day.titleResId == R.string.average_tomorrow_label
+                                ? R.string.dashboard_pending : R.string.average_unavailable_short));
+        card.setClickable(complete);
+        card.setFocusable(complete);
+        card.setEnabled(complete);
+        card.findViewById(R.id.day_chevron).setVisibility(complete ? View.VISIBLE : View.INVISIBLE);
     }
 
     private void bindError() {

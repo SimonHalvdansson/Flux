@@ -1,9 +1,11 @@
 package io.github.simonhalvdansson.flux;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 final class AveragePriceSummaryResolver {
@@ -31,7 +33,15 @@ final class AveragePriceSummaryResolver {
             zoneId = ZoneId.systemDefault();
         }
 
-        LocalDate date = LocalDate.now(zoneId).plusDays(dayOffset);
+        return resolveDay(entries, countryCode, dayOffset,
+                LocalDate.now(zoneId).plusDays(dayOffset), zoneId);
+    }
+
+    static DaySummary resolveDay(List<PriceFetcher.PriceEntry> entries,
+                                 String countryCode,
+                                 int dayOffset,
+                                 LocalDate date,
+                                 ZoneId zoneId) {
         List<PriceFetcher.PriceEntry> dayEntries = getEntriesForLocalDate(entries, date, zoneId);
         return new DaySummary(
                 getTitleResId(dayOffset),
@@ -40,6 +50,7 @@ final class AveragePriceSummaryResolver {
                 countryCode,
                 dayEntries,
                 summarize(dayEntries),
+                coversEntireDay(dayEntries, date, zoneId),
                 findExtremeEntry(dayEntries, true),
                 findExtremeEntry(dayEntries, false)
         );
@@ -54,7 +65,9 @@ final class AveragePriceSummaryResolver {
             return dayEntries;
         }
         for (PriceFetcher.PriceEntry entry : entries) {
-            if (entry == null || entry.startTime == null || entry.endTime == null) {
+            if (entry == null || entry.startTime == null || entry.endTime == null
+                    || !Double.isFinite(entry.pricePerKwh)
+                    || Duration.between(entry.startTime, entry.endTime).toMinutes() <= 0L) {
                 continue;
             }
             LocalDate entryDate = entry.startTime.atZoneSameInstant(zoneId).toLocalDate();
@@ -63,6 +76,27 @@ final class AveragePriceSummaryResolver {
             }
         }
         return dayEntries;
+    }
+
+    private static boolean coversEntireDay(List<PriceFetcher.PriceEntry> entries,
+                                           LocalDate date,
+                                           ZoneId zoneId) {
+        Instant coveredUntil = date.atStartOfDay(zoneId).toInstant();
+        Instant dayEnd = date.plusDays(1).atStartOfDay(zoneId).toInstant();
+        List<PriceFetcher.PriceEntry> sorted = new ArrayList<>(entries);
+        sorted.sort(Comparator.comparing(entry -> entry.startTime.toInstant()));
+        // Compare instants for both DST transitions; overlapping rows cannot fill a gap.
+        for (PriceFetcher.PriceEntry entry : sorted) {
+            Instant start = entry.startTime.toInstant();
+            Instant end = entry.endTime.toInstant();
+            if (start.isAfter(coveredUntil) || end.isAfter(dayEnd)) {
+                return false;
+            }
+            if (end.isAfter(coveredUntil)) {
+                coveredUntil = end;
+            }
+        }
+        return coveredUntil.equals(dayEnd);
     }
 
     private static Summary summarize(List<PriceFetcher.PriceEntry> entries) {
@@ -146,6 +180,7 @@ final class AveragePriceSummaryResolver {
         final String countryCode;
         final List<PriceFetcher.PriceEntry> entries;
         final Summary summary;
+        final boolean complete;
         final PriceFetcher.PriceEntry minEntry;
         final PriceFetcher.PriceEntry maxEntry;
 
@@ -155,6 +190,7 @@ final class AveragePriceSummaryResolver {
                    String countryCode,
                    List<PriceFetcher.PriceEntry> entries,
                    Summary summary,
+                   boolean complete,
                    PriceFetcher.PriceEntry minEntry,
                    PriceFetcher.PriceEntry maxEntry) {
             this.titleResId = titleResId;
@@ -163,6 +199,7 @@ final class AveragePriceSummaryResolver {
             this.countryCode = countryCode;
             this.entries = entries;
             this.summary = summary;
+            this.complete = complete;
             this.minEntry = minEntry;
             this.maxEntry = maxEntry;
         }

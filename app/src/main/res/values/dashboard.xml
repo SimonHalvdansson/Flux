@@ -11,6 +11,7 @@
     <string name="dashboard_day_range">↓ %1$s   ↑ %2$s</string>
     <string name="dashboard_spoken_range">Low %1$s, high %2$s %3$s</string>
     <string name="dashboard_pending">Awaiting prices</string>
+    <string name="dashboard_partial_data">Partial data</string>
     <dimen name="dashboard_gutter">16dp</dimen>
     <style name="FluxSectionTitle" parent="TextAppearance.Material3.TitleLarge">
         <item name="android:fontFamily">@font/google_sans_flex_rounded</item>

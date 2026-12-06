@@ -204,7 +204,7 @@ final class AverageDetailsController {
         }
 
         AveragePriceSummaryResolver.DaySummary details = buildDayDetails(dayOffset);
-        if (!details.summary.hasData()) {
+        if (!details.complete) {
             return;
         }
         FrameLayout currentOverlay = (FrameLayout) activity.getLayoutInflater()
