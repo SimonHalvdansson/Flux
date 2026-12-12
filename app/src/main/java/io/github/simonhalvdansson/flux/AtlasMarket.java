@@ -58,7 +58,11 @@ final class AtlasMarket {
     }
 
     static AtlasMarket parse(String payload, RegionConfig.Country market) throws JSONException {
-        JSONObject document = new JSONObject(payload);
+        return parse(MirrorDocument.parseCached(payload, market.getCode()), market);
+    }
+
+    static AtlasMarket parse(MirrorDocument payload, RegionConfig.Country market) throws JSONException {
+        JSONObject document = payload.prices;
         String code = document.optString("country_code", market.getCode());
         if (!market.getCode().equals(code)) throw new JSONException("Unexpected market " + code);
         if (market.hasMultipleAreas() && document.optJSONArray("areas") == null && document.isNull("area_code")) {

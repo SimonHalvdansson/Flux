@@ -39,6 +39,7 @@ dependencies {
     implementation libs.androidx.core
     implementation libs.okhttp
     testImplementation libs.junit
+    testImplementation libs.json
     androidTestImplementation libs.androidx.junit
     androidTestImplementation libs.androidx.espresso.core
 }

@@ -85,10 +85,8 @@ public final class WelcomePriceModel extends AndroidViewModel {
             return;
         }
         try {
-            Call call = PriceFetcher.newCountryRequest(country);
-            activeCall = call;
-            if (!country.equals(selectedCountry)) return;
-            JSONObject fetched = new JSONObject(PriceFetcher.fetchCountryDocument(call));
+            JSONObject fetched = PriceFetcher.fetchCountryDocument(
+                    country, call -> activeCall = call, () -> !country.equals(selectedCountry)).prices;
             documents.put(country, fetched);
             if (revision == request) {
                 List<PriceFetcher.PriceEntry> prices = parse(fetched, country, area);
