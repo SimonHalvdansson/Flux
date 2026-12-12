@@ -107,13 +107,13 @@ public final class AtlasPriceModel extends AndroidViewModel {
     private void download(RegionConfig.Country country, AtomicFile file, long cachedEnd) {
         try {
             if (closed) return;
-            String json = PriceFetcher.fetchCountryDocument(country.getCode());
+            MirrorDocument json = PriceFetcher.fetchCountryDocument(country.getCode());
             AtlasMarket fetched = AtlasMarket.parse(json, country);
             if (fetched.first >= fetched.end || (fetched.end < cachedEnd
                     && fetched.end <= System.currentTimeMillis() / 1000)) throw new IOException("No usable market intervals");
             if (closed) return;
             try {
-                synchronized (CACHE_LOCK) { write(file, json); }
+                synchronized (CACHE_LOCK) { write(file, json.raw); }
             } catch (IOException e) {
                 Log.w("FluxAtlas", "Unable to cache " + country.getCode(), e);
             }

@@ -21,6 +21,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import okhttp3.Call;
 import okhttp3.OkHttpClient;
@@ -39,7 +41,7 @@ public class PriceFetcher {
     public static final double STROMSTOTTE_PERCENT = 0.9;
     private static final DateTimeFormatter ISO_OFFSET_FORMATTER = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
     private static final String MIRROR_BASE_URL =
-            "https://raw.githubusercontent.com/SimonHalvdansson/ENTSOE-Mirror/refs/heads/main/data/";
+            "https://raw.githubusercontent.com/SimonHalvdansson/ENTSOE-Mirror/refs/heads/main/";
 
     private static final Map<String, String> COUNTRY_CODE_TO_SLUG = new HashMap<>();
 
@@ -135,7 +137,7 @@ public class PriceFetcher {
         boolean apiError = false;
 
         try {
-            JSONObject document = new JSONObject(fetchCountryDocument(country));
+            JSONObject document = fetchCountryDocument(country).prices;
             MirrorParseResult parsed = parseMirrorResponse(document, RegionConfig.getZoneId(country), area, false);
             list.addAll(parsed.entries);
             apiError = parsed.apiError;
@@ -151,27 +153,29 @@ public class PriceFetcher {
         return new PriceFetchResult(list, apiError);
     }
 
-    static String fetchCountryDocument(String country) throws IOException {
-        return fetchCountryDocument(newCountryRequest(country));
+    static MirrorDocument fetchCountryDocument(String country) throws IOException {
+        return fetchCountryDocument(country, call -> {}, () -> false);
     }
 
-    static Call newCountryRequest(String country) throws IOException {
+    static MirrorDocument fetchCountryDocument(String country, Consumer<Call> onCall,
+                                               BooleanSupplier isCancelled) throws IOException {
         String slug = COUNTRY_CODE_TO_SLUG.get(country);
         if (slug == null) throw new IOException("Unknown price market: " + country);
-        Request request = new Request.Builder()
-                .url(MIRROR_BASE_URL + slug + ".json")
-                .header("User-Agent", "Flux-Android")
-                .build();
-        return HttpClientHolder.CLIENT.newCall(request);
-    }
-
-    static String fetchCountryDocument(Call call) throws IOException {
-        try (Response response = call.execute()) {
-            if (!response.isSuccessful() || response.body() == null) {
-                throw new IOException("Price mirror returned HTTP " + response.code());
+        return MirrorDocument.load(country, directory -> {
+            Request request = new Request.Builder()
+                    .url(MIRROR_BASE_URL + directory + "/" + slug + ".json")
+                    .header("User-Agent", "Flux-Android")
+                    .build();
+            Call call = HttpClientHolder.CLIENT.newCall(request);
+            onCall.accept(call);
+            if (isCancelled.getAsBoolean()) call.cancel();
+            try (Response response = call.execute()) {
+                if (!response.isSuccessful() || response.body() == null) {
+                    throw new IOException("Price mirror returned HTTP " + response.code());
+                }
+                return response.body().string();
             }
-            return response.body().string();
-        }
+        }, isCancelled);
     }
 
     private static class HttpClientHolder {
