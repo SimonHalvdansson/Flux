@@ -3,12 +3,9 @@ package io.github.simonhalvdansson.flux;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -69,8 +66,7 @@ public class ConfigurationActivity extends AppCompatActivity {
         MaterialButtonToggleGroup listIncrementToggleGroup = findViewById(R.id.list_increment_toggle_group);
         LinearLayout listPoolContainer = findViewById(R.id.list_pool_container);
         MaterialButtonToggleGroup listPoolToggleGroup = findViewById(R.id.list_pool_toggle_group);
-        View chartWidgetPreview = findViewById(R.id.chart_widget_preview);
-        WidgetFont.applyToPreview(chartWidgetPreview);
+        ChartWidgetPreview chartWidgetPreview = findViewById(R.id.chart_widget_preview);
         View doneButton = findViewById(R.id.done_button);
 
         syncChartModeButtonIconTints();
@@ -100,21 +96,9 @@ public class ConfigurationActivity extends AppCompatActivity {
                     return;
                 }
                 int minutes = getIncrementMinutesForButton(checkedId);
-                WidgetPreferences.setListIncrementMinutes(prefs, appWidgetId, minutes);
                 updateListPoolVisibility(listPoolContainer, minutes, true);
             });
 
-            listPoolToggleGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
-                if (!isChecked) {
-                    return;
-                }
-                int poolMode = checkedId == R.id.list_pool_min_button
-                        ? WidgetPreferences.POOL_MODE_MIN
-                        : checkedId == R.id.list_pool_max_button
-                        ? WidgetPreferences.POOL_MODE_MAX
-                        : WidgetPreferences.POOL_MODE_AVERAGE;
-                WidgetPreferences.setListPoolMode(prefs, appWidgetId, poolMode);
-            });
         } else {
             titleView.setText(R.string.main_widget_settings_title);
             mainWidgetSection.setVisibility(View.VISIBLE);
@@ -134,51 +118,34 @@ public class ConfigurationActivity extends AppCompatActivity {
                     ? R.id.bar_pool_max_button
                     : R.id.bar_pool_average_button);
             updateBarPoolVisibility(barPoolContainer, chartMode, false);
-            updateChartWidgetPreview(chartWidgetPreview, prefs, chartMode, barPoolMode, showYAxis);
-
-            chartToggleGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
-                if (!isChecked) {
-                    return;
+            Runnable preview = () -> chartWidgetPreview.show(
+                    getChartModeForButton(chartToggleGroup.getCheckedButtonId()),
+                    poolingForButton(barPoolToggleGroup.getCheckedButtonId()), chartYAxisSwitch.isChecked());
+            preview.run();
+            chartToggleGroup.addOnButtonCheckedListener((group, id, checked) -> {
+                if (checked) {
+                    updateBarPoolVisibility(barPoolContainer, getChartModeForButton(id), true);
+                    preview.run();
                 }
-                int mode = getChartModeForButton(checkedId);
-                WidgetPreferences.setChartMode(prefs, appWidgetId, mode);
-                updateBarPoolVisibility(barPoolContainer, mode, true);
-                int selectedBarPoolMode = WidgetPreferences.getMainBarPoolMode(prefs, appWidgetId);
-                boolean selectedShowYAxis = WidgetPreferences.getMainChartShowYAxis(prefs, appWidgetId);
-                updateChartWidgetPreview(chartWidgetPreview, prefs, mode, selectedBarPoolMode, selectedShowYAxis);
             });
-
-            chartYAxisSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                WidgetPreferences.setMainChartShowYAxis(prefs, appWidgetId, isChecked);
-                int selectedChartMode = WidgetPreferences.getChartMode(prefs, appWidgetId);
-                int selectedBarPoolMode = WidgetPreferences.getMainBarPoolMode(prefs, appWidgetId);
-                updateChartWidgetPreview(chartWidgetPreview, prefs, selectedChartMode, selectedBarPoolMode, isChecked);
-            });
-
-            barPoolToggleGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
-                if (!isChecked) {
-                    return;
-                }
-                int poolMode = checkedId == R.id.bar_pool_min_button
-                        ? WidgetPreferences.POOL_MODE_MIN
-                        : checkedId == R.id.bar_pool_max_button
-                        ? WidgetPreferences.POOL_MODE_MAX
-                        : WidgetPreferences.POOL_MODE_AVERAGE;
-                WidgetPreferences.setMainBarPoolMode(prefs, appWidgetId, poolMode);
-                int selectedChartMode = WidgetPreferences.getChartMode(prefs, appWidgetId);
-                boolean selectedShowYAxis = WidgetPreferences.getMainChartShowYAxis(prefs, appWidgetId);
-                updateChartWidgetPreview(
-                        chartWidgetPreview,
-                        prefs,
-                        selectedChartMode,
-                        poolMode,
-                        selectedShowYAxis,
-                        true
-                );
+            chartYAxisSwitch.setOnCheckedChangeListener((button, checked) -> preview.run());
+            barPoolToggleGroup.addOnButtonCheckedListener((group, id, checked) -> {
+                if (checked) preview.run();
             });
         }
 
-        doneButton.setOnClickListener(v -> finishWithSuccess());
+        doneButton.setOnClickListener(v -> {
+            if (isListWidget) {
+                WidgetPreferences.setListIncrementMinutes(prefs, appWidgetId,
+                        getIncrementMinutesForButton(listIncrementToggleGroup.getCheckedButtonId()));
+                WidgetPreferences.setListPoolMode(prefs, appWidgetId, poolingForButton(listPoolToggleGroup.getCheckedButtonId()));
+            } else {
+                WidgetPreferences.setChartMode(prefs, appWidgetId, getChartModeForButton(chartToggleGroup.getCheckedButtonId()));
+                WidgetPreferences.setMainBarPoolMode(prefs, appWidgetId, poolingForButton(barPoolToggleGroup.getCheckedButtonId()));
+                WidgetPreferences.setMainChartShowYAxis(prefs, appWidgetId, chartYAxisSwitch.isChecked());
+            }
+            finishWithSuccess();
+        });
     }
 
     private void syncChartModeButtonIconTints() {
@@ -233,28 +200,10 @@ public class ConfigurationActivity extends AppCompatActivity {
         updateSectionVisibility(container, chartMode == WidgetPreferences.CHART_MODE_BARS, animate);
     }
 
-    private void updateChartWidgetPreview(View previewRoot,
-                                          SharedPreferences prefs,
-                                          int chartMode,
-                                          int barPoolMode,
-                                          boolean showYAxis) {
-        updateChartWidgetPreview(previewRoot, prefs, chartMode, barPoolMode, showYAxis, false);
-    }
-
-    private void updateChartWidgetPreview(View previewRoot,
-                                          SharedPreferences prefs,
-                                          int chartMode,
-                                          int barPoolMode,
-                                          boolean showYAxis,
-                                          boolean animateBars) {
-        ChartWidgetPreviewBinder.bind(
-                previewRoot,
-                prefs,
-                chartMode,
-                barPoolMode,
-                showYAxis,
-                animateBars
-        );
+    private int poolingForButton(int id) {
+        if (id == R.id.bar_pool_min_button || id == R.id.list_pool_min_button) return WidgetPreferences.POOL_MODE_MIN;
+        if (id == R.id.bar_pool_max_button || id == R.id.list_pool_max_button) return WidgetPreferences.POOL_MODE_MAX;
+        return WidgetPreferences.POOL_MODE_AVERAGE;
     }
 
     private int getChartButtonId(int chartMode) {
@@ -373,14 +322,12 @@ public class ConfigurationActivity extends AppCompatActivity {
     }
 
     private void finishWithSuccess() {
-        Context appContext = getApplicationContext();
+        PriceCardReceiver.requestUpdate(this, isListWidget ? ListWidget.class : MainWidget.class);
         WidgetPresenceUtils.ensureUpdateJobScheduled(this);
 
         Intent result = new Intent();
         result.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
         setResult(RESULT_OK, result);
         finish();
-
-        new Handler(Looper.getMainLooper()).postDelayed(() -> WidgetPresenceUtils.updateAllWidgets(appContext), 250L);
     }
 }

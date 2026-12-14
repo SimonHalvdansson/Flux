@@ -5,13 +5,6 @@ import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.text.PositionedGlyphs;
 import android.graphics.text.TextRunShaper;
-import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.style.TypefaceSpan;
-import android.view.View;
-import android.view.ViewGroup;
-import android.widget.RemoteViews;
-import android.widget.TextView;
 
 import java.io.File;
 import java.util.Arrays;
@@ -31,35 +24,6 @@ final class WidgetFont {
 
     static String familyName() {
         return ResolvedFont.AVAILABLE ? ROUNDED_FAMILY : "sans-serif";
-    }
-
-    static void setText(RemoteViews views, int viewId, CharSequence text) {
-        if (!ResolvedFont.AVAILABLE || text == null || text.length() == 0) {
-            views.setTextViewText(viewId, text);
-            return;
-        }
-        SpannableString styledText = new SpannableString(text);
-        // A family-name span survives RemoteViews parceling and retains the TextView's bold style.
-        styledText.setSpan(new TypefaceSpan(ROUNDED_FAMILY), 0, styledText.length(),
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        views.setTextViewText(viewId, styledText);
-    }
-
-    static void applyToPreview(View view) {
-        if (!ResolvedFont.AVAILABLE) {
-            return;
-        }
-        if (view instanceof TextView) {
-            TextView textView = (TextView) view;
-            Typeface current = textView.getTypeface();
-            int style = current == null ? Typeface.NORMAL : current.getStyle();
-            textView.setTypeface(Typeface.create(ROUNDED_FAMILY, style));
-        } else if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                applyToPreview(group.getChildAt(i));
-            }
-        }
     }
 
     private static boolean isRoundedGoogleSansFlex() {

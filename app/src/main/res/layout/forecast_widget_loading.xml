@@ -1,0 +1,5 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:gravity="center" android:background="@drawable/widget_bg_rounded"
+    android:padding="8dp" android:text="@string/current_price_loading"
+    android:textColor="@color/widget_text" android:textSize="14sp" />

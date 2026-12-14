@@ -67,12 +67,11 @@
                         android:clipToPadding="false"
                         android:padding="8dp">
 
-                        <include
+                        <io.github.simonhalvdansson.flux.ChartWidgetPreview
                             android:id="@+id/chart_widget_preview"
-                            layout="@layout/main_widget"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
-                            android:elevation="18dp" />
+                            />
                     </FrameLayout>
 
                     <TextView
@@ -350,11 +349,10 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"
                 android:backgroundTint="?attr/colorSecondary"
-                android:contentDescription="@string/add_widget"
                 android:elevation="6dp"
                 android:fontFamily="@font/google_sans_flex_rounded"
                 android:textStyle="bold"
-                android:text="@string/add_widget"
+                android:text="@string/done"
                 android:textColor="?attr/colorOnSecondary"
                 app:icon="@drawable/ic_add_24"
                 app:iconPadding="8dp"

@@ -31,8 +31,8 @@ final class WidgetPresenceUtils {
     }
 
     static void updateAllWidgets(Context context) {
-        MainWidget.updateAllWidgets(context);
-        ListWidget.updateAllWidgets(context);
+        PriceCardReceiver.requestUpdate(context, MainWidget.class);
+        PriceCardReceiver.requestUpdate(context, ListWidget.class);
         PriceCardReceiver.requestUpdate(context, CurrentPriceWidget.class);
         PriceCardReceiver.requestUpdate(context, PlanWidget.class);
     }

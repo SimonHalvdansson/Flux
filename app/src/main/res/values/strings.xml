@@ -1,9 +1,11 @@
 <resources>
     <string name="app_name">Flux</string>
     <string name="appwidget_text">EXAMPLE</string>
-    <string name="add_widget">Add widget</string>
-    <string name="main_widget_description">Bar chart</string>
-    <string name="list_widget_description">List</string>
+    <string name="widget_price_chart">Price chart</string>
+    <string name="widget_price_list">Upcoming prices</string>
+    <string name="main_widget_description">Current price, highs and lows, and a configurable price chart.</string>
+    <string name="list_widget_description">Scroll through published prices at your chosen interval.</string>
+    <string name="widget_no_future_prices">No later prices published</string>
     <string name="welcome_text">Welcome to Flux!</string>
     <string name="chart_bars">Bar</string>
     <string name="chart_graph">Smooth</string>

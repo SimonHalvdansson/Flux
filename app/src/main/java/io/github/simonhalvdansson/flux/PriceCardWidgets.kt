@@ -7,12 +7,15 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.os.Bundle
 import androidx.annotation.VisibleForTesting
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.work.Constraints
@@ -23,6 +26,9 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOn
@@ -33,7 +39,7 @@ import java.time.Instant
 
 // Preserve the receiver name so Android also updates already placed planner widgets.
 class PlanWidget : PriceCardReceiver() {
-    override val glanceAppWidget = CheapestWindowGlanceWidget()
+    override val glanceAppWidget: PriceGlanceWidget<*> = CheapestWindowGlanceWidget()
 
     companion object {
         const val ACTION_SHOW_PLANNER = "io.github.simonhalvdansson.flux.SHOW_PLANNER"
@@ -41,7 +47,7 @@ class PlanWidget : PriceCardReceiver() {
 }
 
 class CurrentPriceWidget : PriceCardReceiver() {
-    override val glanceAppWidget = CurrentPriceGlanceWidget()
+    override val glanceAppWidget: PriceGlanceWidget<*> = CurrentPriceGlanceWidget()
 
     companion object {
         const val ACTION_SHOW_PRICE = "io.github.simonhalvdansson.flux.SHOW_CURRENT_PRICE"
@@ -49,7 +55,18 @@ class CurrentPriceWidget : PriceCardReceiver() {
 }
 
 abstract class PriceCardReceiver : GlanceAppWidgetReceiver() {
-    abstract override val glanceAppWidget: PriceGlanceWidget
+    abstract override val glanceAppWidget: PriceGlanceWidget<*>
+
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+        if (glanceAppWidget.sizeMode == SizeMode.Single) {
+            // Glance skips resize work for a single layout. Refit the list's labels at the new span.
+            context.sendBroadcast(Intent(context, javaClass).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(appWidgetId)))
+        } else {
+            glanceAppWidget.revision.update { it + 1 }
+        }
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+    }
 
     override fun onEnabled(context: Context) {
         WidgetPresenceUtils.ensureUpdateJobScheduled(context)
@@ -68,7 +85,7 @@ abstract class PriceCardReceiver : GlanceAppWidgetReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            BOUNDARY, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+            BOUNDARY, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_LOCALE_CHANGED -> requestUpdate(context, javaClass)
             else -> super.onReceive(context, intent)
         }
@@ -114,10 +131,11 @@ class InitialWidgetPrices(context: Context, params: WorkerParameters) : Worker(c
     }
 }
 
-abstract class PriceGlanceWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Exact
-    internal abstract val planner: Boolean
+abstract class PriceGlanceWidget<T> : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
     internal abstract val revision: MutableStateFlow<Long>
+    internal abstract suspend fun snapshot(context: Context, widgetId: Int, prefs: SharedPreferences): T
+    @Composable internal abstract fun Content(data: T)
 
     companion object {
         // Tests bind their own Android widget IDs and supply an isolated price cache for those IDs.
@@ -128,26 +146,34 @@ abstract class PriceGlanceWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val initialRevision = revision.value
-        fun read() = readPriceCard(context, planner, Instant.now(), preferencesFor(context, id))
+        val widgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
+        suspend fun read() = snapshot(context, widgetId, preferencesFor(context, id))
         val initial = withContext(Dispatchers.IO) { read() }
         // Glance can reuse a live composition across update() calls. Refresh that composition
         // as well as loading the latest persisted data when the launcher starts a new session.
-        val changes = revision.filter { it != initialRevision }.map { read() }.flowOn(Dispatchers.IO)
-        provideContent {
-            val card by changes.collectAsState(initial)
-            PriceWidgetContent(card, planner)
+        coroutineScope {
+            val changes = revision.filter { it != initialRevision }.map { read() }.flowOn(Dispatchers.IO)
+                .stateIn(this, SharingStarted.Lazily, initial)
+            provideContent {
+                val data by changes.collectAsState()
+                Content(data)
+            }
         }
     }
 }
 
-class CurrentPriceGlanceWidget : PriceGlanceWidget() {
-    override val planner = false
+internal abstract class SummaryGlanceWidget(private val planner: Boolean) : PriceGlanceWidget<PriceCardData>() {
+    override suspend fun snapshot(context: Context, widgetId: Int, prefs: SharedPreferences) =
+        readPriceCard(context, planner, Instant.now(), prefs)
+    @Composable override fun Content(data: PriceCardData) = PriceWidgetContent(data, planner)
+}
+
+internal class CurrentPriceGlanceWidget : SummaryGlanceWidget(false) {
     override val revision get() = updates
     private companion object { val updates = MutableStateFlow(0L) }
 }
 
-class CheapestWindowGlanceWidget : PriceGlanceWidget() {
-    override val planner = true
+internal class CheapestWindowGlanceWidget : SummaryGlanceWidget(true) {
     override val revision get() = updates
     private companion object { val updates = MutableStateFlow(0L) }
 }

@@ -183,13 +183,15 @@ internal fun PriceWidgetContent(card: PriceCardData, planner: Boolean) {
                     WidgetLabel(card.unit, unitSize, secondary)
                 }
             }
-            WidgetLabel(card.detail, if (short) 12 else 14, secondary, lines = 2)
+            val detail = if (compact && card.unit.isNotEmpty()) card.detail.replace(" – ", "–") else card.detail
+            val detailSize = if (compact) fittedSize(detail, textWidth, 12, 9) else if (short) 12 else 14
+            WidgetLabel(detail, detailSize, secondary, lines = 2)
         }
     }
 }
 
 @Composable
-private fun fittedSize(value: String, width: Dp, maximum: Int, minimum: Int, unit: String = "", unitSize: Int = 0): Int {
+internal fun fittedSize(value: String, width: Dp, maximum: Int, minimum: Int, unit: String = "", unitSize: Int = 0): Int {
     val resources = LocalContext.current.resources
     return remember(value, width, maximum, minimum, unit, unitSize, resources.configuration.fontScale) {
         val metrics = resources.displayMetrics
@@ -209,7 +211,7 @@ private fun fittedSize(value: String, width: Dp, maximum: Int, minimum: Int, uni
 }
 
 @Composable
-private fun WidgetLabel(text: String, size: Int, color: ColorProvider, bold: Boolean = false,
+internal fun WidgetLabel(text: String, size: Int, color: ColorProvider, bold: Boolean = false,
                         lines: Int = 1, modifier: GlanceModifier = GlanceModifier) {
     Text(text, modifier, style = TextStyle(color = color, fontSize = size.sp,
         fontFamily = FontFamily(WidgetFont.familyName()),
