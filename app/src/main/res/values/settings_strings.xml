@@ -18,9 +18,9 @@
     <string name="settings_axis">Price scale</string>
     <string name="settings_axis_summary">Show values along the chart axis</string>
     <string name="settings_pool">Hourly bars</string>
-    <string name="settings_pool_average">Average price</string>
-    <string name="settings_pool_min">Lowest price</string>
-    <string name="settings_pool_max">Highest price</string>
+    <string name="settings_pool_average">Average</string>
+    <string name="settings_pool_min">Lowest</string>
+    <string name="settings_pool_max">Highest</string>
     <string name="settings_back">Navigate back</string>
     <string name="settings_save">Save</string>
     <item name="settings_fee_field" type="id"/>

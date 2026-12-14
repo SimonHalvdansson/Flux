@@ -1,5 +1,6 @@
 <resources>
     <style name="FluxSettingsPalette">
+        <item name="toolbarNavigationButtonStyle">@style/FluxSettingsNavigation</item>
         <item name="fluxSettingsPageColor">?attr/colorSurface</item>
         <item name="fluxSettingsCardColor">?attr/colorSurfaceContainer</item>
     </style>

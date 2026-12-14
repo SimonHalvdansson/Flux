@@ -12,48 +12,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical">
-        <FrameLayout
+        <androidx.compose.ui.platform.ComposeView
             android:id="@+id/atlas_viewport"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/atlas_height">
-            <io.github.simonhalvdansson.flux.MarketGlobeView
-                android:id="@+id/atlas_globe"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/atlas_center"
-                style="@style/AtlasMapButton"
-                android:layout_gravity="bottom|start"
-                android:layout_marginStart="12dp"
-                android:layout_marginBottom="8dp"
-                app:icon="@drawable/ic_atlas_center"
-                android:contentDescription="@string/atlas_recenter" />
-
-            <com.google.android.material.button.MaterialButtonGroup
-                android:id="@+id/atlas_zoom_controls"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="bottom|end"
-                android:layout_marginEnd="12dp"
-                android:layout_marginBottom="8dp"
-                android:orientation="horizontal"
-                android:spacing="2dp"
-                app:innerCornerSize="5dp">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/atlas_minus"
-                    style="@style/AtlasMapButton"
-                    app:icon="@drawable/ic_atlas_minus"
-                    android:contentDescription="@string/atlas_zoom_out" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/atlas_plus"
-                    style="@style/AtlasMapButton"
-                    app:icon="@drawable/ic_atlas_plus"
-                    android:contentDescription="@string/atlas_zoom_in" />
-            </com.google.android.material.button.MaterialButtonGroup>
-        </FrameLayout>
+            android:layout_height="@dimen/atlas_height" />
 
         <LinearLayout
             android:layout_width="match_parent"

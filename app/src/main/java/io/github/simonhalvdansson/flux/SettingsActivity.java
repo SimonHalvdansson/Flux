@@ -41,12 +41,13 @@ import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntConsumer;
 
 import io.github.simonhalvdansson.flux.ChoiceMenu.Options;
 import io.github.simonhalvdansson.flux.databinding.ActivitySettingsBinding;
 import io.github.simonhalvdansson.flux.databinding.ActivitySettingsDetailBinding;
 import io.github.simonhalvdansson.flux.databinding.DialogGridFeeBinding;
-import io.github.simonhalvdansson.flux.databinding.SettingsThemeBinding;
+import io.github.simonhalvdansson.flux.databinding.SettingsSegmentsBinding;
 import io.github.simonhalvdansson.flux.databinding.SettingsBackgroundOptionBinding;
 import io.github.simonhalvdansson.flux.databinding.SettingsBackgroundPickerBinding;
 import io.github.simonhalvdansson.flux.databinding.SettingsRowBinding;
@@ -69,7 +70,7 @@ public class SettingsActivity extends AppCompatActivity {
     private MainChartController preview;
     private List<PriceFetcher.PriceEntry> previewEntries;
     private SharedPreferences prefs;
-    private SettingsRowBinding country, area, vat, support, fee, units, scale, pool;
+    private SettingsRowBinding country, area, vat, support, fee, units, scale;
     private SettingsBackgroundOptionBinding aurora, paper;
 
     @Override
@@ -93,12 +94,9 @@ public class SettingsActivity extends AppCompatActivity {
         ui.settingsMarketHeading.setTextColor(headingColor);
         ui.settingsChartHeading.setTextColor(headingColor);
 
-        SettingsThemeBinding theme = SettingsThemeBinding.inflate(getLayoutInflater(), ui.settingsAppearanceCard, true);
-        int[] themeButtons = {R.id.theme_system, R.id.theme_light, R.id.theme_dark};
-        theme.themeMode.check(themeButtons[indexOf(NIGHT_MODES, AppearancePreferences.getNightMode(prefs), 0)]);
-        theme.themeMode.addOnButtonCheckedListener((group, id, checked) -> {
-            if (checked) AppearancePreferences.setNightMode(prefs, NIGHT_MODES[indexOf(themeButtons, id, 0)]);
-        });
+        segments(ui.settingsAppearanceCard, R.string.settings_theme, NIGHT_LABELS,
+                indexOf(NIGHT_MODES, AppearancePreferences.getNightMode(prefs), 0),
+                index -> AppearancePreferences.setNightMode(prefs, NIGHT_MODES[index]));
         SettingsBackgroundPickerBinding picker = SettingsBackgroundPickerBinding.inflate(
                 getLayoutInflater(), ui.settingsAppearanceCard, true);
         aurora = backgroundChoice(picker.settingsBackgroundOptions, true);
@@ -113,7 +111,7 @@ public class SettingsActivity extends AppCompatActivity {
                 getString(R.string.settings_chart_summary), v -> openPage(CHART));
         link(ui.settingsChartCard, R.drawable.ic_info_18, R.string.about_button_label,
                 getString(R.string.about_version_format, BuildConfig.VERSION_NAME), v -> openPage(ABOUT));
-        if (BuildConfig.DEBUG) {
+        if (BuildConfig.DEBUG_SETTINGS_ENABLED) {
             ui.settingsDebugSection.setVisibility(View.VISIBLE);
             link(ui.settingsDebugCard, R.drawable.ic_atlas_globe, R.string.settings_replay,
                     getString(R.string.settings_replay_summary), v -> startActivity(new Intent(this, WelcomeActivity.class)
@@ -187,7 +185,7 @@ public class SettingsActivity extends AppCompatActivity {
         } else {
             TextView version = findViewById(R.id.about_version);
             version.setText(getString(R.string.about_version_format, BuildConfig.VERSION_NAME)
-                    + (BuildConfig.DEBUG ? " (" + BuildConfig.BUILD_TYPE + ")" : ""));
+                    + (BuildConfig.DEBUG_SETTINGS_ENABLED ? " (" + BuildConfig.BUILD_TYPE + ")" : ""));
             FluxIconView icon = findViewById(R.id.about_icon);
             icon.post(icon::play);
             findViewById(R.id.about_button_flux_github).setOnClickListener(v -> openUrl(R.string.about_flux_github_url));
@@ -206,7 +204,11 @@ public class SettingsActivity extends AppCompatActivity {
         MaterialCardView chart = findViewById(R.id.bar_chart_section);
         chart.setCardBackgroundColor(MaterialColors.getColor(controls, R.attr.fluxSettingsCardColor));
         scale = row(controls, R.drawable.ic_settings_scale, R.string.settings_axis);
-        pool = row(controls, R.drawable.ic_settings_pool, R.string.settings_pool);
+        segments(controls, R.string.settings_pool, POOL_LABELS, poolIndex(), index -> {
+            prefs.edit().putInt(MainChartController.KEY_BAR_POOL_MODE, POOL_MODES[index]).apply();
+            preview.render(previewEntries);
+        });
+        getLayoutInflater().inflate(R.layout.settings_chart_modes, findViewById(R.id.price_data_content), true);
         switchAction(scale, MainChartController.KEY_SHOW_Y_AXIS, false);
         String country = market().getCode();
         previewEntries = CurrentPriceResolver.getAdjustedEntries(this, prefs);
@@ -280,6 +282,20 @@ public class SettingsActivity extends AppCompatActivity {
         options(title).show(anchor);
     }
 
+    private void segments(LinearLayout parent, int title, int[] labels, int selected,
+                          IntConsumer choose) {
+        SettingsSegmentsBinding row = SettingsSegmentsBinding.inflate(
+                LayoutInflater.from(parent.getContext()), parent, true);
+        row.segmentTitle.setText(title);
+        for (int i = 0; i < labels.length; i++) {
+            ((TextView) row.segments.getChildAt(i)).setText(labels[i]);
+        }
+        row.segments.check(row.segments.getChildAt(selected).getId());
+        row.segments.addOnButtonCheckedListener((group, id, checked) -> {
+            if (checked) choose.accept(group.indexOfChild(group.findViewById(id)));
+        });
+    }
+
     private void switchAction(SettingsRowBinding row, String key, boolean updateWidgets) {
         row.settingsSwitch.setVisibility(View.VISIBLE);
         row.getRoot().setAccessibilityDelegate(new View.AccessibilityDelegate() {
@@ -350,7 +366,6 @@ public class SettingsActivity extends AppCompatActivity {
         if (preview != null) {
             scale.settingsSwitch.setChecked(prefs.getBoolean(MainChartController.KEY_SHOW_Y_AXIS, true));
             summary(scale, getString(R.string.settings_axis_summary));
-            summary(pool, getString(POOL_LABELS[poolIndex()]));
             preview.render(previewEntries);
             return;
         }
@@ -382,13 +397,6 @@ public class SettingsActivity extends AppCompatActivity {
 
     private Options options(int title) {
         RegionConfig.Country market = market();
-        if (title == R.string.settings_theme) {
-            return new Options(labels(NIGHT_LABELS), indexOf(NIGHT_MODES, AppearancePreferences.getNightMode(prefs), 0),
-                    index -> {
-                        AppearancePreferences.setNightMode(prefs, NIGHT_MODES[index]);
-                        bindValues();
-                    });
-        }
         if (title == R.string.country_label) {
             return ChoiceMenu.countries(market, selected -> updateMarket(selected, selected.getAreas().get(0).getCode()));
         }
@@ -406,10 +414,7 @@ public class SettingsActivity extends AppCompatActivity {
                         refreshWidgets();
                     });
         }
-        return new Options(labels(POOL_LABELS), poolIndex(), index -> {
-            prefs.edit().putInt(MainChartController.KEY_BAR_POOL_MODE, POOL_MODES[index]).apply();
-            bindValues();
-        });
+        throw new IllegalArgumentException("No menu for setting " + title);
     }
 
     private Dialog buildDialog(Bundle args) {

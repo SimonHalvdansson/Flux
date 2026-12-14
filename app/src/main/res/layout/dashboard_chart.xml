@@ -249,39 +249,5 @@
                 <TextView android:id="@+id/time11" style="@style/FluxChartTime" />
             </LinearLayout>
         </LinearLayout>
-        <com.google.android.material.button.MaterialButtonToggleGroup
-            android:id="@+id/main_chart_toggle_group"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:selectionRequired="true"
-            app:singleSelection="true">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/main_chart_bars_button"
-                style="@style/Widget.Flux.Segment"
-                android:text="@string/chart_bars"
-                app:icon="@drawable/ic_chart_mode_bars"
-                app:iconGravity="textStart"
-                app:iconSize="18dp"
-                app:iconPadding="5dp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/main_chart_graph_button"
-                style="@style/Widget.Flux.Segment"
-                android:text="@string/chart_graph"
-                app:icon="@drawable/ic_chart_mode_smooth"
-                app:iconGravity="textStart"
-                app:iconSize="18dp"
-                app:iconPadding="5dp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/main_chart_lines_button"
-                style="@style/Widget.Flux.Segment"
-                android:text="@string/chart_lines"
-                app:icon="@drawable/ic_chart_mode_exact"
-                app:iconGravity="textStart"
-                app:iconSize="18dp"
-                app:iconPadding="5dp" />
-        </com.google.android.material.button.MaterialButtonToggleGroup>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

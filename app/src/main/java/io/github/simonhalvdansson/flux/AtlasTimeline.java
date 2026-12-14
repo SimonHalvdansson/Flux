@@ -7,6 +7,7 @@ import android.view.animation.PathInterpolator;
 import android.widget.TextView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.slider.LabelFormatter;
 import com.google.android.material.slider.Slider;
 
 import java.time.Instant;
@@ -42,7 +43,8 @@ final class AtlasTimeline {
         action.setTranslationY(hiddenOffset);
 
         slider = root.findViewById(R.id.atlas_scrubber);
-        slider.setLabelFormatter(value -> intervalLabel(slotAt(value), false));
+        // The live interval above the track already labels the thumb.
+        slider.setLabelBehavior(LabelFormatter.LABEL_GONE);
         slider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
             @Override public void onStartTrackingTouch(Slider view) { dragging = true; }
 
@@ -52,8 +54,7 @@ final class AtlasTimeline {
             }
         });
         slider.addOnChangeListener((view, value, fromUser) -> {
-            // Touch previews the time in the thumb label. Keyboard and accessibility steps commit directly.
-            if (fromUser && !dragging) select.accept(slotAt(value));
+            if (fromUser) select.accept(slotAt(value));
         });
     }
 

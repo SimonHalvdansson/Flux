@@ -18,6 +18,9 @@ import android.graphics.drawable.AnimatedVectorDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewTreeObserver;
@@ -272,6 +275,87 @@ public final class PresentationRegressionTest {
                 assertEquals(View.INVISIBLE, action.getVisibility());
             });
         }
+    }
+
+    @Test public void norwayMenuFitsTheCheckedBergenLabelWithoutScrolling() {
+        try (ActivityScenario<SettingsActivity> scenario = openPage("settings")) {
+            scenario.onActivity(screen -> {
+                var config = screen.getResources().getConfiguration();
+                org.junit.Assume.assumeTrue(config.screenHeightDp >= 600 && config.fontScale <= 1f);
+                ChoiceMenu.areas(RegionConfig.getCountry("NO"), "NO5", ignored -> {})
+                        .show(screen.findViewById(R.id.settings_toolbar));
+            });
+            onView(androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(ListView.class))
+                    .inRoot(isPlatformPopup()).check((menu, error) -> {
+                        if (error != null) throw error;
+                        ListView list = (ListView) menu;
+                        assertEquals(5, list.getChildCount());
+                        assertTrue(list.isItemChecked(4));
+                        assertTrue(!list.canScrollVertically(-1) && !list.canScrollVertically(1));
+                    });
+            androidx.test.espresso.Espresso.pressBack();
+        }
+    }
+
+    @Test public void timelinePublishesTimeBeforeTheFingerLifts() {
+        try (ActivityScenario<SettingsActivity> scenario = openPage("about")) {
+            scenario.onActivity(screen -> {
+                View map = screen.getLayoutInflater().inflate(R.layout.atlas_map, null);
+                long[] requested = {-1};
+                AtlasTimeline timeline = new AtlasTimeline(map, value -> requested[0] = value);
+                timeline.bind(50 * AtlasTimeline.QUARTER, false, 0, 101 * AtlasTimeline.QUARTER);
+                Slider slider = map.findViewById(R.id.atlas_scrubber);
+                slider.measure(View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.UNSPECIFIED);
+                slider.layout(0, 0, 900, slider.getMeasuredHeight());
+                long start = SystemClock.uptimeMillis();
+                touch(slider, start, 0, MotionEvent.ACTION_DOWN, .50f);
+                touch(slider, start, 16, MotionEvent.ACTION_MOVE, .80f);
+                assertTrue(requested[0] > 50 * AtlasTimeline.QUARTER);
+                assertEquals(Math.round(slider.getValue()) * AtlasTimeline.QUARTER, requested[0]);
+                touch(slider, start, 32, MotionEvent.ACTION_UP, .80f);
+            });
+        }
+    }
+
+    @Test public void globePansAsThePinchSpreads() {
+        try (ActivityScenario<EuropePricesActivity> scenario = ActivityScenario.launch(EuropePricesActivity.class)) {
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(screen -> {
+                View viewport = screen.findViewById(R.id.atlas_viewport);
+                MarketGlobeView globe = screen.findViewById(R.id.atlas_globe);
+                globe.showEurope(false);
+                long start = SystemClock.uptimeMillis();
+                touch(viewport, start, 0, MotionEvent.ACTION_DOWN, .32f);
+                touch(viewport, start, 16, MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+                        .32f, .68f);
+                touch(viewport, start, 32, MotionEvent.ACTION_MOVE, .23f, .77f);
+                Bundle before = (Bundle) globe.onSaveInstanceState();
+                touch(viewport, start, 48, MotionEvent.ACTION_MOVE, .25f, .95f);
+                Bundle after = (Bundle) globe.onSaveInstanceState();
+                assertTrue(after.getFloat("zoom") > before.getFloat("zoom"));
+                assertTrue(after.getDouble("lon") < before.getDouble("lon"));
+                touch(viewport, start, 64, MotionEvent.ACTION_CANCEL, .25f, .95f);
+            });
+        }
+    }
+
+    private static void touch(View view, long start, int elapsed, int action, float... fractions) {
+        MotionEvent.PointerProperties[] pointers = new MotionEvent.PointerProperties[fractions.length];
+        MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[fractions.length];
+        for (int i = 0; i < fractions.length; i++) {
+            pointers[i] = new MotionEvent.PointerProperties();
+            pointers[i].id = i;
+            pointers[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
+            coords[i] = new MotionEvent.PointerCoords();
+            coords[i].x = fractions[i] * view.getWidth();
+            coords[i].y = .5f * view.getHeight();
+            coords[i].pressure = 1f;
+        }
+        MotionEvent event = MotionEvent.obtain(start, start + elapsed, action, pointers.length,
+                pointers, coords, 0, 0, 1, 1, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
+        view.dispatchTouchEvent(event);
+        event.recycle();
     }
 
     @Test public void welcomeCountryMenuOpensOnTheCheckedMarket() {

@@ -2,10 +2,17 @@
     <attr name="fluxSettingsPageColor" format="color"/>
     <attr name="fluxSettingsCardColor" format="color"/>
     <style name="FluxSettingsPalette">
+        <item name="toolbarNavigationButtonStyle">@style/FluxSettingsNavigation</item>
         <item name="fluxSettingsPageColor">?attr/colorSurfaceContainer</item>
         <item name="fluxSettingsCardColor">?attr/colorSurfaceBright</item>
     </style>
+    <style name="FluxSettingsNavigation" parent="Widget.AppCompat.Toolbar.Button.Navigation">
+        <item name="android:minWidth">56dp</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:background">@drawable/settings_up</item>
+    </style>
     <style name="FluxSettingsToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
+        <item name="fontFamily">@font/google_sans_flex_rounded</item>
         <item name="android:fontFamily">@font/google_sans_flex_rounded</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
     </style>

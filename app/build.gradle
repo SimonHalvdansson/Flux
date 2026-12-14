@@ -5,7 +5,9 @@ plugins {
 
 android {
     namespace 'io.github.simonhalvdansson.flux'
-    compileSdk 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId "io.github.simonhalvdansson.flux"
@@ -15,12 +17,27 @@ android {
         versionName "1.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField "boolean", "DEBUG_SETTINGS_ENABLED", "false"
     }
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            buildConfigField "boolean", "DEBUG_SETTINGS_ENABLED", "true"
+        }
+        debugFast {
+            // Run without debugger overhead and skip R8 during local iteration.
+            initWith(release)
+            signingConfig = signingConfigs.debug
+            debuggable = false
+            minifyEnabled = false
+            shrinkResources = false
+            buildConfigField "boolean", "DEBUG_SETTINGS_ENABLED", "true"
+            matchingFallbacks.add("release")
         }
     }
     buildFeatures {
@@ -33,6 +50,8 @@ android {
 dependencies {
 
     implementation libs.material
+    implementation libs.compose.foundation
+    implementation libs.haze.blur
     implementation libs.glance.appwidget
     implementation libs.work.runtime
 

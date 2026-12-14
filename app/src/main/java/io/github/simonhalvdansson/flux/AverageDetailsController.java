@@ -6,9 +6,9 @@ import android.animation.LayoutTransition;
 import android.animation.ValueAnimator;
 import android.content.SharedPreferences;
 import android.graphics.Color;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Parcelable;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -16,9 +16,10 @@ import android.text.style.RelativeSizeSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
+import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.activity.BackEventCompat;
@@ -42,15 +43,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import io.github.simonhalvdansson.flux.databinding.ListItemAveragePriceBinding;
+
 final class AverageDetailsController {
     private static final String STATE_DAY_OFFSET = "state_average_details_day_offset";
     private static final String STATE_INCREMENT_MINUTES =
             "state_average_details_increment_minutes";
-    private static final String STATE_SCROLL_Y = "state_average_details_scroll_y";
+    private static final String STATE_LIST = "state_average_details_list";
     private static final int NO_RESTORE = Integer.MIN_VALUE;
     private static final int MAX_WIDTH_DP = 520;
     private static final int SIDE_MARGIN_DP = 24;
-    private static final long ROW_HIGHLIGHT_DELAY_MS = 220L;
+    private static final int ROW_SCROLL_MS = 220;
     private static final long ROW_HIGHLIGHT_HOLD_MS = 850L;
     private static final long ROW_HIGHLIGHT_FADE_MS = 900L;
     private static final int ROW_HIGHLIGHT_ALPHA = 96;
@@ -94,7 +97,7 @@ final class AverageDetailsController {
     private int activeIncrementMinutes = WidgetPreferences.INCREMENT_60_MINUTES;
     private int pendingDayOffset = NO_RESTORE;
     private int pendingIncrementMinutes = WidgetPreferences.INCREMENT_60_MINUTES;
-    private int pendingScrollY;
+    private Parcelable pendingList;
     private boolean predictiveBackActive;
 
     AverageDetailsController(AppCompatActivity activity,
@@ -135,8 +138,8 @@ final class AverageDetailsController {
         }
         outState.putInt(STATE_DAY_OFFSET, activeDayOffset);
         outState.putInt(STATE_INCREMENT_MINUTES, activeIncrementMinutes);
-        ScrollView scrollView = overlay.findViewById(R.id.average_details_price_scroll);
-        outState.putInt(STATE_SCROLL_Y, scrollView != null ? scrollView.getScrollY() : 0);
+        ListView list = overlay.findViewById(R.id.average_details_price_scroll);
+        outState.putParcelable(STATE_LIST, list.onSaveInstanceState());
     }
 
     void restorePendingDialogIfPossible() {
@@ -151,11 +154,11 @@ final class AverageDetailsController {
 
         int dayOffset = pendingDayOffset;
         int incrementMinutes = normalizeIncrement(pendingIncrementMinutes);
-        int scrollY = pendingScrollY;
+        Parcelable listState = pendingList;
         pendingDayOffset = NO_RESTORE;
         pendingIncrementMinutes = WidgetPreferences.INCREMENT_60_MINUTES;
-        pendingScrollY = 0;
-        show(dayOffset, sourceCard, false, incrementMinutes, scrollY);
+        pendingList = null;
+        show(dayOffset, sourceCard, false, incrementMinutes, listState);
     }
 
     void dismiss(boolean animate) {
@@ -187,18 +190,18 @@ final class AverageDetailsController {
                 STATE_INCREMENT_MINUTES,
                 WidgetPreferences.INCREMENT_60_MINUTES
         );
-        pendingScrollY = savedInstanceState.getInt(STATE_SCROLL_Y, 0);
+        pendingList = savedInstanceState.getParcelable(STATE_LIST, Parcelable.class);
     }
 
     private void show(int dayOffset, View sourceCard) {
-        show(dayOffset, sourceCard, true, WidgetPreferences.INCREMENT_60_MINUTES, 0);
+        show(dayOffset, sourceCard, true, WidgetPreferences.INCREMENT_60_MINUTES, null);
     }
 
     private void show(int dayOffset,
                       View sourceCard,
                       boolean animate,
                       int initialIncrementMinutes,
-                      int initialScrollY) {
+                      Parcelable listState) {
         if (overlay != null || sourceCard == null) {
             return;
         }
@@ -217,7 +220,7 @@ final class AverageDetailsController {
         activeDayOffset = dayOffset;
         activeIncrementMinutes = normalizeIncrement(initialIncrementMinutes);
 
-        bindDialog(currentOverlay, details, activeIncrementMinutes, initialScrollY);
+        bindDialog(currentOverlay, details, activeIncrementMinutes, listState);
         scrim.setOnClickListener(v -> dismiss(true));
         currentOverlay.findViewById(R.id.average_details_close).setOnClickListener(v -> dismiss(true));
         View dashboard = activityRoot.findViewById(R.id.main_container);
@@ -291,7 +294,7 @@ final class AverageDetailsController {
     private void bindDialog(View currentOverlay,
                             AveragePriceSummaryResolver.DaySummary details,
                             int initialIncrementMinutes,
-                            int initialScrollY) {
+                            Parcelable listState) {
         ((TextView) currentOverlay.findViewById(R.id.average_details_title))
                 .setText(details.titleResId);
         ((TextView) currentOverlay.findViewById(R.id.average_details_date))
@@ -319,18 +322,18 @@ final class AverageDetailsController {
         ChipGroup chipGroup = currentOverlay.findViewById(R.id.average_details_density_chip_group);
         configureChipAnimation(chipGroup);
         chipGroup.check(getChipForIncrement(initialIncrementMinutes));
+        ListView list = currentOverlay.findViewById(R.id.average_details_price_scroll);
+        PriceRows rows = new PriceRows(details, unitText, initialIncrementMinutes);
+        list.setAdapter(rows);
+        if (listState != null) list.onRestoreInstanceState(listState);
         chipGroup.setOnCheckedChangeListener((group, checkedId) -> {
-            if (checkedId == View.NO_ID) {
-                return;
-            }
+            if (checkedId == View.NO_ID) return;
             activeIncrementMinutes = getIncrementForChip(checkedId);
-            renderPriceRows(currentOverlay, details, unitText, activeIncrementMinutes);
+            rows.highlightNext = null;
+            rows.entries = getDisplayEntries(details.entries, activeIncrementMinutes);
+            rows.notifyDataSetChanged();
+            list.setSelection(0);
         });
-        renderPriceRows(currentOverlay, details, unitText, initialIncrementMinutes);
-        if (initialScrollY > 0) {
-            ScrollView scrollView = currentOverlay.findViewById(R.id.average_details_price_scroll);
-            scrollView.post(() -> scrollView.scrollTo(0, initialScrollY));
-        }
     }
 
     private void bindExtreme(TextView priceView,
@@ -387,38 +390,44 @@ final class AverageDetailsController {
         chipGroup.setLayoutTransition(layoutTransition);
     }
 
-    private void renderPriceRows(View currentOverlay,
-                                 AveragePriceSummaryResolver.DaySummary details,
-                                 String unitText,
-                                 int incrementMinutes) {
-        LinearLayout rows = currentOverlay.findViewById(R.id.average_details_price_rows);
-        ScrollView scrollView = currentOverlay.findViewById(R.id.average_details_price_scroll);
-        rows.removeAllViews();
+    // Only inflate and format the visible intervals before the card can start moving.
+    private final class PriceRows extends BaseAdapter {
+        private final AveragePriceSummaryResolver.DaySummary details;
+        private final String unit;
+        private List<PriceFetcher.PriceEntry> entries;
+        private PriceFetcher.PriceEntry highlightNext;
 
-        List<PriceFetcher.PriceEntry> displayEntries = getDisplayEntries(
-                details.entries,
-                incrementMinutes
-        );
-
-        for (int i = 0; i < displayEntries.size(); i++) {
-            if (i > 0) {
-                addRowDivider(rows);
-            }
-            PriceFetcher.PriceEntry entry = displayEntries.get(i);
-            View row = activity.getLayoutInflater()
-                    .inflate(R.layout.list_item_average_price, rows, false);
-            row.setTag(entry);
-            TextView timeView = row.findViewById(R.id.average_details_price_row_time);
-            TextView priceView = row.findViewById(R.id.average_details_price_row_value);
-            timeView.setText(formatTimeRange(entry, details.zoneId));
-            priceView.setText(activity.getString(
-                    R.string.current_price_details_value_exact,
-                    PriceDisplayUtils.formatPrice(entry.pricePerKwh, details.countryCode, sharedPreferences),
-                    unitText
-            ));
-            rows.addView(row);
+        PriceRows(AveragePriceSummaryResolver.DaySummary details, String unit, int increment) {
+            this.details = details;
+            this.unit = unit;
+            entries = getDisplayEntries(details.entries, increment);
         }
-        scrollView.scrollTo(0, 0);
+
+        @Override public int getCount() { return entries.size(); }
+        @Override public PriceFetcher.PriceEntry getItem(int position) { return entries.get(position); }
+        @Override public long getItemId(int position) { return position; }
+        @Override public boolean areAllItemsEnabled() { return false; }
+        @Override public boolean isEnabled(int position) { return false; }
+
+        @Override public View getView(int position, View recycled, ViewGroup parent) {
+            ListItemAveragePriceBinding row;
+            if (recycled == null) {
+                row = ListItemAveragePriceBinding.inflate(activity.getLayoutInflater(), parent, false);
+                row.getRoot().setTag(row);
+            } else {
+                row = (ListItemAveragePriceBinding) recycled.getTag();
+                recycled.setForeground(null);
+            }
+            PriceFetcher.PriceEntry entry = getItem(position);
+            row.averageDetailsPriceRowTime.setText(formatTimeRange(entry, details.zoneId));
+            row.averageDetailsPriceRowValue.setText(activity.getString(R.string.current_price_details_value_exact,
+                    PriceDisplayUtils.formatPrice(entry.pricePerKwh, details.countryCode, sharedPreferences), unit));
+            if (entry == highlightNext) {
+                highlightRow(row.getRoot());
+                highlightNext = null;
+            }
+            return row.getRoot();
+        }
     }
 
     private void bindExtremeActions(View currentOverlay,
@@ -448,36 +457,20 @@ final class AverageDetailsController {
     }
 
     private void scrollToEntry(View currentOverlay, PriceFetcher.PriceEntry entry) {
-        ScrollView scrollView = currentOverlay.findViewById(R.id.average_details_price_scroll);
-        LinearLayout rows = currentOverlay.findViewById(R.id.average_details_price_rows);
-        View targetRow = findRow(rows, entry);
-        if (targetRow == null) {
+        ListView list = currentOverlay.findViewById(R.id.average_details_price_scroll);
+        if (list.getChildCount() == 0) return;
+        PriceRows rows = (PriceRows) list.getAdapter();
+        for (int i = 0; i < rows.getCount(); i++) {
+            PriceFetcher.PriceEntry target = rows.getItem(i);
+            if (!containsEntry(target, entry)) continue;
+            // An offscreen interval only has a row once the list scrolls it into view.
+            View row = list.getChildAt(i - list.getFirstVisiblePosition());
+            rows.highlightNext = row == null ? target : null;
+            if (row != null) highlightRow(row);
+            int center = (list.getHeight() - list.getChildAt(0).getHeight()) / 2 - list.getPaddingTop();
+            list.smoothScrollToPositionFromTop(i, center, ROW_SCROLL_MS);
             return;
         }
-
-        scrollView.post(() -> {
-            int targetScrollY = targetRow.getTop()
-                    - ((scrollView.getHeight() - targetRow.getHeight()) / 2);
-            int maxScrollY = Math.max(0, rows.getHeight() - scrollView.getHeight());
-            targetScrollY = Math.max(0, Math.min(targetScrollY, maxScrollY));
-            scrollView.smoothScrollTo(0, targetScrollY);
-            targetRow.postDelayed(
-                    () -> highlightRow(targetRow),
-                    ROW_HIGHLIGHT_DELAY_MS
-            );
-        });
-    }
-
-    private View findRow(LinearLayout rows, PriceFetcher.PriceEntry targetEntry) {
-        for (int i = 0; i < rows.getChildCount(); i++) {
-            View child = rows.getChildAt(i);
-            Object tag = child.getTag();
-            if (tag instanceof PriceFetcher.PriceEntry
-                    && containsEntry((PriceFetcher.PriceEntry) tag, targetEntry)) {
-                return child;
-            }
-        }
-        return null;
     }
 
     private boolean containsEntry(PriceFetcher.PriceEntry displayEntry,
@@ -498,7 +491,6 @@ final class AverageDetailsController {
     }
 
     private void highlightRow(View row) {
-        Drawable originalForeground = row.getForeground();
         int highlightColor = MaterialColors.getColor(
                 row,
                 com.google.android.material.R.attr.colorSecondaryContainer
@@ -520,7 +512,7 @@ final class AverageDetailsController {
             @Override
             public void onAnimationEnd(Animator animation) {
                 if (row.getForeground() == highlight) {
-                    row.setForeground(originalForeground);
+                    row.setForeground(null);
                 }
             }
         });
@@ -529,19 +521,6 @@ final class AverageDetailsController {
 
     private int withAlpha(int color, int alpha) {
         return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color));
-    }
-
-    private void addRowDivider(LinearLayout rows) {
-        View divider = new View(activity);
-        divider.setAlpha(0.32f);
-        divider.setBackgroundColor(MaterialColors.getColor(
-                rows,
-                com.google.android.material.R.attr.colorOutlineVariant
-        ));
-        rows.addView(divider, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                1
-        ));
     }
 
     private List<PriceFetcher.PriceEntry> getDisplayEntries(List<PriceFetcher.PriceEntry> entries,
@@ -617,22 +596,12 @@ final class AverageDetailsController {
         if (rootWidth <= 0) {
             rootWidth = activity.getResources().getDisplayMetrics().widthPixels;
         }
-        int rootHeight = activityRoot.getHeight();
-        if (rootHeight <= 0) {
-            rootHeight = activity.getResources().getDisplayMetrics().heightPixels;
-        }
         int availableWidth = Math.max(1, rootWidth - dpToPx(SIDE_MARGIN_DP * 2));
-        int availableHeight = Math.max(1, rootHeight - dpToPx(SIDE_MARGIN_DP * 2));
         int targetWidth = Math.min(availableWidth, dpToPx(MAX_WIDTH_DP));
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) detailsContainer.getLayoutParams();
         params.width = targetWidth;
-        detailsContainer.measure(
-                View.MeasureSpec.makeMeasureSpec(targetWidth, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        );
-        params.height = detailsContainer.getMeasuredHeight() > availableHeight
-                ? availableHeight
-                : FrameLayout.LayoutParams.WRAP_CONTENT;
+        // The parent constrains the nested scroll view in the normal layout pass.
+        params.topMargin = params.bottomMargin = dpToPx(SIDE_MARGIN_DP);
         params.gravity = Gravity.CENTER;
         detailsContainer.setLayoutParams(params);
     }
@@ -654,13 +623,16 @@ final class AverageDetailsController {
         float start = openFraction;
         float startDim = scrim.getAlpha();
         motion = ValueAnimator.ofFloat(0f, 1f);
-        motion.setDuration(Math.round(Math.abs(target - start) * (target == 1f ? 330 : 260)));
-        motion.setInterpolator(new FastOutSlowInInterpolator());
+        motion.setDuration(Math.round(Math.abs(target - start) * (target == 1f ? 245 : 210)));
+        motion.setInterpolator(new android.view.animation.LinearInterpolator());
+        FastOutSlowInInterpolator easing = new FastOutSlowInInterpolator();
         motion.addUpdateListener(animation -> {
             float step = (float) animation.getAnimatedValue();
             openFraction = start + (target - start) * step;
-            morph.setFraction(openFraction);
-            scrim.setAlpha(startDim + (target - startDim) * step);
+            // Time the fade independently of the surface easing, including on reversal.
+            float alpha = Math.max(0f, (openFraction - .36f) / .64f);
+            morph.setFraction(easing.getInterpolation(openFraction), alpha);
+            scrim.setAlpha(startDim + (target - startDim) * easing.getInterpolation(step));
         });
         motion.addListener(new AnimatorListenerAdapter() {
             @Override

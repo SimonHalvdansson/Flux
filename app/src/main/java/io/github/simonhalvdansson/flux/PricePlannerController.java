@@ -3,6 +3,7 @@ package io.github.simonhalvdansson.flux;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.text.TextUtils;
 import android.view.View;
 import android.view.animation.PathInterpolator;
 import android.widget.TextView;
@@ -21,11 +22,8 @@ final class PricePlannerController {
     private final Context context;
     private final SharedPreferences prefs;
     private static final PathInterpolator ENTER = new PathInterpolator(.05f, .7f, .1f, 1f);
-    private static final PathInterpolator EXIT = new PathInterpolator(.3f, 0f, .8f, .15f);
     private record Summary(String day, String endDay, String range, String rate, String basis, String missing) {}
-    private Summary target;
-    private Summary displayed;
-    private final View summary, days, arrow, chips;
+    private final View days, arrow, chips;
     private final TextView day, endDay, basisLabel, missingLabel;
     private final TextView range;
     private final TextView rate;
@@ -43,7 +41,6 @@ final class PricePlannerController {
         int surface = MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurface);
         int accent = MaterialColors.getColor(root, com.google.android.material.R.attr.colorTertiary);
         ((MaterialCardView) root).setCardBackgroundColor(MaterialColors.layer(surface, accent, 0.08f));
-        summary = root.findViewById(R.id.planner_summary);
         days = root.findViewById(R.id.planner_days);
         arrow = root.findViewById(R.id.planner_day_arrow);
         chips = root.findViewById(R.id.planner_chips);
@@ -117,47 +114,35 @@ final class PricePlannerController {
             }
         }
         timeline.bind(entries, now, last, best, animate);
-        horizon.setText(PriceWindowFormatter.horizon(context, last, zone));
+        update(horizon, PriceWindowFormatter.horizon(context, last, zone), false);
         timelineGroup.setVisibility(View.VISIBLE);
     }
 
     private void show(Summary next, boolean animate) {
-        if (next.equals(target) && animate) return;
-        target = next;
-        summary.animate().cancel();
-        if (!animate) {
-            bindSummary(next);
-            summary.setAlpha(1f);
-            summary.setTranslationY(0f);
-            return;
-        }
-        Runnable enter = () -> {
-            if (target != next) return;
-            if (!next.equals(displayed)) {
-                bindSummary(next);
-                summary.setTranslationY(3 * summary.getResources().getDisplayMetrics().density);
-            }
-            summary.animate().alpha(1f).translationY(0f).setDuration(170).setInterpolator(ENTER).start();
-        };
-        if (next.equals(displayed)) enter.run();
-        else summary.animate().alpha(0f).setDuration(Math.round(85 * summary.getAlpha()))
-                .setInterpolator(EXIT).withEndAction(enter).start();
-    }
-
-    private void bindSummary(Summary value) {
-        displayed = value;
-        days.setVisibility(value.day == null ? View.GONE : View.VISIBLE);
-        day.setText(value.day);
-        int endVisibility = value.endDay == null ? View.GONE : View.VISIBLE;
+        days.setVisibility(next.day == null ? View.GONE : View.VISIBLE);
+        int endVisibility = next.endDay == null ? View.GONE : View.VISIBLE;
         arrow.setVisibility(endVisibility);
         endDay.setVisibility(endVisibility);
-        endDay.setText(value.endDay);
-        range.setText(value.range);
-        chips.setVisibility(value.missing == null ? View.VISIBLE : View.GONE);
-        rate.setText(value.rate);
-        basisLabel.setText(value.basis);
-        missingLabel.setVisibility(value.missing == null ? View.GONE : View.VISIBLE);
-        missingLabel.setText(value.missing);
+        chips.setVisibility(next.missing == null ? View.VISIBLE : View.GONE);
+        missingLabel.setVisibility(next.missing == null ? View.GONE : View.VISIBLE);
+        update(day, next.day, animate);
+        update(endDay, next.endDay, animate);
+        update(range, next.range, animate);
+        update(rate, next.rate, animate);
+        update(basisLabel, next.basis, animate);
+        update(missingLabel, next.missing, animate);
+    }
+
+    private static void update(TextView label, String value, boolean animate) {
+        if (TextUtils.equals(label.getText(), value == null ? "" : value)) return;
+        label.animate().cancel();
+        label.setText(value);
+        boolean reveal = animate && value != null;
+        label.setTranslationY(reveal ? 4 * label.getResources().getDisplayMetrics().density : 0);
+        label.setAlpha(reveal ? .65f : 1f);
+        if (reveal) {
+            label.animate().alpha(1f).translationY(0f).setDuration(215).setInterpolator(ENTER).start();
+        }
     }
 
     private static int buttonFor(int hours) {

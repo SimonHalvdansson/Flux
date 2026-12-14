@@ -1,5 +1,6 @@
 package io.github.simonhalvdansson.flux;
 
+import android.animation.ValueAnimator;
 import android.content.SharedPreferences;
 import android.graphics.Outline;
 import android.graphics.Typeface;
@@ -19,6 +20,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import androidx.interpolator.view.animation.LinearOutSlowInInterpolator;
 
@@ -53,7 +55,7 @@ final class MainChartController {
     private static final int CHART_MAX_HEIGHT_DP = 160;
     private static final long BAR_ANIMATION_DURATION_MS = 468L;
     private static final long BAR_ANIMATION_STAGGER_MS = 20L;
-    private static final long BAR_UPDATE_ANIMATION_DURATION_MS = 160L;
+    private static final long BAR_UPDATE_ANIMATION_DURATION_MS = 220L;
     private static final long GRAPH_FADE_IN_DURATION_MS = 420L;
     private static final int Y_AXIS_EDGE_MARGIN_DP = 6;
 
@@ -82,6 +84,8 @@ final class MainChartController {
     private ViewGroup chartVisualContainer;
     private View chartModeContentContainer;
     private View chartYAxisContainer;
+    private float axisProgress;
+    private ValueAnimator axisMotion;
     private View chartYAxisGuides;
     private View chartYAxisSpacer;
     private View chartYAxisTopGuide;
@@ -103,7 +107,6 @@ final class MainChartController {
     private TextView tooltipText;
     private boolean shouldAnimateInitialChart;
     private boolean suppressNextBarHeightAnimation;
-    private boolean suppressNextChartModePreferenceRender;
     private int chartModeTransitionId;
     private List<PriceFetcher.PriceEntry> displayedBarEntries = new ArrayList<>();
     private List<List<PriceFetcher.PriceEntry>> displayedBucketEntries = new ArrayList<>();
@@ -149,33 +152,22 @@ final class MainChartController {
         chartYAxisBottomValue = activity.findViewById(R.id.chart_y_axis_bottom_value);
         barHeightAnimator = new BarHeightAnimator(chartContainer, BAR_IDS);
 
-        updateYAxisVisibility(isYAxisEnabled());
-        setupChartModeToggle();
+        chartYAxisSpacer.setVisibility(View.VISIBLE);
+        setAxisProgress(isYAxisEnabled() ? 1f : 0f);
+        if (chartToggleGroup != null) setupChartModeToggle();
         setupTouchOverlay();
         configureBarShadows();
     }
 
-    boolean consumePreferenceChange(String key) {
-        if (KEY_CHART_MODE.equals(key) && suppressNextChartModePreferenceRender) {
-            suppressNextChartModePreferenceRender = false;
-            return true;
-        }
-        if (KEY_CHART_MODE.equals(key) && getChartMode() == MODE_BARS) {
-            suppressNextBarHeightAnimation = true;
-        }
-        return false;
-    }
-
     void onStop() {
         cancelChartModeTransition();
+        if (axisMotion != null && axisMotion.isStarted()) axisMotion.end();
         cancelBarAnimation();
         cancelGraphAnimation();
         clearSelection(false);
     }
 
     void render(List<PriceFetcher.PriceEntry> allData) {
-        // The live preview can change the chart mode while the dashboard is stopped.
-        chartToggleGroup.check(getChartModeButtonId(getChartMode()));
         clearSelection(false);
 
         if (allData == null || allData.isEmpty()) {
@@ -235,6 +227,7 @@ final class MainChartController {
         displayedGraphMaxPrice = BarChartUtils.resolveScaleMax(displayedGraphEntries);
         double chartDataScaleMax = Math.max(barScaleMax, displayedGraphMaxPrice);
         double yAxisScaleMax = ChartYAxisUtils.resolveRoundedScaleMax(chartDataScaleMax);
+        double previousScale = displayedChartScaleMax;
         displayedChartScaleMax = isYAxisEnabled() ? yAxisScaleMax : chartDataScaleMax;
         if (displayedChartScaleMax <= 0.0) {
             displayedChartScaleMax = 1.0;
@@ -244,7 +237,7 @@ final class MainChartController {
         }
 
         int chartMode = getChartMode();
-        updateYAxis(yAxisScaleMax);
+        updateYAxis(yAxisScaleMax, previousScale);
         if (chartMode == MODE_BARS) {
             renderBars(displayedBarEntries, displayedChartScaleMax);
         } else {
@@ -269,7 +262,6 @@ final class MainChartController {
             if (chartMode == getChartMode()) {
                 return;
             }
-            suppressNextChartModePreferenceRender = true;
             suppressNextBarHeightAnimation = chartMode == MODE_BARS;
             sharedPreferences.edit()
                     .putInt(KEY_CHART_MODE, chartMode)
@@ -486,7 +478,6 @@ final class MainChartController {
         displayedGraphEntries = new ArrayList<>();
         displayedGraphMaxPrice = 1.0;
         displayedChartScaleMax = 1.0;
-        updateYAxis(1.0);
         chartTouchOverlay.setEnabled(false);
         cancelGraphAnimation();
         graphImageView.setImageDrawable(null);
@@ -930,14 +921,43 @@ final class MainChartController {
         return sharedPreferences.getBoolean(KEY_SHOW_Y_AXIS, true);
     }
 
-    private void updateYAxisVisibility(boolean visible) {
-        int visibility = visible ? View.VISIBLE : View.GONE;
+    // Keep the labels at their measured width so digits never reflow during a toggle.
+    // Slide them in from the start edge and give the plot and time labels the same gutter.
+    private void setAxisProgress(float progress) {
+        axisProgress = progress;
+        LinearLayout.LayoutParams axis = (LinearLayout.LayoutParams) chartYAxisContainer.getLayoutParams();
+        int gutter = Math.round(axis.width * progress);
+        axis.setMarginStart(gutter - axis.width);
+        chartYAxisSpacer.getLayoutParams().width = gutter;
+        int visibility = progress > 0f ? View.VISIBLE : View.INVISIBLE;
         chartYAxisContainer.setVisibility(visibility);
         chartYAxisGuides.setVisibility(visibility);
-        chartYAxisSpacer.setVisibility(visibility);
-        if (!visible) {
-            setYAxisTicksVisible(false);
+        chartYAxisContainer.setAlpha(progress);
+        chartYAxisGuides.setAlpha(progress);
+        chartYAxisContainer.setLayoutParams(axis);
+    }
+
+    private void moveAxis(boolean visible, double previousScale) {
+        float target = visible ? 1f : 0f;
+        if (axisMotion != null) axisMotion.cancel();
+        if (axisProgress == target || !chartContainer.isLaidOut() || !chartContainer.isShown()
+                || !ValueAnimator.areAnimatorsEnabled()) {
+            setAxisProgress(target);
+            graphImageView.setScaleY(1f);
+            return;
         }
+        // The new bitmap is rendered once. Match its initial height to the previous
+        // scale and ease it back to its native size, anchored at the plot baseline.
+        float fromScale = graphImageView.getScaleY() * (float) (displayedChartScaleMax / previousScale);
+        graphImageView.setPivotY(graphImageView.getHeight() - dpToPx(2));
+        axisMotion = ValueAnimator.ofFloat(axisProgress, target);
+        axisMotion.setDuration(220);
+        axisMotion.setInterpolator(new LinearOutSlowInInterpolator());
+        axisMotion.addUpdateListener(frame -> {
+            setAxisProgress((float) frame.getAnimatedValue());
+            graphImageView.setScaleY(1f + (fromScale - 1f) * (1f - frame.getAnimatedFraction()));
+        });
+        axisMotion.start();
     }
 
     private void setYAxisTicksVisible(boolean visible) {
@@ -952,17 +972,20 @@ final class MainChartController {
         chartYAxisBottomGuide.setVisibility(visibility);
     }
 
-    private void updateYAxis(double maxPricePerKwh) {
-        boolean showYAxis = isYAxisEnabled();
-        updateYAxisVisibility(showYAxis);
-        if (!showYAxis) {
+    private void updateYAxis(double maxPricePerKwh, double previousScale) {
+        if (!isYAxisEnabled()) {
+            moveAxis(false, previousScale);
             return;
         }
 
         double safeMaxPrice = maxPricePerKwh > 0.0 ? maxPricePerKwh : 1.0;
         if (chartYAxisContainer.getHeight() <= 0 || chartYAxisGuides.getHeight() <= 0) {
             setYAxisTicksVisible(false);
-            chartYAxisContainer.post(() -> updateYAxis(safeMaxPrice));
+            OneShotPreDrawListener.add(chartYAxisContainer, () -> {
+                if (chartYAxisContainer.getHeight() > 0 && chartYAxisGuides.getHeight() > 0) {
+                    updateYAxis(safeMaxPrice, previousScale);
+                }
+            });
             return;
         }
 
@@ -996,11 +1019,8 @@ final class MainChartController {
             labelWidth = Math.max(labelWidth,
                     (int) Math.ceil(label.getPaint().measureText(label.getText().toString())) + dpToPx(4));
         }
-        if (chartYAxisContainer.getLayoutParams().width != labelWidth) {
-            chartYAxisContainer.getLayoutParams().width = labelWidth;
-            chartYAxisSpacer.getLayoutParams().width = labelWidth;
-            chartContainer.requestLayout();
-        }
+        chartYAxisContainer.getLayoutParams().width = labelWidth;
+        moveAxis(true, previousScale);
         setYAxisTicksVisible(true);
     }
 

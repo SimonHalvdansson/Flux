@@ -116,8 +116,6 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(new Intent(this, SettingsActivity.class)));
         findViewById(R.id.dashboard_europe).setOnClickListener(v ->
                 startActivity(new Intent(this, EuropePricesActivity.class)));
-        if (state == null) findViewById(R.id.app_icon_button).post(() ->
-                ((FluxIconView) findViewById(R.id.app_icon_button)).play());
         retry.setOnClickListener(v -> refreshPrices());
         applyInsets();
         PriceUpdateScheduler.schedulePriceUpdateJob(this);
@@ -214,7 +212,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void onPreferenceChanged(SharedPreferences preferences, String key) {
-        if (chart.consumePreferenceChange(key)) return;
         if (key == null || AppearancePreferences.KEY_ATMOSPHERIC.equals(key)) applyAppearance();
         boolean pricesChanged = key == null || PriceRepository.KEY_JSON_DATA.equals(key)
                 || PriceUpdateJobService.KEY_SELECTED_COUNTRY.equals(key)

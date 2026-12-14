@@ -1,4 +1,5 @@
 <resources>
+    <item type="id" name="atlas_globe" />
     <string name="atlas_link">Europe</string>
     <string name="atlas_title">European prices</string>
     <string name="atlas_recenter">Recenter on Europe</string>

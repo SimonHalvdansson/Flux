@@ -14,7 +14,7 @@ public final class DashboardHeader extends LinearLayout {
     private LinearLayout choices;
     private TextView country, zone;
     private MaterialButton europe;
-    private View logo, settings;
+    private View settings;
     private CharSequence europeLabel;
     private int iconGap;
 
@@ -28,7 +28,6 @@ public final class DashboardHeader extends LinearLayout {
         country = findViewById(R.id.dashboard_market);
         zone = findViewById(R.id.dashboard_zone);
         europe = findViewById(R.id.dashboard_europe);
-        logo = findViewById(R.id.app_icon_button);
         settings = findViewById(R.id.dashboard_settings);
         europeLabel = europe.getText();
         iconGap = europe.getIconPadding();
@@ -36,7 +35,7 @@ public final class DashboardHeader extends LinearLayout {
 
     @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int available = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight()
-                - logo.getLayoutParams().width - settings.getLayoutParams().width
+                - settings.getLayoutParams().width
                 - margins(choices) - margins(europe);
         int titleWidth = textWidth(country);
         if (zone.getVisibility() == VISIBLE) titleWidth += margins(zone) + textWidth(zone);

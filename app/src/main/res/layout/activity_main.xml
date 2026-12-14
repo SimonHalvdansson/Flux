@@ -33,18 +33,11 @@
                 android:layout_marginBottom="16dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
-                <io.github.simonhalvdansson.flux.FluxIconView
-                    android:id="@+id/app_icon_button"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="5dp" />
                 <LinearLayout
                     android:id="@+id/dashboard_market_choices"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:layout_marginStart="6dp"
                     android:layout_marginEnd="4dp"
                     android:orientation="horizontal"
                     android:gravity="center_vertical">

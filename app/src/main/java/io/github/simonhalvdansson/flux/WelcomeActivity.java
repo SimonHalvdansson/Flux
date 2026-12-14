@@ -64,7 +64,7 @@ public final class WelcomeActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (isConfirmed(this) && !(BuildConfig.DEBUG && getIntent().getBooleanExtra(DEBUG_REPLAY, false))) {
+        if (isConfirmed(this) && !(BuildConfig.DEBUG_SETTINGS_ENABLED && getIntent().getBooleanExtra(DEBUG_REPLAY, false))) {
             openDashboard();
             return;
         }

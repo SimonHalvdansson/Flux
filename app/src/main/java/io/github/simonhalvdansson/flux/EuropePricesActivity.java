@@ -61,6 +61,7 @@ public class EuropePricesActivity extends AppCompatActivity {
     private Typeface marketTypeface;
     private Typeface selectedMarketTypeface;
     private boolean sortByPrice = true;
+    private String zoneCountry;
     private long browsedTime;
     private String selected;
 
@@ -87,8 +88,7 @@ public class EuropePricesActivity extends AppCompatActivity {
             sortByPrice = state.getBoolean("priceOrder", true);
             browsedTime = state.getLong("interval", 0);
         }
-        globe = findViewById(R.id.atlas_globe);
-        globe.avoidLabelOverlap(findViewById(R.id.atlas_center), findViewById(R.id.atlas_zoom_controls));
+        globe = AtlasViewport.bind(findViewById(R.id.atlas_viewport));
         globe.setInteractive(true);
         globe.setSelectedCountry(selected);
         globe.setOnCountrySelectedListener(code -> {
@@ -100,10 +100,6 @@ public class EuropePricesActivity extends AppCompatActivity {
             selectCountry(code, false);
         });
         globe.showEurope(state == null);
-        findViewById(R.id.atlas_plus).setOnClickListener(v -> globe.zoomBy(1.3f));
-        findViewById(R.id.atlas_minus).setOnClickListener(v -> globe.zoomBy(1 / 1.3f));
-        findViewById(R.id.atlas_center).setOnClickListener(v -> globe.showEurope(true));
-
         int[] colors = new int[5];
         for (int i = 0; i < colors.length; i++) colors[i] = MarketGlobeView.priceColor(i / 4f);
         GradientDrawable ramp = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, colors);
@@ -121,8 +117,10 @@ public class EuropePricesActivity extends AppCompatActivity {
                 TransitionManager.beginDelayedTransition(list, reorder);
             }
             sortByPrice = !sortByPrice;
+            updateSortButton();
             renderList();
         });
+        updateSortButton();
         zones = findViewById(R.id.atlas_zones);
         LinearLayout header = findViewById(R.id.atlas_quote_header);
         header.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
@@ -141,6 +139,9 @@ public class EuropePricesActivity extends AppCompatActivity {
             View row = getLayoutInflater().inflate(R.layout.atlas_market_row, list, false);
             ((TextView) row.findViewById(R.id.atlas_name)).setText(country.getDisplayName());
             row.setOnClickListener(v -> selectCountry(country.getCode(), true));
+            GradientDrawable dot = new GradientDrawable();
+            dot.setShape(GradientDrawable.OVAL);
+            row.findViewById(R.id.atlas_swatch).setBackground(dot);
             rows.put(country.getCode(), row);
         }
         model = new ViewModelProvider(this).get(AtlasPriceModel.class);
@@ -188,8 +189,7 @@ public class EuropePricesActivity extends AppCompatActivity {
             if (marketsScroll != null) marketsScroll.setPadding(0, 0, 0, bars.bottom);
             if (edgeMap) {
                 View viewport = findViewById(R.id.atlas_viewport);
-                MarketGlobeView map = findViewById(R.id.atlas_globe);
-                map.setToolbarInset(barParams.height);
+                globe.setToolbarInset(barParams.height);
                 int maxHeight = Math.round(getResources().getDisplayMetrics().heightPixels * 0.57f);
                 LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) viewport.getLayoutParams();
                 params.height = Math.min(getResources().getDimensionPixelSize(R.dimen.atlas_height) + bars.top, maxHeight);
@@ -337,10 +337,8 @@ public class EuropePricesActivity extends AppCompatActivity {
         globe.setCountryColors(colors);
         globe.setCountryLabels(labels);
         for (Map.Entry<String, View> item : rows.entrySet()) {
-            GradientDrawable dot = new GradientDrawable();
-            dot.setShape(GradientDrawable.OVAL);
-            dot.setColor(colors.getOrDefault(item.getKey(), 0xff68738f));
-            item.getValue().findViewById(R.id.atlas_swatch).setBackground(dot);
+            View swatch = item.getValue().findViewById(R.id.atlas_swatch);
+            ((GradientDrawable) swatch.getBackground()).setColor(colors.getOrDefault(item.getKey(), 0xff68738f));
         }
         text(R.id.atlas_low, reporting == 0 ? "—" : mapPrice(low));
         text(R.id.atlas_high, reporting == 0 ? "—" : getString(R.string.atlas_legend_high, mapPrice(high)));
@@ -372,23 +370,28 @@ public class EuropePricesActivity extends AppCompatActivity {
             basis = getString(R.string.atlas_partial, quote.published, areas.size());
         }
         text(R.id.atlas_basis, basis);
-        zones.removeAllViews();
+        if (!selected.equals(zoneCountry)) {
+            zones.removeAllViews();
+            zoneCountry = selected;
+        }
         zones.setVisibility(available && areas.size() > 1 ? View.VISIBLE : View.GONE);
         if (!available || areas.size() == 1) return;
         for (int i = 0; i < areas.size(); i++) {
             RegionConfig.Area area = areas.get(i);
             String price = Double.isFinite(quote.zones[i]) ? priceFormat.format(quote.zones[i]) : "—";
-            TextView chip = new TextView(this);
-            chip.setText(getString(R.string.atlas_zone_price, area.getCode(), price));
-            chip.setTooltipText(area.getLabel());
-            chip.setTextSize(13);
-            chip.setTextColor(MaterialColors.getColor(zones, com.google.android.material.R.attr.colorOnSurface));
-            GradientDrawable pill = new GradientDrawable();
-            pill.setColor(MaterialColors.getColor(zones, com.google.android.material.R.attr.colorSurfaceContainerHighest));
-            pill.setCornerRadius(dp(9));
-            chip.setBackground(pill);
-            chip.setPadding(dp(9), dp(5), dp(9), dp(5));
-            zones.addView(chip);
+            if (i == zones.getChildCount()) {
+                TextView chip = new TextView(this);
+                chip.setTooltipText(area.getLabel());
+                chip.setTextSize(13);
+                chip.setTextColor(MaterialColors.getColor(zones, com.google.android.material.R.attr.colorOnSurface));
+                GradientDrawable pill = new GradientDrawable();
+                pill.setColor(MaterialColors.getColor(zones, com.google.android.material.R.attr.colorSurfaceContainerHighest));
+                pill.setCornerRadius(dp(9));
+                chip.setBackground(pill);
+                chip.setPadding(dp(9), dp(5), dp(9), dp(5));
+                zones.addView(chip);
+            }
+            setText((TextView) zones.getChildAt(i), getString(R.string.atlas_zone_price, area.getCode(), price));
         }
     }
 
@@ -397,12 +400,15 @@ public class EuropePricesActivity extends AppCompatActivity {
         return Math.abs(value) < 1 ? priceFormat.format(value) : wholeFormat.format(value);
     }
 
-    private void renderList() {
+    private void updateSortButton() {
         MaterialButton sort = findViewById(R.id.atlas_sort);
         sort.setIconResource(sortByPrice ? R.drawable.ic_sort_price : R.drawable.ic_sort_name);
         sort.setTooltipText(getString(sortByPrice ? R.string.atlas_sort_to_name : R.string.atlas_sort_to_price));
         sort.setText(sortByPrice ? R.string.atlas_sort_price : R.string.atlas_sort_name);
         sort.setContentDescription(getString(R.string.atlas_sort_label) + ", " + sort.getText());
+    }
+
+    private void renderList() {
         List<RegionConfig.Country> order = new ArrayList<>(countries);
         if (sortByPrice) {
             order.sort(Comparator.comparingDouble(country -> {
@@ -421,7 +427,9 @@ public class EuropePricesActivity extends AppCompatActivity {
             AtlasMarket.Quote quote = quotes.get(code);
             boolean available = quote != null && quote.published > 0;
             String value = available ? priceFormat.format(quote.mean) : "—";
-            ((TextView) row.findViewById(R.id.atlas_quote)).setText(value);
+            TextView price = row.findViewById(R.id.atlas_quote);
+            if (value.contentEquals(price.getText()) && row.isSelected() == code.equals(selected)) continue;
+            price.setText(value);
             ((TextView) row.findViewById(R.id.atlas_name)).setTypeface(
                     code.equals(selected) ? selectedMarketTypeface : marketTypeface);
             row.setSelected(code.equals(selected));
@@ -431,7 +439,11 @@ public class EuropePricesActivity extends AppCompatActivity {
     }
 
     private void text(int id, String text) {
-        ((TextView) findViewById(id)).setText(text);
+        setText(findViewById(id), text);
+    }
+
+    private static void setText(TextView label, String text) {
+        if (!text.contentEquals(label.getText())) label.setText(text);
     }
 
     private int dp(int dp) {

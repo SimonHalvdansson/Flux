@@ -17,7 +17,7 @@ final class DayCardMorph extends View {
     private final Surface start, end;
     private final RectF bounds = new RectF();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private float radius, fraction;
+    private float radius, fraction, contentAlpha;
 
     DayCardMorph(View overlay, MaterialCardView row, MaterialCardView dialog) {
         super(overlay.getContext());
@@ -36,8 +36,9 @@ final class DayCardMorph extends View {
         setClipToOutline(true);
     }
 
-    void setFraction(float value) {
+    void setFraction(float value, float contentAlpha) {
         fraction = value;
+        this.contentAlpha = contentAlpha;
         bounds.set(blend(start.rect.left, end.rect.left), blend(start.rect.top, end.rect.top),
                 blend(start.rect.right, end.rect.right), blend(start.rect.bottom, end.rect.bottom));
         radius = blend(start.radius, end.radius);
@@ -56,7 +57,7 @@ final class DayCardMorph extends View {
         paint.setColor(ColorUtils.blendARGB(start.fill, end.fill, fraction));
         canvas.drawRoundRect(bounds, radius, radius, paint);
         start.draw(canvas, bounds, Math.max(0f, 1f - fraction / 0.35f), true);
-        end.draw(canvas, bounds, Math.max(0f, (fraction - 0.22f) / 0.78f), false);
+        end.draw(canvas, bounds, contentAlpha, false);
         float stroke = blend(start.stroke, end.stroke);
         if (stroke > 0f) {
             paint.setStyle(Paint.Style.STROKE);

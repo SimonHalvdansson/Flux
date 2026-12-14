@@ -7,7 +7,10 @@
         android:id="@+id/detail_toolbar" android:layout_width="match_parent" android:layout_height="64dp"
         app:titleTextAppearance="@style/FluxSettingsToolbarTitle"
         app:navigationContentDescription="@string/settings_back" app:navigationIcon="@drawable/ic_settings_back"
-        app:navigationIconTint="?attr/colorOnSurface" />
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        app:titleMarginStart="12dp"
+        app:navigationIconTint="?attr/colorOnSurfaceVariant" />
     <io.github.simonhalvdansson.flux.SettingsScrollView android:id="@+id/detail_scroll" android:clipToPadding="false"
         android:layout_width="match_parent" android:layout_height="match_parent"
         android:fillViewport="true" android:scrollbars="none">

@@ -35,6 +35,7 @@ final class LicensesPage {
             new Entry("Google Sans Flex", "Google Sans Flex Authors", "SIL Open Font License 1.1",
                     "google_sans_flex_ofl.txt", "https://github.com/googlefonts/googlesans-flex", 0),
             new Entry("Guava ListenableFuture", "Google", "https://github.com/google/guava", 0),
+            new Entry("Haze", "Chris Banes", "https://github.com/chrisbanes/haze/", 0),
             new Entry("JetBrains annotations", "JetBrains", "https://github.com/JetBrains/java-annotations", 0),
             new Entry("JSpecify", "JSpecify", "https://jspecify.dev/", 0),
             new Entry("Kotlin standard library", "JetBrains", "https://kotlinlang.org/", R.drawable.library_logo_kotlin),

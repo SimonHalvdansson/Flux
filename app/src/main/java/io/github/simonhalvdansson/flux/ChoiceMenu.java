@@ -12,6 +12,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.text.Layout;
 import android.transition.Fade;
 import android.view.Gravity;
 import android.view.View;
@@ -85,11 +86,11 @@ final class ChoiceMenu {
         int below = safe.bottom - origin[1] - anchor.getHeight() - gap - shadow;
         boolean dark = (context.getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        int surface = MaterialColors.getColor(anchor, dark ? com.google.android.material.R.attr.colorSurfaceContainer
+        int surface = MaterialColors.getColor(anchor, dark ? com.google.android.material.R.attr.colorSurfaceContainerHighest
                 : com.google.android.material.R.attr.colorSurfaceContainerLow);
         int ink = MaterialColors.getColor(anchor, com.google.android.material.R.attr.colorOnSurface);
         int primary = MaterialColors.getColor(anchor, androidx.appcompat.R.attr.colorPrimary);
-        int highlight = MaterialColors.layer(surface, primary, .08f);
+        int highlight = MaterialColors.layer(surface, primary, dark ? .17f : .10f);
         Typeface font = context.getResources().getFont(R.font.google_sans_flex_rounded);
 
         ListView list = new ListView(context);
@@ -142,22 +143,25 @@ final class ChoiceMenu {
         list.setAdapter(items);
         list.setItemChecked(selected, true);
         int free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        CheckedTextView sample = (CheckedTextView) items.getView(selected, null, list);
+        // Budget for the check mark on every label, including after a selection change.
         int widest = 0;
-        View sample = null;
-        for (int i = 0; i < labels.length; i++) {
-            sample = items.getView(i, sample, list);
-            sample.measure(free, free);
-            widest = Math.max(widest, sample.getMeasuredWidth());
+        for (String label : labels) {
+            widest = Math.max(widest, (int) Math.ceil(Layout.getDesiredWidth(label, sample.getPaint())));
         }
+        widest += sample.getCompoundPaddingLeft() + sample.getCompoundPaddingRight();
         int maxWidth = Math.min(safe.width() - 2 * shadow, Math.round(320 * density));
         int width = Math.max(1, Math.min(maxWidth, Math.max(Math.round(112 * density), widest + 2 * inset)));
         int contents = 2 * inset;
-        int cap = Math.min(Math.round(352 * density), Math.max(above, below));
-        for (int i = 0; i < labels.length && contents < cap; i++) {
-            sample = items.getView(i, sample, list);
-            sample.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, width - 2 * inset),
-                    View.MeasureSpec.EXACTLY), free);
-            contents += sample.getMeasuredHeight();
+        int available = Math.max(above, below);
+        // Keep long country lists bounded, but give small menus room for wrapped labels.
+        int cap = labels.length <= 7 ? available : Math.min(Math.round(352 * density), available);
+        int rowWidth = View.MeasureSpec.makeMeasureSpec(Math.max(1, width - 2 * inset), View.MeasureSpec.EXACTLY);
+        for (int i = 0; i < labels.length && contents <= cap; i++) {
+            View row = items.getView(i, sample, list);
+            row.forceLayout();
+            row.measure(rowWidth, free);
+            contents += row.getMeasuredHeight();
         }
         int height = Math.max(1, Math.min(contents, cap));
         boolean opensBelow = height <= below;
@@ -196,7 +200,11 @@ final class ChoiceMenu {
         anchor.setPressed(false);
         anchor.jumpDrawablesToCurrentState();
         popup.showAsDropDown(anchor, left - alignedLeft, offset, Gravity.START);
-        list.setSelectionFromTop(selected, Math.max(0, (height - Math.round(48 * density)) / 2 - inset));
+        if (contents > height) {
+            list.setSelectionFromTop(selected, Math.max(0, (height - Math.round(48 * density)) / 2 - inset));
+        } else {
+            list.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        }
         if (ValueAnimator.areAnimatorsEnabled()) reveal(card, list, opensBelow, density);
     }
 

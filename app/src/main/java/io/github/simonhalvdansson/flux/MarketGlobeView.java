@@ -96,7 +96,9 @@ public final class MarketGlobeView extends View {
             }
 
             @Override public boolean onScroll(MotionEvent first, MotionEvent current, float dx, float dy) {
-                if (pinch.isInProgress() || camera.radius <= 0) return true;
+                // GestureDetector reports the centroid delta for multiple pointers.
+                // Apply it alongside the span change handled by the scale detector.
+                if (camera.radius <= 0) return true;
                 double longitudeScale = Math.max(0.32, Math.cos(Math.toRadians(camera.latitude)));
                 camera.longitude = GlobeCamera.wrap(camera.longitude + Math.toDegrees(dx / camera.radius) / longitudeScale);
                 camera.latitude = Math.max(-85, Math.min(85, camera.latitude - Math.toDegrees(dy / camera.radius)));
@@ -170,20 +172,8 @@ public final class MarketGlobeView extends View {
         cameraChanged();
     }
 
-    /** The map and its floating controls are siblings in the viewport. Reserve their full tap targets. */
-    void avoidLabelOverlap(View... controls) {
-        Rect[] bounds = new Rect[controls.length];
-        for (int i = 0; i < bounds.length; i++) bounds[i] = new Rect();
-        labels.setControlBounds(bounds);
-        OnLayoutChangeListener update = (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            for (int i = 0; i < controls.length; i++) {
-                controls[i].getHitRect(bounds[i]);
-                bounds[i].offset(-getLeft(), -getTop());
-            }
-            invalidate();
-        };
-        addOnLayoutChangeListener(update);
-        for (View control : controls) control.addOnLayoutChangeListener(update);
+    void avoidLabelOverlap(Rect... controls) {
+        labels.setControlBounds(controls);
     }
 
     public void showEurope(boolean animate) {
