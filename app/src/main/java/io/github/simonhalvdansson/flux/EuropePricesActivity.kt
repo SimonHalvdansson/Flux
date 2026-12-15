@@ -135,7 +135,7 @@ class EuropePricesActivity : ComponentActivity() {
             else countries.sortedBy { reported[it.getCode()]?.mean ?: Double.MAX_VALUE }
         val quote = quotes[selected]
         val market = requireNotNull(RegionConfig.getCountry(selected))
-        val darkGlass = Color(0xbe10192f)
+        val darkGlass = Color(0xf510192f)
         val safe = WindowInsets.safeDrawing
         val density = LocalDensity.current
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -158,6 +158,12 @@ class EuropePricesActivity : ComponentActivity() {
                     it.setToolbarInset(safe.getTop(density) + with(density) { 66.dp.roundToPx() })
                 }
             }
+            Spacer(
+                Modifier.fillMaxWidth(mapSpace)
+                    .background(Brush.verticalGradient(listOf(Color(0xd6081026), Color.Transparent)))
+                    .statusBarsPadding()
+                    .height(122.dp)
+            )
             CompositionLocalProvider(LocalContentColor provides Color.White) {
                 Box(
                     Modifier.fillMaxWidth(mapSpace)
@@ -176,18 +182,19 @@ class EuropePricesActivity : ComponentActivity() {
                         ) {
                             finish()
                         }
-                        Lens(radius = 25.dp, tint = darkGlass) {
-                            Ink(
-                                stringResource(R.string.atlas_title),
-                                18,
-                                720,
-                                Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                            )
-                        }
+                        Ink(stringResource(R.string.atlas_title), 20, 720)
                     }
                     val smallMap = this@BoxWithConstraints.maxHeight < 545.dp
-                    var cards by remember { mutableIntStateOf(0) }
-                    if (!expanded || dual) {
+                    // The list expands over the map. Only the measured, collapsed controls
+                    // define the camera viewport, never the animated height of the sheet.
+                    var timelineHeight by remember(dual) { mutableIntStateOf(0) }
+                    var panelHeight by remember(dual) { mutableIntStateOf(0) }
+                    val cards = timelineHeight +
+                        if (dual) 0 else panelHeight + with(density) { 10.dp.roundToPx() }
+                    val inset = cards + safe.getBottom(density) + with(density) { 13.dp.roundToPx() }
+                    val measured = timelineHeight > 0 && (dual || panelHeight > 0)
+                    if (measured) SideEffect { globe.setTimelineInset(inset) }
+                    if (measured && (!expanded || dual)) {
                         val actions: @Composable () -> Unit = {
                             GlassAction(
                                 R.drawable.ic_atlas_plus,
@@ -227,21 +234,14 @@ class EuropePricesActivity : ComponentActivity() {
                     Column(
                         Modifier.align(Alignment.BottomCenter)
                             .widthIn(max = 620.dp)
-                            .padding(top = if (expanded && !dual) 60.dp else 0.dp)
-                            .onSizeChanged {
-                                cards = it.height
-                                if (!expanded || dual)
-                                    globe.setTimelineInset(
-                                        it.height +
-                                            safe.getBottom(density) +
-                                            with(density) { 13.dp.roundToPx() }
-                                    )
-                            },
+                            .padding(top = if (expanded && !dual) 60.dp else 0.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         if (!expanded || dual) {
-                            AtlasTime(slot, browse == 0L, earliest / STEP, latest / STEP) {
-                                browse = if (it == now) 0L else it
+                            Box(Modifier.onSizeChanged { timelineHeight = it.height }) {
+                                AtlasTime(slot, browse == 0L, earliest / STEP, latest / STEP) {
+                                    browse = if (it == now) 0L else it
+                                }
                             }
                         }
                         if (!dual) {
@@ -258,6 +258,7 @@ class EuropePricesActivity : ComponentActivity() {
                                 { expanded = !expanded },
                                 { sortPrice = !sortPrice },
                                 ::amount,
+                                collapsedHeight = { panelHeight = it },
                             ) {
                                 selected = it
                                 expanded = false
@@ -328,14 +329,17 @@ internal fun AtlasTime(slot: Long, live: Boolean, first: Long, last: Long, selec
                     }
                     Ink(clock, 15, 730, lines = 1)
                 }
+                val action = when {
+                    !live -> R.string.atlas_return_now
+                    pos !in 0..quarters -> R.string.atlas_nearest
+                    else -> null
+                }
+                var lastAction by remember { mutableIntStateOf(R.string.atlas_return_now) }
+                if (action != null) SideEffect { lastAction = action }
                 AnimatedVisibility(
-                    !live || pos !in 0..quarters,
-                    enter =
-                        fadeIn(tween(145)) +
-                            expandHorizontally(tween(215), expandFrom = Alignment.End),
-                    exit =
-                        fadeOut(tween(105)) +
-                            shrinkHorizontally(tween(185), shrinkTowards = Alignment.End),
+                    action != null,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(150)),
                 ) {
                     FilledTonalButton(
                         shapes = ButtonDefaults.shapes(),
@@ -346,13 +350,12 @@ internal fun AtlasTime(slot: Long, live: Boolean, first: Long, last: Long, selec
                             ),
                         contentPadding = PaddingValues(horizontal = 13.dp, vertical = 5.dp),
                         onClick = {
-                            select(if (live) (first + pos.coerceIn(0L, quarters)) * STEP else 0L)
+                            if (action != null)
+                                select(if (live) (first + pos.coerceIn(0L, quarters)) * STEP else 0L)
                         },
                     ) {
                         Ink(
-                            stringResource(
-                                if (live) R.string.atlas_nearest else R.string.atlas_return_now
-                            ),
+                            stringResource(action ?: lastAction),
                             13,
                             710,
                             lines = 1,
@@ -445,6 +448,7 @@ private fun MarketPanel(
     toggle: (() -> Unit)?,
     sort: () -> Unit,
     format: (Double?) -> String,
+    collapsedHeight: (Int) -> Unit = {},
     choose: (String) -> Unit,
 ) {
     val current = market.getCode()
@@ -477,6 +481,7 @@ private fun MarketPanel(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(29.dp))
                 .animateContentSize(tween(285), alignment = Alignment.BottomCenter)
+                .then(if (open) Modifier else Modifier.onSizeChanged { collapsedHeight(it.height) })
         ) {
             Row(
                 Modifier.fillMaxWidth()

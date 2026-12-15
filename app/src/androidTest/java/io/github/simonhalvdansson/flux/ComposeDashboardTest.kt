@@ -12,6 +12,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.chrisbanes.haze.hazeSource
+import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -40,6 +41,29 @@ class ComposeDashboardTest {
     }
 
     @Test
+    fun galleryUsesTheRightSceneWhenReturningToACity() {
+        var chosen: Scene? = null
+        var preview = Scene.OSLO.ordinal
+        screen {
+            SceneGallery(preview, null, remember { SceneTilt() }, false, { preview = it }, {}) {
+                chosen = it
+            }
+        }
+        ui.onNodeWithText("Cities").assertIsSelected()
+        ui.onNodeWithText("Oslo").assertIsDisplayed()
+        ui.onNodeWithContentDescription("London").performClick()
+        ui.onNodeWithText("London").assertIsDisplayed()
+        ui.onNodeWithText("Energy").performClick()
+        ui.onNodeWithContentDescription("Biogas").performClick()
+        ui.onNodeWithText("Biogas").assertIsDisplayed()
+        ui.runOnIdle { assertEquals(Scene.BIOGAS.ordinal, preview) }
+        ui.onNodeWithText("Cities").performClick()
+        ui.onNodeWithText("London").assertIsDisplayed()
+        ui.onNodeWithTag("use-scene").performClick()
+        ui.runOnIdle { assertEquals(Scene.LONDON, chosen) }
+    }
+
+    @Test
     fun norwayZonesAreAllVisibleWhenBergenIsSelected() {
         screen { MarketChoice(market.region, "NO5", true) { _, _ -> } }
         ui.onNodeWithText("NO5").performClick()
@@ -48,6 +72,17 @@ class ComposeDashboardTest {
         ui.onNodeWithText(market.region.getAreas().last().getLabel()).assertIsSelected()
         ui.onNodeWithTag("market-menu").performTouchInput { swipeUp() }
         ui.onNodeWithText(market.region.getAreas().first().getLabel()).assertIsDisplayed()
+    }
+
+    @Test
+    fun swedishZoneMenuFitsItsLabels() {
+        val sweden = Market("SE", "SE1")
+        screen { MarketChoice(sweden.region, sweden.zone, true) { _, _ -> } }
+        ui.onNodeWithText("SE1").performClick()
+        val menu = ui.onNodeWithTag("market-menu").fetchSemanticsNode().boundsInRoot
+        val root = ui.onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue(menu.width < root.width * .7f)
+        for (zone in sweden.region.getAreas()) ui.onNodeWithText(zone.getLabel()).assertIsDisplayed()
     }
 
     @Test
@@ -96,6 +131,14 @@ class ComposeDashboardTest {
     }
 
     @Test
+    fun localSunlightKeepsTheFixedTimeVisibleButDisabled() {
+        settings(Sheet.Lighting)
+        ui.onNodeWithText(context.getString(R.string.light_fixed)).assertIsDisplayed()
+        ui.onNodeWithContentDescription(context.getString(R.string.light_time))
+            .assertIsDisplayed().assertIsNotEnabled()
+    }
+
+    @Test
     fun chartSettingsHaveSampleDataBeforePricesLoad() {
         settings(Sheet.Chart)
         ui.onNodeWithText(context.getString(R.string.settings_preview_sample)).assertIsDisplayed()
@@ -114,6 +157,25 @@ class ComposeDashboardTest {
         ui.onNodeWithText(context.getString(R.string.license_project)).assertIsDisplayed()
         ui.onNodeWithContentDescription(context.getString(R.string.settings_back)).performClick()
         ui.onNodeWithText("Haze").assertIsDisplayed()
+    }
+
+    @Test
+    fun chartSeriesInterpolatesAndCanReverseBeforeSettling() {
+        var target by mutableStateOf(floatArrayOf(0f, 1f))
+        lateinit var bars: State<FloatArray>
+        ui.setContent { bars = animatedSeries(target, 310) }
+        ui.mainClock.autoAdvance = false
+        ui.runOnIdle { target = floatArrayOf(1f, 0f) }
+        ui.mainClock.advanceTimeBy(140)
+        val middle = bars.value[0]
+        assertTrue(middle > 0f && middle < 1f)
+        assertEquals(1f - middle, bars.value[1], .001f)
+        ui.runOnIdle { target = floatArrayOf(0f, 1f) }
+        ui.mainClock.advanceTimeBy(100)
+        assertTrue(bars.value[0] > 0f && bars.value[0] < middle)
+        ui.mainClock.advanceTimeBy(350)
+        assertArrayEquals(target, bars.value, .001f)
+        ui.mainClock.autoAdvance = true
     }
 
     @Test
@@ -148,7 +210,12 @@ class ComposeDashboardTest {
         val action = ui.onNodeWithText(context.getString(R.string.atlas_return_now))
         action.assertIsDisplayed()
         assertEquals(before, timeline.fetchSemanticsNode().boundsInRoot)
+        ui.mainClock.autoAdvance = false
         action.performClick()
+        ui.mainClock.advanceTimeBy(64)
+        action.assertExists()
+        ui.onNodeWithText(context.getString(R.string.atlas_nearest)).assertDoesNotExist()
+        ui.mainClock.autoAdvance = true
         action.assertDoesNotExist()
         assertEquals(before, timeline.fetchSemanticsNode().boundsInRoot)
     }

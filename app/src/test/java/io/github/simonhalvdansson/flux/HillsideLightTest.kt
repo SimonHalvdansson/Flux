@@ -63,6 +63,21 @@ class HillsideLightTest {
     }
 
     @Test
+    fun twilightScrimPeaksAsTextChangesColorAndFadesAtBothEnds() {
+        val hours = (0..1440).map { HillsideLight.fixed(it) }
+        for (hour in listOf(0, 7, 12, 17, 22, 24)) {
+            assertEquals(0f, hours[hour * 60].twilight, 0f)
+        }
+        val changes = hours.zipWithNext().filter { (a, b) -> a.darkSky != b.darkSky }
+        assertEquals(2, changes.size)
+        for ((a, b) in changes) assertTrue(minOf(a.twilight, b.twilight) > .96f)
+        hours.zipWithNext().forEach { (a, b) ->
+            assertTrue(a.twilight in 0f..1f)
+            assertEquals(a.twilight, b.twilight, .032f)
+        }
+    }
+
+    @Test
     fun longitudeAndSeasonChangeTheSceneAtTheSameUtcHour() {
         val winter = Instant.parse("2026-12-14T08:12:00Z")
         assertTrue(HillsideLight.at(winter, 59.919, 18.066).elevation > 0)

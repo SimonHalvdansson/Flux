@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -38,6 +39,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import dev.chrisbanes.haze.hazeSource
+import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
 import io.github.simonhalvdansson.flux.PriceFetcher.PriceEntry
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +49,31 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+
+// The daylight clock and signal icons can fall on dark branches. Limit the
+// additional light to the corner of the sky with foliage in this camera.
+@Composable
+private fun CanopyScrim(scene: Scene, width: Int, shade: Float, twilight: Float) {
+    val corner =
+        when (scene) {
+            Scene.AMSTERDAM, Scene.COPENHAGEN, Scene.ZURICH -> .13f
+            Scene.LONDON -> .87f
+            else -> return
+        }
+    if (shade >= 1f) return
+    val tint = Color(0xffd3e1f7)
+    val amount = .5f * (1f - shade) * (1f - .56f * twilight)
+    Spacer(
+        Modifier.fillMaxWidth().aspectRatio(4f).background(
+            Brush.radialGradient(
+                .63f to tint.copy(alpha = amount),
+                1f to tint.copy(alpha = 0f),
+                center = Offset(corner * width, -.1f * width),
+                radius = .33f * width,
+            )
+        )
+    )
+}
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -104,13 +131,21 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
     var clock by remember { mutableStateOf(Instant.now()) }
     var retry by remember { mutableIntStateOf(0) }
     var loading by remember(market) { mutableStateOf(true) }
+    var page by rememberSaveable { mutableStateOf<Sheet?>(null) }
+    val settingsPosition = remember { SeekableTransitionState(page) }
+    // Save updates preferences immediately. Hold the dashboard's pricing key until the
+    // editor has left, so rebuilding the chart and daily summaries doesn't compete with Back.
+    val feeKey =
+        if (page == Sheet.Fee || settingsPosition.currentState == Sheet.Fee)
+            remember(prefs, market) { GridFeePreferences.getSavedGridFee(prefs, code) }
+        else GridFeePreferences.getSavedGridFee(prefs, code)
     val rows =
         remember(
             market,
             prefs.getString(PriceRepository.KEY_JSON_DATA, null),
             prefs.getBoolean(PriceUpdateJobService.KEY_APPLY_VAT, true),
             prefs.getBoolean(PriceUpdateJobService.KEY_APPLY_STROMSTOTTE, false),
-            GridFeePreferences.getSavedGridFee(prefs, code),
+            feeKey,
         ) {
             CurrentPriceResolver.getAdjustedEntries(this, prefs)
         }
@@ -132,7 +167,6 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
             }
         }
     }
-    var page by rememberSaveable { mutableStateOf<Sheet?>(null) }
     var preview by rememberSaveable { mutableIntStateOf(scene.ordinal) }
     var day by rememberSaveable(market) { mutableIntStateOf(-1) }
     var tab by rememberSaveable {
@@ -215,8 +249,11 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
                 .background(if (night) Color(0xff111627) else Color(0xffe5e9f1))
         ) {
             if (light != null) {
-                key(scene, wide) { Hillside(scene, light, wide, compact, tilt) { pan } }
-                if (!wide) SkyMotion(light.darkness, lifecycle)
+                val galleryOpen = page == Sheet.Scenes
+                key(scene, wide) {
+                    Hillside(scene, light, wide, compact, tilt, paused = galleryOpen) { pan }
+                }
+                if (!wide && !galleryOpen) SkyMotion(light.darkness, lifecycle)
                 val shade by animateFloatAsState(if (darkSky) 1f else 0f, tween(420))
                 val sky by
                     animateColorAsState(
@@ -245,7 +282,7 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
                                             Color.Transparent,
                                         ),
                                         center =
-                                            androidx.compose.ui.geometry.Offset(
+                                            Offset(
                                                 rootSize.maxWidth * .25f,
                                                 rootSize.maxHeight * focusY,
                                             ),
@@ -254,6 +291,27 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
                                 else Brush.verticalGradient(*stops)
                             )
                     )
+                } else {
+                    val strength by animateFloatAsState(light.twilight, tween(580))
+                    CanopyScrim(scene, rootSize.maxWidth, shade, strength)
+                    if (strength > 0f) {
+                        // Dark text needs the most help at the status bar. Light text needs it
+                        // lower down, where the price overlaps the brighter horizon.
+                        fun tint(day: Float, night: Float) =
+                            sky.copy(alpha = strength * (day + (night - day) * shade))
+                        Spacer(
+                            Modifier.fillMaxWidth().fillMaxHeight(.41f).background(
+                                Brush.verticalGradient(
+                                    0f to tint(.53f, .21f),
+                                    .38f to tint(.30f, .32f),
+                                    .55f to tint(.26f, .39f),
+                                    .66f to tint(.215f, .38f),
+                                    .83f to tint(.05f, .12f),
+                                    1f to sky.copy(alpha = 0f),
+                                )
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -521,6 +579,7 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
                 market,
                 rows,
                 { reveal = it },
+                position = settingsPosition,
                 scenes = {
                     SceneGallery(
                         preview,
@@ -578,7 +637,7 @@ private fun Header(
                         },
                     ) { place ->
                         Row(
-                            Modifier.padding(horizontal = 9.dp),
+                            Modifier.clip(CircleShape),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             MarketChoice(
@@ -709,7 +768,7 @@ private fun PriceHero(
     ) {
         val billTransition = transition
         if (entry != null)
-            Lens(Modifier.padding(top = 11.dp).fillMaxWidth(), 28.dp, Color(0xd010162f)) {
+            Lens(Modifier.padding(top = 11.dp).fillMaxWidth(), 28.dp, frost(true)) {
                 val opacity by
                     billTransition.animateFloat(
                         transitionSpec = {

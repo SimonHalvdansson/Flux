@@ -1,0 +1,225 @@
+"""Pack Cycles renders for Android and the scene studio. Requires Pillow with AVIF and WebP."""
+import argparse
+from io import BytesIO
+import json
+from pathlib import Path
+from shutil import copyfile
+import struct
+import subprocess
+import sys
+import zlib
+
+from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
+
+ROOT = Path(__file__).resolve().parents[1]
+PHASES = ('evening', 'day', 'night', 'dawn', 'dusk')
+CATALOG = {scene['id']:scene for scene in
+           json.loads((ROOT / 'viewer/catalog.json').read_text(encoding='utf8'))}
+
+
+def bake_command(site, wide, blender='blender'):
+    """Supersample both energy views or the single shared city image in Cycles."""
+    cmd = [blender, '-b', '--factory-startup', '--python-exit-code', '1']
+    if site == 'alpine':
+        cmd.extend(['-P', 'tools/hillside.py', '-P', 'tools/export_hillside.py'])
+    else:
+        cmd.extend(['-P', 'tools/landscapes.py'])
+    if CATALOG[site].get('collection') == 'Cities':
+        # The wide city job writes the .blend, occlusion mask and depth mesh only.
+        resolution = (1536, 43) if wide else (3657, 50)
+    else:
+        resolution = (2304, 48) if wide else (3900, 56)
+    cmd.extend(['--', *map(str, resolution)])
+    cmd.extend(['save'] if site == 'alpine' else [site, 'export'])
+    if sys.platform == 'darwin':
+        cmd.append('metal')
+    if wide:
+        cmd.append('wide')
+    return cmd
+
+
+def split_canopy(frame, quality):
+    """Keep libwebp's alpha-aware colour encoding, store the lossless matte once.
+
+    The encodings here have no ICC or EXIF chunks. VP8X describes the dimensions
+    and ALPH carries the coverage. Each VP8 picture is still a valid opaque WebP
+    on its own. The decoder inserts the two common chunks after the RIFF header.
+    """
+    stream = BytesIO()
+    frame.save(stream, 'WEBP', quality=quality, method=6)
+    data = stream.getvalue()
+    if data[12:16] != b'VP8X' or data[30:34] != b'ALPH':
+        raise ValueError('Expected a transparent WebP with a single ALPH chunk')
+    size = struct.unpack_from('<I', data, 34)[0]
+    end = 38 + size + size % 2
+    if data[end:end+4] != b'VP8 ':
+        raise ValueError('Missing WebP colour chunk')
+    color = b'RIFF' + struct.pack('<I', len(data)-end+4) + b'WEBP' + data[end:]
+    return data[12:end], color
+
+
+def read_render(source, size, foreground=False):
+    with Image.open(source) as image:
+        if image.width < size[0] or image.height < size[1]:
+            raise ValueError(f'{source} is too small for {size}')
+        # Pillow resamples RGBA in premultiplied space. Bicubic avoids bright
+        # halos against the sky around thin branches and the turbine railings.
+        mode = 'RGBA' if foreground else 'RGB'
+        frame = image.convert(mode).resize(size, Image.Resampling.BICUBIC)
+    frame.info.clear()
+    if foreground and size[1] > size[0]:
+        top = round(size[1] * .22)
+        if frame.getchannel('A').crop((0, 0, size[0], top)).getextrema()[1] > 5:
+            raise ValueError(f'{source} has visible motion above the 22% crop')
+        return frame.crop((0, top, size[0], size[1]))
+    return frame
+
+
+def simplify_city_corners(frame):
+    """Reserve the encoder's detail for the union of the two camera crops."""
+    # In the 2304 × 2438 master the portrait strip starts at x=579 and the
+    # landscape strip at y=381. Stay on 64 px block boundaries, leaving at
+    # least 55 px of full resolution past both crops for filtering and motion.
+    assert frame.size == (2304, 2438)
+    for x in (0, 1792):
+        for top, bottom in ((0, 320), (2112, 2438)):
+            box = (x, top, x+512, bottom)
+            corner = frame.crop(box)
+            colours = corner.resize((8, 5), Image.Resampling.BOX)
+            frame.paste(colours.resize(corner.size, Image.Resampling.BILINEAR), box)
+
+
+def trim_canopy(source, target, matte, height, steam):
+    """Skip fully transparent tiles in the mobile draw, using a reserved depth.
+
+    The depth grid covers the full camera, including sky cropped from the WebP.
+    Shrink binary coverage with a box filter so even one-pixel stems are kept.
+    Leave room for bilinear sampling, two-cell strides and drifting vapour.
+    """
+    grid = bytearray((source / 'canopy.mesh').read_bytes())
+    nx, ny = struct.unpack_from('<HH', grid)
+    if len(grid) != 4+(nx+1)*(ny+1) or 128 in grid[4:]:
+        raise ValueError(f'Bad canopy depth grid in {source}')
+    full = Image.new('L', (matte.width, height))
+    full.paste(matte.point([0]+[255]*255), (0, height-matte.height))
+    cells = full.resize((nx, ny), Image.Resampling.BOX)
+    cells = cells.filter(ImageFilter.MaxFilter(13 if steam else 5))
+    for i, coverage in enumerate(cells.tobytes()):
+        if not coverage:
+            # Camera depths are in [-31,31] m, so -32 m never occurs naturally.
+            grid[4+i+i//nx] = 128
+    (target / 'canopy.mesh').write_bytes(grid)
+
+
+def gallery_thumbnail(site, source, destination):
+    # Rotating blades are present only in the full beauty render.
+    if site in ('alpine', 'wind', 'offshore'):
+        with Image.open(source / 'thumbnail.png') as beauty:
+            frame = beauty.convert('RGB')
+    else:
+        with Image.open(source / 'hill_evening.png') as still:
+            frame = still.convert('RGB')
+        if CATALOG[site].get('collection') == 'Cities':
+            # Crop the union of the two cameras to the portrait framing.
+            width = round(frame.height * .47)
+            left = (frame.width - width) // 2
+            frame = frame.crop((left, 0, left+width, frame.height))
+        else:
+            with Image.open(source / 'wind_evening.png') as foliage:
+                frame.paste(foliage, mask=foliage.getchannel('A'))
+    gallery = destination / 'viewer' / 'thumbnails'
+    gallery.mkdir(parents=True, exist_ok=True)
+    thumb = ImageOps.fit(frame, (500, 686), method=Image.Resampling.LANCZOS)
+    thumb.save(gallery / f'{site}.webp', quality=76, method=6)
+
+
+def pack(site, wide, destination, only=False):
+    folder = Path('' if site == 'alpine' else site) / ('wide' if wide else '')
+    source = ROOT / 'build' / 'mobile' / folder
+    target = destination / 'app/src/main/assets/hillside' / folder
+    if only:
+        gallery_thumbnail(site, source, destination)
+        return
+    city = CATALOG[site].get('collection') == 'Cities'
+    target.mkdir(parents=True, exist_ok=True)
+    quality = 84 if wide else 88
+    size = (1728, 1536) if wide else (1222, 2600)
+    if city:
+        size = (2304, 2438)
+    if (source / 'villa.mesh').read_bytes()[:4] != b'FLX2':
+        raise ValueError(f'Rebuild {site} geometry with export_hillside.py')
+    copyfile(source / 'villa.mesh', target / 'villa.mesh')
+    foreground = not city and site != 'offshore'
+    water = CATALOG[site].get('water')
+    if water or city:
+        name = 'motion.mask' if city else 'water.mask'
+        mask = (source / name).read_bytes()
+        channels = 2 if city else 1
+        if len(mask) != 480*1024*channels or (water and 255 not in mask[::channels]):
+            raise ValueError(f'Invalid {name} for {site}')
+        if city and not any(mask[1::2]) and not water:
+            raise ValueError(f'No visible motion for {site}')
+        (target / name).write_bytes(zlib.compress(mask, level=9))
+    # Cities have distinct depth and shoreline data but share the five bakes.
+    if city and wide:
+        return
+    matte = None
+    for phase in PHASES:
+        frame = read_render(source / f'hill_{phase}.png', size)
+        if city:
+            simplify_city_corners(frame)
+        # Baseline, 8-bit 4:2:0 stills. Keep the same resolution as the
+        # original phone and landscape textures for the energy collection.
+        q = 70 if city else 67 if wide else 72
+        # Keep the old image readable in the studio during a long AVIF encode.
+        encoded = BytesIO()
+        frame.save(encoded, 'AVIF', quality=q, speed=3, max_threads=2, subsampling='4:2:0')
+        (target / f'{phase}.avif').write_bytes(encoded.getbuffer())
+        if not foreground:
+            continue
+        front = read_render(source / f'wind_{phase}.png', size, foreground=True)
+        if matte is None:
+            matte = front.getchannel('A')
+            trim_canopy(source, target, matte, size[1], site in ('geothermal', 'coal', 'nuclear'))
+            header, color = split_canopy(front, quality)
+            (target / 'canopy.alpha').write_bytes(header)
+        else:
+            # A moving canopy between exposures would introduce fringes when
+            # blending. Subpixel differences from path sampling are harmless.
+            delta = ImageChops.difference(matte, front.getchannel('A'))
+            if ImageStat.Stat(delta).mean[0] > .25:
+                raise ValueError(f'Check {site} canopy registration for {phase}')
+            front.putalpha(matte)
+            check, color = split_canopy(front, quality)
+            if check != header:
+                raise ValueError('WebP coverage changed with the lighting')
+        (target / f'wind_{phase}.webp').write_bytes(color)
+    if not wide:
+        gallery_thumbnail(site, source, destination)
+    print(f'Packed {site} {"wide" if wide else "portrait"}', flush=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('sites', nargs='+', choices=list(CATALOG))
+    parser.add_argument('--camera', choices=('both', 'wide', 'portrait'), default='both')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--thumbnails-only', action='store_true')
+    mode.add_argument('--bake', action='store_true', help='Run Blender before packing the selected cameras')
+    parser.add_argument('--blender', default='blender', help='Blender executable for --bake')
+    parser.add_argument('--destination', type=Path, default=ROOT, help='Stage a build in a separate directory')
+    args = parser.parse_args()
+    # Catch an incomplete Pillow build before starting a long Cycles bake.
+    Image.init()
+    required = {'WEBP'} if args.thumbnails_only else {'AVIF', 'WEBP'}
+    if missing := required.difference(Image.SAVE):
+        parser.error('Install Pillow 11.3 or later with ' + ' and '.join(sorted(missing)) + ' encoding support')
+    for name in args.sites:
+        for wide in (False, True):
+            if args.thumbnails_only and wide:
+                continue
+            if not args.thumbnails_only and args.camera == ('portrait' if wide else 'wide'):
+                continue
+            if args.bake:
+                subprocess.run(bake_command(name, wide, args.blender), cwd=ROOT, check=True)
+            pack(name, wide, args.destination, args.thumbnails_only)

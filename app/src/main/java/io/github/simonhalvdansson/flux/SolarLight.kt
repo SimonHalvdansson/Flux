@@ -3,12 +3,12 @@ package io.github.simonhalvdansson.flux
 import java.time.Instant
 import kotlin.math.*
 
-internal enum class Exposure(val base: Int, val plants: Int, val darkness: Float = 0f) {
-    NIGHT(R.drawable.hillside_night, R.drawable.foliage_night, 1f),
-    DUSK(R.drawable.hillside_dusk, R.drawable.foliage_dusk, .32f),
-    DAWN(R.drawable.hillside_dawn, R.drawable.foliage_dawn),
-    SUNSET(R.drawable.hillside_evening, R.drawable.foliage_evening),
-    DAY(R.drawable.hillside_day, R.drawable.foliage_day),
+internal enum class Exposure(val file: String, val darkness: Float = 0f) {
+    NIGHT("night", 1f),
+    DUSK("dusk", .32f),
+    DAWN("dawn"),
+    SUNSET("evening"),
+    DAY("day"),
 }
 
 internal data class HillsideLight(
@@ -20,9 +20,18 @@ internal data class HillsideLight(
 ) {
     val darkness = from.darkness + (to.darkness - from.darkness) * blend
     val darkSky
-        get() = darkness >= .57f
+        get() = darkness >= DARK_SKY
+
+    // Price contrast is lowest when the text switches between dark and light.
+    // Fade the scrim out completely in daylight and at night.
+    val twilight: Float
+        get() =
+            if (darkSky) ((.98f - darkness) / (.98f - DARK_SKY)).coerceIn(0f, 1f)
+            else ((darkness - .12f) / (DARK_SKY - .12f)).coerceIn(0f, 1f)
 
     companion object {
+        private const val DARK_SKY = .57f
+
         /** A fixed studio day mirrors the Blender exposure timeline even during polar night. */
         fun fixed(minutes: Int): HillsideLight {
             val stops =

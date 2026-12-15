@@ -6,7 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,12 +17,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.simonhalvdansson.flux.GenerationMix.Source
@@ -214,19 +209,13 @@ private fun refreshGeneration(cache: android.content.SharedPreferences, now: Lon
 
 private data class Part(val label: Int, val color: Color, val value: Double)
 
-private val face = FontFamily(Font(R.font.google_sans_flex_rounded))
-
 @Composable
 private fun Label(text: String, size: Int = 13, bold: Boolean = false) {
-    BasicText(
+    Ink(
         text,
-        style =
-            TextStyle(
-                fontFamily = face,
-                fontSize = size.sp,
-                fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
-                color = if (bold) Color.White else Color(0xffe1e3f2),
-            ),
+        size,
+        if (bold) 720 else 500,
+        color = LocalContentColor.current.copy(alpha = if (bold) 1f else .86f),
     )
 }
 
@@ -236,7 +225,7 @@ private fun Divider() {
         Modifier.fillMaxWidth()
             .padding(top = 9.dp, bottom = 7.dp)
             .height(1.dp)
-            .background(Color(0x30ffffff))
+            .background(LocalContentColor.current.copy(.19f))
     )
 }
 

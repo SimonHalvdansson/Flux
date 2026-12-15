@@ -6,6 +6,22 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 public class GlobeCameraTest {
+    @Test public void panningKeepsTheFocusOnEuropeAndReversesImmediately() {
+        GlobeCamera camera = new GlobeCamera();
+        camera.latitude = 52;
+        camera.longitude = 14;
+        camera.zoom = 4;
+        camera.update(1080, 1800, false);
+        camera.panEurope(100000f, -100000f);
+        assertEquals(34, camera.longitude, 0.001);
+        assertEquals(68, camera.latitude, 0.001);
+        camera.panEurope(-1f, 1f);
+        assertTrue(camera.longitude < 34 && camera.latitude < 68);
+        camera.panEurope(-100000f, 100000f);
+        assertEquals(-12, camera.longitude, 0.001);
+        assertEquals(35, camera.latitude, 0.001);
+    }
+
     @Test public void welcomeHorizonApproachesItsFinalPositionInOneDirection() {
         GlobeCamera camera = new GlobeCamera();
         float previousTop = Float.NEGATIVE_INFINITY;

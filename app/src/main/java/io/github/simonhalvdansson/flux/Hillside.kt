@@ -2,7 +2,10 @@ package io.github.simonhalvdansson.flux
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Paint
+import android.util.LruCache
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -18,6 +21,7 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -29,13 +33,21 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
+import java.io.DataInputStream
 import java.io.IOException
+import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.time.Instant
 import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -84,26 +96,175 @@ internal fun rememberHillsideLight(
 internal fun Scene.folderPath(wide: Boolean = false) =
     "hillside/" + (if (folder.isEmpty()) "" else "$folder/") + if (wide) "wide/" else ""
 
+// City cameras share a single orthographic image and crop it in the renderer.
+internal fun Scene.lightPath(wide: Boolean, exposure: Exposure) =
+    folderPath(wide && !isCity) + exposure.file + ".avif"
+
+// Only the offshore array has separate placements for the wider camera.
+internal fun Scene.turbineTable(wide: Boolean) =
+    folderPath(wide && this == Scene.OFFSHORE) + "turbines.csv"
+
+internal fun Scene.turbineHubs(context: Context, wide: Boolean): FloatArray =
+    context.assets.open(turbineTable(wide)).bufferedReader().useLines { lines ->
+        lines.filter { it.isNotBlank() }
+            .flatMap { it.split(',').also { row -> check(row.size == 4) } }
+            .map { it.toFloat() }
+            .toList()
+            .toFloatArray()
+    }
+
+// Radius of the enamel hub as a fraction of blade length in the Blender models.
+internal val Scene.spinnerRadius get() = if (this == Scene.ALPINE) .059f else .048f
+
+// Blade geometry is absent from the lighting textures. Project its initial pose onto
+// the preloaded still so swiping and EGL fallback both show complete turbines.
+private fun Bitmap.drawRotors(hubs: FloatArray, wide: Boolean, exposure: Exposure, scene: Scene) {
+    val offshore = scene == Scene.OFFSHORE
+    val canvas = android.graphics.Canvas(this)
+    canvas.translate(width / 2f, height / 2f)
+    canvas.scale(width / (if (wide) 34.56f else 21.009f), -height / (if (wide) 30.72f else 44.7f))
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        // Mean blade colours in the Cycles renders, before the live shader takes over.
+        color =
+            when (exposure) {
+                Exposure.NIGHT -> if (offshore) 0xff214676 else 0xff4b648a
+                Exposure.DUSK -> if (offshore) 0xff56507a else 0xff51638d
+                Exposure.DAWN -> if (offshore) 0xffb6a8aa else 0xffcfbdb7
+                Exposure.SUNSET -> if (offshore) 0xffc9c0be else 0xff97a5b5
+                Exposure.DAY -> if (offshore) 0xff96abc0 else 0xffbac5cb
+            }.toInt()
+    }
+    val blade = android.graphics.Path()
+    val cap = android.graphics.Path()
+    for (i in hubs.indices step 4) {
+        val cx = hubs[i]
+        val cy = .985703f * (hubs[i + 2] - 3.76f) + .168489f * hubs[i + 1]
+        val r = hubs[i + 3]
+        if (offshore) {
+            val depth = ((hubs[i + 1] - 2f) / 24f).coerceIn(0f, 1f)
+            paint.alpha = (255f * (1f - .42f * depth * depth * depth)).roundToInt()
+        }
+        cap.rewind()
+        cap.addCircle(cx, cy, r * scene.spinnerRadius, android.graphics.Path.Direction.CW)
+        canvas.save()
+        canvas.clipOutPath(cap)
+        for (arm in 0..2) {
+            val angle = .31f + 1.06f * (i / 4) + arm * (2 * PI / 3).toFloat()
+            val c = cos(angle)
+            val s = sin(angle)
+            blade.rewind()
+            blade.moveTo(cx, cy)
+            fun edge(t: Float, side: Float) {
+                val twist = .6f * (1f - t) * (1f - t) + .045f
+                val chord = side * minOf(.015f + .148f * t, .049f * (1f - t) + .004f)
+                val u = cos(twist) * chord + .046f * t * t
+                val x = c * u - s * t
+                val y = s * u + c * t
+                val z = sin(twist) * chord + .045f * t * t + .01f
+                blade.lineTo(
+                    cx + r * (.809f * x - .588f * z),
+                    cy + r * (.985703f * y - .168489f * (.588f * x + .809f * z)),
+                )
+            }
+            for (j in 0..16) edge(j / 16f, -1f)
+            for (j in 16 downTo 0) edge(j / 16f, 1f)
+            blade.close()
+            canvas.drawPath(blade, paint)
+        }
+        canvas.restore()
+    }
+}
+
 internal fun Scene.texture(
     context: Context,
     exposure: Exposure,
     plants: Boolean,
     sample: Int = 1,
     wide: Boolean = false,
-): android.graphics.Bitmap {
-    val options = BitmapFactory.Options().apply { inSampleSize = sample }
-    if (this == Scene.ALPINE && !wide)
-        return BitmapFactory.decodeResource(
-            context.resources,
-            if (plants) exposure.plants else exposure.base,
-            options,
-        )
-    val name = if (exposure == Exposure.SUNSET) "evening" else exposure.name.lowercase()
-    val prefix = if (plants) "wind_" else ""
-    return context.assets.open(folderPath(wide) + prefix + name + ".webp").use {
-        checkNotNull(BitmapFactory.decodeStream(it, null, options))
+    mutable: Boolean = false,
+): Bitmap {
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = sample
+        inMutable = mutable
     }
+    if (!plants) {
+        val frame = context.assets.open(lightPath(wide, exposure)).use {
+            checkNotNull(BitmapFactory.decodeStream(it, null, options))
+        }
+        if (!isCity) return frame
+        // Crop the shared master before upload. The unused part of a city
+        // would cost an extra 11 MB per light in the portrait GPU texture.
+        val w = if (wide) frame.width else (frame.width * (21.009f / 42.24f)).roundToInt()
+        val h = if (wide) (frame.height * (30.72f / 44.7f)).roundToInt() else frame.height
+        val crop = Bitmap.createBitmap(frame, (frame.width - w) / 2, (frame.height - h) / 2, w, h)
+        if (crop !== frame) frame.recycle()
+        return crop
+    }
+
+    val folder = folderPath(wide)
+    val coverage = context.assets.open(folder + "canopy.alpha").use { it.readBytes() }
+    val webp = context.assets.open(folder + "wind_${exposure.file}.webp").use {
+        foregroundWebP(it, coverage)
+    }
+    return checkNotNull(BitmapFactory.decodeByteArray(webp, 0, webp.size, options))
 }
+
+// Use Android's native WebP decode and premultiplication for the foreground.
+// Only the compressed VP8X and ALPH chunks are shared. The same mask is used
+// by all five lights, with no extra decoded bitmap or GPU texture.
+internal fun foregroundWebP(picture: InputStream, coverage: ByteArray): ByteArray {
+    val source = DataInputStream(picture)
+    val header = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
+    source.readFully(header.array())
+    val size = header.getInt(4) + coverage.size
+    header.putInt(4, size) // RIFF lengths exclude the first eight bytes.
+    val result = ByteArray(size + 8)
+    header.array().copyInto(result)
+    coverage.copyInto(result, 12)
+    val offset = 12 + coverage.size
+    source.readFully(result, offset, result.size - offset)
+    return result
+}
+
+// Composite at the requested sample size on the decoder thread. The gallery needs
+// a single complete frame per neighbour, including the cropped foreground layer.
+private fun Scene.still(context: Context, exposure: Exposure, sample: Int, wide: Boolean): ImageBitmap {
+    val frame = texture(context, exposure, false, sample, wide, mutable = !isCity)
+    return frame.apply {
+        if (hasForeground) {
+            val plants = texture(context, exposure, true, sample, wide)
+            val top = if (wide) 0f else height * .22f
+            val bounds = android.graphics.RectF(0f, top, width.toFloat(), height.toFloat())
+            android.graphics.Canvas(this).drawBitmap(plants, null, bounds, Paint(Paint.FILTER_BITMAP_FLAG))
+            plants.recycle()
+        }
+        if (hasTurbines) drawRotors(turbineHubs(context, wide), wide, exposure, this@still)
+    }.asImageBitmap()
+}
+
+// A gallery owns at most six quarter-size stills. Switching collections can
+// reuse a prepared image while the previous renderer is being released.
+internal class GalleryStills(
+    private val context: Context,
+    private val exposure: Exposure,
+    private val wide: Boolean,
+) {
+    private val cache = LruCache<Scene, ImageBitmap>(6)
+    private val locks = Array(Scene.entries.size) { Mutex() }
+    private val decoder = Dispatchers.IO.limitedParallelism(2)
+
+    operator fun get(scene: Scene): ImageBitmap? = cache.get(scene)
+
+    suspend fun load(scene: Scene): ImageBitmap =
+        cache.get(scene) ?: locks[scene.ordinal].withLock {
+            // Paging can request the same still just as prefetch starts.
+            cache.get(scene) ?: withContext(decoder) {
+                scene.still(context, exposure, sample = 4, wide).also { cache.put(scene, it) }
+            }
+        }
+}
+
+internal val HillsideLight.nearest get() = if (blend < .5f) from else to
 
 @Composable
 internal fun Hillside(
@@ -112,45 +273,54 @@ internal fun Hillside(
     wide: Boolean,
     compact: Boolean,
     tilt: SceneTilt,
+    live: Boolean = true,
+    paused: Boolean = false,
+    gallery: GalleryStills? = null,
     pan: () -> Float,
 ) {
-    val bias = if (wide) -.045f else -.24f
-    var fallback by remember { mutableStateOf(false) }
-    var ready by remember { mutableStateOf(false) }
-    val approach = remember { Animatable(if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f) }
-    LaunchedEffect(ready, fallback) {
+    // Keep tall structures inside short landscape windows. When a wider
+    // portrait window trims the sky, anchor 30% down the frame to leave
+    // room for the price. The still and the live texture use the same crop.
+    val bias = if (wide) -scene.landscapeBias else -.4f
+    var fallback by remember(live) { mutableStateOf(false) }
+    var ready by remember(live) { mutableStateOf(false) }
+    val approach = remember(live) { Animatable(if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f) }
+    LaunchedEffect(approach, ready, fallback) {
         if (ready || fallback) approach.animateTo(1f, tween(1100, easing = LinearOutSlowInEasing))
     }
     Box(
         Modifier.fillMaxSize().graphicsLayer {
             val motion = tilt.offset
             // Leave room above the coastal ridge for the entire swept blade area.
-            val coastal = scene == Scene.WIND && !wide
+            val coastal = (scene == Scene.WIND || scene == Scene.OFFSHORE) && !wide
             val zoom =
-                if (wide) .035f else if (coastal) .065f else if (compact && !wide) .08f else .11f
+                when {
+                    wide -> .035f
+                    coastal -> .065f
+                    compact && scene.portraitBias < 0f -> .08f
+                    else -> .11f
+                }
             scaleX = 1.015f + (zoom - .015f) * approach.value
             scaleY = scaleX
             val margin = (scaleY - 1f) * .5f
             translationY =
                 size.height *
                     margin *
-                    ((if (wide) 0f else if (coastal) -.35f else -.78f) + .057f * motion.y)
+                    ((if (wide) 0f else scene.portraitBias) + .057f * motion.y)
             translationX = size.width * margin * (-pan() * .62f + .08f * motion.x)
         }
     ) {
-        val exposure = if (light.blend < .5f) light.from else light.to
+        val exposure = light.nearest
         val context = LocalContext.current
         // Have a matching sky and a tiny version of the scene ready while EGL uploads
         // the meshes. Release it once the live view has taken over.
-        val arriving by remember { derivedStateOf { approach.value < .47f } }
+        val arriving by remember(approach) { derivedStateOf { approach.value < .47f } }
         if (!ready || arriving || fallback) {
-            val sample = if (fallback) 1 else 8
+            val sample = if (fallback) 1 else 4
             val still by
-                produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, exposure, sample) {
-                    value =
-                        withContext(Dispatchers.IO) {
-                            scene.texture(context, exposure, false, sample, wide).asImageBitmap()
-                        }
+                produceState(gallery?.get(scene), scene, wide, exposure, sample) {
+                    value = if (!fallback && gallery != null) gallery.load(scene)
+                    else withContext(Dispatchers.IO) { scene.still(context, exposure, sample, wide) }
                 }
             Box(
                 Modifier.fillMaxSize()
@@ -167,34 +337,10 @@ internal fun Hillside(
                 }
             }
         }
-        if (fallback) {
-            val foliage by
-                produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, exposure) {
-                    value =
-                        withContext(Dispatchers.IO) {
-                            scene.texture(context, exposure, true, wide = wide).asImageBitmap()
-                        }
-                }
-            foliage?.let {
-                Image(
-                    it,
-                    null,
-                    Modifier.fillMaxSize().graphicsLayer {
-                        val ratio = if (wide) 1.125f else .47f
-                        val factor = maxOf(size.width / ratio / size.height, 1f)
-                        scaleX = maxOf(1f, ratio * size.height / size.width)
-                        scaleY = factor * (if (wide) 1f else .78f)
-                        translationY =
-                            size.height *
-                                ((if (wide) 0f else .11f) * factor - .5f * bias * (factor - 1f))
-                    },
-                    contentScale = ContentScale.FillBounds,
-                )
-            }
-        } else {
+        if (live && !fallback) {
             AndroidView(
                 factory = { HillsideView(it, scene, wide, { ready = true }) { fallback = true } },
-                update = { it.show(light, pan(), bias, tilt.offset) },
+                update = { it.show(light, pan(), bias, tilt.offset, paused) },
                 modifier =
                     Modifier.fillMaxSize().graphicsLayer {
                         // The TextureView needs a draw to deliver its first-frame callback.

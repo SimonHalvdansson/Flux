@@ -1,6 +1,6 @@
 # Flux landscapes
 
-The dashboard uses an orthographic Blender camera. Cycles bakes the materials, shadows and reflections at five points in the day. On Android, OpenGL projects the two current lighting states onto the mesh, then animates the canopy, water and rotors. The camera has a narrow range of movement because the textures only cover what Blender could see.
+The dashboard uses an orthographic Blender camera. Cycles bakes the materials, shadows and reflections at five points in the day. On Android, OpenGL projects the two current lighting states onto the mesh, then animates the canopy, steam, cloth, water and rotors. The camera has a narrow range of movement because the textures only cover what Blender could see.
 
 ## Art direction
 
@@ -9,36 +9,37 @@ The dashboard uses an orthographic Blender camera. Cycles bakes the materials, s
 * Give each place its own skyline, sun position, distant colour and plants. The site table and `ridge` in `hillside.py` isolate these choices from the random seed for the foreground.
 * Keep glass, concrete, metals and vegetation separate. Build small details into the Cycles scene. Export only geometry that affects parallax, visibility or animation.
 * Keep the camera and objects registered across the five exposures. Advance the sky and lighting only. If a distant feature has no depth mesh, keep it fixed relative to the horizon.
-* Keep the first 22% of the canopy texture empty for the crop in the packer. Inspect the combined lighting and foliage passes at full size, especially around thin branches.
+* Inspect the combined lighting and foliage passes at full size, especially around thin branches.
 
 ## Rebuilding a scene
 
-Run from the repository root with Blender 5.2 and FFmpeg on PATH. The first two numbers are frame height and Cycles samples. A quick preview uses fewer samples and omits `export`.
+Use Blender 5.2 or 5.3 and Python with Pillow 11.3 or newer built with AVIF and WebP support. Work from the repository root. The two numbers in the preview commands set image height and Cycles samples. Append `metal` on Apple silicon for GPU rendering.
 
-```powershell
-blender -b --factory-startup --python-exit-code 1 -P tools/landscapes.py -- 1140 16 hydro
-blender -b --factory-startup --python-exit-code 1 -P tools/landscapes.py -- 2600 44 hydro export
-./tools/pack_hillside.ps1 -alternatives -variants hydro
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/landscapes.py -- 1140 12 hydro
+blender -b --factory-startup --python-exit-code 1 -P tools/landscapes.py -- 900 12 hydro wide
+blender -b --factory-startup --python-exit-code 1 -P tools/hillside.py -- 1140 12 evening
 ```
 
-Substitute `city`, `beacon` or `wind` for the other sites. To repack all four, omit `-variants hydro`. The original solar house has a separate entry point.
+Use the [catalog](../viewer/catalog.json) ID for a non-Alpine preview. The last example is Alpine’s separate preview entry point. For a production build, use the following workflow for any scene.
 
-```powershell
-blender -b --factory-startup --python-exit-code 1 -P tools/hillside.py -- 2600 44 save
-blender -b build/hillside/Hillside.blend --python-exit-code 1 -P tools/export_hillside.py
-./tools/pack_hillside.ps1
+```sh
+python tools/pack_landscapes.py --bake hydro
+python viewer/serve.py --export hydro
 ```
 
-Generated projects, previews and intermediate files live under `build`. Pack the new meshes, masks and textures together. Never mix renders from different camera positions.
+The packer renders both cameras at production settings, downsamples with bicubic filtering, and writes the mobile files and the evening gallery thumbnail. It supports multiple IDs. To encode completed renders again, omit `--bake`. The PowerShell wrapper uses the same Python encoder. Keep generated projects, previews and intermediate files under `build`. Pack all layers together from the same camera and geometry. Run `python viewer/serve.py --export all` after a shared change, then follow the [studio review](../viewer/README.md).
+
+## Cameras and lighting
+
+* Both collections use a 21.009 × 44.7 m portrait camera. Energy scenes have a separate 34.56 × 30.72 m landscape composition. For tall landmarks, check the top of the structure on a 20∶9 display. Use the same vertical biases in the catalog and Android. A positive bias shows more sky. In portrait, also test at 3∶4. The still and the live renderer both anchor the height crop 30% from the top to leave the price over the sky.
+* Cities use the same centre and geometry across orientations. Build the full 42.24 × 44.7 m area regardless of orientation. The portrait job bakes the union once and the 42.24 × 30.72 m landscape job saves the second Blender project, mesh and motion mask. The five 2304 × 2438 light maps cover both cameras. Android crops each map to 1146 × 2438 for portrait or 2304 × 1676 for landscape before uploading it to the GPU. The encoder simplifies the four unused corners outside both views. If a camera changes, check the margins in `simplify_city_corners` and the crop dimensions in `Hillside.kt`.
+* The static pass uses 8-bit 4∶2∶0 AVIF. Energy scenes use 1222 × 2600 in portrait and 1728 × 1536 in landscape. The foreground uses WebP colour and one shared lossless matte for all five exposures. The packer stores the VP8X and ALPH chunks in `canopy.alpha`. Both runtimes insert them before the VP8 picture for native premultiplied decoding.
+* The `FLX2` mesh has a four-byte signature, little-endian vertex and index counts, four 16-bit components per vertex, and unsigned 16-bit indices. The first three components are signed camera coordinates in millimetres. Use the fourth for the material ID or spillway flight time.
 
 ## Animated surfaces
 
-* The fourth vertex component is the material ID. Values 100 through 164 encode 65 samples of travel time on each spillway strip. Keep the number of rows aligned with the exporter and the vertex shader.
-* For waterfront sites the exporter traces camera rays against the solid geometry to produce a 480 × 1024 single-channel shoreline mask. `Fjord` is open water (255), foam and spillways use 108, and dry land uses 0. The shader checks both the original and displaced sample to keep the shoreline still.
-* The turbine hubs are in `app/src/main/assets/hillside/wind/turbines.csv`. Blender and Android share the centres and blade radii.
-* Compare the full render with the live scene at sunrise, noon, sunset and night. Verify that the parallax preserves the connection between trunks and crowns, the hubs stay attached, and the transition between lighting states keeps fine edges aligned.
-
-## Wide compositions and browser review
-
-The portrait camera covers 21.009 by 44.7 metres. The wide camera covers 34.56 by 30.72 metres and keeps an uncropped plant pass. Add `wide` to the Blender arguments for the second camera, and use `./tools/pack_hillside.ps1 -wide` to pack all wide layers. Follow [the viewer workflow](../viewer/README.md) to rebuild the local GLBs and check both framings after each edit.
-
+* Keep vegetation and vapour in the foreground pass. Use the `Wind •` prefix on new moving meshes. Preserve static holdouts around stems, columns and vents. The canopy grid stores signed quarter-metre depths. The packer reserves −128 for transparent cells beyond the motion range. Leave the first 22% of portrait free for the crop.
+* The exporter traces the first camera hit into a zlib-compressed 480 × 1024 mask per view. Water has value 255 and land uses 0. Spray strength runs from 0 to 108, feathered separately across the falling sheets and the impact pool. Sampling both ends of a ripple keeps shores and piers still. Spillway vertex IDs 100 through 164 encode the 65 flight-time samples on each strip. Cities use two channels in `motion.mask` so water and wind can coexist. Red stores water and green stores wind. Mark vegetation and flags with a `breeze` response, reserving 1 for cloth. Put the first flag vertex at the pole.
+* Blender, the studio and Android read turbine locations and radii from `turbines.csv` in the Alpine, Wind and Offshore asset folders. Offshore has a separate table under `wide` and skips the foliage pass. Render the rotors in the thumbnail only. The live scene and preloaded stills supply their own blades.
+* Check sunrise, noon, sunset and night. Inspect the connection between trunks and crowns, the hubs and blades, and the steam at the outlets. Verify that silhouettes stay aligned when blending exposures or tilting the camera.

@@ -17,6 +17,7 @@ root = Path(__file__).resolve().parents[1]
 scene = bpy.context.scene
 site = scene.get('landscape', 'alpine')
 wide = scene.get('wide', False)
+city = scene.get('city_view', False)
 location = root/'viewer/.cache-path'
 cache = Path(location.read_text().strip()) if location.exists() else root/'build/review'
 cache.mkdir(exist_ok=True, parents=True)
@@ -29,10 +30,19 @@ def world(p):
 
 cam = scene.camera
 info = dict(eye=world(cam.location), target=world(cam.matrix_world @ Vector((0,0,-110))),
-            span=[34.56,30.72] if wide else [21.009,44.7], timeline=[], lights=[])
+            span=[42.24 if city else 34.56,30.72] if wide else [21.009,44.7], timeline=[], lights=[])
 sun = next(o for o in scene.objects if o.type=='LIGHT' and o.data.type=='SUN')
+# Retain the animated emission gradients when orbiting outside the projector.
+atmosphere = {}
+for mat in bpy.data.materials:
+    if mat.name == 'Sky gradient' or mat.name.startswith('Range '):
+        ramp = mat.node_tree.nodes.get('Color Ramp')
+        if ramp:
+            atmosphere[mat.name] = (ramp.color_ramp.elements, [])
 for frame in (1,61,79,151,211,235,253,289):
     scene.frame_set(frame)
+    for elements, colors in atmosphere.values():
+        colors.append([list(stop.color)[:3] for stop in elements])
     direction = sun.matrix_world.to_quaternion() @ Vector((0,0,1))
     sky = scene.world.node_tree.nodes.get('Background')
     info['timeline'].append(dict(hour=(frame-1)/12, sun=world(direction), color=list(sun.data.color),
@@ -40,16 +50,20 @@ for frame in (1,61,79,151,211,235,253,289):
 scene.frame_set(211)
 for lamp in scene.objects:
     if lamp.type=='LIGHT' and lamp!=sun:
-        info['lights'].append([world(lamp.location),list(lamp.data.color),lamp.data.energy])
+        info['lights'].append([world(lamp.location),list(lamp.data.color),lamp.data.energy * 2**lamp.data.exposure])
 hubs=[]
-if site=='wind':
-    for row in (root/'app/src/main/assets/hillside/wind/turbines.csv').read_text().splitlines():
+if site in ('alpine','wind','offshore'):
+    folder = root/'app/src/main/assets/hillside'/('' if site=='alpine' else site)
+    if site == 'offshore' and wide:
+        folder /= 'wide'
+    for row in (folder/'turbines.csv').read_text().splitlines():
         x,d,z,r=map(float,row.split(','))
         c,s=math.cos(math.radians(36)),math.sin(math.radians(36))
         hubs.append([c*x+s*d,z,s*x-c*d])
 info['hubs']=hubs
 
 glb = dict(asset={'version':'2.0','generator':'Flux Blender review'}, scene=0,
+    extensionsUsed=['KHR_mesh_quantization'],extensionsRequired=['KHR_mesh_quantization'],
     scenes=[dict(nodes=[], extras=info)], nodes=[], meshes=[], materials=[], accessors=[], bufferViews=[])
 data = bytearray()
 def push(arr, kind, ctype, bounds=False):
@@ -57,11 +71,37 @@ def push(arr, kind, ctype, bounds=False):
     a=dict(bufferView=len(glb['bufferViews']),count=len(arr),componentType=ctype,type=kind)
     if bounds:
         a.update(min=arr.min(axis=0).tolist(),max=arr.max(axis=0).tolist())
-    glb['bufferViews'].append(dict(buffer=0,byteOffset=len(data),byteLength=arr.nbytes))
+    # GLTF vertex strides must be aligned to four bytes even for VEC3.
+    view=dict(buffer=0,byteOffset=len(data),byteLength=arr.nbytes)
+    if kind=='VEC3' and arr.itemsize<4:
+        view['byteStride']=4*arr.itemsize
+        if ctype==5120: a['normalized']=True
+        aligned=np.zeros((len(arr),4),arr.dtype)
+        aligned[:,:3]=arr
+        arr=aligned
+        view['byteLength']=arr.nbytes
+    glb['bufferViews'].append(view)
     glb['accessors'].append(a)
     data.extend(memoryview(arr).cast('B'))
     data.extend(b'\0'*(-len(data)%4))
     return len(glb['accessors'])-1
+
+# Repeated patches of water, masonry and foliage often use the exact same
+# connectivity. Share the accessor, so Three.js can reuse one index buffer.
+index_streams = {}
+def elements(indices, small):
+    values=indices.astype('<u2' if small else '<u4',copy=False).reshape(-1)
+    raw=values.tobytes()
+    key=(small,hash(raw))
+    if key in index_streams:
+        accessor,offset,length=index_streams[key]
+        if raw==data[offset:offset+length]:
+            return accessor
+    offset=len(data)
+    accessor=push(values,'SCALAR',5123 if small else 5125)
+    index_streams[key]=accessor,offset,len(raw)
+    return accessor
+
 
 ids={}
 def material(m):
@@ -72,6 +112,9 @@ def material(m):
     extra={'glow':bs.inputs['Emission Strength'].default_value}
     ramp=next((n for n in nt.nodes if n.type=='VALTORGB'),None)
     scale=next((n for n in nt.nodes if n.type=='VECT_MATH' and n.operation=='MULTIPLY'),None)
+    if m.name in atmosphere:
+        elements,colors=atmosphere[m.name]
+        extra['gradient']=dict(stops=[e.position for e in elements],colors=colors)
     if ramp:
         extra['dark']=list(ramp.color_ramp.elements[0].color)[:3]
         base=list(ramp.color_ramp.elements[-1].color)
@@ -80,17 +123,36 @@ def material(m):
         metallicFactor=bs.inputs['Metallic'].default_value, roughnessFactor=bs.inputs['Roughness'].default_value)
     item=dict(name=m.name, pbrMetallicRoughness=props,doubleSided=True, extras=extra)
     if extra['glow']: item['emissiveFactor']=props['baseColorFactor'][:3]
-    if 'Low iron' in m.name:
-        props['baseColorFactor'][3]=.19
+    if 'Low iron' in m.name or m.name.startswith('Vapour'):
+        props['baseColorFactor'][3]=.17 if m.name.startswith('Vapour') else .19
         item['alphaMode']='BLEND'
     ids[m.name]=len(glb['materials'])
     glb['materials'].append(item)
     return ids[m.name]
 
+def batches(points, normals, faces, transparent):
+    # Construction order follows the planting and masonry. Group nearby
+    # triangles to fit 16-bit indices, including any shared boundary vertices.
+    # Leave translucent faces in their original order.
+    if len(points) <= 65535 or transparent:
+        yield points,normals,faces
+        return
+    bins = faces[:,0] // 60000
+    if np.any(bins[:-1] > bins[1:]):
+        order = np.argsort(bins,kind='stable')
+        faces,bins = faces[order],bins[order]
+    cuts = np.flatnonzero(bins[:-1] != bins[1:])+1
+    for chunk in np.split(faces,cuts):
+        used, indices = np.unique(chunk.reshape(-1),return_inverse=True)
+        yield points[used],normals[used],indices
+
+
 groups=defaultdict(list)
+counts=defaultdict(int)
 def emit(key):
     m,rotor,plant=key
     blocks=groups.pop(key)
+    counts.pop(key)
     points=np.concatenate([b[0] for b in blocks])
     normals=np.concatenate([b[1] for b in blocks])
     count=0
@@ -98,19 +160,35 @@ def emit(key):
     for p,_,idx in blocks:
         faces.append(idx+count)
         count+=len(p)
-    tri=np.concatenate(faces).astype('<u4').reshape(-1)
-    i=len(glb['nodes'])
+    tri=np.concatenate(faces)
+    # Use an isotropic, power-of-two grid in each batch. The offset is on
+    # that grid too. Normals stay in world space and the web viewer stores
+    # geometry in the same compact representation it reads from the GLB.
+    low,high=points.min(axis=0),points.max(axis=0)
+    step=2.**math.ceil(math.log2(max(float((high-low).max()),1.)/65530))
+    origin=np.rint((low+high)*(.5/step))*step
+    quantized=np.rint((points-origin)/step)
+    if np.abs(quantized).max()>32767: raise ValueError('Position outside the batch grid')
     name=glb['materials'][m]['name']
-    glb['scenes'][0]['nodes'].append(i)
-    glb['nodes'].append(dict(name=name+' '+str(i),mesh=i, extras=dict(rotor=rotor,plant=plant)))
-    primitive=dict(attributes=dict(POSITION=push(points,'VEC3',5126,True), NORMAL=push(normals,'VEC3',5126)),
-                   indices=push(tri,'SCALAR',5125),material=m)
-    glb['meshes'].append(dict(primitives=[primitive]))
+    if name in atmosphere:
+        glb['materials'][m]['extras']['height']=[float(low[1]),float(high[1])]
+    # Quantize before splitting so shared edges stay coincident.
+    translucent = glb['materials'][m].get('alphaMode') == 'BLEND'
+    for positions,directions,indices in batches(quantized.astype('<i2'),normals,tri,translucent):
+        i=len(glb['nodes'])
+        glb['scenes'][0]['nodes'].append(i)
+        glb['nodes'].append(dict(name=name+' '+str(i),mesh=i,scale=[step]*3,translation=origin.tolist(),
+                                 extras=dict(rotor=rotor,plant=plant)))
+        small=len(positions)<=65535
+        primitive=dict(attributes=dict(POSITION=push(positions,'VEC3',5122,True),
+                                       NORMAL=push(directions,'VEC3',5120)),
+                       indices=elements(indices,small),material=m)
+        glb['meshes'].append(dict(primitives=[primitive]))
 
 for ob in scene.objects:
-    if ob.type!='MESH' or ob.hide_render: continue
-    plant=ob.name.startswith(('Ornamental grasses','Heather','Crown clusters','Pine foliage','Woodland fringe',
-                              'Birch canopy','Ground cover','Boxwood','Wind •','Sedum & catmint'))
+    if ob.type!='MESH' or ob.hide_render or not ob.visible_camera: continue
+    plant=bool(ob.get('breeze')) if city else ob.name.startswith(('Ornamental grasses','Heather','Crown clusters',
+              'Pine foliage','Woodland fringe','Birch canopy','Ground cover','Boxwood','Wind •','Sedum & catmint'))
     ev=ob.evaluated_get(deps)
     mesh=ev.data
     if not mesh.materials or not len(mesh.polygons): continue
@@ -122,14 +200,27 @@ for ob in scene.objects:
     points=v.reshape(-1,3) @ mat[:,:3].T+mat[:,3]
     rotor=-1
     if ob.name.startswith('Rotor blade'):
-        rotor=int(np.linalg.norm(np.array(hubs)-points.mean(axis=0),axis=1).argmin())
-    normal=np.empty(n*3,np.float32)
-    mesh.vertices.foreach_get('normal',normal)
-    normal=normal.reshape(-1,3) @ np.linalg.inv(mat[:,:3])
-    normal/=np.maximum(np.linalg.norm(normal,axis=1,keepdims=True),1e-6)
+        # The root is next to the hub. A blade tip can be closer to a different
+        # turbine in a receding offshore array.
+        rotor=int(np.linalg.norm(np.array(hubs)-points[0],axis=1).argmin())
     faces=mesh.loop_triangles
     indices=np.empty(len(faces)*3,np.int32)
-    faces.foreach_get('vertices',indices)
+    # Preserve split normals on architecture. Averaging the roof, parapet,
+    # window and underside of a cornice together makes every corner gleam.
+    if mesh.normals_domain!='POINT' and not plant and len(mesh.loops)<500000:
+        corners=np.empty(len(mesh.loops),np.int32)
+        mesh.loops.foreach_get('vertex_index',corners)
+        points=points[corners]
+        normal=np.empty(len(corners)*3,np.float32)
+        mesh.corner_normals.foreach_get('vector',normal)
+        faces.foreach_get('loops',indices)
+    else:
+        normal=np.empty(n*3,np.float32)
+        mesh.vertices.foreach_get('normal',normal)
+        faces.foreach_get('vertices',indices)
+    normal=normal.reshape(-1,3) @ np.linalg.inv(mat[:,:3])
+    normal/=np.maximum(np.linalg.norm(normal,axis=1,keepdims=True),1e-6)
+    normal=np.rint(normal*127).astype('i1')
     indices=indices.reshape(-1,3)
     slots=np.empty(len(faces),np.int32)
     faces.foreach_get('material_index',slots)
@@ -142,7 +233,8 @@ for ob in scene.objects:
         else:
             used,idx=np.unique(indices[slots==slot].reshape(-1),return_inverse=True)
             groups[key].append((points[used],normal[used],idx.reshape(-1,3)))
-        if sum(len(b[0]) for b in groups[key])>450000: emit(key)
+        counts[key]+=len(groups[key][-1][0])
+        if counts[key]>450000: emit(key)
 for key in list(groups): emit(key)
 glb['buffers']=[dict(byteLength=len(data))]
 doc=json.dumps(glb,separators=(',',':'),allow_nan=False).encode()

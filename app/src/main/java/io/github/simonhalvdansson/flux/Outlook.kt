@@ -157,6 +157,15 @@ internal fun Planner(
                         tween(310),
                     )
                 val visible = remember(now, rows) { rows.filter { it.endTime.toInstant() > now } }
+                val coverage = remember(visible, best) {
+                    FloatArray(visible.size) { i ->
+                        val start = visible[i].startTime.toEpochSecond()
+                        val end = visible[i].endTime.toEpochSecond()
+                        val overlap = minOf(end, best.end.epochSecond) - maxOf(start, best.start.epochSecond)
+                        overlap.coerceAtLeast(0).toFloat() / (end - start).coerceAtLeast(1)
+                    }
+                }
+                val inclusion by animatedSeries(coverage, 310)
                 val max = visible.maxOfOrNull { abs(it.pricePerKwh) }?.coerceAtLeast(.001) ?: 1.0
                 val accent = MaterialTheme.colorScheme.primary
                 Canvas(
@@ -166,13 +175,13 @@ internal fun Planner(
                 ) {
                     fun x(t: Long) =
                         size.width * ((t - now.epochSecond).toFloat() / horizon).coerceIn(0f, 1f)
-                    visible.forEach { row ->
+                    visible.forEachIndexed { i, row ->
                         val start = x(row.startTime.toEpochSecond())
                         val end = x(row.endTime.toEpochSecond())
                         val y = size.height * (.86f - .78f * (abs(row.pricePerKwh) / max).toFloat())
                         drawRect(
                             accent.copy(
-                                alpha = if (start / size.width in left..right) .97f else .29f
+                                alpha = .29f + .68f * inclusion[i]
                             ),
                             Offset(start, y),
                             androidx.compose.ui.geometry.Size(

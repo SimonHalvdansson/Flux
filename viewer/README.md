@@ -1,42 +1,36 @@
 # Flux scene studio
 
-From the repo root, run `python viewer/serve.py` and visit [127.0.0.1:8765](http://127.0.0.1:8765/). Python 3.10+ and a desktop browser with WebGL 2 are sufficient after export. The first run caches the pinned Three.js modules and their license from npm, checking the package integrity. The server binds to loopback and serves an explicit file list. Use `--port 8766` to choose another port.
+Run the studio from the repository root. On a fresh checkout, export the local models once, then start the server.
 
-On a fresh checkout, run `python viewer/serve.py --export all` once before starting the server. Blender 5.2 builds the geometry in memory from the procedural sources when a saved Blender file is missing. This takes a few minutes and reuses the committed lighting textures. To force a geometry rebuild from the scripts add `--from-scripts`.
-
-The gallery uses the evening renders in `viewer/thumbnails`. Each preview links to a scene, e.g. [Wind farm](http://127.0.0.1:8765/#wind). Drag to orbit, right-drag or shift-drag to pan, scroll to zoom, and press R to restore the Blender camera. Space toggles motion, W toggles the mesh edges, and Escape returns to the gallery. The time slider uses the Blender timeline, in local scene hours. It does not infer a geographical market.
-
-## Export an updated scene
-
-The GLBs are local build artifacts. For changed models or lights, regenerate both camera variants and the bakes. Use Blender 5.2, FFmpeg, and PowerShell from the root. For the lighthouse, city, hydro plant, and wind farm, substitute `beacon`, `city`, `hydro`, or `wind`.
-
-```powershell
-$site = 'wind'
-blender -b --factory-startup --python-exit-code 1 -P tools/landscapes.py -- 2600 40 $site export
-blender -b --factory-startup --python-exit-code 1 -P tools/landscapes.py -- 1536 27 $site wide export
-./tools/pack_hillside.ps1 -alternatives -variants $site
-./tools/pack_hillside.ps1 -wide -variants $site
-python viewer/serve.py --export $site
+```sh
+python viewer/serve.py --export all
+python viewer/serve.py
 ```
 
-Alpine has its own entry point.
+Open [the gallery](http://127.0.0.1:8765/) and choose Energy or Cities. Each place has a direct link, such as [Wind farm](http://127.0.0.1:8765/#wind) or [Stockholm](http://127.0.0.1:8765/#stockholm). Use Python 3.10 or later, Blender 5.2 or 5.3 for export, and a browser with WebGL 2 and AVIF support. The first server run caches the pinned Three.js modules and license from npm after verifying the package integrity. The server binds to loopback and serves an explicit file list. Use `--port 8766` to change ports.
 
-```powershell
-blender -b --factory-startup --python-exit-code 1 -P tools/hillside.py -- 2600 44 save
-blender -b build/hillside/Hillside.blend --python-exit-code 1 -P tools/export_hillside.py
-blender -b --factory-startup --python-exit-code 1 -P tools/hillside.py -- 1536 27 wide save
-blender -b build/hillside/wide/Hillside.blend --python-exit-code 1 -P tools/export_hillside.py
-./tools/pack_hillside.ps1
-./tools/pack_hillside.ps1 -wide -alpineOnly
-python viewer/serve.py --export alpine
+## Review a scene
+
+* Check the evening thumbnail and the framing after Reset in **both** orientations. Portrait shows a 9∶20 phone. Landscape follows the window within the tablet and phone range. The studio applies Flux’s zoom and per-scene framing adjustments.
+* Use the time slider to inspect noon, night, and transitions between the five Cycles exposures. The clock follows the Blender timeline in local scene hours. Check moving edges around the water, glass, blades, foliage and vapour.
+* Drag to orbit, right-drag or shift-drag to pan, and scroll to zoom. **R** restores the camera, **Space** toggles motion, **W** toggles the wireframe, and **Escape** returns to the collection.
+* Baked light projects Cycles lighting through the matching camera with depth rejection. As you orbit it fades to live WebGL lighting. Turn it off to inspect the model directly. The live materials approximate Blender’s node graphs. Terrain edges and distant sky cutouts can be visible away from the designed camera. Wireframe requires additional GPU memory.
+
+## Rebuild changed artwork
+
+For a model, material or lighting change, use the ID from [the catalog](catalog.json). Install Pillow 11.3 or newer with AVIF and WebP support for packing. The same command handles Alpine, other energy scenes and cities.
+
+```sh
+python tools/pack_landscapes.py --bake geothermal
+python viewer/serve.py --export geothermal
 ```
 
-If both Blender files exist, rerun only the export command to refresh geometry. Use `python viewer/serve.py --export all` after a shared change. Pass `--blender "path/to/blender"` if necessary. The exporter writes a gzip-compressed binary glTF per camera into `build/review`. To keep the large files on a separate disk, put the absolute cache directory on one line in `viewer/.cache-path` before exporting. The exporter looks for the generated Blender files under `build` first, then in `sources/<scene-id>.blend` or `sources/<scene-id>-wide.blend` within that cache. Restart the server when changing this setting or the catalog. Ordinary exports only need a browser reload. Packing portrait assets refreshes the browser thumbnail automatically. Run `./tools/pack_hillside.ps1 -thumbnailsOnly` to regenerate the whole gallery from existing renders. Keep a few GB free during a fresh bake.
+The first command runs Blender for both cameras, packs the Android files and writes `viewer/thumbnails/geothermal.webp` from the evening render. It selects Metal on macOS when available. Pass several IDs to process several scenes. Omit `--bake` to repack existing renders, or use `--thumbnails-only` to refresh their gallery images. The [art guide](../tools/HILLSIDE.md) covers quick previews, lighting and asset formats.
 
-For a new landscape, add its identifier, name, and subtitle to `catalog.json`, implement the Blender builder and wide surroundings, and register the new identifier with the Android scene enum, assets, and packer. Follow the same folder layout and preserve the camera and five exposures.
+After a shared change, rebuild all affected scenes and use `python viewer/serve.py --export all`. If only the studio exporter changed, the export command is sufficient. With a missing Blender file it builds the geometry from the procedural sources and reuses the packaged light maps. Add `--from-scripts` to force that path. Both commands accept `--blender` followed by the executable path.
 
-## Fidelity
+## Local files
 
-The exporter evaluates meshes with modifiers and batches triangles by Blender material. The viewer imports the original camera, sun colors, direction, energy, sky and practical light positions, and the material colors, roughness, metallic values, emission, and grain parameters. Baked light projects the five Cycles exposures through the matching camera with depth rejection. It fades into live WebGL lighting as you orbit. Turn it off to inspect the materials under the moving sun. Real-time noise, translucent foliage, glass, interior lights and water approximate the Blender node graphs. The distant sky and ridge cutouts and the open edges of the terrain are part of the original scene. The viewer keeps them visible when you orbit.
+The exporter evaluates modifiers, batches triangles by material and writes a quantized, gzip-compressed GLB for each camera to `build/review`. Keep Blender projects, intermediate renders, Three.js and GLBs outside Android resources and version control. To place the review cache on a separate disk, put the absolute directory on one line in `viewer/.cache-path`. Blender files under `build` take priority over `sources/<scene-id>.blend` and `sources/<scene-id>-wide.blend` in that cache. Restart the server after changing the catalog or cache path. Reload the page after an ordinary export.
 
-On opening the gallery the default camera follows the browser orientation. Portrait uses a 9∶20 phone crop and landscape uses the window aspect ratio within the tablet and phone range. The two camera variants have different surroundings. Switching between them reloads the corresponding geometry. Full-detail planting can take a few seconds to decode and wireframe uses extra GPU memory. Camera motion, water, vegetation, and turbine rotation run locally. No model files are sent to a remote service.
+For a new scene, add its ID, name, description, collection and optional framing or water metadata to `catalog.json`. Implement its Blender builder and register its Android enum value, string and motion settings. The asset tests check both cameras and catalog order.

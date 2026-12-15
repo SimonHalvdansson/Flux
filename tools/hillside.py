@@ -4,10 +4,11 @@ The native scene, lighting timeline and camera renders go to build/hillside.
 Generate the mobile scene with tools/export_hillside.py and tools/pack_hillside.ps1.
 """
 import math
+import json
 import random
 import sys
 from pathlib import Path
-from math import cos, sin, pi, exp, radians, sqrt, atan2
+from math import cos, sin, pi, exp, radians, sqrt
 import bpy
 from mathutils import Vector
 
@@ -27,7 +28,11 @@ sc.cycles.max_bounces = 7
 sc.cycles.diffuse_bounces = 3
 sc.cycles.glossy_bounces = 3
 sc.cycles.sample_clamp_indirect = 4
-sc.cycles.transparent_max_bounces = 12
+sc.cycles.transparent_max_bounces = 16
+# Keep fine foliage and railings subpixel filtered before the mobile downsample.
+sc.cycles.pixel_filter_type = 'BLACKMAN_HARRIS'
+sc.cycles.filter_width = 1.65
+sc.cycles.adaptive_threshold = .012 if samples >= 32 else 0.0
 sc.render.resolution_x = round(height * .47)
 sc.render.resolution_y = height
 sc.render.resolution_percentage = 100
@@ -40,11 +45,12 @@ sc.render.fps = 24
 sc.frame_start, sc.frame_end = 1, 289
 sc.render.use_persistent_data = True
 cycles = bpy.context.preferences.addons['cycles'].preferences
-if 'OPTIX' in {d[0] for d in cycles.get_device_types(bpy.context)}:
-    cycles.compute_device_type = 'OPTIX'
+backend = 'METAL' if 'metal' in args else 'OPTIX'
+if backend in {d[0] for d in cycles.get_device_types(bpy.context)}:
+    cycles.compute_device_type = backend
     cycles.refresh_devices()
     for device in cycles.devices:
-        device.use = device.type == 'OPTIX'
+        device.use = device.type == backend
         if device.use:
             sc.cycles.device = 'GPU'
 print('Cycles', sc.cycles.device, flush=True)
@@ -84,7 +90,7 @@ camera.location = center + xyz(0, -110*cos(pitch), 110*sin(pitch))
 camera.rotation_euler = (center - camera.location).to_track_quat('-Z', 'Y').to_euler()
 sc.camera = camera
 sun = obj('Sun • daily arc', bpy.data.lights.new('Solar light', 'SUN'))
-sun.data.angle = radians(2.25)
+sun.data.angle = radians(3.65)
 sun.rotation_mode = 'QUATERNION'
 frames = {'night': 1, 'dawn': 79, 'day': 151, 'evening': 211, 'dusk': 235}
 # Animate all light sources on one 24 h loop (12 frames per hour).
@@ -107,17 +113,69 @@ def key(node, attr, value, frame):
     node.keyframe_insert(data_path=attr, frame=frame)
 
 
+# The horizon belongs to the site. Heights are measured on the camera plane.
+# A tiny separate random stream keeps the architecture and planting reproducible.
+site = args[2] if __name__ != '__main__' else 'alpine'
+catalog = json.loads((Path(__file__).resolve().parents[1]/'viewer/catalog.json').read_text(encoding='utf8'))
+entry = next(scene for scene in catalog if scene['id']==site)
+city_view = entry.get('collection') == 'Cities'
+# Give landmarks and the river beneath them enough vertical space on
+# wide phones, while retaining the original camera in portrait.
+wide_extent = 42.24 if city_view else 34.56
+sky_width = 44.4 if city_view else 36
+# Make room for the dashboard price above the tallest landmarks. City
+# cameras share the same centre so both orientations can use one image.
+lift = {'stockholm':.76, 'paris':1.44, 'edinburgh':1.1}.get(site,0.)
+if 'wide' not in args:
+    lift += {'oil':.89,'coal':1.2,'csp':1.28}.get(site,0.)
+camera.location += xyz(0,-sin(pitch)*lift,cos(pitch)*lift)
+sc['city_view'] = city_view
+seed, summit, spacing, relief, sunset, sky_tint = {
+    'alpine': (83, 11.25, 1.16, 1.12, 6.35, '809cd4'),
+    'city':   (27, 10.45, .88, .48, 4.91, '92a8d7'),
+    'hydro':  (12, 10.88, 1.09, 1.08, 3.66, '6d95c3'),
+    'beacon': (71, 8.78, .87, .38, -5.1, '75a1de'),
+    'wind':   (46, 10.87, 1.32, .64, 7.38, '6892c7'),
+    'oil': (52, 5.17, .45, .16, -8.18, '7194cc'),
+    'offshore': (13, 7.5, 0, 0, -8, '739edc'),
+    'nuclear': (67, 8.6, .88, .7, 6.1, '7796d0'),
+    'solar': (23, 10, 0, 0, -9.5, '7e9fd7'),
+    'coal': (37, 9.8, 1, .8, -6.2, '758fc2'),
+    'gas': (81, 9.7, 0, 0, -7.6, '6e9cdc'),
+    'geothermal': (101, 11.35, 0, 0, 7.1, '7797c5'),
+    'csp': (102, 9.67, 0, 0, 9.55, '7499db'),
+    'biogas': (103, 11.15, 0, 0, -8.55, '719cdb'),
+    'stockholm': (231, 10.3, 0, 0, 7.8, '799bca'),
+    'oslo': (232, 10.65, 0, 0, -7.65, '7496bd'),
+    'copenhagen': (233, 9.3, 0, 0, 4.94, '83aadb'),
+    'amsterdam': (234, 10.3, 0, 0, 7.6, '7098cc'),
+    'paris': (235, 9.6, 0, 0, 7.84, '8badcc'),
+    'london': (236, 9.34, 0, 0, -8.15, '7397c7'),
+    'berlin': (237, 10.2, 0, 0, -7.53, '86a9d6'),
+    'prague': (238, 11.3, 0, 0, -7.4, '859dcc'),
+    'rome': (239, 10.94, 0, 0, -3.04, '7d9fce'),
+    'lisbon': (240, 10.93, 0, 0, 7.8, '84aacc'),
+    'zurich': (241, 11.76, 0, 0, -7.45, '688aca'),
+    'edinburgh': (242, 12.33, 0, 0, -7.39, '778dad'),
+}[site]
+
 # Direction, direct sunlight, sky fill, interior dimmer.
 lighting = {
     'dawn': ((-1, -.4, .30), 'ffb580', 3.9, 'b2bde6', .68, .68),
-    'day': ((.7, -.82, 1.22), 'fff1d7', 6.2, 'c5e0ff', 1.04, .18),
-    'evening': ((1, -.35, .36), 'ffbf81', 7.6, 'c8d7ff', .67, .84),
+    'day': ((.7, -.82, 1.22), 'fff1d9', 6.05, 'c1ddff', 1.1, .145),
+    'evening': ((1, -.35, .36), 'ffbe84', 7.2, 'bdd6ff', .79, .74),
     'dusk': ((.8, -.3, .21), 'ff916f', .58, '9fafff', .37, 1.15),
-    'night': ((-.9, -.35, .75), 'abbfff', .61, '708ae7', .235, 1.25)
+    'night': ((-.9, -.35, .75), 'adc8ff', .68, '748edf', .25, 1.12)
 }
+if city_view:
+    # Low-angle sunlight reaches the windows, tile ridges and warm stone of
+    # the streets. A little more cool fill preserves the shaded alleys.
+    lighting['evening'] = ((1,-.42,.33),'ffba7b',8.35,'b6d4ff',.86,.83)
 previous = None
 for frame, name in moments:
     direction, tint, power, sky, fill, dim = lighting[name]
+    if sunset < 0 and name in ('evening','dusk'):
+        direction=(-direction[0],*direction[1:])
     q = xyz(*direction).to_track_quat('Z', 'Y')
     if previous and previous.dot(q) < 0:
         q.negate()
@@ -164,8 +222,10 @@ def surface(name, tone, rough=.57, metal=0, texture=None, glow=0):
         mult.inputs[1].default_value = scale
         noise = nt.nodes.new('ShaderNodeTexNoise')
         noise.inputs['Scale'].default_value = 1
-        noise.inputs['Detail'].default_value = 5
-        noise.inputs['Roughness'].default_value = .7
+        # Limit the last few high-contrast octaves. At camera distance those
+        # degrade to speckles and cost more to encode than the physical surface.
+        noise.inputs['Detail'].default_value = 3.6
+        noise.inputs['Roughness'].default_value = .53
         nt.links.new(mult.outputs[0], noise.inputs[0])
         ramp = nt.nodes.new('ShaderNodeValToRGB')
         a,b = ramp.color_ramp.elements
@@ -174,7 +234,7 @@ def surface(name, tone, rough=.57, metal=0, texture=None, glow=0):
         nt.links.new(noise.outputs[0], ramp.inputs[0])
         nt.links.new(ramp.outputs[0], bs.inputs['Base Color'])
         normal = nt.nodes.new('ShaderNodeBump')
-        normal.inputs['Strength'].default_value = .38
+        normal.inputs['Strength'].default_value = .27
         normal.inputs['Distance'].default_value = bump
         nt.links.new(noise.outputs[0], normal.inputs['Height'])
         nt.links.new(normal.outputs[0], bs.inputs['Normal'])
@@ -231,6 +291,10 @@ def rod(a,b,r,m,tip=None,n=12):
     vs = [(rad*cos(i*2*pi/n),rad*sin(i*2*pi/n),z) for rad,z in [(r,0),(r2,v.length)] for i in range(n)]
     fs = [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)] + [tuple(reversed(range(n))),tuple(range(n,2*n))]
     ob = mesh(material(m).name,vs,fs,m,True)
+    # Flat end caps and a continuous curved wall. Averaging the cap normals
+    # into the sides put shiny triangular streaks down the turbine shafts.
+    for face in ob.data.polygons[-2:]:
+        face.use_smooth = False
     ob.location = a
     ob.rotation_euler = v.to_track_quat('Z','Y').to_euler()
     return ob
@@ -329,7 +393,10 @@ if __name__ == '__main__':
     box((-1.05,3,1.47),(.14,5.9,2.94),oak)
     box((7.7,3.7,1.48),(.15,4.94,2.95),wood)
     box((-3.5,2.98,3.08),(5.62,6.82,.31),stone,.028)
-    box((-3.52,2.98,3.245),(5.31,6.48,.08),'494832',.015)
+    box((-3.52,2.98,3.245),(5.31,6.48,.08),'46402e',.015)
+    for y in (-.27,6.23):
+        box((-3.52,y,3.303),(5.41,.064,.13),trim,.008)
+    box((-6.19,2.98,3.303),(.064,6.48,.13),trim,.008)
     # Broad floating eaves with an oak soffit and a thin fascia.
     box((4.28,2.98,6.145),(11.87,7.59,.11),oak)
     box((4.28,2.98,6.36),(11.94,7.67,.33),stone,.032)
@@ -356,8 +423,16 @@ if __name__ == '__main__':
             rod(p,p+Vector((0,0,1.04)),.022,trim)
         for h in [.52,1.04]:
             rod(a+Vector((0,0,h)),b+Vector((0,0,h)),.022 if h==1.04 else .007,trim)
-    for x in [2.43,8.65]:
-        column(x,-3.23,-.06,.075,2.98,trim)
+    # The supports land on the paving clear of the stair. Give the glazing
+    # a continuous shadow line and the timber columns a raised bronze shoe.
+    box((4.92,-3.16,2.792),(8.82,.206,.153),wood,.017)
+    box((4.92,-2.99,2.765),(8.57,.034,.025),'Strip',.006)
+    for x in [1.12,8.69]:
+        box((x,-2.94,1.44),(.164,.176,2.78),oak,.017)
+        box((x,-2.94,.092),(.192,.204,.174),trim,.012)
+        box((x,-2.94,2.758),(.194,.224,.104),trim,.009)
+    for x in [2.26,4.9,7.53]:
+        lamp('Deck wash',(x,-2.76,2.73),9,.86,'ffca88',(x,-1.82,.22))
     box((1.8,-1.39,-.1),(15.7,3.28,.19),'Travertine')
     for i in range(17):
         box((-5.85+i*.93,-1.42,0),(.919,3,.035),stone,.006)
@@ -379,6 +454,14 @@ if __name__ == '__main__':
     sofa(3.38,2.06,3.18,3.15)
     sofa(6.88,1.85,3.18,1.15,-.72)
     box((4,1.85,3.196),(5.22,2.9,.02),'d0b498')
+    # A low reading nook between the stair and side wing.
+    box((-.78,2.93,3.49),(.29,2.96,.56),wood,.021)
+    box((-.78,2.93,3.78),(.31,2.95,.046),'Travertine',.016)
+    for y in [1.79,3.67]:
+        for j in range(4):
+            box((-.78,y+.062*j,3.94),(.21,.057,.28-.017*j),
+                ('b07548','464f50','9c663c','c0a682')[j],.004)
+    lamp('Reading nook',(-.44,2.89,5.56),29,.61,'ffb073',(-.82,2.62,3.42))
     for x,y,z in [(3.94,.9,3.18),(6.31,-2.06,3.18)]:
         column(x,y,z,.19,.43,wood,.27)
         column(x,y,z+.43,.51,.052,'Travertine')
@@ -424,33 +507,67 @@ if __name__ == '__main__':
         lamp('Lamp', (x,y,z+h-.12),32,.22)
 group('05  •  Dry stone walls & garden')
 surface('Sandstone','d8cdbd',texture=('938576',(3,3,4),.013))
-surface('Meadow','899144',texture=('2c3814',(.87,.87,3),.085))
-surface('Granite','afa597',texture=('464440',(4.1,4.1,4.1),.15))
-surface('Gneiss','b5a08c',texture=('564b47',(3.6,3.6,4),.17))
-surface('Lichen','828251',texture=('394128',(3.5,3.5,4),.12))
-surface('Bark','90603f',texture=('35281a',(9,9,1.35),.06))
+surface('Meadow','82924b',.79,texture=('35472c',(.86,.78,1.9),.047))
+surface('Granite','a29d98',.77,texture=('534e49',(1.43,1.56,3.79),.057))
+surface('Gneiss','b19d87',.76,texture=('564e4d',(1.12,1.21,4.6),.062))
+surface('Lichen','959267',.86,texture=('434834',(1.76,1.88,3.63),.048))
+surface('Bark','704d37',texture=('2b211b',(9,9,1.35),.047))
 
 
 def wall(x):
     return min(3.22, S/C*x - 3.22/C)
 
 
+# The landing crosses the full depth of the garden wall. Ease from its
+# perpendicular exit into the meadow with continuous position and tangents.
+stair_start = S*3.085-C*3.019
+stair_run = .524
+bend_start = stair_start-stair_run
+bend_end = -7.4
+
+
+def meadow_path(d):
+    return 2.56+1.97*sin(-d*.272+.53)+1.24*sin(d*.421+.47)
+
+
 def walk(d):
-    return 2.56 + 2.4*sin(-d*.285+.44) + 1.63*sin(d*.414+.45)
+    if d >= bend_start:
+        return (3.085-S*d)/C
+    if d <= bend_end:
+        return meadow_path(d)
+    run = bend_start-bend_end
+    t = (bend_start-d)/run
+    x0, x1 = (3.085-S*bend_start)/C, meadow_path(bend_end)
+    slope = (meadow_path(bend_end+.01)-meadow_path(bend_end-.01))*50
+    return ((1-t)**2*((1+2*t)*x0+t*run*S/C)
+            + t**2*((3-2*t)*x1+(1-t)*run*slope))
 
 
 def path_height(d):
-    return -.17 - .32*max(0,-d-2.2)
+    return .005-.32*max(0,stair_start-d)
+
+
+def path_section(x,d):
+    # Refine the perpendicular projection on the tightest bend. One tangent
+    # estimate can lift the verge through the inner edge of a tread.
+    near=d
+    for _ in range(3):
+        slope=(walk(near+.02)-walk(near-.02))*25
+        dx=x-walk(near)
+        near+=(dx*slope+d-near)/(1+slope*slope)
+    return near,math.hypot(x-walk(near),d-near)
 
 
 def soil(x,d):
     t=wall(x)-d
-    if t < 0:
-        return -.14+.04*sin(d*1.5)*sin(x)
-    z = -.88-t*.318 + .28*sin(x*.72+d*.26)+.2*cos(.4*d-.24*x)+.09*sin(x*2.2+d*.4)
-    q = min(1,max(0,(abs(x-walk(d))-1.34)/2.5))
-    if d>-.75: q=1
-    return q*z + (1-q)*(path_height(d)-.24)
+    if t<0:
+        return -.155+.04*sin(d*1.5)*sin(x)
+    z=-.88-t*.318+.28*sin(x*.72+d*.26)+.2*cos(.4*d-.24*x)+.064*sin(x*2.2+d*.4)
+    near,distance=path_section(x,d)
+    q=min(1,max(0,(distance-1.32)/2.23))
+    q=q*q*(3-2*q)
+    return q*z+(1-q)*(path_height(near)-.046)
+
 
 
 def ground(x,d,h=0):
@@ -465,30 +582,63 @@ def grid_mesh(name, nx, ny, vertex, m):
 
 
 if __name__ == '__main__':
-    grid_mesh('Sloping meadow',220,340,lambda i,j:ground(i*.14-15.4,j*.2-47),'Meadow')
-# Irregular mineral surfaces. Smooth normals over many displaced facets.
+    width=19.8 if 'wide' in args else 15.4
+    grid_mesh('Sloping meadow',220,340,lambda i,j:ground((i/110-1)*width,j*.2-47),'Meadow')
+
+# Closed, weathered fieldstone. A single shared vertex ring at each latitude
+# avoids the cracks left by two independently displaced ends of a rectangular grid.
 def rock(p,dims,wall_stone=False):
-    r0=rand(1,5)
-    def v(i,j):
-        a=i*pi/10
-        b=-pi/2+j*pi/12
-        q = .32 if wall_stone else .78
-        def edge(t):
-            return math.copysign(abs(t)**q,t)
-        f = 1+.063*sin(4*a+2*b+r0)+.032*cos(9*b+r0)+.027*cos(9*a-3*b)+rand(-.023,.023)
-        return (dims[0]*edge(cos(a)*cos(b))*f, dims[1]*edge(sin(a)*cos(b))*f, dims[2]*edge(sin(b))*f)
-    ob=grid_mesh('Fieldstone',20,12,v,choose(['Granite','Gneiss','Granite','Lichen' if not wall_stone else 'Travertine']))
-    ob.location = p
+    phase=rand(1,5)
+    # Keep later objects' placement independent of tessellation and stone style.
+    jitter=[rand(-1,1) for _ in range(21*13)]
+    material_name=choose(['Granite','Gneiss','Granite','Lichen' if not wall_stone else 'Travertine'])
+    q=.21 if wall_stone else .72+.13*jitter[0]
+    def shape(v):
+        return math.copysign(abs(v)**q,v)
+
+    n,rows=20,12
+    vs=[(0,0,-dims[2])]
+    fs=[]
+    for j in range(1,rows):
+        b=pi*(j/rows-.5)
+        for i in range(n):
+            a=i*2*pi/n
+            x,y,z=shape(cos(a)*cos(b)),shape(sin(a)*cos(b)),shape(sin(b))
+            # Broad eroded facets, parallel seams and a gently sloped upper face.
+            ridge=sin(3.2*x+1.6*y+phase)*cos(y*4.1-2.2*z+phase)
+            seam=cos(2.2*x+3.7*y+7.1*z+phase)
+            scale=1+(.53 if wall_stone else 1)*(.113*ridge+.024*seam+.013*jitter[j*n+i])
+            drift=0 if wall_stone else .11*z*jitter[1]
+            slope=0 if wall_stone else .14*(x*jitter[2]+y*jitter[3])
+            vs.append((dims[0]*(x*scale+drift),dims[1]*y*scale,
+                       dims[2]*(z*(.53+.47*scale)+slope)))
+            a0=1+(j-1)*n+i
+            a1=1+(j-1)*n+(i+1)%n
+            fs.append((0,a1,a0) if j==1 else (a0-n,a1-n,a1,a0))
+    top=len(vs)
+    vs.append((0,0,dims[2]))
+    for i in range(n):
+        fs.append((top-n+i,top-n+(i+1)%n,top))
+    ob=mesh('Fieldstone',vs,fs,material_name,True)
+    ob.location=p
     ob.rotation_euler.z=rand(-.07,.07) if wall_stone else rand(0,6)
     return ob
 
 
 if __name__ == '__main__':
+    # Lay the wall with offset joints, capstones and shadowed mortar.
+    surface('Coursed sandstone','bbae9d',.74,texture=('82766c',(4,3,9),.022))
+    for mid,length in [(-2.79,9.12),(7.05,5.3)]:
+        box((mid,-3.18,-.61),(length,.56,1.15),'Coursed sandstone',.013)
+        n=round(length/.82)
+        for i in range(n):
+            x=mid-length/2+(i+.5)*length/n
+            box((x,-3.23,-.074),(length/n-.011,.84,.108),'Limestone',.017)
     for i in range(19):
         x=-6.82+i*.907
         if 1.50<x<4.32: continue
         for j in range(2):
-            rock((x+.14*j,-3.22,-.758+j*.47),(.456,.41,rand(.247,.292)),True)
+            rock((x+.23*j,-3.22,-.791+j*.444),(.454,.425,rand(.226,.252)),True)
     for i in range(72):
         x,d=rand(-11,11),rand(-46,1.6)
         if d>wall(x)-1 or abs(x-walk(d))<2.6: continue
@@ -496,22 +646,45 @@ if __name__ == '__main__':
         rock(ground(x,d,-.12*r),(r,r*.84,r*rand(.42,.91)))
     for x,d,r in [(-8,-11,2.24),(-3.2,-31,1.73),(8,-21,1.87)]:
         rock(ground(x,d,-.31),(r,1.33*r,.73*r))
-    # Sandstone paving. Treads follow an S-curve and step down towards camera.
-    for i in range(58):
-        d0=-.9-i*.66
-        d1=d0-.624
-        z=path_height((d0+d1)*.5)
-        vs=[]
-        for dz in [-.307,0]:
-            for d in [d1,d0]:
-                for sign in [-1,1]:
-                    vs.append(xyz(walk(d)+sign*1.56,d,z+dz))
-        ob=mesh('Garden step',vs,[(0,2,3,1),(4,5,7,6),(0,1,5,4),(1,3,7,5),(3,2,6,7),(2,0,4,6)],'Sandstone')
-        bevel(ob,.014)
-        if i%5==2:
-            p=xyz(walk(d1),d1,z-.064)
-            rod(p+xyz(-1.25,0,0),p+xyz(1.25,0,0),.016,'Strip')
-            lamp('Step light',p+xyz(0,-.123,-.022),5.5,.72,target=p+xyz(0,-.63,-.52))
+    # Sweep perpendicular cross sections through the turns. Each riser and
+    # tread share their endpoints with the next one, including on the tight bend.
+    surface('Honed limestone','d7c7ae',.72,texture=('ab9882',(4,4,2),.011))
+    surface('Fossil stone','d1bfa7',.73,texture=('a79481',(8,8,2),.012))
+    def tread(d,x,z):
+        slope=(walk(d+.02)-walk(d-.02))*25
+        # Fill the full opening in the coping on the level landing.
+        width=1+.054*min(1,max(0,(d-bend_start+stair_run)/stair_run))
+        r=x*width/sqrt(1+slope*slope)
+        return xyz(walk(d)+r,d-r*slope,z)
+
+    def paver(d0,d1,z,left,right,base,mat,edge,name='Paving'):
+        vs=[tread(d,x,z+dz) for dz in (-base,0) for d in (d1,d0) for x in (left,right)]
+        fs=[(0,2,3,1),(4,5,7,6),(0,1,5,4),(1,3,7,5),(3,2,6,7),(2,0,4,6)]
+        return bevel(mesh(name,vs,fs,mat),edge)
+
+    for i in range(79):
+        d0=stair_start-i*stair_run
+        d1=d0-stair_run
+        z=path_height(d0)-.023
+        paver(d0,d1,z-.079,-1.236,1.236,.204,'Fossil stone',.009,'Garden step')
+        joint=(-.391,.276,-.24,.56)[i%4]
+        for side,(left,right) in enumerate(((-1.246,joint-.005),(joint+.005,1.246))):
+            mat='Honed limestone' if (i+2*side)%5 else 'Fossil stone'
+            paver(d0+.006,d1-.021,z,left,right,.081,mat,.013)
+        if 1 <= i <= 6:
+            # Short returns on the retaining wall taper down into the banks.
+            lip=(.164,.135,.117,.09,.064,.036)[i-1]
+            for side in (-1,1):
+                a,b=sorted((side*1.25,side*1.51))
+                paver(d0,d1,z+lip-.078,a+.014,b-.014,.344,'Coursed sandstone',.013)
+                paver(d0+.004,d1-.012,z+lip,a,b,.082,'Limestone',.011)
+        if i%6==1:
+            # Small recessed lights in the riser, leaving the stone edges dark.
+            for side in (-1,1):
+                rod(tread(d1-.006,side*.92-.13,z-.124),
+                    tread(d1-.006,side*.92+.13,z-.124),.014,'Strip')
+                lamp('Step light',tread(d1-.065,side*.92,z-.118),1.44,.28,'ffbf73',
+                     tread(d1-.48,side*.71,z-.32))
 
 
 class Batch:
@@ -531,6 +704,18 @@ class Batch:
         mid.z += curve
         self.face([a,mid+Vector((dx,dy,0)),b,mid-Vector((dx,dy,0))],idx)
 
+    def arch(self,a,b,c,w,idx):
+        # A continuous, tapered ribbon with a bent tip and no open joint.
+        base=len(self.vs)
+        p=a.lerp(b,.65)
+        q=b.lerp(c,.35)
+        crest=p.lerp(q,.62)
+        self.vs.extend((a-w,a+w,p-w*.88,p+w*.88,
+                        crest-w*.67,crest+w*.67,c))
+        self.fs.extend(((base,base+1,base+3,base+2),
+                        (base+2,base+3,base+5,base+4),(base+4,base+5,base+6)))
+        self.ids.extend((idx,idx,idx))
+
     def flush(self,name):
         if self.vs:
             ob=mesh(name,self.vs,self.fs,self.palette,False,self.ids)
@@ -538,8 +723,8 @@ class Batch:
             return ob
 
 
-def foliage(name,tone):
-    m=surface(name,tone)
+def foliage(name,tone,texture=None):
+    m=surface(name,tone,texture=texture)
     nt=m.node_tree
     mix=nt.nodes.new('ShaderNodeMixShader')
     mix.inputs[0].default_value=.29
@@ -551,53 +736,73 @@ def foliage(name,tone):
     return m
 
 
-tussock = Batch([foliage('Blade '+h,h) for h in ('849342','344624','5e7034','c9bf6c','ffefb6','efb65e','b451a3','edadc4','8b4d99')])
+tussock = Batch([foliage('Blade '+h,h) for h in ('849452','374a2c','5f7542','b3ad67','f9e7bd','e6ad5c','ba637e','e5a9bb','83578c')])
 up=Vector((0,0,1))
 def tuft(p,h,r,count,flowers=0):
+    # A tuft is a stand of separate culms, all bent by the same local wind.
+    lean=xyz(.105+.081*sin(p.x*1.3+p.y*.66),.062,0)*h
     for i in range(count):
         a=rand(0,pi*2)
         v=Vector((cos(a),sin(a),0))
         f=rand(.26,1)
-        root=p+v*(r*f*.21)
-        b=root+up*(h*(1.16-.74*f)*rand(.5,1.2))+v*(r*f)
+        root=p+v*(r*(.34*f+.09*sin(i*3.73)))
+        reach=h*(1.12-.52*f)*rand(.56,1.19)
         idx=choose([1,1,2,2,0,3])
-        half=root.lerp(b,.55)+up*h*.26
-        edge=Vector((-sin(a),cos(a),.15))*rand(.009,.022)*min(1,h*2)
-        tussock.face([root-edge,root+edge,half+edge,half-edge],idx)
-        tussock.face([half-edge,half+edge,b],idx)
+        end=root+up*(reach*(1-.33*f))+v*(r*f*.85)+lean
+        bend=root+up*(reach*.96)+v*(r*f*.21)+lean*.22
+        width=rand(.008,.021)*min(1,h*2)
+        edge=Vector((-sin(a),cos(a),.19*cos(i)))*width
+        tussock.arch(root,bend,end,edge,idx)
         if flowers and i%4==0:
-            tip=p+v*(f*r*.81)+up*(rand(.86,1.59)*h)
-            mid=root.lerp(tip,.78)+up*.034
+            tip=p+v*(f*r*.91)+up*(rand(.78,1.49)*h)+lean*1.4
             side=Vector((cos(a*.5),sin(a*.5),0))
-            tussock.face([root-side*.005,root+side*.005,mid+side*.004,mid-side*.004],2)
             k=choose([4,4,5]) if flowers==1 else choose([6,6,7,8])
-            for j in range(3):
-                tussock.leaf(mid,tip,rand(.012,.034)*min(1,h*1.5),a+j*pi/3,k,.018)
+            scale=min(1,h*1.66)
+            # Oat seed heads in amongst low sea thrift and clover.
+            if i%12==0 and flowers==1:
+                center=tip-up*(h*.085)-lean*.24
+                tussock.face([root-side*.004,root+side*.004,center+side*.003,center-side*.003],2)
+                for j in range(3):
+                    w=rand(.009,.021)*scale
+                    tassel=tip+side*(j-1)*.029*scale
+                    tussock.leaf(center,tassel,w,a+j*1.05,k,.007)
+            else:
+                tussock.face([root-side*.004,root+side*.004,tip+side*.003,tip-side*.003],2)
+                for j in range(3):
+                    u=a+j*2*pi/3
+                    r1=rand(.016,.039)*scale
+                    petal=Vector((cos(u),sin(u),.5+.37*sin(i+u)))*r1
+                    brim=Vector((-sin(u),cos(u),.22))*r1*.91
+                    tussock.face([tip-up*r1*.43,tip+petal*.77+brim,
+                                  tip+petal*1.47,tip+petal*.77-brim],k)
 
 
 if __name__ == '__main__':
-    for i in range(1040):
+    for i in range(1510):
         x,d=rand(-11,11),rand(-47,3)
-        if d>wall(x)-.25 or abs(x-walk(d))<1.76: continue
-        h=rand(.18,.73)
-        tuft(ground(x,d,-.07),h,h*rand(.87,1.24),115,choose([0,0,0,1,2]))
+        if d>wall(x)-.72 or path_section(x,d)[1]<(1.84 if d>-5 else 1.48): continue
+        h=rand(.22,.71)*(.95+.19*cos(.83*d+x))
+        tuft(ground(x,d,-.07),h,h*rand(.94,1.27),91,choose([0,0,0,1,2]))
         if len(tussock.vs)>240000: tussock.flush('Ornamental grasses')
-    for i in range(77500):
-        x,d=rand(-11,11),rand(-39,3)
-        if d>wall(x)-.11 or abs(x-walk(d))<1.55: continue
+    for i in range(95600):
+        x,d=rand(-11,11),rand(-45,3)
+        if d>wall(x)-.56 or path_section(x,d)[1]<(1.55 if d>-5 else 1.226): continue
         p=ground(x,d,-.025)
         a=rand(0,6.28)
         h=rand(.067,.26)
         tussock.leaf(p,p+Vector((.08*cos(a),.08*sin(a),h)),.019,a+1.57,choose([0,1,1,2,3]),.045)
     tussock.flush('Ground cover')
-    for i in range(140):
-        x,y=rand(-6.01,-1.23), rand(-.14,5.64)
-        tuft(Vector((x,y,3.269)),rand(.12,.26),.24,54,2 if i%4==0 else 0)
+    for i in range(920):
+        x,y=rand(-6.1,-1.18),rand(-.23,6.14)
+        bed=.67+.152*sin(3*x+.6*y)+.17*cos(y*2.72-x)
+        h=rand(.215,.539)*bed
+        bloom=(2 if x<-3.3 else 1) if bed>.82 and i%3==0 else 0
+        tuft(Vector((x,y,3.252)),h,.225,32,bloom)
     tussock.flush('Sedum & catmint • planted roof')
-    for i in range(60):
-        x,d=rand(-11,11),rand(-36,-29)
+    for i in range(84):
+        x,d=rand(-11,11),rand(-39,-28)
         if abs(x-walk(d))<2: continue
-        tuft(ground(x,d,-.1),rand(.95,2.4),1.22,151,1 if i%3 else 2)
+        tuft(ground(x,d,-.1),rand(.63,1.47),1.06,111,1 if i%3 else 2)
     grasses=tussock.flush('Wind • foreground oat grass')
     # Animate just the blade tips. The same wind phase at every lighting stop
     # keeps corresponding pixels registered when the app blends two exposures.
@@ -613,7 +818,7 @@ if __name__ == '__main__':
     fc.driver.expression='sin(2*pi*(frame-1)/48) * 0.66 + sin(2*pi*(frame-1)/24) * 0.27'
 
 group('06  •  Potted trees')
-leaves=Batch([foliage('Leaf '+h,h) for h in ('384519','9aa440','657332','c2bb64','334620')])
+leaves=Batch([foliage('Leaf '+h,h) for h in ('37512d','90a350','627c41','aab668','2e482a')])
 if __name__ == '__main__':
     for x,y,z,h in [(2.99,-2.91,3.18,2.1),(1.46,1.11,3.18,2.33),(-.53,.64,3.18,1.73),
                     (7.35,.83,0,2.39),(-5.32,-1.17,0,1.22),(3.72,1.27,.85,.57)]:
@@ -634,11 +839,11 @@ if __name__ == '__main__':
                 leaves.leaf(m,m+v*r*.45,r*.09,b+1.57,choose([0,1,2,3,4]),r*.16)
     leaves.flush('Olive leaves')
 group('07  •  Scots pine & birch')
-needles=Batch([foliage('Needle '+h,h) for h in ('172e1a','1f3823','3b4f28','5b702f','798944','305343','365c3c','778c4a')]+['Bark'])
+needles=Batch([foliage('Needle '+h,h) for h in ('183222','234130','394f31','4f683b','6a8447','2a5041','33563c','61814e')]+['Bark'])
 
 
 def pine(p,h,spread=1,hero=False):
-    rod(p,p+up*h,.011*h,'Bark',.0018*h,14)
+    rod(p,p+up*h,.0096*h,'Bark',.0016*h,14)
     # Long bare bole and irregular whorls of bent boughs, with upright shoots.
     depth=.54 if hero else .81
     n=85 if hero else 47
@@ -649,36 +854,81 @@ def pine(p,h,spread=1,hero=False):
         lateral=Vector((-sin(angle),cos(angle),0))
         origin=p+up*h*(1-depth*f)
         size=h*spread*(.022+.164*f**.68)*rand(.55,1.27)
-        bend=rand(-.21,.28)+.37*(1-f)
+        bend=rand(-.31,.12)+.44*(1-f)
         joint=origin+vec*size*.51+up*(bend-.16)*size*.54
         tip=origin+vec*size+up*(bend+.056)*size
         if hero or i%6==0:
-            rod(origin,joint,size*.03,'Bark',size*.018,6)
-            rod(joint,tip,size*.018,'Bark',size*.006,5)
+            rod(origin,joint,size*.021,'Bark',size*.013,6)
+            rod(joint,tip,size*.013,'Bark',size*.004,5)
         else:
-            needles.face([origin-up*.024,joint,tip,origin+up*.02],8)
+            # Two narrow tapered segments instead of a brown sheet spanning
+            # the whole arc of the bough. Thickness scales with tree height.
+            w=up*(.0033*h)
+            needles.face([origin-w,joint-w*.6,joint+w*.6,origin+w],8)
+            needles.face([joint-w*.6,tip,joint+w*.6],8)
         count=21 if hero else 10
-        length=h*.031
+        length=h*(.0305 if hero else .047)
         for j in range(count):
-            s=rand(.34,1.02)
-            seed = joint.lerp(tip,2*s-1)
+            s=rand(.22 if hero else .27,1.02)
+            seed = origin.lerp(joint,2*s) if s<.5 else joint.lerp(tip,2*s-1)
             branch = vec*rand(.08,.18)+lateral*rand(-.36,.36)*sqrt(1.025-s)
             bud = seed+branch*size+up*rand(-.15,.52)*length
-            needles.face([seed-up*.017,bud,seed+up*.017],8)
+            if hero:
+                needles.face([seed-up*.012,bud,seed+up*.012],8)
+            else:
+                # Dark undergrowth connects the sprays into a single canopy.
+                needles.leaf(seed,bud+up*.31*length,length*.37,angle+1.57,
+                             1 if j%3 else 5,length*.13)
             for k in range(9 if hero else 4):
                 start = seed.lerp(bud,rand(.35,1.1))
                 a=rand(0,2*pi)
-                w=Vector((cos(a),sin(a),rand(.24,1.14)))
+                w=Vector((cos(a),sin(a),rand(-.06,1.16)))+vec*.35
                 end=start+w*length*rand(.26,.71)
                 shade=choose([0,1,2,2,3,4,5,6,7])
-                needles.leaf(start,end,length*rand(.105,.26),a+1.57,shade,length*.16)
+                width=length*rand(.11,.28)
+                needles.leaf(start,end,width*(.63 if hero else 1.15),a+1.57,shade,length*.1)
                 if hero:
                     for l in range(3):
                         u=rand(0,6.28)
                         t=start.lerp(end,rand(.12,.96))
-                        needles.leaf(t, t+Vector((cos(u),sin(u),rand(.08,.96)))*length*.23,
-                                     length*.042,u+.76,shade,length*.057)
+                        needles.leaf(t, t+Vector((cos(u),sin(u),rand(-.17,1.18)))*length*.32,
+                                     length*.026,u+1.57,shade,length*.022)
         if len(needles.vs)>240000: needles.flush('Crown clusters')
+
+
+def birch_spray(seed,bud,h):
+    # Attach alternating leaf pairs to a dozen pendulous twigs. Keep six
+    # samples per twig so subsequent branches retain their seeded positions.
+    def sample():
+        return rand(0,2*pi),rand(0.,1.),rand(-1,1),rand(0.,1.),choose([0,1,2,3,4])
+    for k in range(12):
+        seeds=[sample() for _ in range(6)]
+        angle,dist,tilt,size,_=seeds[0]
+        root=seed.lerp(bud,(k+dist)/12)
+        side=Vector((cos(angle),sin(angle),tilt*.64))
+        span=side*h*(.025+.039*size)
+        elbow=root+span*.46+up*h*.004
+        tip=root+span-up*h*(.012+.031*dist)
+        thick=(tip-root).cross(xyz(0,1,-.17)).normalized()*(.00064*h)
+        leaves.face([root-thick,elbow-thick*.71,elbow+thick*.71,root+thick],4)
+        leaves.face([elbow-thick*.71,tip,elbow+thick*.71],4)
+        pairs=4 if h<7 else 6 if h<10 else 8
+        for j in range(pairs*2):
+            turn,at,lift,scale,shade=seeds[j%6]
+            t=.065+.931*(j+at)/(pairs*2)
+            start=root.lerp(elbow,t*2) if t<.5 else elbow.lerp(tip,t*2-1)
+            a=angle+(1 if j%2 else -1)*(.56+.204*turn)+.116*j
+            length=min(.218,h*.0225)*(.678+.578*scale)
+            axis=Vector((cos(a),sin(a),lift-.55)).normalized()*length
+            across=Vector((-sin(a),cos(a),.62*tilt))*length*.342
+            if h<7:
+                leaves.leaf(start,start+axis,length*.388,a+pi/2,shade,length*.186)
+            else:
+                shoulder=start+axis*.194+up*.129*length
+                mid=start+axis*.413+up*.187*length
+                q=start+axis*.692+up*.117*length
+                leaves.face([start,shoulder-.714*across,mid-across,q-.684*across,
+                             start+axis,q+.639*across,mid+across,shoulder+.69*across],shade)
 
 
 def birch(p,h,spread=1):
@@ -687,22 +937,36 @@ def birch(p,h,spread=1):
         v=Vector((cos(az),sin(az),0))
         peak=p+up*h*rand(.67,1.02)+v*h*.09*spread
         rod(p,peak,.011*h,'c6b8a5',h*.001)
+        if h>2.7:
+            state=rng.getstate()
+            for k in range(4):
+                angle=az+2.39*k+.574
+                foot=p.lerp(peak,.817+.053*k)
+                tip=peak+Vector((cos(angle)*.043,sin(angle)*.043,.025*k-.063))*h
+                rod(foot,tip,.00175*h,'Bark',.002,5)
+                birch_spray(foot,tip,h)
+            rng.setstate(state)
         for j in range(22):
             a=j*2.39
             side=Vector((cos(a),sin(a),0))
             f=rand(.26,.93)
             seed=p.lerp(peak,f)
             bud=seed+side*spread*h*.165*(1.22-f)+up*h*.13
-            rod(seed,bud,.022,'Bark',.003,5)
+            rod(seed,bud,min(.018,h*.003),'Bark',.002,5)
+            if h>2.7:
+                birch_spray(seed,bud,h)
+                continue
             for k in range(72):
                 phi=rand(0,2*pi)
                 t=bud.lerp(seed,rand(-.16,.85))
                 u=Vector((cos(phi),sin(phi),rand(-1,1)))
-                t=t+u*h*rand(.01,.059)
-                leaves.leaf(t,t+u*h*.021,.0055*h,phi+1.57,choose([0,1,2,3,4]),.026)
+                t=t+u*h*rand(.003,.045)
+                q=t+u*h*.024-up*h*(.009+.005*cos(a))
+                leaves.leaf(t,q,.0068*h,phi+1.57,choose([0,1,2,3,4]),h*.007)
 
 
 if __name__ == '__main__':
+    rng.seed(1837)
     # Higher rows farther back; taper the tops below the price and keep the ridge visible.
     for i in range(58):
         x,d=rand(-13,13),rand(11.4,20)
@@ -751,6 +1015,31 @@ if __name__ == '__main__':
                 a=rand(0,6.28)
                 m=p+Vector((rand(-.6,.6),rand(-.6,.6),rand(.22,.87)))
                 leaves.leaf(m,m+Vector((cos(a)*.23,sin(a)*.23,rand(.06,.21))),.048,a+1.57,choose([0,1,2,2,4]),.061)
+    # Low drifts of herbs wrap the edge where the terrace meets the lawn.
+    for j in range(164):
+        x,y=rand(-7.51,-6.12),rand(-3.18,.21)
+        tuft(Vector((x,y,-.21)),rand(.31,.64),.3,55,choose([0,0,1,2]))
+    for center_x,d in [(-6.24,-12.51),(-.16,-9.67),(5.22,-14.55),
+                       (-6.28,-28.6),(7.92,-31.41),(-1.18,-35.34)]:
+        for j in range(40):
+            x,y=center_x+rand(-1.12,1.12),d+rand(-1.12,1.12)
+            if path_section(x,y)[1]<1.6: continue
+            tuft(ground(x,y,-.068),rand(.43,.86),.57,48,1 if j%4==0 else 2)
+    # Two low beds by the landing, leaving the stone cap clear.
+    for side in (-1,1):
+        for k in range(33):
+            p=tread(bend_start-rand(.74,3.57),side*rand(1.74,2.33),0)
+            x,d=p.x*C-p.y*S,p.x*S+p.y*C
+            if d<wall(x)-.66:
+                tuft(ground(x,d,-.07),rand(.26,.54),.32,52,2 if k%5 else 1)
+    # Low drifts soften the base of the retaining wall and the birch trunks.
+    for i in range(110):
+        x=rand(-6.68,1.37)
+        d=rand(-4.24,-3.91)+.12*cos(x*2.37)
+        tuft(ground(x*C-d*S,x*S+d*C,-.067),rand(.16,.39),.277,31,1 if i%4==0 else 0)
+    for i in range(34):
+        tuft(ground(9.77+rand(-.76,.52),-9.41+rand(-.79,.23),-.05),
+             rand(.34,.71),.45,46,1 if i%5==1 else 0)
     leaves.flush('Boxwood')
     tussock.flush('Heather')
     for i in range(30):
@@ -759,23 +1048,28 @@ if __name__ == '__main__':
 
 if 'wide' in args:
     sc['wide'] = True
-    sc.camera.data.ortho_scale = 34.56
-    sc.render.resolution_x = 1728
-    sc.render.resolution_y = 1536
+    sc.camera.data.ortho_scale = wide_extent
+    sc.render.resolution_x = round(height * wide_extent / 30.72)
+    sc.render.resolution_y = height
     out = out / 'wide'
     out.mkdir(exist_ok=True,parents=True)
     if __name__ == '__main__':
         group('12  •  Forest edge')
-        grid_mesh('Extended soil',240,240,lambda i,j:ground(i*.16-19.2,j*.2-32,-.06),'Meadow')
         for side in [-1,1]:
             for i in range(68):
                 x,d=rand(11.5,20)*side,rand(-16,18)
                 pine(ground(x,d),rand(4.4,10.5),1.23)
                 r=rand(.45,1.38)
                 rock(ground(x,d),(r,1.16*r,r))
-            for i in range(370):
-                x,d=rand(10,18)*side,rand(-29,-3)
-                tuft(ground(x,d),rand(.28,.79),.62,44,choose([1,0,2]))
+            for i in range(810):
+                x,d=rand(10,18)*side,rand(-38,-2)
+                tuft(ground(x,d,-.05),rand(.28,.79),.54,39,choose([0,0,0,1,2]))
+            for i in range(12400):
+                x,d=rand(10,18)*side,rand(-36,-1)
+                p=ground(x,d,-.036)
+                a=rand(0,6.28)
+                h=rand(.08,.32)
+                tussock.leaf(p,p+Vector((.12*cos(a),.12*sin(a),h)),.021,a+1.57,choose([0,1,1,2,3]),.049)
         needles.flush('Pine foliage')
         tussock.flush('Heather')
 
@@ -784,11 +1078,102 @@ group('08  •  Hazy ridgelines')
 # the aerial perspective can be controlled independently of the near sun.
 palettes = {
     'dawn': ['7783e4','d6badb','ffb475','ffc28c','c38e99','95798a','645568','434453','283f43'],
-    'day': ['4580ec','a9ceff','fff6df','e1eafe','a2b9db','849fbb','5e8493','416a6b','214746'],
+    'day': ['3978cf','9cc6fc','f7eee7','d1ecff','a2b9db','859dbb','557e91','416a6b','214746'],
     'evening': ['3366ed','b0bef9','ffb47a','ffdab9','dcabb5','ab91a6','76738a','545868','36494f'],
     'dusk': ['273e9d','7365b7','ffa16a','fd927a','ae6f91','735e94','464c78','2a3858','18283b'],
-    'night': ['070e2c','182e73','5b509e','7c6aaf','46458b','323e7a','253867','192953','0f1931']
+    'night': ['060f2b','193966','535290','8570a1','464982','2d4076','263863','192952','0f1931']
 }
+
+
+# The long axis of each sky bank follows the local horizon. The city palette
+# keeps the same five lighting stops while varying the low sky and cloud cover.
+if city_view:
+    # Upper blue, horizon glow, low cloud colour, stretch, opacity.
+    upper_sky, horizon_tint, cirrus_tint, strands, cloud_amount = {
+        'stockholm':  ('65a2ef','ffac86','ff9666',24,.69),
+        'oslo':       ('74a7da','ffbc98','ffac83',20,.71),
+        'copenhagen': ('78ade6','fca38a','ff9368',23,.76),
+        'amsterdam':  ('738fce','ffc18c','ffa688',17,.74),
+        'paris':      ('849fdf','ffb699','ff956b',23,.7),
+        'london':     ('7898c9','ffb488','ffaf89',15,.78),
+        'berlin':     ('83a7f2','ffaa86','ff9568',20,.66),
+        'prague':     ('9a9ee1','fec196','ff8059',17,.64),
+        'rome':       ('71abe2','ffbc7d','ff9566',23,.65),
+        'lisbon':     ('58abdf','ffb785','ff9c77',23,.67),
+        'zurich':     ('719bf2','ffadaa','ff8f71',22,.61),
+        'edinburgh':  ('7999c4','ffac91','ffac87',16,.83),
+    }[site]
+    # Reflected light near each skyline. Cool, clear skies on the northern
+    # waterfronts and warmer light above the denser, stone-built districts.
+    palettes['night'][1:4] = {
+        'stockholm':  ('153965','415e91','6d7499'),
+        'oslo':       ('12355a','375d81','637f9f'),
+        'copenhagen': ('163763','455c94','836b92'),
+        'amsterdam':  ('1a315a','495381','956472'),
+        'paris':      ('1c3059','594c82','b47b8e'),
+        'london':     ('223253','4b5176','947578'),
+        'berlin':     ('193667','4d4789','776aa1'),
+        'prague':     ('222f60','584477','a27384'),
+        'rome':       ('1e315c','604b7b','ae796d'),
+        'lisbon':     ('153766','544e93','976799'),
+        'zurich':     ('143969','3d5f92','7e7099'),
+        'edinburgh':  ('1b3052','3a4e71','745f7e'),
+    }[site]
+
+
+def cirrus(nt, generated, elevation, sky):
+    # A thin bank of lit vapour near the horizon. The same pattern stays in
+    # register while the sun and cloud colours change throughout the day.
+    stretch=nt.nodes.new('ShaderNodeVectorMath')
+    stretch.operation='MULTIPLY'
+    stretch.inputs[1].default_value=(5.,0,strands) if city_view else (4.4,0,14.8)
+    nt.links.new(generated,stretch.inputs[0])
+    cloud=nt.nodes.new('ShaderNodeTexNoise')
+    cloud.noise_dimensions='4D'
+    cloud.inputs['W'].default_value=seed/4.7
+    cloud.inputs['Scale'].default_value=1.34
+    cloud.inputs['Detail'].default_value=5
+    cloud.inputs['Roughness'].default_value=.55
+    cloud.inputs['Distortion'].default_value=.36
+    nt.links.new(stretch.outputs[0],cloud.inputs['Vector'])
+    edge=nt.nodes.new('ShaderNodeValToRGB')
+    edge.color_ramp.interpolation='EASE'
+    a,b=edge.color_ramp.elements
+    a.position,b.position=(.492,.634) if city_view else (.465,.672)
+    nt.links.new(cloud.outputs[0],edge.inputs[0])
+    band=nt.nodes.new('ShaderNodeValToRGB')
+    band.color_ramp.interpolation='EASE'
+    points=band.color_ramp.elements
+    points[0].color=(.1,.1,.1,1)
+    points[1].color=(0,0,0,1)
+    layers = [(.22,.46),(.39,1.),(.54,.49),(.72,0)] if city_view else [
+        (.18,.71),(.35,1.),(.56,.15),(.72,0)]
+    for t,v in layers:
+        points.new(t).color=(v,v,v,1)
+    nt.links.new(elevation,band.inputs[0])
+    density=nt.nodes.new('ShaderNodeMath')
+    density.operation='MULTIPLY'
+    nt.links.new(band.outputs[0],density.inputs[0])
+    nt.links.new(edge.outputs[0],density.inputs[1])
+    clouded=nt.nodes.new('ShaderNodeMixRGB')
+    nt.links.new(sky,clouded.inputs[1])
+    opacity=nt.nodes.new('ShaderNodeMath')
+    opacity.operation='MULTIPLY'
+    nt.links.new(density.outputs[0],opacity.inputs[0])
+    nt.links.new(opacity.outputs[0],clouded.inputs[0])
+    for f,phase in moments:
+        hue,power,amount={
+            'night':('899bbd',.34,.18), 'dawn':('ffd1ac',2.,.32),
+            'day':('fff6ed',2.65,.52), 'evening':('ffd2b3',2.53,.37),
+            'dusk':('f3a393',1.13,.36)
+        }[phase]
+        if city_view and phase=='evening':
+            hue,power,amount=cirrus_tint,2.35,cloud_amount
+        elif city_view and phase=='night':
+            hue,power,amount=palettes[phase][3],.41,cloud_amount*.51
+        key(clouded.inputs[2],'default_value',color(hue,power),f)
+        key(opacity.inputs[1],'default_value',amount,f)
+    return clouded.outputs[0]
 
 
 def atmosphere(name, stops, strength=1):
@@ -817,35 +1202,74 @@ def atmosphere(name, stops, strength=1):
         nt.links.new(coords.outputs['Generated'],delta.inputs[0])
         for f,phase in moments:
             sx,sz = solar_position(phase)
-            key(delta.inputs[1],'default_value',(.5+sx/36,0,(sz-4)/24),f)
+            key(delta.inputs[1],'default_value',(.5+sx/sky_width,0,(sz-4)/24),f)
         scale=nt.nodes.new('ShaderNodeVectorMath')
         scale.operation='MULTIPLY'
-        scale.inputs[1].default_value=(2.1,0,1.27)
+        scale.inputs[1].default_value=(1.89*sky_width/36,0,1.19)
         nt.links.new(delta.outputs[0],scale.inputs[0])
         size=nt.nodes.new('ShaderNodeVectorMath')
         size.operation='LENGTH'
         nt.links.new(scale.outputs[0],size.inputs[0])
         haze=nt.nodes.new('ShaderNodeValToRGB')
         stops=haze.color_ramp.elements
-        stops[1].position=.48
+        stops[1].position=.53
         stops[1].color=(0,0,0,1)
-        mid=stops.new(.09)
-        haze.color_ramp.interpolation='EASE'
+        mid=stops.new(.098)
+        if city_view:
+            # Several scattering distances soften the edge of the solar halo.
+            inner=stops.new(.043)
+            outer=stops.new(.23)
+        haze.color_ramp.interpolation='B_SPLINE' if city_view else 'EASE'
         for f,phase in moments:
-            v={'dawn':2.8,'day':.42,'evening':6.4,'dusk':1.05,'night':.014}[phase]
+            v={'dawn':3.5,'day':.31,'evening':6.15,'dusk':1.05,'night':.014}[phase]
             key(stops[0],'color',color('ffcb99',v),f)
-            key(mid,'color',color('ffab79',v*.13),f)
+            key(mid,'color',color('ffab79',v*.162),f)
+            if city_view:
+                key(inner,'color',color('ffba8c',v*.36),f)
+                key(outer,'color',color('ff9973',v*.047),f)
         nt.links.new(size.outputs['Value'],haze.inputs[0])
         add=nt.nodes.new('ShaderNodeVectorMath')
         add.operation='ADD'
         nt.links.new(haze.outputs[0],add.inputs[0])
-        nt.links.new(ramp.outputs[0],add.inputs[1])
+        nt.links.new(cirrus(nt,coords.outputs['Generated'],sep.outputs['Z'],ramp.outputs[0]),add.inputs[1])
         nt.links.new(add.outputs[0],em.inputs[0])
+    elif name.startswith('Range '):
+        # Lit folds and tree cover are encoded on the ridgeline mesh. The
+        # vertical emission ramp supplies cooler peaks and valley mist.
+        attr=nt.nodes.new('ShaderNodeAttribute')
+        attr.attribute_name='Hillside light'
+        detail=nt.nodes.new('ShaderNodeVectorMath')
+        detail.operation='SCALE'
+        nt.links.new(ramp.outputs[0],detail.inputs[0])
+        nt.links.new(attr.outputs['Fac'],detail.inputs['Scale'])
+        nt.links.new(detail.outputs[0],em.inputs[0])
     return mat
 
 
 def back(x,z,d):
     return xyz(x,d,(z-d*sin(pitch))/cos(pitch))
+
+
+def rotor_blades(index,hub,r,axis,lateral):
+    # A twisted elliptical section, matching the instanced airfoils on Android.
+    segments = 32 if r > 2 else 16
+    for blade in range(3):
+        angle = .31 + 1.06*index + blade*2*pi/3
+        def airfoil(j, side):
+            t, theta = j/segments, side*pi/6
+            chord = min(.015+.148*t,.049*(1-t)+.004)
+            twist = .60*(1-t)**2+.045
+            u = chord*cos(theta)
+            v = chord*sin(theta)*(.13+.71*(1-t)**10)
+            q = u*cos(twist)-v*sin(twist)+.046*t*t
+            dz = u*sin(twist)+v*cos(twist)+.045*t*t+.01
+            dx = cos(angle)*q-sin(angle)*t
+            dy = sin(angle)*q+cos(angle)*t
+            return hub+(lateral*dx + up*dy-axis*dz)*r
+        blade_mesh = grid_mesh('Rotor blade',segments,12,airfoil,['Rotor enamel','Rescue orange'])
+        tip = round(segments*.95)
+        for face in blade_mesh.data.polygons[12*tip:]:
+            face.material_index = 1
 
 
 def far_mesh(name,vs,fs,m):
@@ -856,17 +1280,12 @@ def far_mesh(name,vs,fs,m):
     return ob
 
 
-# The horizon belongs to the site. Heights are measured on the camera plane.
-# A tiny separate random stream keeps the architecture and planting reproducible.
-site = args[2] if __name__ != '__main__' else 'alpine'
-seed, summit, spacing, relief, sunset, tint = {
-    'alpine': (83, 11.25, 1.16, 1.12, 6.35, '809cd4'),
-    'city':   (27, 10.45, .88, .48, 4.91, '92a8d7'),
-    'hydro':  (12, 10.88, 1.09, 1.08, 3.66, '6d95c3'),
-    'beacon': (71, 8.78, .87, .38, -5.1, '75a1de'),
-    'wind':   (46, 10.87, 1.32, .64, 7.38, '6892c7')
-}[site]
-palettes['evening'][:3] = [tint, 'd3d7f1', 'ffb17c']
+palettes['evening'][:3] = [sky_tint, 'b6c7e8', 'ffb480']
+if site=='gas':
+    palettes['day'][:4] = ['2375bc','65b5e1','b6def1','d4f0f9']
+    palettes['evening'][1:4] = ['81b8de','ffba83','ffdc9c']
+if city_view:
+    palettes['evening'][1:4] = [upper_sky,horizon_tint,'ffce8e']
 horizon = random.Random(seed)
 
 
@@ -879,8 +1298,11 @@ def ridge(x, layer):
         'hydro': .013*x*x - .45,
         'wind': .47*cos(.24*x-1.4) - .07*x,
         'beacon': .052*x,
-        'city': .3*sin(.5*x+a)
-    }[site]
+        'city': .3*sin(.5*x+a),
+        'oil': .1*sin(.9*x+a),
+        'nuclear': .38*cos(.53*x-1.8),
+        'coal': .035*x,
+    }.get(site, 0)
     return summit-spacing*layer+relief*(undulation+shoulder)
 
 
@@ -889,7 +1311,8 @@ def solar_position(phase):
     return x, ridge(x,0)+.12
 
 
-far_mesh('Sky', [back(x,z,84) for x,z in [(-18,4),(18,4),(18,28),(-18,28)]],
+edge=sky_width/2
+far_mesh('Sky', [back(x,z,84) for x,z in [(-edge,4),(edge,4),(edge,28),(-edge,28)]],
          [(0,1,2,3)],atmosphere('Sky gradient',[(0,3),(.245,2),(.54,1),(1,0)],1.38))
 disc = far_mesh('Afterglow',[back(.315*cos(i*pi/32),.315*sin(i*pi/32),0) for i in range(64)],
                 [tuple(range(64))],surface('Solar limb','fff1cb',glow=15))
@@ -897,44 +1320,82 @@ for f, phase in moments:
     x,z = solar_position(phase)
     key(disc,'location',back(x,z if phase in ('dawn','evening') else -12,79),f)
 
-for layer in range(5):
+def foothills(layer):
+    # Draw each slope as one continuous ribbon. Per-vertex shading replaces
+    # thousands of overlapping triangular tree cards and hard white snow chips.
     d = 71-layer*8
     z0 = summit-spacing*layer
-    vs,fs,ids=[],[],[]
-    # Vary the tree line, then veil successive slopes in atmospheric perspective.
-    stroke = [atmosphere('Range %d.%d'%(layer,j),[(0,3+layer),(1,4+layer)],v)
-              for j,v in enumerate((1.05, .82, 1.23, 1.64))]
-    for i in range(1801):
-        x=i*.02-18
-        z=ridge(x,layer)
-        k=len(vs)
-        vs.extend([back(x,z0-9,d),back(x,z,d)])
-        if i:
-            fs.append((prev,prev+1,k+1,k))
-            ids.append(0)
-        prev=k
-        if not layer:
-            if site in ('wind','alpine','hydro') and z>summit+.1:
-                # Thin ribbons of lingering snow on sunlight-facing shoulders.
-                run = max(0, ridge(x-.1,0)-z+.02)*horizon.uniform(.65,1.54)
-                vs.extend([back(x,z-.04,d-.02),back(x+run,z-.04-run*1.16,d-.02),
-                           back(x-.07,z-.083,d-.02)])
-                fs.append((k+2,k+3,k+4))
-                ids.append(3)
-            continue
-        for j in range(3):
-            h=horizon.uniform(.024,.113)*layer*(1+.27*sin(x*4.7+layer))
-            w=horizon.uniform(.11,.23)*h
-            y=z-j*horizon.uniform(.09,.39)*layer
-            dep=d-.02-.004*j
-            vs.extend([back(x-w,y-.04,dep), back(x,y+h,dep), back(x+w,y-.04,dep)])
-            r=len(vs)
-            fs.append((r-3,r-2,r-1))
-            ids.append(horizon.choice((0,0,1,1,2)))
-    bank=far_mesh('Valley %d'%layer,vs,fs,stroke)
-    bank.data.polygons.foreach_set('material_index',ids)
+    spacing_x = .018
+    count = round(36/spacing_x)+1
+    vs,fs,brightness=[],[],[]
+    profile=[ridge(i*spacing_x-18,layer) for i in range(count)]
+    def elevation(i):
+        return profile[max(0,min(count-1,i))]
+    snow=layer==0 and site in ('alpine','hydro','wind')
+    dist=layer*.25
+    # Focus the detail along the skyline. Let it dissolve into the lower valley.
+    levels=(0,.018,.06,.135,.26,.49,.83,1.4,2.25,3.45,6.1,9)
+    for i,peak in enumerate(profile):
+        x=i*spacing_x-18
+        aspect=(elevation(i-14)-elevation(i+14))*1.24+(elevation(i-3)-elevation(i+3))*2.3
+        sun_face=max(-.9,min(1,aspect if sunset>0 else -aspect))
+        grove=.54+.21*sin(3.17*x+seed)+.19*sin(9.35*x)+.06*sin(21*x)
+        tree_height=0
+        cover=0
+        if layer and site!='oil':
+            # A few taller treetops above a connected understorey.
+            cover=grove*(.43+.57*horizon.random())
+            tree_height=(.064+.42*dist)*cover
+        offset=i*len(levels)
+        for k,t in enumerate(levels):
+            z=peak+tree_height-t*(1+.18*sin(x*2.58+seed))
+            if k==len(levels)-1: z=z0-10
+            # Let gullies cant with the slope. Vertical columns of constant
+            # colour looked like scratches all the way down the far ridge.
+            drift=(.17+.32*sin(.63*x+seed))*min(2.3,t)
+            vs.append(back(x+drift,z,d))
+            if k and i:
+                a=offset+k
+                fs.append((a-len(levels)-1,a-1,a,a-len(levels)))
+            face=1+(.127*sun_face+.047*cos(4.3*x+t*4.35+seed))*exp(-t*.93)
+            if layer:
+                face-=cover*(.14+dist*.18)*exp(-t*1.84)
+                face+=.056*dist*sin(x*2.8+.9*t)*exp(-t*.5)
+            if snow:
+                # Broken drifts stay on the upper shoulders facing the sun.
+                shelf=(elevation(i-8)-elevation(i+8))
+                width=min(.49,max(0,peak-summit-.24)*(.145+max(0,shelf)*.48))
+                width*=.79+.17*sin(9.7*x+6*t)+.04*sin(29.4*x+seed)
+                face+=.81*min(1,max(0,(width-.018-t)*13))
+            brightness.append(face)
+    tone=atmosphere('Range %d'%layer,[(0,3+layer),(1,4+layer)],1.04)
+    bank=far_mesh('Valley %d'%layer,vs,fs,tone)
+    values=bank.data.attributes.new('Hillside light','FLOAT','POINT')
+    values.data.foreach_set('value',brightness)
+
+
+if spacing:
+    for layer in range(1 if site=='oil' else 5):
+        foothills(layer)
+
 
 if __name__ == '__main__':
+    # These two small turbines were originally drawn completely at runtime.
+    # Bake the towers with the ridge so all previews and the studio show them.
+    group('10  •  Ridge turbines')
+    surface('Ridge enamel','ced9e9',.48,.03,glow=.047)
+    surface('Rotor enamel','d5dfe8',.38,.09)
+    surface('Rescue orange','d7714b',.38,.09)
+    table = Path(__file__).resolve().parents[1]/'app/src/main/assets/hillside/turbines.csv'
+    for i,row in enumerate(table.read_text().splitlines()):
+        x,d,z,r=map(float,row.split(','))
+        hub=xyz(x,d,z)
+        axis,lateral=xyz(.588,.809,0),xyz(.809,-.588,0)
+        overhead=hub+axis*.147*r
+        rod(overhead-up*2.95*r,overhead,.061*r,'Ridge enamel',.033*r,24)
+        box(overhead,(.12*r,.258*r,.106*r),'Ridge enamel',.022*r,math.atan2(lateral.y,lateral.x))
+        ball(hub,(.059*r,)*3,'Ridge enamel')
+        rotor_blades(i,hub,r,axis,lateral)
     sc.frame_set(frames['evening'])
     sc.render.filepath = '//evening.png'
     for area in bpy.context.screen.areas:

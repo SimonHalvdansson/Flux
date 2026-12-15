@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.SurfaceTexture
 import android.opengl.EGL14.*
 import android.opengl.EGLConfig
+import android.opengl.GLES30
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Choreographer
@@ -20,6 +21,7 @@ internal class HillsideView(context: Context, private val landscape: AppearanceP
     TextureView(context), TextureView.SurfaceTextureListener {
     private var worker: SceneThread? = null
     private var visible = false
+    private var paused = false
     private var lighting: HillsideLight? = null
     private var pan = 0f
     private var bias = 0f
@@ -32,7 +34,9 @@ internal class HillsideView(context: Context, private val landscape: AppearanceP
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    fun show(light: HillsideLight, angle: Float, verticalBias: Float, motion: Offset) {
+    fun show(light: HillsideLight, angle: Float, verticalBias: Float, motion: Offset, paused: Boolean) {
+        if (paused && this.paused) return
+        this.paused = paused
         tilt = motion
         lighting = light
         pan = angle
@@ -42,7 +46,7 @@ internal class HillsideView(context: Context, private val landscape: AppearanceP
 
     private fun submit() {
         val thread = worker ?: return
-        thread.update(lighting ?: return, pan, bias, tilt, width, height, visible)
+        thread.update(lighting ?: return, pan, bias, tilt, width, height, visible && !paused)
     }
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
@@ -85,6 +89,7 @@ internal class HillsideView(context: Context, private val landscape: AppearanceP
         private var bufferHeight = 0
         private var failed = false
         private var moving = false
+        private var software = false
         private val vsync by lazy { Choreographer.getInstance() }
         private var queued = false
         private var lastTime = 0L
@@ -97,9 +102,7 @@ internal class HillsideView(context: Context, private val landscape: AppearanceP
                 if (w != bufferWidth || h != bufferHeight) {
                     bufferWidth = w
                     bufferHeight = h
-                    val ratio = minOf(1f, 2600f / maxOf(w, h, 1))
-                    surface.setDefaultBufferSize((w * ratio).roundToInt().coerceAtLeast(1),
-                        (h * ratio).roundToInt().coerceAtLeast(1))
+                    resizeBuffer()
                 }
                 light = newLight
                 angle = newAngle
@@ -117,6 +120,15 @@ internal class HillsideView(context: Context, private val landscape: AppearanceP
             }
         }
 
+        private fun resizeBuffer() {
+            val limit = if (software) 1080f else 2600f
+            val ratio = minOf(1f, limit / maxOf(bufferWidth, bufferHeight, 1))
+            surface.setDefaultBufferSize(
+                (bufferWidth * ratio).roundToInt().coerceAtLeast(1),
+                (bufferHeight * ratio).roundToInt().coerceAtLeast(1),
+            )
+        }
+
         private fun createScene(): HillsideScene {
             check(eglInitialize(display, null, 0, null, 0))
             val configs = arrayOfNulls<EGLConfig>(1)
@@ -128,6 +140,9 @@ internal class HillsideView(context: Context, private val landscape: AppearanceP
             check(eglContext != EGL_NO_CONTEXT)
             window = eglCreateWindowSurface(display, configs[0], surface, intArrayOf(EGL_NONE), 0)
             check(eglMakeCurrent(display, window, window, eglContext))
+            // Software rasterization shares CPU time with input and Compose.
+            software = GLES30.glGetString(GLES30.GL_RENDERER)?.contains("SwiftShader", true) == true
+            if (software) resizeBuffer()
             return HillsideScene(context.applicationContext, landscape, wide)
         }
 
@@ -147,7 +162,8 @@ internal class HillsideView(context: Context, private val landscape: AppearanceP
                 check(eglSwapBuffers(display, window)) { "EGL swap failed: ${eglGetError()}" }
                 if (moving) {
                     queued = true
-                    vsync.postFrameCallback(this)
+                    if (software) vsync.postFrameCallbackDelayed(this, 66L)
+                    else vsync.postFrameCallback(this)
                 }
             } catch (failure: Exception) {
                 failed = true

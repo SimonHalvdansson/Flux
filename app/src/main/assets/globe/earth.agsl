@@ -6,9 +6,29 @@ uniform float radius;
 uniform float density;
 uniform float3 camera; // sin(latitude), cos(latitude), longitude in radians
 uniform float selected;
+uniform float previousSelection;
+uniform float selectionProgress;
+
+float emphasis(float id) {
+    return mix(1.0 - step(0.5, abs(id - previousSelection)),
+               1.0 - step(0.5, abs(id - selected)), selectionProgress);
+}
 
 float countryAt(float2 uv) {
     return floor(atlas.eval(floor(uv) + 0.5).r * 255.0 + 0.5);
+}
+
+// Interpolate the decoded materials, never the discrete country IDs. Alpha
+// carries land coverage so the ocean and the relief share the same coast.
+half4 material(float id) {
+    return half4(palette.eval(float2(id + 0.5, 0.5)).rgb, step(0.5, id));
+}
+
+half4 surfaceAt(float2 uv) {
+    float2 base = floor(uv - 0.5);
+    float2 f = uv - 0.5 - base;
+    return mix(mix(material(countryAt(base)), material(countryAt(base + float2(1, 0))), f.x),
+               mix(material(countryAt(base + float2(0, 1))), material(countryAt(base + 1.0)), f.x), f.y);
 }
 
 half4 main(float2 pos) {
@@ -34,7 +54,9 @@ half4 main(float2 pos) {
     // Sample the ID at the texel center. Terrain and the border distance use linear filtering.
     float id = countryAt(uv);
     half2 terrain = atlas.eval(uv).gb;
-    half3 color = palette.eval(float2(id + 0.5, 0.5)).rgb;
+    half4 surface = material(id);
+    if (terrain.y < 0.5) surface = surfaceAt(uv);
+    half3 color = surface.rgb;
     float sun = clamp(dot(float3(q.x, -q.y, z), float3(-0.43, 0.57, 0.70)), -1.0, 1.0);
     float lighting = 0.63 + 0.39 * smoothstep(-0.6, 0.9, sun);
     // Model a shallow ceramic bevel without displacing the geographic hit targets.
@@ -47,44 +69,38 @@ half4 main(float2 pos) {
     float2 seam = min(uv, 2048.0 - uv);
     seam.y = min(seam.y, abs(uv.y - 1024.0));
     relief *= smoothstep(0.0, 5.0, min(seam.x / offset.x, seam.y / offset.y));
-    float above = countryAt(uv - offset * 2.5);
-    float behind = countryAt(uv - offset * 4.2);
-    if (id > 0.5) {
-        color *= 1.0 + (terrain.x - 0.5) * 0.11;
-        float border = (1.0 - smoothstep(0.12, 0.76, frontier)) *
-                (1.0 - smoothstep(0.90, 1.0, float(terrain.y)));
-        float bevel = (1.0 - smoothstep(0.55, 3.35, frontier)) * relief * (1.0 - smoothstep(0.85, 1.0, float(terrain.y)));
+    // Keep the bevel soft at world resolution. A single world texel can cover
+    // several screen pixels, so a nearest-ID shadow creates visible stair steps.
+    float detail = 1.0 - smoothstep(0.05, 0.17, degreesPerTexel);
+    float border = (1.0 - smoothstep(0.12, max(0.76, px / density), frontier)) *
+            (1.0 - smoothstep(0.90, 1.0, float(terrain.y)));
+    float bevel = (1.0 - smoothstep(0.55, 3.35, frontier)) * relief *
+            (1.0 - smoothstep(0.85, 1.0, float(terrain.y)));
+    half3 land = color * (1.0 + (terrain.x - 0.5) * 0.11);
+    half3 water = color + half3(0.04, 0.055, 0.089) * smoothstep(-0.6, 0.9, sun);
+    if (detail > 0.0) {
+        float above = countryAt(uv - offset * 2.5);
+        float behind = countryAt(uv - offset * 4.2);
         float farLight = countryAt(uv + offset * 2.5);
         float highlight = step(0.5, abs(above - id));
         float shadow = step(0.5, abs(farLight - id));
-        color *= 1.0 - (0.08 + 0.35 * shadow) * bevel;
-        color = mix(color, half3(1.0, 0.98, 0.93), highlight * bevel * 0.74);
-        color = mix(color, half3(0.11, 0.13, 0.27), border * 0.56);
-        if (abs(id - selected) < 0.5) {
-            color = mix(color, half3(0.97, 1.0, 1.0), 0.16 + border * 0.83);
-        } else if (selected > 0.5) {
-            if (abs(above - selected) < 0.5) {
-                half3 wall = palette.eval(float2(selected + 0.5, 0.5)).rgb;
-                color = mix(color, wall * half3(0.50, 0.53, 0.66), relief);
-            } else if (abs(behind - selected) < 0.5) {
-                color *= 1.0 - 0.34 * relief;
-            }
-        }
-    } else {
-        color += half3(0.04, 0.055, 0.089) * smoothstep(-0.6, 0.9, sun);
-        // A strip of the land material is visible above the contact shadow on the water.
-        float coastShadow = step(0.5, behind);
-        color *= 1.0 - relief * (0.23 * coastShadow + 0.29 * (1.0 - smoothstep(0.0, 4.0, frontier)));
-        if (above > 0.5) {
-            half3 wall = palette.eval(float2(above + 0.5, 0.5)).rgb;
-            color = mix(color, wall * half3(0.55, 0.58, 0.72), relief);
-        }
+        land *= 1.0 - (0.08 + 0.35 * shadow) * bevel;
+        land = mix(land, half3(1.0, 0.98, 0.93), highlight * bevel * 0.74);
+        float focus = emphasis(id);
+        half3 wall = palette.eval(float2(above + 0.5, 0.5)).rgb;
+        land *= 1.0 - 0.34 * relief * emphasis(behind) * (1.0 - focus);
+        land = mix(land, wall * half3(0.50, 0.53, 0.66), relief * emphasis(above) * highlight);
+        water *= 1.0 - relief * (0.23 * step(0.5, behind) + 0.29 * (1.0 - smoothstep(0.0, 4.0, frontier)));
+        water = mix(water, wall * half3(0.55, 0.58, 0.72), relief * step(0.5, above));
     }
+    land = mix(land, half3(0.11, 0.13, 0.27), border * (0.30 + 0.26 * detail));
+    land = mix(land, half3(0.97, 1.0, 1.0), emphasis(id) * (0.16 + border * 0.83));
+    color = mix(water, land, surface.a);
     // Meridians converge near the poles. Their falloff follows the surface rather than the viewport.
     float2 grid = abs(fract(float2(lonDeg, latDeg) / 15.0 + 0.5) - 0.5) * 15.0;
     float gridPx = min(grid.x * max(0.04, cos(lat)), grid.y) * 0.0174533 * radius;
     float gridLine = (1.0 - smoothstep(0.0, density * 0.72, gridPx)) * smoothstep(0.12, 0.42, z);
-    color = mix(color, half3(0.72, 0.82, 1.0), gridLine * (id < 0.5 ? 0.16 : 0.0));
+    color = mix(color, half3(0.72, 0.82, 1.0), gridLine * 0.16 * (1.0 - surface.a));
     color *= lighting;
     color = mix(color, half3(0.51, 0.70, 0.93), pow(1.0 - z, 3.6) * litRim * 0.65);
     color = mix(color, half3(0.77, 0.89, 1.0), (1.0 - smoothstep(0.0, density * 1.4, edgePx)) * litRim);

@@ -80,6 +80,7 @@
         <item name="android:textAppearance">@style/FluxSectionTitle</item>
         <item name="android:textSize">19sp</item>
     </style>
+    <string name="scene_title">Scene</string>
     <string name="change_scene">Change scene</string>
     <string name="scene_index">%1$d of %2$d</string>
     <string name="scene_select">Use scene</string>

@@ -50,6 +50,16 @@ class MarketGlobeView : View {
     private var flight: ValueAnimator? = null
     private var stepTarget: Float = Float.NaN
     private var selected: String? = null
+    private var previousSelection: String? = null
+    private var selectionProgress = 1f
+    private val selectionAnimation = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 280
+        addUpdateListener {
+            selectionProgress = it.animatedFraction
+            shader?.setFloatUniform("selectionProgress", selectionProgress)
+            invalidate()
+        }
+    }
     private var toolbarInset: Int = 0
     private var timelineInset: Int = 0
     private var selectedArea: String? = null
@@ -102,22 +112,7 @@ class MarketGlobeView : View {
                     ): Boolean {
                         // GestureDetector reports the centroid delta for multiple pointers.
                         // Apply it alongside the span change handled by the scale detector.
-                        if (camera.radius <= 0) return true
-                        val longitudeScale: Double =
-                            Math.max(0.32, Math.cos(Math.toRadians(camera.latitude)))
-                        camera.longitude =
-                            GlobeCamera.wrap(
-                                camera.longitude +
-                                    Math.toDegrees(dx / camera.radius.toDouble()) / longitudeScale
-                            )
-                        camera.latitude =
-                            Math.max(
-                                -85.0,
-                                Math.min(
-                                    85.0,
-                                    camera.latitude - Math.toDegrees(dy / camera.radius.toDouble()),
-                                ),
-                            )
+                        camera.panEurope(dx, dy)
                         cameraChanged()
                         return true
                     }
@@ -165,8 +160,13 @@ class MarketGlobeView : View {
 
     fun setSelectedCountry(iso2: String?) {
         if (Objects.equals(selected, iso2)) return
+        selectionAnimation.cancel()
+        previousSelection = selected
         selected = iso2
+        val animate = priceMode && shader != null && isAttachedToWindow && ValueAnimator.areAnimatorsEnabled()
+        selectionProgress = if (animate) 0f else 1f
         updatePalette()
+        if (animate) selectionAnimation.start()
     }
 
     fun setOnCountrySelectedListener(listener: Consumer<String>) {
@@ -212,6 +212,11 @@ class MarketGlobeView : View {
     fun showEurope(animate: Boolean) {
         pendingFocus = null
         pendingEurope = atlas == null
+        if (pendingEurope && interactive) {
+            camera.longitude = 14.0
+            camera.latitude = 52.0
+            camera.zoom = MIN_ZOOM
+        }
         pendingAnimation = animate
         if (!pendingEurope) moveCamera(14.0, 52.0, EUROPE_ZOOM, animate)
     }
@@ -355,6 +360,8 @@ class MarketGlobeView : View {
         colorShader.setFilterMode(BitmapShader.FILTER_MODE_NEAREST)
         shader.setInputBuffer("palette", colorShader)
         shader.setFloatUniform("selected", focused?.id?.toFloat() ?: -1f)
+        shader.setFloatUniform("previousSelection", atlas.countries[previousSelection]?.id?.toFloat() ?: -1f)
+        shader.setFloatUniform("selectionProgress", selectionProgress)
         invalidate()
     }
 
@@ -396,6 +403,7 @@ class MarketGlobeView : View {
 
     override fun onDetachedFromWindow() {
         cancelFlight()
+        selectionAnimation.end()
         if (awaitingFirstFrame) {
             getViewTreeObserver().unregisterFrameCommitCallback(firstFrameReady)
             awaitingFirstFrame = false
@@ -470,6 +478,8 @@ class MarketGlobeView : View {
                 width,
                 height - timelineInset,
                 pinOpacity,
+                previousSelection,
+                selectionProgress,
             )
         }
     }
@@ -538,7 +548,7 @@ class MarketGlobeView : View {
         private val RAMP: IntArray =
             intArrayOf(0xff63dbcf.toInt(), 0xffa7b9ef.toInt(), 0xffffab80.toInt())
         const private val EUROPE_ZOOM: Float = 3.95f
-        const private val MIN_ZOOM: Float = 0.75f
+        const private val MIN_ZOOM: Float = 2.6f
         const private val MAX_ZOOM: Float = 6.2f
         private val FLIGHT: PathInterpolator = PathInterpolator(0.31f, 0f, 0.15f, 1f)
         private val WELCOME_FLIGHT: AccelerateDecelerateInterpolator =

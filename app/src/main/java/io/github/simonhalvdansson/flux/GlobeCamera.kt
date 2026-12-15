@@ -34,6 +34,13 @@ class GlobeCamera {
             height * 0.50f + radius * (Math.sin(Math.toRadians(latitude - eyeLatitude))).toFloat()
     }
 
+    fun panEurope(dx: Float, dy: Float) {
+        if (radius <= 0f) return
+        val scale = Math.cos(Math.toRadians(latitude)).coerceAtLeast(.32)
+        longitude = (longitude + Math.toDegrees(dx / radius.toDouble()) / scale).coerceIn(-12.0, 34.0)
+        latitude = (latitude - Math.toDegrees(dy / radius.toDouble())).coerceIn(35.0, 68.0)
+    }
+
     fun project(country: GlobeAtlas.Location, xy: FloatArray): Boolean {
         val delta: Double = Math.toRadians(country.longitude) - longitudeRad
         val x: Double = country.cosLatitude * Math.sin(delta)

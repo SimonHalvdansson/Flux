@@ -49,6 +49,24 @@ internal fun Modifier.pointerClear(clear: () -> Unit) =
         }
     }
 
+// Animate a whole series on one clock. A new target starts from the last drawn values,
+// even if the previous interpolation was interrupted.
+@Composable
+internal fun animatedSeries(target: FloatArray, duration: Int): State<FloatArray> {
+    val values = remember(target.size) { mutableStateOf(target) }
+    LaunchedEffect(target) {
+        val from = values.value
+        if (!from.contentEquals(target)) {
+            animate(0f, 1f, animationSpec = tween<Float>(duration)) { fraction, _ ->
+                values.value = FloatArray(target.size) { i ->
+                    androidx.compose.ui.util.lerp(from[i], target[i], fraction)
+                }
+            }
+        }
+    }
+    return values
+}
+
 @Composable
 internal fun PriceCurve(
     rows: List<PriceEntry>,
@@ -82,14 +100,18 @@ internal fun PriceCurve(
     val start = hourly.first().startTime.toEpochSecond()
     val end = hourly.last().endTime.toEpochSecond()
     val span = (end - start).coerceAtLeast(1)
-    val source =
-        remember(rows, mode, hourly) {
-            if (mode == 0) hourly
-            else
-                rows.filter {
-                    it.endTime.toEpochSecond() > start && it.startTime.toEpochSecond() < end
-                }
+    val intervals = remember(rows, start, end) {
+        rows.filter {
+            it.endTime.toEpochSecond() > start && it.startTime.toEpochSecond() < end
         }
+    }
+    val source = if (mode == 0) hourly else intervals
+    val barAlpha by animateFloatAsState(if (mode == 0) 1f else 0f, tween(320))
+    val steps by animateFloatAsState(if (mode == 2) 1f else 0f, tween(320))
+    val prices by key(market, start) {
+        val target = remember(hourly) { FloatArray(hourly.size) { hourly[it].pricePerKwh.toFloat() } }
+        animatedSeries(target, 340)
+    }
     if (source.isEmpty()) return
     val peak = source.maxOf { abs(it.pricePerKwh) }.coerceAtLeast(.001)
     val roundedMax = ChartYAxisUtils.resolveRoundedScaleMax(peak)
@@ -127,8 +149,10 @@ internal fun PriceCurve(
                 )
             }
         }
-    val margin =
-        with(LocalDensity.current) { (labels.maxOf { it.size.width } + 8.dp.toPx()) * axisProgress }
+    val gutterWidth by animateFloatAsState(
+        with(LocalDensity.current) { labels.maxOf { it.size.width } + 8.dp.toPx() },
+        tween(340),
+    )
     val description = stringResource(R.string.chart_inspect_label)
     val previous = stringResource(R.string.chart_previous_hour)
     val next = stringResource(R.string.chart_next_hour)
@@ -195,12 +219,13 @@ internal fun PriceCurve(
                         }
                     }
         Canvas(Modifier.fillMaxSize().then(gestures)) {
+            val margin = gutterWidth * axisProgress
             val h = size.height - 24.dp.toPx()
             val w = (size.width - margin).coerceAtLeast(1f)
             val step = w / hourly.size
             val scale = peakProgress.coerceAtLeast(.00001f)
-            fun y(row: PriceEntry) =
-                h - h * (abs(row.pricePerKwh).toFloat() / scale).coerceIn(.015f, 1f)
+            fun topOf(price: Float) = h - h * (abs(price) / scale).coerceIn(.015f, 1f)
+            fun y(row: PriceEntry) = topOf(row.pricePerKwh.toFloat())
             fun x(row: PriceEntry) = margin + w * xFraction(row)
             if (axisProgress > 0f)
                 labels.forEachIndexed { index, label ->
@@ -230,14 +255,14 @@ internal fun PriceCurve(
                         ),
                 )
             }
-            if (mode == 0) {
-                source.forEachIndexed { i, row ->
+            if (barAlpha > 0f) {
+                hourly.forEachIndexed { i, row ->
                     val past = current != null && row.endTime <= current.startTime
                     val live =
                         current != null &&
                             row.startTime < current.endTime &&
                             row.endTime > current.startTime
-                    val tone = if (row.pricePerKwh < 0) highlight else primary
+                    val tone = if (prices[i] < 0) highlight else primary
                     val color =
                         when {
                             selected == i -> ink
@@ -245,35 +270,36 @@ internal fun PriceCurve(
                             past -> tone.copy(alpha = .38f)
                             else -> tone.copy(alpha = .77f)
                         }
-                    val top = y(row)
+                    val top = topOf(prices[i])
                     drawRoundRect(
-                        color,
+                        color.copy(alpha = color.alpha * barAlpha),
                         Offset(margin + step * (i + .077f), top),
                         Size(step * .846f, h - top),
                         CornerRadius(step / 2),
                     )
                 }
-            } else {
+            }
+            if (barAlpha < 1f && intervals.isNotEmpty()) {
+                val lineAlpha = 1f - barAlpha
                 val path = Path()
-                path.moveTo(margin, y(source.first()))
-                source.forEachIndexed { i, row ->
+                path.moveTo(margin, y(intervals.first()))
+                intervals.forEachIndexed { i, row ->
                     val right = margin + w * endFraction(row)
                     val p = y(row)
-                    val nextY = y(source.getOrElse(i + 1) { row })
-                    if (mode == 2) {
-                        path.lineTo(right, p)
-                        path.lineTo(right, nextY)
-                    } else {
-                        val mid = (x(row) + right) / 2
-                        path.cubicTo(mid, p, mid, nextY, right, nextY)
-                    }
+                    val nextY = y(intervals.getOrElse(i + 1) { row })
+                    // Shorten the curved part of each interval to a vertical step.
+                    val bend = androidx.compose.ui.util.lerp(x(row), right, steps)
+                    val mid = (bend + right) / 2
+                    path.lineTo(bend, p)
+                    path.cubicTo(mid, p, mid, nextY, right, nextY)
                 }
                 drawPath(
                     path,
                     primary,
+                    alpha = lineAlpha,
                     style =
                         Stroke(
-                            if (mode == 2) 2.25.dp.toPx() else 3.dp.toPx(),
+                            (3f - .75f * steps).dp.toPx(),
                             cap = StrokeCap.Round,
                         ),
                 )
@@ -283,8 +309,9 @@ internal fun PriceCurve(
                 drawPath(
                     path,
                     Brush.verticalGradient(listOf(primary.copy(alpha = .38f), Color.Transparent)),
+                    alpha = lineAlpha,
                 )
-                for (row in source) {
+                for (row in intervals) {
                     if (row.pricePerKwh < 0 || row === current || row === selectedRow) {
                         drawCircle(
                             if (row === selectedRow) ink
@@ -292,6 +319,7 @@ internal fun PriceCurve(
                             if (row === selectedRow || row === current) 5.dp.toPx()
                             else 2.dp.toPx(),
                             Offset(x(row), y(row)),
+                            alpha = lineAlpha,
                         )
                     }
                 }
@@ -302,6 +330,7 @@ internal fun PriceCurve(
         val target =
             if (selectedRow == null || readout == null) null
             else {
+                val margin = gutterWidth * axisProgress
                 val center =
                     margin +
                         (chartWidth - margin) *

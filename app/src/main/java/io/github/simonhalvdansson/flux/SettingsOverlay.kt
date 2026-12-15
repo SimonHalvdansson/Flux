@@ -23,8 +23,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -34,6 +36,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.res.ResourcesCompat
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -72,6 +75,7 @@ internal fun SettingsOverlay(
     market: Market,
     rows: List<PriceEntry>,
     reveal: (Float) -> Unit = {},
+    position: SeekableTransitionState<Sheet?> = remember { SeekableTransitionState(page) },
     scenes: @Composable () -> Unit = {},
     navigate: (Sheet?) -> Unit,
 ) {
@@ -84,11 +88,10 @@ internal fun SettingsOverlay(
         (navigation.transitionState as? NavigationEventTransitionState.InProgress)
             ?.latestEvent
             ?.progress
-    val position = remember { SeekableTransitionState(page) }
     val transition = rememberTransition(position, label = "Preferences")
     LaunchedEffect(page, gesture) {
         if (gesture != null && page != null)
-            position.seekTo(gesture.coerceIn(0f, 1f), page.parent())
+            position.seekTo(.30f * gesture.coerceIn(0f, 1f), page.parent())
         else position.animateTo(page)
     }
     val progress by
@@ -166,12 +169,12 @@ internal fun SettingsOverlay(
                     }
                     Box(
                         Modifier.size(48.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(radius))
                             .then(
                                 if (!open)
                                     Modifier.testTag("settings").clickable(
                                         interactions,
-                                        null,
+                                        ripple(),
                                         role = Role.Button,
                                     ) {
                                         navigate(Sheet.General)
@@ -193,11 +196,11 @@ internal fun SettingsOverlay(
                                 transitionSpec = {
                                     val returning = initialState?.parent() == targetState
                                     val sign = if (returning) -1 else 1
-                                    ((fadeIn(tween(170, 85)) +
+                                    ((fadeIn(tween(255, 35, easing = LinearEasing)) +
                                             slideInHorizontally(tween(270)) {
                                                 sign * it / 12
                                             }) togetherWith
-                                            (fadeOut(tween(135)) +
+                                            (fadeOut(tween(265, easing = LinearEasing)) +
                                                 slideOutHorizontally(tween(245)) {
                                                     -sign * it / 12
                                                 }))
@@ -341,32 +344,38 @@ private fun SceneLighting() {
     ) {
         prefs.edit().putBoolean(AppearancePreferences.FOLLOW_SUN, fixed != null).apply()
     }
-    AnimatedVisibility(fixed != null) {
-        var minute by remember { mutableFloatStateOf((fixed ?: 1050).toFloat()) }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 10.dp)) {
-            val time = java.time.LocalTime.ofSecondOfDay(minute.roundToInt() * 60L)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Ink(stringResource(R.string.light_fixed), 16, 700, Modifier.weight(1f))
-                Ink(time.toString(), 22, 730)
-            }
-            val slider = rememberSliderState(value = minute / 1439f)
-            val label = stringResource(R.string.light_time)
-            Slider(
-                state = slider,
-                onValueChange = {
-                    minute = it * 1439
-                    slider.value = it
-                },
-                onValueChangeFinished = {
-                    prefs
-                        .edit()
-                        .putInt(AppearancePreferences.FIXED_TIME, minute.roundToInt())
-                        .apply()
-                },
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
-            )
-            Ink(stringResource(R.string.light_fixed_detail), 14)
+    val enabled = fixed != null
+    val opacity by animateFloatAsState(if (enabled) 1f else .48f)
+    var minute by remember(prefs) {
+        mutableFloatStateOf(AppearancePreferences.savedMinutes(prefs).toFloat())
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 10.dp)
+            .graphicsLayer { alpha = opacity }
+    ) {
+        val time = java.time.LocalTime.ofSecondOfDay(minute.roundToInt() * 60L)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Ink(stringResource(R.string.light_fixed), 16, 700, Modifier.weight(1f))
+            Ink(time.toString(), 22, 730)
         }
+        val slider = rememberSliderState(value = minute / 1439f)
+        val label = stringResource(R.string.light_time)
+        Slider(
+            state = slider,
+            enabled = enabled,
+            onValueChange = {
+                minute = it * 1439
+                slider.value = it
+            },
+            onValueChangeFinished = {
+                prefs
+                    .edit()
+                    .putInt(AppearancePreferences.FIXED_TIME, minute.roundToInt())
+                    .apply()
+            },
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+        )
+        Ink(stringResource(R.string.light_fixed_detail), 14)
     }
 }
 
@@ -393,7 +402,7 @@ internal fun Setting(
         horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Glyph(icon)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy((-2).dp)) {
             Ink(title, 16, 680)
             if (detail.isNotBlank())
                 Ink(detail, 13, 510, color = LocalContentColor.current.copy(alpha = .8f))
@@ -625,18 +634,15 @@ private fun FeeEditor(market: Market, close: () -> Unit) {
                 val v = raw.replace(',', '.').toDoubleOrNull()
                 if (v == null || !v.isFinite() || v < 0.0) error = true
                 else {
-                    prefs
-                        .edit()
-                        .putString(
-                            GridFeePreferences.getPreferenceKey(market.country, market.zone),
-                            raw,
-                        )
-                        .apply()
-                    WidgetPresenceUtils.runUpdateAsync(
-                        context,
-                        WidgetPresenceUtils::updateAllWidgets,
-                    )
                     close()
+                    val key = GridFeePreferences.getPreferenceKey(market.country, market.zone)
+                    if (prefs.getString(key, null) != raw) {
+                        prefs.edit().putString(key, raw).apply()
+                        WidgetPresenceUtils.runUpdateAsync(context) {
+                            if (WidgetPresenceUtils.hasAnyWidgetInstances(it))
+                                WidgetPresenceUtils.updateAllWidgets(it)
+                        }
+                    }
                 }
             },
         ) {
@@ -722,29 +728,33 @@ private fun ChartPreferences(market: Market, rows: List<PriceEntry>) {
 @Composable
 private fun About(licenses: () -> Unit) {
     val uri = LocalUriHandler.current
-    val context = LocalContext.current
+    val theme = LocalContext.current.theme
+    val resources = LocalResources.current
     val replay = stringResource(R.string.replay_icon)
+    val fluxUrl = stringResource(R.string.about_flux_github_url)
+    val mirrorUrl = stringResource(R.string.about_entsoe_mirror_github_url)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val mark =
-            remember(context) {
-                context.getDrawable(R.drawable.flux_mark_motion)!!.mutate()
+        key(LocalConfiguration.current, theme) {
+            val mark = remember {
+                ResourcesCompat.getDrawable(resources, R.drawable.flux_mark_motion, theme)!!
+                    .mutate()
                     as android.graphics.drawable.AnimatedVectorDrawable
             }
-        AndroidView(
-            factory = { ctx ->
-                val bg = ctx.getDrawable(R.mipmap.ic_launcher_background)
-                android.widget.ImageView(ctx).apply {
-                    setImageDrawable(android.graphics.drawable.AdaptiveIconDrawable(bg, mark))
-
-                    post { mark.start() }
-                }
-            },
-            modifier =
-                Modifier.size(86.dp)
-                    .semantics { contentDescription = replay }
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button) { mark.start() },
-        )
+            AndroidView(
+                factory = { ctx ->
+                    val bg = ctx.getDrawable(R.mipmap.ic_launcher_background)
+                    android.widget.ImageView(ctx).apply {
+                        setImageDrawable(android.graphics.drawable.AdaptiveIconDrawable(bg, mark))
+                        post { mark.start() }
+                    }
+                },
+                modifier =
+                    Modifier.size(86.dp)
+                        .semantics { contentDescription = replay }
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button) { mark.start() },
+            )
+        }
     }
     Ink(stringResource(R.string.about_version_format, BuildConfig.VERSION_NAME), 16, 700)
     Ink(stringResource(R.string.about_description), 15)
@@ -753,14 +763,14 @@ private fun About(licenses: () -> Unit) {
         "",
         R.drawable.ic_link_preview_github,
     ) {
-        uri.openUri(context.getString(R.string.about_flux_github_url))
+        uri.openUri(fluxUrl)
     }
     Setting(
         stringResource(R.string.about_entsoe_mirror_github_button),
         "",
         R.drawable.ic_link_preview_github,
     ) {
-        uri.openUri(context.getString(R.string.about_entsoe_mirror_github_url))
+        uri.openUri(mirrorUrl)
     }
     Setting(stringResource(R.string.licenses), "", R.drawable.ic_attribution, run = licenses)
 }
@@ -863,20 +873,18 @@ private val notices =
 private fun NoticeBody(item: Notice) {
     val context = LocalContext.current
     val uri = LocalUriHandler.current
-    val body by
-        produceState("", item) {
-            value =
-                withContext(Dispatchers.IO) {
-                    when {
-                        item.file != null ->
-                            context.assets.open("licenses/" + item.file).bufferedReader().use {
-                                it.readText()
-                            }
-                        item.name == "Natural Earth" ->
-                            context.getString(R.string.license_earth_notice)
-                        else -> context.getString(R.string.license_product_sans_notice)
+    val body =
+        when {
+            item.file != null ->
+                produceState("", context, item.file) {
+                    value = withContext(Dispatchers.IO) {
+                        context.assets.open("licenses/" + item.file).bufferedReader().use {
+                            it.readText()
+                        }
                     }
-                }
+                }.value
+            item.name == "Natural Earth" -> stringResource(R.string.license_earth_notice)
+            else -> stringResource(R.string.license_product_sans_notice)
         }
     Ink(item.creator, 18, 700)
     Ink(item.terms)

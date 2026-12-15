@@ -1,0 +1,1071 @@
+"""Lisbon • a Remodelado climbing the calçada in Alfama.
+
+The street follows a crest, then bends sharply below the camera. Model the
+near buildings at full height and step down in scale towards the Tagus.
+"""
+from random import Random
+from hillside import bevel, key, moments
+
+
+def height(d, y):
+    return (y - .16849 * d) / .98570 + 3.76
+
+
+def level(d):
+    y = -6.85 + .082 * (d + 13) - .0065 * max(0, -13-d)**2 + .008 * max(0, d)**2
+    return height(d, y)
+
+
+class Pieces:
+    """Batch the smaller fittings of each craft in their own local axes."""
+    def __init__(self, point=xyz):
+        self.pt = point
+        self.vs, self.fs, self.ma, self.idx = [], [], {}, []
+
+    def add(self, vs, fs, mat):
+        base = len(self.vs)
+        self.vs.extend(vs)
+        self.fs.extend(tuple(base + i for i in f) for f in fs)
+        self.idx.extend([self.ma.setdefault(mat, len(self.ma))] * len(fs))
+
+    def face(self, pts, mat):
+        self.add([self.pt(*p) for p in pts], [range(len(pts))], mat)
+
+    def block(self, x, d, z, w, l, h, m):
+        self.add([self.pt(x+i*w/2, d+j*l/2, z+k*h/2)
+                  for k in (-1,1) for j in (-1,1) for i in (-1,1)],
+                 [(0,2,3,1), (4,5,7,6), (0,1,5,4), (1,3,7,5), (3,2,6,7), (2,0,4,6)], m)
+
+    def shaft(self, p1, p2, r, mat, tip=None, n=7):
+        a, b = self.pt(*p1), self.pt(*p2)
+        u = (b-a).normalized()
+        v = u.orthogonal().normalized()
+        w = u.cross(v)
+        self.add([p+t*(v*cos(i*2*pi/n)+w*sin(i*2*pi/n))
+                  for p,t in [(a,r), (b,r if tip is None else tip)] for i in range(n)],
+                 [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+                 + [reversed(range(n)),range(n,2*n)], mat)
+
+    def line(self, pts, r, m, n=6):
+        for a,b in zip(pts, pts[1:]):
+            self.shaft(a, b, r, m, n=n)
+
+    def tuft(self, p, r, mat, aspect=1):
+        # Loose, irregular facets catch slivers of sunlight along the eaves.
+        v = self.pt(*p)
+        t = rand(0, 1.57)
+        self.add([v + Vector((cos(t+j*pi/2),sin(t+j*pi/2),rand(-.21,.21)*aspect))*r
+                  for j in range(4)] + [v + up*(r*aspect*i) for i in (-.83,.97)],
+                 [(j,(j+1)%4,5) for j in range(4)] + [((j+1)%4,j,4) for j in range(4)],mat)
+
+    def finish(self, label, edge=0):
+        if self.vs:
+            ob = mesh(label, self.vs, self.fs, list(self.ma), False, self.idx)
+            return bevel(ob, edge)
+
+
+iron = surface('Lamp black', '253038', .33, .36)
+bronze = surface('Bell brass', 'dc9755', .24, .59)
+enamel = surface('Tram yellow', 'ffc707', .302, .08)
+sunny = surface('Sunflower', 'ffdc16', .325, .08)
+cream = surface('Old ivory', 'fff3d9', .37)
+teak = surface('Varnished teak', '864426', .33, .08, ('462219',(3,3,12),.006))
+frame = surface('Carriage red', '792c1d', .38, .27)
+tin = surface('Canvas roof', 'a69584', .39, .18, ('6c5d55',(3,4,6),.009))
+bulb = surface('Filament', 'ffe699', glow=8)
+stop = surface('Marker light', 'ff6519', glow=2.75)
+cabin = surface('Saloon interior', '624536', .21, .38, glow=.57)
+blinds = surface('Buttercup lamp', 'ffb651', glow=3.3)
+steel = surface('Nickel rail', 'b4aea0', .21, .73)
+ground = surface('Setts', '685b54', .45, .1, ('312e2d',(4,5,4),.022))
+
+# Remodelado. The waist follows a rounded three-pane front. Place the
+# undercarriage and side windows on the same incline as the rails.
+front = -13
+offset = -.34
+turn = .177
+length = 11.4
+
+
+def tram(x, l, z):
+    d = front + cos(turn)*l - sin(turn)*x
+    return xyz(offset + sin(turn)*l + cos(turn)*x, d, level(d)+z)
+
+
+def nose(x):
+    return .048*x*x + .18*(abs(x)/2.23)**8
+
+
+def surround(x, end):
+    return [(-x, length-end-.43)] + [(x*i/8, end+nose(2.23*i/8)) for i in range(-8,9)] + [(x,length-end-.43)]
+
+
+def shell(label, profile, mat, radius=.022):
+    rings = [surround(x,d) for x,d,z in profile]
+    n = len(rings[0])
+    vs = [tram(x,l,z) for ring,(_,_,z) in zip(rings, profile) for x,l in ring]
+    fs = [tuple(reversed(range(n))),tuple(range(len(vs)-n,len(vs)))]
+    for j in range(0,len(vs)-n,n):
+        fs.extend((j+i,j+(i+1)%n,j+(i+1)%n+n,j+i+n) for i in range(n))
+    return bevel(mesh(label,vs,fs,mat),radius)
+
+
+group('09  •  Ascending tram')
+shell('Skirt', [(2.13,.09,1.05), (2.2,.03,1.34), (2.2,.03,3.28)], enamel, .055)
+shell('Saloon', [(2.09,3.7,3.27), (2.09,3.7,5.76)], cabin)
+shell('Clerestory', [(2.3,-.075,5.74), (2.31,-.09,6.16), (2.15,.06,6.34)], cream, .047)
+shell('Cambered roof', [(2.37,-.14,6.28), (2.26,-.12,6.42), (1.76,.28,6.73),
+                         (1.02,.63,6.84), (.46,.82,6.87)], tin, .041)
+group('10  •  Brass and coachwork')
+shell('Bumper', [(2.1,.041,.8), (2.19,-.025,.91), (2.2,-.04,1.16)], frame)
+shell('Rub strip', [(2.22,-.022,1.15), (2.22,-.022,1.56)], sunny)
+shell('Window ledge', [(2.23,-.045,3.21), (2.23,-.045,3.34)], frame)
+shell('Sill', [(2.23,-.045,3.31), (2.23,-.045,3.43)], cream)
+shell('Cantrail', [(2.39,-.17,6.21), (2.39,-.17,6.32)], iron)
+shell('Rain gutter', [(2.22,-.02,1.53), (2.22,-.02,1.59)], enamel)
+
+car = Pieces(tram)
+car.block(0,5.5,.77,3.42,10.54,.66,iron)
+for z, d in ((.29,-.48),(.47,-.37),(.67,-.26)):
+    car.block(0,d,z,2.73,.092,.079,frame)
+for x in (-1.25,0,1.25):
+    car.shaft((x,-.49,.23),(x,-.18,.78),.053,frame)
+    car.shaft((x,-.24,.73),(x,.5,.82),.043,iron)
+for sign in (-1,1):
+    for y in (3.09,7.98):
+        rod(tram(sign*.91,y,.65),tram(sign*1.22,y,.65),.61,iron,n=25)
+        rod(tram(sign*1.21,y,.65),tram(sign*1.24,y,.65),.42,'534e41',n=20)
+    car.block(sign*1.83,5.6,.72,.13,8.48,.16,iron)
+    car.block(sign*2.18,5.5,2.1,.06,9.9,.085,sunny)
+    car.block(sign*2.061,1.25,4.53,.101,1.95,2.32,teak)
+    car.block(sign*2.062,6.371,4.53,.106,8.44,2.32,cabin)
+    car.block(sign*2.084,.472,4.54,.174,.178,2.47,cream)
+# Pair of folding doors with a narrow footboard.
+for d in (1.33,10.04):
+    car.block(2.21,d,3.27,.092,1.65,4.52,teak)
+    car.block(2.48,d,.84,.57,1.76,.12,iron)
+    car.block(2.49,d,.91,.54,1.74,.043,steel)
+    for sign in (-1,1):
+        car.block(2.263,d+sign*.381,4.45,.042,.61,1.86,cabin)
+        car.block(2.276,d+sign*.381,2.17,.044,.62,1.88,frame)
+        car.shaft((2.39,d+sign*.76,1.09),(2.39,d+sign*.76,4.63),.04,bronze)
+
+# Transoms, sash windows and reflection strips.
+for i in range(7):
+    l = 2.2+(i+.5)
+    car.block(2.13,l,4.57,.12,.97,2.25,teak)
+    car.block(2.205,l,4.56,.05,.84,2.06,cabin)
+    car.block(2.241,l,5.22,.05,.81,.44,'aa794b' if i%3 else 'b58161')
+    car.block(2.25,l-.5,4.61,.092,.095,2.36,cream)
+    car.block(2.26,l,4.96,.075,.98,.061,bronze)
+    car.block(2.26,l+.32,4.32,.026,.043,1.12,'976749')
+    car.block(2.221,l,5.815,.052,.68,.12,iron)
+    for j in (-1,0,1):
+        car.block(2.25,l+j*.18,5.81,.035,.045,.115,cream)
+
+# Visible through lightly reflective flat panes, the cab has a timber
+# partition, handrails, sprung seats and an overhead luggage rack.
+for sign in (-1,1):
+    car.block(sign*1.393,2.63,4.517,1.338,.129,2.38,teak)
+    car.block(sign*1.394,2.51,4.623,1.083,.145,1.808,cabin)
+    car.block(sign*.571,2.53,4.521,.101,.159,2.36,teak)
+    car.shaft((sign*.673,2.046,3.274),(sign*.673,2.046,5.699),.042,bronze)
+    car.shaft((sign*1.604,1.595,3.269),(sign*1.604,1.595,5.682),.036,bronze)
+    car.block(sign*1.852,1.426,4.74,.111,.177,.604,blinds)
+    car.block(sign*1.851,1.43,5.087,.206,.241,.102,bronze)
+    car.block(sign*1.851,1.43,4.392,.206,.241,.102,bronze)
+    for x in (.893,1.67):
+        car.block(sign*x,2.31,3.751,.526,.143,.871,'472b21')
+        car.block(sign*x,2.227,3.769,.482,.04,.748,'784738')
+        car.shaft((sign*(x-.214),2.237,4.139),(sign*(x+.214),2.237,4.139),.036,bronze)
+    for j in range(5):
+        car.block(sign*1.331,2.402,5.066+j*.096,1.134,.052,.056,teak)
+car.block(0,2.506,5.391,1.23,.154,.378,teak)
+car.block(0,2.414,5.391,1.062,.066,.279,blinds)
+car.block(0,.489,3.519,1.006,.394,.265,iron)
+car.shaft((.031,.437,3.637),(.043,.687,3.856),.067,bronze)
+car.shaft((-.243,.687,3.856),(.213,.687,3.856),.039,teak)
+car.shaft((-1.86,1.678,5.208),(1.86,1.678,5.208),.027,bronze)
+for x in (-1.236,-.452,.488,1.146):
+    car.line([(x,1.678,5.206),(x,1.674,4.913),(x-.092,1.674,4.732),
+              (x+.092,1.674,4.732),(x,1.674,4.913)],.014,'685134')
+
+def pane(u, v, z):
+    return tram(u,nose(u)+v,z)
+
+
+for i in (-1,0,1):
+    x = i*1.406
+    sash = Pieces(pane)
+    sash.face([(x-.642,-.026,3.501),(x+.642,-.026,3.501),
+               (x+.642,-.026,5.741),(x-.642,-.026,5.741)],glazing)
+    sash.block(x,-.039,5.638,1.317,.109,.124,teak)
+    sash.block(x,-.026,3.524,1.328,.123,.171,teak)
+    sash.block(x,-.064,3.609,1.32,.095,.039,bronze)
+    sash.block(x,-.023,4.964,1.24,.067,.064,teak)
+    for s in (-1,1):
+        sash.block(x+s*.573,-.027,4.568,.098,.138,2.174,teak)
+        sash.block(x+s*.52,-.072,4.572,.027,.033,2.091,bronze)
+        sash.block(x+s*.68,.012,4.57,.134,.162,2.43,cream)
+        sash.block(x+s*.396,-.107,3.504,.078,.031,.037,bronze)
+    if i:
+        sash.block(x,-.027,4.558,.052,.107,2.025,teak)
+    else:
+        sash.shaft((x-.431,-.116,3.563),(x+.134,-.116,4.365),.021,iron)
+        sash.shaft((x-.152,-.122,4.365),(x+.415,-.122,4.365),.022,iron)
+        sash.shaft((x-.432,-.094,3.564),(x-.432,-.148,3.564),.052,iron)
+    sash.finish('Mahogany sash',.011)
+    for j in range(9):
+        a,b = x-.67+j*.149, x-.67+(j+1)*.149
+        za = 5.587+.097*(1-((a-x)/.67)**2)
+        zb = 5.587+.097*(1-((b-x)/.67)**2)
+        car.face([(a,nose(a)-.05,za),(b,nose(b)-.05,zb),(b,nose(b)-.05,5.84),
+                  (a,nose(a)-.05,5.84)], cream)
+        car.shaft((a,nose(a)-.064,za),(b,nose(b)-.064,zb),.027,bronze)
+for x in (-2.11,-1.41,1.41,2.11):
+    car.block(x,nose(x)+.012,2.375,.043,.086,1.61,'e5a117')
+    for z in (1.68,3.08):
+        car.shaft((x,nose(x),z),(x,nose(x)-.05,z),.032,bronze)
+# Coach trim, step lighting and the central coupler.
+for x in (-1.756,1.756):
+    car.shaft((x,nose(x)-.039,2.761),(x,nose(x)-.074,2.761),.062,bronze)
+    car.line([(x,nose(x)-.037,2.866),(x,nose(x)-.117,2.81),
+              (x,nose(x)-.117,2.465),(x,nose(x)-.03,2.422)],.022,bronze)
+for j in range(-6,7):
+    x = j*.318
+    car.shaft((x,nose(x)-.047,.956),(x,nose(x)-.082,.956),.034,bronze)
+car.block(0,-.074,.937,.301,.123,.182,iron)
+car.shaft((0,-.122,.921),(0,-.394,.845),.079,iron)
+car.shaft((0,-.373,.848),(0,-.451,.826),.117,bronze)
+for x in (-1.34,1.34,0):
+    y = nose(x)-.012
+    z,r = (1.374,.134) if x else (2.074,.351)
+    for d,scale,m in ((-.055,1.11,iron),(-.106,1,bronze),(-.137,.838,iron),(-.148,.779,cream),(-.161,.664,bulb if not x else stop),(-.182,.344,bulb)):
+        rod(tram(x,y,z),tram(x,y+d,z),r*scale,m,n=32)
+lamp('Headlamp',tram(0,-.37,2.08),39,.36,'ffca6c')
+lamp('Pool of light',tram(0,-.55,2.07),570,1.1,'ffb15d',tram(-.81,-6,.07))
+car.block(0,5.38,6.939,3.16,8.41,.383,iron)
+car.block(0,5.38,7.21,3.32,8.64,.17,tin)
+car.block(0,1.1,6.9,2.24,.37,.56,cream)
+car.block(0,.905,6.94,1.88,.047,.32,iron)
+for j in range(5):
+    car.block(1.605,2.04+j*1.59,6.95,.05,1.04,.22,bronze)
+for j in (-1,1):
+    car.shaft((j*1.1,3.15,7.31),(j*.93,3.15,7.56),.09,iron)
+car.block(0,3.15,7.58,2.16,.41,.12,iron)
+car.shaft((2.169,1.812,5.868),(2.596,1.526,5.868),.037,iron)
+car.shaft((2.596,1.526,5.868),(2.596,1.526,5.441),.029,iron)
+car.block(2.599,1.529,5.363,.232,.139,.33,iron)
+car.block(2.599,1.446,5.372,.166,.041,.243,steel)
+car.shaft((0,1.134,7.222),(0,1.134,7.511),.181,bronze,.063)
+car.shaft((0,1.134,7.522),(0,1.134,7.585),.071,iron)
+for j in range(7):
+    car.block(1.516,1.947+j*1.041,7.302,.054,.918,.051,'4b4541')
+for x in (-1.21,1.21):
+    car.shaft((x,.831,6.849),(x,10.103,6.849),.019,'594c42')
+car.finish('Tram • details',.016)
+lamp('Remodelado • vestibule',tram(0,1.321,5.302),35,.531,'ffc471')
+
+# A double bend in granite cobbles. The rail heads are continuous polished
+# bands above a dark groove. The stone courses follow the curves.
+def centre(d):
+    if d < front:
+        return offset + 1.87*sin(.096*(d-front)) + .00188*max(0,-d-31)**2
+    return offset + (d-front)*.179 - .012*max(0,d+2)**2 + .008*max(0,d-8)**2
+
+
+def rail(x,d,z):
+    # The tracks widen with the setts below the lens. Above the crest the
+    # gauge matches the wheelset all the way to the saloon's rear axle.
+    spread = 1 + .016*max(0,front-d)
+    return xyz(centre(d)+x*spread, d, level(d)+z)
+
+
+def curb(d):
+    return 2.34 + .103*max(0,3-d) - .033*max(0,front-d) + .012*max(0,-38-d)
+
+
+def square(x,d,z):
+    return xyz(x,d,level(d)+z)
+
+
+def path(s,d):
+    return centre(d)+s*curb(d)
+
+
+def cobble(batch, xa, xb, xc, xd, d, e, z, m):
+    # chamfered upper face, shared bottom concealed by mortar
+    a = min(.04, (xb-xa)*.17)
+    batch.add([batch.pt(x, y, z+dz) for x,y,dz in [
+        (xa,d,-a), (xb,d,-a), (xd,e,-a), (xc,e,-a),
+        (xa+a,d+a,0), (xb-a,d+a,0), (xd-a,e-a,0), (xc+a,e-a,0)]],
+        [(4,5,6,7),(0,1,5,4),(1,3,7,5),(3,2,6,7),(2,0,4,6)], m)
+
+
+stones = Random(421)
+
+
+def sett(batch, a, b, d, e, z, m):
+    # Weathered edges follow the curve of each course. Stagger the joints
+    # and give the polished stone crowns a little individual camber.
+    r = min(.124,(b-a)*curb(d)*.341)
+    x0,y0 = path(a,d)+.01,path(a,e)+.01
+    x1,y1 = path(b,d)-.01,path(b,e)-.01
+    outline = [(x0+r,d),(x1-r,d),(x1,d+r),(y1,e-r),
+               (y1-r,e),(y0+r,e),(y0,e-r),(x0,d+r)]
+    dx = stones.uniform(-.02,.02)
+    dy = stones.uniform(-.013,.013)
+    u,v = (x0+y0+x1+y1)/4,(d+e)/2
+    slope = stones.uniform(-.073,.073)
+    vs = [batch.pt(x,y,z-.059) for x,y in outline]
+    vs += [batch.pt(u+(x-u)*.825+dx,v+(y-v)*.831+dy,z+slope*(y-v)) for x,y in outline]
+    batch.add(vs,[(k,(k+1)%8,(k+1)%8+8,k+8) for k in range(8)]+[range(8,16)],m)
+
+
+group('09  •  Street grade')
+for k in range(5):
+    base = Pieces(square)
+    for i in range(30):
+        d = -59+(k*30+i)*.46
+        base.face([(-20,d,-.043),(20,d,-.043),(20,d+.46,-.043),(-20,d+.46,-.043)],ground)
+    base.finish('Setts • mortar')
+group('11  •  Calçada')
+road = Pieces(square)
+setts = [surface('Granite %s'%i,c,.173+i*.023,.12) for i,c in enumerate(
+    ('685f61','746d67','918274','655c59','9b8c7c','8a7a6a','737479','645e5c'))]
+limestone = [surface('Limestone %s'%i,c,.56) for i,c in enumerate(
+    ('e4d3b7','d3bfa7','ecd6bc','c7b7a8','ceb69d'))]
+basalt = ['645c56','635c59','726762']
+for j in range(148):
+    d, e = -59+j*.46, -59+(j+1)*.46
+    # A finer bond approaching the foreground keeps the gaps in scale.
+    n = int((2.34 + .103*max(0,3-d-.23) + .048*max(0,-22-d-.23))*4.31)
+    edges = [0] + [(k+.5*(j%2)+stones.uniform(-.102,.102))/n for k in range(1,n)]+[1]
+    for a,b in zip(edges,edges[1:]):
+        sett(road,2*a-1,2*b-1,d,e-.01,rand(-.011,.009),choose(setts))
+    for sign in (-1,1):
+        a,b = path(sign,d),path(sign,e)
+        road.face([(a,d,.156),(b,e,.156),(19*sign,e,.156),(19*sign,d,.156)],'8c7d70')
+        road.face([(a,d,-.08),(b,e,-.08),(b,e,.158),(a,d,.158)],'a19281')
+        if j%2 == 0:
+            c = path(sign,e+.46)
+            l,r = sorted((a,a+sign*.47))
+            s,t = sorted((c,c+sign*.47))
+            cobble(road,l,r,s,t,d,e+.435,.218,choose(limestone))
+        for k in range(30):
+            l,r = sorted((a+sign*(.49+k*.377),a+sign*(.85+k*.377)))
+            s,t = sorted((b+sign*(.49+k*.377),b+sign*(.85+k*.377)))
+            if min(abs(l),abs(r)) > 18: break
+            black = k % 12==0 or abs((k%12)-5.5-2.06*sin(.266*j))<1.13
+            cobble(road,l,r,s,t,d,e-.016,.18,choose(basalt if black else limestone))
+road.finish('Calçada portuguesa • basalt in limestone')
+tracks = Pieces(rail)
+for sign in (-1,1):
+    for x,w,z,m in [(1.097,.302,.031,iron),(1.143,.128,.064,steel),(.986,.043,.052,'c69763')]:
+        for i in range(170):
+            d = -59 + i*.4
+            a,b = sign*x-w/2,sign*x+w/2
+            tracks.face([(a,d,z),(b,d,z),(b,d+.4,z),(a,d+.4,z)],m)
+            if m==steel:
+                tracks.face([(a-.018,d,.036),(a,d,z),(a,d+.4,z),(a-.018,d+.4,.036)],steel)
+                tracks.face([(b,d,z),(b+.018,d,.036),(b+.018,d+.4,.036),(b,d+.4,z)],steel)
+tracks.finish('Grooved rails')
+
+# Warm limewash, tile, stone and painted joinery.
+plinth = surface('Lioz', 'e4ceb4', .64, texture=('ad8c70',(2,2,4),.022))
+mould = surface('Carved limestone', 'fff2d8', .58, texture=('d2b597',(4,4,4),.018))
+plaster = surface('Limewash', 'ffe8c6', texture=('d8bda0',(3,3,3),.041))
+ochre = surface('Gamboge', 'ffcc6f', texture=('da883a',(2,2,3),.051))
+rose = surface('Salmon pink', 'ffc8ac', texture=('cc6c5d',(1.2,1,2),.044))
+glaze = surface('Azulejos', 'e2ebed', .32, texture=('b3c4cd',(4,4,3),.008))
+ink = surface('Cobalt', '103e94', .32)
+wash = surface('Frit', '2e6aa7', .42)
+terracotta = surface('Barrel tile', 'b9542d', texture=('732c16',(3,4,2),.01))
+tile_clay = [terracotta,'c7704b','a2452e','cb5631','d66a39','b94d2c']
+olive = surface('Shutter green', '275849', .34)
+lit = surface('Lamp-lit apartments', 'e78630', .225, .24, glow=1.14)
+warm = surface('Candle-lit apartments', 'b56623', .26, .28, glow=.76)
+shade = surface('Shaded apartments', '345167', .23, .27)
+linen = surface('Voile curtains', 'e4bc97', .52, texture=('b18158',(9,12,.34),.004), glow=.395)
+rosewood = surface('Cedar', '592c18', .43)
+greens = ['30481b','5f771e','66822a','405125','578427','79982f','375122']
+geranium = ['cf102a','ff1f29','ff4654','d9173d','f4474d','ffb58c']
+purple = ['e11b99','f71c9a','ff64bc','eb0875','df2180','b1006f','cc1888','ff5bb9']
+
+
+def flowers(p, x, d, z, count, radius=.09, petals=geranium):
+    for i in range(count):
+        a = i*2.4
+        u, v = x+radius*1.14*cos(a), d+radius*1.39*sin(a)
+        h = z+rand(-.58,.71)*radius
+        p.tuft((u,v,h),rand(.67,1.42)*radius,choose(greens),rand(.55,1.73))
+        if i%2:
+            p.tuft((u,v-.046,h+radius*.88),rand(.49,.97)*radius,choose(petals))
+
+
+def pattern(tiles, u0, u1, lo, hi):
+    # A repeated cobalt quatrefoil on glazed white tiles. Separate decoration
+    # planes keep the edge of each painted petal sharp at oblique angles.
+    n = round((u1-u0)/.523)
+    dx, dz = (u1-u0)/n, 1.067
+    def mark(shape, shift, color):
+        tiles.face([(x+i*dx,y+shift,z+j*dz) for i,j in shape],color)
+    for row in range(int((hi-lo)/dz)):
+        z, y = hi-(row+.5)*dz, -.016
+        for j in range(n):
+            x = u0+(j+.5)*dx
+            mark([(0,-.48),(.48,0),(0,.48),(-.48,0)],0,ink)
+            mark([(0,-.38),(.38,0),(0,.38),(-.38,0)],-.002,glaze)
+            for sx in (-1,1):
+                for sz in (-1,1):
+                    mark([(sx*i,sz*k) for i,k in ((.146,.495),(.495,.133),(.495,.495))],0,wash)
+                    mark([(sx*i,sz*k) for i,k in ((0,.04),(.17,.03),(.233,.233),(.03,.17))],-.004,ink)
+            mark([(0,-.069),(.067,0),(0,.069),(-.067,0)],-.005,wash)
+
+
+def arc(x, v, z, r, h, a=0, b=pi, count=16):
+    return [(x+r*cos(a+(b-a)*j/count),v,z+h*sin(a+(b-a)*j/count)) for j in range(count+1)]
+
+
+def doorway(p, x, sill, w, h):
+    rise = w*.91
+    z = sill+h-rise
+    for m,v,f in ((mould,-.15,1.24),(iron,-.195,1.02),(olive,-.207,.94)):
+        p.block(x,v+.033,(z+sill)/2,w*f,.066,z-sill,m)
+        p.face(arc(x,v,z,w*f/2,rise*f),m)
+    for i in range(11):
+        a, b = i*pi/11+.008,(i+1)*pi/11-.008
+        p.face(arc(x,-.24,z,w*.625,rise*1.25,a,b,3)+arc(x,-.24,z,w*.518,rise*1.03,b,a,3),plinth)
+    for s in (-1,1):
+        p.block(x+s*w*.565,-.18,z,.177,.194,.126,plinth)
+        p.block(x+s*w*.213,-.237,(z+sill)*.5,w*.342,.051,z-sill-.16,'173735')
+        p.block(x+s*w*.213,-.275,(z+sill)*.5,w*.298,.046,z-sill-.26,olive)
+        p.block(x+s*w*.213,-.311,sill+.91,w*.33,.04,.09,'254439')
+        p.shaft((x+s*w*.062,-.275,sill+1.3),(x+s*w*.062,-.357,sill+1.3),.064,bronze)
+        for k in range(3):
+            p.shaft((x,-.232,z),(x+s*w*.44*cos(.51*k),-.234,z+rise*.91*sin(.51*k)),.025,iron)
+    p.block(x,-.22,z,w,.124,.106,teak)
+    p.block(x,-.294,sill,w*1.28,.55,.164,mould)
+    p.block(x,-.439,sill-.14,w*1.35,.818,.139,plinth)
+    p.block(x,-.417,sill-.89,w*1.34,.813,1.399,plinth)
+
+
+def balcony(p, flowers_p, x, sill, w, planted):
+    width = w+.51
+    p.block(x,-.427,sill-.064,width,.846,.156,mould)
+    p.block(x,-.388,sill-.178,width-.12,.78,.083,plinth)
+    n = max(7, int(width/.152))
+    for s in (-1,1):
+        u = x+s*(width/2-.13)
+        p.block(u,-.362,sill-.329,.125,.593,.202,plinth)
+        p.shaft((u,-.704,sill-.21),(u,-.057,sill-.714),.079,iron)
+        for j in range(4):
+            v = -.221-j*.194
+            p.shaft((x+s*width/2,v,sill),(x+s*width/2,v,sill+1.184),.027,iron)
+        p.shaft((x+s*width/2,-.854,sill+1.187),(x+s*width/2,0,sill+1.187),.037,iron)
+    for z in (.165,.926,1.18):
+        p.block(x,-.83,sill+z,width+.079,.065,.063,iron)
+    for j in range(n+1):
+        u = x-width/2+width*j/n
+        p.block(u,-.83,sill+.611,.027,.045,1.203,iron)
+        p.block(u,-.837,sill+.936,.042,.071,.083,bronze)
+        if j<n:
+            p.line([(u,-.84,sill+.55),(u+width/n*.5,-.84,sill+.18),
+                    (u+width/n,-.84,sill+.55),(u+width/n*.5,-.84,sill+.91),
+                    (u,-.84,sill+.55)],.014,iron,n=4)
+    if planted:
+        for j in (-1,0,1):
+            p.shaft((x+j*.417,-.608,sill+.085),(x+j*.417,-.608,sill+.584),.178,terracotta,.268,n=11)
+            flowers(flowers_p,x+j*.417,-.599,sill+.708,21,.155)
+        p.block(x,-.798,sill+1.125,width*.93,.249,.238,olive)
+        for j in range(18):
+            u = x+(j/17-.5)*width
+            flowers(flowers_p,u,-.85,sill+1.31+rand(-.031,.19),15,.136)
+            if j%4==0:
+                for k in range(6):
+                    flowers(flowers_p,u,-.96,sill+1.21-k*.096,3,.071)
+
+
+def french_window(p, flowers_p, x, sill, w, h, railing, planted, shutters, glass):
+    z = sill+h/2
+    p.block(x,-.067,z,w+.243,.132,h+.312,mould)
+    p.block(x,-.14,z,w+.033,.069,h+.106,rosewood)
+    p.block(x,-.179,z,w-.06,.041,h-.08,glass)
+    for s in (-1,1):
+        p.block(x+s*(w/2+.07),-.138,z,.072,.132,h+.22,plinth)
+        p.block(x+s*(w/2-.032),-.189,z,.066,.07,h,cream)
+        if shutters:
+            u = x+s*w*.792
+            p.block(u,-.127,z,w*.326,.12,h,olive)
+            p.block(u,-.194,z,w*.249,.022,h*.92,'132d2e')
+            for k in range(14):
+                p.block(u,-.216,z+(k-6.5)*h/15,w*.266,.052,.101,olive)
+    # Thin drapes taper towards their ties and fall across the lower sash.
+    for s in (-1,1):
+        edge = x+s*w*.443
+        for k in range(3):
+            g = (linen,warm if glass==lit else '795743',linen)[k]
+            u0 = edge-s*w*.067*k
+            u1 = edge-s*w*.026*k
+            v = -.203-k*.0017
+            p.face([(u0,v,z+.478*h),(u0-s*w*.067,v,z+.478*h),
+                    (u1-s*w*.026,v,z-.095*h),(u1,v,z-.095*h)],g)
+            p.face([(u1,v,z-.095*h),(u1-s*w*.026,v,z-.095*h),
+                    (u0-s*w*.035,v,z-.474*h),(u0,v,z-.474*h)],g)
+        p.block(edge-s*.051,-.212,z-.095*h,.116,.018,.049,bronze)
+    p.face([(x+i*w*.43,-.216,z+j*h*.471) for i,j in ((-1,-1),(1,-1),(1,1),(-1,1))],glazing)
+    p.block(x,-.209,z,.103,.049,h,teak)
+    p.block(x,-.244,z,.058,.061,h,cream)
+    for pos in (-.5,-.17,.196,.5):
+        p.block(x,-.222,z+h*pos,w,.04,.081,teak)
+        p.block(x,-.247,z+h*pos,w,.05,.043,cream)
+    p.block(x,-.107,sill+h+.149,w+.438,.227,.154,mould)
+    p.block(x,-.12,sill+h+.276,w+.278,.184,.088,plinth)
+    if railing:
+        balcony(p,flowers_p,x,sill,w,planted)
+    else:
+        p.block(x,-.148,sill-.079,w+.352,.299,.142,mould)
+        if planted:
+            p.block(x,-.29,sill+.068,w+.07,.3,.242,terracotta)
+            for j in range(12):
+                flowers(flowers_p,x+(j/11-.5)*w,-.329,sill+.286+rand(-.063,.078),9,.098)
+
+
+def hipped_roof(p, a, b, length, top):
+    # Four pitches, a mitred ridge, and rows of overlapping canal tiles.
+    v0, v1, mid = -.587, 5.94, 2.676
+    lo, hi = top+.106, top+1.361
+    inset = (b-a)*min(.308,3/length)
+    left, right = a+inset,b-inset
+    ridge_a, ridge_b = (left,mid,hi),(right,mid,hi)
+    for near in (v0,v1):
+        p.face([(a,near,lo),(b,near,lo),ridge_b,ridge_a],terracotta)
+        p.shaft((a,near,lo),ridge_a,.133,terracotta,n=10)
+        p.shaft((b,near,lo),ridge_b,.133,terracotta,n=10)
+    for end,ridge in ((a,ridge_a),(b,ridge_b)):
+        p.face([(end,v0,lo),(end,v1,lo),ridge],terracotta)
+    p.shaft(ridge_a,ridge_b,.156,'d67b4a',n=11)
+    # On the front pitch the barrels project slightly past the stone fascia.
+    count = round(length/.252)
+    for i in range(count):
+        u = a+(b-a)*(i+.5)/count
+        extent = min(1,(u-a)/inset,(b-u)/inset)
+        for k in range(8):
+            start,stop = k/8,min((k+1)/8+.018,extent)
+            if start>=stop: break
+            def pos(t):
+                return (u,v0+(mid-v0)*t,lo+(hi-lo)*t+.024)
+            p.shaft(pos(start),pos(stop),.124,choose(tile_clay),.091,n=8)
+            if k==0:
+                p.shaft(pos(-.005),pos(-.009),.085,'7b3520',n=8)
+    if length > 15:
+        u = (a+b)*.5
+        p.block(u,mid,hi+.227,.234,.619,.822,plaster)
+        p.block(u,mid,hi+.618,.277,.71,.086,mould)
+        for v in (-.175,.175):
+            p.shaft((u,mid+v,hi+.651),(u,mid+v,hi+.944),.129,terracotta,.103,n=8)
+
+
+def stone_bands(p, mid, span, z0, top):
+    p.block(mid,-.047,z0-4.248,span,.105,10.96,plinth)
+    p.block(mid,-.081,z0+1.227,span,.179,.171,mould)
+    for dz,w,h,mat in ((-.383,.228,.181,plinth),(-.194,.359,.249,mould),
+                       (-.023,.47,.131,plinth),(.071,.559,.095,cream)):
+        p.block(mid,-w/2+.017,top+dz,span+.03,w,h,mat)
+
+
+def corner_windows(side, x, d, z0, stories, floor_h, title):
+    # The two nearest houses turn the corner into a side street. Carry the
+    # stone courses around the return, with narrower sashes facing down it.
+    def end(u,v,z):
+        return xyz(side*(x+u),d+v,z)
+    p, f = Pieces(end), Pieces(end)
+    top = z0+stories*floor_h
+    stone_bands(p,3,6,z0,top)
+    for i in range(int((top-z0+2)/.799)):
+        p.block(.107,-.071,z0-1.68+i*.799,.209,.15,.779,mould)
+    for i in range(3):
+        u = 1.093+i*1.934
+        for j in range(stories):
+            ledge = i==0 and j>0 and (j+(side>0))%2==0
+            sill = z0+(.185+j)*floor_h
+            h = .586*floor_h
+            if ledge:
+                sill -= .37
+                h += .37
+            french_window(p,f,u,sill,1.054,h,ledge,i==0 and j%3!=1,
+                          not ledge,choose([lit,shade,warm,shade]))
+    p.finish(title+' • side street')
+    f.finish(title+' • flower boxes')
+
+
+def frontage(side, a, b, da, db, stories, floor_h, bays, paint, title, entry=0, corner=False):
+    # Coordinates along the projected width, into the wall and up. This
+    # keeps the building returns and projecting balconies at real depth.
+    def depth(u):
+        return da+(db-da)*(u-a)/(b-a)
+    def wall(u,v,h):
+        return xyz(side*(u+v),depth(u),h)
+    z0 = level(da*.72+db*.28)+.212
+    top = z0+stories*floor_h
+    span, mid = b-a,(a+b)*.5
+    # Let raking light skim the right-hand parapet and reach the tram.
+    shade_street = side < 0 or a > 12
+    group('09  •  '+title)
+    mass = Pieces(wall)
+    # Split long walls so near quads fit the depth mesh's 32 m interval.
+    for k in range(4):
+        mass.block(a+(k+.5)*span/4,3,(top-12)*.5,span/4,6,top+12,paint)
+    mass.finish(title).visible_shadow = shade_street
+    group('12  •  '+title)
+    p = Pieces(wall)
+    f = Pieces(wall)
+    if paint==glaze:
+        pattern(p,a,b,z0+1.2,top)
+    # plinth, quoin blocks and cornices
+    stone_bands(p,mid,span,z0,top)
+    for x in (a+.091,b-.091):
+        for j in range(int((top-z0+2)/.799)):
+            p.block(x,-.063,z0-1.68+j*.799,.182,.152,.779,mould)
+    hipped_roof(p, a, b, da-db, top)
+    # Downspout with spigot at the elbow
+    x = b-.107 if side<0 else a+.126
+    p.line([(x,-.26,z0-1.73),(x,-.26,top-.722),(x,-.527,top-.381),(x,-.527,top+.058)],.065,'665249')
+    for i in range(stories*2):
+        p.block(x,-.213,z0+.289+i*floor_h/2,.088,.269,.113,iron)
+    for i in range(bays):
+        x = a+(i+.5)*span/bays
+        width = (.453 if paint==glaze else .53)*span/bays
+        for j in range(stories):
+            h = .586*floor_h
+            sill = z0+.185*floor_h+j*floor_h
+            lit_glass = choose([lit,warm,shade,lit,shade])
+            railing = j>0 and (i+j)%2==1
+            if j==0 and i==entry:
+                doorway(p,x,level(depth(x))+.343,width, .836*floor_h)
+            else:
+                if railing or j==0:
+                    sill -= .37
+                    h += .37
+                french_window(p,f,x,sill,width,h,railing,
+                              j==1 or (j+i+1)%3==0 or (paint==glaze and j==3),
+                              paint==rose or (paint!=glaze and i%2==1),
+                              lit if paint==glaze and i==0 and j in (1,3) else shade if i==0 and j==2 else lit_glass)
+    p.finish(title+' • joinery').visible_shadow = shade_street
+    boxes = f.finish(title+' • geraniums')
+    boxes.visible_shadow = shade_street
+    boxes['breeze'] = .28
+    if corner:
+        # Keep the street and skyline's scatter independent of the return.
+        state = rng.getstate()
+        corner_windows(side,b,db,z0,stories,floor_h,title)
+        rng.setstate(state)
+
+
+frontage(-1,5.96,10.88,-13,-36.5,4,4.197,2,glaze,'Casa dos azulejos',1)
+frontage(-1,10.88,19.16,-36.5,-53,6,4.0,3,plaster,'Pensão',0,corner=True)
+frontage(-1,3.49,5.96,-4.6,-13,3,3.87,1,ochre,'Casa amarela',0)
+frontage(1,8.48,12.76,-15,-36.5,4,4.12,2,rose,'Rua das flores',0)
+frontage(1,12.76,19.76,-36.5,-53,6,4.04,3,ochre,'Rua da saudade',1,corner=True)
+frontage(1,6.48,8.48,-4.5,-15,3,3.92,1,rose,'Miradouro')
+
+# Alfama. Each terrace is a little smaller and higher than the preceding
+# one, with the bell tower of the parish church rising among the red roofs.
+group('09  •  Church district')
+buildings = sc.collection.children[-1]
+group('13  •  Alfama')
+houses = sc.collection.children[-1]
+
+
+def villa(x,d,eaves,w,depth,h,wall,r,angle=0,floors=3,bays=3,detail=1,shutters=False):
+    house = city_house(x,d,height(d,eaves)-h,w,depth,h,wall,'hip',angle,
+               floors=floors,bays=bays,roof_mat=choose(['redtile','tile','redtile']),
+               roof_h=r*.794,trim_mat='joinery',shutters=shutters,balconies=detail>1,
+               dormers=0,detail=detail)
+    if d<30:
+        buildings.objects.link(house)
+        houses.objects.unlink(house)
+
+
+villa(-2.54,1.09,.14,3.63,4.83,7.5,'cream',.88,.23,3,3,2,True)
+villa(6.52,1.64,-1.07,2.74,4.79,6.28,'ochre',.68,-.26,3,3,2)
+villa(-.68,4.4,-1.27,2.41,3.02,5.47,'white',.759,.12,3,2,1,True)
+villa(6.18,7.65,-.473,3.19,3.5,6.55,'white',.74,-.25,4,4,1,True)
+villa(1.58,11.52,-.83,3.38,3.9,6.5,'rose',.89,.12,4,4)
+villa(-2.38,11.58,1.123,3.58,4.23,5.47,'ochre',.87,-.13,4,3,1,True)
+villa(4.79,12.36,-1.221,2.76,3.13,4.99,'sage',.81,-.14,4,3)
+villa(2.13,16.16,.794,3.14,3.3,5.6,'cream',.839,.26,4,4,1,True)
+villa(-.52,17.29,-.04,2.27,2.96,4.3,'rose',.63,-.28,3,3)
+villa(5.68,17.83,.641,3.69,4.13,5.61,'rose',.71,.03,4,4,1,True)
+villa(-3.97,18.75,1.97,3.51,3.01,4.42,'white',.731,.09)
+villa(-1.73,22.28,1.058,2.62,2.68,3.32,'cream',.71,-.27)
+villa(3.96,21.92,2.41,2.46,2.39,3.7,'white',.669,-.31)
+villa(1.24,24.54,1.64,2.77,2.34,3.9,'sandstone',.593,.21,4,4)
+villa(-1.37,26.06,3.13,2.11,2.68,4.19,'white',.56,-.33,4,3)
+villa(4.69,26.76,3.24,2.46,2.33,3.88,'ochre',.62,.17,3,3)
+villa(2.54,28.32,2.372,2.12,1.93,2.79,'cream',.53,.16)
+for i in range(12):
+    villa(-5.1+i*1.36,34.12+rand(-.5,.5),rand(2.89,3.57),rand(1.37,1.51),1.77,3.91,
+          choose(['cream','white','rose','white','ochre']),rand(.27,.48),rand(-.32,.34),4,3,0)
+for i in range(21):
+    x = rand(-5.47,7.6)
+    d = rand(37,43)
+    city_tree(x,d,height(d,2.32),rand(1.23,1.86),rand(.48,.88))
+for x,d,y,h in [(-3.01,4,.86,3.3),(4.05,3,-1.53,2.7),(.23,8,.04,2.62),
+                (3.74,11,1.51,2.41),(-.235,14,1.61,3.24),(-2.52,20,2.19,2.72),
+                (2.8,21,2.2,1.77),(2.61,26,3.4,1.8),(-2.67,28,3.15,1.67)]:
+    city_tree(x,d,height(d,y)-h,h,.83)
+
+
+def campanile(x,d,y):
+    z = height(d,y)
+    def tower(u,v,h):
+        return xyz(x+.917*u+.398*v,d-.398*u+.917*v,z+h)
+    p = Pieces(tower)
+    p.block(0,0,-1.81,1.059,1.059,4.73,plaster)
+    for i in (-1,1):
+        for j in (-1,1):
+            u,v = .443*i,.443*j
+            p.block(u,v,-.749,.196,.196,2.657,mould)
+            p.shaft((u,v,.531),(u,v,.931),.081,plinth,.006)
+            p.tuft((u,v,.956),.058,bronze)
+    for h,w in [(-.616,1.164),(-.573,1.102),(.496,1.212),(.566,1.119)]:
+        p.block(0,0,h,w,w,.078,mould)
+    for s in (-1,1):
+        for v,m,w in [(.547,plinth,.45),(.557,iron,.316)]:
+            p.block(0,s*v,-.155,w,.025,.608,m)
+            p.block(s*v,0,-.155,.025,w,.608,m)
+            p.face(arc(0,s*(v+.008),.149,w*.5,w*.56),m)
+            p.face([(a,u,b) for u,a,b in arc(0,s*(v+.008),.149,w*.5,w*.56)],m)
+        p.shaft((0,s*.58,-.13),(0,s*.58,.021),.092,bronze,.049)
+        p.shaft((s*.58,0,-.13),(s*.58,0,.021),.092,bronze,.049)
+    p.shaft((0,0,.57),(0,0,.73),.493,plaster,.481,n=16)
+    for i in range(6):
+        t = pi*i/12
+        k = t+pi/12
+        p.shaft((0,0,.728+.508*sin(t)),(0,0,.728+.508*sin(k)),.488*cos(t),mould,.488*cos(k),n=16)
+    for k in range(8):
+        a = pi*k/4
+        p.line([(.496*cos(a)*cos(pi*i/12),.496*sin(a)*cos(pi*i/12),.73+.516*sin(pi*i/12))
+                for i in range(7)],.011,plinth)
+    p.shaft((0,0,1.22),(0,0,1.43),.092,bronze,.033)
+    p.shaft((0,0,1.416),(0,0,1.76),.023,iron)
+    p.shaft((-.103,0,1.634),(.103,0,1.634),.019,iron)
+    p.finish('Igreja • campanário')
+
+
+campanile(.511,25.74,3.87)
+
+# Tejo and the far bank. The harbour has a short, wind-streaked surface.
+group('14  •  Almada and the Tagus')
+estuary = surface('Tagus', '65b7e3', .32, .16, ('3575a1',(1.7,2.1,2),.043))
+bay = Pieces()
+waterline = -1.52
+bay.block(0,49,waterline-.18,38,43,.36,estuary)
+for j in range(1470):
+    x,d = rand(-7.52,8.82),rand(47,69)
+    r = rand(.026,.29)
+    bay.face([(x-r,d,waterline+.007),(x,d-.069,waterline+.007),
+              (x+r,d,waterline+.007),(x,d+.07,waterline+.007)],
+             choose(['abcada','8cbdd5','6085a1','6095ad','659cbd','92c0d8']))
+bay.finish('Mar da Palha')
+
+
+def hill(x):
+    return -.934+.148*cos(.67*x+1.6)+.066*sin(x*1.5)-.215*sin(x*.43)
+
+
+def bluff(x,d):
+    f = (d-68.61)/3.15
+    return -1.612+(hill(x)+1.62)*sin(f*2.097)+.043*cos(3.2*x)+.021*sin(4.9*d+7*x)
+
+
+bank = Pieces()
+ridge = []
+strips = []
+for j in range(17):
+    d = 68.61+.197*j
+    for i in range(211):
+        x = -19+.182*i
+        ridge.append(xyz(x,d,bluff(x,d)+rand(-.038,.031)))
+        n = len(ridge)-1
+        if i and j:
+            strips.append((n-212,n-211,n,n-1))
+mesh('Almada • hillside',ridge,strips,'748b88',True)
+# Scale drops rapidly across the air gap to the south bank. Small rounded
+# clumps break up the treeline with a narrow strip of waterfront houses.
+for i in range(299):
+    x = -6.33+i*.052
+    d = rand(70.524,71.76)
+    h = bluff(x,d)
+    r = rand(.057,.131)
+    for k in range(3):
+        bank.tuft((x+rand(-.069,.069),d,h+.016+.04*k),r,choose(['758d8a','697d7b','7d9393','68818a']),rand(.66,1.01))
+    if i%4==0:
+        d -= .639
+        h = bluff(x,d)
+        w = rand(.123,.199)
+        t = rand(.082,.211)
+        bank.block(x,d,h,w,.153,t,choose(['bac8c6','97adb4','b3c1c7','99acb4']))
+        bank.block(x,d,h+t*.5,w+.014,.154,.021,'b28c7a')
+        if i%3:
+            bank.block(x,d-.084,h+.023,.026,.013,.029,lit if i%5 else shade)
+    if i%5==0 and not 1.37<x<2.46:
+        u,d = x+rand(-.05,.05),rand(68.226,68.41)
+        w = rand(.133,.315)
+        h = rand(.104,.251)
+        bank.block(u,d,waterline+h*.37,w,.32,h,choose(['a8b6bc','c5c6c3','dacec2','d4cfbf','aebbc1']))
+        bank.block(u,d,waterline+h*.91,w+.015,.34,.026,'af7d61')
+        for k in range(2):
+            bank.block(u+.036*(1-2*k),d-.169,waterline+h*.46,.041,.013,.049,choose([warm,shade,lit]))
+bank.block(0,68.746,waterline+.025,37,1.29,.064,'83948f')
+for i in range(830):
+    x,d = rand(-6.87,7.517),rand(68.993,70.487)
+    h = bluff(x,d)
+    if i%4:
+        bank.tuft((x,d,h+.041),rand(.062,.129),choose(['607979','668180','5c756c','73877f','717f6a']))
+    else:
+        bank.block(x,d,h+.035,rand(.063,.176),.11,rand(.077,.15),choose(['a3a4a9','b8b3a7','888e89']))
+        if i%3:
+            bank.block(x,d-.068,h+.065,.027,.014,.023,lit)
+bank.finish('Almada • villas')
+
+# Cristo Rei on its four tapering piers.
+landmarks = Pieces()
+cx,cd = -1.943,70.32
+cz = bluff(cx,cd)+.096
+for a in (-1,1):
+    for b in (-1,1):
+        landmarks.shaft((cx+a*.083,cd+b*.06,cz-.151),(cx+a*.039,cd+b*.039,cz+.797),.067,plaster,.039,n=4)
+landmarks.block(cx,cd,cz+.824,.25,.221,.073,mould)
+landmarks.shaft((cx,cd,cz+.86),(cx,cd,cz+1.116),.083,plinth,.062,n=8)
+landmarks.shaft((cx-.219,cd,cz+1.114),(cx+.219,cd,cz+1.114),.036,plinth)
+landmarks.shaft((cx,cd,cz+1.113),(cx,cd,cz+1.241),.041,plinth)
+landmarks.finish('Santuário de Cristo Rei')
+
+# Ponte 25 de Abril • paired red legs, open truss and parabolic hangers.
+bridge = Pieces()
+red = 'a54a42'
+deck = -.288
+bd = 64.6
+bx = 4.41
+gap = 10.56
+for u in (bx-gap,bx):
+    for s in (-1,1):
+        x = u+s*.1
+        bridge.shaft((x,bd,-1.518),(x,bd,1.116),.056,red,.036,n=6)
+        bridge.block(x,bd,-1.473,.143,.177,.117,'989699')
+    for i in range(7):
+        z = -1.412+i*.354
+        bridge.shaft((u-.1,bd,z),(u+.1,bd,z),.024,red)
+        bridge.shaft((u-.1,bd,z),(u+.1,bd,z+.354),.012,red)
+        bridge.shaft((u+.1,bd,z),(u-.1,bd,z+.354),.012,red)
+bridge.block(0,bd,deck,36.2,.123,.087,red)
+bridge.block(0,bd,deck+.06,36.2,.131,.036,'8a6b63')
+for k in (-2,-1,0):
+    u = bx+k*gap
+    def cable(t):
+        return (u+t*gap,bd,deck+.124+(t-.5)**2*4.97)
+    bridge.line([cable(i/56) for i in range(57)],.019,red)
+    for i in range(1,40):
+        x,v,z = cable(i/40)
+        bridge.shaft((x,v,deck),(x,v,z),.009,'7e5c59',n=4)
+for i in range(65):
+    x = -8.38+.268*i
+    bridge.block(x,bd-.067,deck+.126,.043,.034,.034,blinds)
+    if i%4==0:
+        bridge.block(x,bd-.063,deck-.044,.032,.035,.032,lit)
+for s in (-1,1):
+    bridge.block(bx+s*.103,bd,1.147,.045,.045,.047,stop)
+for z in (.124,.651):
+    bridge.block(bx,bd-.05,z,.083,.034,.026,warm)
+bridge.finish('Ponte 25 de Abril')
+
+
+def sailboat(x,d,h):
+    boat = Pieces(lambda u,v,z: xyz(x+h*u,d+h*v,waterline+h*z))
+    boat.block(0,0,.034,.49,.139,.066,iron)
+    boat.block(0,0,.087,.54,.121,.043,cream)
+    boat.shaft((0,0,.087),(0,0,.989),.013,cream)
+    boat.face([(-.29,0,.171),(-.061,0,.149),(-.024,0,.89)],mould)
+    boat.face([(.037,0,.94),(.036,0,.167),(.211,-.15,.176)],cream)
+    boat.face([(.037,0,.94),(.211,-.15,.176),(.237,0,.199)],plaster)
+    boat.face([(-.207,-.16,.007),(.213,-.16,.007),(.697,0,.007)],'d2e3e6')
+    boat.finish('Lateen sails')
+
+
+sailboat(2.91,59.02,.849)
+sailboat(-1.46,61.8,.41)
+
+# A bow collector, tension wire and ornamental wall brackets. The trolley
+# pole and contact line share exactly the same shoe, even on the gradient.
+group('15  •  Line and lamplight')
+ironwork = Pieces()
+shoe = (1.196,-2.51,7.213)
+root = (.217,-9.91,level(-9.91)+7.64)
+ironwork.shaft(root,shoe,.105,iron,.055)
+ironwork.shaft((root[0]+.01,root[1],root[2]-.178),shoe,.041,bronze)
+ironwork.shaft((1.067,shoe[1],shoe[2]),(1.369,shoe[1],shoe[2]),.063,iron)
+for k in range(4):
+    ironwork.shaft((.021,-9.88,root[2]+k*.071),(.332,-9.88,root[2]+k*.071),.066,iron)
+
+
+def curve_wire(p,start,stop,sag,r=.021):
+    x,d,z = start
+    u,v,w = stop
+    pts = []
+    for i in range(17):
+        t = i/16
+        pts.append((x+t*(u-x),d+t*(v-d),z+t*(w-z)-sag*t*(1-t)*4))
+    p.line(pts,r,iron,n=5)
+
+
+def scroll(p, x, d, z, side, radius, m=iron):
+    pts = []
+    for j in range(26):
+        a = j*.281
+        b = radius*(1-j*.031)
+        pts.append((x+side*b*sin(a),d,z+b*cos(a)))
+    p.line(pts,.029,m)
+
+
+def anchor(x,d,z,side,reach):
+    ironwork.block(x,d,z-.149,.112,.29,1.019,iron)
+    ironwork.shaft((x,d,z),(x+side*reach,d,z),.053,iron)
+    ironwork.shaft((x+side*reach,d,z-.151),(x+side*reach,d,z+.116),.066,iron)
+    ironwork.line([(x,d,z-.58),(x+side*.246,d,z-.425),(x+side*.684,d,z-.401),
+                   (x+side*1.009,d,z-.089),(x+side*1.209,d,z)],.043,iron)
+    scroll(ironwork,x+side*.295,d,z-.223,side,.214)
+    scroll(ironwork,x+side*.762,d,z-.146,-side,.146)
+    return x+side*reach,d,z
+
+
+contact = anchor(-5.959,-13.021,10.041,1,2.117)
+curve_wire(ironwork,contact,shoe,.092,.026)
+curve_wire(ironwork,shoe,(2.16,7.08,4.35),.129)
+ironwork.finish('Catenary • bronze and steel')
+
+
+def bollards():
+    p = Pieces(square)
+    for i,d in enumerate((-50,-42,-35,-28,-21,-15,-8)):
+        x = path(1,d)+.228
+        size = 1.04-.068*i
+        def upright(t):
+            return (x,d,.216+size*t)
+        for k,(a,b) in enumerate([(.0,.183),(.077,.183),(.131,.147),
+                                   (1.15,.094),(1.22,.133),(1.323,.086),
+                                   (1.379,.139),(1.516,.147),(1.591,.047)]):
+            if k: p.shaft(upright(lo),upright(a),w,iron if k!=4 else bronze,b,n=12)
+            lo,w = a,b
+    p.finish('Bollards')
+
+
+bollards()
+
+
+def lantern(x,d,z,side,reach=1.278):
+    p = Pieces()
+    wall_x = x+reach*side
+    p.block(wall_x,d,z-.284,.18,.26,1.79,iron)
+    p.shaft((wall_x,d,z),(x,d,z),.052,iron)
+    p.shaft((wall_x,d,z-.792),(x+side*.03,d,z),.041,iron)
+    scroll(p,wall_x-side*.279,d,z-.261,-side,.228)
+    scroll(p,wall_x-side*.739,d,z-.124,side,.117)
+    p.shaft((x,d,z-.149),(x,d,z+.138),.054,iron)
+    p.shaft((x,d,z),(x,d,z+.088),.184,iron,.222,n=6)
+    p.shaft((x,d,z+.081),(x,d,z+.731),.186,blinds,.337,n=6)
+    for k in range(6):
+        a = 2*pi*k/6
+        p.shaft((x+.194*cos(a),d+.194*sin(a),z+.082),(x+.348*cos(a),d+.348*sin(a),z+.744),.026,iron,n=6)
+    p.shaft((x,d,z+.721),(x,d,z+.793),.421,iron,.414,n=6)
+    p.shaft((x,d,z+.793),(x,d,z+1.014),.399,iron,.067,n=6)
+    p.shaft((x,d,z+1.004),(x,d,z+1.207),.079,bronze,.026,n=6)
+    p.finish('Lantern • wrought iron')
+    lamp('Wall lantern',xyz(x,d-.306,z+.398),127,.321,'ffad51')
+
+
+lantern(5.702,-8.873,3.41,1,1.61)
+lantern(-5.722,-19.034,3.409,-1,1.51)
+lantern(8.213,-21.716,3.461,1,1.638)
+lantern(-9.961,-37.751,1.26,-1,1.61)
+lantern(11.061,-36.2,1.488,1,1.763)
+
+# The bougainvillea climbs the return wall, arches over the lamp, then
+# trails into the lane. Vary flower bracts and the length of each cascade.
+group('16  •  Pátios')
+vine = Pieces()
+branches = [(6.95,-10.014,-.65),(6.946,-9.97,1.18),(6.765,-9.77,2.699),
+            (6.677,-9.592,4.31),(6.494,-9.618,6.068),(6.131,-9.33,6.867),
+            (5.28,-9.57,6.58),(4.983,-9.51,6.242),(4.695,-9.473,5.18)]
+vine.line(branches,.064,rosewood)
+for i in range(33):
+    a = i/32
+    x = 4.47+a*2.615
+    z = 5.91+sin(pi*.78*a)*1.949+rand(-.31,.187)
+    d = -9.36+rand(-.447,.412)
+    length_down = rand(.496,1.636)+(2.35 if i==3 else 1.351 if i in (1,20,31) else 0)
+    vine.shaft(branches[6 if x<5.81 else 4],(x,d,z),.021,'524326')
+    for k in range(int(length_down/.192)+1):
+        u = x+.127*sin(k*.48+i*2.415)
+        v = d+.148*cos(k*.734+i)
+        h = z-k*.178
+        flowers(vine,u,v,h,12,.157 if k<5 else .105,purple)
+        if k>1:
+            vine.tuft((u,v-.199,h+.084),.083,choose(purple))
+for j in range(23):
+    flowers(vine,6.686+rand(-.19,.178),-9.98,1.07+j*.205,9,.108,greens)
+vine.finish('Bougainvillea')['breeze'] = .43
+
+
+def jardiniere(x,d,s,petals,flourish=1):
+    p = Pieces(lambda u,v,h: xyz(x+u*s,d+v*s,level(d)+.198+s*h))
+    for a,b,w,t,m in [(0,.103,.349,.367,terracotta),(.091,.814,.337,.509,terracotta),
+                      (.79,.96,.544,.546,'cb6b43'),(.961,.976,.474,.481,'412f24')]:
+        p.shaft((0,0,a-.077),(0,0,b),w,m,t,n=16)
+    for i in range(36):
+        a = i*2.401
+        r = rand(.126,.651)
+        z = 1.05+(.738-r)*flourish+rand(-.165,.222)
+        x1,d1 = r*cos(a),r*sin(a)
+        p.shaft((0,0,.94),(x1,d1,z),.027,'476128',.019,n=4)
+        for j in range(3):
+            p.tuft((x1+.14*sin(j*2.31),d1+.147*cos(j*2.39),z-j*.09),.112,choose(greens),1.41)
+        flowers(p,x1,d1,z,10,.107,petals)
+    p.finish('Terracotta • courtyard gardens')
+
+
+for x,d,s,petals in [(-9.43,-38,1.39,purple),(-8.681,-36,.973,geranium),(-7.645,-24,.683,greens),
+                     (-4.89,-10,.64,geranium),(6.888,-10,.92,purple),(5.836,-14,.897,geranium),
+                     (9.35,-34,1.152,greens),(9.56,-36,1.45,purple),(9.354,-39,.917,geranium),
+                     (-8.272,-51.19,1.63,geranium),(-9.556,-50.32,1.104,purple)]:
+    jardiniere(x,d,s,petals)
+
+# Local light sources take over after sunset. Keep the street dark enough
+# for the tram headlight to paint a reflection down the curve.
+group('17  •  Alfama at night')
+
+
+def nocturne(label, point, watts, width, tint='ffb673', target=None):
+    ob = lamp(label,xyz(*point),watts,width,tint,xyz(*target) if target else None)
+    for frame,phase in moments:
+        amount = {'day':.01,'dawn':.232,'evening':.117,'dusk':.871,'night':1}[phase]
+        key(ob.data,'energy',watts*amount,frame)
+
+
+nocturne('Campanário', (1.21,24.24,2.47),69,.29,'ffd28f',(.54,25.7,4.069))
+nocturne('Campanário • bells',(.349,24.93,3.241),13,.19)
+nocturne('Chapel • plaza',(-1.79,18.74,2.35),207,.791)
+nocturne('Miradouro • plaza',(3.41,15.27,2.33),253,.792)
+nocturne('Village • up the hill',(-1.5,7.66,1.37),287,.714)
+nocturne('Archway',(-3.991,-8.21,2.328),242,.631)
+nocturne('Lantern • halo',(5.649,-9.29,4.1),330,.473)
+nocturne('Street • carriage',(3.97,-11.86,4.186),227,.51)
+nocturne('Street • upper floor',(-1.121,-12.51,9.01),380,3.1,'c2d6ff',(0,-8,4))
+nocturne('Balconies',(6.14,-24.9,5.182),409,.92)
+nocturne('Balconies • west',(-7.451,-33.952,1.31),428,1.013)
+nocturne('Calçada',(-1.236,-25.8,4.573),217,1.626,'ffb569',(-1.738,-29.6,-.589))
+nocturne('Calçada • plaza',(7.45,-39.31,-.215),498,.849)
+nocturne('Calçada • corner',(-8.39,-47.94,-1.915),306,.89)
+nocturne('Cristo Rei',(-2.1,69.523,.215),8,.17)
+nocturne('Ponte • tower',(4.41,64.112,-.962),27,.18,'ff7347',(4.41,64.57,.248))

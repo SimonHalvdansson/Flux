@@ -3,6 +3,7 @@ import argparse
 import json
 import mimetypes
 import shutil
+import struct
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -57,38 +58,54 @@ def assets():
         for wide in (False,True):
             name=key+('-wide' if wide else '')
             paths['/model/'+name]=cache/(name+'.glb.gz')
+            city = scene.get('collection') == 'Cities'
+            lights = folder/'wide' if wide and not city else folder
+            if city or key=='hydro':
+                motion = 'motion.mask' if city else 'water.mask'
+                paths[f'/map/{name}/motion'] = folder/('wide' if wide else '')/motion
             for phase in ('night','dawn','day','evening','dusk'):
-                for plant in (False,True):
-                    if wide or key!='alpine':
-                        image=folder/('wide' if wide else '')/(('wind_' if plant else '')+phase+'.webp')
-                    else:
-                        image=root/'app/src/main/res/drawable-nodpi'/(('foliage_' if plant else 'hillside_')+phase+'.webp')
-                    paths[f'/map/{name}/{phase}'+('-plants' if plant else '')]=image
+                url = f'/map/{name}/{phase}'
+                paths[url] = lights/(phase+'.avif')
+                if not city and key != 'offshore':
+                    paths[url+'-plants'] = lights/('wind_'+phase+'.webp'), lights/'canopy.alpha'
+
     return paths
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path=urlsplit(self.path).path
-        file=routes.get(path)
-        if not file or not file.is_file():
+        route=routes.get(path)
+        file,mask=route if isinstance(route,tuple) else (route,None)
+        if not file or not file.is_file() or (mask and not mask.is_file()):
             self.send_error(404)
             return
         model=path.startswith('/model/')
-        tag=f'"{file.stat().st_mtime_ns}"'
+        tag=f'"{file.stat().st_mtime_ns}-{mask.stat().st_mtime_ns if mask else 0}"'
+        length=file.stat().st_size+(mask.stat().st_size if mask else 0)
         if self.headers.get('If-None-Match')==tag:
             self.send_response(304)
             self.end_headers()
             return
         self.send_response(200)
         self.send_header('Content-Type','model/gltf-binary' if model else
+            'image/avif' if file.suffix=='.avif' else
             'text/javascript' if file.suffix=='.js' else mimetypes.guess_type(file)[0] or 'application/octet-stream')
         if model: self.send_header('Content-Encoding','gzip')
-        self.send_header('Content-Length',str(file.stat().st_size))
+        if file.suffix=='.mask': self.send_header('Content-Encoding','deflate')
+        self.send_header('Content-Length',str(length))
         self.send_header('Cache-Control','no-cache')
         self.send_header('ETag',tag)
         self.end_headers()
         try:
-            with file.open('rb') as src: shutil.copyfileobj(src,self.wfile,262144)
+            with file.open('rb') as src:
+                if mask:
+                    # Restore the two shared foreground chunks exactly as on
+                    # Android, without decoding images or needing Pillow here.
+                    self.wfile.write(b'RIFF'+struct.pack('<I',length-8)+b'WEBP')
+                    with mask.open('rb') as coverage:
+                        shutil.copyfileobj(coverage,self.wfile,262144)
+                    src.seek(12)
+                shutil.copyfileobj(src,self.wfile,262144)
         except (ConnectionAbortedError,ConnectionResetError,BrokenPipeError): pass
 
 if __name__=='__main__':

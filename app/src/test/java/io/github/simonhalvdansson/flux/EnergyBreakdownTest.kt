@@ -16,9 +16,16 @@ class EnergyBreakdownTest {
         assertNull(GenerationMix.read(feed, "NO2", now))
     }
 
+    @Test fun keepsTheLastReportedHourAcrossAnOvernightDelay() {
+        val nextMorning = Instant.parse("2026-12-15T09:30:00Z")
+        assertEquals(Instant.ofEpochSecond(stamp), GenerationMix.read(feed, "NO1", nextMorning)?.start)
+        assertNotNull(GenerationMix.read(feed, "NO1", Instant.ofEpochSecond(stamp + 86_400)))
+        assertNull(GenerationMix.read(feed, "NO1", Instant.ofEpochSecond(stamp + 86_401)))
+    }
+
     @Test fun skipsUnfinishedStaleAndInvalidReports() {
         assertNull(GenerationMix.read(feed, "NO1", now.minusSeconds(3600)))
-        assertNull(GenerationMix.read(feed, "NO1", now.plusSeconds(8*3600)))
+        assertNull(GenerationMix.read(feed, "NO1", now.plusSeconds(23 * 3600)))
         assertNull(GenerationMix.read(feed.replace("50", "-1"), "NO1", now))
         assertNull(GenerationMix.read("{", "NO1", now))
         assertNull(GenerationMix.read(feed.replace("version\":1", "version\":2"), "NO1", now))

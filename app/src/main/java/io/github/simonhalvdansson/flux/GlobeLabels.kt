@@ -7,6 +7,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.util.TypedValue
+import androidx.core.graphics.ColorUtils
 import java.util.ArrayList
 import java.util.HashMap
 
@@ -77,16 +78,19 @@ class GlobeLabels {
         width: Int,
         height: Int,
         pinOpacity: Float,
+        previousSelection: String?,
+        selectionProgress: Float,
     ) {
         count = 0
         paint.setTextSize((if (captions.isEmpty()) welcomeTextSize else priceTextSize))
         paint.setTypeface((if (captions.isEmpty()) markerTypeface else priceTypeface))
         if (focus != null && pinOpacity > 0f)
-            drawTag(canvas, camera, focus, true, width, height, pinOpacity)
+            drawTag(canvas, camera, focus, selectionProgress, width, height, pinOpacity)
         if (camera.zoom < 1.75f || captions.isEmpty()) return
         for (country in atlas.countries.values) {
             if (!country.code.equals(selected) && captions.containsKey(country.code)) {
-                drawTag(canvas, camera, country, false, width, height, 1f)
+                val emphasis = if (country.code == previousSelection) 1f - selectionProgress else 0f
+                drawTag(canvas, camera, country, emphasis, width, height, 1f)
             }
         }
     }
@@ -95,7 +99,7 @@ class GlobeLabels {
         canvas: Canvas,
         camera: GlobeCamera,
         country: GlobeAtlas.Location,
-        selected: Boolean,
+        emphasis: Float,
         width: Int,
         height: Int,
         opacity: Float,
@@ -107,12 +111,13 @@ class GlobeLabels {
         if (x < inset || x > width - inset || y < topInset + inset || y > height - inset) return
         val caption: String = captions.getOrDefault(country.code, country.code)
         val halfWidth: Float =
-            paint.measureText(caption) / 2 + ((if (selected) 6f else 3.5f)) * density
+            paint.measureText(caption) / 2 + (3.5f + 2.5f * emphasis) * density
         val halfHeight: Float =
-            (paint.descent() - paint.ascent()) / 2 + ((if (selected) 2.5f else 1f)) * density
+            (paint.descent() - paint.ascent()) / 2 + (1f + 1.5f * emphasis) * density
         var cx: Float = Math.max(inset + halfWidth, Math.min(width - inset - halfWidth, x))
-        var cy: Float = (if (selected) y - 11 * density - halfHeight else y)
-        if (selected && cy - halfHeight < topInset + inset) cy = y + 11 * density + halfHeight
+        val lift = 11 * density + halfHeight
+        val below = y - lift - halfHeight < topInset + inset
+        var cy = y + (if (below) lift else -lift) * emphasis
         candidate.set(
             cx - halfWidth - inset,
             cy - halfHeight - inset,
@@ -125,7 +130,7 @@ class GlobeLabels {
             cx = candidate.centerX()
             cy = candidate.centerY()
         }
-        if (!selected) {
+        if (emphasis == 0f) {
             if (candidate.top < topInset || candidate.bottom > height) return
             if (overlapsLabel()) return
         }
@@ -133,19 +138,19 @@ class GlobeLabels {
         val tag: Tag = tags.get(count++)
         tag.country = country.code
         tag.rect.set(cx - halfWidth, cy - halfHeight, cx + halfWidth, cy + halfHeight)
-        if (selected) {
-            setColor(0x45303e62, opacity)
+        if (emphasis > 0f) {
+            setColor(0x45303e62, opacity * emphasis)
             canvas.drawCircle(x, y, 9 * density, paint)
-            setColor(0xffeffffa.toInt(), opacity)
+            setColor(0xffeffffa.toInt(), opacity * emphasis)
             paint.setStyle(Paint.Style.STROKE)
             paint.setStrokeWidth(1.35f * density)
             canvas.drawCircle(x, y, 6 * density, paint)
             paint.setStyle(Paint.Style.FILL)
             canvas.drawCircle(x, y, 2.65f * density, paint)
         }
-        setColor((if (selected) 0xffedfff9.toInt() else 0xe82a354f.toInt()), opacity)
+        setColor(ColorUtils.blendARGB(0xe82a354f.toInt(), 0xffedfff9.toInt(), emphasis), opacity)
         canvas.drawRoundRect(tag.rect, halfHeight, halfHeight, paint)
-        setColor((if (selected) 0xff173338.toInt() else 0xfff3f5ff.toInt()), opacity)
+        setColor(ColorUtils.blendARGB(0xfff3f5ff.toInt(), 0xff173338.toInt(), emphasis), opacity)
         canvas.drawText(
             caption,
             cx - paint.measureText(caption) / 2,

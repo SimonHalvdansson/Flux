@@ -29,7 +29,10 @@ internal data class GenerationMix(val start: Instant, val shares: Map<Source, Do
                 if (feed.optInt("version") != 1) return null
                 val row = feed.getJSONObject("areas").getJSONObject(area)
                 val start = row.getLong("start")
-                if (start % 3600L != 0L || start !in now.epochSecond - 9 * 3600..now.epochSecond - 3600) return null
+                // The mirror can lag overnight. Show at most a day of history, always
+                // labelled with the observation interval rather than the current price slot.
+                if (start % 3600L != 0L || start !in now.epochSecond - 86_400..now.epochSecond - 3600)
+                    return null
                 val generation = row.getJSONObject("mw")
                 val amounts = mutableMapOf<Source, Double>()
                 for (code in generation.keys()) {

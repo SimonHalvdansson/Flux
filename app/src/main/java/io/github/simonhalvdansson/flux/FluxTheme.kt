@@ -33,6 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -170,7 +171,7 @@ internal fun Lens(
         if (click == null) Modifier
         else
             Modifier.clip(RoundedCornerShape(corner))
-                .clickable(interactions, indication = null, role = Role.Button, onClick = click)
+                .clickable(interactions, indication = ripple(), role = Role.Button, onClick = click)
     Box(
         modifier.graphicsLayer {
             scaleX = 1f - .045f * pressure
@@ -287,7 +288,7 @@ internal fun MarketChoice(
     Row(
         modifier
             .onGloballyPositioned { anchor = it.boundsInRoot() }
-            .clip(CircleShape)
+            .then(if (full) Modifier.clip(CircleShape) else Modifier)
             .semantics {
                 contentDescription =
                     if (abbreviate) "$title, ${country.getDisplayName()}" else title
@@ -303,7 +304,10 @@ internal fun MarketChoice(
                     }
             }
             .heightIn(min = 48.dp)
-            .padding(horizontal = if (full) 16.dp else 5.dp),
+            .padding(
+                start = if (full) 16.dp else if (area) 5.dp else 14.dp,
+                end = if (full) 16.dp else if (area || !country.hasMultipleAreas()) 14.dp else 5.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (area && !full) {
@@ -349,11 +353,17 @@ private fun ChoiceList(state: MenuState) {
             .windowInsetsPadding(pad)
             .padding(10.dp)
     ) {
-        val width =
-            minOf(
-                maxWidth,
-                (if (menu.area) 292.dp else 215.dp) * density.fontScale.coerceIn(1f, 1.5f),
-            )
+        val desiredWidth =
+            if (menu.area) {
+                val measurer = rememberTextMeasurer()
+                val longest = remember(menu.options, measurer) {
+                    val style = TextStyle(fontFamily = rounded, fontSize = 15.sp, fontWeight = FontWeight(750))
+                    menu.options.maxOf { measurer.measure(it, style).size.width }
+                }
+                // List padding, row padding, checkmark and a gap before the checkmark.
+                with(density) { longest.toDp() } + 16.dp + 28.dp + 19.dp + 8.dp
+            } else 215.dp * density.fontScale.coerceIn(1f, 1.5f)
+        val width = minOf(maxWidth, desiredWidth)
         val height = minOf(maxHeight, 520.dp)
         val insetTop = pad.getTop(density)
         val insetLeft =
