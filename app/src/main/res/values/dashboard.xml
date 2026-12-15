@@ -1,4 +1,7 @@
 <resources>
+    <string name="dashboard_prices_tab">Prices</string>
+    <string name="dashboard_plan_tab">Plan</string>
+    <string name="dashboard_daily_tab">Daily</string>
     <string name="chart_inspect_label">Inspect electricity prices</string>
     <string name="chart_next_hour">Next hour</string>
     <string name="chart_previous_hour">Previous hour</string>
@@ -43,7 +46,7 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:minWidth">0dp</item>
-        <item name="android:padding">0dp</item>
+        <item name="android:paddingHorizontal">14dp</item>
         <item name="android:gravity">start|center_vertical</item>
         <item name="android:background">?attr/selectableItemBackground</item>
         <item name="android:stateListAnimator">@null</item>
@@ -54,4 +57,32 @@
         <item name="android:textSize">17sp</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
     </style>
+    <style name="DashboardSectionHeading">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:layout_marginBottom">6dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+    <style name="DashboardHeadingIcon">
+        <item name="android:layout_width">22dp</item>
+        <item name="android:layout_height">22dp</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:tint">?attr/colorOnSurface</item>
+    </style>
+    <style name="DashboardHeadingText">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:accessibilityHeading">true</item>
+        <item name="android:textAppearance">@style/FluxSectionTitle</item>
+        <item name="android:textSize">19sp</item>
+    </style>
+    <string name="change_scene">Change scene</string>
+    <string name="scene_index">%1$d of %2$d</string>
+    <string name="scene_select">Use scene</string>
+    <string name="scene_previous">Previous scene</string>
+    <string name="scene_next">Next scene</string>
 </resources>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#131718">
+<link rel="icon" href="data:,">
+<title>Flux · Landscapes</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+</head>
+<body>
+<main id="gallery">
+    <header><div class="brand"><i></i>Flux</div><span>SCENE STUDIO</span></header>
+    <h1>Landscapes</h1>
+    <div id="tiles"></div>
+</main>
+<section id="stage" hidden>
+    <div id="viewport"></div>
+    <nav><a href="#" aria-label="Gallery" title="Gallery (Esc)" id="home">‹</a>
+        <select id="place" aria-label="Scene"></select></nav>
+    <aside>
+        <button id="portrait" aria-pressed="true">Portrait</button>
+        <button id="landscape" aria-pressed="false">Landscape</button>
+        <button id="reset" title="Reset camera (R)">Reset</button>
+    </aside>
+    <div id="status" role="status"></div>
+    <footer>
+        <button id="play" title="Pause or play (Space)" aria-label="Pause">Ⅱ</button>
+        <label><output id="time">17:30</output>
+        <input type="range" id="hour" min="0" max="24" step="0.05" value="17.5" aria-label="Time of day"></label>
+        <button id="bake" aria-pressed="true" title="Project Cycles light maps onto visible geometry">Baked light</button>
+        <button id="wire" aria-pressed="false" title="Toggle mesh edges (W)">Wireframe</button>
+    </footer>
+    <div id="info"></div>
+    <div id="hint">Drag to orbit · Right drag to pan · Scroll to zoom</div>
+</section>
+<script type="module" src="app.js"></script>
+</body>
+</html>

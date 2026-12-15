@@ -1,8 +1,12 @@
 # AGENTS.md
 
+## Android CLI
+
+Use the Android CLI from the repository root. Start with `android --version` and `android <command> --help` when checking syntax. Use `android docs` for Android guidance. The project skills live in `.agents/skills`, including `android-cli`, `migrate-xml-views-to-jetpack-compose`, `adaptive`, and `jetpack-compose-performance`. Use the relevant ones for the work at hand.
+
 ## Build Check
 
-Use this from the repository root to do a Java/Gradle compile check on Windows PowerShell:
+Use this from the repository root to do a Kotlin/Gradle compile check on Windows PowerShell:
 
 ```powershell
 $env:JAVA_HOME='C:\Program Files\Android\Android Studio\jre'
@@ -25,23 +29,26 @@ Do not run or control a connected Android device or emulator unless the user exp
 
 If `adb` is not on `PATH` in the Codex environment on this Mac, use `/Users/simon/Library/Android/sdk/platform-tools/adb`.
 
-For UI verification, build the debug APK, install it, launch Flux, inspect the hierarchy as needed, and capture screenshots:
+For authorized UI verification, build the debug APK and use the Android CLI for deployment, inspecting the Compose semantics tree, and screenshots. Substitute the confirmed emulator serial for `emulator-5554`. Keep ADB commands scoped to the same serial. Use ADB for touch input, logs, instrumentation, and as a fallback for a CLI operation the image cannot run.
 
-```shell
+```powershell
 adb devices
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell monkey -p io.github.simonhalvdansson.flux -c android.intent.category.LAUNCHER 1
-adb shell uiautomator dump /dev/tty
-adb shell screencap -p /sdcard/flux-ui.png
-adb pull /sdcard/flux-ui.png /tmp/flux-ui.png
+android install --device=emulator-5554 app/build/outputs/apk/debug/app-debug.apk
+adb -s emulator-5554 shell am start -W -n io.github.simonhalvdansson.flux/.MainActivity
+android layout --device=emulator-5554
+android screen capture --device=emulator-5554 -o build/flux-ui.png
 ```
 
-Use `adb shell input tap ...`, `adb shell input swipe ...`, and additional `uiautomator dump` calls to navigate only when needed for the requested verification.
+## Blender scene review
+
+Whenever a Blender landscape changes, regenerate both camera variants and the gallery image in the same pass. Register any new scene in `viewer/catalog.json`. Follow `viewer/README.md` to bake and pack the Android assets, then run `python viewer/serve.py --export <scene-id>` from this directory. Use `--export all` for shared material, geometry, or exporter changes. Packing the portrait assets also writes `viewer/thumbnails/<scene-id>.webp` from the evening render. Include it alongside scene changes. On a fresh checkout run `python viewer/serve.py --export all` once to regenerate the local model cache with Blender.
+
+Run `python viewer/serve.py` and open [the local scene studio](http://127.0.0.1:8765/). Check the thumbnail, reset framing, free orbit, wireframe, lighting at noon and night, and motion in both orientations. Keep generated Blender, GLB, and Three.js caches outside app resources and version control. This workflow runs independently of the Android emulator.
 
 ## File Guide
 
-- `app/src/main/java/io/github/simonhalvdansson/flux/`: main app Java source, activities, widgets, price logic.
-- `app/src/main/res/layout/`: Android layouts for activities and widgets.
+- `app/src/main/java/io/github/simonhalvdansson/flux/`: Kotlin sources for Compose screens, renderers, widgets, and price logic.
+- `app/src/main/res/layout/`: launcher widget previews and loading layouts.
 - `app/src/main/res/drawable/`: shapes, icons, and widget/app UI drawables.
 - `app/src/main/res/values/`: strings, styles, colors, dimens.
 - `app/src/main/AndroidManifest.xml`: app manifest, launcher activity, services, widget receivers.

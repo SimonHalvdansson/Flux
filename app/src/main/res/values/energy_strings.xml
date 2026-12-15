@@ -1,0 +1,15 @@
+<resources>
+    <string name="cost_title">Price breakdown</string>
+    <string name="cost_power">Electricity</string>
+    <string name="cost_supported">After support</string>
+    <string name="cost_grid">Grid fee</string>
+    <string name="cost_vat">VAT</string>
+    <string name="generation_title">Generation mix</string>
+    <string name="mix_hydro">Hydro</string>
+    <string name="mix_wind">Wind</string>
+    <string name="mix_solar">Solar</string>
+    <string name="mix_nuclear">Nuclear</string>
+    <string name="mix_fossil">Fossil</string>
+    <string name="mix_biomass">Biomass</string>
+    <string name="mix_other">Other</string>
+</resources>

@@ -48,7 +48,7 @@ internal fun readPriceCard(context: Context, planner: Boolean, now: Instant, pre
             PriceWindowFormatter.range(context, entry.startTime.toInstant(), entry.endTime.toInstant(), zone),
             unit = unit)
     }
-    val hours = PricePlannerController.getSavedHours(prefs)
+    val hours = prefs.plannerHours()
     val duration = context.getString(R.string.plan_widget_duration, hours)
     val window = CheapestWindowResolver.find(entries, now, hours)
         ?: return PriceCardData(area, context.getString(R.string.plan_widget_empty_title),

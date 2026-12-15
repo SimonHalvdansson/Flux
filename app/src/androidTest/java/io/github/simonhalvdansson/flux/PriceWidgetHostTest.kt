@@ -1,5 +1,8 @@
 package io.github.simonhalvdansson.flux
 
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import android.Manifest
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
@@ -35,6 +38,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Exercise actual provider broadcasts, WorkManager sessions and launcher-side RemoteViews inflation. */
 @RunWith(AndroidJUnit4::class)
 class PriceWidgetHostTest {
+    @get:org.junit.Rule val compose = createEmptyComposeRule()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = instrumentation.targetContext
     private val manager = AppWidgetManager.getInstance(context)
@@ -78,7 +82,7 @@ class PriceWidgetHostTest {
         }
         prefs.edit().clear().putString(PriceUpdateJobService.KEY_SELECTED_COUNTRY, "SE")
             .putString(PriceUpdateJobService.KEY_SELECTED_AREA, "SE3")
-            .putInt(PricePlannerController.KEY_HOURS, 1)
+            .putInt(PLANNER_HOURS, 1)
             .putString(GridFeePreferences.getPreferenceKey("SE", "SE3"), "0")
             .putBoolean(PriceUpdateJobService.KEY_APPLY_VAT, false)
             .putString(PriceRepository.KEY_JSON_DATA, prices.toString()).commit()
@@ -106,7 +110,7 @@ class PriceWidgetHostTest {
         resize(current, 150, 90)
         awaitText(current, initial.value, initial.unit, initial.detail)
         resize(planner, 180, 110)
-        prefs.edit().putInt(PricePlannerController.KEY_HOURS, 4)
+        prefs.edit().putInt(PLANNER_HOURS, 4)
             .putString(GridFeePreferences.getPreferenceKey("SE", "SE3"), "1,00").commit()
         PriceCardReceiver.requestUpdate(context, CurrentPriceWidget::class.java)
         PriceCardReceiver.requestUpdate(context, PlanWidget::class.java)
@@ -242,7 +246,7 @@ class PriceWidgetHostTest {
                 var rendered = false
                 scenario.onActivity {
                     val images = ArrayList<View>()
-                    it.findViewById<View>(R.id.chart_widget_preview).findViewsWithText(images, name, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                    it.window.decorView.findViewsWithText(images, name, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
                     rendered = images.filterIsInstance<ImageView>().any { image -> image.drawable != null && image.width > 0 }
                 }
                 if (rendered) return
@@ -253,15 +257,15 @@ class PriceWidgetHostTest {
         try {
             ActivityScenario.launch<ConfigurationActivity>(launch).use { scenario ->
                 waitForPreview(scenario, "Exact")
-                scenario.onActivity { it.findViewById<View>(R.id.chart_graph_button).performClick() }
+                compose.onNodeWithText(context.getString(R.string.chart_graph)).performClick()
                 waitForPreview(scenario, "Smooth")
             }
             assertEquals(WidgetPreferences.CHART_MODE_LINES, WidgetPreferences.getChartMode(stored, id))
             ActivityScenario.launch<ConfigurationActivity>(launch).use { scenario ->
                 waitForPreview(scenario, "Exact")
-                scenario.onActivity { it.findViewById<View>(R.id.chart_bars_button).performClick() }
+                compose.onNodeWithText(context.getString(R.string.chart_bars)).performClick()
                 waitForPreview(scenario, "Bar")
-                scenario.onActivity { it.findViewById<View>(R.id.done_button).performClick() }
+                compose.onNodeWithText(context.getString(R.string.done)).performClick()
             }
             assertEquals(WidgetPreferences.CHART_MODE_BARS, WidgetPreferences.getChartMode(stored, id))
         } finally {

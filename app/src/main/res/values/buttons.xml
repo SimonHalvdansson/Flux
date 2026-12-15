@@ -37,6 +37,14 @@
         <item name="iconTint">@color/planner_duration_text</item>
         <item name="strokeWidth">0dp</item>
     </style>
+    <style name="Widget.Flux.Appliance" parent="Widget.Flux.Segment">
+        <item name="iconTint">@null</item>
+        <item name="iconGravity">textTop</item>
+        <item name="iconSize">39dp</item>
+        <item name="iconPadding">2dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
+    </style>
     <style name="Widget.Flux.AboutLink" parent="Widget.Flux.Button.Outlined">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>

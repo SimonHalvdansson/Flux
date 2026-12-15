@@ -29,11 +29,6 @@
 
         <activity android:name=".WelcomeActivity" android:exported="false" />
         <activity android:name=".EuropePricesActivity" android:exported="false" android:label="@string/atlas_title" />
-        <activity
-            android:name=".SettingsActivity"
-            android:exported="false"
-            android:label="@string/settings_title"
-            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".MainActivity"

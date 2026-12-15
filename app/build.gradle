@@ -42,16 +42,19 @@ android {
     }
     buildFeatures {
         compose true
-        viewBinding true
         buildConfig true
     }
 }
 
 dependencies {
 
+    implementation libs.activity.compose
+    implementation libs.navigationevent.compose
+    implementation libs.compose.material3
+    implementation libs.lifecycle.compose
     implementation libs.material
     implementation libs.compose.foundation
-    implementation libs.haze.blur
+    implementation libs.haze.glass
     implementation libs.glance.appwidget
     implementation libs.work.runtime
 
@@ -59,6 +62,9 @@ dependencies {
     implementation libs.okhttp
     testImplementation libs.junit
     testImplementation libs.json
+    debugImplementation libs.compose.manifest
+    implementation libs.compose.preview
+    androidTestImplementation libs.compose.tests
     androidTestImplementation libs.androidx.junit
     androidTestImplementation libs.androidx.espresso.core
 }

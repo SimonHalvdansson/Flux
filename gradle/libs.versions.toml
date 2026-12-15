@@ -11,7 +11,14 @@ espressoCore = "3.7.0"
 okhttp = "5.5.1"
 
 [libraries]
-haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }
+navigationevent-compose = { module = "androidx.navigationevent:navigationevent-compose", version = "1.2.0" }
+activity-compose = { module = "androidx.activity:activity-compose", version = "1.13.0" }
+compose-material3 = { module = "androidx.compose.material3:material3", version = "1.5.0-rc01" }
+lifecycle-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version = "2.11.0" }
+compose-preview = { module = "androidx.compose.ui:ui-tooling-preview", version = "1.13.0" }
+compose-manifest = { module = "androidx.compose.ui:ui-test-manifest", version = "1.13.0" }
+compose-tests = { module = "androidx.compose.ui:ui-test-junit4", version = "1.13.0" }
+haze-glass = { module = "dev.chrisbanes.haze:haze-glass", version.ref = "haze" }
 compose-foundation = { module = "androidx.compose.foundation:foundation", version = "1.13.0" }
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 work-runtime = { module = "androidx.work:work-runtime", version = "2.12.0" }

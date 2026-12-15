@@ -1,0 +1,7 @@
+[
+  {"id":"alpine","name":"Alpine","description":"Solar terrace"},
+  {"id":"city","name":"City house","description":"Brick & birch"},
+  {"id":"beacon","name":"Lighthouse","description":"Coastal beacon"},
+  {"id":"hydro","name":"Hydropower","description":"River station"},
+  {"id":"wind","name":"Wind farm","description":"West cape"}
+]

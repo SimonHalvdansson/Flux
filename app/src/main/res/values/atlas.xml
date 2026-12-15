@@ -43,7 +43,7 @@
         <item name="android:insetTop">4dp</item>
         <item name="android:insetBottom">4dp</item>
         <item name="iconSize">20dp</item>
-        <item name="backgroundTint">#E22A354F</item>
+        <item name="backgroundTint">#23FFFFFF</item>
         <item name="iconTint">#F4F6FF</item>
     </style>
 </resources>

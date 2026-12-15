@@ -1,0 +1,88 @@
+package io.github.simonhalvdansson.flux
+
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.glass.GlassOptics
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.OpticalSizeValue
+import dev.chrisbanes.haze.glass.RefractionProfile
+import dev.chrisbanes.haze.glass.hazeGlass
+
+/** One continuous optical surface. Keep the type, chart and touch targets outside it. */
+@Composable
+internal fun GlassPane(
+    input: HazeState, tint: Color, modifier: Modifier, radius: Dp = 30.dp,
+    blur: Dp = 13.dp, press: Float = 0f
+) {
+    val shape = remember(radius) { RoundedCornerShape(radius) }
+    val source = remember(input) { HazeInput.Sources(input) }
+    val pressed = rememberUpdatedState(press)
+    val dark = tint.red < .5f
+    val small = blur <= 6.dp
+    val style = remember(tint, shape, blur) {
+        val lens = GlassOptics.clear.copy(
+            blurRadius = OpticalSizeValue.Fixed(if (small) 1.2.dp else blur * .45f),
+            refractionStrength = 1f,
+            refractionDisplacement = if (small) 32.dp else 76.dp,
+            refractionProfile = RefractionProfile.Edge(if (small) 13.dp else 26.dp),
+            refractionFoldStrength = .54f,
+            refractionDetailIntensity = if (small) .41f else .26f
+        )
+        GlassStyle.regular.then {
+            val pressure = pressed.value
+            shape(shape)
+            optics(lens)
+            backgroundColor(tint.copy(alpha = 1f))
+            fallbackColor(tint.copy(alpha = .93f))
+            tint(tint.copy(alpha = tint.alpha * (if (small) .57f else .96f) + pressure*.09f))
+            lightPosition(BiasAlignment(-.36f + pressure * .24f, -.84f))
+            specularIntensity((if (small) .62f else .33f) + .12f * pressure)
+            specularExponent(16f)
+            ambientResponse(.018f)
+            edgeShadow(Color.Transparent)
+            edgeOutline(Color.Transparent, 0.dp)
+            rimHighlight(0f, 0.dp, 0f)
+            edgeSoftness(if (small) 1.5.dp else 1.dp)
+            chromaticAberrationStrength(.065f)
+            contrast(0f)
+            chromaMultiplier(1.05f)
+            whitePoint(if (dark) -.075f else .025f)
+        }
+    }
+    Spacer(modifier.shadow(4.dp, shape, clip = false, ambientColor = Color(0x28202b45),
+        spotColor = Color(0x45202b45))
+        .drawWithCache {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            // The reflected skylight moves on press only. It fades
+            // inside the glass and never traces a stroke around the silhouette.
+            val pressure = pressed.value
+            val center = Offset(size.width * (.24f + .3f * pressure),
+                size.height * -.22f)
+            val radius = maxOf(size.width * .54f, size.height * .98f, 1f)
+            val intensity = if (small) .23f else .085f
+            val light = Brush.radialGradient(listOf(
+                Color.White.copy(alpha = intensity + .08f * pressure),
+                Color.White.copy(alpha = 0f)
+            ), center, radius)
+            onDrawWithContent {
+                drawContent()
+                drawOutline(outline, light)
+            }
+        }.hazeGlass(source, style, expandLayerBounds = true))
+}
+

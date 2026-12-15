@@ -10,3 +10,6 @@ local.properties
 /.idea
 .DS_Store
 gradle/gradle-daemon-jvm.properties
+/tools/__pycache__/
+/viewer/__pycache__/
+/viewer/.cache-path

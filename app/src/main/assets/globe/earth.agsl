@@ -7,6 +7,10 @@ uniform float density;
 uniform float3 camera; // sin(latitude), cos(latitude), longitude in radians
 uniform float selected;
 
+float countryAt(float2 uv) {
+    return floor(atlas.eval(floor(uv) + 0.5).r * 255.0 + 0.5);
+}
+
 half4 main(float2 pos) {
     float2 q = (pos - center) / radius;
     float edge = length(q);
@@ -28,28 +32,59 @@ half4 main(float2 pos) {
         degreesPerTexel = 45.0 / 1024.0;
     }
     // Sample the ID at the texel center. Terrain and the border distance use linear filtering.
-    float id = floor(atlas.eval(floor(uv) + 0.5).r * 255.0 + 0.5);
+    float id = countryAt(uv);
     half2 terrain = atlas.eval(uv).gb;
     half3 color = palette.eval(float2(id + 0.5, 0.5)).rgb;
     float sun = clamp(dot(float3(q.x, -q.y, z), float3(-0.43, 0.57, 0.70)), -1.0, 1.0);
     float lighting = 0.63 + 0.39 * smoothstep(-0.6, 0.9, sun);
+    // Model a shallow ceramic bevel without displacing the geographic hit targets.
+    // Use the atlas distance field and sample along the key light in local map space.
+    float px = degreesPerTexel * 0.0174533 * radius;
+    float frontier = terrain.y * 6.0 * px / density;
+    float relief = smoothstep(0.04, 0.38, px / density) * smoothstep(0.14, 0.54, z);
+    float2 offset = float2(0.68 / max(0.45, cos(lat)), 1.0) * density / px;
+    // Avoid sampling an unrelated country across an atlas tile seam.
+    float2 seam = min(uv, 2048.0 - uv);
+    seam.y = min(seam.y, abs(uv.y - 1024.0));
+    relief *= smoothstep(0.0, 5.0, min(seam.x / offset.x, seam.y / offset.y));
+    float above = countryAt(uv - offset * 2.5);
+    float behind = countryAt(uv - offset * 4.2);
     if (id > 0.5) {
-        color *= 1.0 + (terrain.x - 0.5) * 0.38;
-        float frontierPx = terrain.y * 6.0 * degreesPerTexel * 0.0174533 * radius;
-        float border = (1.0 - smoothstep(0.15 * density, 1.05 * density, frontierPx))
-                * (1.0 - smoothstep(0.90, 1.0, float(terrain.y)));
-        color = mix(color, half3(0.17, 0.23, 0.37), border * 0.64);
+        color *= 1.0 + (terrain.x - 0.5) * 0.11;
+        float border = (1.0 - smoothstep(0.12, 0.76, frontier)) *
+                (1.0 - smoothstep(0.90, 1.0, float(terrain.y)));
+        float bevel = (1.0 - smoothstep(0.55, 3.35, frontier)) * relief * (1.0 - smoothstep(0.85, 1.0, float(terrain.y)));
+        float farLight = countryAt(uv + offset * 2.5);
+        float highlight = step(0.5, abs(above - id));
+        float shadow = step(0.5, abs(farLight - id));
+        color *= 1.0 - (0.08 + 0.35 * shadow) * bevel;
+        color = mix(color, half3(1.0, 0.98, 0.93), highlight * bevel * 0.74);
+        color = mix(color, half3(0.11, 0.13, 0.27), border * 0.56);
         if (abs(id - selected) < 0.5) {
-            color = mix(color, half3(0.90, 1.0, 1.0), border * 0.88);
+            color = mix(color, half3(0.97, 1.0, 1.0), 0.16 + border * 0.83);
+        } else if (selected > 0.5) {
+            if (abs(above - selected) < 0.5) {
+                half3 wall = palette.eval(float2(selected + 0.5, 0.5)).rgb;
+                color = mix(color, wall * half3(0.50, 0.53, 0.66), relief);
+            } else if (abs(behind - selected) < 0.5) {
+                color *= 1.0 - 0.34 * relief;
+            }
         }
     } else {
-        color += half3(0.018, 0.032, 0.058) * smoothstep(-0.6, 0.9, sun);
+        color += half3(0.04, 0.055, 0.089) * smoothstep(-0.6, 0.9, sun);
+        // A strip of the land material is visible above the contact shadow on the water.
+        float coastShadow = step(0.5, behind);
+        color *= 1.0 - relief * (0.23 * coastShadow + 0.29 * (1.0 - smoothstep(0.0, 4.0, frontier)));
+        if (above > 0.5) {
+            half3 wall = palette.eval(float2(above + 0.5, 0.5)).rgb;
+            color = mix(color, wall * half3(0.55, 0.58, 0.72), relief);
+        }
     }
     // Meridians converge near the poles. Their falloff follows the surface rather than the viewport.
     float2 grid = abs(fract(float2(lonDeg, latDeg) / 15.0 + 0.5) - 0.5) * 15.0;
     float gridPx = min(grid.x * max(0.04, cos(lat)), grid.y) * 0.0174533 * radius;
     float gridLine = (1.0 - smoothstep(0.0, density * 0.72, gridPx)) * smoothstep(0.12, 0.42, z);
-    color = mix(color, half3(0.72, 0.82, 1.0), gridLine * (id < 0.5 ? 0.27 : 0.095));
+    color = mix(color, half3(0.72, 0.82, 1.0), gridLine * (id < 0.5 ? 0.16 : 0.0));
     color *= lighting;
     color = mix(color, half3(0.51, 0.70, 0.93), pow(1.0 - z, 3.6) * litRim * 0.65);
     color = mix(color, half3(0.77, 0.89, 1.0), (1.0 - smoothstep(0.0, density * 1.4, edgePx)) * litRim);

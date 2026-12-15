@@ -12,7 +12,7 @@ import androidx.glance.appwidget.provideContent
 import kotlinx.coroutines.*
 
 /** Render the live Glance layout at the preview's measured size, including unsaved options. */
-class ChartWidgetPreview(context: Context, attrs: AttributeSet) : FrameLayout(context, attrs) {
+class ChartWidgetPreview(context: Context, attrs: AttributeSet? = null) : FrameLayout(context, attrs) {
     private var options: ChartOptions? = null
     private var render: Job? = null
 
