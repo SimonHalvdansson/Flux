@@ -1,9 +1,8 @@
 # Flux scene studio
 
-Run the studio from the repository root. On a fresh checkout, export the local models once, then start the server.
+Run the studio from the repository root. The studio builds each missing 3D view with Blender the first time you open it and caches it for later visits. The first load can take a while. To prepare every view in advance, run `python viewer/serve.py --export all` before starting the server.
 
 ```sh
-python viewer/serve.py --export all
 python viewer/serve.py
 ```
 
@@ -31,6 +30,6 @@ After a shared change, rebuild all affected scenes and use `python viewer/serve.
 
 ## Local files
 
-The exporter evaluates modifiers, batches triangles by material and writes a quantized, gzip-compressed GLB for each camera to `build/review`. Keep Blender projects, intermediate renders, Three.js and GLBs outside Android resources and version control. To place the review cache on a separate disk, put the absolute directory on one line in `viewer/.cache-path`. Blender files under `build` take priority over `sources/<scene-id>.blend` and `sources/<scene-id>-wide.blend` in that cache. Restart the server after changing the catalog or cache path. Reload the page after an ordinary export.
+The exporter evaluates modifiers, batches triangles by material and writes a quantized, gzip-compressed GLB for each camera to `build/review`. Keep Blender projects, intermediate renders, Three.js and GLBs outside Android resources and version control. To place the review cache on a separate disk, put the absolute directory on one line in `viewer/.cache-path`. Blender files under `build` take priority over `sources/<scene-id>.blend` and `sources/<scene-id>-wide.blend` in that cache. Restart the server after changing the cache path. Reload the page after a catalog change or an ordinary export. If Blender is outside the search path, start the server with `python viewer/serve.py --blender PATH`. Cached views work without Blender.
 
 For a new scene, add its ID, name, description, collection and optional framing or water metadata to `catalog.json`. Implement its Blender builder and register its Android enum value, string and motion settings. The asset tests check both cameras and catalog order.
