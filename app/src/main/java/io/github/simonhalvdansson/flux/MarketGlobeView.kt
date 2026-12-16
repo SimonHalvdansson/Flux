@@ -16,7 +16,9 @@ import android.util.AttributeSet
 import android.util.Log
 import android.view.GestureDetector
 import android.view.MotionEvent
-import android.view.ScaleGestureDetector
+import android.view.ViewConfiguration
+import kotlin.math.abs
+import kotlin.math.hypot
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.PathInterpolator
@@ -41,7 +43,9 @@ class MarketGlobeView : View {
     private val density: Float
     private val labels: GlobeLabels
     private val gestures: GestureDetector
-    private val pinch: ScaleGestureDetector
+    private val touchSlop: Int
+    private var pinchSpan = 0f
+    private var pinching = false
     private val colorsById: IntArray = IntArray(256)
     private val palette: Bitmap = Bitmap.createBitmap(256, 1, Bitmap.Config.ARGB_8888)
     private var countryColors: Map<String, Int> = Collections.emptyMap()
@@ -82,19 +86,7 @@ class MarketGlobeView : View {
         labels = GlobeLabels(context)
         val random = Random(12971)
         for (i in 0 until stars.size) stars[i] = random.nextFloat()
-        pinch =
-            ScaleGestureDetector(
-                context,
-                object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
-
-                    override fun onScale(detector: ScaleGestureDetector): Boolean {
-                        camera.zoom = clampZoom(camera.zoom * detector.getScaleFactor())
-                        cameraChanged()
-                        return true
-                    }
-                },
-            )
-        pinch.setQuickScaleEnabled(false)
+        touchSlop = ViewConfiguration.get(context).scaledTouchSlop
         gestures =
             GestureDetector(
                 context,
@@ -111,7 +103,7 @@ class MarketGlobeView : View {
                         dy: Float,
                     ): Boolean {
                         // GestureDetector reports the centroid delta for multiple pointers.
-                        // Apply it alongside the span change handled by the scale detector.
+                        // Apply it alongside the change in span.
                         camera.panEurope(dx, dy)
                         cameraChanged()
                         return true
@@ -241,7 +233,7 @@ class MarketGlobeView : View {
         moveCamera(
             target.longitude,
             target.latitude,
-            (if (interactive) 4.75f else GlobeCamera.WELCOME_ZOOM),
+            (if (interactive) maxOf(camera.zoom, 6.5f) else GlobeCamera.WELCOME_ZOOM),
             animate,
         )
     }
@@ -359,6 +351,7 @@ class MarketGlobeView : View {
         val colorShader = BitmapShader(palette, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         colorShader.setFilterMode(BitmapShader.FILTER_MODE_NEAREST)
         shader.setInputBuffer("palette", colorShader)
+        shader.setFloatUniform("priceMode", if (priceMode) 1f else 0f)
         shader.setFloatUniform("selected", focused?.id?.toFloat() ?: -1f)
         shader.setFloatUniform("previousSelection", atlas.countries[previousSelection]?.id?.toFloat() ?: -1f)
         shader.setFloatUniform("selectionProgress", selectionProgress)
@@ -484,6 +477,34 @@ class MarketGlobeView : View {
         }
     }
 
+    // The platform's minimum scaling span can exceed the usable width of a narrow map.
+    // Use touch slop to distinguish a deliberate pinch from two-finger panning.
+    private fun updatePinch(event: MotionEvent) {
+        val action = event.actionMasked
+        if (event.pointerCount != 2 ||
+            (action != MotionEvent.ACTION_MOVE && action != MotionEvent.ACTION_POINTER_DOWN)
+        ) {
+            pinchSpan = 0f
+            pinching = false
+            return
+        }
+        val span = hypot(event.getX(1) - event.getX(0), event.getY(1) - event.getY(0))
+        if (span < touchSlop * 2) {
+            pinchSpan = 0f
+            pinching = false
+            return
+        }
+        if (pinchSpan == 0f) {
+            pinchSpan = span
+            return
+        }
+        if (!pinching && abs(span - pinchSpan) < touchSlop * 2) return
+        pinching = true
+        camera.zoom = clampZoom(camera.zoom * span / pinchSpan)
+        pinchSpan = span
+        cameraChanged()
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!interactive) return false
         val action: Int = event.getActionMasked()
@@ -492,7 +513,7 @@ class MarketGlobeView : View {
             cancelFlight()
             getParent().requestDisallowInterceptTouchEvent(true)
         }
-        pinch.onTouchEvent(event)
+        updatePinch(event)
         gestures.onTouchEvent(event)
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             getParent().requestDisallowInterceptTouchEvent(false)
@@ -549,7 +570,7 @@ class MarketGlobeView : View {
             intArrayOf(0xff63dbcf.toInt(), 0xffa7b9ef.toInt(), 0xffffab80.toInt())
         const private val EUROPE_ZOOM: Float = 3.95f
         const private val MIN_ZOOM: Float = 2.6f
-        const private val MAX_ZOOM: Float = 6.2f
+        const private val MAX_ZOOM: Float = 13f
         private val FLIGHT: PathInterpolator = PathInterpolator(0.31f, 0f, 0.15f, 1f)
         private val WELCOME_FLIGHT: AccelerateDecelerateInterpolator =
             AccelerateDecelerateInterpolator()

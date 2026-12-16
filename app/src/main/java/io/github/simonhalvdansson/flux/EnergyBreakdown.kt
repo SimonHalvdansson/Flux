@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -129,15 +130,37 @@ internal object EnergyBreakdown {
             )
         Heading(stringResource(R.string.cost_title), bill.unit)
         // A conventional percent bar would misrepresent negative spot prices.
-        if (costs.all { it.value >= 0 } && p.total() > 0) Stripe(costs, separated = true)
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            for (cost in costs) {
-                Column(Modifier.weight(1f)) {
-                    Key(cost)
-                    Label(PriceDisplayUtils.formatPrice(cost.value, bill.country), 18, true)
+        val proportional = costs.all { it.value >= 0 } && p.total() > 0
+        if (proportional) Stripe(costs, separated = true)
+        Layout(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            content = {
+                for (cost in costs) {
+                    Column {
+                        Key(cost)
+                        Label(PriceDisplayUtils.formatPrice(cost.value, bill.country), 18, true)
+                    }
+                }
+            },
+        ) { children, bounds ->
+            val gap = 8.dp.roundToPx()
+            val width = bounds.maxWidth
+            val available = (width - gap * (children.size - 1)).coerceAtLeast(0)
+            val natural = children.map { it.maxIntrinsicWidth(bounds.maxHeight) }
+            val limit = if (natural.sum() <= available) available else available / children.size
+            val labels = children.map { it.measure(bounds.copy(minWidth = 0, maxWidth = limit)) }
+            // Anchor each key at its stripe start, reserving room for every subsequent label.
+            layout(width, labels.maxOf { it.height }) {
+                var left = 0
+                var remaining = labels.sumOf { it.width + gap } - gap
+                var fraction = 0.0
+                labels.forEachIndexed { i, label ->
+                    val ideal = if (proportional) (fraction * width).roundToInt() else i * (width + gap) / labels.size
+                    val x = ideal.coerceIn(left, (width - remaining).coerceAtLeast(left))
+                    label.placeRelative(x, 0)
+                    remaining -= label.width + gap
+                    left = x + label.width + gap
+                    if (proportional) fraction += costs[i].value / p.total()
                 }
             }
         }
@@ -214,7 +237,7 @@ private fun Label(text: String, size: Int = 13, bold: Boolean = false) {
     Ink(
         text,
         size,
-        if (bold) 720 else 500,
+        if (bold) 720 else 590,
         color = LocalContentColor.current.copy(alpha = if (bold) 1f else .86f),
     )
 }

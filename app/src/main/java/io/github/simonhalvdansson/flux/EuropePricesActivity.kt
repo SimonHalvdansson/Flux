@@ -4,7 +4,6 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -14,7 +13,10 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -26,6 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -141,7 +148,8 @@ class EuropePricesActivity : ComponentActivity() {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val dual = maxWidth >= 550.dp && maxWidth > maxHeight * .83f
             val mapSpace = if (dual) .57f else 1f
-            BackHandler(expanded && !dual) { expanded = false }
+            val expansion by predictiveExpansion(expanded && !dual, .52f) { expanded = false }
+            val controlsAlpha = (1f - expansion * 2.5f).coerceIn(0f, 1f)
             Box(
                 Modifier.fillMaxSize()
                     .hazeSource(LocalScene.current)
@@ -153,7 +161,18 @@ class EuropePricesActivity : ComponentActivity() {
             ) {
                 AndroidView({ globe }, Modifier.fillMaxWidth(mapSpace).fillMaxHeight()) {
                     it.setCountryColors(colors)
-                    it.setCountryLabels(reported.mapValues { entry -> label(entry.value.mean) })
+                    it.setCountryLabels(buildMap {
+                        for ((code, price) in reported) {
+                            put(code, label(price.mean))
+                            val country = RegionConfig.getCountry(code) ?: continue
+                            if (country.hasMultipleAreas()) {
+                                country.getAreas().forEachIndexed { i, zone ->
+                                    val rate = price.zones.getOrNull(i)
+                                    if (rate != null && rate.isFinite()) put(zone.getCode(), label(rate))
+                                }
+                            }
+                        }
+                    })
                     it.setSelectedCountry(selected)
                     it.setToolbarInset(safe.getTop(density) + with(density) { 66.dp.roundToPx() })
                 }
@@ -194,7 +213,7 @@ class EuropePricesActivity : ComponentActivity() {
                     val inset = cards + safe.getBottom(density) + with(density) { 13.dp.roundToPx() }
                     val measured = timelineHeight > 0 && (dual || panelHeight > 0)
                     if (measured) SideEffect { globe.setTimelineInset(inset) }
-                    if (measured && (!expanded || dual)) {
+                    if (measured && (controlsAlpha > 0f || dual)) {
                         val actions: @Composable () -> Unit = {
                             GlassAction(
                                 R.drawable.ic_atlas_plus,
@@ -221,6 +240,13 @@ class EuropePricesActivity : ComponentActivity() {
                         val stack =
                             Modifier.align(Alignment.BottomEnd)
                                 .padding(bottom = with(density) { cards.toDp() } + 10.dp)
+                                .graphicsLayer { alpha = if (dual) 1f else controlsAlpha }
+                                .onGloballyPositioned {
+                                    val rect = it.boundsInRoot()
+                                    globe.avoidLabelOverlap(android.graphics.Rect(
+                                        rect.left.toInt(), rect.top.toInt(), rect.right.toInt(), rect.bottom.toInt()
+                                    ))
+                                }
                                 .testTag("atlas-controls")
                         if (smallMap)
                             Row(stack, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -231,22 +257,23 @@ class EuropePricesActivity : ComponentActivity() {
                                 actions()
                             }
                     }
-                    Column(
-                        Modifier.align(Alignment.BottomCenter)
-                            .widthIn(max = 620.dp)
-                            .padding(top = if (expanded && !dual) 60.dp else 0.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        if (!expanded || dual) {
-                            Box(Modifier.onSizeChanged { timelineHeight = it.height }) {
-                                AtlasTime(slot, browse == 0L, earliest / STEP, latest / STEP) {
-                                    browse = if (it == now) 0L else it
-                                }
+                    if (dual || controlsAlpha > 0f) {
+                        Box(
+                            Modifier.align(Alignment.BottomCenter).widthIn(max = 620.dp)
+                                .padding(bottom = if (dual) 0.dp else with(density) { panelHeight.toDp() } + 10.dp)
+                                .graphicsLayer { alpha = if (dual) 1f else controlsAlpha }
+                                .onSizeChanged { timelineHeight = it.height }
+                        ) {
+                            AtlasTime(slot, browse == 0L, earliest / STEP, latest / STEP, now) {
+                                browse = if (it == now) 0L else it
                             }
                         }
-                        if (!dual) {
+                    }
+                    if (!dual) {
+                        Box(Modifier.align(Alignment.BottomCenter).widthIn(max = 620.dp).padding(top = 60.dp)) {
                             MarketPanel(
                                 expanded,
+                                expansion,
                                 market,
                                 quote,
                                 order,
@@ -256,7 +283,7 @@ class EuropePricesActivity : ComponentActivity() {
                                 model.loading(),
                                 model.failed,
                                 { expanded = !expanded },
-                                { sortPrice = !sortPrice },
+                                { sortPrice = it },
                                 ::amount,
                                 collapsedHeight = { panelHeight = it },
                             ) {
@@ -277,6 +304,7 @@ class EuropePricesActivity : ComponentActivity() {
                     ) {
                         MarketPanel(
                             true,
+                            1f,
                             market,
                             quote,
                             order,
@@ -286,7 +314,7 @@ class EuropePricesActivity : ComponentActivity() {
                             model.loading(),
                             model.failed,
                             null,
-                            { sortPrice = !sortPrice },
+                            { sortPrice = it },
                             ::amount,
                         ) {
                             selected = it
@@ -300,7 +328,10 @@ class EuropePricesActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun AtlasTime(slot: Long, live: Boolean, first: Long, last: Long, select: (Long) -> Unit) {
+internal fun AtlasTime(
+    slot: Long, live: Boolean, first: Long, last: Long,
+    now: Long = liveSlot(), select: (Long) -> Unit,
+) {
     val context = LocalContext.current
     val start = Instant.ofEpochSecond(slot)
     val zone = ZoneId.systemDefault()
@@ -311,7 +342,27 @@ internal fun AtlasTime(slot: Long, live: Boolean, first: Long, last: Long, selec
     val quarters = (last - first).coerceAtLeast(0)
     val pos = slot / STEP - first
     val label = stringResource(R.string.atlas_scrub_time)
-    Lens(Modifier.fillMaxWidth(), 27.dp, Color(0xc010192e)) {
+    val onSelect by rememberUpdatedState(select)
+    val returnMotion = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    var returnFrom by remember { mutableStateOf<Float?>(null) }
+    val scrub = remember(returnFrom) { Animatable(returnFrom ?: 0f) }
+    LaunchedEffect(returnFrom) {
+        if (returnFrom == null) return@LaunchedEffect
+        val target = (now / STEP - first).coerceIn(0L, quarters)
+        var previous = pos
+        scrub.animateTo(target.toFloat(), returnMotion) {
+            val next = value.roundToInt().toLong().coerceIn(minOf(pos, target), maxOf(pos, target))
+            if (next != previous && next != target) onSelect((first + next) * STEP)
+            previous = next
+        }
+        onSelect(0L)
+        returnFrom = null
+    }
+    fun seek(time: Long) {
+        returnFrom = null
+        onSelect(time)
+    }
+    Lens(Modifier.fillMaxWidth(), 27.dp, Color(0xa910192e), wideRefraction = true) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -350,8 +401,10 @@ internal fun AtlasTime(slot: Long, live: Boolean, first: Long, last: Long, selec
                             ),
                         contentPadding = PaddingValues(horizontal = 13.dp, vertical = 5.dp),
                         onClick = {
-                            if (action != null)
-                                select(if (live) (first + pos.coerceIn(0L, quarters)) * STEP else 0L)
+                            if (action != null) {
+                                if (live) seek((first + pos.coerceIn(0L, quarters)) * STEP)
+                                else if (returnFrom == null) returnFrom = pos.coerceIn(0L, quarters).toFloat()
+                            }
                         },
                     ) {
                         Ink(
@@ -364,17 +417,10 @@ internal fun AtlasTime(slot: Long, live: Boolean, first: Long, last: Long, selec
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { select(slot - STEP) }, enabled = pos - 1 in 0..quarters) {
-                    Glyph(
-                        R.drawable.ic_atlas_next,
-                        R.string.atlas_earlier,
-                        22,
-                        Modifier.rotate(180f),
-                    )
-                }
+                TimeStepButton(false, pos - 1 in 0..quarters) { seek(slot - STEP) }
                 val currentBounds by rememberUpdatedState(first to last)
-                val onSelect by rememberUpdatedState(select)
-                val value = pos.coerceIn(0L, quarters).toFloat()
+                val value = if (returnFrom != null) scrub.value.coerceIn(0f, quarters.toFloat())
+                    else pos.coerceIn(0L, quarters).toFloat()
                 val range = quarters.coerceAtLeast(1L).toFloat()
                 Canvas(
                     Modifier.weight(1f)
@@ -385,7 +431,7 @@ internal fun AtlasTime(slot: Long, live: Boolean, first: Long, last: Long, selec
                             if (quarters == 0L) disabled()
                             else
                                 setProgress {
-                                    select((first + it.coerceIn(0f, range).roundToInt()) * STEP)
+                                    seek((first + it.coerceIn(0f, range).roundToInt()) * STEP)
                                     true
                                 }
                         }
@@ -401,7 +447,7 @@ internal fun AtlasTime(slot: Long, live: Boolean, first: Long, last: Long, selec
                                 fun update(x: Float) {
                                     val fraction = ((x - pad) / width).coerceIn(0f, 1f)
                                     val next = from + (fraction * (to - from)).roundToInt()
-                                    if (next != previous && to > from) onSelect(next * STEP)
+                                    if (next != previous && to > from) seek(next * STEP)
                                     previous = next
                                 }
                                 down.consume()
@@ -426,17 +472,55 @@ internal fun AtlasTime(slot: Long, live: Boolean, first: Long, last: Long, selec
                     drawCircle(Color(0x3366fff0), 13.dp.toPx(), thumb)
                     drawCircle(Color.White, 9.dp.toPx(), thumb)
                 }
-                IconButton(onClick = { select(slot + STEP) }, enabled = pos + 1 in 0..quarters) {
-                    Glyph(R.drawable.ic_atlas_next, R.string.atlas_later)
-                }
+                TimeStepButton(true, pos + 1 in 0..quarters) { seek(slot + STEP) }
             }
         }
     }
 }
 
 @Composable
+private fun TimeStepButton(forward: Boolean, enabled: Boolean, step: () -> Unit) {
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val advance by rememberUpdatedState(step)
+    var repeated by remember { mutableStateOf(false) }
+    LaunchedEffect(pressed, enabled) {
+        if (pressed && enabled) {
+            repeated = false
+            delay(380)
+            while (true) {
+                repeated = true
+                advance()
+                delay(110)
+            }
+        }
+    }
+    IconButton(
+        onClick = { if (!repeated) advance() else repeated = false },
+        enabled = enabled,
+        interactionSource = interactions,
+    ) {
+        Glyph(
+            R.drawable.ic_atlas_next,
+            if (forward) R.string.atlas_later else R.string.atlas_earlier,
+            22,
+            Modifier.rotate(if (forward) 0f else 180f),
+        )
+    }
+}
+
+// Measure the contents at their natural size throughout a swipe, revealing them from the top.
+private fun Modifier.revealHeight(fraction: Float) = clipToBounds().layout { measurable, constraints ->
+    val child = measurable.measure(constraints.copy(minHeight = 0))
+    layout(child.width, (child.height * fraction).roundToInt()) {
+        child.placeWithLayer(0, 0) { alpha = fraction }
+    }
+}
+
+@Composable
 private fun MarketPanel(
     open: Boolean,
+    expansion: Float,
     market: RegionConfig.Country,
     quote: AtlasMarket.Quote?,
     order: List<RegionConfig.Country>,
@@ -446,7 +530,7 @@ private fun MarketPanel(
     loading: Boolean,
     failed: Int,
     toggle: (() -> Unit)?,
-    sort: () -> Unit,
+    sort: (Boolean) -> Unit,
     format: (Double?) -> String,
     collapsedHeight: (Int) -> Unit = {},
     choose: (String) -> Unit,
@@ -475,13 +559,13 @@ private fun MarketPanel(
     Lens(
         Modifier.fillMaxWidth().testTag("market-panel"),
         radius = 29.dp,
-        tint = Color(0xd3111c33),
+        tint = Color(0xb3111c33),
+        wideRefraction = true,
     ) {
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(29.dp))
-                .animateContentSize(tween(285), alignment = Alignment.BottomCenter)
-                .then(if (open) Modifier else Modifier.onSizeChanged { collapsedHeight(it.height) })
+                .onSizeChanged { if (expansion == 0f) collapsedHeight(it.height) }
         ) {
             Row(
                 Modifier.fillMaxWidth()
@@ -491,7 +575,7 @@ private fun MarketPanel(
                         start = 19.dp,
                         end = 19.dp,
                         top = 18.dp,
-                        bottom = if (open) 13.dp else 9.dp,
+                        bottom = (9f + 4f * expansion).dp,
                     ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -516,12 +600,12 @@ private fun MarketPanel(
                         R.drawable.ic_chevron_down_24,
                         R.string.atlas_markets,
                         20,
-                        Modifier.rotate(if (open) 0f else 180f),
+                        Modifier.rotate(180f * (1f - expansion)),
                     )
             }
-            if (!open) {
+            if (expansion < 1f) {
                 Row(
-                    Modifier.fillMaxWidth()
+                    Modifier.fillMaxWidth().revealHeight(1f - expansion)
                         .then(expander)
                         .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 19.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -542,9 +626,13 @@ private fun MarketPanel(
                     )
                     Ink(format(prices.maxOrNull()), 12)
                 }
-            } else {
+            }
+            if (expansion > 0f) {
+                val scroll = rememberLazyListState()
                 LazyColumn(
-                    Modifier.fillMaxWidth().weight(1f).testTag("markets"),
+                    Modifier.fillMaxWidth().revealHeight(expansion).testTag("markets")
+                        .fadeListEdges(scroll),
+                    state = scroll,
                     contentPadding =
                         PaddingValues(start = 12.dp, end = 12.dp, top = 3.dp, bottom = 26.dp),
                 ) {
@@ -576,23 +664,26 @@ private fun MarketPanel(
                                     510,
                                 )
                             }
-                            TextButton(onClick = sort) {
-                                CompositionLocalProvider(
-                                    LocalContentColor provides Color(0xffa0e4e3)
-                                ) {
-                                    Glyph(
-                                        if (byPrice) R.drawable.ic_sort_price
-                                        else R.drawable.ic_sort_name,
-                                        R.string.atlas_sort_label,
-                                    )
-                                    Ink(
-                                        stringResource(
-                                            if (byPrice) R.string.atlas_sort_price
-                                            else R.string.atlas_sort_name
-                                        ),
-                                        13,
-                                        680,
-                                    )
+                            Row(
+                                Modifier.background(Color(0x22000000), CircleShape).padding(3.dp),
+                            ) {
+                                listOf(true, false).forEach { price ->
+                                    val active = byPrice == price
+                                    val fill by animateColorAsState(if (active) Color(0xffa0e4e3) else Color.Transparent)
+                                    Box(
+                                        Modifier.size(46.dp, 42.dp).pressTab(active) { sort(price) }
+                                            .background(fill, CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CompositionLocalProvider(
+                                            LocalContentColor provides if (active) Color(0xff10273a) else Color.White
+                                        ) {
+                                            Glyph(
+                                                if (price) R.drawable.ic_sort_price else R.drawable.ic_sort_name,
+                                                if (price) R.string.atlas_sort_price else R.string.atlas_sort_name,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -609,7 +700,8 @@ private fun MarketPanel(
                                     if (code == current) Color(0x22ffffff) else Color.Transparent
                                 )
                                 .clickable { choose(code) }
-                                .padding(horizontal = 10.dp, vertical = 15.dp),
+                                .heightIn(min = 44.dp)
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -627,8 +719,9 @@ private fun MarketPanel(
                     item {
                         Ink(
                             stringResource(R.string.atlas_source),
-                            13,
+                            11,
                             modifier = Modifier.padding(12.dp),
+                            color = Color(0xffc4d2eb),
                         )
                     }
                 }

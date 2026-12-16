@@ -2,7 +2,10 @@
 <resources>
     <string name="planner_title">Cheapest window</string>
     <string name="planner_now">Now</string>
-    <string name="planner_through">Through %1$s, %2$s</string>
+    <string name="planner_through">Until %1$s, %2$s</string>
+    <string name="planner_midnight_tonight">Midnight tonight</string>
+    <string name="planner_midnight_tomorrow">Midnight tomorrow night</string>
+    <string name="planner_end_day">End of %1$s</string>
     <string name="planner_one_hour">1 hour</string>
     <string name="planner_two_hours">2 hours</string>
     <string name="planner_four_hours">4 hours</string>

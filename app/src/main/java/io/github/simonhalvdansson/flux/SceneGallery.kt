@@ -1,6 +1,7 @@
 package io.github.simonhalvdansson.flux
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -158,23 +159,38 @@ internal fun SceneGallery(
                     Ink(stringResource(R.string.scene_title), 22, 740, color = Color.White)
                 }
                 val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-                Box(Modifier.width(182.dp * scale)) {
-                    GlassPane(haze, tint, Modifier.matchParentSize(), 24.dp, 7.dp)
-                    CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) {
-                        Segments(
-                            listOf(stringResource(R.string.scenes_energy), stringResource(R.string.scenes_cities)),
-                            if (cities) 1 else 0,
-                        ) { cities = it == 1 }
+                Box(Modifier.width(174.dp * scale)) {
+                    GlassPane(haze, tint, Modifier.matchParentSize(), 24.dp, 7.dp, smoothEdge = true)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                        listOf(R.string.scenes_energy, R.string.scenes_cities).forEachIndexed { i, label ->
+                            val active = cities == (i == 1)
+                            val fill by animateColorAsState(
+                                if (active) Color(0xffd5f6ff) else Color.Transparent, tween(180)
+                            )
+                            val ink by animateColorAsState(
+                                if (active) Color(0xff12344a) else Color.White, tween(180)
+                            )
+                            Box(
+                                Modifier.weight(1f).heightIn(min = 48.dp)
+                                    .pressTab(active) { cities = i == 1 }
+                                    .padding(vertical = 5.dp)
+                                    .background(fill, CircleShape)
+                                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Ink(stringResource(label), 14, 710, color = ink)
+                            }
+                        }
                     }
                 }
             }
             Box(
                 Modifier.align(if (shortWide) Alignment.BottomStart else Alignment.BottomCenter)
-                    .padding(bottom = if (shortWide) 0.dp else 62.dp).widthIn(max = 344.dp)
+                    .padding(bottom = if (shortWide) 0.dp else 62.dp).widthIn(max = 280.dp)
             ) {
                 GlassPane(haze, tint, Modifier.matchParentSize(), 36.dp, 14.dp)
                 Column(
-                    Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                    Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Row(

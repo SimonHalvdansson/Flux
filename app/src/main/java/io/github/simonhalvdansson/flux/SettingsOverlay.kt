@@ -29,9 +29,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -49,7 +53,6 @@ import kotlinx.coroutines.withContext
 
 internal enum class Sheet(val title: Int) {
     General(R.string.settings_title),
-    Scenes(R.string.change_scene),
     Fee(R.string.grid_fee_label),
     Lighting(R.string.scene_light),
     Chart(R.string.settings_chart),
@@ -66,6 +69,23 @@ internal enum class Sheet(val title: Int) {
         }
 }
 
+/** The same fraction drives the foreground, the revealed content and a cancelled swipe. */
+@Composable
+internal fun predictiveExpansion(
+    open: Boolean,
+    gestureFraction: Float,
+    dismiss: () -> Unit,
+): State<Float> {
+    val state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(state = state, isBackEnabled = open, onBackCompleted = dismiss)
+    val event = (state.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent
+    return animateFloatAsState(
+        if (open) 1f - gestureFraction * (event?.progress ?: 0f).coerceIn(0f, 1f) else 0f,
+        if (open && event != null) snap() else tween(if (open) 325 else 250, easing = FastOutSlowInEasing),
+        label = "Panel visibility",
+    )
+}
+
 /** The header control and the open settings surface share one measured piece of glass. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -76,7 +96,6 @@ internal fun SettingsOverlay(
     rows: List<PriceEntry>,
     reveal: (Float) -> Unit = {},
     position: SeekableTransitionState<Sheet?> = remember { SeekableTransitionState(page) },
-    scenes: @Composable () -> Unit = {},
     navigate: (Sheet?) -> Unit,
 ) {
     val state = rememberSaveableStateHolder()
@@ -84,10 +103,8 @@ internal fun SettingsOverlay(
     val navigation = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
     val back = { navigate(page?.parent()) }
     NavigationBackHandler(state = navigation, isBackEnabled = page != null, onBackCompleted = back)
-    val gesture =
-        (navigation.transitionState as? NavigationEventTransitionState.InProgress)
-            ?.latestEvent
-            ?.progress
+    val gesture = (navigation.transitionState as? NavigationEventTransitionState.InProgress)
+        ?.latestEvent?.progress
     val transition = rememberTransition(position, label = "Preferences")
     LaunchedEffect(page, gesture) {
         if (gesture != null && page != null)
@@ -100,13 +117,6 @@ internal fun SettingsOverlay(
             label = "Bounds",
         ) {
             if (it == null) 0f else 1f
-        }
-    val sceneProgress by
-        transition.animateFloat(
-            transitionSpec = { tween(355) },
-            label = "Picker",
-        ) {
-            if (it == Sheet.Scenes) 1f else 0f
         }
     val previewWidth by
         transition.animateDp(transitionSpec = { tween(300) }, label = "Sheet width") {
@@ -132,200 +142,184 @@ internal fun SettingsOverlay(
     val press by animateFloatAsState(if (pressed) 1f else 0f, spring(.76f, 720f))
     val radius = (24f + 8f * progress - 10f * press * (1 - progress)).dp
     val ink = LocalContentColor.current
-    val glass = androidx.compose.ui.graphics.lerp(frost(), frost(true), progress)
+    val glass = androidx.compose.ui.graphics.lerp(frost(), frost(true).copy(alpha = .71f), progress)
     val input = LocalScene.current
 
-    if (sceneProgress < 1f)
-        Box(
-            Modifier.fillMaxSize().graphicsLayer {
-                alpha = 1f - sceneProgress
-                scaleX = 1f - .08f * sceneProgress
-                scaleY = scaleX
-            }
-        ) {
-            if (open)
-                Spacer(
-                    Modifier.matchParentSize()
-                        .background(Color(0xff05081a).copy(alpha = .29f * progress))
-                        .tapBarrier(back)
-                )
-            Layout(
-                content = {
-                    Box(
-                        Modifier.fillMaxSize()
-                            .then(
-                                if (open) Modifier.tapBarrier().testTag("settings-surface")
-                                else Modifier
-                            )
-                    ) {
-                        GlassPane(
-                            input,
-                            glass,
-                            Modifier.matchParentSize(),
-                            radius,
-                            (6 + 8 * progress).dp,
-                            press,
+    Box(Modifier.fillMaxSize()) {
+        if (open)
+            Spacer(
+                Modifier.matchParentSize()
+                    .background(Color(0xff05081a).copy(alpha = .29f * progress))
+                    .tapBarrier(back)
+            )
+        Layout(
+            content = {
+                Box(
+                    Modifier.fillMaxSize()
+                        .then(
+                            if (open) Modifier.tapBarrier().testTag("settings-surface")
+                            else Modifier
                         )
+                ) {
+                    GlassPane(
+                        input,
+                        glass,
+                        Modifier.matchParentSize(),
+                        radius,
+                        (6 + 8 * progress).dp,
+                        press,
+                        smoothEdge = progress == 0f,
+                        wideRefraction = progress > 0f,
+                    )
+                }
+                Box(
+                    Modifier.size(48.dp)
+                        .clip(RoundedCornerShape(radius))
+                        .then(
+                            if (!open)
+                                Modifier.testTag("settings").clickable(
+                                    interactions,
+                                    ripple(),
+                                    role = Role.Button,
+                                ) {
+                                    navigate(Sheet.General)
+                                }
+                            else Modifier.clearAndSetSemantics {}
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CompositionLocalProvider(LocalContentColor provides ink) {
+                        Glyph(R.drawable.ic_dashboard_tune, R.string.dashboard_settings)
                     }
-                    Box(
-                        Modifier.size(48.dp)
-                            .clip(RoundedCornerShape(radius))
-                            .then(
-                                if (!open)
-                                    Modifier.testTag("settings").clickable(
-                                        interactions,
-                                        ripple(),
-                                        role = Role.Button,
+                }
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp))) {
+                    if (open)
+                        transition.AnimatedContent(
+                            contentKey = { it ?: Sheet.General },
+                            transitionSpec = {
+                                val returning = initialState?.parent() == targetState
+                                val sign = if (returning) -1 else 1
+                                ((fadeIn(tween(255, 35, easing = LinearEasing)) +
+                                        slideInHorizontally(tween(270)) {
+                                            sign * it / 12
+                                        }) togetherWith
+                                        (fadeOut(tween(265, easing = LinearEasing)) +
+                                            slideOutHorizontally(tween(245)) {
+                                                -sign * it / 12
+                                            }))
+                                    .using(SizeTransform { _, _ -> tween(290) })
+                            },
+                        ) { destination ->
+                            val section = destination ?: Sheet.General
+                            state.SaveableStateProvider(section.name) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
-                                        navigate(Sheet.General)
-                                    }
-                                else Modifier.clearAndSetSemantics {}
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CompositionLocalProvider(LocalContentColor provides ink) {
-                            Glyph(R.drawable.ic_dashboard_tune, R.string.dashboard_settings)
-                        }
-                    }
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp))) {
-                        if (open)
-                            transition.AnimatedContent(
-                                contentKey = {
-                                    if (it == null || it == Sheet.Scenes) Sheet.General else it
-                                },
-                                transitionSpec = {
-                                    val returning = initialState?.parent() == targetState
-                                    val sign = if (returning) -1 else 1
-                                    ((fadeIn(tween(255, 35, easing = LinearEasing)) +
-                                            slideInHorizontally(tween(270)) {
-                                                sign * it / 12
-                                            }) togetherWith
-                                            (fadeOut(tween(265, easing = LinearEasing)) +
-                                                slideOutHorizontally(tween(245)) {
-                                                    -sign * it / 12
-                                                }))
-                                        .using(SizeTransform { _, _ -> tween(290) })
-                                },
-                            ) { destination ->
-                                val section =
-                                    destination?.takeUnless { it == Sheet.Scenes } ?: Sheet.General
-                                state.SaveableStateProvider(section.name) {
-                                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                                        Row(
-                                            Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        FilledTonalIconButton(
+                                            onClick = back,
+                                            shapes = IconButtonDefaults.shapes(),
                                         ) {
-                                            FilledTonalIconButton(
-                                                onClick = back,
-                                                shapes = IconButtonDefaults.shapes(),
-                                            ) {
-                                                Glyph(
-                                                    R.drawable.ic_settings_back,
-                                                    R.string.settings_back,
-                                                )
-                                            }
-                                            Ink(
-                                                if (section == Sheet.Notice) notices[notice].name
-                                                else stringResource(section.title),
-                                                22,
-                                                740,
+                                            Glyph(
+                                                R.drawable.ic_settings_back,
+                                                R.string.settings_back,
                                             )
                                         }
-                                        Column(
-                                            Modifier.fillMaxWidth()
-                                                .weight(1f, fill = false)
-                                                .clipToBounds()
-                                                .verticalScroll(rememberScrollState())
-                                                .padding(bottom = 16.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            when (section) {
-                                                Sheet.General ->
-                                                    Preferences(market) {
-                                                        if (it == Sheet.Fee)
-                                                            state.removeState(Sheet.Fee.name)
-                                                        navigate(it)
+                                        Ink(
+                                            if (section == Sheet.Notice) notices[notice].name
+                                            else stringResource(section.title),
+                                            22,
+                                            740,
+                                        )
+                                    }
+                                    Column(
+                                        Modifier.fillMaxWidth()
+                                            .weight(1f, fill = false)
+                                            .clipToBounds()
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(bottom = 16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(
+                                            if (section == Sheet.General || section == Sheet.Licenses) 5.dp
+                                            else 8.dp
+                                        ),
+                                    ) {
+                                        when (section) {
+                                            Sheet.General ->
+                                                Preferences(market) {
+                                                    if (it == Sheet.Fee)
+                                                        state.removeState(Sheet.Fee.name)
+                                                    navigate(it)
+                                                }
+                                            Sheet.Lighting -> SceneLighting()
+                                            Sheet.Fee -> FeeEditor(market, back)
+                                            Sheet.Chart -> ChartPreferences(market, rows)
+                                            Sheet.About -> About { navigate(Sheet.Licenses) }
+                                            Sheet.Licenses ->
+                                                notices.forEachIndexed { i, item ->
+                                                    Setting(
+                                                        item.name,
+                                                        item.creator + " · " + item.terms,
+                                                        item.logo.takeIf { it > 0 }
+                                                            ?: R.drawable.ic_attribution,
+                                                        compact = true,
+                                                        tintIcon = item.logo == 0,
+                                                    ) {
+                                                        notice = i
+                                                        state.removeState(Sheet.Notice.name)
+                                                        navigate(Sheet.Notice)
                                                     }
-                                                Sheet.Lighting -> SceneLighting()
-                                                Sheet.Fee -> FeeEditor(market, back)
-                                                Sheet.Chart -> ChartPreferences(market, rows)
-                                                Sheet.About -> About { navigate(Sheet.Licenses) }
-                                                Sheet.Licenses ->
-                                                    notices.forEachIndexed { i, item ->
-                                                        Setting(
-                                                            item.name,
-                                                            item.creator + " · " + item.terms,
-                                                            item.logo.takeIf { it > 0 }
-                                                                ?: R.drawable.ic_attribution,
-                                                        ) {
-                                                            notice = i
-                                                            state.removeState(Sheet.Notice.name)
-                                                            navigate(Sheet.Notice)
-                                                        }
-                                                    }
-                                                Sheet.Notice -> NoticeBody(notices[notice])
-                                                Sheet.Scenes -> Unit
-                                            }
+                                                }
+                                            Sheet.Notice -> NoticeBody(notices[notice])
                                         }
                                     }
                                 }
                             }
-                    }
-                },
-                modifier = Modifier.fillMaxSize(),
-            ) { children, bounds ->
-                val width = bounds.maxWidth
-                val height = bounds.maxHeight
-                val pad = 14.dp.roundToPx()
-                val button = 48.dp.roundToPx()
-                val panelWidth =
-                    minOf(previewWidth.roundToPx(), width - left - right - 2 * pad).coerceAtLeast(1)
-                val panelHeight = (height - top - bottom - 2 * pad).coerceAtLeast(button)
-                val body = children[2].measure(Constraints(panelWidth, panelWidth, 0, panelHeight))
-                val icon = children[1].measure(Constraints.fixed(button, button))
-                val w = lerp(button, panelWidth, progress)
-                val h = lerp(button, body.height.coerceAtLeast(button), progress)
-                val lens = children[0].measure(Constraints.fixed(w, h))
-                val x =
-                    lerp(
-                        (anchor.pivotFractionX * width).roundToInt() - button / 2,
-                        left + (width - left - right - panelWidth) / 2,
-                        progress,
-                    )
-                val y =
-                    lerp(
-                        (anchor.pivotFractionY * height).roundToInt() - button / 2,
-                        top + pad + (panelHeight - body.height) / 2,
-                        progress,
-                    )
-                layout(width, height) {
-                    lens.place(x, y)
-                    if (progress < .36f)
-                        icon.placeWithLayer(x + (w - button) / 2, y + (h - button) / 2) {
-                            alpha = (1 - progress / .36f).coerceIn(0f, 1f)
-                            rotationZ = progress * 70
-                        }
-                    if (open && progress > .51f)
-                        body.placeWithLayer(x + (w - body.width) / 2, y + (h - body.height) / 2) {
-                            val f = ((progress - .51f) / .49f).coerceIn(0f, 1f)
-                            alpha = f
-                            scaleX = w.toFloat() / body.width
-                            scaleY = h.toFloat() / body.height.coerceAtLeast(1)
                         }
                 }
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) { children, bounds ->
+            val width = bounds.maxWidth
+            val height = bounds.maxHeight
+            val pad = 14.dp.roundToPx()
+            val button = 48.dp.roundToPx()
+            val panelWidth =
+                minOf(previewWidth.roundToPx(), width - left - right - 2 * pad).coerceAtLeast(1)
+            val panelHeight = (height - top - bottom - 2 * pad).coerceAtLeast(button)
+            val body = children[2].measure(Constraints(panelWidth, panelWidth, 0, panelHeight))
+            val icon = children[1].measure(Constraints.fixed(button, button))
+            val w = lerp(button, panelWidth, progress)
+            val h = lerp(button, body.height.coerceAtLeast(button), progress)
+            val lens = children[0].measure(Constraints.fixed(w, h))
+            val x =
+                lerp(
+                    (anchor.pivotFractionX * width).roundToInt() - button / 2,
+                    left + (width - left - right - panelWidth) / 2,
+                    progress,
+                )
+            val y =
+                lerp(
+                    (anchor.pivotFractionY * height).roundToInt() - button / 2,
+                    top + pad + (panelHeight - body.height) / 2,
+                    progress,
+                )
+            layout(width, height) {
+                lens.place(x, y)
+                if (progress < .36f)
+                    icon.placeWithLayer(x + (w - button) / 2, y + (h - button) / 2) {
+                        alpha = (1 - progress / .36f).coerceIn(0f, 1f)
+                        rotationZ = progress * 70
+                    }
+                if (open && progress > .51f)
+                    body.placeWithLayer(x + (w - body.width) / 2, y + (h - body.height) / 2) {
+                        val f = ((progress - .51f) / .49f).coerceIn(0f, 1f)
+                        alpha = f
+                        scaleX = w.toFloat() / body.width
+                        scaleY = h.toFloat() / body.height.coerceAtLeast(1)
+                    }
             }
-        }
-    // Use one timeline for both surfaces so reversing an edge drag restores the same page.
-    if (page == Sheet.Scenes || sceneProgress > 0f) {
-        Box(
-            Modifier.fillMaxSize().graphicsLayer {
-                alpha = sceneProgress
-                scaleX = .975f + .025f * sceneProgress
-                scaleY = scaleX
-            }
-        ) {
-            scenes()
         }
     }
 }
@@ -385,6 +379,8 @@ internal fun Setting(
     detail: String,
     icon: Int,
     checked: Boolean? = null,
+    compact: Boolean = false,
+    tintIcon: Boolean = true,
     run: () -> Unit,
 ) {
     val role = if (checked == null) Role.Button else Role.Switch
@@ -397,15 +393,28 @@ internal fun Setting(
                     toggleableState = androidx.compose.ui.state.ToggleableState(checked)
             }
             .clickable(role = role, onClick = run)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .heightIn(min = if (compact) 48.dp else 54.dp)
+            .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 7.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
     ) {
-        Glyph(icon)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy((-2).dp)) {
+        Box(
+            Modifier.size(if (compact) 32.dp else 36.dp)
+                .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (tintIcon) {
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSecondaryContainer) {
+                    Glyph(icon, size = if (compact) 18 else 20)
+                }
+            } else {
+                Image(painterResource(icon), null, Modifier.size(32.dp).clip(CircleShape))
+            }
+        }
+        Column(Modifier.weight(1f)) {
             Ink(title, 16, 680)
             if (detail.isNotBlank())
-                Ink(detail, 13, 510, color = LocalContentColor.current.copy(alpha = .8f))
+                Ink(detail, 13, 565, color = LocalContentColor.current.copy(alpha = .8f))
         }
         if (checked != null) Switch(checked, null)
         else Glyph(R.drawable.ic_dashboard_next, size = 16)
@@ -427,7 +436,7 @@ private fun Preferences(market: Market, navigate: (Sheet) -> Unit) {
         stringResource(scene.title),
         R.drawable.ic_settings_background,
     ) {
-        navigate(Sheet.Scenes)
+        context.startActivity(Intent(context, ScenePickerActivity::class.java))
     }
     val time = AppearancePreferences.fixedMinutes(prefs)
     Setting(
@@ -618,11 +627,11 @@ private fun FeeEditor(market: Market, close: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
     ) {
         val actionSize = Modifier.height(48.dp).widthIn(min = 106.dp)
-        OutlinedButton(
+        TextButton(
             onClick = close,
             shapes = ButtonDefaults.shapes(),
             modifier = actionSize,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalContentColor.current),
+            colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
         ) {
             Ink(stringResource(android.R.string.cancel), 15, 680)
         }
@@ -667,18 +676,32 @@ internal fun ChartOptionsForm(
         mode,
         onMode,
     )
-    Setting(
-        stringResource(R.string.settings_axis),
-        stringResource(R.string.settings_axis_summary),
-        R.drawable.ic_settings_scale,
-        axis,
-    ) {
-        onAxis(!axis)
-    }
-    AnimatedVisibility(mode == 0) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Ink(stringResource(R.string.settings_pool), 15, 700)
-            PoolSegments(pool, onPool)
+    // Keep the gap inside the transition so removing the last row doesn't resize the sheet again.
+    Column(Modifier.fillMaxWidth()) {
+        Setting(
+            stringResource(R.string.settings_axis),
+            stringResource(R.string.settings_axis_summary),
+            R.drawable.ic_settings_scale,
+            axis,
+        ) {
+            onAxis(!axis)
+        }
+        AnimatedVisibility(
+            visible = mode == 0,
+            enter =
+                expandVertically(tween(210), expandFrom = Alignment.Top, clip = false) +
+                    fadeIn(tween(130, delayMillis = 120)),
+            exit =
+                fadeOut(tween(90)) +
+                    shrinkVertically(tween(180, delayMillis = 80), shrinkTowards = Alignment.Top, clip = false),
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Ink(stringResource(R.string.settings_pool), 15, 700)
+                PoolSegments(pool, onPool)
+            }
         }
     }
 }
@@ -736,15 +759,14 @@ private fun About(licenses: () -> Unit) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         key(LocalConfiguration.current, theme) {
             val mark = remember {
-                ResourcesCompat.getDrawable(resources, R.drawable.flux_mark_motion, theme)!!
+                ResourcesCompat.getDrawable(resources, R.drawable.flux_splash_motion, theme)!!
                     .mutate()
                     as android.graphics.drawable.AnimatedVectorDrawable
             }
             AndroidView(
                 factory = { ctx ->
-                    val bg = ctx.getDrawable(R.mipmap.ic_launcher_background)
                     android.widget.ImageView(ctx).apply {
-                        setImageDrawable(android.graphics.drawable.AdaptiveIconDrawable(bg, mark))
+                        setImageDrawable(mark)
                         post { mark.start() }
                     }
                 },
@@ -752,7 +774,12 @@ private fun About(licenses: () -> Unit) {
                     Modifier.size(86.dp)
                         .semantics { contentDescription = replay }
                         .clip(CircleShape)
-                        .clickable(role = Role.Button) { mark.start() },
+                        .clickable(role = Role.Button) {
+                            mark.reset()
+                            mark.start()
+                        }
+                        // The splash vector draws the entire logo in the middle two thirds.
+                        .graphicsLayer { scaleX = 1.5f; scaleY = 1.5f },
             )
         }
     }
@@ -869,6 +896,7 @@ private val notices =
         ),
     )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun NoticeBody(item: Notice) {
     val context = LocalContext.current
@@ -879,17 +907,33 @@ private fun NoticeBody(item: Notice) {
                 produceState("", context, item.file) {
                     value = withContext(Dispatchers.IO) {
                         context.assets.open("licenses/" + item.file).bufferedReader().use {
-                            it.readText()
+                            reflowLicense(it.readText())
                         }
                     }
                 }.value
             item.name == "Natural Earth" -> stringResource(R.string.license_earth_notice)
             else -> stringResource(R.string.license_product_sans_notice)
         }
-    Ink(item.creator, 18, 700)
-    Ink(item.terms)
-    FilledTonalButton(onClick = { uri.openUri(item.url) }) {
-        Ink(stringResource(R.string.license_project))
+    Column(
+        Modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = .48f), RoundedCornerShape(21.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Ink(item.creator, 17, 700)
+        Ink(item.terms, 14, 550)
+        FilledTonalButton(onClick = { uri.openUri(item.url) }, shapes = ButtonDefaults.shapes()) {
+            Ink(stringResource(R.string.license_project), 14, 680)
+        }
     }
-    Ink(body, 13, 450)
+    Text(
+        body,
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.bodyMedium.copy(
+            fontFamily = rounded,
+            fontWeight = FontWeight(480),
+            lineHeight = 20.sp,
+            lineBreak = LineBreak.Paragraph,
+        ),
+    )
 }

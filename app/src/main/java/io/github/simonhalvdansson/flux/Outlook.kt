@@ -15,7 +15,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -199,8 +198,8 @@ internal fun Planner(
                     )
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Ink(stringResource(R.string.planner_now), 11, 650)
-                    Ink(PriceWindowFormatter.horizon(context, last, zone), 11, 650)
+                    Ink(stringResource(R.string.planner_now), 11, 720)
+                    Ink(PriceWindowFormatter.horizon(context, last, zone, now), 11, 720)
                 }
             }
         }
@@ -329,11 +328,10 @@ internal fun DailyRows(
 }
 
 @Composable
-internal fun DailySheet(days: List<DaySummary>, index: Int, market: Market, dismiss: () -> Unit) {
+internal fun DailySheet(days: List<DaySummary>, index: Int, market: Market, progress: Float, dismiss: () -> Unit) {
     var last by remember { mutableIntStateOf(0) }
     if (index >= 0) SideEffect { last = index }
     val day = days.getOrNull(if (index >= 0) index else last) ?: return
-    val progress by animateFloatAsState(if (index >= 0) 1f else 0f, tween(310))
     if (index < 0 && progress == 0f) return
     val prefs = LocalSettings.current
     val context = LocalContext.current
@@ -357,10 +355,11 @@ internal fun DailySheet(days: List<DaySummary>, index: Int, market: Market, dism
                 .fillMaxWidth()
                 .height(minOf(maxHeight, 670.dp))
                 .graphicsLayer {
-                    transformOrigin = TransformOrigin(.5f, .85f)
-                    scaleX = .84f + .16f * progress
-                    scaleY = .27f + .73f * progress
-                    alpha = (progress * 3f).coerceAtMost(1f)
+                    transformOrigin = TransformOrigin.Center
+                    scaleX = .78f + .22f * progress
+                    scaleY = scaleX
+                    translationY = (1f - progress) * 36.dp.toPx()
+                    alpha = (progress / .6f).coerceAtMost(1f)
                 }
                 .tapBarrier(),
             32.dp,
@@ -368,12 +367,11 @@ internal fun DailySheet(days: List<DaySummary>, index: Int, market: Market, dism
         ) {
             Column(
                 Modifier.fillMaxSize()
-                    .padding(horizontal = 19.dp, vertical = 13.dp)
-                    .alpha(((progress - .34f) / .66f).coerceIn(0f, 1f))
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Ink(stringResource(day.titleResId), 21, 760)
+                    Column(Modifier.weight(1f).padding(start = 6.dp)) {
+                        Ink(stringResource(day.titleResId), 22, 760)
                         if (!short)
                             Ink(
                                 day.date.format(DateTimeFormatter.ofPattern("d MMMM yyyy")),
@@ -394,38 +392,39 @@ internal fun DailySheet(days: List<DaySummary>, index: Int, market: Market, dism
                     if (day.summary.hasData()) {
                         Ink(
                             market.price(day.summary.average(), prefs) + " " + market.unit(prefs),
-                            26,
-                            760,
-                            Modifier.padding(vertical = 7.dp),
+                            27, 780,
+                            Modifier.padding(start = 6.dp, top = 8.dp, bottom = 10.dp),
                         )
-                        listOf(day.minEntry, day.maxEntry).forEachIndexed { i, entry ->
-                            if (entry != null)
-                                Row(
-                                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                        FlowRow(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(day.minEntry, day.maxEntry).forEachIndexed { i, entry ->
+                                if (entry == null) return@forEachIndexed
+                                val accent = if (i == 0) Color(0xffa6efdc) else Color(0xffffcfad)
+                                Column(
+                                    Modifier.weight(1f).widthIn(min = 122.dp)
+                                        .background(accent.copy(alpha = if (LocalNight.current) .19f else .78f),
+                                            RoundedCornerShape(18.dp))
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
-                                    Glyph(
-                                        if (i == 0) R.drawable.ic_average_min_16
-                                        else R.drawable.ic_average_max_16,
-                                        size = 17,
-                                    )
-                                    Ink(
-                                        market.price(entry.pricePerKwh, prefs),
-                                        15,
-                                        700,
-                                        Modifier.padding(start = 6.dp).weight(1f),
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Glyph(
+                                            if (i == 0) R.drawable.ic_average_min_16 else R.drawable.ic_average_max_16,
+                                            size = 18,
+                                        )
+                                        Ink(market.price(entry.pricePerKwh, prefs), 17, 750, Modifier.padding(start = 5.dp))
+                                    }
                                     Ink(
                                         PriceWindowFormatter.range(
-                                            context,
-                                            entry.startTime.toInstant(),
-                                            entry.endTime.toInstant(),
-                                            day.zoneId,
+                                            context, entry.startTime.toInstant(), entry.endTime.toInstant(), day.zoneId
                                         ),
-                                        13,
-                                        550,
+                                        13, 600,
                                     )
                                 }
+                            }
                         }
                     }
                     Spacer(Modifier.height(9.dp))
@@ -442,9 +441,10 @@ internal fun DailySheet(days: List<DaySummary>, index: Int, market: Market, dism
                     }
                     Spacer(Modifier.height(9.dp))
                 }
+                val spread = day.summary.maxPrice() - day.summary.minPrice()
                 if (!short) summary()
                 LazyColumn(
-                    Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)),
+                    Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)).fadeListEdges(scroll),
                     scroll,
                 ) {
                     if (short) item { summary() }
@@ -461,10 +461,17 @@ internal fun DailySheet(days: List<DaySummary>, index: Int, market: Market, dism
                         Row(
                             Modifier.fillMaxWidth()
                                 .background(fill)
-                                .heightIn(min = 32.dp)
-                                .padding(horizontal = 11.dp, vertical = 4.dp),
+                                .heightIn(min = 38.dp)
+                                .padding(horizontal = 13.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            val level =
+                                if (spread > 0) ((row.pricePerKwh - day.summary.minPrice()) / spread).toFloat()
+                                else .5f
+                            Spacer(
+                                Modifier.padding(end = 9.dp).size(8.dp)
+                                    .background(Color(MarketGlobeView.priceColor(level)), CircleShape)
+                            )
                             Ink(
                                 PriceWindowFormatter.range(
                                     context,

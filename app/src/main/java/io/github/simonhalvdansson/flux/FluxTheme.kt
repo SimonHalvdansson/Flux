@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,11 +18,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -56,9 +59,12 @@ internal val LocalNight = compositionLocalOf { false }
 internal val LocalSun = compositionLocalOf<HillsideLight?> { null }
 
 @Composable
-internal fun FluxTheme(regional: Boolean = false, content: @Composable () -> Unit) {
+internal fun FluxTheme(
+    regional: Boolean = false,
+    prefs: SharedPreferences = PriceRepository.getPreferences(LocalContext.current),
+    content: @Composable () -> Unit,
+) {
     val context = LocalContext.current
-    val prefs = remember { PriceRepository.getPreferences(context) }
     var generation by remember { mutableIntStateOf(0) }
     DisposableEffect(prefs) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> generation++ }
@@ -160,6 +166,8 @@ internal fun Lens(
     radius: Dp = 30.dp,
     tint: Color = frost(),
     small: Boolean = false,
+    smoothEdge: Boolean = false,
+    wideRefraction: Boolean = false,
     click: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -186,6 +194,8 @@ internal fun Lens(
             corner,
             if (small) 6.dp else 14.dp,
             pressure,
+            smoothEdge = smoothEdge,
+            wideRefraction = wideRefraction,
         )
         Box(touch, contentAlignment = Alignment.Center, content = content)
     }
@@ -206,9 +216,40 @@ internal fun GlassAction(
     tint: Color = frost(),
     run: () -> Unit,
 ) {
-    Lens(modifier, 24.dp, tint, small = true, click = run) {
+    Lens(modifier, 24.dp, tint, small = true, smoothEdge = true, click = run) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Glyph(icon, label) }
     }
+}
+
+/** Fade only the scrolled list, keeping the glass and stationary header untouched. */
+internal fun Modifier.fadeListEdges(scroll: LazyListState) =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val fade = 20.dp.toPx().coerceAtMost(size.height / 2f)
+            if (fade > 0f && scroll.canScrollBackward) {
+                drawRect(
+                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black), endY = fade),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            if (fade > 0f && scroll.canScrollForward) {
+                drawRect(
+                    Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - fade),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+        }
+
+/** Keep feedback on the foreground so it never competes with a moving selection pill. */
+@Composable
+internal fun Modifier.pressTab(active: Boolean, select: () -> Unit): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) .87f else 1f, spring(.78f, 800f))
+    return semantics { selected = active }
+        .clickable(source, indication = null, role = Role.Tab, onClick = select)
+        .graphicsLayer { scaleX = scale; scaleY = scale }
 }
 
 @Composable
@@ -329,18 +370,46 @@ internal fun MarketChoice(
     }
 }
 
+// Reveal the glass from its anchor without stretching the menu text.
+private data class MenuReveal(val progress: Float, val pivot: Float) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density,
+    ): androidx.compose.ui.graphics.Outline {
+        val hidden = (size.height - with(density) { 48.dp.toPx() }).coerceAtLeast(0f) * (1f - progress)
+        val top = hidden * pivot
+        val radius = with(density) { 26.dp.toPx() }.coerceAtMost((size.height - hidden) / 2)
+        return androidx.compose.ui.graphics.Outline.Rounded(
+            androidx.compose.ui.geometry.RoundRect(
+                Rect(0f, top, size.width, top + size.height - hidden),
+                androidx.compose.ui.geometry.CornerRadius(radius),
+            )
+        )
+    }
+}
+
 @Composable
 private fun ChoiceList(state: MenuState) {
     val visible = state.current
     var last by remember { mutableStateOf<Choices?>(null) }
     if (visible != null) SideEffect { last = visible }
-    val progress by
-        animateFloatAsState(
-            if (visible != null) 1f else 0f,
-            if (visible != null) tween(245, easing = LinearOutSlowInEasing)
-            else tween(155, easing = FastOutLinearInEasing),
-        )
-    if (visible == null && progress == 0f) return
+    val transition = updateTransition(visible != null, label = "Market choices")
+    val progress by transition.animateFloat(
+        transitionSpec = {
+            if (targetState) tween(220, easing = CubicBezierEasing(.05f, .7f, .1f, 1f))
+            else tween(150, easing = CubicBezierEasing(.3f, 0f, .8f, .15f))
+        }, label = "Reveal"
+    ) { if (it) 1f else 0f }
+    val surfaceAlpha by transition.animateFloat(
+        transitionSpec = { if (targetState) tween(105) else tween(90, 60) },
+        label = "Glass"
+    ) { if (it) 1f else 0f }
+    val contentAlpha by transition.animateFloat(
+        transitionSpec = { if (targetState) tween(130, 60) else tween(60) },
+        label = "Choices"
+    ) { if (it) 1f else 0f }
+    if (visible == null && !transition.currentState && !transition.isRunning) return
     val menu = visible ?: last ?: return
     val dismiss = { state.current = null }
     BackHandler(onBack = dismiss)
@@ -386,25 +455,19 @@ private fun ChoiceList(state: MenuState) {
                 .heightIn(max = height)
                 .testTag("market-menu")
                 .graphicsLayer {
-                    val startX = menu.anchor.center.x - insetLeft - (x + 10.dp).toPx()
-                    val startY = menu.anchor.center.y - insetTop - (y + 10.dp).toPx()
-                    transformOrigin =
-                        TransformOrigin(
-                            (startX / size.width).coerceIn(0f, 1f),
-                            (startY / size.height).coerceIn(0f, 1f),
-                        )
-                    scaleX = .78f + .22f * progress
-                    scaleY = .35f + .65f * progress
-                    alpha = (progress * 2f).coerceAtMost(1f)
+                    val pivot = ((menu.anchor.center.y - insetTop - (y + 10.dp).toPx()) /
+                        size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    alpha = surfaceAlpha
                     clip = true
-                    shape = RoundedCornerShape(26.dp)
+                    shape = MenuReveal(progress, pivot)
                 },
             26.dp,
-            frost(true),
+            frost(true).copy(alpha = if (LocalNight.current) .82f else .69f),
+            wideRefraction = true,
         ) {
             LazyColumn(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).graphicsLayer {
-                    alpha = ((progress - .24f) / .76f).coerceIn(0f, 1f)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).fadeListEdges(list).graphicsLayer {
+                    alpha = contentAlpha
                 },
                 list,
                 contentPadding = PaddingValues(8.dp),
@@ -427,7 +490,7 @@ private fun ChoiceList(state: MenuState) {
                             .padding(horizontal = 14.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Ink(menu.options[i], 15, if (selected) 750 else 550, Modifier.weight(1f))
+                        Ink(menu.options[i], 15, if (selected) 750 else 620, Modifier.weight(1f))
                         if (selected) Glyph(R.drawable.ic_settings_check, size = 19)
                     }
                 }

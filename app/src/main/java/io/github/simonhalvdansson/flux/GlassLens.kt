@@ -27,21 +27,32 @@ import dev.chrisbanes.haze.glass.hazeGlass
 @Composable
 internal fun GlassPane(
     input: HazeState, tint: Color, modifier: Modifier, radius: Dp = 30.dp,
-    blur: Dp = 13.dp, press: Float = 0f
+    blur: Dp = 13.dp, press: Float = 0f, smoothEdge: Boolean = false,
+    wideRefraction: Boolean = false
 ) {
     val shape = remember(radius) { RoundedCornerShape(radius) }
     val source = remember(input) { HazeInput.Sources(input) }
     val pressed = rememberUpdatedState(press)
     val dark = tint.red < .5f
     val small = blur <= 6.dp
-    val style = remember(tint, shape, blur) {
+    val style = remember(tint, shape, blur, smoothEdge, wideRefraction) {
+        val diffusion = when {
+            small -> 1.2.dp
+            wideRefraction -> blur * .28f
+            else -> blur * .45f
+        }
         val lens = GlassOptics.clear.copy(
-            blurRadius = OpticalSizeValue.Fixed(if (small) 1.2.dp else blur * .45f),
+            blurRadius = OpticalSizeValue.Fixed(diffusion),
             refractionStrength = 1f,
-            refractionDisplacement = if (small) 32.dp else 76.dp,
-            refractionProfile = RefractionProfile.Edge(if (small) 13.dp else 26.dp),
-            refractionFoldStrength = .54f,
-            refractionDetailIntensity = if (small) .41f else .26f
+            refractionDisplacement = if (small) 32.dp else if (wideRefraction) 94.dp else 76.dp,
+            refractionProfile = RefractionProfile.Edge(if (small) 13.dp else if (wideRefraction) 38.dp else 26.dp),
+            // A second, sharp sample of the backdrop can trace a dark band inside the header.
+            refractionFoldStrength = if (smoothEdge) 0f else .54f,
+            refractionDetailIntensity = when {
+                smoothEdge -> 0f
+                small -> .41f
+                else -> .26f
+            }
         )
         GlassStyle.regular.then {
             val pressure = pressed.value

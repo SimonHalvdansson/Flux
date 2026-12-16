@@ -16,7 +16,8 @@ class GlobeCamera {
     @JvmField var cosLatitude: Double = 0.0
 
     fun update(width: Int, height: Int, welcome: Boolean) {
-        var tilt: Double = MAX_TILT * Math.max(0.0, Math.min(1.0, (zoom - 1) / 1.25))
+        // Look almost straight down when inspecting the bidding zones.
+        var tilt = Math.toRadians(14.0) * ((10.0 - zoom) / 6.0).coerceIn(0.0, 1.0)
         if (welcome) {
             // Move the upper horizon in one direction as the globe grows in the frame.
             val fraction: Double =

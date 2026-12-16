@@ -167,7 +167,6 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
             }
         }
     }
-    var preview by rememberSaveable { mutableIntStateOf(scene.ordinal) }
     var day by rememberSaveable(market) { mutableIntStateOf(-1) }
     var tab by rememberSaveable {
         mutableIntStateOf(if (route?.action == PlanWidget.ACTION_SHOW_PLANNER) 1 else 0)
@@ -211,8 +210,7 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
         }
     }
     SideEffect {
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
-            if (page == Sheet.Scenes) false else !darkSky
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !darkSky
     }
     LaunchedEffect(route) {
         val action = route?.action ?: return@LaunchedEffect
@@ -229,12 +227,8 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
         }
         handled()
     }
-    BackHandler(page == null && (inspection >= 0 || expanded || day >= 0)) {
-        when {
-            day >= 0 -> day = -1
-            inspection >= 0 -> inspection = -1
-            else -> expanded = false
-        }
+    BackHandler(page == null && day < 0 && (inspection >= 0 || expanded)) {
+        if (inspection >= 0) inspection = -1 else expanded = false
     }
     BoxWithConstraints(Modifier.fillMaxSize().pointerClear { inspection = -1 }) {
         val wide = maxWidth > maxHeight * .82f
@@ -249,11 +243,10 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
                 .background(if (night) Color(0xff111627) else Color(0xffe5e9f1))
         ) {
             if (light != null) {
-                val galleryOpen = page == Sheet.Scenes
                 key(scene, wide) {
-                    Hillside(scene, light, wide, compact, tilt, paused = galleryOpen) { pan }
+                    Hillside(scene, light, wide, compact, tilt) { pan }
                 }
-                if (!wide && !galleryOpen) SkyMotion(light.darkness, lifecycle)
+                if (!wide) SkyMotion(light.darkness, lifecycle)
                 val shade by animateFloatAsState(if (darkSky) 1f else 0f, tween(420))
                 val sky by
                     animateColorAsState(
@@ -355,7 +348,8 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
                 }
             }
         }
-        val dayVisibility by animateFloatAsState(if (day >= 0) 0f else 1f, tween(210))
+        val dayProgress by predictiveExpansion(day >= 0, .4f) { day = -1 }
+        val dayVisibility = 1f - dayProgress
         val content: @Composable ColumnScope.() -> Unit = {
             Header(
                 market,
@@ -580,25 +574,10 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
                 rows,
                 { reveal = it },
                 position = settingsPosition,
-                scenes = {
-                    SceneGallery(
-                        preview,
-                        light,
-                        tilt,
-                        night,
-                        { preview = it },
-                        { page = Sheet.General },
-                    ) {
-                        AppearancePreferences.selectScene(prefs, it)
-                        page = Sheet.General
-                    }
-                },
-            ) {
-                if (it == Sheet.Scenes) preview = scene.ordinal
-                page = it
-            }
+                navigate = { page = it },
+            )
         }
-        DailySheet(days, day, market) { day = -1 }
+        DailySheet(days, day, market, dayProgress) { day = -1 }
     }
 }
 
@@ -626,7 +605,7 @@ private fun Header(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f)) {
-                Lens(radius = 24.dp, small = true) {
+                Lens(radius = 24.dp, small = true, smoothEdge = true) {
                     AnimatedContent(
                         market,
                         contentAlignment = Alignment.CenterStart,
@@ -661,6 +640,7 @@ private fun Header(
             Lens(
                 radius = 24.dp,
                 small = true,
+                smoothEdge = true,
                 click = {
                     context.startActivity(Intent(context, EuropePricesActivity::class.java))
                 },
@@ -768,7 +748,12 @@ private fun PriceHero(
     ) {
         val billTransition = transition
         if (entry != null)
-            Lens(Modifier.padding(top = 11.dp).fillMaxWidth(), 28.dp, frost(true)) {
+            Lens(
+                Modifier.padding(top = 11.dp).fillMaxWidth(),
+                28.dp,
+                frost(true).copy(alpha = .67f),
+                wideRefraction = true,
+            ) {
                 val opacity by
                     billTransition.animateFloat(
                         transitionSpec = {
@@ -847,7 +832,7 @@ internal fun Dock(index: Int, onSelect: (Int) -> Unit) {
             R.string.dashboard_plan_tab,
             R.string.dashboard_daily_tab,
         )
-    val slide by animateFloatAsState(index.toFloat(), spring(.69f, 340f))
+    val slide by animateFloatAsState(index.toFloat(), spring(.82f, 405f))
     Lens(Modifier.width(206.dp).testTag("dock"), radius = 32.dp, small = true, tint = frost(true)) {
         Box(Modifier.padding(4.dp)) {
             Box(
@@ -872,8 +857,7 @@ internal fun Dock(index: Int, onSelect: (Int) -> Unit) {
                     Box(
                         Modifier.size(66.dp, 49.dp)
                             .clip(CircleShape)
-                            .semantics { selected = active }
-                            .clickable(role = Role.Tab) { onSelect(i) },
+                            .pressTab(active) { onSelect(i) },
                         contentAlignment = Alignment.Center,
                     ) {
                         CompositionLocalProvider(LocalContentColor provides ink) {

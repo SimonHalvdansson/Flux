@@ -54,8 +54,23 @@ object PriceWindowFormatter {
     }
 
     @JvmStatic
-    fun horizon(context: Context, end: Instant, zone: ZoneId): String {
-        val time: ZonedDateTime = end.atZone(zone)
+    fun horizon(context: Context, end: Instant, zone: ZoneId): String =
+        horizon(context, end, zone, Instant.now())
+
+    internal fun horizon(context: Context, end: Instant, zone: ZoneId, now: Instant): String {
+        val time = end.atZone(zone)
+        if (time.toLocalTime() == java.time.LocalTime.MIDNIGHT) {
+            val lastDay = time.toLocalDate().minusDays(1)
+            val today = now.atZone(zone).toLocalDate()
+            return when (lastDay) {
+                today -> context.getString(R.string.planner_midnight_tonight)
+                today.plusDays(1) -> context.getString(R.string.planner_midnight_tomorrow)
+                else -> context.getString(
+                    R.string.planner_end_day,
+                    lastDay.format(DateTimeFormatter.ofPattern("EEEE", locale(context))),
+                )
+            }
+        }
         return context.getString(
             R.string.planner_through,
             time.format(

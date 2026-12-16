@@ -164,7 +164,7 @@ internal fun PriceCurve(
             it.startTime.toInstant(),
             it.endTime.toInstant(),
             zone,
-        ) + "   " + market.price(it.pricePerKwh, prefs) + " " + market.unit(prefs)
+        ) + "   " + market.price(it.pricePerKwh, prefs) + "\u00a0" + market.unit(prefs).replace("/", "/\u2060")
     }
     fun xFraction(entry: PriceEntry) = (entry.startTime.toEpochSecond() - start).toFloat() / span
     fun endFraction(entry: PriceEntry) = (entry.endTime.toEpochSecond() - start).toFloat() / span
@@ -325,7 +325,7 @@ internal fun PriceCurve(
                 }
             }
         }
-        val width = minOf(210.dp, maxWidth)
+        val width = minOf(244.dp, maxWidth)
         val lift = if (height < 170.dp) 1.dp else 7.dp
         val target =
             if (selectedRow == null || readout == null) null
@@ -341,19 +341,26 @@ internal fun PriceCurve(
             }
         var held by remember { mutableStateOf<Pair<Float, String>?>(null) }
         if (target != null) SideEffect { held = target }
+        // Position the entire transition. An offset inside its fading layer is clipped to
+        // the original readout bounds while the layer is being composited.
+        val position by animateFloatAsState(
+            (target ?: held)?.first ?: 0f,
+            if (held == null) snap() else spring(.89f, 680f),
+            label = "Chart readout",
+        )
         AnimatedVisibility(
             target != null,
+            modifier = Modifier.offset { IntOffset(position.roundToInt(), -lift.roundToPx()) },
             enter =
                 fadeIn(tween(155)) +
                     scaleIn(spring(.78f, 530f), initialScale = .85f) +
                     slideInVertically(tween(175)) { it / 4 },
             exit = fadeOut(tween(135)) + scaleOut(tween(150), targetScale = .92f),
         ) {
-            val (x, text) = target ?: held ?: return@AnimatedVisibility
-            val position by animateFloatAsState(x, spring(.89f, 680f), label = "Chart readout")
+            val text = (target ?: held)?.second ?: return@AnimatedVisibility
+            DisposableEffect(Unit) { onDispose { held = null } }
             Lens(
-                Modifier.offset { IntOffset(position.roundToInt(), -lift.roundToPx()) }
-                    .width(width)
+                Modifier.width(width)
                     .testTag("inspection"),
                 17.dp,
                 frost(true),

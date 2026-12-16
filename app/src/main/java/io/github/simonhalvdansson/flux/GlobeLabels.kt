@@ -20,6 +20,8 @@ class GlobeLabels {
 
     private val paint: Paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val captions: MutableMap<String, String> = HashMap()
+    private val zoneOwners = RegionConfig.getCountries().filter { it.hasMultipleAreas() }
+        .associate { country -> country.getCode() to country.getAreas().map { it.getCode() } }
     private val tags: ArrayList<Tag> = ArrayList()
     private val xy: FloatArray = FloatArray(2)
     private val candidate: RectF = RectF()
@@ -84,13 +86,25 @@ class GlobeLabels {
         count = 0
         paint.setTextSize((if (captions.isEmpty()) welcomeTextSize else priceTextSize))
         paint.setTypeface((if (captions.isEmpty()) markerTypeface else priceTypeface))
+        val zones = camera.zoom >= 5.1f && captions.isNotEmpty()
+        fun drawMarket(code: String, location: GlobeAtlas.Location, emphasis: Float, opacity: Float) {
+            val areas = if (zones) zoneOwners[code] else null
+            if (areas != null && areas.any { it in atlas.zoneCenters }) {
+                for (area in areas) {
+                    val zone = atlas.zoneCenters[area] ?: continue
+                    drawTag(canvas, camera, zone, emphasis, width, height, opacity, code)
+                }
+            } else {
+                drawTag(canvas, camera, location, emphasis, width, height, opacity)
+            }
+        }
         if (focus != null && pinOpacity > 0f)
-            drawTag(canvas, camera, focus, selectionProgress, width, height, pinOpacity)
+            drawMarket(focus.code, focus, selectionProgress, pinOpacity)
         if (camera.zoom < 1.75f || captions.isEmpty()) return
         for (country in atlas.countries.values) {
-            if (!country.code.equals(selected) && captions.containsKey(country.code)) {
+            if (country.code != selected && (country.code in captions || zones && country.code in zoneOwners)) {
                 val emphasis = if (country.code == previousSelection) 1f - selectionProgress else 0f
-                drawTag(canvas, camera, country, emphasis, width, height, 1f)
+                drawMarket(country.code, country, emphasis, 1f)
             }
         }
     }
@@ -103,6 +117,7 @@ class GlobeLabels {
         width: Int,
         height: Int,
         opacity: Float,
+        owner: String = country.code,
     ) {
         if (!camera.project(country, xy)) return
         val x: Float = xy[0]
@@ -115,7 +130,8 @@ class GlobeLabels {
         val halfHeight: Float =
             (paint.descent() - paint.ascent()) / 2 + (1f + 1.5f * emphasis) * density
         var cx: Float = Math.max(inset + halfWidth, Math.min(width - inset - halfWidth, x))
-        val lift = 11 * density + halfHeight
+        val zone = owner != country.code
+        val lift = if (zone) 0f else 11 * density + halfHeight
         val below = y - lift - halfHeight < topInset + inset
         var cy = y + (if (below) lift else -lift) * emphasis
         candidate.set(
@@ -130,15 +146,15 @@ class GlobeLabels {
             cx = candidate.centerX()
             cy = candidate.centerY()
         }
-        if (emphasis == 0f) {
+        if (zone || emphasis == 0f) {
             if (candidate.top < topInset || candidate.bottom > height) return
             if (overlapsLabel()) return
         }
         if (count == tags.size) tags.add(Tag())
         val tag: Tag = tags.get(count++)
-        tag.country = country.code
+        tag.country = owner
         tag.rect.set(cx - halfWidth, cy - halfHeight, cx + halfWidth, cy + halfHeight)
-        if (emphasis > 0f) {
+        if (!zone && emphasis > 0f) {
             setColor(0x45303e62, opacity * emphasis)
             canvas.drawCircle(x, y, 9 * density, paint)
             setColor(0xffeffffa.toInt(), opacity * emphasis)

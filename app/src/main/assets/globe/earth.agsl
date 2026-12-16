@@ -6,6 +6,7 @@ uniform float radius;
 uniform float density;
 uniform float3 camera; // sin(latitude), cos(latitude), longitude in radians
 uniform float selected;
+uniform float priceMode;
 uniform float previousSelection;
 uniform float selectionProgress;
 
@@ -78,6 +79,16 @@ half4 main(float2 pos) {
             (1.0 - smoothstep(0.85, 1.0, float(terrain.y)));
     half3 land = color * (1.0 + (terrain.x - 0.5) * 0.11);
     half3 water = color + half3(0.04, 0.055, 0.089) * smoothstep(-0.6, 0.9, sun);
+    if (priceMode > 0.5) {
+        // Keep the market map flat. Use filtered coast coverage instead of hard ID steps.
+        half3 sea = mix(half3(0.085, 0.16, 0.29), half3(0.19, 0.34, 0.46), z);
+        float focus = emphasis(id);
+        half3 fill = mix(land, half3(0.96, 1.0, 1.0), focus * 0.12);
+        fill = mix(fill, mix(half3(0.14, 0.21, 0.34), half3(0.95, 1.0, 1.0), focus), border * 0.55);
+        color = mix(sea, fill, surface.a);
+        float coverage = smoothstep(-0.7, 0.7, edgePx);
+        return half4(color * coverage, coverage);
+    }
     if (detail > 0.0) {
         float above = countryAt(uv - offset * 2.5);
         float behind = countryAt(uv - offset * 4.2);

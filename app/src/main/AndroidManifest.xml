@@ -29,6 +29,7 @@
 
         <activity android:name=".WelcomeActivity" android:exported="false" />
         <activity android:name=".EuropePricesActivity" android:exported="false" android:label="@string/atlas_title" />
+        <activity android:name=".ScenePickerActivity" android:exported="false" android:label="@string/scene_title" />
 
         <activity
             android:name=".MainActivity"
