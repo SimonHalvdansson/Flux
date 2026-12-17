@@ -7,6 +7,7 @@
 <link rel="icon" href="data:,">
 <title>Flux · Landscapes</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="dashboard.css">
 <script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
 </head>
 <body>
@@ -27,6 +28,14 @@
         <button id="landscape" aria-pressed="false">Landscape</button>
         <button id="reset" title="Reset camera (R)">Reset</button>
     </aside>
+    <div id="framing">
+        <select id="lens" aria-label="Framing">
+            <option value="0">Wide</option>
+            <option value="1" selected>Standard</option>
+            <option value="2">Close</option>
+        </select>
+        <button id="guide" aria-pressed="false" title="Preview the portrait dashboard with sample prices">Dashboard</button>
+    </div>
     <div id="status" role="status"></div>
     <footer>
         <button id="play" title="Pause or play (Space)" aria-label="Pause">Ⅱ</button>

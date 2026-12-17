@@ -1,19 +1,24 @@
 """Lisbon • a Remodelado climbing the calçada in Alfama.
 
-The street follows a crest, then bends sharply below the camera. Model the
-near buildings at full height and step down in scale towards the Tagus.
+The street follows a crest, then bends below the camera. The houses run
+along the tracks and the neighbourhood slopes down towards the Tagus.
 """
 from random import Random
-from hillside import bevel, key, moments
+from hillside import aim_camera, bevel, key, moments
+
+# Lower the eye to keep the carriage in the opening above the dashboard
+# chart while retaining the view of the Tagus behind the church.
+incline = 9.15
+aim_camera(xyz(0,-focus*cos(incline*pi/180),.329+focus*sin(incline*pi/180)),incline)
 
 
-def height(d, y):
-    return (y - .16849 * d) / .98570 + 3.76
+def height(d, elevation):
+    return 3.76-.171*d+elevation
 
 
 def level(d):
-    y = -6.85 + .082 * (d + 13) - .0065 * max(0, -13-d)**2 + .008 * max(0, d)**2
-    return height(d, y)
+    # Constant grade under the wheelsets, easing into the downhill bend.
+    return -.967-.088*(d+13)-.0057*max(0,-13-d)**2+.0081*max(0,d)**2
 
 
 class Pieces:
@@ -275,14 +280,13 @@ def centre(d):
 
 
 def rail(x,d,z):
-    # The tracks widen with the setts below the lens. Above the crest the
-    # gauge matches the wheelset all the way to the saloon's rear axle.
-    spread = 1 + .016*max(0,front-d)
-    return xyz(centre(d)+x*spread, d, level(d)+z)
+    # Measure gauge perpendicular to the tangent, even in the double bend.
+    slope = (centre(d+.01)-centre(d-.01))/.02
+    return xyz(centre(d)+x*sqrt(1+slope*slope),d,level(d)+z)
 
 
 def curb(d):
-    return 2.34 + .103*max(0,3-d) - .033*max(0,front-d) + .012*max(0,-38-d)
+    return 3.35+.61*(1-exp(-(max(0,-d-3)/8)**2))
 
 
 def square(x,d,z):
@@ -327,7 +331,7 @@ for k in range(5):
     base = Pieces(square)
     for i in range(30):
         d = -59+(k*30+i)*.46
-        base.face([(-20,d,-.043),(20,d,-.043),(20,d+.46,-.043),(-20,d+.46,-.043)],ground)
+        base.face([(-29,d,-.043),(29,d,-.043),(29,d+.46,-.043),(-29,d+.46,-.043)],ground)
     base.finish('Setts • mortar')
 group('11  •  Calçada')
 road = Pieces(square)
@@ -338,24 +342,23 @@ limestone = [surface('Limestone %s'%i,c,.56) for i,c in enumerate(
 basalt = ['645c56','635c59','726762']
 for j in range(148):
     d, e = -59+j*.46, -59+(j+1)*.46
-    # A finer bond approaching the foreground keeps the gaps in scale.
-    n = int((2.34 + .103*max(0,3-d-.23) + .048*max(0,-22-d-.23))*4.31)
+    n = round(curb(d+.23)*4.31)
     edges = [0] + [(k+.5*(j%2)+stones.uniform(-.102,.102))/n for k in range(1,n)]+[1]
     for a,b in zip(edges,edges[1:]):
         sett(road,2*a-1,2*b-1,d,e-.01,rand(-.011,.009),choose(setts))
     for sign in (-1,1):
         a,b = path(sign,d),path(sign,e)
-        road.face([(a,d,.156),(b,e,.156),(19*sign,e,.156),(19*sign,d,.156)],'8c7d70')
+        road.face([(a,d,.156),(b,e,.156),(29*sign,e,.156),(29*sign,d,.156)],'8c7d70')
         road.face([(a,d,-.08),(b,e,-.08),(b,e,.158),(a,d,.158)],'a19281')
         if j%2 == 0:
             c = path(sign,e+.46)
             l,r = sorted((a,a+sign*.47))
             s,t = sorted((c,c+sign*.47))
             cobble(road,l,r,s,t,d,e+.435,.218,choose(limestone))
-        for k in range(30):
+        for k in range(44):
             l,r = sorted((a+sign*(.49+k*.377),a+sign*(.85+k*.377)))
             s,t = sorted((b+sign*(.49+k*.377),b+sign*(.85+k*.377)))
-            if min(abs(l),abs(r)) > 18: break
+            if min(abs(l),abs(r)) > 20: break
             black = k % 12==0 or abs((k%12)-5.5-2.06*sin(.266*j))<1.13
             cobble(road,l,r,s,t,d,e-.016,.18,choose(basalt if black else limestone))
 road.finish('Calçada portuguesa • basalt in limestone')
@@ -406,7 +409,7 @@ def flowers(p, x, d, z, count, radius=.09, petals=geranium):
 def pattern(tiles, u0, u1, lo, hi):
     # A repeated cobalt quatrefoil on glazed white tiles. Separate decoration
     # planes keep the edge of each painted petal sharp at oblique angles.
-    n = round((u1-u0)/.523)
+    n = round((u1-u0)/1.067)
     dx, dz = (u1-u0)/n, 1.067
     def mark(shape, shift, color):
         tiles.face([(x+i*dx,y+shift,z+j*dz) for i,j in shape],color)
@@ -574,11 +577,11 @@ def stone_bands(p, mid, span, z0, top):
         p.block(mid,-w/2+.017,top+dz,span+.03,w,h,mat)
 
 
-def corner_windows(side, x, d, z0, stories, floor_h, title):
+def corner_windows(side, wall, span, z0, stories, floor_h, title):
     # The two nearest houses turn the corner into a side street. Carry the
     # stone courses around the return, with narrower sashes facing down it.
     def end(u,v,z):
-        return xyz(side*(x+u),d+v,z)
+        return wall(span-v,u,z)
     p, f = Pieces(end), Pieces(end)
     top = z0+stories*floor_h
     stone_bands(p,3,6,z0,top)
@@ -599,21 +602,25 @@ def corner_windows(side, x, d, z0, stories, floor_h, title):
     f.finish(title+' • flower boxes')
 
 
-def frontage(side, a, b, da, db, stories, floor_h, bays, paint, title, entry=0, corner=False):
-    # Coordinates along the projected width, into the wall and up. This
-    # keeps the building returns and projecting balconies at real depth.
+facades = []
+
+
+def frontage(side, x0, x1, da, db, stories, floor_h, bays, paint, title, entry=0, corner=False):
+    # Run the bays along the street, with balconies normal to the wall.
+    # This keeps the windows, tiles and roof ridges square from other angles.
+    facades.append((side,x0,x1,da,db))
+    span = sqrt((x1-x0)**2+(db-da)**2)
+    ux,ud = (x1-x0)/span,(db-da)/span
     def depth(u):
-        return da+(db-da)*(u-a)/(b-a)
+        return da+ud*u
     def wall(u,v,h):
-        return xyz(side*(u+v),depth(u),h)
+        return xyz(side*(x0+ux*u-ud*v),depth(u)+ux*v,h)
+    a,b,mid = 0,span,span*.5
     z0 = level(da*.72+db*.28)+.212
     top = z0+stories*floor_h
-    span, mid = b-a,(a+b)*.5
-    # Let raking light skim the right-hand parapet and reach the tram.
-    shade_street = side < 0 or a > 12
+    shade_street = side < 0 or x0 > 12
     group('09  •  '+title)
     mass = Pieces(wall)
-    # Split long walls so near quads fit the depth mesh's 32 m interval.
     for k in range(4):
         mass.block(a+(k+.5)*span/4,3,(top-12)*.5,span/4,6,top+12,paint)
     mass.finish(title).visible_shadow = shade_street
@@ -627,7 +634,7 @@ def frontage(side, a, b, da, db, stories, floor_h, bays, paint, title, entry=0, 
     for x in (a+.091,b-.091):
         for j in range(int((top-z0+2)/.799)):
             p.block(x,-.063,z0-1.68+j*.799,.182,.152,.779,mould)
-    hipped_roof(p, a, b, da-db, top)
+    hipped_roof(p, a, b, span, top)
     # Downspout with spigot at the elbow
     x = b-.107 if side<0 else a+.126
     p.line([(x,-.26,z0-1.73),(x,-.26,top-.722),(x,-.527,top-.381),(x,-.527,top+.058)],.065,'665249')
@@ -635,7 +642,7 @@ def frontage(side, a, b, da, db, stories, floor_h, bays, paint, title, entry=0, 
         p.block(x,-.213,z0+.289+i*floor_h/2,.088,.269,.113,iron)
     for i in range(bays):
         x = a+(i+.5)*span/bays
-        width = (.453 if paint==glaze else .53)*span/bays
+        width = min(2.183,(.453 if paint==glaze else .518)*span/bays)
         for j in range(stories):
             h = .586*floor_h
             sill = z0+.185*floor_h+j*floor_h
@@ -658,16 +665,16 @@ def frontage(side, a, b, da, db, stories, floor_h, bays, paint, title, entry=0, 
     if corner:
         # Keep the street and skyline's scatter independent of the return.
         state = rng.getstate()
-        corner_windows(side,b,db,z0,stories,floor_h,title)
+        corner_windows(side,wall,span,z0,stories,floor_h,title)
         rng.setstate(state)
 
 
-frontage(-1,5.96,10.88,-13,-36.5,4,4.197,2,glaze,'Casa dos azulejos',1)
-frontage(-1,10.88,19.16,-36.5,-53,6,4.0,3,plaster,'Pensão',0,corner=True)
-frontage(-1,3.49,5.96,-4.6,-13,3,3.87,1,ochre,'Casa amarela',0)
-frontage(1,8.48,12.76,-15,-36.5,4,4.12,2,rose,'Rua das flores',0)
-frontage(1,12.76,19.76,-36.5,-53,6,4.04,3,ochre,'Rua da saudade',1,corner=True)
-frontage(1,6.48,8.48,-4.5,-15,3,3.92,1,rose,'Miradouro')
+frontage(-1,5.96,10.88,-13,-31.65,4,3.848,4,glaze,'Casa dos azulejos',1)
+frontage(-1,10.88,19.16,-31.65,-50,4,3.86,5,plaster,'Pensão',0,corner=True)
+frontage(-1,3.49,5.96,-4.6,-13,3,3.462,2,ochre,'Casa amarela',0)
+frontage(1,8.48,12.76,-15,-31.65,4,3.744,4,rose,'Rua das flores',0)
+frontage(1,12.76,19.76,-31.65,-50,4,3.822,5,ochre,'Rua da saudade',1,corner=True)
+frontage(1,6.48,8.48,-4.5,-15,2,3.844,2,rose,'Miradouro')
 
 # Alfama. Each terrace is a little smaller and higher than the preceding
 # one, with the bell tower of the parish church rising among the red roofs.
@@ -754,14 +761,15 @@ def campanile(x,d,y):
     p.finish('Igreja • campanário')
 
 
-campanile(.511,25.74,3.87)
+campanile(-1.186,25.74,3.729)
 
-# Tejo and the far bank. The harbour has a short, wind-streaked surface.
+# The Tagus extends beyond both rows of houses. Looking down the street
+# from the side should still reveal water backed by the hills of Almada.
 group('14  •  Almada and the Tagus')
 estuary = surface('Tagus', '65b7e3', .32, .16, ('3575a1',(1.7,2.1,2),.043))
 bay = Pieces()
 waterline = -1.52
-bay.block(0,49,waterline-.18,38,43,.36,estuary)
+bay.block(0,49,waterline-.18,102,43,.36,estuary)
 for j in range(1470):
     x,d = rand(-7.52,8.82),rand(47,69)
     r = rand(.026,.29)
@@ -783,14 +791,19 @@ def bluff(x,d):
 bank = Pieces()
 ridge = []
 strips = []
+# Keep the original centre samples and the random sequence for the boats.
+flank = 175
+columns = 211+2*flank
+outer = Random(1764)
 for j in range(17):
     d = 68.61+.197*j
-    for i in range(211):
+    for i in range(-flank,211+flank):
         x = -19+.182*i
-        ridge.append(xyz(x,d,bluff(x,d)+rand(-.038,.031)))
+        jitter = rand if 0<=i<211 else outer.uniform
+        ridge.append(xyz(x,d,bluff(x,d)+jitter(-.038,.031)))
         n = len(ridge)-1
-        if i and j:
-            strips.append((n-212,n-211,n,n-1))
+        if i>-flank and j:
+            strips.append((n-columns-1,n-columns,n,n-1))
 mesh('Almada • hillside',ridge,strips,'748b88',True)
 # Scale drops rapidly across the air gap to the south bank. Small rounded
 # clumps break up the treeline with a narrow strip of waterfront houses.
@@ -948,9 +961,9 @@ ironwork.finish('Catenary • bronze and steel')
 
 def bollards():
     p = Pieces(square)
-    for i,d in enumerate((-50,-42,-35,-28,-21,-15,-8)):
+    for d in range(-50,-6,6):
         x = path(1,d)+.228
-        size = 1.04-.068*i
+        size = .796
         def upright(t):
             return (x,d,.216+size*t)
         for k,(a,b) in enumerate([(.0,.183),(.077,.183),(.131,.147),
@@ -985,11 +998,13 @@ def lantern(x,d,z,side,reach=1.278):
     lamp('Wall lantern',xyz(x,d-.306,z+.398),127,.321,'ffad51')
 
 
-lantern(5.702,-8.873,3.41,1,1.61)
-lantern(-5.722,-19.034,3.409,-1,1.51)
-lantern(8.213,-21.716,3.461,1,1.638)
-lantern(-9.961,-37.751,1.26,-1,1.61)
-lantern(11.061,-36.2,1.488,1,1.763)
+for side,d,z,reach in [(1,-8.873,3.41,1.61),(-1,-17.6625,3.409,1.51),
+                       (1,-23.325,3.461,1.638),(-1,-35.32,1.26,1.61),(1,-38.99,1.488,1.763)]:
+    for bank,a,b,near,far in facades:
+        if bank==side and near>=d>far:
+            wall_x = a+(b-a)*(d-near)/(far-near)
+            lantern(side*(wall_x-reach),d,z,side,reach)
+            break
 
 # The bougainvillea climbs the return wall, arches over the lamp, then
 # trails into the lane. Vary flower bracts and the length of each cascade.
@@ -1035,10 +1050,10 @@ def jardiniere(x,d,s,petals,flourish=1):
     p.finish('Terracotta • courtyard gardens')
 
 
-for x,d,s,petals in [(-9.43,-38,1.39,purple),(-8.681,-36,.973,geranium),(-7.645,-24,.683,greens),
+for x,d,s,petals in [(-9.43,-38,.869,purple),(-8.681,-36,.826,geranium),(-6.722,-23.239,.683,greens),
                      (-4.89,-10,.64,geranium),(6.888,-10,.92,purple),(5.836,-14,.897,geranium),
-                     (9.35,-34,1.152,greens),(9.56,-36,1.45,purple),(9.354,-39,.917,geranium),
-                     (-8.272,-51.19,1.63,geranium),(-9.556,-50.32,1.104,purple)]:
+                     (7.29,-32,.771,greens),(7.58,-34,.884,purple),(7.66,-36,.697,geranium),
+                     (-5.913,-45.131,.784,geranium),(-7.311,-46.162,.661,purple)]:
     jardiniere(x,d,s,petals)
 
 # Local light sources take over after sunset. Keep the street dark enough
@@ -1053,8 +1068,8 @@ def nocturne(label, point, watts, width, tint='ffb673', target=None):
         key(ob.data,'energy',watts*amount,frame)
 
 
-nocturne('Campanário', (1.21,24.24,2.47),69,.29,'ffd28f',(.54,25.7,4.069))
-nocturne('Campanário • bells',(.349,24.93,3.241),13,.19)
+nocturne('Campanário', (-.487,24.24,2.329),69,.29,'ffd28f',(-1.157,25.7,3.928))
+nocturne('Campanário • bells',(-1.348,24.93,3.1),13,.19)
 nocturne('Chapel • plaza',(-1.79,18.74,2.35),207,.791)
 nocturne('Miradouro • plaza',(3.41,15.27,2.33),253,.792)
 nocturne('Village • up the hill',(-1.5,7.66,1.37),287,.714)

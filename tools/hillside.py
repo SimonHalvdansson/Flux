@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from math import cos, sin, pi, exp, radians, sqrt
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 height, samples = (int(args[0]), int(args[1])) if args else (1900, 48)
@@ -82,12 +82,11 @@ def xyz(x, d, z):
 
 
 center = Vector((0, 0, 3.76))
-camera = obj('Portrait • solar terrace', bpy.data.cameras.new('Architectural elevation'))
-camera.data.type = 'ORTHO'
-camera.data.ortho_scale = 44.7
-camera.data.clip_end = 400
-camera.location = center + xyz(0, -110*cos(pitch), 110*sin(pitch))
-camera.rotation_euler = (center - camera.location).to_track_quat('-Z', 'Y').to_euler()
+camera = obj('Landscape camera', bpy.data.cameras.new('Miniature perspective'))
+camera.data.type = 'PERSP'
+camera.data.sensor_fit = 'VERTICAL'
+camera.data.sensor_height = 36
+camera.data.clip_end = 600
 sc.camera = camera
 sun = obj('Sun • daily arc', bpy.data.lights.new('Solar light', 'SUN'))
 sun.data.angle = radians(3.65)
@@ -122,13 +121,23 @@ city_view = entry.get('collection') == 'Cities'
 # Give landmarks and the river beneath them enough vertical space on
 # wide phones, while retaining the original camera in portrait.
 wide_extent = 42.24 if city_view else 34.56
-sky_width = 44.4 if city_view else 36
+# Leave an extra eight percent around each composition for the wide lens.
+coverage = 1.08
+sc['coverage'] = coverage
+sky_width = 53 if city_view else 46
+sky_top = 32
 # Make room for the dashboard price above the tallest landmarks. City
 # cameras share the same centre so both orientations can use one image.
 lift = {'stockholm':.76, 'paris':1.44, 'edinburgh':1.1}.get(site,0.)
 if 'wide' not in args:
     lift += {'oil':.89,'coal':1.2,'csp':1.28}.get(site,0.)
-camera.location += xyz(0,-sin(pitch)*lift,cos(pitch)*lift)
+# Both orientations measure their coverage on a common reference plane.
+# A focus= override lets artists audition a lens before updating the catalog.
+focus = next((float(arg[6:]) for arg in args if arg.startswith('focus=')),
+             entry['perspectiveDistance'])
+camera.data.lens = camera.data.sensor_height * focus / (coverage * (30.72 if 'wide' in args else 44.7))
+camera.location = center + xyz(0,-focus*cos(pitch),focus*sin(pitch)) + xyz(0,-sin(pitch)*lift,cos(pitch)*lift)
+camera.rotation_euler = xyz(0,cos(pitch),-sin(pitch)).to_track_quat('-Z','Y').to_euler()
 sc['city_view'] = city_view
 seed, summit, spacing, relief, sunset, sky_tint = {
     'alpine': (83, 11.25, 1.16, 1.12, 6.35, '809cd4'),
@@ -137,7 +146,7 @@ seed, summit, spacing, relief, sunset, sky_tint = {
     'beacon': (71, 8.78, .87, .38, -5.1, '75a1de'),
     'wind':   (46, 10.87, 1.32, .64, 7.38, '6892c7'),
     'oil': (52, 5.17, .45, .16, -8.18, '7194cc'),
-    'offshore': (13, 7.5, 0, 0, -8, '739edc'),
+    'offshore': (13, 8.65, 0, 0, -7.65, '739edc'),
     'nuclear': (67, 8.6, .88, .7, 6.1, '7796d0'),
     'solar': (23, 10, 0, 0, -9.5, '7e9fd7'),
     'coal': (37, 9.8, 1, .8, -6.2, '758fc2'),
@@ -582,8 +591,8 @@ def grid_mesh(name, nx, ny, vertex, m):
 
 
 if __name__ == '__main__':
-    width=19.8 if 'wide' in args else 15.4
-    grid_mesh('Sloping meadow',220,340,lambda i,j:ground((i/110-1)*width,j*.2-47),'Meadow')
+    # Continue the meadow to the whole wide frame, including the forest edge.
+    grid_mesh('Sloping meadow',276,340,lambda i,j:ground((i-138)*.18,j*.2-47),'Meadow')
 
 # Closed, weathered fieldstone. A single shared vertex ring at each latitude
 # avoids the cracks left by two independently displaced ends of a rectangular grid.
@@ -972,13 +981,13 @@ if __name__ == '__main__':
         x,d=rand(-13,13),rand(11.4,20)
         pine(ground(x,d),rand(2.25,5.17)-.11*(d-12),1.29)
     for x,d,h in [(-8.1,7.4,6.54),(-6.4,10,6.8),(-5.3,7.2,7.78),(-3.9,9.13,6.63),
-                  (-1.9,10,5.72),(6.77,10.9,6.1),(8.7,9.7,6.63),(10.4,9,7.7),
+                  (-1.9,10,5.72),(6.77,10.9,5.8),(8.7,9.7,5.71),(10.4,9,7.7),
                   (-8.3,2.76,5.66),(-10.6,6.2,7.1)]:
         pine(ground(x,d),h,1.29)
     for x,d,h in [(-6.94,5.99,8.51),(-8.68,1,5.39),(9.93,7.98,7.79),(-8.81,-4.9,3.14),
                   (-5.18,-10.75,2.26),(9.77,-9.41,5.74)]:
         birch(ground(x,d),h)
-    for x,d,h in [(-9.04,-3.22,15.21),(9.39,1,14.15),(-11.22,2,12.51)]:
+    for x,d,h in [(-9.04,-3.22,15.21),(10.74,1,14.15),(-11.22,2,12.51)]:
         pine(ground(x,d),h,.98,True)
     leaves.flush('Birch canopy')
     needles.flush('Pine foliage')
@@ -999,6 +1008,12 @@ if __name__ == '__main__':
     for i in range(55):
         x,d=rand(-14,14),rand(12,21)
         pine(ground(x,d),rand(3.25,6.57)-.14*(d-12),1.5)
+    # A low screen of firs separates the house from the distant white
+    # masts. Keep the crowns clear of the blades throughout a full turn.
+    forest_state=rng.getstate()
+    for x,d,h in [(7.727,17,5.566),(8.424,18.36,5.621),(8.872,16.8,5.714),(9.614,17.7,5.863)]:
+        pine(ground(x,d),h,1.26)
+    rng.setstate(forest_state)
     needles.flush('Woodland behind the house')
     for x0,d0 in [(-8.23,-3.09),(-8.25,-8.47),(-9.1,-9),(-7.74,-10.76),(9.59,4.3),(8.4,5.83),
                   (9.12,1.2),(-5.46,-9.21),(-2,-9.15),(7.04,-5.13)]:
@@ -1048,7 +1063,6 @@ if __name__ == '__main__':
 
 if 'wide' in args:
     sc['wide'] = True
-    sc.camera.data.ortho_scale = wide_extent
     sc.render.resolution_x = round(height * wide_extent / 30.72)
     sc.render.resolution_y = height
     out = out / 'wide'
@@ -1202,10 +1216,10 @@ def atmosphere(name, stops, strength=1):
         nt.links.new(coords.outputs['Generated'],delta.inputs[0])
         for f,phase in moments:
             sx,sz = solar_position(phase)
-            key(delta.inputs[1],'default_value',(.5+sx/sky_width,0,(sz-4)/24),f)
+            key(delta.inputs[1],'default_value',(.5+sx/sky_width,0,(sz-4)/(sky_top-4)),f)
         scale=nt.nodes.new('ShaderNodeVectorMath')
         scale.operation='MULTIPLY'
-        scale.inputs[1].default_value=(1.89*sky_width/36,0,1.19)
+        scale.inputs[1].default_value=(1.89*sky_width/36,0,1.19*(sky_top-4)/24)
         nt.links.new(delta.outputs[0],scale.inputs[0])
         size=nt.nodes.new('ShaderNodeVectorMath')
         size.operation='LENGTH'
@@ -1247,7 +1261,26 @@ def atmosphere(name, stops, strength=1):
 
 
 def back(x,z,d):
-    return xyz(x,d,(z-d*sin(pitch))/cos(pitch))
+    """Intersect an artwork ray with an upright backdrop at world depth d."""
+    if site == 'copenhagen':
+        # The harbour has its own sky rig with an animated sun.
+        return xyz(x,d,(z-d*sin(pitch))/cos(pitch))
+    y = z - 3.76*cos(pitch) - lift
+    scale = (d + focus*cos(pitch) + lift*sin(pitch)) / (focus*cos(pitch) - y*sin(pitch))
+    return xyz(x*scale,d,(y*scale+3.76*cos(pitch)+lift-d*sin(pitch))/cos(pitch))
+
+
+def aim_camera(eye, downward_degrees, sky_distance=500):
+    """Re-aim a landmark view while retaining the sky's position in the frame."""
+    before = Matrix.LocRotScale(camera.location, camera.rotation_euler, None)
+    angle = radians(downward_degrees)
+    camera.location = eye
+    camera.rotation_euler = xyz(0,cos(angle),-sin(angle)).to_track_quat('-Z','Y').to_euler()
+    after = Matrix.LocRotScale(camera.location, camera.rotation_euler, None)
+    rig = obj('Sun and sky', None)
+    rig.matrix_world = after @ Matrix.Scale(sky_distance/(focus+84),4) @ before.inverted()
+    for layer in ('Sky','Afterglow'):
+        sc.objects[layer].parent = rig
 
 
 def rotor_blades(index,hub,r,axis,lateral):
@@ -1312,9 +1345,10 @@ def solar_position(phase):
 
 
 edge=sky_width/2
-far_mesh('Sky', [back(x,z,84) for x,z in [(-edge,4),(edge,4),(edge,28),(-edge,28)]],
+far_mesh('Sky', [back(x,z,84) for x,z in [(-edge,4),(edge,4),(edge,sky_top),(-edge,sky_top)]],
          [(0,1,2,3)],atmosphere('Sky gradient',[(0,3),(.245,2),(.54,1),(1,0)],1.38))
-disc = far_mesh('Afterglow',[back(.315*cos(i*pi/32),.315*sin(i*pi/32),0) for i in range(64)],
+radius = .315 if site == 'copenhagen' else .315*(1+79/(focus*cos(pitch)))
+disc = far_mesh('Afterglow',[xyz(radius*cos(i*pi/32),0,radius*sin(i*pi/32)/cos(pitch)) for i in range(64)],
                 [tuple(range(64))],surface('Solar limb','fff1cb',glow=15))
 for f, phase in moments:
     x,z = solar_position(phase)
@@ -1326,9 +1360,9 @@ def foothills(layer):
     d = 71-layer*8
     z0 = summit-spacing*layer
     spacing_x = .018
-    count = round(36/spacing_x)+1
+    count = round(44/spacing_x)+1
     vs,fs,brightness=[],[],[]
-    profile=[ridge(i*spacing_x-18,layer) for i in range(count)]
+    profile=[ridge(i*spacing_x-22,layer) for i in range(count)]
     def elevation(i):
         return profile[max(0,min(count-1,i))]
     snow=layer==0 and site in ('alpine','hydro','wind')
@@ -1336,7 +1370,7 @@ def foothills(layer):
     # Focus the detail along the skyline. Let it dissolve into the lower valley.
     levels=(0,.018,.06,.135,.26,.49,.83,1.4,2.25,3.45,6.1,9)
     for i,peak in enumerate(profile):
-        x=i*spacing_x-18
+        x=i*spacing_x-22
         aspect=(elevation(i-14)-elevation(i+14))*1.24+(elevation(i-3)-elevation(i+3))*2.3
         sun_face=max(-.9,min(1,aspect if sunset>0 else -aspect))
         grove=.54+.21*sin(3.17*x+seed)+.19*sin(9.35*x)+.06*sin(21*x)
@@ -1380,19 +1414,73 @@ if spacing:
 
 
 if __name__ == '__main__':
-    # These two small turbines were originally drawn completely at runtime.
-    # Bake the towers with the ridge so all previews and the studio show them.
+    # Keep the painted mountains and sky on the same camera rays, beyond
+    # the far turbine. Move this site's backdrop as a unit, including the sun.
+    backdrop=obj('Alpine horizon',None)
+    backdrop.matrix_world=(Matrix.Translation(camera.location) @ Matrix.Scale(2.42,4)
+                           @ Matrix.Translation(-camera.location))
+    for layer in ['Sky','Afterglow']+[f'Valley {i}' for i in range(5)]:
+        sc.objects[layer].parent=backdrop
+
     group('10  •  Ridge turbines')
     surface('Ridge enamel','ced9e9',.48,.03,glow=.047)
     surface('Rotor enamel','d5dfe8',.38,.09)
     surface('Rescue orange','d7714b',.38,.09)
     table = Path(__file__).resolve().parents[1]/'app/src/main/assets/hillside/turbines.csv'
-    for i,row in enumerate(table.read_text().splitlines()):
-        x,d,z,r=map(float,row.split(','))
+    turbines=[tuple(map(float,row.split(','))) for row in table.read_text().splitlines()]
+    # The meadow descends into a wooded valley. Ease off the smaller
+    # undulations at the two level plinths on the far side of the slope.
+    surface('Valley meadow','405849',.86,texture=('203638',(.17,.12,.37),.055))
+    def slope(x,d):
+        t=d-21
+        clear=min(math.hypot(x-u,d-v) for u,v,_,_ in turbines)
+        relief=.76*sin(.23*x+.142*t)+1.23*sin(.129*x-.073*t)+.38*cos(.49*x-.28*t)
+        return soil(x,21)-.134*t+min(1,t/18)*min(1,max(0,clear-3)*.1)*relief
+
+    def hillside(i,j):
+        d=21+j*1.75
+        x=(i/138-1)*(24.84+.187*(d-21))
+        return xyz(x,d,slope(x,d))
+
+    grid_mesh('Alpine pasture',276,130,hillside,'Valley meadow')
+    # Stands of distant conifers give the slope a broken silhouette.
+    grove=random.Random(821)
+    evergreens=Batch(['Needle 183222','Needle 234130','Needle 2a5041','Needle 33563c','Bark'])
+    for _ in range(72):
+        d=grove.uniform(32,240)
+        x=grove.uniform(-1,1)*(15+.187*(d-21))
+        for _ in range(11):
+            a,b=x+grove.uniform(-6,6),d+grove.uniform(-6,6)
+            if any(math.hypot(a-u,b-v)<5 for u,v,_,_ in turbines):
+                continue
+            p=xyz(a,b,slope(a,b)-.22)
+            h=grove.uniform(2.23,4.84)
+            shade=grove.choice((0,1,2))
+            for j in range(3):
+                w=xyz(cos(j*pi/3),sin(j*pi/3),0)*h
+                evergreens.face([p-w*.018,p+w*.018,p+up*h],4)
+                root=p+up*h*.196
+                evergreens.face([root-w*.097,root+w*.097,p+up*h],shade)
+            # Irregular whorls break up the silhouette against the mist.
+            for j in range(27):
+                t=j/27
+                u=xyz(cos(j*2.4),sin(j*2.4),0)
+                branch=p+up*h*(.212+.746*t)
+                reach=h*(.223-.181*t)*grove.uniform(.76,1.174)
+                rim=branch+(u-up*.142)*reach
+                side=up.cross(u)*reach*.563
+                crest=branch+up*reach*.764
+                evergreens.face([branch-side,branch+side,rim],shade)
+                evergreens.face([branch-side,rim,crest],shade)
+                evergreens.face([rim,branch+side,crest],shade+1)
+    evergreens.flush('Mountain firs')
+    for i,(x,d,z,r) in enumerate(turbines):
         hub=xyz(x,d,z)
         axis,lateral=xyz(.588,.809,0),xyz(.809,-.588,0)
         overhead=hub+axis*.147*r
-        rod(overhead-up*2.95*r,overhead,.061*r,'Ridge enamel',.033*r,24)
+        foot=overhead-up*2.95*r
+        rod(foot-up*.57,foot+up*.16,.147*r,'Granite',n=24)
+        rod(foot,overhead,.061*r,'Ridge enamel',.033*r,24)
         box(overhead,(.12*r,.258*r,.106*r),'Ridge enamel',.022*r,math.atan2(lateral.y,lateral.x))
         ball(hub,(.059*r,)*3,'Ridge enamel')
         rotor_blades(i,hub,r,axis,lateral)

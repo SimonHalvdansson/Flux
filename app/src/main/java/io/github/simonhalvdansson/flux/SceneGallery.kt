@@ -1,5 +1,7 @@
 package io.github.simonhalvdansson.flux
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -44,13 +46,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-private val energyScenes = Scene.entries.filterNot { it.isCity }
-private val cityScenes = Scene.entries.filter { it.isCity }
+internal enum class SceneGroup(val title: Int) {
+    Houses(R.string.scenes_houses), Energy(R.string.scenes_energy), Cities(R.string.scenes_cities)
+}
+
+internal val Scene.group: SceneGroup
+    get() = when {
+        isCity -> SceneGroup.Cities
+        this == Scene.ALPINE || this == Scene.CITY || this == Scene.BEACON -> SceneGroup.Houses
+        else -> SceneGroup.Energy
+    }
+
+private val groups = Scene.entries.groupBy { it.group }
 
 @Composable
 internal fun SceneGallery(
@@ -60,35 +71,45 @@ internal fun SceneGallery(
     night: Boolean,
     change: (Int) -> Unit,
     cancel: () -> Unit,
-    select: (Scene) -> Unit,
+    preview: @Composable (Scene) -> Unit = {},
+    select: (Scene, SceneFraming) -> Unit,
 ) {
     val start = Scene.entries.getOrElse(initial) { Scene.ALPINE }
-    var cities by rememberSaveable { mutableStateOf(start.isCity) }
-    // Preserve each collection's position when switching, including on rotation.
-    val energyPager = rememberPagerState(energyScenes.indexOf(start).coerceAtLeast(0)) { energyScenes.size }
-    val cityPager = rememberPagerState(cityScenes.indexOf(start).coerceAtLeast(0)) { cityScenes.size }
-    val choices = if (cities) cityScenes else energyScenes
-    val pager = if (cities) cityPager else energyPager
-    val scope = rememberCoroutineScope()
-    val haze = rememberHazeState()
-    val font = remember { FontFamily(Font(R.font.google_sans_flex_rounded)) }
+    var group by rememberSaveable { mutableStateOf(start.group) }
+    // Keep a stable pager for each collection, including during a crossfade.
+    val pagers = SceneGroup.entries.associateWith { collection ->
+        val items = groups.getValue(collection)
+        rememberPagerState(items.indexOf(start).coerceAtLeast(0)) { items.size }
+    }
+    val choices = groups.getValue(group)
+    val pager = pagers.getValue(group)
+    val haze = LocalScene.current
     val index = pager.currentPage
+    val scene = choices[index]
+    val prefs = LocalSettings.current
+    val saved = remember(prefs, scene) { AppearancePreferences.framing(prefs, scene) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val draft = rememberSaveable(saver = FramingDraft.saver) { FramingDraft(SceneFraming.Standard) }
+    val progress by predictiveExpansion(editing, .92f) { editing = false }
+    val framing = editing || progress > 0f
     val onChange by rememberUpdatedState(change)
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.collect { onChange(choices[it].ordinal) }
     }
     val paper = if (night) Color(0xff111627) else Color(0xffe5e9f1)
-    val tint = Color(0x9b0d172b)
     BoxWithConstraints(Modifier.fillMaxSize().background(paper)) {
-        val wide = maxWidth > maxHeight * .82f
-        val shortWide = maxWidth > 620.dp && maxHeight < 490.dp
+        val layout = DashboardLayout(maxWidth, maxHeight, LocalDensity.current.fontScale)
+        val wide = layout.wide
         val context = LocalContext.current.applicationContext
         val exposure = light?.nearest
         val stills = remember(context, exposure, wide) {
             exposure?.let { GalleryStills(context, it, wide) }
         }
-        val other = if (cities) energyScenes[energyPager.settledPage] else cityScenes[cityPager.settledPage]
-        LaunchedEffect(stills, other) { stills?.load(other) }
+        LaunchedEffect(stills, group) {
+            for ((collection, other) in pagers) {
+                if (collection != group) stills?.load(groups.getValue(collection)[other.settledPage])
+            }
+        }
         // A tap on a distant dot can skip past the pager's adjacent pages.
         LaunchedEffect(stills, pager) {
             if (stills != null) {
@@ -96,35 +117,85 @@ internal fun SceneGallery(
             }
         }
         AnimatedContent(
-            targetState = cities,
+            targetState = group,
             modifier = Modifier.fillMaxSize().hazeSource(haze),
             transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(90, delayMillis = 165)) },
             label = "Scene collection",
-        ) { showingCities ->
-            val scenes = if (showingCities) cityScenes else energyScenes
-            val pages = if (showingCities) cityPager else energyPager
+        ) { collection ->
+            val scenes = groups.getValue(collection)
+            val pages = pagers.getValue(collection)
             HorizontalPager(
                 pages,
                 Modifier.fillMaxSize(),
                 beyondViewportPageCount = 1,
                 key = { scenes[it].name },
-                userScrollEnabled = showingCities == cities,
+                userScrollEnabled = collection == group && !framing,
             ) { i ->
                 Box(Modifier.fillMaxSize().clipToBounds().background(paper)) {
                     if (light != null) {
                         // Only the settled page owns an active EGL thread.
                         key(wide) {
+                            val item = scenes[i]
+                            val frame = remember(prefs, item) { AppearancePreferences.framing(prefs, item) }
                             Hillside(
-                                scenes[i], light, wide, false, tilt,
+                                item, light, layout, tilt,
+                                framing = {
+                                    if (framing && item == scene) frame.towards(draft.visible, progress) else frame
+                                },
                                 live = pages.settledPage == i,
-                                paused = showingCities != cities,
+                                paused = collection != group,
+                                skyAlpha = progress,
                                 gallery = stills,
-                            ) { 0f }
+                            ) { if (item == scene) -progress else 0f }
                         }
                     }
                 }
             }
         }
+        if (progress < 1f) {
+            GalleryControls(
+                Modifier.fillMaxSize().graphicsLayer {
+                    alpha = (1f - 2.3f * progress).coerceIn(0f, 1f)
+                    scaleX = 1f - .055f * progress
+                    scaleY = scaleX
+                }.then(if (framing) Modifier.clearAndSetSemantics {} else Modifier),
+                group, { group = it }, pager, cancel,
+                frame = {
+                    draft.moveTo(saved)
+                    editing = true
+                },
+                apply = { select(scene, saved) },
+            )
+        }
+        if (framing) {
+            SceneFrameEditor(
+                scene, layout, draft,
+                cancel = { editing = false },
+                apply = { if (editing) select(scene, draft.target) },
+                progress = progress,
+                dashboard = { preview(scene) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun GalleryControls(
+    modifier: Modifier,
+    group: SceneGroup,
+    choose: (SceneGroup) -> Unit,
+    pager: androidx.compose.foundation.pager.PagerState,
+    cancel: () -> Unit,
+    frame: () -> Unit,
+    apply: () -> Unit,
+) {
+    val choices = groups.getValue(group)
+    val index = pager.currentPage
+    val scope = rememberCoroutineScope()
+    val haze = LocalScene.current
+    val tint = Color(0x9b0d172b)
+    val font = remember { FontFamily(Font(R.font.google_sans_flex_rounded)) }
+    Box(modifier) {
         @Composable
         fun action(icon: Int, text: Int, run: () -> Unit) {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -145,7 +216,14 @@ internal fun SceneGallery(
                 .background(Brush.verticalGradient(listOf(Color(0x9909162c), Color.Transparent)))
                 .statusBarsPadding().height(128.dp)
         )
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
+            // A side navigation bar can take a full button's width in landscape.
+            val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val selectorWidth = 280.dp
+            val sideBySide = maxHeight < 458.dp && maxWidth >= selectorWidth + 208.dp
+            val actionSpace = if (sideBySide) maxWidth - selectorWidth - 12.dp else maxWidth
+            val iconOnly = actionSpace < 160.dp + 130.dp * scale || scale > 1.25f
+            val checkOnly = actionSpace < 140.dp + 80.dp * scale
             FlowRow(
                 Modifier.align(Alignment.TopStart).fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -158,12 +236,11 @@ internal fun SceneGallery(
                     action(R.drawable.ic_settings_back, R.string.settings_back, cancel)
                     Ink(stringResource(R.string.scene_title), 22, 740, color = Color.White)
                 }
-                val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-                Box(Modifier.width(174.dp * scale)) {
+                Box(Modifier.width(240.dp * scale)) {
                     GlassPane(haze, tint, Modifier.matchParentSize(), 24.dp, 7.dp, smoothEdge = true)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                        listOf(R.string.scenes_energy, R.string.scenes_cities).forEachIndexed { i, label ->
-                            val active = cities == (i == 1)
+                        SceneGroup.entries.forEach { collection ->
+                            val active = group == collection
                             val fill by animateColorAsState(
                                 if (active) Color(0xffd5f6ff) else Color.Transparent, tween(180)
                             )
@@ -172,21 +249,22 @@ internal fun SceneGallery(
                             )
                             Box(
                                 Modifier.weight(1f).heightIn(min = 48.dp)
-                                    .pressTab(active) { cities = i == 1 }
+                                    .pressTab(active) { choose(collection) }
                                     .padding(vertical = 5.dp)
                                     .background(fill, CircleShape)
                                     .padding(horizontal = 4.dp, vertical = 8.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Ink(stringResource(label), 14, 710, color = ink)
+                                Ink(stringResource(collection.title), 14, 710, color = ink)
                             }
                         }
                     }
                 }
             }
             Box(
-                Modifier.align(if (shortWide) Alignment.BottomStart else Alignment.BottomCenter)
-                    .padding(bottom = if (shortWide) 0.dp else 62.dp).widthIn(max = 280.dp)
+                Modifier.align(if (sideBySide) Alignment.BottomStart else Alignment.BottomCenter)
+                    .padding(bottom = if (sideBySide) 0.dp else 62.dp)
+                    .widthIn(max = selectorWidth).testTag("scene-pages")
             ) {
                 GlassPane(haze, tint, Modifier.matchParentSize(), 36.dp, 14.dp)
                 Column(
@@ -251,24 +329,43 @@ internal fun SceneGallery(
                 }
             }
             CompositionLocalProvider(
-                LocalScene provides haze,
                 androidx.compose.material3.LocalContentColor provides Color.White,
             ) {
-                Lens(
-                    Modifier.align(if (shortWide) Alignment.BottomEnd else Alignment.BottomCenter)
-                        .testTag("use-scene"),
-                    radius = 26.dp,
-                    tint = tint,
-                    small = true,
-                    click = { select(choices[pager.currentPage]) },
+                Row(
+                    Modifier.align(if (sideBySide) Alignment.BottomEnd else Alignment.BottomCenter)
+                        .widthIn(max = actionSpace),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        Modifier.height(52.dp).padding(horizontal = 22.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Lens(
+                        Modifier.testTag("frame-scene"),
+                        radius = 26.dp, tint = tint, small = true,
+                        click = {
+                            if (!pager.isScrollInProgress) frame()
+                        },
                     ) {
-                        Glyph(R.drawable.ic_settings_check, size = 20)
-                        Ink(stringResource(R.string.scene_select), 16, 710)
+                        Row(
+                            Modifier.height(52.dp).padding(horizontal = 17.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Glyph(R.drawable.ic_scene_frame, if (iconOnly) R.string.scene_frame else null, 20)
+                            if (!iconOnly) Ink(stringResource(R.string.scene_frame), 16, 710)
+                        }
+                    }
+                    Lens(
+                        Modifier.testTag("use-scene"),
+                        radius = 26.dp, tint = tint, small = true,
+                        click = { if (!pager.isScrollInProgress) apply() },
+                    ) {
+                        Row(
+                            Modifier.height(52.dp).padding(horizontal = 22.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Glyph(R.drawable.ic_settings_check, if (checkOnly) R.string.scene_select else null, 20)
+                            if (!checkOnly) Ink(stringResource(R.string.scene_select), 16, 710, lines = 1)
+                        }
                     }
                 }
             }

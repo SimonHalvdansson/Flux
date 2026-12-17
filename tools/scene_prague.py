@@ -1,7 +1,11 @@
 """The Vltava, Charles Bridge, Malá Strana and the Hradčany ridge."""
 from math import acos
 from random import Random
-from hillside import bevel, color, foliage, key, moments
+from hillside import aim_camera, bevel, color, foliage, key, moments
+
+# Look along the arches. On a phone the pinnacles sit just to the right
+# of the time picker, with three spans clear of the chart below.
+aim_camera(xyz(-.52,-180,19.98),5)
 
 # A private stream keeps the bridge independent of changes to planted banks.
 dice = Random(1307)
@@ -44,7 +48,7 @@ rim='Prague coping'
 limestone='Dressed limestone'
 
 group('12  •  Vltava')
-water(level,near=-109.8)
+water(level,near=-114, setback=36)
 river=material('Fjord').node_tree.nodes
 river['Color Ramp'].color_ramp.elements[0].color=color('16342e')
 river['Color Ramp'].color_ramp.elements[1].color=color('518475')
@@ -181,7 +185,7 @@ gate_at=frame(tx,td,deck,angle-pi/2)
 
 def gate(x,d,z):
     return gate_at(.915*x,d,.893*z)
-piers=(-49.15,-40.8,-32.7,-24.7,-16.97,-9.52,-2.55)
+piers=tuple(-49.15+i*46.6/6 for i in range(7))
 half=1.31
 spring=level+.631
 rise=deck-spring-.659
@@ -288,7 +292,7 @@ for s in (-1,1):
         block(bridge,a+length*(j+.5),v,deck+.458,length-.012,.246,.09,rim)
     for a,b in zip(piers,piers[1:]):
         x=a+(b-a)*(.57 if s<0 else .31)
-        lantern(bridge,x,s*1.058,deck+.018,1.83 if s==-1 else 1.65,25 if s==-1 else 15)
+        lantern(bridge,x,s*1.058,deck+.018,1.744,25 if s==-1 else 15)
 # Bond the paving in the opposite direction to the face of the arch.
 length=(-piers[0]-1.28)/88
 for j in range(7):
@@ -365,7 +369,7 @@ for i,u in enumerate(piers[1:-1]):
     for side in (-1,1):
         if side==1 and i%2==1: continue
         v=side*1.24
-        s=(1.25-.092*i)*(.84 if side>0 else 1)
+        s=.925
         for z,w,l,h,m in [(.12,.91,.68,.24,'Vltava ashlar'),(.29,.8,.61,.115,rim),
                           (.744,.662,.492,.795,'Carved stone'),(1.15,.768,.58,.083,rim),
                           (1.246,.92,.636,.13,'Old Town stone'),(1.355,.69,.52,.099,'Carved stone')]:
@@ -507,16 +511,16 @@ def bank_d(x):
 def hill(x,d):
     t=max(0,min(1,(d-10.41)/7.69))
     q=t*t*(3-2*t)
-    shoulder=1-.69*(abs(x)/22)**1.61
+    shoulder=max(.094,1-.69*(abs(x)/22)**1.61)
     return .441+q*(2.703*shoulder+.18*sin(.87*x+.23*d)+.086*sin(x*2.4-d*.42))-max(0,d-24)*.41
 
 def city_ground(i,j):
-    x=.5*i-24
+    x=.5*i-30
     start=bank_d(x)
     d=start+(38-start)*j/76
     return xyz(x,d,hill(x,d))
-grid_mesh('Castle hill',96,76,city_ground,'Castle hill')
-for x0,x1,landing_x in [(-24,3.28,-9.21),(3.28,24,13.168)]:
+grid_mesh('Castle hill',120,76,city_ground,'Castle hill')
+for x0,x1,landing_x in [(-30,3.28,-9.21),(3.28,30,13.168)]:
     d0,d1=bank_d(x0),bank_d(x1)
     city_quay(x0,d0,x1,d1,.545,2.44,.52,'sandstone')
     quay_angle=atan2(d1-d0,x1-x0)
@@ -878,6 +882,13 @@ for i,(x,d,w,l,h,a,roof,wall,rise) in enumerate([
         chimney(p,-w*.357,-.063*l,h+rise+.199,.199)
     lamp('River house',p(-w*.21,-l*.56,.67),8,.4,'ffb971',p(-w*.24,-l*.47,1.64))
 
+# Follow the bends in the quay to both ends of the landscape crop.
+for i,(x,d,a) in enumerate([(-25.62,-5.148,.08),(-29.12,-5.48,.08),
+                             (23.82,-17.99,-.661),(26.59,-20.322,-.661)]):
+    city_house(x,d,.383,3.52,2.68,3.86+.26*(i%3),('white','cream','rose','e0a57c')[i],
+               'hip' if i%2 else 'gable',a,floors=3,bays=5,roof_mat='tile',
+               roof_h=1.13,dormers=2,detail=1,seed=210+i)
+
 group('10  •  Rooftops')
 def street(left,right,d,h,spread,detail,depth=2.11):
     x=left
@@ -924,6 +935,10 @@ for side in (-1,1):
                    ['hip','gable','hip','front','gable'][i],.16*side,
                    floors=3,bays=6,roof_mat='tile' if i%2 else 'redtile',roof_h=1.024,
                    dormers=i%3,detail=0,seed=52+i)
+# Additional streets beyond the riverside row cover the wide view.
+for left,right in [(-29.75,-23.61),(23.83,29.94)]:
+    for d,h in [(1.24,3.68),(4.79,3.24),(8.4,3.46),(13.67,3.11)]:
+        street(left,right,d,h,.49,0)
 # Smaller spires and onion lanterns punctuate the distant side streets.
 for x,d,z,w,h in [(-13.8,5.41,.411,1.224,5.371),(2.4,4.617,.421,.65,4.756),
                   (11.2,8.483,.535,.96,4.671),(16.39,14.84,1.217,.725,3.932)]:
@@ -948,15 +963,16 @@ def landing(chain,outer,z,access=None):
         orn.prism([p-up*(z-level+.299) for p in top],top,'Golden lane')
         city_quay(x,d,u,v,z+.049,z-level+.45,.461,'stone')
         if j==access: continue
-        if v < -111.68:
-            u=x+(u-x)*(-111.68-d)/(v-d)
-            v=-111.68
         city_rail(x,d,u,v,z+.049,.548)
-landing([(-23,-38),(-16.506,-51.124),(-14.156,-52.245),(-13.428,-56),(-12.95,-62),
-         (-12.623,-69),(-11.478,-76),(-11.17,-83)],-24,deck,access=1)
-landing([(-13.926,-64),(-10.34,-75),(-8.736,-83),(-7.392,-93),(-6.283,-99),
-         (-4.362,-106),(-1.738,-115)],-22,-.073)
-landing([(23,-72),(14.649,-87),(11.692,-96),(10.947,-105),(8.013,-115)],24,-.174)
+# The opening in the parapet matches the last pier. The lower path wraps
+# the landing without running below the bridge or behind the camera.
+landing([(-23,-32),(-16.506,-51.124),(-14.156,-52.245),(-13.27,-55.86),
+         (-12.47,-61.78),(-12.24,-72),(-12.31,-88),(-16,-109)],-24,deck,access=1)
+landing([(-13.76,-54.47),(-11.13,-55.41),(-8.263,-56.22),(-5.931,-58.84),
+         (-3.841,-61.87),(-2.3,-66.9),(-1.83,-73),(-2.71,-78),(-5.71,-84),
+         (-9.04,-90),(-13.82,-109)],-16,-.073)
+landing([(23,-47),(13.725,-57.4),(9.079,-63.22),(7.522,-71.61),
+         (8.24,-79),(10.84,-94),(15.68,-109)],24,-.174)
 orn.flush('River terraces')
 
 # Linden trees. A handful of leaf sprays around each shaded bough gives a
@@ -1052,52 +1068,25 @@ green.flush('Prague • orchard leaves')['breeze'] = .19
 crowns.flush('Prague • orchard shade',True)['breeze'] = .16
 
 for x,d,z,h,s in [
-        (-18.24,-53,deck,5.516,1.22),(-16.869,-57.2,deck,4.367,1.076),
-        (-16.596,-64.4,deck,4.882,1.153),(-13.571,-70.2,deck,5.484,1.176),
-        (-16.327,-73.4,deck,4.169,1.105),(-12.767,-78.4,deck,3.71,1.24),
-        (-10.818,-81.5,-.084,6.461,1.164),(-9.586,-86.3,-.084,6.118,1.261),
-        (-8.601,-93.52,-.084,5.965,1.244),(-7.28,-99.4,-.084,5.679,1.168),
-        (-6.367,-104.46,-.084,5.164,1.36),(-4.348,-108.663,-.084,4.411,1.265),
-        (-2.931,-110.019,-.084,2.63,1.233),(15.13,-91,-.177,5.37,1.111),
-        (13.497,-98.417,-.177,4.682,1.169),(11.949,-103.385,-.177,4.105,1.182),
-        (10.259,-107.423,-.177,3.294,1.032),(10.03,-109.874,-.177,2.351,1.145)]:
-    lean=.214 if x==-7.28 else .139 if x==-4.348 else -.193 if x==11.949 else 0
-    linden(x,d,z,h,s,2 if abs(x)<12.3 else 1,lean=lean)
-# Layer young trees over the trunks in the foreground and beside the steps.
-for x,d,z,h,s in [
-        (-17.7,-73,deck,4.36,1.32),(-15.589,-77.12,deck,4.357,1.334),
-        (-13.6,-81.2,deck,3.734,1.431),(-13.1,-96,-.083,5.25,1.47),
-        (-10.64,-99,-.083,5.613,1.45),(-9.626,-104,-.083,5.227,1.35),
-        (-7.141,-107.144,-.083,4.516,1.44),(-5.539,-109.673,-.083,3.436,1.47),
-        (-3.71,-110.21,-.083,2.765,1.49),(-2.93,-110.42,-.083,1.741,1.25),
-        (11.61,-109.84,-.197,3.586,1.34)]:
-    linden(x,d,z,h,s,1)
-for x,d,z in [(-14.445,-64.686,deck),(-12.764,-71.377,deck),(-8.561,-87,-.05),
-              (-5.814,-103,-.05),(11.713,-102,-.16)]:
-    lantern(xyz,x,d,z,2.236,14)
-# Low spreading bushes carry the canopy over the paving at the foot of the walk.
-for i in range(10):
-    x=-11.295+1.07*i+plants.uniform(-.182,.182)
-    d=plants.uniform(-110.677,-110.422)
-    h=plants.uniform(1.82,2.57)+.366*cos(i*.922)
-    linden(x,d,-.216,h,plants.uniform(1.33,1.91),1,True)
-for x,d,h in [(-17.13,-81.71,2.484),(-15.81,-82.1,2.356),(-14.02,-82.4,1.723),
-              (-12.504,-82.071,2.407),(-11.982,-82.86,1.606)]:
-    linden(x,d,deck-.133,h,1.854,1,True)
-for x,d,h in [(-5.771,-109.842,3.485),(-3.41,-110.448,2.827),
-              (-2.611,-110.617,2.41),(9.524,-109.856,3.172)]:
-    linden(x,d,-.163,h,1.691,2,True)
-for x,d,h in [(-11.115,-107.659,4.982),(-8.965,-109.113,4.88),(-7.369,-109.914,3.86),
-              (-10.011,-108.226,5.63),(-4.713,-108.71,4.321),
-              (-16.471,-78.287,4.387),(-14.573,-80.331,3.727)]:
-    linden(x,d,deck-.15 if d>-83 else -.176,h,1.422,1,True)
-for x,d,h in [(-21.13,-44.31,4.276),(-20.53,-51.73,4.887),(-18.59,-59.43,4.281),
-              (-20.05,-69.26,4.67),(-18.936,-72.32,5.922),(-21.18,-79.53,5.427),
-              (-19.76,-81.414,4.36),(20.469,-78.22,4.876),(18.253,-82.417,4.38),
-              (16.214,-85.784,4.952),(20.897,-87.136,5.647)]:
-    linden(x,d,deck-.083 if x<0 else -.214,h,1.397,1)
-for x,d in [(-21.02,-82.59),(-19.427,-82.46),(-17.977,-82.315)]:
-    linden(x,d,deck-.13,3.387,1.627,1,True)
+        (-18.24,-50.7,deck,4.356,1.22),(-16.869,-54.2,deck,4.367,1.076),
+        (-16.596,-59.4,deck,4.882,1.153),(-13.571,-64.2,deck,4.484,1.176),
+        (-11.817,-57.73,-.073,4.861,1.164),(-9.586,-58.3,-.073,4.418,1.261),
+        (-7.601,-60.12,-.073,4.765,1.244),(-4.941,-62.67,-.073,4.879,1.168),
+        (-3.619,-65.394,-.073,3.687,1.262),(-3.46,-68.71,-.073,4.569,1.298),
+        (15.13,-58.83,-.174,4.613,1.111),(13.497,-62.417,-.174,4.682,1.169),
+        (11.949,-65.385,-.174,4.105,1.182),(10.259,-69.423,-.174,3.294,1.032),
+        (-4.023,-73.62,-.073,3.781,1.135),(-5.166,-78.31,-.073,3.523,1.217),
+        (-7.53,-83.04,-.073,3.803,1.09),(-10.76,-88.31,-.073,3.275,1.034),
+        (9.75,-74.02,-.174,3.705,1.15),(10.83,-79.81,-.174,3.92,1.18)]:
+    linden(x,d,z,h,s,2 if abs(x)<12.3 else 1)
+for x,d,z in [(-16.982,-49.643,deck),(-14.193,-54.336,deck),(-9.517,-56.343,-.073),
+              (-5.245,-60.423,-.073),(10.787,-61.929,-.174),(-2.96,-70.17,-.073),
+              (-3.37,-76.74,-.073),(-6.24,-82.86,-.073),(8.44,-72.32,-.174)]:
+    lantern(xyz,x,d,z,1.682,14)
+for x,d,z in [(-18.507,-54.86,deck),(-15.386,-55.8,deck),(-11.418,-58.87,-.073),
+              (-9.86,-60.84,-.073),(-5.91,-63.66,-.073),(-4.2,-66.83,-.073),
+              (10.35,-62.731,-.174),(9.417,-65.521,-.174),(8.631,-68.17,-.174)]:
+    linden(x,d,z-.106,plants.uniform(1.1,1.748),1.532,1,True)
 orn.flush('Kampa • linden branches and cast iron lamps')
 green.flush('Kampa • leaves')['breeze'] = .39
 crowns.flush('Kampa • linden shade',True)['breeze'] = .31

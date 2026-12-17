@@ -1,9 +1,14 @@
 """Coastal combined-cycle station. Executed by landscapes.py with its shared builders."""
 from random import Random
-from hillside import color, foliage, key, moments, solar_position
+from math import degrees
+from hillside import aim_camera, color, foliage, key, moments, pitch, solar_position
 
 wide = 'wide' in args
-radius = 18 if wide else 12
+if not wide:
+    # Include both stacks and the glazed hall above the chart.
+    offset = sc.camera.rotation_euler.to_matrix() @ Vector((.95,.2,32))
+    aim_camera(sc.camera.location+offset, degrees(pitch))
+radius = 18 if wide else 16
 group('10  •  Costa del Sol')
 surface('Macchia', 'bc9c5c', texture=('636b36', (.63,.84,1.3), .062))
 limestone=surface('Chalk bluff','ccac72',texture=('535e31',(1.69,2.14,4.2),.14))
@@ -35,7 +40,7 @@ surface('Enclosure', '9daeb7', .39, .43, ('848f96', (1.5,3,4), .002))
 
 # A broad open bay, a low peninsula, a seaside village and the breakwater.
 def coastal_mist(m, start, end, density):
-    # World depth along the orthographic view is shared by both cameras.
+    # Both views share the depth of the coastal mist.
     graph = material(m).node_tree
     depth = graph.nodes.new('ShaderNodeVectorMath')
     depth.operation = 'DOT_PRODUCT'
@@ -112,10 +117,10 @@ sun_path(material('Fjord').node_tree)
 
 
 def swell(i,j):
-    x,d = .2*i-19, .145*j+7.5
+    x,d = .2*i-34, .145*j+7.5
     return xyz(x,d,-1.1+.016*sin(.86*x+3*d+sin(.7*x))+.009*sin(.47*x-7.1*d))
 
-grid_mesh('Cala',190,345,swell,'Fjord')
+grid_mesh('Cala',340,345,swell,'Fjord')
 
 
 def shore(x):
@@ -130,7 +135,7 @@ def bluff(x,d):
     return -1.16+slope*crest+.089*sin(x+.79*d)+.023*cos(5*d-3*x)-falloff
 
 
-grid_mesh('Headland',145,103,lambda i,j: xyz(i*.12-19,39+j*.166,bluff(i*.12-19,39+j*.166)), 'Chalk bluff')
+grid_mesh('Headland',270,103,lambda i,j: xyz(i*.12-34,39+j*.166,bluff(i*.12-34,39+j*.166)), 'Chalk bluff')
 
 # Dwellings arranged on short, winding streets with gardens in between.
 def casita(x,d):
@@ -154,7 +159,7 @@ def casita(x,d):
 
 
 for j in range(6):
-    x=-18.2
+    x=-30.2
     while x<-4.9:
         x+=rand(.44,.81)
         d=max(shore(x)+1.25,43.16)+j*.83+.46*cos(x+1.76*j)+rand(-.21,.21)
@@ -185,8 +190,8 @@ def crown(p,w,h,kind):
         faces.append((tip-n+i,tip-n+(i+1)%n,tip))
         tints.append(kind)
 
-for i in range(372):
-    x,d=rand(-18.5,-3.7),rand(42.3,52.1)
+for i in range(638):
+    x,d=rand(-31.5,-3.7),rand(42.3,52.1)
     p=xyz(x,d,bluff(x,d))
     if i%7==0 and d<49:
         w=rand(.036,.061)
@@ -198,8 +203,8 @@ for i in range(372):
             a=2.4*j+.44*i
             origin=p+xyz(cos(a)*.56*w,sin(a)*.65*w,grove(.36,.94)*w)
             crown(origin,w*grove(.47,.81),w*grove(.45,.87),int(grove(0,1)>.56))
-for i in range(420):
-    x,d=grove(-18.1,-4.85),grove(42.9,51.45)
+for i in range(716):
+    x,d=grove(-31.1,-4.85),grove(42.9,51.45)
     if cos(1.481*x+2.31*d)+sin(.63*d+x)<-.58:continue
     for j in range(3):
         u=x+grove(-.13,.13)

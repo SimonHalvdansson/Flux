@@ -119,13 +119,15 @@ class EuropePricesActivity : ComponentActivity() {
         val quotes = remember(slot, revision) { model.markets.mapValues { it.value.at(slot) } }
         val earliest = model.markets.values.minOfOrNull { it.first } ?: now
         val latest = model.markets.values.maxOfOrNull { it.end - 1 } ?: now
-        val reported = quotes.filterValues { it.published > 0 }
-        val low = reported.values.minOfOrNull { it.mean } ?: 0.0
-        val high = reported.values.maxOfOrNull { it.mean } ?: 0.0
-        val colors = reported.mapValues { (_, q) ->
-            MarketGlobeView.priceColor(
-                if (high == low) .5f else ((q.mean - low) / (high - low)).toFloat()
-            )
+        val reported = remember(quotes) { quotes.filterValues { it.published > 0 } }
+        val colors = remember(reported) {
+            val low = reported.values.minOfOrNull { it.mean } ?: 0.0
+            val high = reported.values.maxOfOrNull { it.mean } ?: 0.0
+            reported.mapValues { (_, q) ->
+                MarketGlobeView.priceColor(
+                    if (high == low) .5f else ((q.mean - low) / (high - low)).toFloat()
+                )
+            }
         }
         val priceFormat = remember {
             NumberFormat.getInstance().apply {
@@ -137,9 +139,24 @@ class EuropePricesActivity : ComponentActivity() {
         fun label(n: Double) =
             if (kotlin.math.abs(n) < 1.0) priceFormat.format(n) else whole.format(n)
         fun amount(n: Double?) = if (n == null || !n.isFinite()) "—" else priceFormat.format(n)
-        val order =
+        val order = remember(reported, sortPrice) {
             if (!sortPrice) countries
             else countries.sortedBy { reported[it.getCode()]?.mean ?: Double.MAX_VALUE }
+        }
+        val captions = remember(reported, priceFormat) {
+            buildMap {
+                for ((code, price) in reported) {
+                    put(code, label(price.mean))
+                    val country = RegionConfig.getCountry(code) ?: continue
+                    if (country.hasMultipleAreas()) {
+                        country.getAreas().forEachIndexed { i, zone ->
+                            val rate = price.zones.getOrNull(i)
+                            if (rate != null && rate.isFinite()) put(zone.getCode(), label(rate))
+                        }
+                    }
+                }
+            }
+        }
         val quote = quotes[selected]
         val market = requireNotNull(RegionConfig.getCountry(selected))
         val darkGlass = Color(0xf510192f)
@@ -161,18 +178,7 @@ class EuropePricesActivity : ComponentActivity() {
             ) {
                 AndroidView({ globe }, Modifier.fillMaxWidth(mapSpace).fillMaxHeight()) {
                     it.setCountryColors(colors)
-                    it.setCountryLabels(buildMap {
-                        for ((code, price) in reported) {
-                            put(code, label(price.mean))
-                            val country = RegionConfig.getCountry(code) ?: continue
-                            if (country.hasMultipleAreas()) {
-                                country.getAreas().forEachIndexed { i, zone ->
-                                    val rate = price.zones.getOrNull(i)
-                                    if (rate != null && rate.isFinite()) put(zone.getCode(), label(rate))
-                                }
-                            }
-                        }
-                    })
+                    it.setCountryLabels(captions)
                     it.setSelectedCountry(selected)
                     it.setToolbarInset(safe.getTop(density) + with(density) { 66.dp.roundToPx() })
                 }
@@ -561,6 +567,7 @@ private fun MarketPanel(
         radius = 29.dp,
         tint = Color(0xb3111c33),
         wideRefraction = true,
+        blur = 14.dp * (1f + .4f * expansion),
     ) {
         Column(
             Modifier.fillMaxWidth()

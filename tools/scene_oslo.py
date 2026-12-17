@@ -1,7 +1,7 @@
 """Bjørvika, across the water towards the opera, Barcode and the wooded ridge."""
 import numpy as np
 import random
-from hillside import bevel, color, foliage, key, moments
+from hillside import bevel, color, key, moments
 
 surface('Bianco Carrara','fffdfa',.41,texture=('cecfd5',(1.7,3.6,.77),.005))
 surface('Pearl marble','fcfcfe',.4,texture=('d9d5d5',(1.7,3,.93),.004))
@@ -437,7 +437,7 @@ for h in (1.27,2.53,3.28):
     beam(xyz(-7.91,-2.63,h),xyz(-8.753,4.68,h),.124,'Oak rib')
 
 # Share one mesh between the many small components of each tower,
-# and likewise for the crowns making up the forest and foreground branch.
+# and likewise for the crowns in the hillside forest.
 class GeometryBatch:
     def __init__(self):
         self.mats = []
@@ -459,8 +459,8 @@ class GeometryBatch:
         return mesh(name,self.vs,self.fs,self.mats,smooth,self.indices)
 
 group('10  •  Dronning Eufemias gate')
-slab(0,19.86,-.61,48,18.78,1.41,'Slate paver')
-slab(0,19.93,.098,48,18.96,.12,'Museum limestone')
+slab(0,19.86,-.61,60,18.78,1.41,'Slate paver')
+slab(0,19.93,.098,60,18.96,.12,'Museum limestone')
 for material_name,tone in [('Champagne','bc9a72'),('Mill aluminium','d7d9d9'),
                            ('Umber','644b41'),('Sand white','ded8cc'),
                            ('Ocean','48616a'),('Ceramic','32383b')]:
@@ -568,25 +568,29 @@ for specs in [
     office(*specs)
 
 # Continue the street beyond both panoramic edges without changing the
-# placement of the portrait trees, hillside cottages and foreground leaves.
+# placement of the portrait trees and hillside cottages.
 street_state = rng.getstate()
 office(-21.71,21.28,3.16,2.92,3.72,-.27,8,8,'Ocean','glass')
 office(-20.17,13.78,3.85,2.58,2.68,-.28,6,9,'Umber','wood')
 office(21.81,20.52,3.33,2.84,4.63,-.38,10,9,'Mill aluminium','marble')
 office(21.94,15.26,3.18,2.72,2.84,-.28,6,8,'Ocean','glass')
+office(25.42,20.31,3.06,2.87,3.84,-.32,8,8,'Champagne','wood')
+office(-25.39,20.65,3.45,2.83,4.41,-.37,10,9,'Mill aluminium','marble')
+office(25.28,15.13,2.98,2.85,3.21,-.28,7,7,'Umber','wood')
+office(-23.98,14.27,3.18,3.02,3.82,-.28,8,6,'Ceramic','stack')
+office(-27.49,14.59,3.06,2.87,2.96,-.29,7,8,'Ocean','glass')
 rng.setstate(street_state)
 
-# Woodland and the scattered houses high on the Oslo hills. The camera uses
-# orthographic projection, so trees shrink physically into the distance.
+# The ridge beyond Barcode rises above the fly tower and continues past
+# the widest crop. The outer stands soften the edges on the far shore.
 group('10  •  Ekeberg')
 def elevation(x,d):
     climb = max(0,min(1,(d-27.6)/15))
-    skyline = 6.11+1.62*exp(-.014*(x-.8)**2)+.243*sin(.34*x)+.085*sin(1.22*x)
-    height = 3.76 + (skyline-42.6*.16849)/.9857
+    height = 4.72+2.25*exp(-.014*(x-.8)**2)+.28*sin(.34*x)+.097*sin(1.22*x)
     return height*(.28+.72*climb)+.134*sin(.89*x+.55*d)+.097*sin(.36*x-.89*d)
 surface('Hillside earth','485449',texture=('212e32',(.76,.41,.67),.064))
-grid_mesh('Wooded ridge',192,64,lambda i,j:xyz(i*.25-24,27.6+j*15/64,
-          elevation(i*.25-24,27.6+j*15/64)),'Hillside earth')
+grid_mesh('Wooded ridge',272,64,lambda i,j:xyz(i*.25-34,27.6+j*15/64,
+          elevation(i*.25-34,27.6+j*15/64)),'Hillside earth')
 surface('Close spruce','263e34',.9,texture=('192d31',(6,9,11),.038))
 surface('Distant spruce','394c49',.86,texture=('233e36',(9,9,12),.037))
 surface('Canopy','475739',.86,texture=('324436',(7.9,9.3,9.8),.042))
@@ -642,7 +646,7 @@ def tree_top(x,d,h,spruce=False,raise_by=0):
 def woodland(left,right,trees,crest,count,understory):
     for i in range(trees):
         x,d = rand(left,right),rand(31.7,42.56)
-        reach = .35+.65*min(1,(42.6-d)/4.1)
+        reach = .66+.34*min(1,(42.6-d)/4.1)
         h = rand(.299,.502)*reach
         tree_top(x,d,h,d>41.73 or rand(0,1)<.14)
     for i in range(count):
@@ -654,11 +658,11 @@ def woodland(left,right,trees,crest,count,understory):
 
 woodland(-18.3,18.3,6570,-18.6,620,4260)
 ridge_state = rng.getstate()
-woodland(-22.5,-18.3,754,-22.5,65,489)
-woodland(18.3,22.5,754,18.6,65,489)
+woodland(-33,-18.3,2640,-33,245,1712)
+woodland(18.3,33,2640,18.6,245,1712)
 # A broken line of smaller, irregular stands softens the canopy at the ridge.
-for i in range(1460):
-    x,d = rand(-22.6,22.6),rand(41.69,42.56)
+for i in range(2100):
+    x,d = rand(-33,33),rand(41.69,42.56)
     tree_top(x,d,rand(.081,.19),growth.random()<.38,raise_by=.023)
 rng.setstate(ridge_state)
 forest.flush('Oslo hills',True)
@@ -691,7 +695,7 @@ surface('Buoyancy vest','ffac07',.53)
 surface('Storm jacket','182032')
 surface('Sunlit face','a66548')
 surface('Wake','90b5c6',.196,.19,glow=.035)
-kayak = xyz(5.68,-27.15,waterline)
+kayak = xyz(4.16,-24.21,waterline)
 forward = xyz(-.795,.609,0).normalized()
 near_side = up.cross(forward)
 boat_angle = atan2(forward.y,forward.x)
@@ -779,79 +783,9 @@ for j in range(2):
         return at(.79+r*cos(t),1.09+r*sin(t),.022+.017*cos(5*t))
     grid_mesh('Paddle ripples',28,1,ring,'Wake')
 
-# A low birch branch at the near shore. The folded blades and leaning
-# shoots are all static and share a single mesh for the cut-out silhouette.
-group('10  •  Waterfront birch')
-surface('Silver birch twig','664a32',.61,texture=('35261d',(6,8,1),.012))
-leaf_finish = [foliage('Oslo leaf %s'%i,c) for i,c in enumerate(
-    ['425c19','72921a','98af35','76862d','c1b82c','50722f','56732a'])]
-crown = GeometryBatch()
-
-def frond(p,length,angle,lift,mat):
-    along = xyz(cos(angle),sin(angle),lift).normalized()*length
-    lateral = xyz(-sin(angle),cos(angle),rand(-.77,.82)).normalized()*length
-    droop = up*length*rand(.24,.59)
-    mid = p+along*.469-droop*.067
-    tip = p+along-droop
-    ridge = p+along*.25+up*length*.076
-    pts = [p,ridge,lateral*.314+mid,mid,mid-lateral*.314,tip,
-           p+along*.724+lateral*.223-droop*.366,p+along*.724-lateral*.223-droop*.366]
-    crown.append(pts,[(0,1,2),(0,4,1),(1,3,2),(1,4,3),(3,6,2),
-                      (3,4,7),(6,3,5),(3,7,5)],mat)
-
-def shoot(a,b,n=9):
-    rod(a,b,.016,'Silver birch twig',.008,n=5)
-    angle = rand(-pi,pi)
-    for j in range(n):
-        p = a.lerp(b,(j+1)/n)
-        turn = angle + j*2.39
-        length = rand(.347,.65)
-        idx = choose([0,0,1,2,3,4,5,5,6])
-        frond(p,length,turn,rand(-.71,.64),leaf_finish[idx])
-
-# A bent trunk and four irregular boughs enter below the quay. Connect the
-# fine shoots to their nearest junction, keeping the low branches continuous.
-fork = xyz(-17.95,-103.25,2.58)
-rod(xyz(-23.3,-104.2,.27),fork,.37,'Silver birch twig',.28,12)
-boughs = [fork]
-for arm in [
-    [(-17.75,-101.4,5.55),(-17.49,-99.6,7.25)],
-    [(-15.4,-102.6,3.64),(-13.77,-100.64,5.84),(-12.74,-99.6,6.36)],
-    [(-14.47,-101.76,2.27),(-12.5,-100.26,3.38),(-10.31,-98.4,3.94)],
-    [(-14.38,-104.53,1.9),(-11.7,-105.64,1.19),(-8.93,-105.1,1.76)],
-]:
-    p = fork
-    for j,point in enumerate(arm):
-        q = xyz(*point)
-        rod(p,q,.203-.036*j,'Silver birch twig',.171-.036*j,10)
-        boughs.append(q)
-        p = q
-for x,d,z in [(-17.4,-95.3,10.46),(-16.98,-94.4,8.9),(-15.9,-95.2,10.23),(-14.25,-96.1,9.43),
-              (-15.7,-94,10.41),(-13.45,-99.8,10.13),(-12.21,-96.1,8.6),(-10.36,-95.6,7.12),
-              (-9.21,-93.5,6.04),(-9.37,-96.5,7.31),(-8.11,-94.3,5.13),
-              (-7.83,-93.9,5.36),(-6.23,-97.23,5.27),(-4.49,-101.72,4.45),(-9.33,-96.3,5.23),(-6.54,-94.4,4.17),(-5.75,-99.4,3.98),
-              (-8.17,-100.9,3.31),(-5.02,-102.7,2.06),(-3.7,-103.5,2.36),(-6.12,-101.39,2.73),(-2.26,-101.1,2.1),(-1.01,-107.2,.97),
-              (-9.77,-107.2,.86),(-8.14,-108.6,.29),(-6.12,-109.7,.48),
-              (-6.34,-110.98,-.51),(-3.24,-110.2,-.523),(-6.72,-110.43,-.43),(-3.1,-109.6,-.12),
-              (-.61,-109.6,.55),(1.45,-108.6,.41)]:
-    end = xyz(x,d,z)
-    root = min(boughs,key=lambda p:(p-end).length)
-    elbow = root.lerp(end,.55)-up*min(.32*z,rand(.31,.76))
-    elbow += xyz(.37*sin(3.8*x+d),.63*cos(1.4*x+2*z),.23*sin(d*.77))
-    rod(root,elbow,.077,'Silver birch twig',.047,8)
-    rod(elbow,end,.048,'Silver birch twig',.019,7)
-    for j in range(7):
-        a = elbow.lerp(end,.25+.75*j/6)
-        b = a+xyz(rand(-.72,1.14),rand(-1.16,1.16),rand(.34,1.26))
-        rod(a,b,.031,'Silver birch twig',.013,7)
-        for k in range(3):
-            t = b.lerp(a,.277*k)
-            shoot(t,t+xyz(rand(-.968,.968),rand(-.86,1.04),rand(-.41,.52)))
-crown.flush('Quayside birch')['breeze'] = .45
-
 # On either side of the opera island the urban quay slips into view.
 group('10  •  Waterfront walk')
-for a,b in ((-19,-10.14),(14.72,19),(-23.8,-19),(19,23.8)):
+for a,b in ((-19,-10.14),(14.72,19),(-29.8,-19),(19,29.8)):
     city_quay(a,10.46,b,10.46,.173,1.18,.28,'stone')
     city_rail(a,10.37,b,10.37,.172,.324,'iron')
     for j in range(round((b-a)/1.36)):

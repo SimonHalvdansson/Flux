@@ -1,8 +1,12 @@
 """The Flavian Amphitheatre from the Forum. Run inside landscapes.py."""
-from hillside import color, foliage, key, moments
+from hillside import aim_camera, color, foliage, key, moments
+
+# Frame all four arcades between the price readout and the chart.
+aim_camera(xyz(0,-142,26.61),9.7)
 
 east, north = xyz(1,0,0), xyz(0,1,0)
-cx, cd, rx, rd = .417, .2, 9.57, 7.22
+cx, cd, rx, rd = .18, .2, 9.57, 7.22
+arena_scale = .847
 floor = -1.19
 levels = [0, 3.052, 5.993, 8.853, 12.819]
 bays = 34
@@ -176,7 +180,7 @@ masonry('Tufo',('b89873','926740','e1c7a7'),.62,.284,False)
 
 def point(u, q, h):
     """Bay index, outward offset from the perimeter and height above the plaza."""
-    return xyz(cx+(rx+q)*sin(u*arc),cd-(rd+q)*cos(u*arc),floor+h)
+    return xyz(cx,cd,floor) + arena_scale*xyz((rx+q)*sin(u*arc),-(rd+q)*cos(u*arc),h)
 
 
 def extrude(batch, shape, q, thickness, mat):
@@ -392,7 +396,7 @@ for k in range(-11,bays-11):
 group('10  •  Annular galleries')
 detail.flush('Travertine orders and mouldings')
 interior.flush('Ambulatory and arena wall')
-slab(0,0,floor-.268,48.16,23.8,.252,'Dusty paving')
+slab(0,0,floor-.268,55.1,23.8,.252,'Dusty paving')
 plinth=Blocks()
 for k in range(-11,bays-11):
     q=.48 if k<3 else -.834
@@ -437,15 +441,15 @@ def trail(d):
     return 2.07+2.732*cos(.176*(d+29.14))+.21*sin(.11*d)
 
 
-def half_width(d):
-    return .746+.0418*(-d-11.89)+.287*min(1,max(0,(-d-34)/21))
+# A constant width and equally spaced railings let the camera supply the perspective.
+path_radius = .904
 
 
 def relief(x,d):
     near=max(0,-d-11.9)
     slope=min(1,near*.092)
     back_slope=max(0,d-11.91)
-    bank=min(1,max(0,(abs(x-trail(d))-half_width(d)-.245)*.831))
+    bank=min(1,max(0,(abs(x-trail(d))-path_radius-.245)*.831))
     return (floor-.159-.207*near+slope*bank*(.31*sin(.42*x-.261*d)+.123*sin(.64*x+.237*d))
             +.029*back_slope+.197*sin(x*.37+d*.174)*min(1,back_slope*.061))
 
@@ -456,7 +460,7 @@ def terrain(x,d,h=0):
 
 group('11  •  Palatine hill')
 grid_mesh('Open forum',146,144,lambda i,j:terrain((i-12)*.329-20,j*.348-61.9),'Meadow')
-grid_mesh('Campagna',60,51,lambda i,j:terrain((i-5)*.806-20,j*.772+11.74),'Arena')
+grid_mesh('Campagna',86,51,lambda i,j:terrain((i-43)*.806,j*.772+11.74),'Arena')
 
 
 # The ochre blocks and lead cupolas along the skyline retain a softer
@@ -587,9 +591,9 @@ campanile(1.401,41.136,relief(1.401,41.136),3.359,.614)
 
 
 avenues=[]
-for row,(depth,width,height) in enumerate([(49.9,1.023,1.126),(47.13,1.239,1.017),
-                                         (44.7,1.355,1.249),(41.6,1.413,1.308),
-                                         (38.16,1.723,1.591),(34.55,1.992,1.835),
+for row,(depth,width,height) in enumerate([(49.9,1.554,1.581),(47.13,1.572,1.436),
+                                         (44.7,1.614,1.656),(41.6,1.629,1.571),
+                                         (38.16,1.823,1.721),(34.55,1.992,1.835),
                                          (30.293,2.411,2.087),(25.14,2.781,2.472),
                                          (19.43,3.517,2.986),(13.321,3.843,3.268)]):
     x=-20
@@ -616,7 +620,7 @@ for row,(depth,width,height) in enumerate([(49.9,1.023,1.126),(47.13,1.239,1.017
 # Continue the same blocks to both sides of the piazza for the wide lens.
 for depth,width,height,right in avenues:
     for side,edge in [(-1,20),(1,right)]:
-        while edge<23.5:
+        while edge<23.8*(1+depth/focus):
             w=width*rand(.893,1.134)
             x=side*(edge+.5*w)
             edge+=w+.176
@@ -679,7 +683,7 @@ group('11  •  Via Sacra')
 flags=Blocks()
 rng.seed(14012)
 def walk(u,d,z):
-    return terrain(trail(d)+u*half_width(d),d,z)
+    return terrain(trail(d)+u*path_radius,d,z)
 
 
 def paving(a,b,c,d,h,mat):
@@ -699,7 +703,7 @@ def paving(a,b,c,d,h,mat):
 grid_mesh('Road bed',10,263,lambda i,j:walk(-1.057+i*.2114,-11.837-.187*j,.036),'Lime mortar')
 d=-11.803
 while d>-60:
-    length=rand(.329,.517)*(.791+.298*half_width(d))
+    length=rand(.329,.517)
     a=-1
     while a<.999:
         b=min(1,a+rand(.244,.583))
@@ -712,7 +716,7 @@ for side in [-1,1]:
     d=-11.86
     while d>-60:
         length=rand(.379,.841)
-        e=.193/half_width(d)
+        e=.193/path_radius
         a,b=sorted([side,side*(1+e)])
         paving(a,b,d-length+.009,d-.009,rand(.138,.161),'Cut block')
         d-=length
@@ -720,26 +724,25 @@ flags.flush('Hand-laid limestone paving')
 
 
 def verge(side,d,h):
-    return terrain(trail(d)+side*(half_width(d)+.284),d,h)
+    return terrain(trail(d)+side*(path_radius+.284),d,h)
 
 
 crosses=Blocks()
-for side,last in [(-1,21),(1,10)]:
-    for k in range(last):
-        d=-12.12-1.427*k-.0404*k*k
-        scale=.82-.018*(d+10)
+for side in (-1,1):
+    for k in range(30):
+        d=-12.12-1.627*k
         a=verge(side,d,-.091)
-        b=verge(side,d,scale*.759)
-        crosses.beam(a,b,.047*scale,'Iron railing',4)
-        crosses.beam(b,b+up*.049*scale,.071*scale,'Golden stone',4)
+        b=verge(side,d,.676)
+        crosses.beam(a,b,.042,'Iron railing',4)
+        crosses.beam(b,b+up*.044,.063,'Golden stone',4)
         if k%4==1:
-            eye=b-up*.165*scale
-            crosses.beam(eye-up*.048,eye+up*.057,.057*scale,'Gallery lantern',6)
+            eye=b-up*.147
+            crosses.beam(eye-up*.048,eye+up*.057,.051,'Gallery lantern',6)
             lamp('Walkway',eye-east*side*.146,9,.233,'ffb961',eye-east*side-up*.53)
         if k:
-            crosses.beam(prev_b-up*.097,b-up*.097,.041*scale,'Iron railing',5)
-            crosses.beam(prev_b-up*.151,a+up*.158,.024*scale,'Iron railing',4)
-            crosses.beam(prev_a+up*.158,b-up*.151,.024*scale,'Iron railing',4)
+            crosses.beam(prev_b-up*.097,b-up*.097,.036,'Iron railing',5)
+            crosses.beam(prev_b-up*.151,a+up*.158,.021,'Iron railing',4)
+            crosses.beam(prev_a+up*.158,b-up*.151,.021,'Iron railing',4)
         prev_a,prev_b=a,b
 crosses.flush('Forum guardrail')
 
@@ -1111,13 +1114,13 @@ def olive(x,d,h,spread=1):
 
 
 rng.seed(194)
-umbrella(-12.844,-2.094,16.894,4.544,2.629,True)
-umbrella(-10.784,-27.219,6.723,3.169,.663,True)
+umbrella(-12.131,-2.094,14.332,3.799,1.744,True)
+umbrella(-10.784,-27.219,5.893,2.866,.663,True)
 umbrella(14.37,-6.131,9.287,4.056,.763,True)
 umbrella(2.921,31.759,4.869,1.632,.383)
 umbrella(10.142,32.846,3.974,1.283,-.097)
 umbrella(-8.913,27.317,4.126,1.514,-.248)
-for x,d,h in [(9.416,-27.881,10.408),(7.697,-29.022,8.162),(6.624,-32.887,6.697),
+for x,d,h in [(9.416,-27.881,7.402),(7.697,-29.022,6.716),(6.624,-32.887,6.239),
               (7.557,-33.812,4.228),(-5.783,-19.497,4.175),(-14.638,-19.446,6.846),
               (11.282,-5.811,5.863),(-10.73,-2.726,4.41),(-11.691,-1.797,5.721),
               (6.182,26.618,4.422),(5.562,27.743,3.821),(-15.381,18.175,3.993)]:
@@ -1157,7 +1160,7 @@ for i in range(139):
     x=rand(-18,18)
     d=rand(-57.11,-12.513)
     r=rand(.213,.941)
-    if abs(x-trail(d))<half_width(d)+r+.41: continue
+    if abs(x-trail(d))<path_radius+r+.41: continue
     shrub(x,d,r,i%3==0)
 for i in range(40):
     x=rand(-16.6,16.6)
@@ -1167,7 +1170,7 @@ for side in [-1,1]:
     for i in range(21):
         shrub(side*rand(17.511,22.36),rand(-35.997,-12.216),rand(.281,.955),i%3==0)
     for i in range(14):
-        x,d=side*rand(17.275,21.847),rand(14.712,44.262)
+        x,d=side*rand(17.275,27.847),rand(14.712,44.262)
         p=terrain(x,d)
         h=4.956-.073*d
         for j in range(9):
@@ -1181,7 +1184,7 @@ cypress(-17.942,-15.39,7.237)
 olive(-19.483,-6.146,4.638)
 olive(-20.911,-26.679,4.641)
 olive(19.264,-24.839,5.233)
-for x,d,r in [(-13.762,-2.094,1.01),(14.37,-6.131,.942),
+for x,d,r in [(-12.131,-2.094,1.01),(14.37,-6.131,.942),
               (-10.73,-2.726,.624),(-11.691,-1.797,.741),(11.282,-5.811,.803),
               (-19.483,-6.146,.913),(19.652,-5.613,.809),(20.641,-4.926,.647)]:
     p=terrain(x,d)
@@ -1244,12 +1247,12 @@ def oats(x,d,h,r,n):
 rng.seed(89383)
 for i in range(3690):
     x,d=rand(-17.94,17.94),rand(-57,-12.062)
-    if abs(x-trail(d))<half_width(d)+.48: continue
+    if abs(x-trail(d))<path_radius+.48: continue
     height=rand(.197,.583)*(.567-.013*d)
     oats(x,d,height,rand(.413,.834),13)
 for i in range(751):
     d=rand(-56.1,-12.38)
-    x=trail(d)+choose([-1,1])*(half_width(d)+rand(.32,.997))
+    x=trail(d)+choose([-1,1])*(path_radius+rand(.32,.997))
     oats(x,d,rand(.178,.559),rand(.141,.42),14)
 
 # Small colonies of daisies and poppies on the sunny banks of the path.
@@ -1261,7 +1264,7 @@ for x,d,r,tone in [(-7.34,-43.56,1.33,6),(-4.14,-47.67,1.31,6),(-2.879,-40.15,.6
         a=i*2.4
         reach=r*rand(.023,.942)
         q,t=x+reach*cos(a),d+reach*sin(a)
-        if abs(q-trail(t))<half_width(t)+.388: continue
+        if abs(q-trail(t))<path_radius+.388: continue
         basis=terrain(q,t)
         top=basis+xyz(rand(-.214,.24),rand(-.136,.175),rand(.261,.689))
         herbs.face([basis-east*.012,basis+east*.012,top+east*.008,top-east*.008],4)

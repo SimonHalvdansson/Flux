@@ -1,14 +1,14 @@
 """Zürich. West light on the Grossmünster, the blue lake and the Limmat.
 
 The two riverbanks, bridges and lake are modelled in metres from the waterline.
-The surrounding hills are positioned by elevation in the orthographic view.
+The Alpine ridges line up with the far shore across the full view.
 """
 from math import asin, atan2, cos, hypot, pi, sin, sqrt
 from random import Random
 from mathutils.noise import noise
 from hillside import color, foliage, key, moments, pitch
 
-P,Q=cos(pitch),sin(pitch)
+P=cos(pitch)
 waterline=0
 surface('Molasse','e8cfad',.72,texture=('bea382',(3.7,3.7,5),.012))
 surface('Fine ashlar','ebd5b4',.68,texture=('c5ac8d',(2.3,2.3,5),.009))
@@ -386,13 +386,17 @@ def clamp(t):
 
 def alps():
     group('08  •  Alps and wooded foothills')
-    peaks=[(-24,7.04),(-22.41,6.02),(-21.35,6.61),(-20,6.93),(-17.92,6.23),(-16.31,7.21),(-14.91,6.63),(-13.7,6.91),
+    peaks=[(-50,6.18),(-47.2,6.91),(-44.7,5.96),(-42.9,6.46),(-40,7.1),(-38.7,6.54),
+        (-36.2,7.28),(-33.3,5.86),(-31.6,6.48),(-29.8,6.29),(-28.5,7.11),(-26.6,6.3),
+        (-25,7.04),(-22.41,6.02),(-21.35,6.61),(-20,6.93),(-17.92,6.23),(-16.31,7.21),(-14.91,6.63),(-13.7,6.91),
         (-11.7,6.14),(-10.58,6.67),(-9.15,7.26),(-7.84,6.42),(-6.44,6.05),
         (-5.82,6.47),(-4.49,5.91),(-3.26,6.44),(-2.37,6.16),(-1.31,6.6),(-.43,6.82),
         (.539,7.26),(1.07,7.04),(1.57,6.46),(2.44,6.76),(3.27,7.157),(3.61,6.81),
         (4.27,6.5),(5.21,6.81),(6.274,6.37),(7.07,6.523),(8.425,6.02),(9.48,6.23),
         (10.43,6.974),(11.17,6.43),(12.47,6.04),(13.728,6.7),(14.13,6.83),
-        (15.62,6.21),(17.44,6.62),(19,5.73),(20.91,6.84),(21.86,6.33),(23.8,6.81)]
+        (15.62,6.21),(17.44,6.62),(19,5.73),(20.91,6.84),(21.86,6.33),(25,6.81),
+        (26.2,6.03),(27.5,6.52),(28.7,6.28),(31,7.43),(31.8,6.97),(34.4,6.34),
+        (36.6,6.49),(39.2,5.91),(41.3,7.06),(44.1,6.2),(46.4,6.93),(48.4,6.14),(50,6.46)]
     def crest(x,layer):
         if layer==0:
             for (a,p),(c,q) in zip(peaks,peaks[1:]):
@@ -410,9 +414,13 @@ def alps():
                   +.071*field(12.43*x,4*t)+.038*field(18.61*x,6*t))
             fold=field(1.4*x-2*t,2.7*t)+.332*field(3.4*x-7*t,4.4*t)
             woodland=.165*field(31*x,1.4*t) if layer==2 else 0
-            return (1-t)*(shape+sharp/(1+layer)+woodland)+2.16*t+.257*sin(pi*t)*fold
-        for i in range(count+1):
-            x=(i/count-.5)*44.48
+            base=1.25 if layer==2 else 2.16
+            return (1-t)*(shape+sharp/(1+layer)+woodland)+base*t+.257*sin(pi*t)*fold
+        # Extend the skyline to either side, preserving every sample of the
+        # central ridge and its snow line in the reference camera.
+        flank=count//2
+        for i in range(-flank,count+flank+1):
+            x=(i/count-.5)*48.4
             for j in range(rows+1):
                 t=j/rows
                 y=height(x,t)
@@ -420,7 +428,7 @@ def alps():
                 u=x+t*(.34*sin(1.03*x+layer)+.21)
                 d=depth-reach*t+.29*sin(.87*x+t*3.4)
                 vs.append(back(u,y+3.76*P,d))
-                if i and j:
+                if i>-flank and j:
                     k=len(vs)-1
                     fs.append((k-rows-2,k-rows-1,k,k-1))
                 # Tributary gullies follow the fall line down each face.
@@ -456,8 +464,9 @@ def lakefront():
     roofs=[distant(t) for t in ('8391a0','667489','a77265')]
     def ground(x,d):
         return .012+max(0,d-37.16)*(.083+.038*sin(2.74*x)+.041*cos(1.15*x))
-    for i in range(306):
-        x=rng.uniform(-22.1,22.1)
+    shore_width=34
+    for i in range(477):
+        x=rng.uniform(-shore_width,shore_width)
         d=rng.uniform(37.18,39.83)
         w=rng.uniform(.085,.264)
         h=w*rng.uniform(.436,.86)
@@ -469,8 +478,8 @@ def lakefront():
                [(-.54,-.38,0),(.54,-.38,0),(.54,.38,0),(-.54,.38,0),(-.36,0,.336),(.36,0,.336)]],
               [(0,1,5,4),(1,2,5),(2,3,4,5),(3,0,4)],roof)
         if i%3==0: b.block(x,d-w*.33,base+h*.67,w*.51,.014,.034,'honey')
-    for i in range(1232):
-        x=rng.uniform(-22.1,22.1)
+    for i in range(1900):
+        x=rng.uniform(-shore_width,shore_width)
         d=rng.uniform(37,40.06)
         h=(1+.339*sin(x*2.46)+.117*sin(x*8))*rng.uniform(.082,.266)
         z=ground(x,d)
@@ -482,16 +491,17 @@ def lakefront():
         fs.extend((i+12,(i+1)%6+12,18) for i in range(6))
         b.add(v,fs,rng.choice(trees))
     # Low bank between the settlement and its reflections.
-    vs=[(x,d,ground(x,d)-.024) for d in (36.96,37.91,39.23,40.15)
-        for x in [k*.1-22 for k in range(441)]]
-    fs=[(i,i+1,i+442,i+441) for i in range(441*3) if i%441<440]
+    xs=[k*.1 for k in range(-480,481)]
+    n=len(xs)
+    vs=[(x,d,ground(x,d)-.024) for d in (36.96,37.91,39.23,40.15) for x in xs]
+    fs=[(i,i+1,i+n+1,i+n) for i in range(n*3) if i%n<n-1]
     b.add(vs,fs,trees[0])
     b.draw('Lakeside villas',0,0,0)
 
 
 def sailboat():
     group('10  •  White sail')
-    x,d=1.654,24.11
+    x,d=2.56,24.11
     b=city_parts()
     plan=[(-.609,0),(-.251,-.167),(.423,-.142),(.587,-.105),(.587,.105),(.423,.142),(-.251,.167)]
     for z,t,r,R,m in [(-.036,.057,.737,.91,'white'),(.057,.078,.91,.95,'Glazed slate'),
@@ -546,11 +556,9 @@ def lantern(x,d,z,h,rot=0,brightness=31):
 
 def reflected_sun():
     # Reflected sunlight reaches the shaded side of the Limmat in the evening.
-    lamp('Terrace window',xyz(-13.014,-101.04,7.817),184.51,3.274,'ffb269',xyz(-7.47,-97.169,3.108))
     for origin,target,power,size in [
         ((-7.86,-42.33,10.48),(-5.58,-30.14,3.972),1864,8.1),
-        ((-1.611,-31.45,12.316),(1.832,-23.14,5.448),1627,3.1),
-        ((-11.623,-102.814,8.531),(-7.141,-95.874,4.162),302,4.6)]:
+        ((-1.611,-31.45,12.316),(1.832,-23.14,5.448),1627,3.1)]:
         bounce=lamp('Golden reflection',xyz(*origin),power,size,'ffcb88',xyz(*target))
         for frame,phase in moments:
             gain={'night':.033,'dawn':.642,'day':.271,'evening':1,'dusk':.11}[phase]
@@ -606,8 +614,8 @@ def banks():
     for edge in (left,right):
         for (x,d),(u,v) in zip(edge,edge[1:]):
             city_quay(x,d,u,v,quay_top+.021,quay_top+.212,.456)
-    upper_left=[(-24,-11.96),(-.826,-11.96),(-.793,9.12),(-24,14.3)]
-    upper_right=[(5.78,-11.71),(24,-11.71),(24,18),(3.635,11.01),(3.022,2.39),(3.075,-5.97)]
+    upper_left=[(-24,-11.96),(-.826,-11.96),(-.793,9.12),(-29,14.3)]
+    upper_right=[(5.78,-11.71),(24,-11.71),(29,18),(3.635,11.01),(3.022,2.39),(3.075,-5.97)]
     quay_block('Grossmünster terrace',upper_left,.996)
     quay_block('Abbey square',upper_right,.414)
     city_quay(-.846,-11.95,-.846,9.14,1.008,1.37,.31)
@@ -873,8 +881,7 @@ def guild_house(u,d,z,w,h,rot,wall,shutters,style,depth=2.916,bays=3,floors=4):
 
 def old_town():
     group('09  •  Merchants’ houses')
-    # The riverbank recedes to the right. The increasingly narrow frontages
-    # turn the corner onto the upper quay before reaching the steeples.
+    # The row turns the corner onto the upper quay before reaching the steeples.
     rot=.218
     start=-23.739
     for i,(end,h,m,shutters,shop) in enumerate([
@@ -887,8 +894,8 @@ def old_town():
         group('09  •  Merchants’ houses')
         guild_house(u,d,quay_top,(end-start)/cos(rot)-.038,h,rot,m,shutters,shop)
         start=end
-    for i,(u,d,w,h,m,sh) in enumerate([(-2.664,-28.44,3.455,5.564,'white','River green'),
-        (-1.282,-25.16,3.52,5.147,'rose','Duck egg'),(.066,-21.89,3.336,4.423,'cream',False)]):
+    for i,(u,d,w,h,m,sh) in enumerate([(-2.664,-28.44,3.455,5.834,'white','River green'),
+        (-1.282,-25.16,3.52,5.519,'rose','Duck egg'),(.066,-21.89,3.336,5.674,'cream',False)]):
         group('09  •  Promenade')
         guild_house(u,d,quay_top,w,h,1.174,m,sh,'canvas',depth=2.86)
     group('12  •  City above the Limmat')
@@ -906,8 +913,8 @@ def old_town():
             -.089,roof_mat='slate',roof_h=.718,detail=1,floors=4,bays=3)
     for x,d,w,h,m in [(9.38,-14.99,2.165,3.061,'cream'),(11.351,-16.09,2.21,3.644,'white'),
                      (13.443,-17.34,2.35,3.214,'ochre'),(15.864,-18.71,2.812,3.987,'rose'),
-                     (18.315,-20,2.418,4.289,'cream'),(20.71,-21.41,2.884,4.747,'white'),
-                     (23.002,-22.61,2.386,5.079,'ochre')]:
+                     (18.315,-20,2.418,4.289,'cream'),(20.71,-21.41,2.884,3.747,'white'),
+                     (23.002,-22.61,2.386,4.079,'ochre')]:
         city_house(x,d,quay_top,w,2.174,h,m,'gable',-.51,floors=3,bays=3,
                    roof_mat='redtile' if m=='white' else 'slate',roof_h=.782,
                    detail=1,dormers=True,shutters='River green')
@@ -1009,19 +1016,19 @@ def promenade():
     group('12  •  Promenade trees and streetlights')
     leaves.palette=sun_leaves('Chestnut',('48582b','7c9231','495d23','9ea24a','638033'),.872)
     avenue()
-    for x,d,h in [(-21.08,-45.818,5.92),(-17.93,-40.097,5.32),(-14.19,-38.13,4.843),(-11.3,-36.898,4.228),
+    for x,d,h in [(-21.08,-45.818,4.22),(-17.93,-40.097,4.49),(-14.19,-38.13,4.013),(-11.3,-36.898,4.228),
                   (1.154,-16.477,3.733),
                   (7.79,-15.34,2.816),(9.56,-18.697,4.418),(11.816,-22.08,3.557),
-                  (14.16,-26.76,3.73),(17.73,-29.06,5.591),(20.572,-30.848,6.44)]:
+                  (14.16,-26.76,3.73),(17.73,-29.06,4.139),(20.572,-30.848,4.426)]:
         city_tree(x,d,quay_top,h,1.125,True)
     for x,d,h in [(4.173,-7.86,2.47),(8.507,-7.09,3.72),(10.72,-7.811,4.006),
                   (13.65,-6.52,5.03),(-1.542,-7.54,2.15),(-8.78,-7.48,3.81)]:
         city_tree(x,d,.414 if x>0 else .996,h,1.247)
-    for x,d,h in [(-20.993,-50.342,3.174),(-17.3,-45.78,2.96),(-12.445,-42.398,2.582),(-8.215,-38.81,2.574),
-                  (-5.625,-36.839,2.499),(-.694,-28.331,2.395),(-2.773,-32.21,2.506),
-                  (8.242,-18.31,1.704),(11.92,-25.796,1.96),(15.38,-29.892,1.98),
-                  (16.45,-34.279,2.326),(19.411,-38.481,2.789),(21.61,-41.765,3.114)]:
-        lantern(x,d,quay_top,h)
+    for x,d in [(-20.993,-50.342),(-17.3,-45.78),(-12.445,-42.398),(-8.215,-38.81),
+                (-5.625,-36.839),(-.694,-28.331),(-2.773,-32.21),
+                (8.242,-18.31),(11.92,-25.796),(15.38,-29.892),
+                (16.45,-34.279),(19.411,-38.481),(21.61,-41.765)]:
+        lantern(x,d,quay_top,2.228)
     for x,d in [(4.827,-7.6),(7.338,-6.006),(10.927,-6.09),(-1.144,-7.72)]:
         lantern(x,d,.414 if x>0 else .996,1.725)
     city_rail(-22.51,-52.65,-4.756,-36.528,quay_top,.588)
@@ -1035,78 +1042,12 @@ def promenade():
                   (10.464,-26.912,2.158),(8.973,-24.918,2.044)]:
         lantern(x,d,quay_top,h)
 
-surface('Gunmetal','74654c',.31,.708,('2f2d2b',(4.7,4.7,2.1),.013))
 surface('Cut granite','b6a993',.691,texture=('877967',(4,3,7),.037))
 surface('Rose limestone','c0ab97',.676,texture=('938375',(4,3,6),.033))
 surface('Lake granite','a49f91',.711,texture=('77766d',(4,3,4),.023))
 
 
-def close_quay():
-    # The paving and the posts follow the actual line of the near river edge.
-    slope=-3.37
-    def front(x): return -79.6+slope*(x+10.5)
-    rot=atan2(slope,1)
-    x0=-22.789
-    d0=front(x0)
-    z=1.936
-    length=(10.3-x0)/cos(rot)
-    def lay(parts,name,bevel):
-        # Ease the promenade away from the far quay as the river turns west.
-        points=[]
-        for u,v,h in parts.vs:
-            x=x0+cos(rot)*u-sin(rot)*v
-            t=max(0,-13.12-x)
-            bend=2.79*t*t/(2.63+t)
-            points.append((u-bend*sin(rot),v-bend*cos(rot),h))
-        parts.vs=points
-        parts.draw(name,x0,d0,z,rot,bevel)
-    group('10  •  Lower promenade')
-    b=city_parts()
-    rng=Random(1936)
-    for i in range(round(length)):
-        b.block((i+.5)*length/round(length),-8,-1.18,length/round(length),16,2.286,'Lake granite')
-    n=round(length/1.502)
-    for i in range(n):
-        u=(i+.5)*length/n
-        b.block(u,-.394,-.131,length/n-.012,.931,.275,'Cut granite')
-    lay(b,'Quay and coping',.023)
-    paving=city_parts()
-    for j in range(17):
-        count=round(length/rng.uniform(1.18,1.62))
-        for i in range(count):
-            u=(i+.5)*length/count-j%2*.562
-            v=-1.283-j*.831
-            stone=rng.choice(['Cut granite','Cut granite','Rose limestone','Lake granite'])
-            paving.block(u,v,-.074+rng.uniform(-.014,.014),length/count-.029,.797,.148,stone)
-    lay(paving,'Granite pavers',.028)
-    fixtures=city_parts()
-    previous=None
-    for x in [-22.018,-20.431,-18.807,-17.423,-15.793,-13.993,-11.97,-9.69,-7.23,-4.55,-1.49,1.892,5.68,9.86]:
-        u=(x-x0)/cos(rot)
-        v=-.383
-        h=1.201+.073*(x+18.81)
-        r=.139*h
-        fixtures.block(u,v,.103*h,r*2.46,r*2.46,.206*h,'Cut granite')
-        fixtures.block(u,v,.532*h,r*2,r*2,.831*h,'Cut granite')
-        fixtures.block(u,v,.897*h,r*2.17,r*2.17,.061*h,'Rose limestone')
-        fixtures.vertical(u,v,.924*h,.954*h,r*1.242,'Gunmetal',r*.944,16)
-        fixtures.vertical(u,v,.954*h,.999*h,r*.882,'Gunmetal',r*.945,16)
-        fixtures.vertical(u,v,.999*h,1.036*h,r*1.156,'Gunmetal',r*1.213,16)
-        fixtures.vertical(u,v,1.036*h,1.068*h,r*1.213,'Gunmetal',r*1.092,16)
-        fixtures.vertical(u,v,1.068*h,1.105*h,r*1.092,'Gunmetal',r*.466,16)
-        if previous:
-            a,height=previous
-            for level in (.286,.822):
-                fixtures.tube((a,v,level*height),(u,v,level*h),.038*height,'Gunmetal',.038*h,16)
-                for side,pos,size in [(1,a,height),(-1,u,h)]:
-                    fixtures.tube((pos,v,level*size),(pos+side*.16*size,v,level*size),
-                                  .067*size,'Gunmetal',.057*size,12)
-        previous=u,h
-    lay(fixtures,'Waterside rail',.011)
-    hydrangeas(-8.102,-98.264,z,.187)
-
-
-def hydrangeas(x,d,z,rot):
+def hydrangeas(x,d,z,rot,scale):
     # Each floret is carried on a hemispherical head above the broad serrated leaves.
     names=['782535','c34264','ef86a0','f5b5bf','f5d2c3','f5ead3']
     petals=Batch([foliage('Hydrangea '+h,h) for h in names])
@@ -1120,8 +1061,9 @@ def hydrangeas(x,d,z,rot):
     trough.block(0,0,1.913,2.678,2.314,.113,'Cut granite')
     trough.block(0,0,2.083,2.766,2.394,.243,'Rose limestone')
     trough.block(0,0,2.206,2.511,2.152,.033,'earth')
-    trough.draw('Sandstone flower trough',x,d,z,rot,.039)
-    z+=.295
+    trough.draw('Sandstone flower trough',x,d,z,rot,.039).scale=(scale,)*3
+    z+=.295*scale
+    origin=xyz(x,d,z)
     stems=city_parts()
     def leaf(p,a,length,tilt,lift,shade):
         forward=xyz(cos(a),sin(a),tilt)
@@ -1144,7 +1086,7 @@ def hydrangeas(x,d,z,rot):
         reach=rng.uniform(.31,1.63)
         stem=root+Vector((cos(a),sin(a),0))*reach+up*rng.uniform(.18,.859)
         stems.tube(root,stem,.018,'bottle',.009,5)
-        p=xyz(*local(x,d,z,rot,*stem))
+        p=xyz(*local(0,0,0,rot,*stem))
         for j in range(3):
             leaf(p,a+.76*(j-1),rng.uniform(.439,.779),rng.uniform(-.584,.793),.34,
                  rng.choice([0,0,1,2,3,4]))
@@ -1156,7 +1098,7 @@ def hydrangeas(x,d,z,rot):
     for a,b,h,r,tint in blooms:
         stem=Vector((a,b,h))
         stems.tube(root,stem,.021,'bottle',.013,6)
-        p=xyz(*local(x,d,z,rot,*stem))
+        p=xyz(*local(0,0,0,rot,*stem))
         for j in range(8):
             leaf(p-up*r*.533,j*2.399,rng.uniform(.364,.614),rng.uniform(-1.1,.063),
                  .277,rng.choice([0,0,1,2,4]))
@@ -1175,102 +1117,18 @@ def hydrangeas(x,d,z,rot):
                 tip=u+normal*.34*size+edge*size
                 shade=min(5,max(0,tint+rng.choice([-1,0,0,0,1])))
                 petals.face([u,tip-half*.563*size,tip+edge*.34*size,tip+half*.563*size],shade)
-    stems.draw('Hydrangea stems',x,d,z,rot)
-    greens.flush('Hydrangea leaves')['breeze'] = .41
-    petals.flush('Hydrangea flowers')['breeze'] = .41
-
-
-def framing_bough():
-    """Late-summer lime leaves catching sunlight above the near quay."""
-    group('10  •  Overhanging linden')
-    tree=city_parts()
-    rng=Random(9361)
-    greens=Batch(sun_leaves('Gold leaf',('765519','93831b','b8941d','bf8617','ada72a','69721e'),.357))
-    def leaf(origin,angle,length):
-        forward=Vector((cos(angle),rng.uniform(-.7,.7),sin(angle))).normalized()
-        across=Vector((-sin(angle),0,cos(angle)))
-        turn=rng.uniform(-1.249,1.671)
-        across=across*cos(turn)+forward.cross(across)*sin(turn)
-        normal=forward.cross(across)
-        curve=rng.uniform(-.13,.21)
-        hue=rng.choice([0,1,1,2,3,3,4,5])
-        stem=origin+forward*length*.167
-        tree.tube(origin,stem,.009,'Bark',.006,4)
-        old=None
-        for t,w in [(0,0),(.136,.223),(.323,.314),(.468,.284),(.549,.292),
-                    (.819,.136),(.84,.14),(1,0)]:
-            mid=stem+length*(forward*t+sin(pi*t)*(normal*.146+across*curve)+up*(t*(1-t)*.42))
-            points=[xyz(*(mid+length*w*(across*u-normal*.42*abs(u)))) for u in (-1,0,1)]
-            if old:
-                a,b,c=old
-                d,e,f=points
-                if not w:
-                    greens.face([a,b,e],hue)
-                    greens.face([b,c,e],hue)
-                elif t==.136:
-                    greens.face([a,e,d],hue)
-                    greens.face([a,f,e],hue)
-                else:
-                    greens.face([a,b,e,d],hue)
-                    greens.face([b,c,f,e],hue)
-            old=points
-    def point(x,y,d):
-        return Vector((x,d,3.76+(y-d*Q)/P))
-    trunk=[Vector((-25.781,-92.64,1.931)),point(-25.53,3.71,-90.4),point(-22.69,10.21,-83.09),
-           point(-21.704,16.889,-77.663),point(-15.637,20.828,-78.84),point(-13.68,22.828,-78.664)]
-    # Carry the leaf clusters on a few unevenly spaced forks. Secondary growth
-    # starts along each parent, with a bend away from the trunk before it droops.
-    twig_rng=Random(9362)
-    def limb_to(a,b,r,s,curve):
-        points=[a.lerp(b,t)+curve*(4*t*(1-t)) for t in (0,.217,.473,.695,.858,1)]
-        tree.limb(points,r,s)
-        return points
-
-    for i,(a,b) in enumerate(zip(trunk,trunk[1:])):
-        limb_to(a,b,.563-i*.087,.476-i*.087,Vector((.061,.28,(-1)**i*.255)))
-    def arm(a,x,y,d,r,s,bend):
-        return limb_to(a,point(x,y,d),r,s,Vector(bend))
-
-    arch=arm(trunk[3],-16.36,15.65,-77.68,.264,.113,(.12,-.28,.46))
-    low=arm(arch[1],-19.54,11.59,-78.91,.163,.079,(.47,.58,.25))
-    mid=arm(trunk[4],-11.46,17.64,-77.73,.201,.095,(.45,-.57,.16))
-    upper=arm(trunk[5],-8.56,21.24,-78.49,.173,.079,(-.07,.38,.26))
-    for i,(a,x,y,d) in enumerate([
-            (arch[3],-16.48,13.812,-77.62),(mid[3],-12.475,14.699,-77.42),
-            (mid[5],-9.816,14.783,-78.605),(mid[5],-8.038,15.653,-79.353),
-            (mid[2],-11.462,18.844,-79.412),(upper[2],-9.638,19.658,-79.71),
-            (upper[4],-6.847,16.332,-78.045),(upper[5],-7.12,19.683,-79.713),
-            (upper[5],-5.774,20.929,-78.914),(upper[1],-9.327,22.518,-77.231),
-            (low[4],-17.715,9.153,-78.724),(low[5],-18.982,8.332,-78.581),
-            (arch[5],-15.63,14.118,-77.31),(arch[5],-13.876,13.648,-77.124),
-            (mid[4],-8.573,14.596,-78.061),(upper[4],-5.271,19.047,-77.339),
-            (low[5],-20.313,7.441,-78.251)]):
-        b=point(x,y,d)
-        curve=Vector((twig_rng.uniform(-.59,.43),sin(i*2.41)*.589,twig_rng.uniform(.19,.731)))
-        shoot=limb_to(a,b,twig_rng.uniform(.068,.091),.016,curve)
-        for j in range(7):
-            m=j//2+2
-            fork=shoot[m] if m==5 else shoot[m].lerp(shoot[m+1],.49*(j%2))
-            tip=fork+Vector((.173+.76*cos(j*2.37+i),rng.uniform(-.72,.86),rng.uniform(-.82,.83)))
-            tree.tube(fork,tip,.022,'Bark',.009,5)
-            for k in range(7):
-                launch=fork.lerp(tip,rng.uniform(.338,1))
-                angle=rng.uniform(-2.969,.839)
-                leaf(launch,angle,rng.uniform(.393,.905))
-    for a,angle in [(arch[2],-.52),(low[2],-2.21),(mid[1],.19),(upper[1],-.91)]:
-        tip=a+Vector((1.32*cos(angle),-.32,1.42*sin(angle)))
-        tree.tube(a,tip,.051,'Bark',.016,7)
-        for j in range(13):
-            leaf(a.lerp(tip,.48+.04*j),angle+(-1)**j*rng.uniform(.3,1.37),rng.uniform(.49,.85))
-    tree.draw('Linden bough',0,0,0)
-    greens.flush('Sidelit leaves')['breeze'] = .44
+    stems.draw('Hydrangea stems',x,d,z,rot).scale=(scale,)*3
+    for batch,name in [(greens,'Hydrangea leaves'),(petals,'Hydrangea flowers')]:
+        ob=batch.flush(name)
+        ob.location=origin
+        ob.scale=(scale,)*3
+        ob['breeze']=.41
 
 
 def zurich():
     alps()
-    backdrop=set(sc.objects)
     group('12  •  Limmat and Zürichsee')
-    water(waterline)
+    water(waterline,setback=60)
     nt=material('Fjord').node_tree
     nt.nodes['Principled BSDF'].inputs['Metallic'].default_value=.464
     nt.nodes['Principled BSDF'].inputs['Roughness'].default_value=.092
@@ -1288,14 +1146,9 @@ def zurich():
     promenade()
     terraces()
     leaves.flush('Chestnut canopy')['breeze'] = .35
-    close_quay()
-    framing_bough()
+    # A single planter beside the seats, in the same scale as the other quay features.
+    hydrangeas(-9.494,-40.107,quay_top,.69,.238)
     reflected_sun()
-    # Set the whole city further down the sight line. This leaves space for
-    # the handrail to pass below the frame without crossing the camera plane.
-    for ob in sc.objects:
-        if ob not in backdrop:
-            ob.location+=xyz(0,26.8,-26.8*Q/P)
 
 
 zurich()

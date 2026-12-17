@@ -18,7 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -26,6 +30,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import io.github.simonhalvdansson.flux.AveragePriceSummaryResolver.DaySummary
 import io.github.simonhalvdansson.flux.PriceFetcher.PriceEntry
@@ -250,89 +255,183 @@ internal fun Planner(
     }
 }
 
+@Stable
+internal class DayTransition(initialDay: Int = -1) {
+    var index by mutableIntStateOf(initialDay)
+    var origin by mutableStateOf(Rect.Zero)
+    var compact by mutableStateOf(false)
+    var minimal by mutableStateOf(false)
+}
+
 @Composable
 internal fun DailyRows(
     days: List<DaySummary>,
     market: Market,
     compact: Boolean = false,
     minimal: Boolean = false,
+    transition: DayTransition? = null,
     select: (Int) -> Unit,
 ) {
-    val prefs = LocalSettings.current
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         days.forEachIndexed { index, day ->
-            val sum = day.summary
-            val ready = sum.hasData()
-            Row(
+            val active = transition != null && transition.index == index
+            val position = remember { mutableStateOf(Rect.Zero) }
+            Box(
                 Modifier.fillMaxWidth()
+                    .onGloballyPositioned {
+                        position.value = it.boundsInRoot()
+                        if (active) {
+                            transition.origin = position.value
+                            transition.compact = compact
+                            transition.minimal = minimal
+                        }
+                    }
+                    .graphicsLayer { alpha = if (active) 0f else 1f }
                     .clip(RoundedCornerShape(19.dp))
-                    .background(if (LocalNight.current) Color(0x22ffffff) else Color(0x74ffffff))
+                    .background(dayTint())
                     .testTag("day-$index")
-                    .clickable(enabled = ready) { select(index) }
-                    .padding(
-                        horizontal = if (compact) 7.dp else 10.dp,
-                        vertical = if (compact) 4.dp else 10.dp,
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (minimal) 6.dp else 9.dp),
+                    .clickable(enabled = day.summary.hasData()) {
+                        if (transition != null) {
+                            transition.origin = position.value
+                            transition.index = index
+                            transition.compact = compact
+                            transition.minimal = minimal
+                        }
+                        select(index)
+                    }
             ) {
-                Box(
-                    Modifier.size(if (minimal) 28.dp else if (compact) 30.dp else 36.dp)
-                        .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Ink(
-                        day.date.dayOfMonth.toString(),
-                        14,
-                        730,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Ink(
-                        stringResource(day.titleResId),
-                        if (minimal) 13 else if (compact) 14 else 16,
-                        650,
-                        lines = if (minimal) 1 else 2,
-                    )
-                    if (ready && !minimal)
-                        Ink(
-                            "↓ " +
-                                market.price(sum.minPrice(), prefs) +
-                                "  ↑ " +
-                                market.price(sum.maxPrice(), prefs),
-                            12,
-                            550,
-                        )
-                }
-                Ink(
-                    when {
-                        ready && day.complete ->
-                            stringResource(
-                                R.string.dashboard_day_price,
-                                market.price(sum.average(), prefs),
-                                market.unit(prefs),
-                            )
-                        ready -> stringResource(R.string.dashboard_partial_data)
-                        else -> stringResource(R.string.dashboard_pending)
-                    },
-                    13,
-                    640,
-                    Modifier.widthIn(max = if (compact) 102.dp else 134.dp),
-                    lines = if (minimal) 1 else 2,
-                )
-                if (ready) Glyph(R.drawable.ic_dashboard_next, size = 14)
+                DayHeader(day, market, compact, minimal)
             }
         }
     }
 }
 
 @Composable
-internal fun DailySheet(days: List<DaySummary>, index: Int, market: Market, progress: Float, dismiss: () -> Unit) {
+internal fun dayTint() = if (LocalNight.current) Color(0x22ffffff) else Color(0x74ffffff)
+
+// Both endpoints use the same header. Move the price below the title before
+// carrying it across, so the two never cross even when Back changes direction.
+@Composable
+private fun DayHeader(
+    day: DaySummary,
+    market: Market,
+    compact: Boolean,
+    minimal: Boolean,
+    progress: Float = 0f,
+    short: Boolean = false,
+    dismiss: (() -> Unit)? = null,
+) {
+    val sum = day.summary
+    val ready = sum.hasData()
+    val prefs = LocalSettings.current
+    val travel = FastOutSlowInEasing.transform(((progress - .28f) / .72f).coerceIn(0f, 1f))
+    val lower = (progress / .54f).coerceIn(0f, 1f)
+    val outgoing = (1f - progress * 3f).coerceIn(0f, 1f)
+    val incoming = ((progress - .36f) * 1.8f).coerceIn(0f, 1f)
+    val carryPrice = ready && day.complete && !short
+    val grow = if (carryPrice) travel else 0f
+    fun size(start: Int, end: Int) = lerp(start.toFloat(), end.toFloat(), progress).dp
+    val gap = size(if (minimal) 6 else 9, 12)
+    Layout(
+        modifier = Modifier.fillMaxWidth().padding(
+            horizontal = size(if (compact) 7 else 10, 16),
+            vertical = size(if (compact) 4 else 10, if (short) 6 else 12),
+        ),
+        content = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                Box(
+                    Modifier.size(size(if (minimal) 28 else if (compact) 30 else 36, 44))
+                        .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Ink(day.date.dayOfMonth.toString(), lerp(14, 18, progress), 730,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
+                Column {
+                    Ink(
+                        stringResource(day.titleResId),
+                        lerp(if (minimal) 13 else if (compact) 14 else 16, 22, travel),
+                        lerp(650, 760, travel), lines = if (minimal) 1 else 2,
+                    )
+                    if (ready && !minimal && outgoing > 0f)
+                        Ink(
+                            stringResource(R.string.dashboard_day_range, market.price(sum.minPrice(), prefs), market.price(sum.maxPrice(), prefs)),
+                            12, 550, Modifier.graphicsLayer { alpha = outgoing }, lines = 1,
+                        )
+                    else if (!short && dismiss != null && progress > .33f)
+                        Ink(
+                            remember(day.date) { day.date.format(DateTimeFormatter.ofPattern("d MMMM yyyy")) },
+                            14, 540, Modifier.graphicsLayer { alpha = incoming }, lines = 1,
+                        )
+                }
+            }
+            Ink(
+                when {
+                    ready && day.complete -> stringResource(
+                        R.string.dashboard_day_price, market.price(sum.average(), prefs), market.unit(prefs),
+                    )
+                    ready -> stringResource(R.string.dashboard_partial_data)
+                    else -> stringResource(R.string.dashboard_pending)
+                },
+                lerp(13, 27, grow), lerp(640, 780, grow),
+                Modifier.graphicsLayer { alpha = if (carryPrice) 1f else outgoing },
+                lines = if (minimal && grow == 0f) 1 else 2,
+            )
+            Box(contentAlignment = Alignment.Center) {
+                if (ready && outgoing > 0f)
+                    Glyph(R.drawable.ic_dashboard_next, size = 14, modifier = Modifier.graphicsLayer { alpha = outgoing })
+                if (dismiss != null && incoming > 0f)
+                    IconButton(onClick = dismiss, modifier = Modifier.graphicsLayer {
+                        alpha = incoming
+                        rotationZ = 45f * (1f - incoming)
+                    }) {
+                        Glyph(R.drawable.ic_dialog_close, R.string.close_dialog)
+                    }
+            }
+        }
+    ) { children, constraints ->
+        val width = constraints.maxWidth
+        val space = gap.roundToPx()
+        val action = if (ready) lerp(14.dp.roundToPx(), 48.dp.roundToPx(), travel) else 0
+        val icon = children[2].measure(Constraints.fixed(action, action))
+        val inset = 6.dp.roundToPx()
+        val priceWidth = lerp((if (compact) 102.dp else 134.dp).roundToPx(), width - inset, grow)
+        val price = children[1].measure(Constraints(maxWidth = priceWidth.coerceIn(0, width)))
+        val priceX = width - price.width - if (ready) action + space else 0
+        val labelWidth = lerp(priceX, width - action, ((lower - .48f) / .24f).coerceIn(0f, 1f))
+        val title = children[0].measure(Constraints(maxWidth = (labelWidth - space).coerceAtLeast(0)))
+        val rowHeight = maxOf(title.height, action, lerp(price.height, 0, lower))
+        val bottom = rowHeight + 14.dp.roundToPx()
+        val height = if (carryPrice) lerp(rowHeight, bottom + price.height, lower) else rowHeight
+        layout(width, height.coerceAtMost(constraints.maxHeight)) {
+            title.placeRelative(0, (rowHeight - title.height) / 2)
+            icon.placeRelative(width - action, (rowHeight - action) / 2)
+            price.placeRelative(
+                lerp(priceX, inset, grow),
+                lerp((rowHeight - price.height) / 2, bottom, if (carryPrice) lower else 0f),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun DailySheet(
+    days: List<DaySummary>, index: Int, market: Market, progress: Float,
+    transition: DayTransition? = null, dismiss: () -> Unit,
+) {
     var last by remember { mutableIntStateOf(0) }
     if (index >= 0) SideEffect { last = index }
+    if (index < 0 && transition?.index == -1) return
+    if (index < 0 && progress == 0f) {
+        if (transition == null) return
+        // Keep this last frame at the row bounds until the underlying row
+        // becomes visible in the same composition that removes the overlay.
+        SideEffect { transition.index = -1 }
+    }
     val day = days.getOrNull(if (index >= 0) index else last) ?: return
-    if (index < 0 && progress == 0f) return
     val prefs = LocalSettings.current
     val context = LocalContext.current
     var density by rememberSaveable(day.date) { mutableIntStateOf(2) }
@@ -341,48 +440,21 @@ internal fun DailySheet(days: List<DaySummary>, index: Int, market: Market, prog
             if (density == 0) day.entries
             else PriceFetcher.aggregateConsecutive(day.entries, if (density == 1) 30 else 60, 0)
         }
-    BoxWithConstraints(
-        Modifier.fillMaxSize()
-            .background(Color(0xff000617).copy(alpha = .42f * progress))
-            .tapBarrier(dismiss)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        val short = maxHeight < 515.dp || LocalDensity.current.fontScale > 1.25f
-        Lens(
-            Modifier.widthIn(max = 528.dp)
-                .fillMaxWidth()
-                .height(minOf(maxHeight, 670.dp))
-                .graphicsLayer {
-                    transformOrigin = TransformOrigin.Center
-                    scaleX = .78f + .22f * progress
-                    scaleY = scaleX
-                    translationY = (1f - progress) * 36.dp.toPx()
-                    alpha = (progress / .6f).coerceAtMost(1f)
-                }
-                .tapBarrier(),
-            32.dp,
-            frost(true),
-        ) {
+    DaySurface(transition?.origin ?: Rect.Zero, progress, dismiss) { layout ->
+        val short = layout.short
+        val appear = ((progress - .22f) / .68f).coerceIn(0f, 1f)
+        Column(Modifier.fillMaxSize()) {
+            DayHeader(
+                day, market, transition?.compact == true, transition?.minimal == true, progress, short, dismiss,
+            )
             Column(
-                Modifier.fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 16.dp)
+                Modifier.weight(1f).wrapContentWidth(unbounded = true).requiredWidth(layout.width)
+                    .padding(horizontal = 16.dp).padding(bottom = 16.dp)
+                    .graphicsLayer {
+                        alpha = appear
+                        translationY = (1f - appear) * 26.dp.toPx()
+                    }
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(start = 6.dp)) {
-                        Ink(stringResource(day.titleResId), 22, 760)
-                        if (!short)
-                            Ink(
-                                day.date.format(DateTimeFormatter.ofPattern("d MMMM yyyy")),
-                                14,
-                                540,
-                            )
-                    }
-                    IconButton(onClick = dismiss) {
-                        Glyph(R.drawable.ic_dialog_close, R.string.close_dialog)
-                    }
-                }
                 val scroll = rememberLazyListState()
                 LaunchedEffect(density) {
                     val current = CurrentPriceResolver.findCurrentIndex(entries)
@@ -390,11 +462,12 @@ internal fun DailySheet(days: List<DaySummary>, index: Int, market: Market, prog
                 }
                 val summary: @Composable () -> Unit = {
                     if (day.summary.hasData()) {
-                        Ink(
-                            market.price(day.summary.average(), prefs) + " " + market.unit(prefs),
-                            27, 780,
-                            Modifier.padding(start = 6.dp, top = 8.dp, bottom = 10.dp),
-                        )
+                        if (short || !day.complete)
+                            Ink(
+                                market.price(day.summary.average(), prefs) + " " + market.unit(prefs),
+                                27, 780,
+                                Modifier.padding(start = 6.dp, top = 8.dp, bottom = 10.dp),
+                            )
                         FlowRow(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),

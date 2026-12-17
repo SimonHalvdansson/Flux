@@ -1,11 +1,12 @@
 """North Sea platform seen past a rocky headland. Loaded from landscapes.py.
 
-09 holds the structural silhouettes that need parallax on the phone. 10 holds
-the smaller fittings rendered into the light maps and the full studio model.
+The rig and support boats stay at one scale in both camera views.
 """
 from hillside import key, moments, solar_position
 
 wide = 'wide' in args
+setback = 24 if wide else 55
+pull_back(setback)
 sea = -1.44
 surface('Ochre jacket', 'ffb626', .53, .13, ('b77512', (6, 6, 1.4), .012))
 surface('Lifting gear', 'ffc743', .4, .17, ('df8212', (8, 8, 2), .006))
@@ -38,7 +39,7 @@ def foam_strip(name,length,width,point,weight):
 gold, yellow, red, steel = 'Ochre jacket', 'Lifting gear', 'Vermilion', 'Catwalk'
 silver, enamel = 'Stainless', 'Marine enamel'
 group('09  •  North Sea')
-water(sea)
+water(sea, setback=setback)
 
 # The distant headlands enter the frame from opposite sides. Their crests
 # overlap the hazy skyline but never cover the sun.
@@ -46,7 +47,7 @@ for side, edge, height, depth in [(-1,6.9,.4,36), (1,5.3,.62,36), (1,8.9,.35,35)
     profile = []
     for i in range(401):
         u = i/400
-        x = side*(edge+u*(18-edge))
+        x = side*(edge+u*(39-edge))
         z = height*(1.7*sin(min(1,u*2.9)*1.57)+.17*sin(1.4*x)+.06*sin(4.6*x))
         z+=height*min(1,u*8)*(.037*sin(8.3*x)+.022*sin(19*x)+.018*cos(39*x))
         profile.extend([xyz(x,depth,sea-.15), xyz(x,depth,sea+z)])
@@ -74,12 +75,11 @@ falloff.data.foreach_set('value',[exp(-((i-16)/5.7)**2) for i in range(33) for j
 reflection.visible_camera = False
 reflection.visible_glossy = True
 for frame,phase in moments:
-    key(reflection, 'location', xyz(solar_position(phase)[0],0,0), frame)
+    key(reflection, 'location', xyz(solar_position(phase)[0]*(1+(38+setback)/focus),0,0), frame)
     key(reflection, 'hide_render', phase in ('day','night'), frame)
     key(strength,'default_value',dict(evening=5,day=.5,dawn=3,dusk=.6,night=.02)[phase],frame)
 
 # Rotate the structure slightly so the jacket and the working decks have visible depth.
-sea_and_sky = set(sc.objects)
 angle = .31
 def at(x, y, z):
     return xyz(x*cos(angle)-y*sin(angle), y*cos(angle)+x*sin(angle), z)
@@ -455,7 +455,6 @@ lamp('Derrick wash',at(1.27,-1.15,6.88),64,1.8,'ffbf79',at(.86,.13,9.81))
 lamp('Pump hall',at(3.91,-3.72,5.741),33,1.86,'ffcd95',at(2.67,-1.94,5.45))
 lamp('Drill floor',at(.18,-1.36,7.19),26,1.19,'ffc168',at(.61,.12,8.12))
 
-fit_landmark(sea_and_sky, xyz(0,13.,sea), .812)
 
 # A supply vessel returning to the rig. In the wider frame, a low crew
 # transfer boat approaches from the opposite direction.

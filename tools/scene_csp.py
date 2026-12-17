@@ -1,13 +1,22 @@
 """Andalusian concentrating solar tower. Built in the landscapes.py namespace."""
-from hillside import color, key, moments, palettes, pitch, foliage
+from math import radians
+from hillside import color, key, moments, palettes, pitch, foliage, focus, lift, aim_camera
 
 east = xyz(1,0,0)
 north = xyz(0,1,0)
 datum = -.9
 
+# The same station sits under both cameras. Step back in portrait to keep
+# the entire tower between the dashboard's timestamp and price chart.
+distance, elevation, aim = (131.,10.,4.65) if 'wide' in args else (161.,12.,3.55)
+camera_pitch = radians(elevation)
+eye = xyz(0,-distance*cos(camera_pitch),aim+distance*sin(camera_pitch))
+aim_camera(eye,elevation)
+sky_rig = sc.objects['Sky'].parent
+
 
 def verge(x):
-    return -69.5 + .87*x + .057*x*x + 1.46*sin(.82*x)
+    return -58.8 + .008*x*x + .37*sin(.52*x) - .096*x
 
 
 def ground(x,d):
@@ -41,11 +50,11 @@ surface('Steel','939196',.35,.55)
 surface('Nickel','b8b3ae',.27,.706)
 
 def soil(i,j):
-    x,d = i*.25-23,j*.25-105
+    x,d = i*.25-36,j*.25-89
     return xyz(x,d,ground(x,d))
 
 
-grid_mesh('Mirror field',184,536,soil,'Dry clay')
+grid_mesh('Mirror field',288,472,soil,'Dry clay')
 
 # Layered folds of the sierras. Move the lower vertices away from each
 # crest along its fall line so the lit shoulders taper into the valley.
@@ -62,9 +71,11 @@ def sierra(x,i):
 def mountains(i):
     d=73-i*5.47
     vs,fs,light=[],[],[]
-    levels=[.127*j for j in range(21)]+[3.81]
-    for j in range(1217):
-        x=j/32-19
+    # Continue the slopes below the field and past the sides of the
+    # reference view. An elevated orbit can see well beyond the last mirror.
+    levels=[.127*j for j in range(21)]+[3.81,18.]
+    for j in range(3073):
+        x=j/32-48
         top=sierra(x,i)
         grade=2.4*(sierra(x-.108,i)-sierra(x+.108,i))
         grade+=3.2*(sierra(x-.035,i)-sierra(x+.035,i))
@@ -99,6 +110,7 @@ def mountains(i):
         for n,stop in enumerate(stops):
             key(stop,'color',color(shades[phase][i][n],1.09),f)
     hills=far_mesh('Sierra',vs,fs,mat)
+    hills.parent=sky_rig
     attr=hills.data.attributes.new('Hillside light','FLOAT','POINT')
     attr.data.foreach_set('value',light)
 
@@ -107,14 +119,13 @@ for layer in range(4):
     mountains(layer)
 
 
-# The distant parcels share an undulating surface and irregular boundaries.
-# Compress their depth into the gap between the mirrors and the sierras.
+# Continue the field grade to the first row of olive groves. The entire
+# seam follows the same ground coordinates, including the wider side views.
 def slope(x,d):
     a=min(1,max(0,(d-29)*.28))
     hills=.253*sin(.56*x+.42*d)+.141*cos(1.18*x-.43*d)+.051*sin(2.54*x+.66*d)
     hills+=.346*exp(-.107*(x-8.1)**2-.043*(d-45.92)**2)
-    seam = 29*sin(pitch)+(.032*29+datum)*cos(pitch)
-    return back(x,seam+.141*(d-29)+hills*a,d)
+    return xyz(x,d,datum+.032*29+.049*(d-29)+hills*a)
 
 
 def dusty(m):
@@ -168,21 +179,21 @@ for j in range(7):
     def patch(x,u):
         d=strip(j,x)*(1-u)+strip(j+1,x)*u
         return x+.62*(u+j),d
-    for i in range(222):
-        x=i*.2-24
+    for i in range(360):
+        x=i*.2-40
         tone=(int((x+22+j*1.35)/4.92)*5+j*2)%6
         for k in range(9):
             v=k/9
             points=[slope(*patch(x+u*.2,v+t/9)) for u,t in [(0,0),(1,0),(1,1),(0,1)]]
             parcels.face(points,tone)
-    for i in range(112):
+    for i in range(164):
         for k in range(5):
-            x,d=patch(i*.39-23.6+.066*k+rand(-.047,.047),.12+k*.19)
+            x,d=patch(i*.39-35.6+.066*k+rand(-.047,.047),.12+k*.19)
             if sin(x*.66+j*1.41)<-.684 or (3.67<x<11.8 and 43<d<49): continue
-            olive(slope(x,d)-up*.039,rand(.129,.244)*(1-j*.066))
+        olive(slope(x,d)-up*.039,rand(.139,.258))
 for d in (30.94,38.16,42.86):
-    for i in range(156):
-        x=i*.25-19
+    for i in range(242):
+        x=i*.25-30
         if cos(.59*x+.35*d)>.26: continue
         a=d+.56*sin(x*.86)+rand(-.282,.282)
         olive(slope(x,a)-up*.03,rand(.073,.193))
@@ -230,7 +241,8 @@ for i in range(21):
     p=slope(rand(4.04,11.84),rand(42.12,45.71))-up*.043
     rod(p,p+up*rand(.31,.792),.083,'Arbequina 414531',.014,n=7)
 
-tower_scale = .84 if 'wide' in args else 1.
+receiver_height = 12.71
+receiver_z = datum + receiver_height
 
 # The diffuse aureole belongs to the atmosphere behind the tower. Key its
 # brightness separately from the night lights and leave the receiver visible.
@@ -241,12 +253,22 @@ def aureole():
     pos=nt.nodes.new('ShaderNodeNewGeometry')
     radius=nt.nodes.new('ShaderNodeVectorMath')
     radius.operation='DISTANCE'
-    radius.inputs[1].default_value=back(0,datum+(11.63-datum)*tower_scale,84)
+    # Project the receiver onto the sky and measure the halo on the same
+    # reference plane as the Android heat shimmer.
+    height=receiver_z-aim
+    centre=height*cos(camera_pitch)*focus/(distance-height*sin(camera_pitch))
+    z=centre+3.76*cos(pitch)+lift
+    target=sky_rig.matrix_world @ back(0,z,84)
+    radius.inputs[1].default_value=target
     nt.links.new(pos.outputs['Position'],radius.inputs[0])
+    projected=nt.nodes.new('ShaderNodeMath')
+    projected.operation='DIVIDE'
+    projected.inputs[1].default_value=(sky_rig.matrix_world @ back(1,z,84)-target).length
+    nt.links.new(radius.outputs['Value'],projected.inputs[0])
     falloff=nt.nodes.new('ShaderNodeMath')
     falloff.operation='POWER'
     falloff.inputs[1].default_value=3.18
-    nt.links.new(radius.outputs['Value'],falloff.inputs[0])
+    nt.links.new(projected.outputs[0],falloff.inputs[0])
     atten=nt.nodes.new('ShaderNodeMath')
     atten.operation='ADD'
     atten.inputs[1].default_value=.993
@@ -270,7 +292,6 @@ def aureole():
 
 aureole()
 
-fields = set(sc.objects)
 group('09  •  Solar receiver')
 foot = xyz(0,0,datum)
 rod(foot-up*.18,foot+up*11.15,.869,'Tower concrete',.632,n=56)
@@ -289,7 +310,7 @@ def plant(x,d,z,w,l,h,m,edge=.011):
     return box(foot+a*x+b*d+up*z,(w,l,h),m,edge,-yaw-turn)
 
 
-plant(0,0,12.71,1.117,.955,1.901,receiver,.034)
+plant(0,0,receiver_height,1.117,.955,1.901,receiver,.034)
 plant(0,0,11.497,1.19,1.018,.52,'Nickel')
 plant(0,0,13.72,1.168,1.04,.154,'Dull bronze')
 plant(0,0,13.855,.785,.721,.117,'Steel')
@@ -441,8 +462,6 @@ for i in range(8):
     plant(-.55+i*.158,-.481,12.704,.017,.012,1.89,'Limewash',0)
     plant(.561,-.44+i*.126,12.704,.012,.017,1.89,'Limewash',0)
 
-fit_landmark(fields, foot, tower_scale)
-
 # Reflect the changing cloud bank into the polished facets. The normal of
 # each plate shifts the sampled sky, preserving coherent reflections across
 # all four silvered panes in a single heliostat.
@@ -502,34 +521,31 @@ def pier(p,w,h,index):
     square(p-u,-v,r,index)
 
 
-def heliostat(x,d,r,w):
-    p = xyz(x,stretch(d),ground(x,stretch(d)))
-    front = max(0,-d/28.8)
-    az = .43*front + .119*(1-front) - .56*x/r + rand(-.053,.053)
-    roll = -.175*front+(.824+.055*front**2)*x/r+rand(-.069,.069)
-    tilt = .629+.366*front + .066*x/r + rand(-.088,.088)
-    side = east*cos(az)+north*sin(az)
-    axis = north*cos(az)-east*sin(az)
-    horizontal = side*cos(roll)+up*sin(roll)
-    vertical = (up*cos(roll)-side*sin(roll))*cos(tilt)+axis*sin(tilt)
-    normal = horizontal.cross(vertical)
+def heliostat(x,d,w):
+    p = xyz(x,d,ground(x,d))
+    pole = p+up*(.578*w)
+    # One tracking pose across the five exposures. The mirror normal
+    # bisects the sun and receiver directions at each azimuth drive.
+    target = (xyz(0,0,receiver_z)-pole).normalized()
+    normal = (target+sun_bearing).normalized()
+    horizontal = up.cross(normal).normalized()
+    vertical = normal.cross(horizontal)
     u = horizontal*(w*.5)
     v = vertical*(w*.336)
-    pole = p+up*(.578*w)
     # Four framed facets on one motorised yoke. Combine the distant panes.
     mount = pole+normal*(.072*w)
     square(mount,u,v,3)
     aligned = d>5 and abs(x-9.61)<rand(-.281,2.6)
     rim = d>0 and abs(x-9.61)<3.154+2.18*sin(31*x+d*3.88)
     glass = 1 if aligned else 5 if rim else 0
-    if w>.91:
+    if d<8:
         n=normal*(.003*w)
         for i in (-1,1):
             for j in (-1,1):
                 square(mount+n+u*.5*i+v*.5*j,u*.491,v*.489,glass)
     else:
         square(mount+normal*.004,u*.963,v*.942,glass)
-    if w>1.22:
+    if d < -36 and abs(x)<15:
         box(p+up*.035*w,(.275*w,.223*w,.093*w),'Concrete',w*.005,-yaw-.22)
         rod(p+up*.075*w,pole,.045*w,'Nickel',n=12)
         # Flanged reducer, azimuth drive and the tilting yoke.
@@ -537,45 +553,73 @@ def heliostat(x,d,r,w):
                       (.279,.061,.011),(.311,.067,.012)]:
             rod(p+up*h*w,p+up*(h+t)*w,r*w,'Steel' if h!=.242 else 'Dull bronze',n=12)
         c=p+up*.274*w
-        rod(c-side*.081*w,c+side*.096*w,.033*w,'Dull bronze',n=9)
-        rod(c+side*.074*w,c+side*.11*w,.039*w,'Nickel',n=9)
+        rod(c-horizontal*.081*w,c+horizontal*.096*w,.033*w,'Dull bronze',n=9)
+        rod(c+horizontal*.074*w,c+horizontal*.11*w,.039*w,'Nickel',n=9)
         for sign in (-1,1):
             q=mount+horizontal*(sign*.249*w)-vertical*.262*w-normal*(.026*w)
             rod(c+up*.051*w,q,.012*w,'Steel',n=6)
             rod(q,q+vertical*(.444*w),.017*w,'Steel',n=5)
-        if w>3:
-            for i in range(8):
-                axis = .052*w*(east*cos(i*pi/4)+north*sin(i*pi/4))
-                rod(p+axis+up*.084*w,p+axis+up*.094*w,.004*w,'Gate',n=6)
     else:
         pier(p+up*.026*w,.262*w,.074*w,4)
         pier(p+up*.292*w,.074*w,.536*w,3)
 
 
-# Open up the near half of the field in this orthographic view, leaving
-# the rear rings compressed against the foot of the hills.
-def stretch(d):
-    return d/(1+.019211*min(d,0))
-
-
-def width(d):
-    return .657-.155*max(0,d/28.8)+5.835*(max(0,-d/28.8)**3.883)
-
-
 group('07  •  Heliostat field')
-for j, radius in enumerate((6.7,8.4,10.35,12.6,15,17.4,20,22.7,25.5,28.8)):
-    phase = (.24 if j==9 else (-.36 if j%2==0 else .09))*width(-radius)/radius
-    for sign in (-1,1):
-        t = phase
-        if sign < 0:
-            t -= width(-radius)*1.25/radius
-        while abs(t)<pi:
-            x,d = -radius*sin(t), -radius*cos(t)
-            w=width(d)
-            if abs(x)<19+.65*w:
-                heliostat(x,d,radius,w)
-            t+=sign*w*1.25/radius
+# Fixed pitch and uniform hardware across the full field. Leave radial
+# maintenance lanes between the groups of trackers.
+lanes = (-.29,1.35,2.62,4.56)
+sun_bearing = xyz(.21,-.95,.24).normalized()
+ring_pitch = 2.79
+service_ring = 6.76+5.5*ring_pitch
+
+
+def on_lane(x,d,width):
+    return (abs(sqrt(x*x+d*d)-service_ring)<width
+            or any(abs(x*cos(a)+d*sin(a))<width and x*sin(a)>d*cos(a) for a in lanes))
+
+
+mirror_width = .96
+for j in range(19):
+    radius = 6.76+ring_pitch*j
+    count = round(2*pi*radius/(mirror_width*1.44))
+    for i in range(count):
+        t = (i+.5*(j%2))*2*pi/count
+        x,d = radius*sin(t), -radius*cos(t)
+        if d>27 or abs(x)>31: continue
+        if on_lane(x,d,1.1): continue
+        heliostat(x,d,mirror_width)
 panels.flush('Heliostats')
+
+# The inspection loop and radial tracks lie flush with the dry ground.
+surface('Compacted clay','c39d72',.84,texture=('976b49',(2.4,2.1,1.2),.029))
+surface('Limestone fines','d6b788',.79,texture=('a27954',(2.6,2.8,1),.047))
+
+
+def access_road(length, point):
+    n = round(length*5)
+    grid_mesh('Service lane',n,4,
+              lambda i,j: point(i/n,(j-2)*.247,.015),'Compacted clay')
+    for sign in (-1,1):
+        grid_mesh('Wheel rut',n,1,
+                  lambda i,j: point(i/n,sign*(.191+.103*j),.019),'Limestone fines')
+
+
+for angle,end in zip(lanes,(82,32,32,32)):
+    def lane(t,offset,h):
+        radius=5.67+t*(end-5.67)
+        x=radius*sin(angle)+offset*cos(angle)
+        d=-radius*cos(angle)+offset*sin(angle)
+        return xyz(x,d,ground(x,d)+h)
+    access_road(end-5.67,lane)
+
+
+def circuit(t,offset,h):
+    radius=service_ring-offset
+    x,d=radius*sin(2*pi*t),-radius*cos(2*pi*t)
+    return xyz(x,d,ground(x,d)+h+.012)
+
+
+access_road(2*pi*service_ring,circuit)
 
 group('12  •  Esparto and sage')
 dry_palette=[foliage('Esparto '+h,h) for h in ('c4944e','e2b86d','f7d385','a77543',
@@ -636,10 +680,10 @@ def sage(p,h,n):
 # Sparse dry ground between rows. The denser verge bends into the lower
 # edge of the portrait, leaving a narrow dry wash between the shrubs.
 for i in range(1904):
-    x=rand(-18.9,18.9)
-    d=rand(-67,25)
-    if x*x+d*d<31.46: continue
-    h=rand(.092,.323)*(.46+.93*max(0,-d/62))
+    x=rand(-24,24)
+    d=rand(-60,25)
+    if x*x+d*d<31.46 or on_lane(x,d,.75): continue
+    h=rand(.081,.218)
     esparto(xyz(x,d,ground(x,d)-.027),h,11)
 for i in range(83):
     a=rand(0,2*pi)
@@ -648,44 +692,27 @@ for i in range(83):
     p=foot+r*(east*cos(a)+north*sin(a))+up*.027
     sage(p,rand(.151,.249),29)
 for i in range(1852):
-    x,d=rand(-13,13),rand(-91,-22)
-    pebble(xyz(x,d,ground(x,d)-.014),rand(.041,.178))
-for i in range(468):
-    x=rand(-12,12)
-    d=rand(-94,verge(x)+.873)
-    if abs(x+3.04+.108*(d+85))<rand(.19,1.52): continue
-    h=rand(.485,1.213)
-    esparto(xyz(x,d,ground(x,d)-.058),h,76,i%9==0)
-for i in range(94):
-    x=rand(-12.2,12.2)
-    d=rand(-91,verge(x)-.77)
-    if abs(x+2.96)<2: continue
-    sage(xyz(x,d,ground(x,d)-.091),rand(.665,1.424),71)
-for x,d,h in [(-8,-70.21,1.53),(-7.12,-73.18,1.78),(-6.07,-74.42,1.19),
-              (4,-72.61,1.187),(9.34,-64.95,1.413)]:
-    sage(xyz(x,d,ground(x,d)-.068),h,132)
-for i in range(87):
-    x=rand(-12,12)
-    d=verge(x)+rand(-1.8,1.54)
-    esparto(xyz(x,d,ground(x,d)-.083),rand(.494,1.266),92,i%11==0)
-# Carry the tapering verge past the portrait boundary, with a few clumps
-# between the tracking rows where the wider view cuts through the site.
-for i in range(198):
-    x=rand(11.66,18.8)
-    d=verge(x)-rand(-.37,19.5)
-    p=xyz(x,d,ground(x,d)-.076)
-    if i%9==0: sage(p,rand(.685,1.261),57)
-    else: esparto(p,rand(.38,1.03),52,i%7==0)
+    x,d=rand(-17,17),rand(-78,-22)
+    if not on_lane(x,d,.61):
+        pebble(xyz(x,d,ground(x,d)-.014),rand(.026,.103))
+for i in range(575):
+    x=rand(-17,17)
+    d=verge(x)-rand(-.46,19)
+    if on_lane(x,d,.87): continue
+    p=xyz(x,d,ground(x,d)-.041)
+    if i%6==0: sage(p,rand(.227,.532),47)
+    else: esparto(p,rand(.19,.458),52,i%9==0)
 for i in range(130):
-    x,d=rand(-18,14),rand(-53,-19)
+    x,d=rand(-18,14),rand(-57,-19)
     for j in range(3):
         a,b=x+rand(-.425,.425),d+rand(-.461,.461)
-        p=xyz(a,b,ground(a,b)-.043)
-        esparto(p,rand(.18,.44),24,j==1 and i%3==0)
+        if on_lane(a,b,.82): continue
+        p=xyz(a,b,ground(a,b)-.023)
+        esparto(p,rand(.128,.257),24,j==1 and i%3==0)
 for i in range(97):
     x=rand(6.42,18)*choose([-1,1])
     d=rand(22.3,28.8)
-    if x*x+d*d > 29*29:
+    if x*x+d*d > 29*29 and not on_lane(x,d,.8):
         sage(xyz(x,d,ground(x,d)-.033),rand(.13,.34),22)
 shale.flush('Shale chips')
 scrub.flush('Dry thyme')

@@ -1,8 +1,13 @@
 """A farm-scale biogas works in the German hill country, run by landscapes.py."""
-from hillside import color, key, moments, foliage
+from math import degrees
+from hillside import aim_camera, color, key, moments, foliage, pitch
 
 wide = 'wide' in args
-extent = 18 if wide else 11
+if not wide:
+    # Leave grass around the digesters and space for the bend in the lane.
+    offset = sc.camera.rotation_euler.to_matrix() @ Vector((.37,-.6,27))
+    aim_camera(sc.camera.location+offset, degrees(pitch))
+extent = 18 if wide else 15
 yard = -1.65
 east, north = xyz(1,0,0), xyz(0,1,0)
 surface('Membrane', '56734b', .374, .091, ('486847',(.54,.57,1), .002))
@@ -417,7 +422,7 @@ def boundary(x,i):
 def plot(i):
     def vertex(j,k):
         cut=2.56*sin((i+k/50)*1.093)
-        x=cut+(j-100)*(.2+(-.01 if j>100 else .01)*cut)
+        x=cut+(j-100)*(.36+(-.01 if j>100 else .01)*cut)
         d=boundary(x,i)*(1-k/50)+boundary(x,i+1)*k/50
         return field(x,d)
     ob=grid_mesh('Contour field',200,50,vertex,pastures)
@@ -432,7 +437,7 @@ for i in range(6): plot(i)
 def canopy(j,k):
     # Use a continuous mass at the back of the woods. Sparse individual
     # crowns remain visible on the skyline and along the field margins.
-    x=j*.096-19.2
+    x=j*.17-34
     d=49.174+k*.107+.71*sin(x*.671)
     edge=min(1,min(k,84-k)*.107)
     h=.147+.041*sin(14*x-9*d)+.053*sin(17*d+11*x)+.025*cos(31*x+21*d)
@@ -447,13 +452,13 @@ for parcel,side in [(3,1),(4,-1)]:
         def wheel_marks(j,k):
             t=(n+.363+(k-.5)*(.47 if n%5 else .75))/42
             cut=2.56*sin((parcel+t)*1.093)
-            x=cut+side*(.106+j*.301)
+            x=cut+side*(.106+j*.512)
             d=boundary(x,parcel)*(1-t)+boundary(x,parcel+1)*t
             return field(x,d,.013)
         grid_mesh('Stubble rows',64,1,wheel_marks,'Stubble' if n%5 else 'Furrow')
 
-grid_mesh('Farm pasture',192,243,
-          lambda i,j:field(-20+i*40/192,-69+(69+boundary(-20+i*40/192,0))*j/243),
+grid_mesh('Farm pasture',336,243,
+          lambda i,j:field(-36+i*72/336,-69+(69+boundary(-36+i*72/336,0))*j/243),
           'Summer meadow')
 for x,d,theta,w,l,h,g,barn in [(-2.92,25.9,-.944,2.794,4.35,1.285,1.118,True),
                               (-6.36,26.35,.887,2.276,3.306,1.145,.904,False),
@@ -479,8 +484,7 @@ def lane(t):
 def verge(t,offset,h):
     t=max(0,min(t,len(knots)-3))
     u=lane(t+.001)-lane(t-.001)
-    scale=1-.417*min(1,max(0,(t-8)/3))
-    x,d=lane(t)+Vector((u.y,-u.x)).normalized()*offset*scale
+    x,d=lane(t)+Vector((u.y,-u.x)).normalized()*offset
     return field(x,d,h)
 
 
@@ -620,14 +624,14 @@ def tree(x,d,h,poplar=False,wind=False):
 
 
 rng.seed(8591)
-for i in range(2480):
-    x=rand(-19,19)
+for i in range(3580):
+    x=rand(-32,32)
     d=rand(49.47,56.95)+.51*sin(x*.692)
     r=rand(.064,.141)
     crown(field(x,d,.154),r,r*rand(1.127,1.619),5)
 for i in [2,3,4,5]:
-    for j in range(183):
-        x=-18+j*.201
+    for j in range(315):
+        x=-31.5+j*.201
         if sin(.539*x+2.12*i)<-.154: continue
         d=boundary(x,i)+rand(-.33,.33)
         r=rand(.105,.222)

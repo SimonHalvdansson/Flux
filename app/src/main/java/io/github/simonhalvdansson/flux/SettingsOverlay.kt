@@ -79,11 +79,28 @@ internal fun predictiveExpansion(
     val state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
     NavigationBackHandler(state = state, isBackEnabled = open, onBackCompleted = dismiss)
     val event = (state.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent
-    return animateFloatAsState(
-        if (open) 1f - gestureFraction * (event?.progress ?: 0f).coerceIn(0f, 1f) else 0f,
-        if (open && event != null) snap() else tween(if (open) 325 else 250, easing = FastOutSlowInEasing),
-        label = "Panel visibility",
+    return surfaceProgress(open, event?.progress?.times(gestureFraction))
+}
+
+// Track the finger without spring lag. On release, resume from the visible
+// fraction for a commit, an interrupted close or a cancelled back gesture.
+@Composable
+private fun surfaceProgress(
+    open: Boolean,
+    retreat: Float?,
+    expandSpec: AnimationSpec<Float> = MotionScheme.expressive().slowSpatialSpec(),
+    collapseSpec: AnimationSpec<Float> = MotionScheme.expressive().defaultSpatialSpec(),
+): State<Float> {
+    val position = animateFloatAsState(
+        if (open) 1f - (retreat ?: 0f).coerceIn(0f, 1f) else 0f,
+        when {
+            open && retreat != null -> snap()
+            open -> expandSpec
+            else -> collapseSpec
+        },
+        label = "Surface expansion",
     )
+    return remember(position) { derivedStateOf { position.value.coerceIn(0f, 1f) } }
 }
 
 /** The header control and the open settings surface share one measured piece of glass. */
@@ -107,19 +124,20 @@ internal fun SettingsOverlay(
         ?.latestEvent?.progress
     val transition = rememberTransition(position, label = "Preferences")
     LaunchedEffect(page, gesture) {
-        if (gesture != null && page != null)
-            position.seekTo(.30f * gesture.coerceIn(0f, 1f), page.parent())
+        if (gesture != null && page?.parent() != null)
+            position.seekTo(.55f * gesture.coerceIn(0f, 1f), page.parent())
         else position.animateTo(page)
     }
-    val progress by
-        transition.animateFloat(
-            transitionSpec = { tween(365, easing = FastOutSlowInEasing) },
-            label = "Bounds",
-        ) {
-            if (it == null) 0f else 1f
-        }
+    val progress by surfaceProgress(
+        open = page != null,
+        retreat = if (page == Sheet.General) gesture?.times(.75f) else null,
+        expandSpec = MotionScheme.expressive().defaultSpatialSpec(),
+        // Zero hands the surface back to the button. A spring can cross it twice
+        // and briefly bring the panel back after it has already disappeared.
+        collapseSpec = tween(240, easing = CubicBezierEasing(.2f, 0f, 0f, 1f)),
+    )
     val previewWidth by
-        transition.animateDp(transitionSpec = { tween(300) }, label = "Sheet width") {
+        transition.animateDp(transitionSpec = { MotionScheme.expressive().defaultSpatialSpec() }, label = "Sheet width") {
             when (it) {
                 Sheet.Fee,
                 Sheet.Lighting -> 452.dp
@@ -166,10 +184,9 @@ internal fun SettingsOverlay(
                         glass,
                         Modifier.matchParentSize(),
                         radius,
-                        (6 + 8 * progress).dp,
-                        press,
-                        smoothEdge = progress == 0f,
-                        wideRefraction = progress > 0f,
+                        blur = lerp(6f, 22f, progress).dp,
+                        press = press,
+                        expansion = progress,
                     )
                 }
                 Box(
@@ -199,15 +216,15 @@ internal fun SettingsOverlay(
                             transitionSpec = {
                                 val returning = initialState?.parent() == targetState
                                 val sign = if (returning) -1 else 1
-                                ((fadeIn(tween(255, 35, easing = LinearEasing)) +
-                                        slideInHorizontally(tween(270)) {
-                                            sign * it / 12
-                                        }) togetherWith
-                                        (fadeOut(tween(265, easing = LinearEasing)) +
-                                            slideOutHorizontally(tween(245)) {
-                                                -sign * it / 12
-                                            }))
-                                    .using(SizeTransform { _, _ -> tween(290) })
+                                // Material shared axis X. The two pages travel in
+                                // one direction, fading through the glass between them.
+                                val motion = MotionScheme.expressive()
+                                val enter = slideInHorizontally(motion.slowSpatialSpec()) { sign * it * 2 / 5 } +
+                                    fadeIn(tween(165, 75, easing = LinearOutSlowInEasing))
+                                val exit = slideOutHorizontally(motion.defaultSpatialSpec()) { -sign * it / 4 } +
+                                    fadeOut(tween(105, easing = FastOutLinearInEasing))
+                                (enter togetherWith exit)
+                                    .using(SizeTransform { _, _ -> motion.defaultSpatialSpec() })
                             },
                         ) { destination ->
                             val section = destination ?: Sheet.General
@@ -312,10 +329,12 @@ internal fun SettingsOverlay(
                         alpha = (1 - progress / .36f).coerceIn(0f, 1f)
                         rotationZ = progress * 70
                     }
-                if (open && progress > .51f)
+                // Most of the travel belongs to the glass. Reveal the controls
+                // only as they approach their final size, in either direction.
+                if (open && progress > .78f)
                     body.placeWithLayer(x + (w - body.width) / 2, y + (h - body.height) / 2) {
-                        val f = ((progress - .51f) / .49f).coerceIn(0f, 1f)
-                        alpha = f
+                        val f = ((progress - .78f) / .22f).coerceIn(0f, 1f)
+                        alpha = f * f * (3f - 2f * f)
                         scaleX = w.toFloat() / body.width
                         scaleY = h.toFloat() / body.height.coerceAtLeast(1)
                     }
@@ -613,6 +632,8 @@ private fun FeeEditor(market: Market, close: () -> Unit) {
                     contentPadding = PaddingValues(horizontal = 15.dp),
                 ) {
                     Ink(stringResource(R.string.fee_view_source), 14, 650)
+                    Spacer(Modifier.width(6.dp))
+                    Glyph(R.drawable.ic_open_in_new, size = 18)
                 }
             }
         }

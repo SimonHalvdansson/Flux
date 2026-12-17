@@ -98,7 +98,7 @@ def trim_canopy(source, target, matte, height, steam):
     """
     grid = bytearray((source / 'canopy.mesh').read_bytes())
     nx, ny = struct.unpack_from('<HH', grid)
-    if len(grid) != 4+(nx+1)*(ny+1) or 128 in grid[4:]:
+    if len(grid) != 4+2*(nx+1)*(ny+1):
         raise ValueError(f'Bad canopy depth grid in {source}')
     full = Image.new('L', (matte.width, height))
     full.paste(matte.point([0]+[255]*255), (0, height-matte.height))
@@ -106,8 +106,8 @@ def trim_canopy(source, target, matte, height, steam):
     cells = cells.filter(ImageFilter.MaxFilter(13 if steam else 5))
     for i, coverage in enumerate(cells.tobytes()):
         if not coverage:
-            # Camera depths are in [-31,31] m, so -32 m never occurs naturally.
-            grid[4+i+i//nx] = 128
+            # Zero is outside the camera's near plane.
+            struct.pack_into('<H',grid,4+2*(i+i//nx),0)
     (target / 'canopy.mesh').write_bytes(grid)
 
 
@@ -123,7 +123,15 @@ def gallery_thumbnail(site, source, destination):
             # Crop the union of the two cameras to the portrait framing.
             width = round(frame.height * .47)
             left = (frame.width - width) // 2
-            frame = frame.crop((left, 0, left+width, frame.height))
+            crop = (left, 0, left+width, frame.height)
+            frame = frame.crop(crop)
+            if CATALOG[site].get('vehicle'):
+                # Blue is bridge masonry and railings in front of the vehicle.
+                cover = Image.frombytes('RGB', (480,1024), (source/'motion.mask').read_bytes())
+                visible = ImageOps.invert(cover.getchannel('B')).resize(frame.size, Image.Resampling.BILINEAR)
+                with Image.open(source / 'actor_evening.png') as actor:
+                    vehicle = actor.crop(crop)
+                    frame.paste(vehicle, mask=ImageChops.multiply(vehicle.getchannel('A'), visible))
         else:
             with Image.open(source / 'wind_evening.png') as foliage:
                 frame.paste(foliage, mask=foliage.getchannel('A'))
@@ -131,6 +139,26 @@ def gallery_thumbnail(site, source, destination):
     gallery.mkdir(parents=True, exist_ok=True)
     thumb = ImageOps.fit(frame, (500, 686), method=Image.Resampling.LANCZOS)
     thumb.save(gallery / f'{site}.webp', quality=76, method=6)
+
+
+def pack_actor(source, target):
+    """Crop the moving vehicle to a single shared rectangle in all five lights."""
+    *path, width, height, focal = struct.unpack('<13f', (source/'actor.path').read_bytes())
+    with Image.open(source/'actor_evening.png') as frame:
+        left, top, right, bottom = frame.getchannel('A').getbbox()
+        if min(left, top, frame.width-right, frame.height-bottom) < 3:
+            raise ValueError(f'Clipped moving object in {source}')
+        box = (left-3, top-3, right+3, bottom+3)
+        # Offset from the resting contact point in the reference camera plane.
+        x, y, z = path[3:6]
+        bounds = ((box[0]/frame.width-.5)*width-x*focal/z,
+                  (.5-box[1]/frame.height)*height-y*focal/z,
+                  (box[2]-box[0])*width/frame.width, (box[3]-box[1])*height/frame.height)
+    (target/'actor.path').write_bytes(struct.pack('<4s14f', b'FLXA', *path, *bounds))
+    for phase in PHASES:
+        with Image.open(source/f'actor_{phase}.png') as image:
+            sprite = image.crop(box)
+            sprite.save(target/f'actor_{phase}.webp', quality=92, method=6)
 
 
 def pack(site, wide, destination, only=False):
@@ -146,7 +174,7 @@ def pack(site, wide, destination, only=False):
     size = (1728, 1536) if wide else (1222, 2600)
     if city:
         size = (2304, 2438)
-    if (source / 'villa.mesh').read_bytes()[:4] != b'FLX2':
+    if (source / 'villa.mesh').read_bytes()[:4] != b'FLX4':
         raise ValueError(f'Rebuild {site} geometry with export_hillside.py')
     copyfile(source / 'villa.mesh', target / 'villa.mesh')
     foreground = not city and site != 'offshore'
@@ -154,15 +182,19 @@ def pack(site, wide, destination, only=False):
     if water or city:
         name = 'motion.mask' if city else 'water.mask'
         mask = (source / name).read_bytes()
-        channels = 2 if city else 1
+        channels = 3 if city and (CATALOG[site].get('vehicle') or site == 'paris') else 2 if city or site == 'hydro' else 1
         if len(mask) != 480*1024*channels or (water and 255 not in mask[::channels]):
             raise ValueError(f'Invalid {name} for {site}')
-        if city and not any(mask[1::2]) and not water:
+        if site == 'paris' and not any(mask[2::3]):
+            raise ValueError(f'No visible Eiffel Tower lights in {source}')
+        if city and not any(mask[1::channels]) and not water:
             raise ValueError(f'No visible motion for {site}')
         (target / name).write_bytes(zlib.compress(mask, level=9))
     # Cities have distinct depth and shoreline data but share the five bakes.
     if city and wide:
         return
+    if CATALOG[site].get('vehicle'):
+        pack_actor(source, target)
     matte = None
     for phase in PHASES:
         frame = read_render(source / f'hill_{phase}.png', size)

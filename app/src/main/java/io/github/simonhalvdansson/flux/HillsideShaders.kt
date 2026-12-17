@@ -1,32 +1,49 @@
 package io.github.simonhalvdansson.flux
 
-// Orthographic camera matching tools/hillside.py. UVs are the reference-camera
-// projection before applying the small orbit on panel changes or bending stems.
+// Project the FLX4 rays from a slightly translated eye. Preserve the original
+// screen UVs for Cycles lighting, shoreline registration and wind response.
 internal const val HILL_VERTEX =
     """
 layout(location=0) in vec4 vertex;
-uniform vec3 crop;
+uniform vec4 crop;
 uniform vec2 extent;
+uniform float focal;
+uniform vec2 divisions;
+uniform vec4 vehicleFrame;
+uniform float vehicleDepth;
 out vec2 worldUv;
 uniform vec3 motion;
 uniform int passId;
 uniform vec3 flow;
 uniform vec2 vent;
 out vec2 uv;
-flat out float material;
+out float material;
 out float gust;
 out float flight;
 void main() {
-    material = vertex.w >= 100. ? 8. : vertex.w;
-    flight = (vertex.w - 100.)/64.;
+    material = vertex.w;
+    flight = 0.;
     gust = 0.;
-    vec3 p = vertex.xyz * .001;
-    if (passId == 0) {
-        vec2 corner = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.);
-        p = vec3(corner * extent * .5, 0.);
+    vec3 p;
+    float depth;
+    if (passId == 1) {
+        // A single strip for the boat and wake, train or bus. The CPU
+        // projects the contact point before scaling the reference rectangle.
+        uv = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+        p.xy = vehicleFrame.xy + uv*vehicleFrame.zw*vec2(1.,-1.);
+        depth = vehicleDepth;
+    } else {
+        uv = vertex.xy/divisions;
+        p.xy = (uv-.5)*extent*vec2(1.,-1.);
+        depth = vertex.z > 0. ? vertex.z*.02 : 500.;
     }
-    worldUv = vec2(.5) + p.xy / vec2(21.009,-44.7);
-    uv = vec2(.5) + p.xy / (extent*vec2(1.,-1.));
+    worldUv = .5 + p.xy / vec2(21.009,-44.7);
+    // At the reference eye these rays land exactly on the baked texels.
+    // Depth controls parallax relative to the sky. Bound the displacement
+    // at silhouettes and keep the outside edge covered on the widest lens.
+    vec2 margin = .5*extent - abs(p.xy);
+    float edge = smoothstep(0.,.65,min(margin.x,margin.y));
+    p.z = clamp(12.*(focal/depth - focal/500.),0.,24.)*edge;
     // The transparent foreground can contain both vegetation and steam.
     // The two cooling towers have different rim heights. Keep both rims
     // still and let the exhaust spread progressively as it rises.
@@ -41,30 +58,35 @@ void main() {
         float t = motion.x;
         float crown = 1. - smoothstep(.25,.50,uv.y);
         float closeUp = smoothstep(.60,.94,uv.y);
-        float phase = dot(p.xz, vec2(.51,.14));
+        // Adjacent leaves can belong to trees tens of metres apart. Keep
+        // gusts coherent across that depth jump so the cutout won't fold.
+        float phase = .51*p.x + .012*depth;
         float wind = .59*sin(1.48*t - phase) + .30*sin(2.37*t - phase*1.9 + p.y*.37)
                    + .11*sin(4.31*t - phase*3.2);
         float ripple = sin(t*2.7 - p.x*3.1 + p.y*1.7 + p.z*.4);
-        float exposure = smoothstep(-12.,7.,p.z);
-        float flex = windMask*(.087*crown + .012 + .067*closeUp)*(.17+.83*exposure);
+        float exposure = smoothstep(.2,1.23,focal/depth);
+        float flex = edge*windMask*(.087*crown + .012 + .067*closeUp)*(.17+.83*exposure);
         p.x += flex * (wind + ripple*(.11+.20*closeUp));
         p.z += flex * .45 * sin(t*2.2-phase);
         p.y -= flex * (.29*wind*wind + .055*ripple);
         gust = windMask * wind * (.018 + .06*closeUp);
     }
     if (passId == 2 && extent.x < 30.) uv.y = (uv.y-.22)/.78;
-    // Anchor the horizon. Only nearby surfaces move relative to the camera.
-    p.xy += motion.yz * clamp(p.z, 0., 24.);
-    gl_Position = vec4(p.xy / vec2(10.5045,22.35) * crop.xy + vec2(0.,crop.z), -p.z/40., 1.);
+    // Divide before interpolation to keep the light maps continuous across
+    // the large depth jump from a chimney or mast to the distant sky.
+    p.xy += motion.yz * p.z;
+    gl_Position = vec4(p.xy / vec2(10.5045,22.35) * crop.xy + crop.zw, -p.z/40., 1.);
 }
 """
 
 internal const val HILL_FRAGMENT =
     """
 uniform vec3 motion;
-uniform bool beacon;
+uniform vec2 beacon;
+uniform bool hydro;
 uniform vec2 receiver;
 uniform bool cityView;
+uniform bool towerLights;
 uniform vec2 extent;
 uniform int passId;
 uniform vec3 flow;
@@ -81,7 +103,7 @@ in float flight;
 in vec2 worldUv;
 uniform bool hasShore;
 uniform sampler2D motionMap;
-flat in float material;
+in float material;
 out vec4 color;
 // Short capillary ripples ride on a cross swell. Work in camera metres so
 // the wavelength stays fixed when changing aspect or camera orientation.
@@ -92,9 +114,10 @@ vec3 surfaceMotion(vec2 p, float t) {
     float a = sin(1.7*p.x+24.1*p.y-2.06*t+2.1*lee+.74*crosswind);
     float b = sin(-3.41*p.x+38.3*p.y+2.45*t+1.7*swell+crosswind);
     float wave = .48*a+.32*b+.2*crosswind;
-    float strength = (.82+.18*lee)*(1.-.58*smoothstep(-2.,4.,p.y));
+    float strength = (.87+.18*lee)*(1.-.58*smoothstep(-2.,4.,p.y));
     float sparkle = smoothstep(.55,.98,wave);
-    return strength*vec3(.011*(lee+crosswind), .013*wave+.006*swell, .009*wave+.017*sparkle);
+    // Longer swells carry the reflected lights, fine ripples catch the sun.
+    return strength*vec3(.024*(lee+crosswind), .033*wave+.016*swell, .017*wave+.037*sparkle);
 }
 // Smoothed value noise for the waterfall and steam. Warping the second octave with
 // the first breaks up the long streamlines as they approach the impact pool.
@@ -113,7 +136,16 @@ void main() {
     vec2 sampleAt = uv;
     float spray = 0.;
     float glimmer = 0.;
-    if (passId == 2 && flight > 0.) {
+    vec3 signal = vec3(0.);
+    float brightness = gust;
+    if (passId == 1) {
+        // Keep traffic behind the stone arches and metal railings. The boat
+        // sits in front of all foundations with its whole wake on this layer.
+        if (!cityView) {
+            float wash = 1.-smoothstep(.48,.86,uv.x);
+            sampleAt.y += .018*wash*sin(uv.x*39.+motion.x*4.1);
+        }
+    } else if (passId == 2 && flight > 0.) {
         // Advect two scales of turbulence up and downwind. Smaller plumes
         // have shorter eddies and less lateral travel.
         vec2 p = (worldUv-.5)*vec2(21.009,-44.7);
@@ -122,12 +154,24 @@ void main() {
         float roll = eddy(phase);
         float wisps = eddy(phase*2.14 + roll - vec2(.28,.11)*motion.x);
         vec2 displacement = vec2(roll+.48*wisps-.74, .76*wisps-.38);
-        sampleAt += displacement * flight * scale * .82 / vec2(extent.x,extent.x<30. ? extent.y*.78 : extent.y);
-    } else if (cityView || (passId == 0 && hasShore && worldUv.y > .33)) {
+        // Billows rise from the outlet and travel with the wind. Use a
+        // broad wave for the trailing edge so coal smoke visibly unrolls.
+        float drift = sin(2.06*motion.x + p.x*1.46 - p.y*.83);
+        vec2 billow = displacement * scale + vec2(.10*drift,.125*drift);
+        sampleAt += billow * flight / vec2(extent.x,extent.x<30. ? -extent.y*.78 : -extent.y);
+        brightness += flight*(wisps-.45)*.16;
+    } else if (passId == 0 && (cityView || (hasShore && worldUv.y > .28))) {
         // One camera hit controls both the water and the wind. The free end
         // of a flag picks up faster, shorter waves than tree crowns and flowers.
-        vec2 response = texture(motionMap,uv).rg;
-        float sway = response.g;
+        vec3 response = texture(motionMap,uv).rgb;
+        if (towerLights && response.b > 0. && sun.y > .18) {
+            // Two slow pulses drift in and out of phase at the lit rivets.
+            vec2 p = (uv-.5)*extent;
+            float beat = sin(2.14*motion.x + dot(p,vec2(12.8,7.1)))
+                        + .68*sin(3.41*motion.x + dot(p,vec2(-8.8,14.9)));
+            signal = vec3(.91,.94,1.)*response.b*smoothstep(.83,1.56,beat)*smoothstep(.18,.84,sun.y);
+        }
+        float sway = cityView ? response.g : 0.;
         if (sway > 0.) {
             vec2 p = (worldUv-.5)*vec2(21.009,-44.7);
             float phase = .65*p.x+.32*p.y;
@@ -144,39 +188,33 @@ void main() {
             wet *= smoothstep(.61,.97,texture(motionMap,uv+offset).r);
             sampleAt += offset*wet;
             glimmer = wet*shift.z;
+        } else if (hydro && response.r > .0) {
+            // The nearest hit distinguishes the accelerating sheet from the
+            // pool. Bilinear sampling alone would also select the riverbank.
+            ivec2 cell = ivec2(uv*vec2(textureSize(motionMap,0)));
+            vec2 nearest = texelFetch(motionMap,cell,0).rg;
+            float inside = nearest.r > 0. && nearest.r < .5 ? smoothstep(.028,.42,response.r) : 0.;
+            if (nearest.g > .998) {
+                float froth = eddy(uv*vec2(112.,352.)-vec2(0.,motion.x*3.9));
+                spray = .04+.18*froth;
+                sampleAt.y += .0025*(froth-.5);
+            } else {
+                float fall = clamp((response.g*255.-1.)/253.,0.,1.);
+                vec2 stream = vec2(uv.x*181., (fall-motion.x*.78)*6.2);
+                float streak = eddy(stream);
+                float air = eddy(stream*vec2(2.1,2.9)+streak*1.63);
+                float foam = smoothstep(.21,1.,fall);
+                float jet = smoothstep(.5,.93,air*.57+streak*.61);
+                float curtain = smoothstep(0.,.18,fall)*(1.-smoothstep(.94,1.,fall));
+                spray = (.024 + .13*air + .22*jet) * (.43+.57*foam)*curtain;
+                sampleAt += vec2(air-.5,streak-.5)*vec2(.0039,.010)*(.36+foam)*curtain;
+            }
+            spray *= inside;
+            sampleAt = mix(uv,sampleAt,inside);
         }
-    } else if (material == 8.) {
-        // Flight time is interpolated on the parabolic sheet, advancing at a
-        // constant rate in seconds. The apparent vertical speed rises as t².
-        vec2 stream = vec2(uv.x*181., (flight-motion.x*.78)*6.2);
-        float streak = eddy(stream);
-        float air = eddy(stream*vec2(2.1,2.9)+streak*1.63);
-        float foam = smoothstep(.21,1.,flight);
-        float jet = smoothstep(.5,.93,air*.57+streak*.61);
-        // Rolling highlights are strongest just before impact. Fade the
-        // refraction at the lip and keep the underlying Cycles shading.
-        float curtain = smoothstep(0.,.18,flight)*(1.-smoothstep(.94,1.,flight));
-        spray = (.024 + .13*air + .22*jet) * (.43+.57*foam)*curtain;
-        sampleAt += vec2(air-.5,streak-.5)*vec2(.0039,.010)*(.36+foam)*curtain;
-    } else if (material == 7.) {
-        float froth = eddy(uv*vec2(112.,352.)-vec2(0.,motion.x*3.9));
-        spray = .04+.18*froth;
-        sampleAt.y += .0025*(froth-.5);
-    }
-    // Cut off the water effects at occluding boulders and the powerhouse walls.
-    if (spray > .0) {
-        float water = texture(motionMap,uv).r;
-        // Bilinear interpolation between 0 (dry) and 255 (river) can pass
-        // through the spray range. Verify the nearest texel at the waterline.
-        ivec2 cell = ivec2(uv*vec2(textureSize(motionMap,0)));
-        float nearest = texelFetch(motionMap,cell,0).r;
-        float inside = nearest > 0. && nearest < .5 ? smoothstep(.028,.42,water) : 0.;
-        spray *= inside;
-        sampleAt = mix(uv,sampleAt,inside);
     }
     // Refract the air next to the hot absorber. Limit the refraction to
     // daylight and pulse the small aviation light on the mast after sunset.
-    vec3 signal = vec3(0.);
     if (receiver.y > 0. && passId != 2) {
         vec2 q = ((worldUv-.5)*vec2(21.009,-44.7)-vec2(0.,receiver.x))/receiver.y;
         if (abs(q.x)<2. && abs(q.y-.5)<2.5) {
@@ -196,6 +234,13 @@ void main() {
     if (weights[2] > .0) color += weights[2]*texture(third, sampleAt);
     if (weights[3] > .0) color += weights[3]*texture(fourth, sampleAt);
     if (weights[4] > .0) color += weights[4]*texture(fifth, sampleAt);
+    if (passId == 1) {
+        if (cityView) {
+            vec2 lookup = .5+(worldUv-.5)*vec2(21.009,44.7)/extent;
+            color *= 1.-texture(motionMap,lookup).b;
+        }
+        return;
+    }
     if (spray > .0) {
         vec3 white = mix(vec3(.87,.946,.97),vec3(.28,.39,.58),sun.y);
         color.rgb = mix(color.rgb,white,spray);
@@ -211,16 +256,16 @@ void main() {
         float noise = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
         color.rgb += (noise-.5)*(.014*(1.-smoothstep(.18,.4,worldUv.y)));
     }
-    if (beacon && passId != 2) {
-        vec2 delta = (worldUv-vec2(.611,.410))*vec2(.47,1.);
+    if (beacon.y > 0. && passId == 0) {
+        vec2 delta = ((worldUv-.5)*vec2(21.009,-44.7)-beacon)/44.7;
         float beam = pow(max(0.,cos(motion.x*.86)), 14.);
         color.rgb += vec3(.48,.24,.062)*beam*exp(-length(delta)*60.)*(.37+sun.y);
     }
-    color.rgb *= 1. + gust;
-    if (material == 2. || material == 3.) {
+    color.rgb *= 1. + brightness;
+    if (material > 0.) {
         // Sky reflection travels across the PV and window glass as the sun crosses the meridian.
         float glint = 1.-smoothstep(.0,.096,abs(uv.x+.42*uv.y-.75-.46*sun.z));
-        color.rgb += vec3(.053,.061,.069) * glint * (1.-sun.y);
+        color.rgb += vec3(.053,.061,.069) * glint * smoothstep(.35,.65,material) * (1.-sun.y);
     }
 }
 """
@@ -229,7 +274,7 @@ internal const val ROTOR_VERTEX =
     """
 layout(location=0) in vec4 vertex;
 layout(location=1) in vec4 rotorHub;
-uniform vec3 crop;
+uniform vec4 crop;
 uniform vec3 turn;
 uniform float pixel;
 out vec3 faceNormal;
@@ -239,9 +284,12 @@ out vec3 coverage;
 out vec4 hub;
 flat out float haze;
 uniform float spinner;
+uniform vec3 eye;
+uniform vec2 slope;
+uniform float focal;
 
 vec3 pitch(vec3 p) {
-    p.yz = mat2(.985703,.168489,-.168489,.985703)*p.yz;
+    p.yz = mat2(slope.x,slope.y,-slope.y,slope.x)*p.yz;
     return p;
 }
 vec3 yaw(vec3 p) {
@@ -259,7 +307,12 @@ void main() {
     float t = vertex.z;
     blade = t;
     vec3 point = span*t + side*(.046*t*t) + shaft*(.045*t*t+.01);
-    vec2 tangent = (span + t*(side*.092 + shaft*.09)).xy;
+    vec3 center = pitch(vec3(rotorHub.x,rotorHub.z,-rotorHub.y) - eye);
+    vec3 position = center + point*rotorHub.w;
+    float scale = -focal/position.z;
+    vec2 projected = position.xy*scale;
+    vec3 derivative = span + t*(side*.092 + shaft*.09);
+    vec2 tangent = derivative.xy - position.xy*(derivative.z/position.z);
     vec2 along = normalize(tangent);
     vec2 across = vec2(along.y,-along.x);
     // Width of a projected ellipse along the screen-space normal. Even a
@@ -269,21 +322,21 @@ void main() {
     vec3 v = shaft*cos(twist)-side*sin(twist);
     float chord = min(.015+.148*t,.049*(1.-t)+.004);
     float thickness = .13+.71*pow(1.-t,10.);
-    vec2 dir = vec2(dot(across,u.xy),dot(across,v.xy));
-    float radius = rotorHub.w*chord*length(dir*vec2(1.,thickness));
+    vec2 dir = vec2(dot(across,u.xy - position.xy*(u.z/position.z)),
+                    dot(across,v.xy - position.xy*(v.z/position.z)));
+    float radius = scale*rotorHub.w*chord*length(dir*vec2(1.,thickness));
     float distance = vertex.w*(radius+pixel);
     faceNormal = v*(dir.x/thickness)-u*(dir.y*thickness);
     edgeNormal = u*dir.x+v*dir.y;
-    vec3 p = point*rotorHub.w + pitch(vec3(rotorHub.x,rotorHub.z-3.76,-rotorHub.y));
     float cap = t==1. ? pixel : 0.;
-    coverage = vec3(distance,radius,(1.-t)*length(tangent)*rotorHub.w-cap)/pixel;
-    // Preserve the baked spinner. Store the offset from its centre in pixels.
+    coverage = vec3(distance,radius,(1.-t)*length(tangent)*rotorHub.w*scale-cap)/pixel;
     vec2 edge = across*distance + along*cap;
-    hub = vec4(point*rotorHub.w + vec3(edge,0.),spinner*rotorHub.w)/pixel;
-    float depth = clamp((rotorHub.y-2.)/24.,0.,1.);
-    haze = .42*depth*depth*depth;
-    p.xy += edge + turn.yz*clamp(p.z, 0., 24.);
-    gl_Position = vec4(p.xy/vec2(10.5045,22.35)*crop.xy + vec2(0.,crop.z),-p.z/40.,1.);
+    float hubScale = -focal/center.z;
+    hub = vec4(projected-center.xy*hubScale+edge,point.z*rotorHub.w*scale,spinner*rotorHub.w*hubScale)/pixel;
+    float depth = clamp((rotorHub.y-3.)/323.,0.,1.);
+    haze = .63*depth*depth*depth;
+    projected += edge + turn.yz*clamp(12.*(scale-focal/500.),0.,24.);
+    gl_Position = vec4(projected/vec2(10.5045,22.35)*crop.xy + crop.zw,-position.z/600.,1.);
 }
 """
 

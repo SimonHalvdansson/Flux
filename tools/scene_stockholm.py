@@ -1,7 +1,14 @@
 """Skeppsbron, Gamla Stan. The German Church and an archipelago steamer."""
 
 from random import Random
-from hillside import foliage
+from hillside import aim_camera, foliage
+
+# Step back along the harbour and look a little more level across the
+# water. This keeps the copper spire and the moored steamer together.
+setback = 39
+distance = focus+setback
+angle = 7.55
+aim_camera(xyz(0,-distance*cos(angle*pi/180),3.56+distance*sin(angle*pi/180)),angle)
 
 surface('Vasa gold','ffbf42',.26,.67,glow=.28)
 surface('Oxidised copper','527868',.43,.49,('223f38',(5,6,.81),.009))
@@ -788,7 +795,9 @@ def camera_point(p):
 
 def embankment():
     group('09  •  Skeppsbron quay')
-    quay.mass(1.5,12.11,-1.24,51,24,2.44,'Putty')
+    # Carry the stone walk past both ends of the row, including the wider
+    # stretch seen down the right-hand side of the perspective view.
+    quay.mass(3.5,12.11,-1.24,74,24,2.44,'Putty')
     # Broad capstones and a narrow strip of darkened granite along the tide line.
     group('10  •  Granite revetment')
     random=Random(181)
@@ -801,10 +810,10 @@ def embankment():
     surface('Tide line','68645c',.32,texture=('3f4540',(3,6,7),.03))
     surface('Pavement','cebdab',.67,texture=('968379',(2,5,3),.017))
     surface('Road','a0958a',.78,texture=('696563',(3,8,7),.023))
-    quay.mass(0,.158,-.85,50,.302,1.649,'Basalt')
+    quay.mass(3.5,.158,-.85,74,.302,1.649,'Basalt')
     for row in range(5):
         step=.711 if row==0 else .688
-        for i in range(-34,38):
+        for i in range(-int(33/step),int(40/step)+1):
             s=(i+.5*(row%2))*step
             if row==0:
                 quay.mass(s,.137,-.064,step-.014,.563,.211,'Pavement',.017)
@@ -816,12 +825,12 @@ def embankment():
         v=.413+i*.201
         pavement=v<1.24 or v>2.43
         w=.56 if pavement else .291
-        for k in range(-round(23.5/w),round(26.4/w)):
+        for k in range(-round(33/w),round(40/w)+1):
             x=w*(k+.5*(i%2))
             h=(.037 if pavement else -.007)+random.uniform(-.004,.004)
             mat='Pavement' if pavement else 'Road'
             quay.trim(x,v,h-.035,w-.009,.194,.07,mat)
-    for i in range(-28,33):
+    for i in range(-40,50):
         for v in [1.324,2.519]:
             quay.trim(i*.821,v,.024,.81,.179,.108,'Dressed stone')
     # The side lane beyond the white house opens onto the old town courts.
@@ -829,13 +838,13 @@ def embankment():
         for j in range(5):
             s=11.962+(j+.5*(i%2))*.316
             quay.trim(s,4.804+.216*i,.006,.309,.209,.047,'Pavement')
-    for i in range(-28,33):
+    for i in range(-40,50):
         quay.trim(i*.821,9.429,.006,.821,1.862,.047,'Road')
         for v in [8.486,10.36]:
             quay.trim(i*.821,v,.024,.81,.173,.108,'Dressed stone')
     detail.flush('Paving and setts')
     group('10  •  Moorings')
-    for start,stop in [(-23.4,-12.77),(-12.21,-2.681),(-2.08,8.076),(8.741,15),(15.76,25.6)]:
+    for start,stop in [(-33.1,-12.77),(-12.21,-2.681),(-2.08,8.076),(8.741,15),(15.76,40.1)]:
         a,b,z=camera_point(quay(start,.152,.035))
         c,d,_=camera_point(quay(stop,.152,.035))
         city_rail(a,b,c,d,z,.55)
@@ -847,18 +856,18 @@ def embankment():
         for j in range(9):
             z=.037-j*.17
             quay.line((s-.164,-.237,z),(s+.164,-.237,z),.017,'Wrought iron')
-    for x in [-17,-13.14,-8.97,-5.81,-2.81,-.193,4.63,6.213,10.23,14.49,18.72,21.539]:
+    for x in [-29.44,-25.438,-21.239,-17,-13.14,-8.97,-5.81,-2.81,-.193,4.63,6.213,10.23,14.49,18.72,21.539,25.684,29.916,34.331]:
         quay.trim(x,.026,.069,.253,.218,.067,'Wrought iron')
         for z,height,r,tip in [(.069,.149,.078,.061),(.218,.044,.109,.094)]:
             quay.line((x,.026,z),(x,.026,z+height),r,'Wrought iron',tip,12)
-    for x in [-9.21,-5.87,-1.67,1.175,3.799,5.42,9.66,14.13,18.362,22.174]:
+    for x in [-28.391,-24.765,-20.83,-17.21,-13.517,-9.21,-5.87,-1.67,1.175,3.799,5.42,9.66,14.13,18.362,22.174,26.659,30.16,34.352]:
         quay.trim(x,-.138,-.861,.125,.116,1.22,'Bark')
         for z in [-.469,-1.139]:
             quay.trim(x,-.138,z,.146,.153,.087,'Wrought iron')
     detail.flush('Ladders, fenders and bollards')
-    for s in [-21,-17.224,-12.773,-8.451,-5.874,-2.005,2.706,6.622,8.993,12.341,16.63,20.72]:
+    for s in [-29.038,-24.884,-21,-17.224,-12.773,-8.451,-5.874,-2.005,2.706,6.622,8.993,12.341,16.63,20.72,24.991,29.157,33.197]:
         p=camera_point(quay(s,.402,.049))
-        height=2.147 if s<5 else 1.995
+        height=2.147
         post=city_lamp(*p,h=height,power=0,rot=quay.angle)
         for slot in post.material_slots:
             if slot.material==city_material('opal'):
@@ -944,10 +953,10 @@ def terrace():
         lamp('Terrace',f(0,-.811,h-.332),13.1,.671,'ffb356')
     parasol(quay.offset(-7.149,3.361,.042),.949)
     parasol(quay.offset(8.721,3.244,.042),.776)
-    for s in [-20.02,-15.44,-10.24,-3.533,.012,10.66,18.45,22.133]:
+    for s in [-26.54,-20.02,-15.44,-10.24,-3.533,.012,10.66,18.45,22.133,27.62,31.16]:
         bench(quay.offset(s,.814,.036))
     # Small trees in pots and flowering tubs divide the shop entrances.
-    for s in [-19.95,-17.63,-13.26,-9.09,-5.211,-2.082,.578,4.565,7.06,10.13,12.83,17.89,21.16,23.479]:
+    for s in [-27.39,-23.816,-19.95,-17.63,-13.26,-9.09,-5.211,-2.082,.578,4.565,7.06,10.13,12.83,17.89,21.16,23.479,26.528,29.173,32.248,35.462]:
         v=3.66 if s<12 else 4.17
         city_tree(*camera_point(quay(s,v,.047)),h=1.517,spread=1.12,well=True)
         city_planter(*camera_point(quay(s-.489,v-.128,.05)),w=.564,depth=.337,h=.269,
@@ -979,8 +988,7 @@ def lantern_cupola(x,d,z,r,angle):
 
 
 def rooftops():
-    # Houses are smaller towards the ridge of Stadsholmen. Preserve a gap
-    # around the church clock where the roofs stop just short of the tower.
+    # Leave a gap in the inner courtyards so the church clock stays visible.
     group('11  •  Lanes of Gamla Stan')
     for x,w,eave,angle,wall,roof,cover in [
             (-22.19,2.89,1.992,-.184,'rose','gable','tile'),
@@ -999,9 +1007,13 @@ def rooftops():
             (13.88,4.68,2.32,.139,'sandstone','hip','copper'),
             (17.142,2.471,1.699,-.383,'redbrick','hip','slate'),
             (19.58,2.181,1.761,-.316,'rose','gable','tile'),
-            (22.083,2.76,2.113,.153,'ochre','mansard','slate')]:
-        d=3.043+.218*x
-        # Invert the camera elevation so relief does not drift up the frame.
+            (22.083,2.76,2.113,.153,'ochre','mansard','slate'),
+            (-25.438,3.21,2.112,-.11,'ochre','hip','tile'),
+            (-28.89,3.12,1.677,.183,'white','gable','slate'),
+            (25.594,3.71,2.432,.216,'white','hip','slate'),
+            (29.637,3.81,2.36,.16,'rose','gable','tile'),
+            (33.216,3.04,2.48,.154,'ochre','hip','zinc')]:
+        d=3.043+.218*x+.13*max(0,x-22)
         h=3.76+(eave-.1685*d)/.9857
         rise=.777+min(.319,w*.094)
         city_house(x,d,quay.origin.z,w,2.646,h-quay.origin.z,wall,roof,angle,floors=4,bays=round(w/.618),
@@ -1015,10 +1027,13 @@ def rooftops():
     def hill(x,d):
         crest=.237*sin(.822*x)+.316*sin(.47*x+.217*d)+.161*cos(1.44*x)
         return .142+(2.771+crest)*exp(-((d-17.114)/5.562)**2)-max(0,d-19.5)*.28
-    grid_mesh('Orchards',155,53,lambda i,j:
-              xyz(i*.311-23.732,j*.419+6,hill(i*.311-23.732,j*.419+6)),'Meadow')
+    grid_mesh('Orchards',245,53,lambda i,j:
+              xyz(i*.311-37.727,j*.419+6,hill(i*.311-37.727,j*.419+6)),'Meadow')
     for x,d,top in [(-22.769,13.533,4.59),(-21.554,12.762,5.744),(-20.41,11.448,5.375),
-                    (20.327,11.729,4.756),(21.474,12.972,5.264),(22.934,12.535,5.581)]:
+                    (20.327,11.729,4.756),(21.474,12.972,5.264),(22.934,12.535,5.581),
+                    (-24.93,12.43,5.72),(-27.6,14.12,5.24),(-29.89,11.64,5.88),
+                    (25.477,13.118,5.29),(27.44,14.6,4.953),(29.94,14.32,5.364),
+                    (32.383,15.448,5.94),(34.69,15.22,5.371)]:
         base=hill(x,d)-.064
         city_tree(x,d,base,top-base,spread=1.192)
     for i in range(33):
@@ -1065,31 +1080,39 @@ sea=-1.052
 quay=Frame(xyz(0,-11.96,.306),.349)
 surface('Hemp','bd9969',.64)
 group('10  •  Saltsjön')
-water(sea)
+water(sea,setback=setback)
 inlet=material('Fjord').node_tree
 inlet.nodes['Bump'].inputs['Distance'].default_value=.034
 inlet.nodes['Principled BSDF'].inputs['Roughness'].default_value=.119
 german_church()
 steamer()
 embankment()
+# Keep four-storey blocks at comparable heights the length of Skeppsbron.
+# The turn in the quay and the perspective lens supply the foreshortening.
 for i,params in enumerate([
-    (-21.52,-17.6,6.03,4,'Porcelain','gable','Smoked slate'),
-    (-17.6,-14.4,6.47,3,'Wheat','mansard','Black roof'),
-    (-14.4,-11.67,6.12,3,'Coral','pediment','Oxidised copper'),
-    (-11.67,-9.04,6.35,3,'Saffron','gable','Terracotta'),
-    (-9.04,-6.24,6.36,3,'Sunset','mansard','Black roof'),
+    (-21.52,-17.6,5.61,4,'Porcelain','gable','Smoked slate'),
+    (-17.6,-14.4,5.94,3,'Wheat','mansard','Black roof'),
+    (-14.4,-11.67,5.72,3,'Coral','pediment','Oxidised copper'),
+    (-11.67,-9.04,5.99,3,'Saffron','gable','Terracotta'),
+    (-9.04,-6.24,6.12,3,'Sunset','mansard','Black roof'),
     (-6.24,-3.09,5.982,3,'Venetian','scroll','Soot'),
     (-3.09,-.716,5.838,3,'Coral','mansard','Smoked slate'),
     (-.716,2.56,5.507,4,'Saffron','gable','Black roof'),
     (2.56,4.123,5.173,2,'Wheat','gable','Soot'),
-    (4.123,5.537,5.142,2,'Custard','scroll','Black roof'),
-    (5.537,7.791,4.892,3,'Falun','gable','Smoked slate'),
-    (7.791,9.647,4.682,3,'Porcelain','mansard','Terracotta'),
-    (10.76,13.846,4.73,4,'Wheat','gable','Oxidised copper',5.38),
-    (13.846,16.142,4.277,3,'Venetian','round','Black roof',5.38),
-    (16.142,19.82,4.556,4,'Peach','gable','Terracotta',5.38),
-    (-23.74,-21.52,6.273,3,'Sunset','mansard','Black roof'),
-    (19.82,23.32,4.19,4,'Porcelain','mansard','Smoked slate',5.38),
+    (4.123,5.537,5.36,2,'Custard','scroll','Black roof'),
+    (5.537,7.791,5.78,3,'Falun','gable','Smoked slate'),
+    (7.791,9.647,5.43,3,'Porcelain','mansard','Terracotta'),
+    (10.76,13.846,5.95,4,'Wheat','gable','Oxidised copper',5.38),
+    (13.846,16.142,5.29,3,'Venetian','round','Black roof',5.38),
+    (16.142,19.82,5.76,4,'Peach','gable','Terracotta',5.38),
+    (-23.74,-21.52,5.66,3,'Sunset','mansard','Black roof'),
+    (19.82,23.32,5.34,4,'Porcelain','mansard','Smoked slate',5.38),
+    (23.32,26.73,5.81,4,'Sunset','gable','Black roof',5.38),
+    (-26.89,-23.74,5.31,4,'Wheat','gable','Terracotta'),
+    (-30.34,-26.89,5.96,4,'Coral','gable','Smoked slate'),
+    (26.73,29.617,5.61,3,'Saffron','mansard','Black roof',5.38),
+    (29.617,32.593,5.93,3,'Venetian','scroll','Soot',5.38),
+    (32.593,35.28,5.421,3,'Porcelain','gable','Terracotta',5.38),
 ]):
     town_house(i,*params)
 terrace()

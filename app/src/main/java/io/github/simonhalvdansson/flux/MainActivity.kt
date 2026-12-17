@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -26,14 +27,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -49,31 +52,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-
-// The daylight clock and signal icons can fall on dark branches. Limit the
-// additional light to the corner of the sky with foliage in this camera.
-@Composable
-private fun CanopyScrim(scene: Scene, width: Int, shade: Float, twilight: Float) {
-    val corner =
-        when (scene) {
-            Scene.AMSTERDAM, Scene.COPENHAGEN, Scene.ZURICH -> .13f
-            Scene.LONDON -> .87f
-            else -> return
-        }
-    if (shade >= 1f) return
-    val tint = Color(0xffd3e1f7)
-    val amount = .5f * (1f - shade) * (1f - .56f * twilight)
-    Spacer(
-        Modifier.fillMaxWidth().aspectRatio(4f).background(
-            Brush.radialGradient(
-                .63f to tint.copy(alpha = amount),
-                1f to tint.copy(alpha = 0f),
-                center = Offset(corner * width, -.1f * width),
-                radius = .33f * width,
-            )
-        )
-    )
-}
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -120,17 +98,24 @@ internal data class Market(val country: String, val zone: String) {
 }
 
 @Composable
-private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
+internal fun ComponentActivity.Dashboard(
+    route: Intent?,
+    // The framing editor supplies the background, gesture layer and controls.
+    // Reuse the real price and chart layout without starting another data refresh.
+    preview: Scene? = null,
+    handled: () -> Unit,
+) {
     val prefs = LocalSettings.current
-    LocalVersion.current
+    val version = LocalVersion.current
     val code = PriceRepository.getSelectedCountryCode(this, prefs)
     val market = Market(code, PriceRepository.getSelectedArea(prefs, code))
-    val scene = AppearancePreferences.scene(prefs)
+    val scene = preview ?: AppearancePreferences.scene(prefs)
+    val frameSettings = remember(scene, version) { AppearancePreferences.framing(prefs, scene) }
     val night = LocalNight.current
     val tilt = remember { SceneTilt() }
     var clock by remember { mutableStateOf(Instant.now()) }
     var retry by remember { mutableIntStateOf(0) }
-    var loading by remember(market) { mutableStateOf(true) }
+    var loading by remember(market) { mutableStateOf(preview == null) }
     var page by rememberSaveable { mutableStateOf<Sheet?>(null) }
     val settingsPosition = remember { SeekableTransitionState(page) }
     // Save updates preferences immediately. Hold the dashboard's pricing key until the
@@ -155,7 +140,7 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
             var first = loading
             while (true) {
                 clock = Instant.now()
-                if (first || CurrentPriceResolver.findCurrentEntry(latestRows) == null) {
+                if (preview == null && (first || CurrentPriceResolver.findCurrentEntry(latestRows) == null)) {
                     first = false
                     loading = true
                     withContext(Dispatchers.IO) {
@@ -168,11 +153,11 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
         }
     }
     var day by rememberSaveable(market) { mutableIntStateOf(-1) }
-    var tab by rememberSaveable {
-        mutableIntStateOf(if (route?.action == PlanWidget.ACTION_SHOW_PLANNER) 1 else 0)
+    val outlookState = rememberSaveable(saver = OutlookState.saver) {
+        OutlookState(if (route?.action == PlanWidget.ACTION_SHOW_PLANNER) 1 else 0)
     }
+    val dayTransition = remember(market) { DayTransition(day) }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var inspection by remember { mutableIntStateOf(-1) }
     val scroll = rememberScrollState()
     val top = rememberScrollState()
     val density = LocalDensity.current
@@ -197,20 +182,20 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
     val darkSky = light?.darkSky ?: night
     val pan by
         animateFloatAsState(
-            when (tab) {
-                1 -> -1f
-                2 -> 1f
-                else -> 0f
-            },
-            spring(.86f, 90f),
+            outlookState.camera,
+            if (outlookState.slide != 0f) snap() else spring(.86f, 90f),
         )
     LaunchedEffect(tilt) {
+        if (preview != null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             tilt.observe(this@Dashboard)
         }
     }
-    SideEffect {
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !darkSky
+    DisposableEffect(darkSky, preview) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        val prior = bars.isAppearanceLightStatusBars
+        bars.isAppearanceLightStatusBars = !darkSky
+        onDispose { if (preview != null) bars.isAppearanceLightStatusBars = prior }
     }
     LaunchedEffect(route) {
         val action = route?.action ?: return@LaunchedEffect
@@ -218,35 +203,38 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
             action == PlanWidget.ACTION_SHOW_PLANNER ||
                 action == CurrentPriceWidget.ACTION_SHOW_PRICE
         ) {
-            tab = if (action == PlanWidget.ACTION_SHOW_PLANNER) 1 else 0
+            outlookState.show(if (action == PlanWidget.ACTION_SHOW_PLANNER) 1 else 0)
             page = null
             day = -1
             top.scrollTo(0)
             withFrameNanos {}
-            scroll.scrollTo(if (tab == 1) scroll.maxValue else 0)
+            scroll.scrollTo(if (outlookState.tab == 1) scroll.maxValue else 0)
         }
         handled()
     }
-    BackHandler(page == null && day < 0 && (inspection >= 0 || expanded)) {
-        if (inspection >= 0) inspection = -1 else expanded = false
+    BackHandler(page == null && day < 0 && !outlookState.details && outlookState.inspection >= 0) {
+        outlookState.inspection = -1
     }
-    BoxWithConstraints(Modifier.fillMaxSize().pointerClear { inspection = -1 }) {
-        val wide = maxWidth > maxHeight * .82f
-        val dual = (maxWidth >= 690.dp && wide) || (maxWidth > maxHeight && maxWidth >= 485.dp)
-        val compact = maxHeight < 780.dp || LocalDensity.current.fontScale > 1.15f
-        val shortWide = wide && maxHeight < 530.dp
+    BoxWithConstraints(Modifier.fillMaxSize().pointerClear { outlookState.inspection = -1 }) {
+        val layout = DashboardLayout(maxWidth, maxHeight, LocalDensity.current.fontScale)
+        val wide = layout.wide
+        val dual = layout.dual
+        val compact = layout.compact
+        val shortWide = layout.shortWide
+        val safe = WindowInsets.safeDrawing.asPaddingValues()
         val rootSize = constraints
         val tall = maxHeight > 650.dp
+        // The gallery supplies its own landscape. Include the contrast layer in
+        // the glass backdrop in both places so the price reads the same.
+        val backdrop = Modifier.fillMaxSize().hazeSource(LocalScene.current)
         Box(
-            Modifier.fillMaxSize()
-                .hazeSource(LocalScene.current)
-                .background(if (night) Color(0xff111627) else Color(0xffe5e9f1))
+            if (preview != null) backdrop
+            else backdrop.background(if (night) Color(0xff111627) else Color(0xffe5e9f1))
         ) {
             if (light != null) {
-                key(scene, wide) {
-                    Hillside(scene, light, wide, compact, tilt) { pan }
+                if (preview == null) key(scene, wide) {
+                    Hillside(scene, light, layout, tilt, { frameSettings }) { pan }
                 }
-                if (!wide) SkyMotion(light.darkness, lifecycle)
                 val shade by animateFloatAsState(if (darkSky) 1f else 0f, tween(420))
                 val sky by
                     animateColorAsState(
@@ -254,8 +242,13 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
                         tween(420),
                     )
                 if (compact || wide) {
-                    // Keep the contrast gradient centred on the price when the header
-                    // occupies a larger fraction of a short landscape display.
+                    // Keep contrast behind the price as the two panels move apart.
+                    val direction = LocalLayoutDirection.current
+                    val left = safe.calculateLeftPadding(direction)
+                    val right = safe.calculateRightPadding(direction)
+                    val windowWidth = this@BoxWithConstraints.maxWidth
+                    val center = layout.priceCenter(windowWidth - left - right)
+                    val focusX = if (direction == LayoutDirection.Ltr) left + center else windowWidth - right - center
                     val focusY = if (shortWide) .405f else .17f
                     val fill = if (shortWide) .79f else .63f
                     val stops =
@@ -276,7 +269,7 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
                                         ),
                                         center =
                                             Offset(
-                                                rootSize.maxWidth * .25f,
+                                                with(density) { focusX.toPx() },
                                                 rootSize.maxHeight * focusY,
                                             ),
                                         radius = rootSize.maxWidth * .34f,
@@ -286,7 +279,6 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
                     )
                 } else {
                     val strength by animateFloatAsState(light.twilight, tween(580))
-                    CanopyScrim(scene, rootSize.maxWidth, shade, strength)
                     if (strength > 0f) {
                         // Dark text needs the most help at the status bar. Light text needs it
                         // lower down, where the price overlaps the brighter horizon.
@@ -310,6 +302,10 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
         }
         val narrowScreen = maxWidth < 355.dp
         val tight = shortWide || (!dual && (maxHeight < 770.dp || maxWidth < 365.dp))
+        // Keep the same space above the skyline as the reference phone.
+        // On short phones use the compact price before shrinking the gap.
+        val priceRoom = maxHeight * .32f - safe.calculateTopPadding()
+        val priceSize = layout.priceSize(priceRoom)
         val frame =
             remember(market, rows, current, days) { QuoteFrame(market, rows, current, days) }
         val scope = rememberCoroutineScope()
@@ -317,7 +313,7 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
         var switching by remember { mutableStateOf(false) }
         var reveal by remember { mutableFloatStateOf(if (page == null) 0f else 1f) }
         val selection = LocalMenu.current
-        LaunchedEffect(selection.current != null) {
+        if (preview == null) LaunchedEffect(selection.current != null) {
             if (selection.current != null) scope.launch { MarketPreviews.preload(code) }
         }
         val choose: (String, String) -> Unit = { country, zone ->
@@ -343,25 +339,26 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
                         zone,
                         ready?.json,
                     )
-                    inspection = -1
+                    outlookState.inspection = -1
                     switching = false
                 }
             }
         }
-        val dayProgress by predictiveExpansion(day >= 0, .4f) { day = -1 }
-        val dayVisibility = 1f - dayProgress
+        val expansion = outlookState.expansion(enabled = day < 0 && page == null)
+        val dayProgress by predictiveExpansion(day >= 0, .90f) { day = -1 }
+        val dayVisibility = 1f - dayProgress * .76f
+        // Keep the formatted interval rows stable while only the glass is moving.
+        val outlookData = remember(frame, clock, loading, switching, dayTransition) {
+            OutlookData(frame, clock, loading || switching, dayTransition) { day = it }
+        }
+        val dayVisible = day >= 0 || dayProgress > 0f
+        val covered = page != null || dayVisible || outlookState.details
         val content: @Composable ColumnScope.() -> Unit = {
-            Header(
+            if (preview != null) Spacer(Modifier.height(48.dp))
+            else Header(
                 market,
-                Modifier.onGloballyPositioned {
-                    val center = it.positionInRoot()
-                    anchor =
-                        TransformOrigin(
-                            (center.x + it.size.width * .5f) / rootSize.maxWidth,
-                            (center.y + it.size.height * .5f) / rootSize.maxHeight,
-                        )
-                },
                 switching,
+                { center -> anchor = TransformOrigin(center.x / rootSize.maxWidth, center.y / rootSize.maxHeight) },
                 choose,
             )
             Column(
@@ -371,10 +368,11 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
                 val gap by
                     animateDpAsState(
                         when {
-                            shortWide -> 6.dp
+                            shortWide || priceSize < 54 -> 6.dp
                             dual && tall -> 38.dp
                             expanded -> 6.dp
-                            compact -> 11.dp
+                            priceSize == 54 -> 11.dp
+                            !wide -> (priceRoom - 216.dp).coerceIn(8.dp, 23.dp)
                             else -> 23.dp
                         },
                         tween(280),
@@ -400,12 +398,11 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
                             quote.market,
                             loading,
                             expanded,
-                            compact || shortWide,
-                        ) {
-                            expanded = !expanded
-                        }
+                            priceSize,
+                            toggle = if (preview != null) null else ({ expanded = !expanded }),
+                        )
                         if (
-                            quote.current == null &&
+                            preview == null && quote.current == null &&
                                 !loading &&
                                 (prefs.getBoolean(PriceUpdateJobService.KEY_API_ERROR, false) ||
                                     quote.rows.none { it.endTime.toInstant() > clock })
@@ -425,147 +422,33 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
             val panelHeight = (limit - 57.dp - gap).coerceAtLeast(64.dp)
             val small = tight || panelHeight < 291.dp
             val shortDays = panelHeight < 235.dp || (small && narrowScreen)
-            // Only the content can scroll at extreme font sizes. The dock stays on the safe edge.
-            Column(
-                Modifier.fillMaxWidth()
-                    .heightIn(max = panelHeight)
-                    .clipToBounds()
-                    .verticalScroll(scroll),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Lens(
-                    Modifier.fillMaxWidth().testTag("outlook"),
-                    radius = if (small) 24.dp else 30.dp,
-                ) {
-                    AnimatedContent(
-                        tab to frame,
-                        contentKey = {
-                            Triple(it.first, it.second.market, it.second.rows.isEmpty())
-                        },
-                        transitionSpec = {
-                            (fadeIn(tween(170, 92)) togetherWith fadeOut(tween(110))).using(
-                                SizeTransform { _, _ -> tween(305, easing = FastOutSlowInEasing) }
-                            )
-                        },
-                        contentAlignment = Alignment.Center,
-                        label = "Panel",
-                    ) { (panel, quote) ->
-                        Column(
-                            Modifier.fillMaxWidth()
-                                .padding(
-                                    horizontal = if (small) 13.dp else 16.dp,
-                                    vertical = if (small) 9.dp else 14.dp,
-                                )
-                        ) {
-                            PanelHeading(
-                                panel,
-                                if (panel == 0) quote.market.unit(prefs) else "",
-                                small,
-                            )
-                            Spacer(Modifier.height(if (small) 5.dp else 9.dp))
-                            if (quote.rows.isEmpty()) {
-                                Box(
-                                    Modifier.fillMaxWidth()
-                                        .height(minOf(148.dp, panelHeight * .56f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (loading || switching)
-                                        CircularProgressIndicator(
-                                            Modifier.size(25.dp),
-                                            strokeWidth = 3.dp,
-                                        )
-                                    else Ink(stringResource(R.string.current_price_unavailable))
-                                }
-                            } else
-                                when (panel) {
-                                    0 ->
-                                        PriceCurve(
-                                            quote.rows,
-                                            quote.market,
-                                            inspection,
-                                            { inspection = it },
-                                            height =
-                                                (panelHeight - (if (small) 52.dp else 74.dp))
-                                                    .coerceIn(72.dp, 183.dp),
-                                        )
-                                    1 ->
-                                        Planner(
-                                            quote.rows,
-                                            quote.market,
-                                            clock,
-                                            small,
-                                            panelHeight < 235.dp,
-                                        )
-                                    2 ->
-                                        DailyRows(
-                                            quote.days,
-                                            quote.market,
-                                            small,
-                                            minimal = shortDays,
-                                        ) {
-                                            day = it
-                                        }
-                                }
-                        }
-                    }
-                }
-            }
+            val curveHeight = layout.curveHeight(panelHeight, small, gap, safe.calculateBottomPadding())
+            OutlookSlot(outlookState, panelHeight, curveHeight, small, shortDays)
             Spacer(Modifier.height(gap))
-            Dock(tab) {
-                inspection = -1
-                tab = it
+            if (preview != null) Spacer(Modifier.height(57.dp))
+            else Dock(if (outlookState.hidden) -1 else outlookState.tab, outlookState.slide) {
+                outlookState.press(it)
+                scope.launch { scroll.scrollTo(0) }
             }
         }
-        BoxWithConstraints(
-            Modifier.fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(
-                    horizontal = if (shortWide) 12.dp else 16.dp,
-                    vertical = if (shortWide) 6.dp else 11.dp,
-                )
-                .clipToBounds()
-                .graphicsLayer { alpha = dayVisibility * (1f - reveal * 2.5f).coerceIn(0f, 1f) }
-                .then(if (page != null || day >= 0) Modifier.clearAndSetSemantics {} else Modifier),
-            contentAlignment = Alignment.Center,
+        DashboardPanels(
+            layout,
+            Modifier.graphicsLayer { alpha = dayVisibility * (1f - reveal * 2.5f).coerceIn(0f, 1f) }
+                .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
+            content = content,
+            outlook = outlook,
+        )
+        Box(
+            Modifier.fillMaxSize().zIndex(if (expansion > 0f || outlookState.details) 1f else 0f).graphicsLayer {
+                alpha = dayVisibility * (1f - reveal * 2.5f).coerceIn(0f, 1f)
+            }.then(if (dayVisible || page != null) Modifier.clearAndSetSemantics {} else Modifier)
         ) {
-            val available = maxHeight
-            if (dual) {
-                Row(
-                    Modifier.widthIn(max = 1140.dp).fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(if (shortWide) 14.dp else 28.dp),
-                ) {
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        content()
-                    }
-                    Column(
-                        Modifier.weight(1.08f).fillMaxHeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Bottom,
-                    ) {
-                        outlook(available)
-                    }
-                }
-            } else {
-                Column(
-                    Modifier.widthIn(max = 580.dp).fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Column(
-                        Modifier.weight(1f).fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        content()
-                    }
-                    outlook((available - (if (compact) 221.dp else 264.dp)).coerceAtLeast(150.dp))
-                }
-            }
+            DashboardOutlook(outlookState, outlookData, scroll, expansion, preview != null)
         }
+        if (preview != null) return@BoxWithConstraints
         Box(
             Modifier.graphicsLayer { alpha = dayVisibility }
-                .then(if (day >= 0) Modifier.clearAndSetSemantics {} else Modifier)
+                .then(if (dayVisible || outlookState.details) Modifier.clearAndSetSemantics {} else Modifier)
         ) {
             SettingsOverlay(
                 page,
@@ -577,11 +460,110 @@ private fun MainActivity.Dashboard(route: Intent?, handled: () -> Unit) {
                 navigate = { page = it },
             )
         }
-        DailySheet(days, day, market, dayProgress) { day = -1 }
+        DailySheet(days, day, market, dayProgress, dayTransition) { day = -1 }
     }
 }
 
-private data class QuoteFrame(
+/** Use identical columns, insets and header/dock positions in the framing editor. */
+internal class DashboardLayout(width: Dp, private val height: Dp, private val fontScale: Float) {
+    val aspect = width.coerceAtLeast(1.dp) / height.coerceAtLeast(1.dp)
+    val wide = width > height * .82f
+    val dual = (width >= 690.dp && wide) || (width > height && width >= 485.dp)
+    val compact = height < 780.dp || fontScale > 1.15f
+    val shortWide = wide && height < 530.dp
+    val sidePadding = if (shortWide) 12.dp else 16.dp
+    val rowLimit = 1140.dp
+    val chartWeight = 1.08f
+
+    fun priceSize(room: Dp) = when {
+        !wide && fontScale <= 1.15f && room < 195.dp -> 45
+        compact || (!wide && room < 224.dp) -> 54
+        else -> 73
+    }
+
+    // Keep the centre of the landscape visible between the price and chart.
+    // Give space back to the controls first on narrow windows or with large text.
+    fun panelGap(available: Dp): Dp {
+        val minimum = if (shortWide) 14.dp else 28.dp
+        val panels = 574.dp * fontScale.coerceAtLeast(1f)
+        return minOf(available * .24f, available - panels).coerceAtLeast(minimum)
+    }
+
+    fun priceCenter(safeWidth: Dp): Dp {
+        if (!dual) return safeWidth / 2f
+        val row = minOf(safeWidth - sidePadding * 2, rowLimit)
+        val price = (row - panelGap(row)) / (1f + chartWeight)
+        return (safeWidth - row + price) / 2f
+    }
+
+    // A full-height plot can hide the bridge deck on a shorter phone.
+    // Fit the panel and dock in the lower 39.5% where the axis remains
+    // legible. Keep the full plot for enlarged text and two-column layouts.
+    fun curveHeight(panel: Dp, small: Boolean, gap: Dp, bottom: Dp): Dp {
+        val heading = if (small) 52.dp else 74.dp
+        val limit = if (wide || fontScale > 1.15f) 183.dp else {
+            val space = height * .395f - bottom - 11.dp - 57.dp - gap - heading
+            // Even at 106 dp the four vertical labels are 16.4 dp apart.
+            space.coerceIn(106.dp, 183.dp)
+        }
+        return (panel - heading).coerceIn(72.dp, limit)
+    }
+}
+
+@Composable
+internal fun DashboardPanels(
+    layout: DashboardLayout,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+    outlook: @Composable ColumnScope.(Dp) -> Unit,
+) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(
+                horizontal = layout.sidePadding,
+                vertical = if (layout.shortWide) 6.dp else 11.dp,
+            )
+            .then(modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        val available = maxHeight
+        if (layout.dual) {
+            val width = minOf(maxWidth, layout.rowLimit)
+            Row(
+                Modifier.width(width).fillMaxHeight(),
+                horizontalArrangement = Arrangement.spacedBy(layout.panelGap(width)),
+            ) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    content = content,
+                )
+                Column(
+                    Modifier.weight(layout.chartWeight).fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom,
+                ) {
+                    outlook(available)
+                }
+            }
+        } else {
+            Column(
+                Modifier.widthIn(max = 580.dp).fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    content = content,
+                )
+                outlook((available - (if (layout.compact) 221.dp else 264.dp)).coerceAtLeast(150.dp))
+            }
+        }
+    }
+}
+
+internal data class QuoteFrame(
     val market: Market,
     val rows: List<PriceEntry>,
     val current: PriceEntry?,
@@ -589,10 +571,10 @@ private data class QuoteFrame(
 )
 
 @Composable
-private fun Header(
+internal fun Header(
     market: Market,
-    anchor: Modifier,
     switching: Boolean,
+    onSettingsCenter: (Offset) -> Unit,
     choose: (String, String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -625,10 +607,14 @@ private fun Header(
                                 false,
                                 Modifier.weight(1f, fill = false),
                                 abbreviate = narrow,
+                                followZones = true,
                                 onChange = choose,
                             )
                             if (place.region.hasMultipleAreas())
-                                MarketChoice(place.region, place.zone, true, onChange = choose)
+                                MarketChoice(
+                                    place.region, place.zone, true,
+                                    onChange = choose,
+                                )
                         }
                     }
                     if (switching)
@@ -655,7 +641,7 @@ private fun Header(
                 }
             }
             // The interactive glass is drawn in SettingsOverlay, even when closed.
-            Spacer(anchor.size(48.dp))
+            Spacer(Modifier.size(48.dp).onGloballyPositioned { onSettingsCenter(it.boundsInRoot().center) })
         }
     }
 }
@@ -666,8 +652,8 @@ private fun PriceHero(
     market: Market,
     loading: Boolean,
     open: Boolean,
-    compact: Boolean,
-    toggle: () -> Unit,
+    priceSize: Int,
+    toggle: (() -> Unit)?,
 ) {
     val prefs = LocalSettings.current
     val unit = market.unit(prefs)
@@ -682,17 +668,14 @@ private fun PriceHero(
     ) {
         Ink(
             value,
-            when {
-                compact || value.length > 6 -> 54
-                else -> 73
-            },
+            if (value.length > 6) minOf(priceSize, 54) else priceSize,
             780,
             Modifier.weight(1f, fill = false),
             lines = 1,
         )
-        if (entry != null) Ink(unit, 17, 650, Modifier.padding(start = 9.dp, top = 23.dp))
+        if (entry != null) Ink(unit, 17, 650, Modifier.padding(start = 9.dp, top = if (priceSize < 54) 17.dp else 23.dp))
     }
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(if (priceSize < 54) 2.dp else 6.dp))
     val angle by animateFloatAsState(if (open) 180f else 0f)
     val description =
         stringResource(
@@ -825,23 +808,35 @@ internal fun PanelHeading(index: Int, suffix: String = "", small: Boolean = fals
 }
 
 @Composable
-internal fun Dock(index: Int, onSelect: (Int) -> Unit) {
+internal fun Dock(index: Int, drag: Float = 0f, onSelect: (Int) -> Unit) {
     val tabs =
         listOf(
             R.string.dashboard_prices_tab,
             R.string.dashboard_plan_tab,
             R.string.dashboard_daily_tab,
         )
-    val slide by animateFloatAsState(index.toFloat(), spring(.82f, 405f))
+    var last by remember { mutableIntStateOf(index.coerceAtLeast(0)) }
+    if (index >= 0) SideEffect { last = index }
+    val anchor = if (index == -1) last else index
+    // A new selection after hiding starts at the pressed button. Only slide
+    // between selections that were actually visible together.
+    val slide by key(index >= 0) {
+        animateFloatAsState(
+            (anchor - drag).coerceIn(0f, 2f),
+            if (drag == 0f) spring(.82f, 405f) else snap(),
+        )
+    }
+    val indicator by animateFloatAsState(if (index < 0) 0f else 1f, MotionScheme.expressive().defaultEffectsSpec())
     Lens(Modifier.width(206.dp).testTag("dock"), radius = 32.dp, small = true, tint = frost(true)) {
         Box(Modifier.padding(4.dp)) {
             Box(
                 Modifier.offset { IntOffset((slide * 66.dp.toPx()).toInt(), 0) }
-                    .size(66.dp, 49.dp)
+                    .size(66.dp, 49.dp).testTag("dock-indicator")
                     .graphicsLayer {
-                        val stretch = kotlin.math.abs(slide - index).coerceAtMost(1f)
-                        scaleX = 1f + stretch * .23f
-                        scaleY = 1f - stretch * .14f
+                        val stretch = kotlin.math.abs(slide - anchor).coerceAtMost(1f)
+                        alpha = indicator
+                        scaleX = (.72f + .28f * indicator) * (1f + stretch * .23f)
+                        scaleY = (.72f + .28f * indicator) * (1f - stretch * .14f)
                     }
                     .background(
                         Brush.verticalGradient(listOf(Color(0xff4c6da4), Color(0xff28457d))),

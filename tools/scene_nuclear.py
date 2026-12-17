@@ -2,7 +2,7 @@
 from hillside import lighting, key, moments, foliage, color
 
 wide = 'wide' in args
-extent = 17.7 if wide else 11.7
+extent = 23.5 if wide else 15.5
 waterline = -1.14
 
 surface('Cast stone', 'd9cfc3', .71, texture=('b4a99f', (5.6, 5.6, .69), .009))
@@ -24,7 +24,7 @@ lake.nodes['Bump'].inputs['Distance'].default_value = .015
 
 
 def ripples(i, j):
-    x = .115*i - (18.4 if wide else 12.42)
+    x = .115*i - (24.15 if wide else 16.1)
     d = j*.125 - (69 if wide else 111)
     wave = .0032*sin(.94*x+3.35*d+cos(x+.61*d))
     wave += .0017*cos(.92*x-7.4*d+sin(.51*x+2.3*d))
@@ -33,7 +33,7 @@ def ripples(i, j):
     return xyz(x,d,waterline+wave*wind)
 
 
-grid_mesh('Lake',320 if wide else 216,600 if wide else 936,ripples,'Fjord')
+grid_mesh('Lake',420 if wide else 280,600 if wide else 936,ripples,'Fjord')
 
 
 def mathnode(tree, op, a, b):
@@ -260,7 +260,7 @@ def sedge(p, h):
     groundcover.leaf(p-up*.043,q,rand(.12,.24)*h,a+pi/2,choose([0,0,1,2,2,3,4]),h*.25)
 
 
-slab(0,9.5,-.9,38,19,1.78,'Moss bed')
+slab(0,9.5,-.9,50,19,1.78,'Moss bed')
 # Uneven clearings and loose copses break the transition to the distant forest.
 for i in range(round(extent*4)):
     a = -extent + i*.5

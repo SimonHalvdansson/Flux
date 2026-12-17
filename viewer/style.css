@@ -28,7 +28,10 @@ small,#info,#hint{color:#aab2b0;font-size:12px}
 #stage{background:radial-gradient(ellipse at center,#2a3032,#0f1214)}
 #viewport{display:grid;place-items:center}
 #viewport canvas{max-height:100%;max-width:100%;box-shadow:0 0 0 1px #ffffff14;touch-action:none}
-nav,aside,footer,#status{position:absolute;display:flex;align-items:center;padding:5px;background:#171d20dc;backdrop-filter:blur(20px);border-radius:18px;box-shadow:0 0 0 1px #fff2,0 6px 28px #0002;gap:3px}
+nav,aside,footer,#status,#framing{position:absolute;display:flex;align-items:center;padding:5px;background:#171d20dc;backdrop-filter:blur(20px);border-radius:18px;box-shadow:0 0 0 1px #fff2,0 6px 28px #0002;gap:3px}
+#framing{right:18px;top:76px}
+#framing select{font-size:13px}
+#viewport .dashboard{margin:auto}
 nav{top:18px;left:18px}aside{top:18px;right:18px}footer{bottom:22px;left:50%;transform:translateX(-50%);white-space:nowrap}
 button,select,#home{appearance:none;font:550 13px/16px "Segoe UI",sans-serif;cursor:pointer;border:none;background:none;padding:11px 14px;border-radius:13px;color:#e9edeb;line-height:16px;transition:background .2s}
 select{font-size:15px;font-weight:600;padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,#c2cbc5 50%),linear-gradient(135deg,#c2cbc5 50%,transparent 50%);background-position:calc(100% - 15px) 16px,calc(100% - 10px) 16px;background-size:5px 5px;background-repeat:no-repeat}
@@ -42,12 +45,38 @@ input{width:min(22vw,280px);accent-color:#d1e9ad;cursor:pointer}
 #hint{left:auto;right:18px}
 #status{left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 20px}
 #status:empty{display:none}
+.gutters footer{left:18px;bottom:50px;transform:none;width:258px;flex-wrap:wrap;justify-content:center}
+.gutters label{margin:0 6px;gap:10px}
+.gutters input{width:133px}
+.inset #viewport{top:137px;bottom:82px}
 @media(max-width:1200px){#hint,#info{display:none}}
 @media(max-width:650px){nav{top:9px;left:8px}aside{right:8px;top:9px}button,#home{padding-inline:8px}button{font-size:12px}select{font-size:12px;padding-left:0;max-width:calc(100vw - 72px)}footer{bottom:10px}label{margin-inline:2px;gap:4px}input{width:17vw}}
-@media(max-width:450px){aside{top:65px}footer{flex-wrap:wrap;justify-content:center;width:215px}input{width:92px}}
+@media(max-width:650px){#framing{top:64px;right:8px}#framing select{padding-left:8px}}
+@media(max-width:540px){#place{max-width:calc(100vw - 288px)}}
+@media(max-width:450px){
+    nav{left:50%;transform:translateX(-50%)}
+    #place{max-width:calc(100vw - 76px)}
+    aside{top:65px;left:8px;right:auto}
+    button{padding-inline:6px}
+    footer{flex-wrap:wrap;justify-content:center;width:215px}input{width:92px}
+    .inset #viewport{top:122px;bottom:110px}
+}
+@media(max-width:387px){aside{left:auto;right:8px}#framing{top:120px}.inset #viewport{top:178px}}
+.narrow nav,.narrow aside{top:9px}
+.narrow nav{left:9px}
+.narrow aside,.narrow #framing{right:9px}
+.narrow #framing{top:65px}
+.narrow button,.narrow #home{font-size:12px;padding-inline:8px}
+.narrow #home{font-size:24px}
+.narrow select{font-size:13px;padding-left:6px}
+.narrow #place{max-width:166px}
+.narrow footer{left:9px;bottom:10px;width:211px}
+.narrow label{margin:0 2px;gap:5px}
+.narrow input{width:96px}
+.narrow #info,.narrow #hint{display:none}
 @media(min-width:960px){#tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:1200px){#tiles{grid-template-columns:repeat(5,minmax(0,1fr))}#tiles[data-collection="Cities"]{grid-template-columns:repeat(6,minmax(0,1fr))}h2{font-size:16px}}
 @media(min-width:1410px){#tiles{grid-template-columns:repeat(7,minmax(0,1fr))}}
-@media(max-width:520px){#tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 12px}h2{font-size:15px}h2:after{display:none}figure{border-radius:15px}header{height:68px}.intro{margin:24px 0}}
+@media(max-width:520px){#collections button{padding:10px 9px;gap:4px;font-size:13px}#tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 12px}h2{font-size:15px}h2:after{display:none}figure{border-radius:15px}header{height:68px}.intro{margin:24px 0}}
 @media(prefers-reduced-motion: reduce){figure img,#collections button{transition:none}}
 

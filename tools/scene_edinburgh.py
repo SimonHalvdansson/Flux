@@ -1,10 +1,12 @@
-"""Edinburgh Castle, a late-autumn view up an Old Town close.
+"""Edinburgh Castle, a late-autumn view up an Old Town close."""
 
-The castle, city roofs and shopfronts have progressively larger architectural
-scales towards the camera. The two views use the same buildings and lights.
-"""
+from hillside import aim_camera, color, foliage, key, moments
 
-from hillside import color, foliage, key, moments
+# Palace casements, town houses and street-level detail all use the same
+# 1:4 miniature scale. The long rise to Castle Rock creates the depth.
+# Look a little uphill from beyond the bend. This brings the crow-stepped
+# gables into the gap between the dashboard's time and price curve.
+aim_camera(xyz(0,-111,3.03),-1.25)
 
 
 # Sandstone courses use local object coordinates on each building. Add fine
@@ -127,7 +129,7 @@ class Front:
 
 # Keep the upper flag clear of the 20:9 phone crop. The whole crag, its
 # planting and the floodlights share the same elevation datum.
-castle_level=-.71
+castle_level=2.62
 
 
 def saltire(x,d,z,h,w=None):
@@ -168,7 +170,9 @@ def ridges():
         # Soft interlocking shoulders with heather, shallow gullies and a few
         # broken tree lines. The scale of the folds increases towards the town.
         vs,fs,values=[],[],[]
-        count,rows=881,18
+        # The hills are much farther away than the castle. Continue both
+        # shoulders past the phone crop so they stay behind it on an orbit.
+        count,rows=1781,18
         def field(x,y):
             return noise((x,y,layer*.936+13.91))
         for i in range(count):
@@ -204,6 +208,7 @@ def ridges():
         nt.links.new(em.inputs[0].links[0].from_socket,mist.inputs[0])
         nt.links.new(mist.outputs[0],em.inputs[0])
         hill=far_mesh('Pentland Hills',vs,fs,mat)
+        hill.parent=sc.objects['Sun and sky']
         attr=hill.data.attributes.new('Hillside light','FLOAT','POINT')
         attr.data.foreach_set('value',values)
 
@@ -538,6 +543,7 @@ def castle():
         lamp('Castle illumination',xyz(*source)+offset,power,1.24,'ffba6d',xyz(*target)+offset)
 
 
+rock_start=set(sc.objects)
 crag()
 outcrops()
 castle()
@@ -545,8 +551,7 @@ detail.emit('Palace • courses and mullions',.004)
 
 
 def primary():
-    # Close walls, rooflines and pavement share camera motion in the app.
-    # Keep each roof plane below the construction exporter's vertex limit.
+    # Flush each block of buildings before moving on to the next district.
     group('09  •  Royal Mile silhouettes')
     for item in solids:
         box(*item)
@@ -555,6 +560,9 @@ def primary():
     solids.clear()
     surfaces.clear()
 
+
+primary()
+rock=set(sc.objects)-rock_start
 
 # At the head of the close the road bends behind a retaining wall.
 # Stone setts follow the curve, with a slight camber and two paved footways.
@@ -572,7 +580,7 @@ east=[(13.3,-32),(9.79,-24.4),(7.73,-16.4),(7.24,-12.71),
 
 
 def height(d):
-    return -9.52+.117*d-.00135*d*d
+    return -9.52+.139*d-.00079*d*d
 
 
 def verge(path,d):
@@ -581,6 +589,10 @@ def verge(path,d):
         j+=1
     a,b=path[j],path[j+1]
     l=b[1]-a[1]
+    if d<a[1]:
+        # Continue the curb past the last tenement, easing into a straight
+        # approach instead of extrapolating the cubic around another bend.
+        return a[0]+(b[0]-a[0])/l*11*(exp((d-a[1])/11)-1)
     t=(d-a[1])/l
     q,r=path[max(j-1,0)],path[min(j+2,len(path)-1)]
     u=l*(b[0]-q[0])/(b[1]-q[1])
@@ -614,18 +626,19 @@ def causeway():
     group('11  •  Granite setts')
     rng.seed(426)
     vs,fs=[],[]
-    for j in range(52):
-        d=j-35
-        vs.extend([xyz(x,d,height(d)-.075) for x in (-29,29)])
+    # Continue the close down the hill, including the outer paving visible
+    # on a wide lens. Leave the retaining wall beyond the bottom camera ray.
+    for j in range(118):
+        d=j-101
+        vs.extend([xyz(x,d,height(d)-.075) for x in (-70,70)])
         if j: fs.append((2*j-2,2*j-1,2*j+1,2*j))
     surfaces.append(('Leith wynd',vs,fs,mortar))
-    d=-34.
+    d=-100.
     while d<13:
         span=gutter(d)[1]-gutter(d)[0]
-        size=max(.54,min(1,.75-.014*d))
-        n=int(span/(.525*size))
+        n=int(span/.41)
         stagger=rand(.22,.78)
-        step=rand(.293,.365)*size
+        step=rand(.228,.285)
         for j in range(n+1):
             s=max(0,(j-stagger)/n)+.006/span
             t=min(1,(j+1-stagger)/n)-.006/span
@@ -634,17 +647,27 @@ def causeway():
     detail.emit('Coursed granite setts',.047)
     for side in (0,1):
         for j in range(7 if not side else 5):
-            d=-34.+rand(-1.1,0)
+            d=-100.+rand(-1.1,0)
             while d<13:
-                scale=max(.54,min(1,.76-.014*d))
-                step=rand(.91,1.35)*scale
+                step=rand(.774,1.147)
                 edge=-.083 if not j else .236+.779*(j-1)
                 footstone(side,edge+.009,edge+(.31 if not j else .77),d+.007,d+step-.007,
                           .156 if not j else .14,granite if j%3==0 else marls)
                 d+=step
+        # Larger sandstone flags cover the forecourts outside the kerbs.
+        start = .236+.779*(6 if not side else 4)
+        for j in range(33):
+            d=-100.+rand(-1.4,0)
+            while d < -20:
+                step=rand(.97,1.56)
+                edge=start+j*1.23
+                footstone(side,edge+.009,edge+1.219,d+.009,d+step-.009,.14,
+                          granite if j in (0,7,18) else marls)
+                d+=step
     detail.emit('Curb and paving flags',.021)
 
 
+street_start = set(sc.objects)
 causeway()
 
 # Tenements. Copings, cills, dividing rails and hipped slate valleys are all
@@ -844,10 +867,10 @@ def terraces():
         (9.,12.19,3.41,0,3,4,1,False),
         (7.82,9.83,4.83,5.12,1,3,0,True),
         (6.36,8.17,3.45,4.02,1,2,2,True),
-        (6.54,8.42,2.43,2.91,2,2,3,False),
-        (5.7,7.17,2.1,2.36,2,2,1,False),
-        (4.17,6.45,1.97,0,3,2,0,False),
-        (4.,5.4,1.62,0,3,2,2,True)]):
+        (6.54,9.71,2.43,2.91,2,2,3,False),
+        (5.7,8.54,2.1,2.36,2,2,1,False),
+        (4.17,8.94,1.97,0,3,2,0,False),
+        (4.,7.84,1.62,0,3,2,2,True)]):
         west_flats.append(tenement(west[i],west[i+1],l,h,peak,ground,
                                    storeys,bays,freestone[color_index],stepped))
     east_flats=[]
@@ -1089,15 +1112,15 @@ def bollard(x,d,s):
 
 
 group('12  •  Wrought iron')
-bracket(left[0][0],left[0][1]*.391,8.33,1.223)
-bracket(left[2][0],left[2][1]*.447,4.87,.903)
+bracket(left[0][0],left[0][1]*.391,7.66,.78)
+bracket(left[2][0],left[2][1]*.447,4.87,.673)
 bracket(left[4][0],-left[4][1]*.272,3.09,.55)
-bracket(right[1][0],-right[1][1]*.421,6.77,1.09)
+bracket(right[1][0],-right[1][1]*.421,6.77,.73)
 
 for side,positions in enumerate(((-4.07,-.19,3.42,6.82),
                                  (-21.7,-14.16,-7.23,-2.11,5.22))):
     for d in positions:
-        bollard(gutter(d)[side]+(.133 if side else -.133),d,.814-.028*d)
+        bollard(gutter(d)[side]+(.133 if side else -.133),d,.88)
 detail.emit('Gaslights, scrolls and bollards')
 
 def pend():
@@ -1133,7 +1156,7 @@ def high_kirk():
     # The crown of St Giles' picks up the skyline at the east end of the
     # landscape crop. Open, double-ribbed flying buttresses carry the lantern.
     group('11  •  High Kirk')
-    f=Front(14.412,14.35,-1.318,-.288)
+    f=Front(11.6,-13.35,-2.21,-.288)
     w,h=1.93,6.832
     f.block(0,w/2,h/2,w,w,h,rampart)
     center=f.p(0,w/2,h)
@@ -1203,33 +1226,6 @@ def old_town():
         city_house(x,d,z,w,l,h,choose([freestone[3],freestone[1],freestone[0]]),roof,
                    angle,floors=storeys,bays=bays,roof_mat='slate',detail=1,
                    chimney=2 if bays>3 else 1,trim_mat='stone',door=False)
-    streets=[]
-    for sign in (-1,1):
-        for j in range(3):
-            d=(4.7,10.66,15.54)[j]
-            x=8.7+.52*j
-            while x<19.5:
-                w=rand(1.37,3.11)*(1-j*.127)
-                z=-7.99+2.75*j
-                h=rand(5.84-j*1.55,8.18-j*1.61)
-                roof=choose(['gable','gable','hip','step','front'])
-                city_house(sign*(x+w*.44),d+rand(-.57,.69),z,w,rand(1.42,2.13),h,
-                           choose(['stone','sandstone','cream']),roof,rand(-.35,.44),
-                           floors=4,bays=3,roof_mat='slate',detail=0,door=False)
-                x+=w
-            streets.append((sign,j,d,x))
-
-    # Continue the same closes beyond each side, using a separate seed so the
-    # widths and lighted windows behind the castle keep their original rhythm.
-    rng.seed(753)
-    for sign,j,d,x in streets:
-        while x<24.:
-            w=rand(1.73,2.91)*(1-j*.116)
-            city_house(sign*(x+w*.438),d+rand(-.39,.43),-7.99+2.75*j,w,rand(1.62,2.13),
-                       rand(6.32-j*1.57,8.14-j*1.51),choose(['stone','sandstone']),
-                       choose(['gable','step','hip']),rand(-.34,.38),floors=4,bays=3,
-                       roof_mat='slate',detail=0,door=False)
-            x+=w
     for x,d,w,l,h,z,roof,angle,wall in [
         (-20.34,-6.81,4.91,5.17,11.74,-11.17,'gable',.212,1),
         (-23.88,-5.93,3.86,4.84,12.14,-11.29,'step',-.47,0),
@@ -1238,9 +1234,20 @@ def old_town():
         city_house(x,d,z,w,l,h,freestone[wall],roof,angle,floors=4,bays=4,detail=1,
                    dormers=3,chimney=2,door=False,trim_mat='stone',roof_mat='slate')
 
+    # Continue around both corners so a wider lens still looks onto real
+    # streets. Leave a narrow lane between the shops and the next terrace.
+    for hand in (-1,1):
+        for i in range(4):
+            d=-27+2.3*i
+            x=hand*(25.4+8.4*i)
+            # Level footings meet the sloping pavement at the street corners.
+            box(xyz(x,d,height(d)-.75),(8.54,7.44,1.55),cap,.026,.19*hand-yaw)
+            city_house(x,d,height(d),8.5,7.4,rand(10.5,13.2),freestone[i%3],
+                       'step' if i%3 else 'gable',.19*hand,floors=4,bays=3,
+                       roof_mat='slate',dormers=2,chimney=2,trim_mat='stone',detail=1)
+
 
 old_town()
-high_kirk()
 primary()
 
 # Individual stems and folded petals give the near baskets a soft silhouette.
@@ -1331,10 +1338,10 @@ def barrel(x,d,s,species):
 
 group('12  •  Shop flowers')
 rng.seed(764)
-hanging(left[1][0],-left[1][1]*.489,3.71,1.124,[0,1,2,4,3])
+hanging(left[1][0],-left[1][1]*.489,3.71,.79,[0,1,2,4,3])
 hanging(left[2][0],-left[2][1]*.472,2.71,.711,[0,1,2,4])
 hanging(left[3][0],left[3][1]*.421,1.988,.437,[1,3,4,6])
-barrel(-7.722,-18.93,1.382,[1,3,3,5,6])
+barrel(-7.722,-18.93,.85,[1,3,3,5,6])
 barrel(2.132,-4.44,.632,[0,1,3,4])
 barrel(4.391,-.653,.515,[1,3,5,6])
 detail.emit('Trailing flowers and barrel planters')['breeze'] = .32
@@ -1418,9 +1425,10 @@ def rowan(p,h,width,branches):
 
 group('12  •  Autumn rowans')
 rng.seed(852)
-rowan(xyz(-11.58,-9.74,-10.851),22.86,3.983,23)
+rowan(xyz(-12.38,-8.74,-10.851),21.4,4.75,27)
 rowan(xyz(5.823,5.716,-8.756),8.176,1.431,20)
-rowan(xyz(-10.374,-32.836,-15.471),3.784,2.094,11)
+for x,d,h in [(-21.81,-32.,10.84),(22.97,-33.,9.74)]:
+    rowan(xyz(x,d,height(d)),h,3.74,17)
 detail.emit('Old Town rowans')['breeze'] = .46
 gorse=[foliage('Rock garden '+h,h) for h in
        ('556a32','495327','7d842e','9e9a3f','6c6f2d','6f812d','384c29','b3a640')]
@@ -1448,18 +1456,6 @@ def scramble(p,width,out):
                  up*width*.234,choose(gorse))
 
 
-group('12  •  Herbaceous banks')
-rng.seed(847)
-for a,t,w in sprigs:
-    out=xyz(cos(a),sin(a),0)
-    scramble(ledge(a,t)+out*.348,w,out)
-for _ in range(29):
-    a=rand(-3.04,-.14)
-    out=xyz(cos(a),sin(a),0)
-    scramble(ledge(a,rand(.876,.973))+out*.106,rand(.164,.47),out)
-detail.emit('Ivy and gorse on Castle Rock')['breeze'] = .18
-
-
 # Warm bounce from the opposite facades reveals the planting beneath the
 # cornices, which is in deep shade while the sun is low.
 for pos,target,power,size in [
@@ -1469,3 +1465,56 @@ for pos,target,power,size in [
     ((5.93,-6.92,-5.955),(2.983,-4.156,-7.456),109,3.27),
     ((7.561,.674,1.33),(5.33,6.251,-3.463),268,3.18)]:
     lamp('Reflected shop light',xyz(*pos),power,size,'ffd199',xyz(*target))
+
+# The pavement, shopfronts, lanterns and planting were drawn in metres.
+# Position the complete street as one rigid model, including the lights.
+for ob in set(sc.objects)-street_start:
+    ob.location = xyz(0,-54,2.38) + ob.location*.25
+    if ob.type=='LIGHT':
+        ob.data.exposure -= 4
+        if ob.data.type=='AREA':
+            ob.data.size *= .25
+        else:
+            ob.data.shadow_soft_size *= .25
+    else:
+        ob.scale *= .25
+
+
+group('12  •  Herbaceous banks')
+rng.seed(847)
+for a,t,w in sprigs:
+    out=xyz(cos(a),sin(a),0)
+    scramble(ledge(a,t)+out*.348,w,out)
+for _ in range(29):
+    a=rand(-3.04,-.14)
+    out=xyz(cos(a),sin(a),0)
+    scramble(ledge(a,rand(.876,.973))+out*.106,rand(.164,.47),out)
+ivy=detail.emit('Ivy and gorse on Castle Rock')
+ivy['breeze'] = .18
+for ob in rock|{ivy}:
+    ob.location += xyz(0,-9.,0)
+
+
+# Rows step up the slope behind the shops. Widths and floor heights
+# stay in the same range all the way up to the castle.
+group('11  •  Stepped closes')
+rng.seed(753)
+for j,(d,level) in enumerate([(-45,-1.23),(-39,-1.61),(-30,-1.88),(-22,-2.04),
+                              (-14,-2.2),(-5,-2.2),(4,-2.45),(14,-2.37),(29,-2.4)]):
+    slab(0,d,level-3,66,15.5,6,freestone[1])
+    x=-28.
+    while x<28:
+        width=rand(1.46,3.42)
+        center=x+width*.5
+        x+=width
+        if (d>=4 and abs(center)<15) or (abs(center-11.6)<2.5 and d==-14):
+            continue
+        floors=choose([3,3,4,4,5]) if abs(center)>6 else choose([3,3,4])
+        h=floors*rand(.73,.92)
+        roof=choose(['gable','hip','step','front'])
+        city_house(center,d+rand(-.61,.79),level,width,rand(1.63,2.71),h,
+                   choose([freestone[0],freestone[1],freestone[3]]),roof,rand(-.31,.32),
+                   floors=floors,bays=max(2,round(width/.65)),roof_mat='slate',
+                   detail=1 if j<5 else 0,door=False)
+high_kirk()
+primary()

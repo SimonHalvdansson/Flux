@@ -1,18 +1,33 @@
 """Solar polder. Executed in the landscapes.py namespace."""
 
-from hillside import color, key, moments, palettes
+from math import degrees
+from random import Random
+from hillside import aim_camera, color, key, moments, palettes, pitch
 
-# Raise the far edge of the plain a little for the high viewpoint, keeping
-# the same projection as the other sites. The compound is on an oblique grid.
+# Keep the polder level and pitch the camera down over the oblique grid.
+# In portrait the dashboard leaves a narrow strip for the switchyard and
+# its surrounding panels. Step back to show the array on all four sides.
+portrait = 'wide' not in args
 rise = .154
 turn = .581
 across = xyz(1, 0, 0)
-depth = xyz(0, cos(rise), sin(rise))
-normal = across.cross(depth)
+depth = xyz(0, 1, 0)
+normal = up
 row = cos(turn)*across - sin(turn)*depth
 aisle = sin(turn)*across + cos(turn)*depth
 origin = 2.36*up
 orientation = Matrix((row, aisle, normal)).transposed().to_euler()
+track = 14.716
+level = Matrix.Rotation(-rise, 3, across)
+distance, shift = (132, 1.8) if portrait else (38, .8)
+retreat = xyz(shift, -distance*cos(pitch), distance*sin(pitch))
+
+
+def level_view(p):
+    return origin + level @ (p - origin + retreat)
+
+
+aim_camera(level_view(sc.camera.location), degrees(pitch + rise))
 
 
 def plot(x, y, z=0):
@@ -53,7 +68,10 @@ def rib(x,y,z,w,l,h,finish):
     a, b, c = w*row, l*aisle, h*normal
     details.face([p, p+a, p+a+c, p+c],idx)
     details.face([p+a, p+a+b, p+a+b+c, p+a+c],idx)
+    details.face([p+a+b, p+b, p+b+c, p+a+b+c],idx)
+    details.face([p+b, p, p+c, p+b+c],idx)
     details.face([p+c, p+a+c, p+a+b+c, p+b+c],idx)
+    details.face([p+b, p+a+b, p+a, p],idx)
 
 
 group('07  •  Reclaimed farmland')
@@ -69,7 +87,7 @@ def projection(nt, axis):
 
 
 # Key the colour of atmospheric perspective to the same changing sky hue.
-# All fields and hedgerows share one depth curve across compressed distance.
+# Fields and hedgerows share one depth curve beyond the service track.
 def veiled(m):
     nt = m.node_tree
     mist = nt.nodes.new('ShaderNodeEmission')
@@ -77,7 +95,7 @@ def veiled(m):
     haze = nt.nodes.new('ShaderNodeMapRange')
     haze.interpolation_type = 'SMOOTHSTEP'
     haze.inputs['From Min'].default_value = 18.3
-    haze.inputs['From Max'].default_value = 24.5
+    haze.inputs['From Max'].default_value = 31
     haze.inputs['To Min'].default_value = .052
     haze.inputs['To Max'].default_value = .53
     nt.links.new(projection(nt, depth), haze.inputs['Value'])
@@ -103,34 +121,51 @@ def ground_level(x,y):
     if y > -17.66:
         return -.05
     hummock = .075*sin(x*1.6+cos(y)) + .078*cos(.58*x+1.2*y) + .043*sin(3*y-.45*x)
-    return -.05 + hummock*min(1,(-17.66-y)*.4)
+    shoulder = min(1,max(0,(abs(x-track)-.83)*2))
+    return -.05 + hummock*min(1,(-17.66-y)*.4)*shoulder
+
+
+# Continue the near field to meet the wider portrait footprint. Keep the
+# same spacing so the irregular banks still line up with the culvert.
+extra_rows = 300 if portrait else 0
 
 
 def ground(i,j):
-    x, d = .25*i-22, .18*j-75.6
+    x, d = .25*i-30, .18*(j-extra_rows)-63
     return plain(x, d, ground_level(x*cos(turn)-d*sin(turn), x*sin(turn)+d*cos(turn)))
 
 
-grid_mesh('Plain',176,520,ground,'Polder')
+grid_mesh('Plain',240,450+extra_rows,ground,'Polder')
 
 # Keep the low willow silhouettes in the studio's backdrop layer. Light
 # changes gently across the woods instead of tracing mountain relief.
+# Carry the woods with the sky rig so the last row of crops always sits
+# in front of the trees when we step back to include the switchyard.
+tree_line = 7.54 if portrait else 9.19
+# An elevated view looks past the last field. Continue the woods below
+# the horizon and out to both sides, keeping the original planting seed.
+wood_base = -12
+outer_woods = Random(735)
+sky_transform = sc.objects['Sky'].parent.matrix_world
 for layer in range(3):
     canopies = Batch([atmosphere('Range • willow woods %s'%layer,
                                  [(0,3+layer),(1,4+layer)],1.07)])
-    d = 39-layer*5
+    d = 62-layer*7
     def line(t):
-        return (9.98 - layer*.092 + .043*sin(1.7*t+layer)
+        return (tree_line - layer*.092 + .043*sin(1.7*t+layer)
                 + .058*sin(3.7*t+8*layer) + .025*cos(7.6*t))
-    for i in range(960):
-        x = -19+i*.04
-        canopies.face([back(x,9.3,d),back(x+.04,9.3,d),back(x+.04,line(x+.04),d),back(x,line(x),d)],0)
+    def skyline(x,z):
+        return sky_transform @ back(x,z,d)
+    for i in range(-600,1800):
+        x = -24+i*.04
+        canopies.face([skyline(x,wood_base),skyline(x+.04,wood_base),
+                       skyline(x+.04,line(x+.04)),skyline(x,line(x))],0)
         if sin(.84*x+2*layer) > -.3:
             z = line(x)
-            h = rand(.04,.12)
-            canopies.face([back(x-.051,z-.08,d),back(x+.044,z-.04,d),
-                           back(x+.022,z+h*.86,d),back(x-.008,z+h,d),
-                           back(x-.035,z+h*.71,d)],0)
+            h = rand(.04,.12) if 0<=i<1200 else outer_woods.uniform(.04,.12)
+            canopies.face([skyline(x-.051,z-.08),skyline(x+.044,z-.04),
+                           skyline(x+.022,z+h*.86),skyline(x-.008,z+h),
+                           skyline(x-.035,z+h*.71)],0)
     woods = canopies.flush('Low woods')
     woods.visible_shadow = woods.visible_diffuse = woods.visible_glossy = False
     light = woods.data.attributes.new('Hillside light','FLOAT','POINT')
@@ -139,17 +174,17 @@ for layer in range(3):
 
 
 # Pasture and grain share parcel edges beneath the shelterbelts.
-borders = (18, 19.6, 20.82, 21.8, 22.52, 23.08, 23.55, 23.94)
+borders = (18, 20.6, 22.83, 24.67, 26.57, 28.18, 29.61, 31)
 crops = [('d4ae5e','97713b'), ('97a657','566c33'), ('c8b165','897f3c'),
          ('8b9651','556337'), ('bc8c62','916742')]
 field = Batch([veiled(surface('Polder • crop '+light, light,
                               texture=(dark, (.71,.94,1), .004))) for light,dark in crops])
 for k, (near,far) in enumerate(zip(borders, borders[1:])):
     shift = .73*(near-18)
-    x = -34
+    x = -40
     slope = .73*(far-near)
     while x < 30:
-        length = rand(3.3,10.12)*(1-k*.066)
+        length = rand(4.7,10.12)
         field.face([plain(x+shift,near,-.05),plain(x+shift+length,near,-.05),
                     plain(x+shift+length+slope,far,-.05),plain(x+shift+slope,far,-.05)],
                    rng.randrange(len(crops)))
@@ -193,28 +228,35 @@ for hedge in [(-17,22.2,.59,17,.19,1), (-13,21.4,.45,14,.121,.64),
     shelterbelt(*hedge)
 clumps.flush('Lowland windbreak')
 
-# Distant barns and their lit windows break the horizontal bands at night.
+# Barn gables and their lit windows break the horizontal bands at night.
 stead = Batch([veiled(surface('Farm limewash','c8b39a')),
-               veiled(surface('Farm tile','7c5241')), 'Amber'])
+               veiled(surface('Farm tile','7c5241')), 'Amber',
+               veiled(surface('Farm doors','4b594d'))])
 
 
 def barn(x,d,w):
     p = plain(x,d,-.05)
-    u, v, h = across*w, depth*(w*.51), up*(w*.22)
-    e = h*1.57
+    angle = .284*sin(x+d)
+    u = (across*cos(angle)+depth*sin(angle))*w
+    v = (depth*cos(angle)-across*sin(angle))*(w*.51)
+    h = up*(w*.247)
+    e = h*1.61
     stead.face([p,p+u,p+u+h,p+h],0)
+    stead.face([p+v+u,p+v,p+v+h,p+v+u+h],0)
     stead.face([p+u,p+u+v,p+u+v+h,p+u+.5*v+e,p+u+h],0)
     stead.face([p+v,p,p+h,p+.5*v+e,p+v+h],0)
     stead.face([p+h,p+u+h,p+u+.5*v+e,p+.5*v+e],1)
     stead.face([p+.5*v+e,p+u+.5*v+e,p+u+v+h,p+v+h],1)
-    for t in (.13,.28,.76):
+    q = p + .41*u - .008*v
+    stead.face([q,q+.223*u,q+.223*u+.87*h,q+.87*h],3)
+    for t in (.09,.23,.731,.871):
         q = p + t*u + .35*h - .03*v
-        stead.face([q,q+.074*u,q+.074*u+.31*h,q+.31*h],2)
+        stead.face([q,q+.064*u,q+.064*u+.28*h,q+.28*h],2 if t<.5 else 3)
 
 
-for farm in [(-13.01,20.42,.67),(-12.27,20.11,.89),(-11.41,20.76,.45),
-             (-2.85,20.75,.78),(-2.1,21.23,.48),(4.01,22.61,.62),
-             (9.89,20.17,.96),(11.08,20.02,.43)]:
+for farm in [(-19.28,24.63,2.47),(-16.57,25.12,2.89),(-13.51,25.76,1.75),
+             (-4.75,24.75,2.18),(-2.45,25.63,1.88),(3.61,27.31,2.12),
+             (10.19,24.17,2.96),(13.48,24.72,2.13)]:
     barn(*farm)
 stead.flush('Far farmsteads')
 
@@ -376,8 +418,7 @@ def service_van(x, y):
 
 service_van(1.81,-7.68)
 
-# The 80 m access track and drainage ditch are part of the baked terrain.
-# They extend beyond the mobile mesh's signed millimetre coordinate range.
+# The service track runs along the drainage ditch.
 group('07  •  Access and drainage')
 block(0,-13.12,.013,80,1.56,.084,'Aggregate')
 block(1.95,-12.14,.033,2.4,.9,.094,'Concrete')
@@ -412,8 +453,8 @@ def solar_glass():
     # between the azimuth of the sun and the glass.
     offset = nt.nodes.new('ShaderNodeMath')
     offset.operation = 'ADD'
-    offset.inputs[1].default_value = 9.62
-    nt.links.new(projection(nt, across + .026*depth), offset.inputs[0])
+    offset.inputs[1].default_value = 9.18
+    nt.links.new(projection(nt, across + .072*depth), offset.inputs[0])
     # A tight core and soft falloff let the silicon show through the glare.
     falloff = nt.nodes.new('ShaderNodeMath')
     falloff.operation = 'MULTIPLY_ADD'
@@ -425,18 +466,18 @@ def solar_glass():
     glare.inputs[0].default_value = 1
     nt.links.new(falloff.outputs[0], glare.inputs[1])
     perspective = nt.nodes.new('ShaderNodeMapRange')
-    perspective.inputs['From Min'].default_value = -6
-    perspective.inputs['From Max'].default_value = 4.5
+    perspective.inputs['From Min'].default_value = -46
+    perspective.inputs['From Max'].default_value = 14
     perspective.inputs['To Min'].default_value = 1
     perspective.inputs['To Max'].default_value = .17
-    nt.links.new(projection(nt, up), perspective.inputs['Value'])
+    nt.links.new(projection(nt, depth), perspective.inputs['Value'])
     bright = nt.nodes.new('ShaderNodeMath')
     bright.operation = 'MULTIPLY'
     nt.links.new(perspective.outputs[0], bright.inputs[0])
     nt.links.new(glare.outputs[0], bright.inputs[1])
     nt.links.new(bright.outputs[0], bs.inputs['Emission Strength'])
     reflected = {
-        'dawn': ('ffb785', .54), 'day': ('99cfff', .19), 'evening': ('ffa55b', 1.74),
+        'dawn': ('ffb785', .54), 'day': ('99cfff', .19), 'evening': ('ffa55b', 1.28),
         'dusk': ('ffa772', .27), 'night': ('638adc', .012),
     }
     for frame, phase in moments:
@@ -449,8 +490,14 @@ surface('Laser contact','53617f',.37,.31)
 lines = Batch([aluminium,'Cell joint','Laser contact'])
 
 
-def array(x,y,w,size):
-    centre = plot(x,y,(.59 if size > 2 else .52)*size)
+# All racks use two rows of the same modules. Only the level of detail
+# changes near the camera, including interconnects and the steel braces.
+module_depth = 1.12
+
+
+def array(x,y,w):
+    size = module_depth
+    centre = plot(x,y,.52*size)
     slope = aisle*.88 + normal*.48
     def corner(u,v):
         return centre+row*(u*w)+slope*(v*size)
@@ -468,11 +515,11 @@ def array(x,y,w,size):
         v=i*.5-.5
         lines.face([corner(-.5,v-.006)+lift,corner(.5,v-.006)+lift,
                     corner(.5,v+.006)+lift,corner(-.5,v+.006)+lift],0 if i != 1 else 1)
-    if size > 2:
+    if y < -17:
         for i in range(1,n*3):
             if i%3 == 0: continue
             u=i/(n*3)-.5
-            t=.005/w
+            t=.002/w
             lines.face([corner(u-t,-.5)+lift,corner(u+t,-.5)+lift,
                         corner(u+t,.5)+lift,corner(u-t,.5)+lift],2)
         for i in range(1,8):
@@ -480,12 +527,12 @@ def array(x,y,w,size):
             lines.face([corner(-.5,v-.002)+lift,corner(.5,v-.002)+lift,
                         corner(.5,v+.002)+lift,corner(-.5,v+.002)+lift],2)
         for sign in (-1,1):
-            rod(corner(-.5,.5*sign),corner(.5,.5*sign),.019,aluminium,n=6)
+            rod(corner(-.5,.5*sign),corner(.5,.5*sign),.009,aluminium,n=6)
     for i in range(4):
         u=(i-1.5)*.25
         a = corner(u,0)
         rod(a-normal*.74*size,a,.02*size,'Fin',n=5)
-        if size > 2:
+        if y < -17:
             rod(a-normal*.26*size,corner(u,-.43),.014*size,'Galvanized',n=4)
 
 
@@ -493,8 +540,8 @@ def array(x,y,w,size):
 # oblique panel rows at its centreline, measured in camera coordinates.
 edge = 11.34
 grade = .112
-for j in range(20):
-    y = -11+j*1.93
+for j in range(14):
+    y = -10.65+j*2.93
     boundary = ((cos(turn)-grade*sin(turn))*y-edge)/(sin(turn)+grade*cos(turn))
     for i in range(-4,5):
         x, width = 2.15+9.55*i, 9.13
@@ -505,17 +552,24 @@ for j in range(20):
             x, width = -10.71, 2.89
         left = max(x-width*.5, boundary)
         right = x+width*.5
-        if right-left < .19 or abs(x*cos(turn)+y*sin(turn)) > 24: continue
-        array((left+right)/2,y,right-left,.82)
+        if portrait:
+            left = max(left,(-29.5-y*sin(turn))/cos(turn))
+            right = min(right,(29.5-y*sin(turn))/cos(turn))
+        elif abs(x*cos(turn)+y*sin(turn)) > 24:
+            continue
+        if right-left < .19: continue
+        array((left+right)/2,y,right-left)
 
-# Expand the nearest tables and their spacing toward the camera, keeping
-# the glass modules and purlins in proportion.
-for y, size in [(-26.25,2.8),(-37.18,3.12),(-49.89,3.8),(-64.22,4.6)]:
-    width = size*5.2
-    for i in range(-1,5):
-        x = 3+width*i
-        if abs(x*cos(turn)+y*sin(turn)) < 18+width*.5:
-            array(x,y,width-.123,size)
+# The gate road continues over a box culvert into the lower fields.
+# A single maintenance aisle breaks the rows, leaving both banks readable.
+rows, banks, near_edge = (25, 6, -111) if portrait else (11, 5, -59)
+for j in range(rows):
+    y = -19.4 - j*2.96
+    for side in (-1,1):
+        for k in range(banks):
+            x = track + side*(5.79+k*9.55)
+            if abs(x*cos(turn)+y*sin(turn)) < 26 and -x*sin(turn)+y*cos(turn) > near_edge:
+                array(x,y,9.13)
 
 # Distant arrays recede toward the flat agricultural horizon.
 veiled(surface('Remote cells','344872',.34,.42))
@@ -533,18 +587,21 @@ def beside_yard(left, right, intercept):
         yield left, right
 
 
-for j in range(11):
-    d = edge+2.83+j*.568
-    for a in range(5):
-        x = a*8-16+j*.08
-        end = min(x+3.91,(17.82-d)/grade)
+for j in range(2):
+    d = edge+3.32+j*3.29
+    for a in range(7):
+        x = a*8-24
+        end = min(x+3.91,(18.7-d)/grade)
         for left,right in beside_yard(x-3.91,end,d):
             if right-left < .16: continue
             middle = (left+right)*.5
-            centre = plain(middle,d+middle*grade,.153)
+            centre = plain(middle,d+middle*grade,.52*module_depth)
             u = (across+depth*grade)*((right-left)*.5)
-            v = depth*.127+normal*.037
+            v = (depth*.94+normal*.34)*(.5*module_depth)
             mesh('Far tables',[centre-u-v,centre+u-v,centre+u+v,centre-u+v],[(0,1,2,3)],'Remote cells')
+            for k in range(4):
+                p = centre+u*(k-1.5)*.5
+                rod(p-up*.73,p,.024,'Fin',n=5)
             count = max(1,round((right-left)*2.5))
             for i in range(count):
                 p = centre + u*(2*i/count-1) + normal*.009
@@ -553,10 +610,27 @@ for j in range(11):
 lines.flush('Panel mullions')
 
 group('07  •  Maintenance tracks')
-block(14.716,.12,-.033,1.616,24.94,.071,'Aggregate')
+block(track,.12,-.033,1.616,24.94,.071,'Aggregate')
+block(track,-15.89,-.13,1.62,4.25,.38,'Concrete')
+track_start = -69 if portrait else -51
+block(track,(track_start-18)/2,-.08,1.58,-18-track_start,.28,'Aggregate')
 for s in (-1,1):
     grid_mesh('Wheel path',72,1,lambda i,j: plot(
-        14.716+s*(.188+j*.21)+.034*cos(i*.252), i*.341-12.34,.005),'Wheel tracks')
+        track+s*(.188+j*.21)+.034*cos(i*.252), i*.341-12.34,.005),'Wheel tracks')
+    grid_mesh('Wheel path',round((-18-track_start)/.343),1,lambda i,j: plot(
+        track+s*(.188+j*.21)+.031*cos(i*.187), i*.343+track_start,.062),'Wheel tracks')
+    block(track+s*.79,-15.89,.122,.112,4.25,.155,'Concrete')
+    for y in (-17.81,-14):
+        block(track+s*.79,y,.369,.088,.088,.42,'Hardware')
+        block(track+s*.79,y,.51,.092,.092,.084,'Warning')
+    # Rack-side junction cabinets, accessible from the gravel lane.
+    for y in (-21,-32.84,-44.68):
+        x = track + s*.998
+        block(x,y,.081,.347,.67,.284,'Concrete')
+        block(x,y,.456,.268,.571,.469,'Lid',.009)
+        block(x,y,.698,.306,.619,.039,'Slate',.006)
+        block(x-s*.137,y,.526,.012,.461,.031,'Mint')
+        block(x-s*.137,y-.172,.427,.013,.068,.079,'Warning')
 road = edge+2.15
 
 
@@ -576,12 +650,14 @@ for left,right in beside_yard(-21,21,road):
 group('12  •  Canal banks')
 # A broad understorey of short bent blades follows the bank contours.
 # One triangle per blade is enough here, away from the silhouette.
-for i in range(27800):
-    y = rand(-65,-17.22)
-    x = (rand(-18,18)-y*sin(turn))/cos(turn)
+meadow_start = -92 if portrait else -48
+for i in range(43500 if portrait else 27800):
+    y = rand(meadow_start,-17.22)
+    x = (rand(-19,19)-y*sin(turn))/cos(turn)
+    if abs(x-track)<.89: continue
     p = plot(x,y,ground_level(x,y)-.039)
     gust = .62+.38*cos(x*.71+y*.53)
-    blade = rand(.137,.339)*(.72+.41*gust)
+    blade = rand(.114,.261)*(.72+.41*gust)
     for j in range(5):
         a = rand(0,2*pi)
         side = row*cos(a)+aisle*sin(a)
@@ -594,17 +670,19 @@ tussock.flush('Low pasture')
 # Only the taller clumps, rushes and seed heads use the animated cutout.
 for i in range(1350):
     x = rand(-12,30)
+    if abs(x-track)<.91: continue
     y = choose([-17.23,-14.41])+rand(-.14,.14)
     tuft(plot(x,y,ground_level(x,y)-.043),rand(.203,.531),.243,15,1 if i%17==0 else 0)
 for i in range(648):
     x = choose([13.38,15.99,-9.1])+rand(-.377,.377)
     tuft(plot(x,rand(-12,11),-.036),rand(.134,.38),.179,15)
 for i in range(424):
-    y = rand(-65,-17.8)
+    y = rand(meadow_start,-17.8)
     x = (rand(-18,18)-y*sin(turn))/cos(turn)
+    if abs(x-track)<1.48: continue
     for j in range(5):
         a,b = x+rand(-.63,.63),y+rand(-.29,.29)
-        tuft(plot(a,b,ground_level(a,b)-.042),rand(.277,.525),.394,14,1 if i%6==0 else 0)
+        tuft(plot(a,b,ground_level(a,b)-.042),rand(.182,.317),.226,14,1 if i%6==0 else 0)
 
 # Thin steel lattice and sagging conductors against the sky.
 group('12  •  Grid link')
@@ -644,7 +722,7 @@ def pylon(x,d,h):
 
 
 previous = None
-for x,d,h in [(-22,22,2.15),(-12,21,2.7),(5.48,19.6,4.04),(14,21.1,2.56),(23,22,1.8)]:
+for x,d,h in [(-26,25,4.91),(-11,22,4.91),(5.48,21,4.91),(20,24,4.91),(35,26,4.91)]:
     stations = list(pylon(x,d,h))
     if previous:
         for p,q in zip(previous,stations):

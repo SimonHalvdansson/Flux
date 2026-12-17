@@ -4,12 +4,15 @@ Loaded by landscapes.py. Both camera crops use the same geometry and lights.
 """
 
 from collections import defaultdict
-from hillside import color, key, moments, foliage
+from hillside import aim_camera, color, key, moments
+
+# Centre the towers and the moving bus in the open part of the portrait view.
+aim_camera(sc.camera.location-xyz(0,0,.893),9.7)
 
 river = -2.14
 bridge_angle = .541
 # The crowns are 63 m above the roadway and the central span is 66 m
-# between the stonework. Both towers share one orthographic frame.
+# between the stonework. The entire crossing uses one local scale.
 stone_half = 1.265
 half_span = stone_half + (15.839 - 3.547)*33/63
 anchorage = half_span + 1.146 + 13.32 - 1.335
@@ -155,7 +158,7 @@ water_nodes['Principled BSDF'].inputs['Metallic'].default_value=.593
 water_nodes['Bump'].inputs['Distance'].default_value=.083
 water_nodes['Color Ramp'].color_ramp.elements[0].color=color('202a3d')
 water_nodes['Color Ramp'].color_ramp.elements[1].color=color('53627b')
-bridge=Local(xyz(-.34,-2.12,river-.639),bridge_angle,.844)
+bridge=Local(xyz(.083,-2.12,river-.639),bridge_angle,.79)
 
 
 def parapet(f,w,z):
@@ -508,7 +511,7 @@ def suspension_rail(sign,t,layer):
     mesh('Suspension chain',vs,faces+[(3,2,1,0),(128,129,130,131)],blue)
 
 
-approach=34.6
+approach=39.9
 spans=[(-approach,south),(south,north),(north,approach)]
 group('09  •  Bascule deck and high-level walkways')
 for a,b in spans:
@@ -652,11 +655,12 @@ for sign in (-1,1):
     wing.block(0,0,.213,length,4.414,.621,'Tide line')
     wing.block(0,0,2.877,length,4.463,.194,shadow)
     wing.block(0,0,3.112,length,4.532,.266,trim)
-    for j in range(5):
-        x=(j/4-.5)*length
+    bays=round(length/3.1)
+    for j in range(bays+1):
+        x=(j/bays-.5)*length
         wing.block(x,0,1.607,.234,4.494,2.46,ashlar)
-        if j<4:
-            arch(wing.at(y=-2.149),x+length/8,.791,1.086,1.676,j%3==0)
+        if j<bays:
+            arch(wing.at(y=-2.149),x+length/(2*bays),.791,1.086,1.676,j%3==0)
             wing.spindle(x,-2.044,3.258,.061,.863,lead,.034,n=8)
             wing.spindle(x,-2.044,4.119,.072,.171,'Gaslight',.096,n=6)
             wing.spindle(x,-2.044,4.29,.113,.118,lead,.008,n=6)
@@ -684,7 +688,7 @@ for sign in (-1,1):
 
 
 def double_decker(s,t):
-    bus=bridge.at(s,t,3.547,k=.794)
+    bus=bridge.at(s,t,3.547,k=.761)
     red='Coach red'
     group('09  •  Bus body')
     bus.block(0,0,.808,2.908,.718,1.261,red,.089)
@@ -727,17 +731,31 @@ def double_decker(s,t):
     lamp('Cab wash',bus(-.795,-2.258,1.552),11,.477,'ffeacc',bus(0,-.3,1.031))
 
 
-double_decker(.267,-.412)
+# Travel from the far tower into the near tower on the downstream lane.
+# The visible masonry stands forward of the road. Shift both stops toward
+# the far end of the deck to allow the bus to disappear inside each portal.
+lane=-.412
+start=half_span+.967
+end=-half_span+.776
+center=.5*(start+end)
+before_bus=set(sc.objects)
+double_decker(center,lane)
 assemble('Double-decker')
+for ob in set(sc.objects)-before_bus:
+    ob['actor']=True
+sc['actor_start']=tuple(bridge(start,lane,3.547))
+sc['actor_center']=tuple(bridge(center,lane,3.547))
+sc['actor_end']=tuple(bridge(end,lane,3.547))
+sc['actor_seconds']=14.0
 
 # River wall and converted warehouses on the opposite shore.
 group('11  •  Downriver')
 rng.seed(742)
 quay_z=-1.182
-slab(0,20.466,quay_z-.707,49,18.85,1.392,'Tide line')
-city_quay(-24,11.062,24,11.062,quay_z,1.47,.567,rail=False)
-city_rail(-24,10.93,24,10.93,quay_z,.257)
-for i in range(-10,11):
+slab(0,20.466,quay_z-.707,61,18.85,1.392,'Tide line')
+city_quay(-30,11.062,30,11.062,quay_z,1.47,.567,rail=False)
+city_rail(-30,10.93,30,10.93,quay_z,.257)
+for i in range(-13,14):
     for dx in (-.113,.113):
         x=i*2.167+dx+.117
         p=xyz(x,10.647,river-.146)
@@ -749,20 +767,21 @@ for i in range(24):
     city_lamp(x,11.59,quay_z,.715,power=3 if i%3==0 else 0)
     if i%3!=1:
         city_tree(x+.544,11.973,quay_z,rand(1.342,2.063),1.37)
+# Leave room for the roadway as it meets the far bank.
 x=-20.4
 while x<20:
-    w=rand(1.746,3.544)
+    w=min(rand(1.746,3.544),21.12-x)
     floors=choose([2,3,3,4])
     city_house(x+w/2,13.572,quay_z,w,1.729,floors*rand(.326,.452),
                choose(['brick','redbrick','sandstone','stone']),choose(['flat','hip','gable']),
                floors=floors,bays=round(w/.33),roof_mat='slate',roof_h=rand(.218,.467),
                detail=1,chimney=2,dormers=0,door=False)
     x+=w+.024
-for pos in (-21.953,x+1.537):
+for pos in (-28.076,-25.009,-21.942):
     city_house(pos,13.572,quay_z,3.044,1.729,1.514,'redbrick','hip',
                floors=4,bays=8,roof_mat='slate',roof_h=.37,
                detail=1,chimney=2,dormers=0,door=False)
-for x in (-21.498,-19.904,19.946,21.54):
+for x in (-27.874,-26.28,-24.686,-23.092,-21.498,-19.904):
     city_lamp(x,11.59,quay_z,.715,power=0)
     city_tree(x+.49,11.973,quay_z,1.609,1.31)
 
@@ -818,7 +837,7 @@ def trading_floor(x,d,w,h,facing):
 
 
 for d,mat,min_h,max_h in [(30.91,roofline,1.307,1.971),(24.9,smoke,1.619,2.894)]:
-    for i in range(45):
+    for i in range(-13,58):
         x=i*.891-19.55
         recess=exp(-.077*x*x)
         f=Local(xyz(x,d-4.01*recess+rand(-1,1.47),quay_z),rand(-.411,.447))
@@ -830,7 +849,7 @@ for d,mat,min_h,max_h in [(30.91,roofline,1.307,1.971),(24.9,smoke,1.619,2.894)]
             f.block(0,-.577,j*.262,w,.032,.029,roofline)
         if i%5==0:
             f.block(0,0,h+.249,.036,.044,.565,pewter)
-for j in range(-9,104):
+for j in range(-32,128):
     x=(j-47)*.407
     q=Local(xyz(x,34.177,river),.181*cos(j))
     h=1.017+.124*cos(j*3.13)+.273*sin(j*1.91)
@@ -846,12 +865,13 @@ for x in [-18.3,-16.2,-14.25,-11.41,-9.86,-8.11,-6.42,-3.68,-1.77,-.14,
 # of the rows filling the very edges of the panorama.
 river_seed=rng.getstate()
 for side in (-1,1):
-    for j in range(5):
+    for j in range(14):
         tower=Local(xyz(side*(20.08+j*.794),30.1+rand(-.47,.73),river),rand(-.317,.318))
         h=rand(2.479,3.151)
         tower.block(0,0,h/2,1.107,1.018,h,roofline)
         tower.block(.087,0,h+.062,.538,.671,.158,roofline)
-    for d,x,w in [(18.21,20.314,2.331),(16.831,22.311,2.041)]:
+    for d,x,w in [(18.21,20.314,2.331),(16.831,22.311,2.041),
+                  (17.584,24.578,2.314),(18.112,26.613,2.064)]:
         trading_floor(side*x,d,w,rand(2.937,4.022),side*.28)
 rng.setstate(river_seed)
 
@@ -859,7 +879,7 @@ rng.setstate(river_seed)
 def shard():
     # Separate slivers of curtain wall finish at different heights, leaving
     # the split silhouette of the open spire visible against the sky.
-    f=Local(xyz(8.61,20.947,quay_z),.058)
+    f=Local(xyz(10.34,20.947,quay_z),.058)
     footprint=[(-1.32,-.32),(-.522,-1.13),(.867,-.899),(1.29,-.069),(.513,1.087),(-1.073,.758)]
     crown=[(-.168,.021),(-.086,-.12),(.03,-.117),(.119,-.049),(.018,.12),(-.112,.106)]
     for i,mat in enumerate((pewter,glass,glint,glass,pewter,midnight)):
@@ -960,7 +980,6 @@ surface('Hull enamel','12314b',.29,.26)
 surface('Sea glass','d9ecfa',.289,.22,('9b9995',(3,5,4),.011))
 surface('Wake','eaf9ff',.291,texture=('72a3ac',(8,6,4),.048),glow=.075)
 surface('Saloon pane','d27d3c',.251,.153,glow=2.336)
-# Keep the entire hull inside the phone's 32.76 m depth interval.
 boat=Local(xyz(1.051,-11.67,river),2.527,.56)
 timber, enamel='Mahogany','Sea glass'
 group('09  •  River launch')
@@ -1073,8 +1092,8 @@ for side in (-1,1):
 # Rain-polished promenade paving and a limestone river wall. The diagonal
 # recedes towards the left and keeps the middle of the river open.
 group('12  •  Embankment')
-bank_angle=-1.161
-bank=Local(xyz(0,-79.42,-1.147),bank_angle)
+bank_angle=-1.036
+bank=Local(xyz(0,-58,-1.338),bank_angle,.61)
 coping=masonry('Embankment ashlar','c2b09a','877561',bank_angle,1.23,.472)
 surface('Lamp base','91887f',.54,texture=('645951',(2.5,2.2,4.7),.045))
 surface('Coping stone','d3bdaa',.469,texture=('998679',(1.51,1.33,2.7),.068))
@@ -1108,12 +1127,12 @@ for finish in ['Rain sheen','Wet granite','Wet flagstone']:
     puddles.inputs['To Max'].default_value=bs.inputs['Roughness'].default_value*1.65
     graph.links.new(graph.nodes['Noise Texture'].outputs['Fac'],puddles.inputs['Value'])
     graph.links.new(puddles.outputs[0],bs.inputs['Roughness'])
-bank.block(-13,-17.1,-.454,93,34,.73,'Basalt',.011)
-bank.block(-13,0,-.278,93,.957,2.963,coping,.023)
-bank.block(-13,0,.113,93,1.108,.213,'Lamp base',.017)
-bank.block(-13,0,1.116,93,1.053,.098,'Lamp base',.013)
-for j in range(-4,48):
-    a=-51+j*1.777
+bank.block(-30,-12.1,-.877,120,24,1.576,'Basalt',.011)
+bank.block(-30,0,-.278,120,.957,2.963,coping,.023)
+bank.block(-30,0,.113,120,1.108,.213,'Lamp base',.017)
+bank.block(-30,0,1.116,120,1.053,.098,'Lamp base',.013)
+for j in range(67):
+    a=-89+j*1.777
     bank.block(a,0,1.291,1.754,1.236,.296,'Coping stone',.046)
     if j%5==4:
         bank.block(a,0,.673,1.536,1.303,1.332,coping,.031)
@@ -1124,10 +1143,10 @@ for j in range(-4,48):
         for x in (-1,0,1):
             bank.block(a+x*.112,-.773,.636,.016,.022,.463,iron)
         lamp('Wall inset',bank(a,-.941,.602),8.71,.312,'ffb159')
-for j in range(32):
+for j in range(24):
     y=-1.039-j*.979
-    x=(-22.53+y*sin(bank_angle))/cos(bank_angle)+rand(-1.43,0)
-    while x<32.11:
+    x=-89.91+rand(-1.43,0)
+    while x<28.91:
         w=rand(1.187,2.24)
         floor=choose(['Wet granite','Wet flagstone','Wet granite','Rain sheen'])
         z=rand(-.055,-.037)
@@ -1192,67 +1211,6 @@ def lamp_standard(f):
 
 
 # Keep the lamp standards parallel and evenly spaced along the Embankment.
-for i in range(6):
-    x,k=-8.237-2.594*i,.635
-    t=-.717-k*1.49
-    a=(x+t*sin(bank_angle))/cos(bank_angle)
-    lamp_standard(bank.at(a,t,k=k))
+for i in range(12):
+    lamp_standard(bank.at(3.25-i*7.24,-1.653,k=.461))
 assemble('Gas lanterns')
-
-# A London plane overhangs the walk. The trunk stays outside the widest
-# composition, so that the centre of the sky remains clear on a phone.
-group('12  •  Autumn on the Embankment')
-surface('Plane bark','71503b',.71,texture=('30241c',(3.65,3.16,.81),.068))
-leaves_by_tone=Batch([foliage('Plane leaf '+c,c) for c in
-                       ('675420','939125','8f6223','ae7b29','d99730','997331')])
-rng.seed(318)
-
-
-def plane_leaf(p,angle,size):
-    u=xyz(cos(angle),rand(-.514,.644),sin(angle))*size
-    v=xyz(-sin(angle),rand(-.721,.512),cos(angle))*size
-    # Folded, lobed blades with a paler central rib.
-    edge=[(0,.016),(-.337,.09),(-.288,.193),(-.604,.369),(-.321,.416),
-          (-.38,.717),(-.139,.556),(-.122,.746),(0,1)]
-    edge.extend([(-x,y) for x,y in edge[-2:0:-1]])
-    outline=[p+x*u+y*v+xyz(0,rand(-.065,.09)*size,0) for x,y in edge]
-    hub=p+v*.372+xyz(0,.138*size,0)
-    tone=choose([0,0,1,2,2,3,4,5])
-    for a,b in zip(outline,outline[1:]+outline[:1]):
-        leaves_by_tone.face([a,b,hub],tone)
-
-
-def branch(path,r):
-    points=[back(x,y+3.71,d) for x,y,d in path]
-    for i,(p,q) in enumerate(zip(points,points[1:])):
-        width=r*(1-i/len(points))
-        rod(p,q,width,'Plane bark',width*.69,n=9)
-        if q.z<18:
-            continue
-        for j in range(5):
-            root=p.lerp(q,rand(.146,.976))
-            a=rand(-1.91,1.78)+pi*.5
-            shoot=root+xyz(cos(a),rand(-.86,.89),sin(a))*rand(.477,1.692)
-            rod(root,shoot,.047,'Plane bark',.012,n=6)
-            for m in range(7):
-                leaf_at=root.lerp(shoot,rand(.434,1.304))
-                plane_leaf(leaf_at,rand(.12,6.18),rand(.347,.891))
-            if rand(0,1)>.84:
-                seed=shoot-up*.472
-                rod(shoot,seed,.01,'Plane bark',n=5)
-                ball(seed,(.112,.11,.117),'Plane bark')
-
-
-branch([(25.12,-15.71,-52),(24.61,2,-53),(23.44,8.371,-52),
-        (17.31,15.917,-51),(15.33,18.551,-52),(12.606,19.879,-51),
-        (10.447,20.263,-50),(7.693,20.613,-48),(5.31,20.29,-49)],.689)
-branch([(12.606,19.879,-51),(10.53,17.925,-50),(8.735,16.924,-49),
-        (7.54,15.324,-50),(7.31,14.403,-51)],.181)
-branch([(23.44,8.371,-52),(16.186,11.134,-50),(14.774,12.262,-49),
-        (13.9,13.71,-50)],.252)
-branch([(17.31,15.917,-51),(15.18,15.24,-47),(13.213,14.403,-48),
-        (11.638,13.77,-49)],.191)
-branch([(12.606,19.879,-51),(8.668,19.111,-52),(6.596,17.936,-51.5)],.113)
-branch([(19.18,13.614,-51.305),(18.231,12.774,-51.67)],.083)
-branch([(23.44,8.371,-52),(20.862,9.819,-50),(18.13,9.114,-50)],.117)
-leaves_by_tone.flush('London plane')['breeze'] = .38

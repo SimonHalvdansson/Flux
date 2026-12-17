@@ -39,8 +39,9 @@ class ScenePickerActivity : ComponentActivity() {
                     night = LocalNight.current,
                     change = { preview = it },
                     cancel = { finish() },
-                ) { scene ->
-                    AppearancePreferences.selectScene(prefs, scene)
+                    preview = { scene -> Dashboard(route = null, preview = scene) {} },
+                ) { scene, frame ->
+                    AppearancePreferences.selectScene(prefs, scene, frame)
                     finish()
                 }
             }

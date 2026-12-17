@@ -1,28 +1,29 @@
-"""Copenhagen • Nyhavn from the south quay.
-
-The canal and its buildings taper towards Kongens Nytorv. Model them in metres
-along and across the quay, then project the whole block into the fixed scale of
-Flux's two orthographic cameras. The bicycle and rail are on the nearer bank.
-"""
+"""Copenhagen • Nyhavn from the south quay, in metres along and across the canal."""
 from random import Random
-from hillside import foliage
+from hillside import focus, foliage, obj
 
 tide = -2.46
 grade = 1.70
-paving = -1.08
-along = .495
+along = .202
 inland = sqrt(1 - along**2)
-slope = .018
 random = Random(1854)
 
+# Both crops share a pinhole and a 91 m reference plane. Match the union
+# vertically, then use the same pixels per metre for the landscape crop.
+camera = sc.camera
+camera.location = xyz(0, -104, tide+15.7)
+camera.rotation_euler = xyz(0, 1, -2.6/focus).to_track_quat('-Z', 'Y').to_euler()
 
-def scale(t):
-    return 1 / (1 + slope*t)
+# Move the painted sky and animated sun behind the far bank together.
+sky = obj('Harbour sky', None)
+sky.scale = (5.5,)*3
+sky.location = camera.location + (xyz(0, focus, -2.6) - back(0,4,84))*5.5
+for layer in ('Sky','Afterglow'):
+    sc.objects[layer].parent = sky
 
 
 def harbour(t, v, h):
-    s = scale(t)
-    return -10.5 + s*(along*t - inland*v), -20.5 + s*(inland*t + along*v), tide + s*h
+    return -8.95 + along*t - inland*v, -10 + inland*t + along*v, tide + h
 
 
 def quay(t, v, h):
@@ -30,7 +31,8 @@ def quay(t, v, h):
 
 
 def promenade(u, v, h):
-    return xyz(u*.59 + v*.8074, -76.8 - u*.8074 + v*.59, paving + h)
+    # One drafting unit on the rail and paving is 18 cm.
+    return quay(-27+.18*v, -14-.18*u, grade+.18*h)
 
 
 class Parts(city_parts):
@@ -82,10 +84,18 @@ surface('Bronze trim', 'e7b051', .24, .75, ('986032', (2,2,3), .009))
 
 # Sheltered water. Long highlights from the shopfronts fall between the masts.
 group('09  •  Nyhavn canal')
-water(tide, -105)
-inlet = bpy.data.objects['Inlet']
-inlet.scale.z = .57
-inlet.location.z = tide*(1-inlet.scale.z)
+
+
+def wave(i,j):
+    # Cover the entire canal. Tighter sampling near the moorings.
+    t = -31 + .125*j + .00022*j*j
+    v = 1 - .17*i
+    z = .013*sin(1.64*t+.39*v+.54*cos(.68*v+.33*t)) + .007*sin(1.17*v-2.36*t)
+    z += .003*sin(1.03*v+6.95*t) + .0017*sin(2.41*v-13.7*t)
+    return quay(t,v,z)
+
+
+grid_mesh('Inlet',390,1000,wave,'Fjord')
 water_nodes = material('Fjord').node_tree.nodes
 water_nodes['Bump'].inputs['Distance'].default_value = .024
 water_nodes['Principled BSDF'].inputs['Roughness'].default_value = .069
@@ -135,7 +145,7 @@ for number,t,w,e,_,_,wall,roof,rise,_ in [*houses,corner]:
     body = Parts()
     body.block(t,front_y+depth/2,(grade+e)/2,w,depth,e-grade,wall)
     address = f'Nyhavn {number*2+1:02}' if number>=0 else 'Nyhavn corner'
-    body.finish(f'{address} • {wall}', edge=.019*scale(t))
+    body.finish(f'{address} • {wall}', edge=.019)
     cap = Parts()
     front = number == 2
     if front:
@@ -149,26 +159,24 @@ for number,t,w,e,_,_,wall,roof,rise,_ in [*houses,corner]:
     cap.finish('Pan-tiled roof')
 
 bank = Parts()
-for a,b in [(-18.47,-6),(-6,12),(12,38),(38,80),(80,140),(140,311.02)]:
-    bank.block((a+b)/2,10.1,(grade-1.2)/2,b-a,20,grade+1.2,'Herring')
+bank.block(142.5,20,(grade-1.2)/2,339,40,grade+1.2,'Herring')
 bank.finish('North quay • retaining wall')
 near = Parts()
-near.block(0,-21.8,-2,151,44,4,'Herring')
-near.finish('South quay • embankment',promenade)
+near.block(-48,-24,(grade-1.2)/2,42,128,grade+1.2,'Herring')
+near.finish('South quay • embankment')
 
-# At the end of the canal the scale of the warehouses merges into the skyline.
-slab(0,30.15,tide-.65,48,4.4,2.2,city_material('stone'))
+# Finish the block on the camera side, and close the opposite shore.
 group('10  •  Copenhagen roofscape')
-x = -7.2
-while x < 20:
-    width = random.uniform(1.5,2.5)
-    city_house(x+width/2,30,tide+.45,width,3.3,random.uniform(1.1,1.57),
-               random.choice(['sage','cream','brick','ochre','redbrick','white']),
-               random.choice(['gable','gable','front']),floors=4,bays=5,
-               detail=0,roof_h=.32,chimney=False)
-    x += width
-city_house((x+23.4)/2,30,tide+.45,23.4-x,3.3,1.58,'sage','gable',floors=4,bays=5,
-           detail=0,roof_h=.39,chimney=False)
+bank_angle = atan2(inland,along)
+city_house(*harbour(-21.65,front_y+depth/2,grade),10.7,depth,14.6,
+           'ochre','gable',bank_angle,floors=4,bays=4)
+south = Parts()
+south.block(142.5,-76,(grade-1.2)/2,339,24,grade+1.2,'Herring')
+south.finish('Opposite quay')
+for t in range(-18,307,18):
+    city_house(*harbour(t,-74,grade),18,11,random.uniform(12,17),
+               random.choice(['sage','cream','brick','ochre']),rot=bank_angle+pi,
+               floors=4,bays=5,detail=1)
 
 
 def window(b,t,y,z,w,h,glass,detail):
@@ -263,9 +271,8 @@ def frontage(number,t,w,e,floors,bays,wall,roof,rise,dormers):
             b.vertical(x+.247*sign,y+5.23,ridge+1.361,ridge+1.681,.139,'brick')
     b.vertical(t-w/2+.065,y-.218,grade,e-.22,.086,'zinc')
     b.finish('Nyhavn • casements and cornices')
-    s = scale(t)
     if number < 12:
-        lamp('Café lantern',quay(t,y-1.81,grade+3.91),187*s*s,1.25*s,'ffb467')
+        lamp('Café lantern',quay(t,y-1.81,grade+3.91),187,1.25,'ffb467')
 
 
 for house in houses:
@@ -276,7 +283,7 @@ surface('Salt wash','65594f',.56,.02,('434342',(4.1,2.7,1.1),.026))
 surface('Wet oak','604631',.48,0,('322c27',(5.6,6.3,.8),.029))
 surface('Tide mark','576349',.31,0,('333223',(4.1,3,1),.026))
 docks = Parts()
-for i in range(-6,110):
+for i in range(-9,110):
     t = i*2.84
     docks.block(t,.37,grade-.22,2.799,1.08,.55,random.choice(['stone','d2c1a6','c0ad8d']))
     docks.block(t,.143,.868,2.783,.355,.748,'Salt wash' if i%3 else 'Herring')
@@ -293,10 +300,9 @@ for i in range(-6,110):
         docks.vertical(t,.4,grade+.328,grade+.432,.181,'iron')
 docks.finish('Granite coping, bollards and oak fenders')
 for t in (-8.37,5.1,27,42.6,61,80,101,129,158,196,245):
-    s = scale(t)
     x,d,z = harbour(t,.65,grade)
-    h = 8.07*s
-    city_lamp(x,d,z,h=h,power=392*s*s)
+    h = 8.07
+    city_lamp(x,d,z,h=h,power=392)
     if t<80:
         # Scroll brackets beneath the hexagonal glass lantern.
         b = Parts()
@@ -316,15 +322,15 @@ def handrail(u,v,z):
 
 
 rail = Parts()
-for x in (-53,-45,-37,-29,-21,-13,-4.53,13.28,20.16,34.7,48.6):
+for x in (-69,-61,-53,-45,-37,-29,-21,-13,-4.53,13.28,20.16,34.7,48.6,62,75,88,101,114):
     rail.block(x,-.53,.344,.99,.926,.758,'Oxford')
     rail.lathe(x,-.53,[(.67,.43),(.813,.46),(.976,.335),(4.902,.247),(5.237,.303),
                       (5.33,.384),(5.505,.352),(5.6,.169)],'Oxford')
     for h,r in [(1.06,.379),(2.55,.35),(4.85,.366),(5.42,.38)]:
         rail.vertical(x,-.53,h-.066,h+.056,r,'iron')
-    ball(handrail(x,-.53,5.906),(.487,.487,.487),'Oxford')
+    ball(handrail(x,-.53,5.906),(.088,)*3,'Oxford')
 for h,r in ((4.93,.148),(2.51,.106)):
-    rail.tube((-61,-.53,h),(62,-.53,h),r,'Oxford',n=16)
+    rail.tube((-69,-.53,h),(114,-.53,h),r,'Oxford',n=16)
 rail.finish('South quay • cast-iron balustrade',handrail)
 
 
@@ -500,17 +506,16 @@ def cutter(start, offset, length, beam, mast_height, paint, index):
     rig.tube(spar(at,h-.75),spar(at,h-.51),.169,'opal')
     rig.finish('Standing rigging and furled sail')
     if detail:
-        s = scale(start+.52*length)
-        lamp('Mooring light',quay(*spar(.242,4.06,-beam-1.492)),212*s*s,.73*s,'ffca8a')
-        lamp('Deck lighting',quay(*spar(.49,4.484,-width-.44)),83*s*s,.582*s,'ffb365')
+        lamp('Mooring light',quay(*spar(.242,4.06,-beam-1.492)),212,.73,'ffca8a')
+        lamp('Deck lighting',quay(*spar(.49,4.484,-width-.44)),83,.582,'ffb365')
 
 
 group('13  •  Historic vessels')
 hulls, masts = [], []
-cutter(20.5,-4.49,33.9,3.42,24.82,'Hull',0)
-cutter(64.8,-3.96,27.9,3.33,26.76,'Oxford',1)
-cutter(104,-4.28,28.8,3.07,19.76,'Hull',2)
-cutter(141,-3.56,31.4,3.04,23.56,'Keel',3)
+cutter(20.5,-4.49,33.9,3.42,23.42,'Hull',0)
+cutter(70.8,-4.45,27.9,3.33,24.76,'Oxford',1)
+cutter(109,-4.28,28.8,3.07,19.76,'Hull',2)
+cutter(147,-3.56,31.4,3.04,23.56,'Keel',3)
 
 
 group('09  •  Masts and hulls')
@@ -526,26 +531,33 @@ for i,(light,dark) in enumerate([('a69e9c','686065'),('c4af92','836e64'),('afa29
 edge_random = Random(236)
 stones = Parts()
 kerb = Parts()
-for i in range(-13,14):
+for i in range(-17,18):
     kerb.block(3.44*i,-.624,.061,3.413,1.556,.287,random.choice(['stone','Sett 5','stone']))
+for i in (-20,-19,-18,*range(18,34)):
+    kerb.block(3.44*i,-.624,.061,3.413,1.556,.287,edge_random.choice(['stone','Sett 5','stone']))
 kerb.finish('Hammer-dressed granite kerb',promenade,.071)
-for i in range(32):
+for i in range(85):
     y = -1.89-i*.971
-    for j in range(-24,28):
+    for j in range(-50,80):
         x = 1.459*(j+.45*(i%2))
-        # Stay inside the perimeter of the paved apron in both projections.
-        lateral = abs(.59*x+.8074*y)
-        if lateral>22.5:
-            continue
-        palette = random if lateral<=20 else edge_random
+        palette = random if abs(x)<=20 else edge_random
         stones.block(x+palette.uniform(-.018,.018),y,.019,1.404,.938,palette.uniform(.135,.179),
                      f'Sett {palette.randrange(6)}')
 stones.finish('Nyhavn • hand-laid setts',promenade,.069)
 
+# Carry the apron into the side street beyond the widest portrait crop.
+# Broader flags need no bevel and keep the extra geometry inexpensive.
+apron = Parts()
+for i in range(39):
+    for j in range(-25,40):
+        apron.block(2.918*(j+.45*(i%2)),-85.40-i*2.913,.019,2.87,2.86,.159,
+                    f'Sett {edge_random.randrange(6)}')
+apron.finish('South quay • paving flags',promenade)
+
 
 # Two pools of warm light from the south-side cafés beyond the frame.
-lamp('South quay • terrace',promenade(1.5,-12.2,11.89),1098,2.45,'ffd198')
-lamp('South quay • street',promenade(18.83,1.14,11.65),582,1.79,'ffc480')
+lamp('South quay • terrace',promenade(1.5,-12.2,11.89),36,.44,'ffd198')
+lamp('South quay • street',promenade(18.83,1.14,11.65),19,.32,'ffc480')
 
 surface('Tyre','252521',.64,0,('131418',(7.4,7,7),.023))
 surface('Enamel','25464a',.21,.55,('0d1b1e',(3.7,3.9,4.1),.007))
@@ -557,8 +569,7 @@ group('15  •  City bicycle')
 
 def bicycle():
     def bicycle_space(x,y,z):
-        k = 7.91
-        return promenade(2.8+k*x,-2.438+k*(y+.085*z),.106+k*z)
+        return promenade(2.8+x/.18, -2.438+(y+.085*z)/.18, .106+z/.18)
 
     frame, cycle, accents = Parts(), Parts(), Parts()
     black, silver, green = 'Tyre','Nickel','Enamel'
@@ -744,15 +755,15 @@ def tub(origin,r,hero=False,random=random):
                 petals.face([p0,middle-side,p0+leaf+normal*width*.093,middle+side],col+random.randrange(2))
 
 
-tub(promenade(-1.34,-10.26,.11),2.21,True)
+tub(promenade(-3.64,-10.26,.11),.4,True)
 for t,y in ((8.9,1.79),(11.61,2.18),(24.8,2.4),(43.7,2.39),(59,1.957),(97,1.53)):
-    tub(quay(t,y,grade),.74*scale(t))
-tub(quay(-11.47,2.21,grade),.84*scale(-11.47),random=edge_random)
+    tub(quay(t,y,grade),.74)
+tub(quay(-11.47,2.21,grade),.84,random=edge_random)
 petals.flush('Hydrangea panicles')['breeze'] = .38
 greenery.flush('Hydrangea leaves')['breeze'] = .38
 for t,y,h in ((7.7,4.64,8.786),(24.4,4.85,7.619),(40.12,4.32,6.254),
               (58.6,4.67,6.31),(82,4.54,8.24),(113.6,4.58,7.9),(149,4.473,9.44),(202,4.32,9.66)):
-    city_tree(*harbour(t,y,grade),h*scale(t),spread=.97,well=True)
+    city_tree(*harbour(t,y,grade),h,spread=.97,well=True)
 
 
 group('17  •  Harbour cafés')
@@ -800,8 +811,7 @@ def terrace(t,y,r):
                 b.pipe(path,.046,'Varnish',5)
     b.finish('Nyhavn • canvas and bentwood')
     if detail:
-        s = scale(t)
-        lamp('Table lantern',quay(t,y-.451,grade+2.637),66*s*s,.584*s,'ffb96d')
+        lamp('Table lantern',quay(t,y-.451,grade+2.637),66,.584,'ffb96d')
 
 
 for t,r in ((-8,2.583),(-2,2.47),(3,2.28),(14.6,2.631),(20.38,2.71),(30.36,2.53),(35.86,2.48),
@@ -845,25 +855,21 @@ for number,t,w,e,_,_,_,roof,rise,_ in houses[:8]:
     pantiles(number,t,w,e,roof,rise)
 
 
-# A second bank and a copper lantern above the warehouses close the canal.
-# Most of this is visible only in landscape, but completes the reflected skyline.
+# The clock tower and warehouses share a continuous quay across the canal.
 group('19  •  End of the harbour')
-p = Parts()
-end = tide+.45
-p.block(18.25,26.12,end-.523,11.5,3.91,1.04,'stone')
-p.finish('East bank',xyz)
-city_quay(12.5,24.14,24,24.14,end,.93,.316,rail=.26)
-for x in (12.91,15.72,17.12,18.32):
-    city_tree(x,25.03,end,random.uniform(1.44,2.081),well=True)
-for x in (13.58,15,16.58,18.32,20.06,21.71):
-    city_lamp(x,24.25,end,1.18)
-for x in (13.23,16.81,18.98):
-    city_house(x,27.21,end,1.75,2.081,random.uniform(1.74,2.15),
-               random.choice(['white','ochre','redbrick']),floors=4,bays=4,detail=1)
-city_house(20.85,27.21,end,2.02,2.081,2.26,'redbrick','front',floors=4,bays=4,detail=1)
-city_house(22.86,27.21,end,2.01,2.081,1.972,'cream','gable',floors=4,bays=4,detail=1)
-city_tree(19.53,25.277,end,1.96,spread=1.19,well=True)
-city_tree(21.437,25.056,end,1.783,well=True)
+east = Parts()
+east.block(324,-24,(grade-1.2)/2,24,128,grade+1.2,'stone')
+east.finish('East bank')
+for v in range(-60,5,8):
+    city_tree(*harbour(315,v,grade),8.1,well=True)
+    city_lamp(*harbour(313,v+2,grade),5.9)
+for v in range(-69,36,12):
+    if v == -9:
+        city_house(*harbour(331,v,grade),12,8,13,'brick','gable',bank_angle-pi/2,detail=1)
+        continue
+    city_house(*harbour(324,v,grade),12,11,random.uniform(12,16),
+               random.choice(['white','ochre','redbrick','sage']),
+               random.choice(['front','gable']),bank_angle-pi/2,floors=4,bays=4,detail=1)
 b = Parts()
 b.block(0,0,1.962,1.12,1.45,3.924,'brick')
 for h,r in ((2.69,1.17),(3.64,1.17),(3.83,1.28),(3.933,1.24)):
@@ -897,7 +903,7 @@ b.lathe(0,0,[(5.15,.353),(5.221,.399),(5.307,.339),(5.409,.232),(5.62,.168),
              (6.442,.051),(6.651,.023)],'copper',8)
 b.vertical(0,0,6.622,6.862,.024,'Bronze trim')
 b.tube((-.14,0,6.796),(.14,0,6.796),.018,'Bronze trim')
-b.draw('Copper lantern',14.884,27.168,end)
+b.finish('Copper lantern',lambda x,y,z: quay(322+5*y,-9-5*x,grade+5*z))
 
 
 group('20  •  Quayside fragments')
@@ -906,15 +912,15 @@ fallen = Batch(['b09537','c78532','ab6625','8d8031'])
 for u in (-14.7,-12.35,-7.73,-5.34,-1.38,.83,2.02,5.47,9.24,12.17,14.23,18.71):
     for _ in range(11):
         root = promenade(u+random.uniform(-.37,.37),-1.415,.071)
-        v = xyz(random.uniform(-.172,.172),random.uniform(-.133,.133),0)
-        tip = root + v + up*random.uniform(.103,.234)
-        weeds.arch(root,tip+up*.126,tip,v.cross(up).normalized()*.034,random.randrange(5))
+        v = xyz(random.uniform(-.034,.034),random.uniform(-.026,.026),0)
+        tip = root + v + up*random.uniform(.021,.047)
+        weeds.arch(root,tip+up*.025,tip,v.cross(up).normalized()*.007,random.randrange(5))
 for _ in range(22):
     u = random.uniform(-6.3,8.32)
     v = random.uniform(-13,-1.57)
     root = promenade(u,v,.112)
     a = random.uniform(-pi,pi)
-    fallen.leaf(root,root+Vector((cos(a)*.313,sin(a)*.313,.019)),.102,a+pi/2,random.randrange(4),.044)
+    fallen.leaf(root,root+Vector((cos(a)*.06,sin(a)*.06,.004)),.02,a+pi/2,random.randrange(4),.009)
 weeds.flush('Grass between the coping stones')['breeze'] = .33
 fallen.flush('Fallen linden leaves')
 
@@ -926,28 +932,8 @@ number,t,w,e,floors,bays,wall,roof,rise,dormers = corner
 pantiles(number,t,w,e,roof,rise)
 pitch = w/(bays+.17)
 right_bay = t+(bays-1)*.5*pitch
-s = scale(right_bay)
-angle = atan2(inland-slope*along*front_y,along+slope*inland*front_y)
+
 for level in (1,2):
     sill = grade+(level+.49-.305)*(e-grade)/floors
-    city_planter(*harbour(right_bay,front_y-.379,sill-.47),2.118*s,.443*s,.314*s,
-                 mat='bottle',rot=angle)
-
-group('19  •  Promenade')
-city_bough('Lime tree',618,[
-    (.554,[(-26,-18,-70),(-25,-3,-71),(-24,8,-72),(-20,13,-73),
-           (-16.65,16.31,-74),(-13.71,17.93,-73),(-10.5,18.44,-72),(-8.6,18.94,-71),(-6.69,18.82,-71.5),
-           (-5.19,19.18,-72),(-3.77,18.29,-73)]),
-    (.155,[(-8.6,18.94,-71),(-7.94,17.53,-72),(-6.29,16.83,-71.77),
-           (-5.72,15.99,-72.34)]),
-    (.22,[(-10.5,18.44,-72),(-10.84,16.03,-71),(-8.89,15.64,-70.5),(-8.19,14.63,-70)]),
-    (.134,[(-6.69,18.82,-71.5),(-5.81,20.4,-70),(-3.45,21.1,-70.14),
-           (-2.4,20.88,-69.59)]),
-    (.217,[(-20,13,-73),(-18.97,17.6,-74),(-19.7,20.7,-73.3),(-18.88,22.76,-73)]),
-    (.166,[(-18.97,17.6,-74),(-16.92,19.71,-75),(-15.7,20.17,-75.16),(-13.98,19.97,-75)]),
-    (.213,[(-13.71,17.93,-73),(-12.32,21.05,-74),(-10.41,22.61,-74.7)]),
-    (.181,[(-13.71,17.93,-73),(-12.99,16.17,-72),(-11.38,15.23,-71),(-11.74,13.77,-70)]),
-    (.188,[(-10.5,18.44,-72),(-9.89,19.91,-71),(-8.76,20.34,-71),(-6.94,21.25,-73)]),
-    (.137,[(-16.65,16.31,-74),(-15.75,13.86,-73),(-14.86,13.27,-72)]),
-    (.1,[(-5.19,19.18,-72),(-4.37,18.66,-71),(-4.62,18.01,-70.25)]),
-],('a79e26','b3bc26','729731','858c25','bba52b','6a8623'),.765,1.12)
+    city_planter(*harbour(right_bay,front_y-.379,sill-.47),2.118,.443,.314,
+                 mat='bottle',rot=bank_angle)

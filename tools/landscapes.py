@@ -6,7 +6,7 @@ Names: see viewer/catalog.json. Use pack_landscapes.py or pack_hillside.ps1 to e
 from pathlib import Path
 import sys
 import runpy
-from math import log2, sqrt, sin, cos, pi, atan2, exp
+from math import sqrt, sin, cos, pi, atan2, exp
 import bpy
 from mathutils import Vector, Matrix
 
@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from hillside import (sc, args, group, mesh, material, box, rod, rock, lamp, column, ball,
     surface, glazing, glazing_wall, screen, wood, trim, oak, stone, frames, up, sofa, Batch,
     far_mesh, back, xyz, yaw, C, S, pine, birch, tuft, needles, leaves, tussock,
-    atmosphere, grid_mesh, rotor_blades, rng, choose, rand, city_view)
+    atmosphere, grid_mesh, rotor_blades, rng, choose, rand, city_view, focus)
 
 name = args[2]
 out = Path(__file__).resolve().parents[1] / 'build' / 'mobile' / name
@@ -44,22 +44,13 @@ def slab(x,d,z,w,l,h,m,b=.012):
     return box(xyz(x,d,z),(w,l,h),m,b,-yaw)
 
 
-def fit_landmark(surroundings, pivot, scale):
-    """Reframe the subject for a wide phone, keeping the waterline or slab fixed."""
-    if 'wide' not in args:
-        return
-    for ob in sc.objects:
-        if ob in surroundings:
-            continue
-        ob.location = pivot + (ob.location - pivot)*scale
-        if ob.type == 'LIGHT':
-            if ob.data.type == 'AREA':
-                ob.data.size *= scale
-            else:
-                ob.data.shadow_soft_size *= scale
-            ob.data.exposure += 2*log2(scale)
-        else:
-            ob.scale *= scale
+def pull_back(distance):
+    """Fit a tall landmark without resizing its buildings, lights or surroundings."""
+    from hillside import aim_camera, camera, pitch
+    aim_camera(camera.location - xyz(0,cos(pitch),-sin(pitch))*distance, 9.7, 340)
+    for layer in sc.objects:
+        if layer.name.startswith('Valley '):
+            layer.parent = sc.objects['Sun and sky']
 
 
 def planting(p,h,n=15):
@@ -103,7 +94,7 @@ def wet_stone(level):
         nt.links.new(gloss.outputs[0],bs.inputs['Roughness'])
 
 
-def water(level, near=-118):
+def water(level, near=-118, far=37, setback=0):
     wet_stone(level)
     # Two crossing swells, with short waves broken by patches of shelter.
     # Give the long reflections room to read at a grazing camera angle.
@@ -115,15 +106,17 @@ def water(level, near=-118):
     # City views keep the same water in both cameras. A shallower grid
     # is sufficient for their sheltered canals and harbour reflections.
     nx,dx,dd=(288,.15,.12) if city_view else (400 if wide else 280,.09,.08)
+    nx += 2*round(nx*setback/(2*focus))
     def wave(i,j):
-        x,d=(i-nx/2)*dx,j*dd+near
+        d=j*dd+near
+        x=(i-nx/2)*dx*(1.16+max(d,0)*1.16/focus)
         shear=.54*cos(x*.68+d*.33)+.42*sin(.51*x-.43*d)
         gust=.68+.19*sin(.72*x+.6*d)+.13*sin(.33*x-.78*d)
         z=.023*sin(.39*x+1.64*d+shear)+.012*sin(1.17*x-2.36*d+.81*sin(.48*d))
         z+=gust*(.008*sin(1.03*x+6.95*d+2*shear)+.004*sin(2.41*x-13.7*d+cos(x*2)+shear))
         z+=.0018*sin(4.43*x+16.1*d+1.13*cos(2.38*x+3.47*d))
         return xyz(x,d,level+z*scale*(1-.007*max(0,d)))
-    grid_mesh('Inlet',nx,round((37-near)/dd),wave,'Fjord')
+    grid_mesh('Inlet',nx,round((far-near)/dd),wave,'Fjord')
 
 
 def buoy(x,d,level):
@@ -183,9 +176,12 @@ def banks(coast):
             taper=max(0,d-22)**2*.27
             return xyz(sign*x,d,level+min(rise,1.28 if coast else 5.1)+noise-taper)
         start,end=(-107,28) if wide else (-148,28)
+        # The far banks are still visible past the old rectangular boundary
+        # at x=19. Carry their slopes across the widest camera's outer rays.
         width=19 if wide else 13
-        grid_mesh('Shore turf',92,645,lambda i,j:
-                  bank(3+(width-3)*((i if sign>0 else 92-i)/92),start+(end-start)*j/645),'Crowberry')
+        reach=28 if wide else 17
+        grid_mesh('Shore turf',138,645,lambda i,j:
+                  bank(3+(reach-3)*((i if sign>0 else 138-i)/138),start+(end-start)*j/645),'Crowberry')
         for i in range(242):
             d=rand(start,22 if wide else -17)
             x=edge(d)+rand(-.84,1.8)

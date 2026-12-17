@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BlendMode
 import android.graphics.Paint
 import android.util.LruCache
 import androidx.compose.animation.core.Animatable
@@ -17,7 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.*
-import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.BiasAbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -30,7 +31,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.createBitmap
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
 import java.io.DataInputStream
@@ -39,6 +42,7 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.Instant
+import java.util.zip.InflaterInputStream
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -96,7 +100,7 @@ internal fun rememberHillsideLight(
 internal fun Scene.folderPath(wide: Boolean = false) =
     "hillside/" + (if (folder.isEmpty()) "" else "$folder/") + if (wide) "wide/" else ""
 
-// City cameras share a single orthographic image and crop it in the renderer.
+// Both orientations of a city share one image and crop it in the renderer.
 internal fun Scene.lightPath(wide: Boolean, exposure: Exposure) =
     folderPath(wide && !isCity) + exposure.file + ".avif"
 
@@ -118,11 +122,11 @@ internal val Scene.spinnerRadius get() = if (this == Scene.ALPINE) .059f else .0
 
 // Blade geometry is absent from the lighting textures. Project its initial pose onto
 // the preloaded still so swiping and EGL fallback both show complete turbines.
-private fun Bitmap.drawRotors(hubs: FloatArray, wide: Boolean, exposure: Exposure, scene: Scene) {
+private fun Bitmap.drawRotors(hubs: FloatArray, camera: SceneCamera, exposure: Exposure, scene: Scene) {
     val offshore = scene == Scene.OFFSHORE
     val canvas = android.graphics.Canvas(this)
     canvas.translate(width / 2f, height / 2f)
-    canvas.scale(width / (if (wide) 34.56f else 21.009f), -height / (if (wide) 30.72f else 44.7f))
+    canvas.scale(width / camera.span, -height / camera.rise)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         // Mean blade colours in the Cycles renders, before the live shader takes over.
         color =
@@ -137,12 +141,16 @@ private fun Bitmap.drawRotors(hubs: FloatArray, wide: Boolean, exposure: Exposur
     val blade = android.graphics.Path()
     val cap = android.graphics.Path()
     for (i in hubs.indices step 4) {
-        val cx = hubs[i]
-        val cy = .985703f * (hubs[i + 2] - 3.76f) + .168489f * hubs[i + 1]
-        val r = hubs[i + 3]
+        val right = hubs[i]
+        val forward = hubs[i + 1]
+        val elevation = hubs[i + 2]
+        val cx = camera.x(right, forward, elevation)
+        val cy = camera.y(forward, elevation)
+        val radius = hubs[i + 3]
+        val r = radius * camera.scale(forward, elevation)
         if (offshore) {
-            val depth = ((hubs[i + 1] - 2f) / 24f).coerceIn(0f, 1f)
-            paint.alpha = (255f * (1f - .42f * depth * depth * depth)).roundToInt()
+            val depth = ((forward - 3f) / 323f).coerceIn(0f, 1f)
+            paint.alpha = (255f * (1f - .63f * depth * depth * depth)).roundToInt()
         }
         cap.rewind()
         cap.addCircle(cx, cy, r * scene.spinnerRadius, android.graphics.Path.Direction.CW)
@@ -161,10 +169,10 @@ private fun Bitmap.drawRotors(hubs: FloatArray, wide: Boolean, exposure: Exposur
                 val x = c * u - s * t
                 val y = s * u + c * t
                 val z = sin(twist) * chord + .045f * t * t + .01f
-                blade.lineTo(
-                    cx + r * (.809f * x - .588f * z),
-                    cy + r * (.985703f * y - .168489f * (.588f * x + .809f * z)),
-                )
+                val uWorld = right + radius * (.809f * x - .588f * z)
+                val dWorld = forward - radius * (.588f * x + .809f * z)
+                val height = elevation + radius * y
+                blade.lineTo(camera.x(uWorld, dWorld, height), camera.y(dWorld, height))
             }
             for (j in 0..16) edge(j / 16f, -1f)
             for (j in 16 downTo 0) edge(j / 16f, 1f)
@@ -173,6 +181,31 @@ private fun Bitmap.drawRotors(hubs: FloatArray, wide: Boolean, exposure: Exposur
         }
         canvas.restore()
     }
+}
+
+internal fun Scene.route(context: Context, wide: Boolean) =
+    context.assets.open(folderPath(wide && !isCity) + "actor.path").use { SceneRoute(it) }
+
+internal fun Scene.vehicle(context: Context, exposure: Exposure, wide: Boolean, mutable: Boolean = false): Bitmap =
+    context.assets.open(folderPath(wide && !isCity) + "actor_${exposure.file}.webp").use {
+        val options = BitmapFactory.Options().apply { inMutable = mutable }
+        checkNotNull(BitmapFactory.decodeStream(it, null, options))
+    }
+
+// The railing crosses the wheels in the resting pose too. Map its mask
+// to the vehicle bitmap only, before compositing onto the gallery still.
+private fun Bitmap.behindBridge(context: Context, source: String, camera: SceneCamera, rect: FloatArray) {
+    val rgb = context.assets.open(source).use { InflaterInputStream(it).use { stream -> stream.readBytes() } }
+    for (i in 0 until 480 * 1024) rgb[i] = rgb[3 * i + 2]
+    val mask = createBitmap(480, 1024, Bitmap.Config.ALPHA_8)
+    mask.copyPixelsFromBuffer(ByteBuffer.wrap(rgb))
+    val w = width * camera.span / rect[2]
+    val h = height * camera.rise / rect[3]
+    val x = -w * (.5f + rect[0] / camera.span)
+    val y = -h * (.5f - rect[1] / camera.rise)
+    val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { blendMode = BlendMode.DST_OUT }
+    android.graphics.Canvas(this).drawBitmap(mask, null, android.graphics.RectF(x, y, x + w, y + h), paint)
+    mask.recycle()
 }
 
 internal fun Scene.texture(
@@ -198,7 +231,8 @@ internal fun Scene.texture(
         val h = if (wide) (frame.height * (30.72f / 44.7f)).roundToInt() else frame.height
         val crop = Bitmap.createBitmap(frame, (frame.width - w) / 2, (frame.height - h) / 2, w, h)
         if (crop !== frame) frame.recycle()
-        return crop
+        if (!mutable || crop.isMutable) return crop
+        return crop.copy(Bitmap.Config.ARGB_8888, true).also { crop.recycle() }
     }
 
     val folder = folderPath(wide)
@@ -226,11 +260,44 @@ internal fun foregroundWebP(picture: InputStream, coverage: ByteArray): ByteArra
     return result
 }
 
+// Apply the live shader's upper-sky grade to the still before adding the
+// foreground. Otherwise the sky changes colour as soon as the GL view appears.
+// Work on the decoder thread in strips, including for a full-size fallback.
+private fun Bitmap.tintSky(exposure: Exposure) {
+    fun fade(x: Float, lo: Float, hi: Float): Float {
+        val t = ((x - lo) / (hi - lo)).coerceIn(0f, 1f)
+        return 1f - t * t * (3f - 2f * t)
+    }
+    val gain = fade(exposure.darkness, .18f, .85f)
+    if (gain == 0f) return
+    val rows = (height * .295f).roundToInt()
+    val pixels = IntArray(width * 32)
+    for (start in 0 until rows step 32) {
+        val count = minOf(32, rows - start)
+        getPixels(pixels, 0, width, 0, start, width, count)
+        for (y in 0 until count) {
+            val amount = gain * fade((start + y + .5f) / height, .02f, .295f)
+            val red = 1f - .15f * amount
+            val green = 1f - .064f * amount
+            val blue = 1f + .045f * amount
+            for (i in y * width until (y + 1) * width) {
+                val p = pixels[i]
+                val r = (((p shr 16) and 255) * red).roundToInt()
+                val g = (((p shr 8) and 255) * green).roundToInt()
+                val b = ((p and 255) * blue).roundToInt().coerceAtMost(255)
+                pixels[i] = android.graphics.Color.rgb(r, g, b)
+            }
+        }
+        setPixels(pixels, 0, width, 0, start, width, count)
+    }
+}
+
 // Composite at the requested sample size on the decoder thread. The gallery needs
 // a single complete frame per neighbour, including the cropped foreground layer.
 private fun Scene.still(context: Context, exposure: Exposure, sample: Int, wide: Boolean): ImageBitmap {
-    val frame = texture(context, exposure, false, sample, wide, mutable = !isCity)
+    val frame = texture(context, exposure, false, sample, wide, mutable = true)
     return frame.apply {
+        tintSky(exposure)
         if (hasForeground) {
             val plants = texture(context, exposure, true, sample, wide)
             val top = if (wide) 0f else height * .22f
@@ -238,7 +305,24 @@ private fun Scene.still(context: Context, exposure: Exposure, sample: Int, wide:
             android.graphics.Canvas(this).drawBitmap(plants, null, bounds, Paint(Paint.FILTER_BITMAP_FLAG))
             plants.recycle()
         }
-        if (hasTurbines) drawRotors(turbineHubs(context, wide), wide, exposure, this@still)
+        if (hasTurbines || hasVehicle) {
+            val camera = context.assets.open(folderPath(wide) + "villa.mesh").use { SceneCamera.read(it) }
+            if (hasVehicle) {
+                val route = route(context, wide)
+                route.project(camera, 0f, this@still == Scene.OFFSHORE)
+                val rect = route.bounds
+                val x = width * (.5f + rect[0] / camera.span)
+                val y = height * (.5f - rect[1] / camera.rise)
+                val bounds = android.graphics.RectF(
+                    x, y, x + width * rect[2] / camera.span, y + height * rect[3] / camera.rise,
+                )
+                val bitmap = vehicle(context, exposure, wide, mutable = isCity)
+                if (isCity) bitmap.behindBridge(context, folderPath(wide) + "motion.mask", camera, rect)
+                android.graphics.Canvas(this).drawBitmap(bitmap, null, bounds, Paint(Paint.FILTER_BITMAP_FLAG))
+                bitmap.recycle()
+            }
+            if (hasTurbines) drawRotors(turbineHubs(context, wide), camera, exposure, this@still)
+        }
     }.asImageBitmap()
 }
 
@@ -270,44 +354,41 @@ internal val HillsideLight.nearest get() = if (blend < .5f) from else to
 internal fun Hillside(
     scene: Scene,
     light: HillsideLight,
-    wide: Boolean,
-    compact: Boolean,
+    layout: DashboardLayout,
     tilt: SceneTilt,
+    framing: () -> SceneFraming,
     live: Boolean = true,
     paused: Boolean = false,
+    skyAlpha: Float = 1f,
     gallery: GalleryStills? = null,
     pan: () -> Float,
 ) {
-    // Keep tall structures inside short landscape windows. When a wider
-    // portrait window trims the sky, anchor 30% down the frame to leave
-    // room for the price. The still and the live texture use the same crop.
-    val bias = if (wide) -scene.landscapeBias else -.4f
+    val wide = layout.wide
+    val view = remember(scene, wide, layout.aspect) { SceneViewport(scene, wide, layout.aspect) }
+    val current by rememberUpdatedState(framing)
+    val bias by remember(view) {
+        derivedStateOf {
+            val frame = current()
+            Offset(frame.horizontalBias(view), frame.verticalBias(view))
+        }
+    }
     var fallback by remember(live) { mutableStateOf(false) }
     var ready by remember(live) { mutableStateOf(false) }
-    val approach = remember(live) { Animatable(if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f) }
+    val approach = remember(live) {
+        Animatable(if (gallery == null && ValueAnimator.areAnimatorsEnabled()) 0f else 1f)
+    }
     LaunchedEffect(approach, ready, fallback) {
         if (ready || fallback) approach.animateTo(1f, tween(1100, easing = LinearOutSlowInEasing))
     }
     Box(
         Modifier.fillMaxSize().graphicsLayer {
             val motion = tilt.offset
-            // Leave room above the coastal ridge for the entire swept blade area.
-            val coastal = (scene == Scene.WIND || scene == Scene.OFFSHORE) && !wide
-            val zoom =
-                when {
-                    wide -> .035f
-                    coastal -> .065f
-                    compact && scene.portraitBias < 0f -> .08f
-                    else -> .11f
-                }
-            scaleX = 1.015f + (zoom - .015f) * approach.value
+            val frame = framing()
+            val progress = approach.value
+            scaleX = 1f + (frame.scale(wide) - 1f) * progress
             scaleY = scaleX
-            val margin = (scaleY - 1f) * .5f
-            translationY =
-                size.height *
-                    margin *
-                    ((if (wide) 0f else scene.portraitBias) + .057f * motion.y)
-            translationX = size.width * margin * (-pan() * .62f + .08f * motion.x)
+            translationX = size.width * frame.x(wide, -pan() * .62f + motion.x * .08f) * progress
+            translationY = size.height * frame.y(scene, wide, motion.y * .057f) * progress
         }
     ) {
         val exposure = light.nearest
@@ -331,7 +412,7 @@ internal fun Hillside(
                         it,
                         null,
                         Modifier.fillMaxSize(),
-                        BiasAlignment(0f, bias),
+                        BiasAbsoluteAlignment(bias.x, bias.y),
                         ContentScale.Crop,
                     )
                 }
@@ -339,29 +420,34 @@ internal fun Hillside(
         }
         if (live && !fallback) {
             AndroidView(
-                factory = { HillsideView(it, scene, wide, { ready = true }) { fallback = true } },
-                update = { it.show(light, pan(), bias, tilt.offset, paused) },
+                factory = { context -> HillsideView(context, scene, wide, { ready = it }) { fallback = true } },
+                update = { it.show(light, pan(), bias, current().eye(view, tilt.offset), paused) },
                 modifier =
                     Modifier.fillMaxSize().graphicsLayer {
                         // The TextureView needs a draw to deliver its first-frame callback.
-                        alpha = (approach.value / .47f).coerceIn(.01f, 1f)
+                        alpha = if (ready) (approach.value / .47f).coerceIn(.01f, 1f) else .01f
                     },
             )
+        }
+        if (skyAlpha > 0f && live && !wide && !paused) {
+            Box(Modifier.matchParentSize().graphicsLayer { alpha = skyAlpha }) {
+                SkyMotion(light.darkness, LocalLifecycleOwner.current.lifecycle, view, bias)
+            }
         }
     }
 }
 
 private data class Star(val x: Float, val y: Float, val radius: Float, val phase: Float)
 
-/** Keep the bird paths and stars independent of the landscape animation. */
+/** Place decorations in the upper sky, following the same crop as the baked scene. */
 @Composable
-internal fun SkyMotion(darkness: Float, lifecycle: Lifecycle) {
+private fun SkyMotion(darkness: Float, lifecycle: Lifecycle, view: SceneViewport, bias: Offset) {
     val stars = remember {
         val rng = Random(54)
         List(66) {
             Star(
                 rng.nextFloat(),
-                rng.nextFloat() * .267f,
+                rng.nextFloat() * .215f,
                 .27f + rng.nextFloat() * .53f,
                 rng.nextFloat() * 6.28f,
             )
@@ -382,7 +468,13 @@ internal fun SkyMotion(darkness: Float, lifecycle: Lifecycle) {
         }
     }
     val wing = remember { Path() }
-    Canvas(Modifier.fillMaxWidth().fillMaxHeight(.37f).graphicsLayer()) {
+    val span = 1f + 2 * view.marginX
+    val rise = 1f + 2 * view.marginY
+    val left = (1f + bias.x) * view.marginX
+    val top = (1f + bias.y) * view.marginY
+    val skyHeight = .28f * rise - top
+    if (skyHeight <= 0f) return
+    Canvas(Modifier.fillMaxWidth().fillMaxHeight(skyHeight).graphicsLayer()) {
         val seconds = time
         if (exposure > .4f) {
             for (star in stars) {
@@ -390,7 +482,7 @@ internal fun SkyMotion(darkness: Float, lifecycle: Lifecycle) {
                 drawCircle(
                     Color.White.copy(alpha = (exposure - .4f) * (.77f + .43f * pulse)),
                     star.radius.dp.toPx(),
-                    Offset(size.width * star.x, size.height * star.y / .37f),
+                    Offset(size.width * (star.x * span - left), size.height * (star.y * rise - top) / skyHeight),
                 )
             }
         }
@@ -399,15 +491,15 @@ internal fun SkyMotion(darkness: Float, lifecycle: Lifecycle) {
             for (i in 0..2) {
                 val x = flight * 1.48f - .14f - i * .098f
                 val y =
-                    .274f +
-                        .039f * sin(x * PI.toFloat()) +
+                    .213f +
+                        .036f * sin(x * PI.toFloat()) +
                         .009f * sin(x * 6.28f + i * 1.39f) +
                         .004f * i
                 if (x in -.03f..1.03f) {
                     drawSwift(
                         wing,
-                        x,
-                        y / .37f,
+                        x * span - left,
+                        (y * rise - top) / skyHeight,
                         seconds,
                         i,
                         ((.7f - exposure) / .3f).coerceIn(0f, 1f),

@@ -12,17 +12,23 @@ import java.util.zip.InflaterInputStream
 import kotlin.math.*
 
 /**
- * Fixed architectural camera, projected Cycles illumination, depth-tested geometry. The phone draws
- * the terrain, villa, flexible canopy and wind farm. No video decoder.
+ * Projected Cycles lighting over a first-hit perspective grid, with independently
+ * animated foregrounds and instanced wind turbines. Runs on the EGL thread.
  */
 internal class HillsideScene(
     private val context: Context,
     private val place: Scene,
     private val wide: Boolean,
 ) {
-    // Physical extent of the two baked projections in camera space, in metres.
-    private val span = if (!wide) 21.009f else if (place.isCity) 42.24f else 34.56f
-    private val rise = if (wide) 30.72f else 44.7f
+    private val camera: SceneCamera
+    private val villa: Mesh
+    init {
+        val surface = asset("villa.mesh")
+        camera = SceneCamera.read(surface)
+        villa = grid(surface, camera.columns, camera.rows, skip = camera.skyRowsToSkip(surface))
+    }
+    private val span = camera.span
+    private val rise = camera.rise
 
     private fun bytes(n: Int) = ByteBuffer.allocateDirect(n).order(ByteOrder.LITTLE_ENDIAN)
 
@@ -102,42 +108,39 @@ internal class HillsideScene(
     // Every mesh, including the full canopy grid, fits in unsigned 16-bit indices.
     private fun ByteBuffer.index(i: Int): ByteBuffer = putShort(i.toShort())
 
-    private val villa =
-        asset("villa.mesh").let { data ->
-            check(data.int == 0x32584c46)
-            val vertexBytes = data.int * 8
-            val indexBytes = data.int * 2
-            val offset = data.position()
-            check(data.remaining() == vertexBytes + indexBytes)
-            val vertices = data.slice().apply { limit(vertexBytes) }
-            data.position(offset + vertexBytes)
-            Mesh(vertices, data.slice())
+    // Each grid sample is a camera ray. FLX4 encodes its first hit at 2 cm
+    // precision and reserves the high bit for reflective glass and solar cells.
+    private fun grid(depth: ByteBuffer, nx: Int, ny: Int, step: Int = 1, skip: Int = 0): Mesh {
+        check(depth.remaining() == (nx + 1) * (ny + 1) * 2)
+        val offset = depth.position()
+        val columns = nx / step + 1
+        val rows = ny / step + 1 - skip
+        val vertices = bytes(columns * rows * 8)
+        val indices = bytes((columns - 1) * (rows - 1) * 12)
+        for (y in 0..ny step step) for (x in 0..nx step step) {
+            if (y in 1..skip) continue
+            val code = depth.getShort(offset + 2 * (y * (nx + 1) + x)).toInt()
+            val i = vertices.position() / 8
+            vertices.putShort(x.toShort()).putShort(y.toShort())
+            vertices.putShort((code and 0x7fff).toShort()).putShort((if (code < 0) 1 else 0).toShort())
+            // The packer zeroes transparent cells outside the motion envelope.
+            if (x == nx || y == ny || code == 0) continue
+            val j = i + columns
+            indices.index(i).index(j).index(i + 1).index(i + 1).index(j).index(j + 1)
         }
+        return Mesh(vertices.apply { flip() }, indices.apply { flip() })
+    }
 
+    private var canopyColumns = 0
+    private var canopyRows = 0
     private val canopy =
         if (!place.hasForeground) null
-        else asset("canopy.mesh").let { depth ->
-            val nx = depth.short.toInt()
-            val ny = depth.short.toInt()
-            // The cape has low ground cover only. Sample its displacement grid at
-            // half resolution in each direction while preserving the full leaf texture.
-            val step = if (place == Scene.WIND) 2 else 1
-            val columns = nx / step + 1
-            val vertices = bytes(columns * (ny / step + 1) * 8)
-            val indices = bytes(nx * ny * 12 / (step * step))
-            for (y in 0..ny step step) for (x in 0..nx step step) {
-                val z = depth.get(4 + y * (nx + 1) + x) * 250
-                vertices.putShort(((x.toFloat() / nx - .5f) * span * 1000f).roundToInt().toShort())
-                vertices.putShort(((.5f - y.toFloat() / ny) * rise * 1000f).roundToInt().toShort())
-                vertices.putShort(z.toShort()).putShort(5)
-                // The packer marks transparent cells outside the motion envelope with -32 m.
-                if (x == nx || y == ny || z == -32000) continue
-                val i = y / step * columns + x / step
-                val j = i + columns
-                indices.index(i).index(j).index(i + 1).index(i + 1).index(j).index(j + 1)
-            }
-            Mesh(vertices.apply { flip() }, indices.apply { flip() })
+        else asset("canopy.mesh").let {
+            canopyColumns = it.short.toInt()
+            canopyRows = it.short.toInt()
+            grid(it, canopyColumns, canopyRows, if (place == Scene.WIND) 2 else 1)
         }
+    private val vehicle = if (place.hasVehicle) place.route(context, wide) else null
 
     // Towers and nacelles are static in all three scenes. Instance three
     // blades per hub with an edge pair at each twisted airfoil section.
@@ -168,6 +171,10 @@ internal class HillsideScene(
     private val motion = glGetUniformLocation(landscape, "motion")
     private val sun = glGetUniformLocation(landscape, "sun")
     private val pass = glGetUniformLocation(landscape, "passId")
+    private val divisions = glGetUniformLocation(landscape, "divisions")
+    private val vehicleFrame = glGetUniformLocation(landscape, "vehicleFrame")
+    private val vehicleDepth = glGetUniformLocation(landscape, "vehicleDepth")
+
     private inner class Turbines {
         val rotor = turbine()
         val windFarm = program(ROTOR_VERTEX, ROTOR_FRAGMENT)
@@ -184,6 +191,9 @@ internal class HillsideScene(
             glUseProgram(windFarm)
             glUniform1i(glGetUniformLocation(windFarm, "offshore"), if (place == Scene.OFFSHORE) 1 else 0)
             glUniform1f(glGetUniformLocation(windFarm, "spinner"), place.spinnerRadius)
+            glUniform3f(glGetUniformLocation(windFarm, "eye"), camera.eyeX, camera.eyeZ, -camera.eyeD)
+            glUniform2f(glGetUniformLocation(windFarm, "slope"), camera.cosine, camera.sine)
+            glUniform1f(glGetUniformLocation(windFarm, "focal"), camera.focal)
         }
     }
 
@@ -201,11 +211,17 @@ internal class HillsideScene(
     init {
         glUseProgram(landscape)
         glUniform2f(glGetUniformLocation(landscape, "extent"), span, rise)
-        glUniform1i(glGetUniformLocation(landscape, "beacon"), if (place == Scene.BEACON) 1 else 0)
+        glUniform1f(glGetUniformLocation(landscape, "focal"), camera.focal)
+        glUniform1i(glGetUniformLocation(landscape, "hydro"), if (place == Scene.HYDRO) 1 else 0)
+        if (place == Scene.BEACON) {
+            glUniform2f(glGetUniformLocation(landscape, "beacon"),
+                camera.x(2.34f, .97f, 7.67f), camera.y(.97f, 7.67f))
+        }
         if (place == Scene.CSP) {
-            // Projected receiver centre and tower scale from scene_csp.py.
-            val receiver = glGetUniformLocation(landscape, "receiver")
-            if (wide) glUniform2f(receiver, 5.93f, .84f) else glUniform2f(receiver, 6.655f, 1f)
+            // Both orientations now look at the same physical receiver and marker.
+            val center = camera.y(0f, 11.81f)
+            val scale = (camera.y(0f, 13.518f) - center) / 1.684f
+            glUniform2f(glGetUniformLocation(landscape, "receiver"), center, scale)
         }
         // Camera-space distances in metres. Foreground motion fades in above each outlet.
         fun plume(dx: Float, dy: Float, rise: Float, rim: Float, secondRim: Float = rim) {
@@ -213,12 +229,13 @@ internal class HillsideScene(
             glUniform2f(glGetUniformLocation(landscape, "vent"), rim, secondRim)
         }
         when (place) {
-            Scene.GEOTHERMAL -> plume(.39f, .48f, 7.6f, 1.92f)
-            Scene.COAL -> plume(-.59f, .24f, 1.92f, if (wide) 7.74f else 8.53f)
-            Scene.NUCLEAR -> plume(-.4f, .34f, 3.1f, 3f, 4.55f)
+            Scene.GEOTHERMAL -> plume(.39f, .48f, 7.6f, camera.y(9.26f, 4.12f))
+            Scene.COAL -> plume(-.84f, .36f, 1.92f * camera.scale(7.25f, 12.321f), camera.y(7.25f, 12.321f))
+            Scene.NUCLEAR -> plume(-.4f, .34f, 3.1f, camera.y(8.5f, 5.32f), camera.y(10.2f, 6.63f))
             else -> Unit
         }
         glUniform1i(glGetUniformLocation(landscape, "cityView"), if (place.isCity) 1 else 0)
+        glUniform1i(glGetUniformLocation(landscape, "towerLights"), if (place == Scene.PARIS) 1 else 0)
         glUniform1i(glGetUniformLocation(landscape, "first"), 0)
         glUniform1i(glGetUniformLocation(landscape, "second"), 1)
         // Texture unit 2 holds the motion mask.
@@ -236,10 +253,11 @@ internal class HillsideScene(
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
             val mask = asset(filename, compressed = true)
-            // The red channel identifies water. Cities also have a wind response in green.
-            check(mask.remaining() == 480 * 1024 * if (place.isCity) 2 else 1)
-            val format = if (place.isCity) GL_RG else GL_RED
-            val storage = if (place.isCity) GL_RG8 else GL_R8
+            // Red is water. Green is foliage or falling water, blue marks bridge occlusion or Paris lights.
+            val channels = place.motionChannels
+            check(mask.remaining() == 480 * 1024 * channels)
+            val format = intArrayOf(GL_RED, GL_RG, GL_RGB)[channels - 1]
+            val storage = intArrayOf(GL_R8, GL_RG8, GL_RGB8)[channels - 1]
             glTexImage2D(GL_TEXTURE_2D, 0, storage, 480, 1024, 0, format, GL_UNSIGNED_BYTE, mask)
             glUniform1i(glGetUniformLocation(landscape, "motionMap"), 2)
             glActiveTexture(GL_TEXTURE0)
@@ -252,10 +270,11 @@ internal class HillsideScene(
     }
 
     private fun upload(exposure: Exposure): IntArray {
-        val names = IntArray(if (canopy == null) 1 else 2)
+        val names = IntArray(if (canopy != null || vehicle != null) 2 else 1)
         glGenTextures(names.size, names, 0)
         for (i in names.indices) {
-            val bitmap = place.texture(context, exposure, i == 1, wide = wide)
+            val bitmap = if (i == 1 && vehicle != null) place.vehicle(context, exposure, wide)
+                         else place.texture(context, exposure, i == 1, wide = wide)
             glBindTexture(GL_TEXTURE_2D, names[i])
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
@@ -282,7 +301,7 @@ internal class HillsideScene(
         seconds: Float,
         pan: Float,
         tilt: Offset,
-        bias: Float,
+        bias: Offset,
         aspect: Float,
         w: Int,
         h: Int,
@@ -316,25 +335,36 @@ internal class HillsideScene(
         }
         val x = (21.009f / span) * maxOf(1f, span / rise / aspect)
         val y = (44.7f / rise) * maxOf(1f, aspect * rise / span)
-        val shift = bias * (y * rise / 44.7f - 1f)
-        val angle = pan * .0015f + tilt.x * .0048f
+        val shiftX = -bias.x * (x * span / 21.009f - 1f)
+        val shiftY = bias.y * (y * rise / 44.7f - 1f)
+        // The shader offsets vertices in screen space, opposite to camera travel.
+        val eyeX = (tilt.x * SceneCamera.TILT_X - pan * SceneCamera.TAB_X) * place.parallaxScale
+        val eyeY = tilt.y * SceneCamera.TILT_Y * place.parallaxScale
         glViewport(0, 0, w, h)
         glClear(GL_DEPTH_BUFFER_BIT)
         glUseProgram(landscape)
-        glUniform3f(crop, x, y, shift)
-        glUniform3f(motion, seconds, angle, tilt.y * .0038f)
+        glUniform4f(crop, x, y, shiftX, shiftY)
+        glUniform3f(motion, seconds, eyeX, eyeY)
         glUniform3f(sun, 0f, darkness, west)
         glUniform1fv(weightsUniform, 5, weights, 0)
         bind(0)
-        glBindVertexArray(0)
         glUniform1i(pass, 0)
-        glDrawArrays(GL_TRIANGLES, 0, 3)
-        glEnable(GL_DEPTH_TEST)
-        glUniform1i(pass, 1)
+        glUniform2f(divisions, camera.columns.toFloat(), camera.rows.toFloat())
         villa.draw()
-        glDisable(GL_DEPTH_TEST)
+        vehicle?.let {
+            val depth = it.project(camera, seconds, place == Scene.OFFSHORE)
+            glUniform1f(vehicleDepth, depth)
+            glUniform4fv(vehicleFrame, 1, it.bounds, 0)
+            glUniform1i(pass, 1)
+            bind(1)
+            glEnable(GL_BLEND)
+            glBindVertexArray(0)
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
+            glDisable(GL_BLEND)
+        }
         if (canopy != null) {
             glEnable(GL_BLEND)
+            glUniform2f(divisions, canopyColumns.toFloat(), canopyRows.toFloat())
             glUniform1i(pass, 2)
             bind(1)
             canopy.draw()
@@ -343,9 +373,9 @@ internal class HillsideScene(
         turbines?.run {
             glEnable(GL_DEPTH_TEST)
             glUseProgram(windFarm)
-            glUniform3f(framing, x, y, shift)
+            glUniform4f(framing, x, y, shiftX, shiftY)
             glUniform1fv(lightMix, 5, weights, 0)
-            glUniform3f(turn, seconds, angle, tilt.y * .0038f)
+            glUniform3f(turn, seconds, eyeX, eyeY)
             glUniform1f(pixel, 21.009f / (x * w))
             glEnable(GL_BLEND)
             rotor.draw(count)

@@ -1,3 +1,4 @@
+import { createDashboard } from './dashboard.js';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -32,7 +33,7 @@ for (const [name,{tiles,tab}] of collections) {
     count.textContent=tiles.length;
     tab.append(name,count);
 }
-function showCollection(name='Energy') {
+function showCollection(name='Houses') {
     if ($('tiles').dataset.collection === name) return;
     for (const [key,{tab}] of collections) tab.setAttribute('aria-pressed',String(key===name));
     $('tiles').dataset.collection=name;
@@ -41,10 +42,11 @@ function showCollection(name='Energy') {
 showCollection();
 
 let engine, controls, scene, camera, model, light, ambient, depthTarget;
-let wide=innerWidth>innerHeight, wire=false, playing=true, baked=true, token=0, elapsed=0, last=0;
-let lamps=[], spinning=[], gradients=[], pair='', mapTicket=0, dirty=true;
+const dashboard = createDashboard();
+let wide=false, wire=false, playing=true, baked=true, token=0, elapsed=0, last=0;
+let lamps=[], spinning=[], movingCasters=[], gradients=[], pair='', mapTicket=0, dirty=true;
 const maps = new Map();
-let homeDir, uniforms, activePair='';
+let homeDir, uniforms, vehicle, activePair='';
 const vec = arr => new T.Vector3(...arr);
 const rgb = arr => new T.Color(...arr);
 const setStatus = message => $('status').textContent = message;
@@ -58,11 +60,11 @@ function init() {
     engine.shadowMap.autoUpdate=false;
     engine.toneMapping=T.ACESFilmicToneMapping;
     engine.toneMappingExposure=1.05;
-    $('viewport').append(engine.domElement);
-    camera=new T.OrthographicCamera(-1,1,1,-1,.1,600);
+    $('viewport').append(engine.domElement,dashboard);
+    camera=new T.PerspectiveCamera(30,1,2,1200);
     controls=new OrbitControls(camera,engine.domElement);
-    controls.minZoom=.15;
-    controls.maxZoom=55;
+    controls.minDistance=3;
+    controls.maxDistance=700;
     controls.enableDamping=true;
     controls.dampingFactor=.17;
     controls.zoomToCursor=true;
@@ -81,42 +83,63 @@ function init() {
         const lamp=new T.PointLight(0xffcc88,0,12);
         lamps.push(lamp); scene.add(lamp);
     }
-    window.addEventListener('resize',resize);
+    window.addEventListener('resize',()=>{
+        if(!model)return;
+        setLens(false);
+        resize();
+    });
     requestAnimationFrame(frame);
 }
 
 function resize() {
     if(!model) return;
-    const aspect=(camera.right-camera.left)/(camera.top-camera.bottom);
-    const h=Math.min(innerWidth/aspect,innerHeight);
-    engine.setSize(Math.round(h*aspect),Math.round(h));
+    const aspect=camera.aspect;
+    $('guide').hidden=wide;
+    dashboard.hidden=wide || $('guide').getAttribute('aria-pressed')!=='true';
+    // Keep the dashboard and its dock clear of the studio controls. Use
+    // the gutters on desktop, or reserve space above and below on a phone.
+    const space=innerWidth-innerHeight*aspect;
+    const gutters=!wide && space>=462;
+    $('stage').classList.toggle('gutters',gutters);
+    $('stage').classList.toggle('narrow',gutters && space<590);
+    $('stage').classList.toggle('inset',!gutters && !dashboard.hidden);
+    const h=Math.max(1,Math.round(Math.min(innerWidth/aspect,$('viewport').clientHeight)));
+    const w=Math.round(h*aspect);
+    engine.setSize(w,h);
+    dashboard.style.width=w+'px';
+    dashboard.style.height=h+'px';
     // OrbitControls scales drag angles by canvas height. A narrow landscape
     // preview should still allow small adjustments to the camera.
     controls.rotateSpeed=.57*Math.min(h/480,1);
     dirty=true;
 }
+function setLens(projector) {
+    const {span:[w,h],focal}=model.userData;
+    // The projection texture spans the whole Blender frame. The settled app
+    // camera crops it to a phone or a horizontal screen with a little overscan.
+    const lens=Number($('lens').value);
+    const zoom=projector?1:1+lens*(wide ? .12 : .18);
+    const aspect=projector?w/h:wide?Math.max(1.33,Math.min(21/9,innerWidth/innerHeight)):9/20;
+    const viewWidth=Math.min(w,h*aspect)/zoom, viewHeight=viewWidth/aspect;
+    const y = projector ? 0 : wide ? model.userData.bias*(h-zoom*viewHeight)/2
+        : model.userData.portraitBias*viewHeight*.09*Math.min(1,lens);
+    // Match the vertical sensor fit, including the off-centre Android crop.
+    camera.fov=T.MathUtils.radToDeg(2*Math.atan(viewHeight/(2*focal)));
+    camera.setViewOffset(viewWidth,viewHeight,0,-y,viewWidth,viewHeight);
+    camera.updateProjectionMatrix();
+}
+
 function reset(projector=false) {
     if(!model)return;
-    const {eye,target,span:[w,h]}=model.userData;
+    const {eye,target}=model.userData;
     // Clear residual drag damping before restoring the exact Blender transform.
     controls.enableDamping=false;
     controls.update();
     controls.enableDamping=true;
     camera.position.copy(vec(eye));
     controls.target.copy(vec(target));
-    // The projection texture spans the whole Blender frame. The settled app
-    // camera crops it to a phone or a horizontal screen with a little overscan.
-    const site=model.userData.key.replace(/-wide$/, '');
-    const coastal=['wind','offshore'].includes(site);
-    const bias=model.userData.bias;
-    const zoom=projector?1:wide?1.035:coastal?1.065:1.11;
-    const aspect=projector?w/h:wide?Math.max(1.33,Math.min(2.2,innerWidth/innerHeight)):9/20;
-    const viewWidth=Math.min(w,h*aspect)/zoom, viewHeight=viewWidth/aspect;
-    const y = projector ? 0 : wide ? bias*(h-zoom*viewHeight)/2
-        : model.userData.portraitBias*h*(zoom-1)/(2*zoom);
-    Object.assign(camera,{left:-viewWidth/2,right:viewWidth/2,top:y+viewHeight/2,bottom:y-viewHeight/2,zoom:1});
+    setLens(projector);
     camera.lookAt(controls.target);
-    camera.updateProjectionMatrix();
     controls.update();
     camera.updateMatrixWorld();
     homeDir=camera.getWorldDirection(new T.Vector3());
@@ -134,7 +157,7 @@ function dispose() {
     });
     materials.forEach(mat=>mat.dispose());
     depthTarget?.dispose();
-    model=null;spinning=[];gradients=[];
+    model=null;spinning=[];movingCasters=[];gradients=[];vehicle=null;
 }
 
 async function openScene() {
@@ -144,7 +167,7 @@ async function openScene() {
     $('stage').hidden=!site;
     dispose();
     if(!site) {document.title='Flux · Landscapes';return;}
-    showCollection(site.collection);
+    showCollection(site.collection ?? 'Energy');
     $('place').value=site.id;
     document.title=site.name+' · Flux';
     setStatus('Loading '+site.name+'…');
@@ -156,6 +179,8 @@ async function openScene() {
         model=gltf.scene;
         model.userData.key=key;
         model.userData.city=site.collection==='Cities';
+        if(!model.userData.focal || Math.abs(model.userData.focal-site.perspectiveDistance)>.01)
+            throw new Error('Re-export the perspective camera for '+site.id);
         model.userData.bias=site.landscapeBias ?? .045;
         model.userData.portraitBias=site.portraitBias ?? -.78;
         scene.add(model);
@@ -172,15 +197,66 @@ async function openScene() {
     }
 }
 
+// A rigid translation would move sections of the wake below the waves.
+// Recreate scene_offshore.level under the moving foam, retaining the height
+// of each fleck above the original waterline. Only the wake uses this shader.
+function followSwells(mat,{swells,travel}) {
+    const count=swells.length/4;
+    mat.customProgramCacheKey=()=> 'wake-'+count;
+    mat.onBeforeCompile=shader=>{
+        shader.uniforms.swells={value:swells};
+        shader.uniforms.travel={value:travel};
+        shader.vertexShader=`
+            uniform vec4 swells[${count}];
+            uniform vec3 travel;
+            float level(vec2 xz) {
+                vec2 p=mat2(.809017,.587785,.587785,-.809017)*xz;
+                float u=p.x+.26*sin(.37*p.y)+.22*sin(.67*p.x-.23*p.y);
+                float v=p.y+.27*cos(.59*p.x+.1*p.y)+.21*sin(.38*p.y);
+                float height=0.;
+                for(int i=0;i<${count};++i) {
+                    vec4 wave=swells[i];
+                    height+=wave.z*sin(dot(wave.xy,vec2(u,v))+wave.w);
+                }
+                return height*.94/(1.+max(0.,p.y+4.)*.015);
+            }
+        `+shader.vertexShader.replace('#include <begin_vertex>',`
+            #include <begin_vertex>
+            vec3 site=(modelMatrix*vec4(position,1.)).xyz;
+            vec3 rest=site-travel;
+            float spray=max(.018,rest.y-level(rest.xz));
+            transformed.y+=(level(site.xz)+spray-site.y)/length(modelMatrix[1].xyz);
+        `);
+    };
+}
+
 function prepare() {
     const {key,hubs,lights,city}=model.userData;
     const place=key.replace(/-wide$/, '');
-    const beacon=place==='beacon', receiver=place==='csp';
+    const beacon=place==='beacon', receiver=place==='csp', towerLights=place==='paris';
+    // Coordinates of the physical sources, projected with the Blender lens.
+    const project=(x,d,z)=>{
+        const c=Math.cos(Math.PI/5),s=Math.sin(Math.PI/5);
+        const p=new T.Vector3(c*x+s*d,z,s*x-c*d).applyMatrix4(camera.matrixWorldInverse);
+        const scale=-model.userData.focal/p.z;
+        return new T.Vector2(p.x*scale,p.y*scale);
+    };
+    const heat=project(0,0,11.81).y;
+    const stack=project(3.37,7.25,12.321);
     const plume={
-        geothermal:[.39,.48,7.6,1.92],
-        coal:[-.59,.24,1.92,wide?7.74:8.53],
-        nuclear:[-.4,.34,3.1,3,4.55]
+        geothermal:[.39,.48,7.6,project(.17,9.26,4.12).y],
+        coal:[-.84,.36,1.92*stack.x/3.37,stack.y],
+        nuclear:[-.4,.34,3.1,project(-6.6,8.5,5.32).y,project(-1.95,10.2,6.63).y]
     }[place];
+    if(model.userData.vehicle) {
+        const {path,seconds,heights,swells}=model.userData.vehicle;
+        const [from,rest,to]=path.map(vec);
+        const pivot=new T.Group();
+        pivot.position.copy(rest);
+        model.add(pivot);
+        vehicle={pivot,from,rest,to,seconds,start:rest.distanceTo(from)/from.distanceTo(to),
+                 boat:!city,heights,swells,travel:new T.Vector3()};
+    }
     const hasCanopy=!city && !key.startsWith('offshore');
     const axis=new T.Vector3(.95106,0,-.30902).normalize();
     spinning=hubs.map((p,i)=>{
@@ -194,7 +270,13 @@ function prepare() {
     model.traverse(obj=>{if(obj.isMesh)meshes.push(obj);});
     for(const obj of meshes) {
         triangles+=obj.geometry.index.count/3;
-        if(obj.userData.rotor>=0) {
+        if(obj.userData.vehicle) {
+            // The moving meshes need their own live material, even where
+            // their paint is shared with a stationary building or tower.
+            obj.material=obj.material.clone();
+            obj.material.alphaHash=true;
+            vehicle.pivot.attach(obj);
+        } else if(obj.userData.rotor>=0) {
             // Blades share the tower enamel in Blender, but have no static bake.
             obj.material=obj.material.clone();
             spinning[obj.userData.rotor].pivot.attach(obj);
@@ -215,12 +297,14 @@ function prepare() {
     // The texture was baked with the moving blades hidden. Exclude them here
     // too, or the depth test leaves a stationary blade silhouette on the sky.
     for(const {pivot} of spinning)pivot.visible=false;
+    if(vehicle)vehicle.pivot.visible=false;
     scene.overrideMaterial=depth;
     engine.setRenderTarget(depthTarget);
     engine.render(scene,camera);
     engine.setRenderTarget(null);
     scene.overrideMaterial=null;
     for(const {pivot} of spinning)pivot.visible=true;
+    if(vehicle)vehicle.pivot.visible=true;
     depth.dispose();
     uniforms={
         clock:{value:elapsed}, blend:{value:0}, projectionWeight:{value:0},
@@ -229,6 +313,9 @@ function prepare() {
         vent:{value:plume?new T.Vector2(plume[3],plume[4]??plume[3]):new T.Vector2()},
         crop:{value:wide?0:.22}, frontDepth:{value:depthTarget.depthTexture},
         extent:{value:new T.Vector2(...model.userData.span)},
+        cityExtent:{value:new T.Vector2(42.24,44.7).multiplyScalar(model.userData.coverage)},
+        optic:{value:project(2.34,.97,7.67)},
+        receiverPos:{value:new T.Vector2(heat,(project(0,0,13.518).y-heat)/1.684)},
         projector:{value:new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)},
         base0:{value:null},base1:{value:null},leaf0:{value:null},leaf1:{value:null}
     };
@@ -254,7 +341,14 @@ function prepare() {
         const rotor=obj.userData.rotor>=0;
         const glass=mat.name==='PV cells'||mat.name==='Low iron glass';
         mat.wireframe=wire;
-        if(rotor)continue;
+        if(obj.userData.vehicle && vehicle.swells && /^(Foam|Spindrift)$/.test(mat.name)) {
+            obj.castShadow=false;
+            followSwells(mat,vehicle);
+        }
+        if(rotor || obj.userData.vehicle) {
+            if(obj.castShadow)movingCasters.push(obj);
+            continue;
+        }
         const grain=mat.userData.grain || [1,1,1];
         const dark=mat.userData.dark || mat.color.toArray();
         const noise=!!mat.userData.grain && !backdrop;
@@ -269,7 +363,7 @@ function prepare() {
             };
             gradients.push({gradient,bands:haze.bands.value});
         }
-        mat.customProgramCacheKey=()=>[wind,water,noise,gradient?.stops.length,falls,foam,hasCanopy,!!plume,city,sky,glass,beacon,receiver].join('-');
+        mat.customProgramCacheKey=()=>[wind,water,noise,gradient?.stops.length,falls,foam,hasCanopy,!!plume,city,sky,glass,beacon,receiver,towerLights].join('-');
         mat.onBeforeCompile=shader=>{
             Object.assign(shader.uniforms,uniforms,haze,{grain:{value:vec(grain)},shade:{value:rgb(dark)}});
             shader.vertexShader='varying vec4 bakeCoord; varying vec3 site; uniform mat4 projector; uniform float clock,projectionWeight;\n'+
@@ -286,6 +380,7 @@ function prepare() {
             shader.fragmentShader=`
                 varying vec4 bakeCoord;
                 varying vec3 site;
+                uniform vec2 cityExtent, optic, receiverPos;
                 uniform sampler2D frontDepth,base0,base1,leaf0,leaf1;
                 uniform float blend,projectionWeight,crop,clock;
                 uniform vec3 grain,shade,flow;
@@ -304,9 +399,9 @@ function prepare() {
                         float a = sin(1.7*p.x+24.1*p.y-2.06*t+2.1*lee+.74*crosswind);
                         float b = sin(-3.41*p.x+38.3*p.y+2.45*t+1.7*swell+crosswind);
                         float wave = .48*a+.32*b+.2*crosswind;
-                        float strength = (.82+.18*lee)*(1.-.58*smoothstep(-2.,4.,p.y));
+                        float strength = (.87+.18*lee)*(1.-.58*smoothstep(-2.,4.,p.y));
                         float sparkle = smoothstep(.55,.98,wave);
-                        return strength*vec3(.011*(lee+crosswind), .013*wave+.006*swell, .009*wave+.017*sparkle);
+                        return strength*vec3(.024*(lee+crosswind), .033*wave+.016*swell, .017*wave+.037*sparkle);
                     }
                 `:''}
                 float hash3(vec3 p) {
@@ -374,14 +469,13 @@ function prepare() {
                         st=mix(st,wave,wet);
                         sparkle=shift.z*wet;`:''}
                     ${falls||foam?`
-                        // The mobile mesh carries flight time. For the full
-                        // model, recover it from the height of the same parabola.
+                        // Use the same flight time and occlusion as the app.
                         vec2 sprayUV=vec2(uvw.x,1.-uvw.y);
                         float mask=texture2D(response,sprayUV).r;
                         float nearest=texelFetch(response,ivec2(sprayUV*vec2(textureSize(response,0))),0).r;
                         float inside=nearest>0. && nearest<.5?smoothstep(.028,.42,mask):0.;
                         ${falls?`
-                            float flight=sqrt(clamp((5.26-site.y)/7.16,0.,1.));
+                            float flight=clamp((texture2D(response,sprayUV).g*255.-1.)/253.,0.,1.);
                             vec2 stream=vec2(uvw.x*181.,(flight-clock*.78)*6.2);
                             float streak=noise3(vec3(stream,0.));
                             float mist=noise3(vec3(stream*vec2(2.1,2.9)+streak*1.63,0.));
@@ -398,7 +492,7 @@ function prepare() {
                     `:''}
                     ${receiver?`
                         // Air rising above the receiver, and the mast light at night.
-                        vec2 centre=extent.x>30. ? vec2(5.93,.84) : vec2(6.655,1.);
+                        vec2 centre=receiverPos;
                         vec2 q=((st-.5)*extent-vec2(0.,centre.x))/centre.y;
                         vec3 signal=vec3(0.);
                         if(abs(q.x)<2. && abs(q.y-.5)<2.5) {
@@ -411,7 +505,7 @@ function prepare() {
                             float marker=exp(-length(q-vec2(0.,1.684))*14.);
                             signal+=vec3(.85,.11,.025)*marker*blink*sun.x;
                         }`:''}
-                    vec2 mapUV=${city?'(st-.5)*extent/vec2(42.24,44.7)+.5':'st'};
+                    vec2 mapUV=${city?'(st-.5)*extent/cityExtent+.5':'st'};
                     vec3 light=mix(texture2D(base0,mapUV).rgb,texture2D(base1,mapUV).rgb,blend);
                     light+=sparkle*(1.-.72*sun.x);
                     ${falls||foam?`
@@ -423,8 +517,16 @@ function prepare() {
                     light*=mix(vec3(1.),vec3(.85,.936,1.045),cool);
                     float grainDither=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
                     light+=(grainDither-.5)*.014*(1.-smoothstep(.18,.4,worldUv.y));
+                    ${towerLights?`
+                        float pin=texture2D(response,vec2(uvw.x,1.-uvw.y)).b;
+                        if(pin>0. && sun.x>.18){
+                            vec2 p=(uvw.xy-.5)*extent*vec2(1.,-1.);
+                            float beat=sin(2.14*clock+dot(p,vec2(12.8,7.1)))
+                                      +.68*sin(3.41*clock+dot(p,vec2(-8.8,14.9)));
+                            light+=vec3(.91,.94,1.)*pin*smoothstep(.83,1.56,beat)*smoothstep(.18,.84,sun.x);
+                        }`:''}
                     ${beacon?`
-                        vec2 delta=(worldUv-vec2(.611,.410))*vec2(.47,1.);
+                        vec2 delta=((uvw.xy-.5)*extent-optic)/44.7;
                         float beam=pow(max(0.,cos(clock*.86)),14.);
                         light+=vec3(.48,.24,.062)*beam*exp(-length(delta)*60.)*(.37+sun.x);`:''}
                     ${glass?`
@@ -445,7 +547,9 @@ function prepare() {
                                 float roll=noise3(field);
                                 float curl=noise3(field*2.14+roll-vec3(.28,.11,0.)*clock);
                                 float drift=smoothstep(0.,flow.z,rise);
-                                canopy+=vec2(roll+.48*curl-.74,.38-.76*curl)*drift*.82*scale/extent;
+                                float wave=sin(2.06*clock+p.x*1.46-p.y*.83);
+                                vec2 billow=vec2(roll+.48*curl-.74,.76*curl-.38)*scale+vec2(.10,.125)*wave;
+                                canopy+=billow*drift/extent;
                             }`:''}
                         float phase=p.x*.51-p.y*.08;
                         float gust=.59*sin(clock*1.48-phase)+.30*sin(clock*2.37-phase*1.9+p.y*.37)
@@ -467,12 +571,17 @@ function prepare() {
 
 const phases=['night','night','dawn','day','evening','dusk','night','night'];
 const darkness=[1,1,0,0,0,.32,1,1];
-async function loadMotion(key,city) {
+async function loadMotion(key) {
     const file=await fetch('/map/'+key+'/motion');
     if(!file.ok)throw new Error('Unavailable motion map for '+key);
     const data=new Uint8Array(await file.arrayBuffer());
-    if(data.length!==480*1024*(city?2:1))throw new Error('Invalid motion map for '+key);
-    const response=new T.DataTexture(data,480,1024,city?T.RGFormat:T.RedFormat);
+    // Cities with bridge traffic or tower lights have one more channel.
+    const channels=data.length/(480*1024);
+    if(channels!==2 && channels!==3)throw new Error('Invalid motion map for '+key);
+    const response=new T.DataTexture(data,480,1024,channels===3?T.RGBFormat:T.RGFormat);
+    // WebGL 2 requires sized storage. Three infers RG8 for two channels
+    // but would pass unsized RGB to texStorage2D for the three-channel map.
+    if(channels===3)response.internalFormat='RGB8';
     response.minFilter=response.magFilter=T.LinearFilter;
     response.needsUpdate=true;
     return response;
@@ -496,7 +605,7 @@ async function loadMaps(a,b) {
     if(city||key==='hydro'||key==='hydro-wide')source.push('motion');
     for(const phase of source) {
         if(maps.has(phase))continue;
-        const request=phase==='motion'?loadMotion(key,city):loader.loadAsync('/map/'+key+'/'+phase);
+        const request=phase==='motion'?loadMotion(key):loader.loadAsync('/map/'+key+'/'+phase);
         maps.set(phase,request);
         request.catch(()=>{if(maps.get(phase)===request)maps.delete(phase);});
     }
@@ -535,6 +644,8 @@ function updateTime() {
     const frames=model.userData.timeline;
     const j=Math.max(1,frames.findIndex(f=>h<=f.hour)), i=j-1;
     const a=frames[i],b=frames[j],t=(h-a.hour)/(b.hour-a.hour);
+    const shade=T.MathUtils.lerp(darkness[i],darkness[j],t);
+    dashboard.dataset.dark=String(shade>=.57);
     light.position.copy(vec(a.sun).lerp(vec(b.sun),t).normalize().multiplyScalar(58));
     light.color.copy(rgb(a.color).lerp(rgb(b.color),t));
     light.intensity=T.MathUtils.lerp(a.power,b.power,t);
@@ -552,7 +663,7 @@ function updateTime() {
     const nextPair=phases[i]+phases[j];
     if(nextPair===activePair) {
         uniforms.blend.value=t;
-        uniforms.sun.value.set(T.MathUtils.lerp(darkness[i],darkness[j],t),Math.sin((h-12)*Math.PI/12));
+        uniforms.sun.value.set(shade,Math.sin((h-12)*Math.PI/12));
     }
     if(pair!==nextPair) {
         pair=nextPair;
@@ -570,6 +681,22 @@ function frame(now) {
     if(!playing&&!dirty)return;
     if(playing)elapsed+=dt;
     for(const {pivot,axis,speed} of spinning)pivot.setRotationFromAxisAngle(axis,elapsed*speed);
+    if(vehicle) {
+        const {pivot,from,rest,to,start,seconds,boat,heights,travel}=vehicle;
+        const phase=(start+elapsed/seconds)%1;
+        // A free orbit can reveal the ends of the route outside the app crop.
+        // Dither the group out together before it wraps to the opposite side.
+        const opacity=T.MathUtils.smoothstep(Math.min(phase,1-phase)*seconds,0,boat?1:.5);
+        for(const part of pivot.children)part.material.opacity=opacity;
+        pivot.position.lerpVectors(from,to,phase);
+        if(heights) {
+            const t=phase*(heights.length-1), i=Math.floor(t);
+            pivot.position.y=T.MathUtils.lerp(heights[i],heights[i+1],t-i);
+        }
+        const wave=elapsed/seconds*2*Math.PI;
+        if(boat)pivot.position.y+=.035*Math.sin(wave*11)+.018*Math.sin(wave*18);
+        travel.subVectors(pivot.position,rest);
+    }
     uniforms.clock.value=elapsed;
     const dot=camera.getWorldDirection(new T.Vector3()).dot(homeDir);
     // The light maps are valid close to the reference camera. Fade to
@@ -578,7 +705,17 @@ function frame(now) {
     const air=scene.background;
     uniforms.air.value.set(air.r,air.g,air.b,wire?1:alignment);
     uniforms.projectionWeight.value=baked&&!wire&&activePair?alignment:0;
-    if(playing && spinning.length && uniforms.projectionWeight.value<1)engine.shadowMap.needsUpdate=true;
+    // At the home lens only the moving parts use live lighting. Leave them
+    // out of the static shadow map so a passing train or blade cannot receive
+    // a shadow from its earlier position. Orbiting restores live shadows.
+    if(movingCasters.length) {
+        const live=uniforms.projectionWeight.value<1;
+        if(movingCasters[0].castShadow!==live) {
+            for(const part of movingCasters)part.castShadow=live;
+            engine.shadowMap.needsUpdate=true;
+        }
+        if(live && playing)engine.shadowMap.needsUpdate=true;
+    }
     engine.render(scene,camera);
     dirty=false;
 }
@@ -586,6 +723,11 @@ function pressed(id,on){$(id).setAttribute('aria-pressed',String(on));dirty=true
 $('place').onchange=e=>location.hash=e.target.value;
 $('hour').oninput=updateTime;
 $('reset').onclick=()=>reset();
+$('lens').onchange=()=>reset();
+$('guide').onclick=()=>{
+    pressed('guide',dashboard.hidden);
+    resize();
+};
 $('play').onclick=()=>{
     playing=!playing;
     $('play').textContent=playing?'Ⅱ':'▶';

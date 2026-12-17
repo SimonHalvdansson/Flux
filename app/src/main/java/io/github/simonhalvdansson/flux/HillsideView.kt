@@ -17,14 +17,14 @@ import kotlin.math.roundToInt
 /** A TextureView participates in normal HWUI compositing, including the Haze source.
  * Only the render thread owns EGL and the GPU resources belonging to that context. */
 internal class HillsideView(context: Context, private val landscape: AppearancePreferences.Scene, private val wide: Boolean,
-                            private val onFirstFrame: () -> Unit, private val onFailure: () -> Unit) :
+                            private val onReady: (Boolean) -> Unit, private val onFailure: () -> Unit) :
     TextureView(context), TextureView.SurfaceTextureListener {
     private var worker: SceneThread? = null
     private var visible = false
     private var paused = false
     private var lighting: HillsideLight? = null
     private var pan = 0f
-    private var bias = 0f
+    private var bias = Offset.Zero
     private var tilt = Offset.Zero
     private var ready = false
 
@@ -34,13 +34,13 @@ internal class HillsideView(context: Context, private val landscape: AppearanceP
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    fun show(light: HillsideLight, angle: Float, verticalBias: Float, motion: Offset, paused: Boolean) {
+    fun show(light: HillsideLight, angle: Float, crop: Offset, motion: Offset, paused: Boolean) {
         if (paused && this.paused) return
         this.paused = paused
         tilt = motion
         lighting = light
         pan = angle
-        bias = verticalBias
+        bias = crop
         submit()
     }
 
@@ -64,12 +64,14 @@ internal class HillsideView(context: Context, private val landscape: AppearanceP
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
         if (!ready) {
             ready = true
-            onFirstFrame()
+            onReady(true)
         }
     }
     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
         worker?.close()
         worker = null
+        ready = false
+        onReady(false)
         return false // The worker releases the texture after the last EGL swap.
     }
 
@@ -83,7 +85,7 @@ internal class HillsideView(context: Context, private val landscape: AppearanceP
         private var light: HillsideLight? = null
         private var angle = 0f
         private var orientation = Offset.Zero
-        private var verticalBias = 0f
+        private var framingBias = Offset.Zero
         private var aspect = .47f
         private var bufferWidth = 0
         private var bufferHeight = 0
@@ -95,7 +97,7 @@ internal class HillsideView(context: Context, private val landscape: AppearanceP
         private var lastTime = 0L
         private var seconds = 0f
 
-        fun update(newLight: HillsideLight, newAngle: Float, crop: Float, motion: Offset, w: Int, h: Int, active: Boolean) {
+        fun update(newLight: HillsideLight, newAngle: Float, crop: Offset, motion: Offset, w: Int, h: Int, active: Boolean) {
             queue.post {
                 if (failed) return@post
                 aspect = w.toFloat() / h.coerceAtLeast(1)
@@ -107,7 +109,7 @@ internal class HillsideView(context: Context, private val landscape: AppearanceP
                 light = newLight
                 angle = newAngle
                 orientation = motion
-                verticalBias = crop
+                framingBias = crop
                 moving = ValueAnimator.areAnimatorsEnabled()
                 if (!active || aspect <= 0f) {
                     vsync.removeFrameCallback(this)
@@ -158,7 +160,7 @@ internal class HillsideView(context: Context, private val landscape: AppearanceP
                 val renderer = scene ?: createScene().also { scene = it }
                 eglQuerySurface(display, window, EGL_WIDTH, dimensions, 0)
                 eglQuerySurface(display, window, EGL_HEIGHT, dimensions, 1)
-                renderer.draw(sun, seconds, angle, orientation, verticalBias, aspect, dimensions[0], dimensions[1])
+                renderer.draw(sun, seconds, angle, orientation, framingBias, aspect, dimensions[0], dimensions[1])
                 check(eglSwapBuffers(display, window)) { "EGL swap failed: ${eglGetError()}" }
                 if (moving) {
                     queued = true

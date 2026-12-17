@@ -197,10 +197,22 @@ internal fun PriceCurve(
                         }
                         awaitEachGesture {
                             val origin = awaitFirstDown()
-                            pick(origin.position.x)
                             var dragging = false
-                            do {
-                                val point = awaitPointerEvent().changes.first()
+                            var remaining = InspectHoldMillis
+                            while (true) {
+                                val event = if (dragging) awaitPointerEvent()
+                                    else withTimeoutOrNull(remaining) { awaitPointerEvent() }
+                                if (event == null) {
+                                    pick(origin.position.x)
+                                    dragging = true
+                                    continue
+                                }
+                                val point = event.changes.first()
+                                remaining = InspectHoldMillis - (point.uptimeMillis - origin.uptimeMillis)
+                                if (point.isConsumed) {
+                                    inspect(-1)
+                                    break
+                                }
                                 val diff = point.position - origin.position
                                 if (
                                     !dragging &&
@@ -210,12 +222,14 @@ internal fun PriceCurve(
                                     inspect(-1)
                                     break
                                 }
+                                if (!point.pressed && !dragging) pick(point.position.x)
                                 if (abs(diff.x) > viewConfiguration.touchSlop) dragging = true
                                 if (dragging) {
                                     point.consume()
                                     pick(point.position.x)
                                 }
-                            } while (point.pressed)
+                                if (!point.pressed) break
+                            }
                         }
                     }
         Canvas(Modifier.fillMaxSize().then(gestures)) {

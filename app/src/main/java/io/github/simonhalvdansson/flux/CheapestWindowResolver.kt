@@ -21,10 +21,39 @@ object CheapestWindowResolver {
     /** Entries are ordered by start time, as returned by CurrentPriceResolver. */
     @JvmStatic
     fun find(entries: List<PriceFetcher.PriceEntry>, now: Instant, hours: Int): Window? {
-        if (hours <= 0 || entries.isEmpty()) return null
+        var best: Window? = null
+        forEachWindow(entries, now, hours) { start, end, average ->
+            // A numerical tie should leave the earlier recommendation in place.
+            if (average < (best?.averagePrice ?: Double.POSITIVE_INFINITY) - 1e-10)
+                best = Window(start, end, average)
+        }
+        return best
+    }
+
+    /** Rank distinct alternatives without offering several overlapping starts for the same run. */
+    internal fun nextWindows(entries: List<PriceFetcher.PriceEntry>, now: Instant, hours: Int, limit: Int): List<Window> {
+        val candidates = mutableListOf<Window>()
+        forEachWindow(entries, now, hours) { start, end, average ->
+            candidates.add(Window(start, end, average))
+        }
+        val result = mutableListOf<Window>()
+        while (result.size < limit && candidates.isNotEmpty()) {
+            val best = candidates.reduce { a, b -> if (b.averagePrice < a.averagePrice - 1e-10) b else a }
+            result.add(best)
+            candidates.removeAll { it.start < best.end && it.end > best.start }
+        }
+        return result
+    }
+
+    private inline fun forEachWindow(
+        entries: List<PriceFetcher.PriceEntry>,
+        now: Instant,
+        hours: Int,
+        visit: (Long, Long, Double) -> Unit,
+    ) {
+        if (hours <= 0 || entries.isEmpty()) return
         val seconds: Long = hours * 3600L
         val earliestStart: Long = now.getEpochSecond() + ((if (now.getNano() == 0) 0 else 1))
-        var best: Window? = null
         for (i in 0 until entries.size) {
             val entry: PriceFetcher.PriceEntry = entries.get(i)
             if (!isUsable(entry)) continue
@@ -34,13 +63,9 @@ object CheapestWindowResolver {
             // Hourly source data still permits an appliance to start on a quarter hour.
             for (start in first until entryEnd step QUARTER_SECONDS) {
                 val average: Double = averageOver(entries, i, start, start + seconds)
-                // A numerical tie should leave the earlier recommendation in place.
-                if (average.isFinite() && (best == null || average < best.averagePrice - 1e-10)) {
-                    best = Window(start, start + seconds, average)
-                }
+                if (average.isFinite()) visit(start, start + seconds, average)
             }
         }
-        return best
     }
 
     private fun averageOver(

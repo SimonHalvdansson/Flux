@@ -48,6 +48,7 @@ class MarketGlobeView : View {
     private var pinching = false
     private val colorsById: IntArray = IntArray(256)
     private val palette: Bitmap = Bitmap.createBitmap(256, 1, Bitmap.Config.ARGB_8888)
+    private var countryLabels: Map<String, String>? = null
     private var countryColors: Map<String, Int> = Collections.emptyMap()
     private var atlas: GlobeAtlas? = null
     private var shader: RuntimeShader? = null
@@ -57,7 +58,8 @@ class MarketGlobeView : View {
     private var previousSelection: String? = null
     private var selectionProgress = 1f
     private val selectionAnimation = ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = 280
+        duration = 135
+        interpolator = PathInterpolator(0f, 0f, .2f, 1f)
         addUpdateListener {
             selectionProgress = it.animatedFraction
             shader?.setFloatUniform("selectionProgress", selectionProgress)
@@ -109,7 +111,8 @@ class MarketGlobeView : View {
                         return true
                     }
 
-                    override fun onSingleTapConfirmed(event: MotionEvent): Boolean {
+                    // Select on release. A second tap can still zoom the selected market.
+                    override fun onSingleTapUp(event: MotionEvent): Boolean {
                         if (atlas == null) return false
                         var code = labels.hit(event.getX(), event.getY())
                         if (code == null) {
@@ -146,6 +149,9 @@ class MarketGlobeView : View {
     }
 
     fun setCountryLabels(values: Map<String, String>) {
+        // The price screen keeps one immutable set of captions per time slot.
+        if (values === countryLabels) return
+        countryLabels = values
         labels.setValues(values)
         invalidate()
     }
@@ -157,7 +163,7 @@ class MarketGlobeView : View {
         selected = iso2
         val animate = priceMode && shader != null && isAttachedToWindow && ValueAnimator.areAnimatorsEnabled()
         selectionProgress = if (animate) 0f else 1f
-        updatePalette()
+        if (priceMode) updateSelection() else updatePalette()
         if (animate) selectionAnimation.start()
     }
 
@@ -352,6 +358,14 @@ class MarketGlobeView : View {
         colorShader.setFilterMode(BitmapShader.FILTER_MODE_NEAREST)
         shader.setInputBuffer("palette", colorShader)
         shader.setFloatUniform("priceMode", if (priceMode) 1f else 0f)
+        updateSelection()
+    }
+
+    // A tap only changes uniforms. Keep the price texture for the entire time slot.
+    private fun updateSelection() {
+        val shader = shader ?: return
+        val atlas = atlas ?: return
+        val focused = atlas.countries[selected]
         shader.setFloatUniform("selected", focused?.id?.toFloat() ?: -1f)
         shader.setFloatUniform("previousSelection", atlas.countries[previousSelection]?.id?.toFloat() ?: -1f)
         shader.setFloatUniform("selectionProgress", selectionProgress)

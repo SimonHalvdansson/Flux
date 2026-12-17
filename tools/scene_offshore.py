@@ -1,8 +1,10 @@
-"""Offshore wind. The orthographic elevation uses receding rows of scaled turbines."""
+"""Offshore wind. Parallel rows of full-sized turbines run out to sea."""
+from math import copysign
 from random import Random
-from hillside import color, key, moments, solar_position
+from hillside import aim_camera, color, key, moments, solar_position
 
 wide = 'wide' in args
+aim_camera(xyz(0,-72,6.9), 3.83)
 group('09  •  North Sea')
 surface('Enamel', 'fafafa', .25, .2)
 surface('Rotor enamel', 'afc3da', .38, .14)
@@ -51,9 +53,9 @@ def sea_haze(mat, start, horizon, amount):
 
 for name in ('Enamel','Rustline','Safety yellow','Beacon red','Aluminium','Blue steel',
              'Rotor enamel','Rescue orange'):
-    sea_haze(material(name), 2, 26, .42)
+    sea_haze(material(name), 3, 326, .63)
 sea = material('Fjord')
-sea_haze(sea, -3, 26.5, .7)
+sea_haze(sea, -16, 365, .94)
 
 # From the water the sky is darker than the overhead fill on the towers.
 # Keep the low sun bright enough to catch the crests, with amber glints
@@ -92,8 +94,7 @@ for node in sea.node_tree.nodes:
         node.inputs['Roughness'].default_value = .098
         node.inputs['Metallic'].default_value = .49
 
-# Cross seas break up the strips of repeated highlights. The swell flattens
-# with distance to match the changing scale of towers towards the horizon.
+# Resolve crossing swells near the vessel, easing out subpixel ripples offshore.
 wave_rng = Random(102)
 waves = []
 for period, amp, drift in [(16,.069,.41),(11,.047,-.73),(8,.031,.21),(6.3,.021,-.47),
@@ -102,25 +103,29 @@ for period, amp, drift in [(16,.069,.41),(11,.047,-.73),(8,.031,.21),(6.3,.021,-
     waves.append((2*pi/period * sin(drift), 2*pi/period * cos(drift), amp, wave_rng.uniform(0,2*pi)))
 
 def level(x,d):
-    distance = max(0, (26.5-d)/68)
-    strength = distance**.78*(1.19+.38*max(0,distance-.8))
+    strength = .94/(1+max(0,d+4)*.015)
     u = x+.26*sin(.37*d)+.22*sin(.67*x-.23*d)
     v = d+.27*cos(.59*x+.1*d)+.21*sin(.38*d)
     return strength*sum(amp*sin(kx*u+kd*v+phase) for kx,kd,amp,phase in waves)
 
-half = 18 if wide else 11.5
-nx = round(half*15)
-near = -73 if wide else -112
-ny = round((26.5-near)*7)
+# Keep nearly uniform screen-space detail all the way to the last row.
+half = 24 if wide else 16
+nx, ny = round(half*14), 890
+margin = 34
 def swell(i, j):
-    x = half*(2*i/nx-1)
-    d = near + j*(26.5-near)/ny
+    depth = 8*(453/8)**(j/ny)
+    # Keep the detailed patch on the original rays. Progressively coarser
+    # swells to either side carry the sea beyond the normal orbit range.
+    u = i-margin
+    edge = max(-u, u-nx, 0)/margin
+    x = (half*(2*u/nx-1) + copysign(64*edge**2,u-nx/2))*depth/focus
+    d = depth-72
     return xyz(x,d,level(x,d))
-grid_mesh('Open sea',nx,ny,swell,'Fjord')
+grid_mesh('Open sea',nx+2*margin,ny,swell,'Fjord')
 
 # A graduated halo visible only in glossy rays. It adds to the reflected
 # skylight and disappears at night, leaving the water free of dark streaks.
-reflection = far_mesh('Sun on water', [xyz(x,33,z) for x,z in
+reflection = far_mesh('Sun on water', [xyz(x*5,382,z*3) for x,z in
                       [(-5,0),(5,0),(5,43),(-5,43)]], [(0,1,2,3)], surface('Sea glow','ffffff'))
 reflection.visible_camera = False
 reflection.visible_glossy = True
@@ -148,7 +153,7 @@ graph.links.new(emission.outputs[0],add.inputs[0])
 graph.links.new(graph.nodes.new('ShaderNodeBsdfTransparent').outputs[0],add.inputs[1])
 graph.links.new(add.outputs[0],graph.nodes.get('Material Output').inputs['Surface'])
 for frame,phase in moments:
-    key(reflection,'location',xyz(solar_position(phase)[0],0,0),frame)
+    key(reflection,'location',xyz(solar_position(phase)[0]*454/focus,0,0),frame)
 
 foundations = []
 
@@ -160,7 +165,7 @@ def turbine(index, x, d, z, r):
     hub = xyz(x,d,z)
     center = hub + axis*(.72*k)
     base = center - up*z
-    n = 32 if r > 2 else 12
+    n = 32 if d < 80 else 12
     def sleeve(h, end, radius, mat, top=None):
         rod(base+up*(h*k),base+up*(end*k),radius*k,mat,
             None if top is None else top*k,n)
@@ -168,7 +173,7 @@ def turbine(index, x, d, z, r):
     sleeve(.075,1.03,.285,'Safety yellow')
     rod(base+up*(.99*k),center,.27*k,'Enamel',.153*k,n)
     sleeve(.92,1,.493,'Safety yellow')
-    if r > 1:
+    if d < 100:
         foundations.append((base,center,k,d))
         sleeve(.78,.94,.289,'Safety yellow',.456)
         sleeve(.075,.14,.289,'Rustline',.285)
@@ -182,7 +187,7 @@ def turbine(index, x, d, z, r):
     p = center+axis*.39*k+up*.24*k
     rod(p,p+up*.08*k,.033*k,'Slate',n=8)
     ball(p+up*.096*k,(.052*k,.052*k,.061*k),'Beacon red')
-    if r > 2:
+    if d < 60:
         lamp('Mast marker',p+up*.15*k,1.2*k,.06,'ff6137')
         for i in range(7):
             box(center+(axis*(.23+i*.04)+lateral*.284)*k,
@@ -232,13 +237,12 @@ for nearby in (False, True):
         if (d < 0) == nearby:
             service_deck(base,center,k)
 
-# Crew transfer launch, heading across the frame. Sliding the hull toward
-# the gallery edge in landscape keeps the bow and its wake inside the crop.
+# The launch crosses in front of the nearest tower, clear of the foundations.
+stationary = set(sc.objects)
 group('09  •  Service boat')
-boat_d = -18.2 if wide else -32
-boat_x = -3.32
+boat_d,boat_x = -18.5,-2.31
 origin = xyz(boat_x,boat_d,level(boat_x,boat_d))
-heading = -.61
+heading = -.206
 forward = xyz(cos(heading),sin(heading),0)
 port = xyz(-sin(heading),cos(heading),0)
 
@@ -283,7 +287,9 @@ lamp('Navigation lamp',launch(-.158,0,1.04),.21,.046)
 lamp('Deck light',launch(-.45,-.16,.43),.23,.067)
 
 # Follow the swells to keep the eddies and bow wave at the waterline.
-# These fine surface details are baked into the water pass.
+# Eddies around the towers belong to the sea. The bow wash travels with the hull.
+for ob in set(sc.objects)-stationary:
+    ob['actor'] = True
 group('10  •  Surface currents')
 side_axis, depth_axis = xyz(1,0,0), xyz(0,1,0)
 
@@ -309,6 +315,7 @@ for base, _, k, _ in foundations:
             return crest(p,rand(.003,.018)*k)
         foam('Eddy',14,ripple,'Foam' if i%4 else 'Spindrift')
 
+before_wash = set(sc.objects)
 # Each bow sheds a small wave curving out into the divergent wake. Broken
 # whitecaps leave a less regular, wider band of churn behind the propellers.
 for side in (-1,1):
@@ -342,3 +349,19 @@ for side in (-1,1):
             w = spread + angle*t + edge*width*sin(pi*j/7) + .028*sin(t*18+start)
             return crest(wash(t,w),rand(.005,.032)*fade)
         foam('Prop wash',7,streak,'Spindrift' if i%2 else 'Foam')
+
+for ob in set(sc.objects)-before_wash:
+    ob['actor'] = True
+sc['actor_start'] = tuple(launch(-17 if wide else -10.5,0,0))
+sc['actor_center'] = tuple(origin)
+sc['actor_end'] = tuple(launch(27 if wide else 21,0,0))
+sc['actor_seconds'] = 38 if wide else 29
+# The studio moves the actual hull and wash over the sea mesh. Reuse the
+# wave spectrum for the foam and sample the waterline along the route.
+sc['actor_swells'] = [v for wave in waves for v in wave]
+start = Vector(sc['actor_start'])
+end = Vector(sc['actor_end'])
+def waterline(t):
+    p = start.lerp(end,t)
+    return level(p.dot(side_axis),p.dot(depth_axis))
+sc['actor_heights'] = [waterline(i/256) for i in range(257)]

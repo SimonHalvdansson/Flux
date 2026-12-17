@@ -55,8 +55,10 @@ def export_camera(exe, key, wide, from_scripts):
 @lru_cache(maxsize=1)
 def assets(catalog_mtime):
     models={}
-    paths={'/'+name:here/name for name in ['index.html','app.js','style.css','catalog.json']}
+    paths={'/'+name:here/name for name in ['index.html','app.js','style.css','catalog.json','dashboard.js','dashboard.css']}
     paths['/']=here/'index.html'
+    font = 'font/google_sans_flex_rounded_variable.ttf'
+    paths['/'+font]=root/'app/src/main/res'/font
     for path in vendor.files: paths['/three/'+path]=vendor.path/path
     base=root/'app/src/main/assets/hillside'
     for scene in read_catalog():

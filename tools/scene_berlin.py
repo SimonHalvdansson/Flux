@@ -1,6 +1,9 @@
 """Berlin from the Spree. Built by landscapes.py with city_kit street furniture."""
 from random import Random
-from hillside import color, foliage, key, moments
+from hillside import aim_camera, color, foliage, key, moments
+
+# Keep the cathedral and the passing train between the time and the chart.
+aim_camera(xyz(0,-184,25.11),7.3)
 
 # The church fronts the river at an angle. Its oxidised copper contrasts
 # with gold on the lanterns and pale stone along the terraces.
@@ -427,6 +430,30 @@ def fernsehturm():
 
 
 river = -1.62
+
+# Left-bank promenade. Measure all details along the same river edge so
+# paving, planting and railings stay together when the camera moves.
+quay_angle = atan2(-38.5,12.6)
+quay_length = sqrt(38.5**2+12.6**2)
+
+
+def promenade(u,inset=0):
+    return (-12.64+u*cos(quay_angle)+inset*sin(quay_angle),
+            -31.7+u*sin(quay_angle)-inset*cos(quay_angle))
+
+
+# The river turns away from the landing, continuing past the lowest
+# portrait ray. Keep paving and lights aligned with the return wall.
+turn_start = promenade(quay_length)
+turn_end = (-9.12, -112)
+turn_angle = atan2(turn_end[1]-turn_start[1],turn_end[0]-turn_start[0])
+
+
+def riverside(u,inset=0):
+    return (turn_start[0]+u*cos(turn_angle)+inset*sin(turn_angle),
+            turn_start[1]+u*sin(turn_angle)-inset*cos(turn_angle))
+
+
 train_yellow = surface('Transit yellow','ffbd19',.34,.11,glow=.146)
 railglass = surface('Carriage glass','263c52',.18,.42,glow=.348)
 transit = [surface('Train • '+tone,tone,.23,.38,glow=glow)
@@ -456,22 +483,23 @@ def embankment(points,n,level=.136,m=pavement):
 
 def spree():
     group('12  •  Spree banks')
-    water(river)
+    water(river,setback=34)
     # The bridge spans a narrow reach between tree-lined embankments, then
     # the channel widens again towards the promenade and landing stage.
-    embankment([(-23.5,-14.3),(-6,-14.41),(4.68,-16.1),(23.5,-21.37),(23.5,27.2),(-23.5,27.2)],3)
-    embankment([(-19,-45),(-12.64,-31.7),(-10.2,-21.9),(-10.2,-13.8),
-                (-23.5,-13.8),(-23.5,-45)],3,.14)
+    embankment([(-44,-14.3),(-6,-14.41),(4.68,-16.1),(44,-27.11),(44,28),(-44,28)],3)
+    embankment([(-12.64,-31.7),(-10.2,-21.9),(-10.2,-13.8),
+                (-44,-13.8),(-44,-31.7)],2,.14)
     embankment([(6.33,-23.65),(3.11,-27.27),(4.69,-32.8),(22.8,-76.65),
-                (24,-76.65),(24,-16),(5.37,-15.74),(5.37,-21.91)],3,.14)
-    embankment([(-19,-45),(-12,-55.4),(-1,-95.1),(12,-126),(-23.5,-126),(-23.5,-44.99)],3,-.12)
+                (44,-76.65),(44,-16),(5.37,-15.74),(5.37,-21.91)],3,.14)
+    embankment([promenade(0),turn_start,turn_end,(-44,-112),(-44,-31.7)],2,.14)
+    # End the handrails at the viaduct, clear of the sleepers and wheels.
     for a,b in [((-10.2,-14.38),(-6,-14.41)),((-6,-14.41),(4.68,-16.1)),
-                ((-19,-45),(-12.64,-31.7)),((-12.64,-31.7),(-10.2,-21.9)),
-                ((6.33,-23.65),(3.11,-27.27)),((3.11,-27.27),(4.69,-32.8)),
+                ((-12.64,-31.7),(-10.637,-23.653)),
+                ((4.822,-25.345),(3.11,-27.27)),((3.11,-27.27),(4.69,-32.8)),
                 ((4.69,-32.8),(22.8,-76.65))]:
         city_rail(*a,*b,.19,.334,style='iron')
-    for a,b in [((-19,-45),(-12,-55.4)),((-12,-55.4),(-1,-95.1)),((-1,-95.1),(5.61,-110.8))]:
-        city_rail(*a,*b,-.07,.94,style='picket')
+    city_rail(*promenade(0),*promenade(quay_length),.19,.449,style='picket')
+    city_rail(*turn_start,*turn_end,.19,.449,style='picket')
 
 
 def carriage(parts,x,index):
@@ -516,14 +544,21 @@ def carriage(parts,x,index):
 def bridge():
     group('09  •  Railway viaduct')
     b = Details(0,-23.61,0,-.109)
-    solid(b,0,0,.293,45.8,2.17,.226,cornice,.025)
+    solid(b,0,0,.293,85.8,2.17,.226,cornice,.025)
     piers = (-18.35,-13,-7.63,1.54,8.12,13.11,18.35)
     for x in piers:
         solid(b,x,0,-.677,.822,2.36,1.901,reveal)
         solid(b,x,0,-1.451,1.129,2.646,.816,cornice)
         solid(b,x,0,-1.03,1.049,2.476,.174,pale)
     for sign in (-1,1):
-        solid(b,sign*20.62,0,-.551,4.69,2.166,1.54,stone)
+        solid(b,sign*30.62,0,-.551,24.69,2.166,1.54,stone)
+        # Both ends continue into covered sections beyond the widest
+        # composition. The entire train fits inside when its route loops.
+        for side in (-1,1):
+            solid(b,sign*34.1,side*.93,1.31,17.5,.28,1.84,stone)
+            solid(b,sign*25.42,side*.93,1.31,.36,.39,1.84,pale)
+        solid(b,sign*34.1,0,2.34,17.52,2.32,.24,cornice)
+        solid(b,sign*42.7,0,1.31,.31,2.16,1.84,stone)
     # Shared vertices along the arch keep the exposed spans in the mobile mesh.
     span_body = Details(*b.p,b.rot)
     for i,(left,right) in enumerate(zip(piers,piers[1:])):
@@ -558,13 +593,13 @@ def bridge():
                 lamp('Arch lantern',b.at(x,-.41,spring+.374),16,.39,'ff912f',b.at(x,-.18,spring+1.36))
 
     group('10  •  Arch details')
-    for j in range(166):
-        b.block(v(-22.68+j*.275,0,.434),.111,1.19,.066,dark)
+    for j in range(311):
+        b.block(v((j-155)*.275,0,.434),.111,1.19,.066,dark)
     for side in (-1,1):
-        b.block(v(0,side*.354,.482),45.8,.049,.061,steel)
-        b.block(v(0,side*1.039,.398),45.8,.195,.069,pale)
-        b.block(v(0,side*1.095,.204),45.8,.102,.063,pale)
-        start,end = b.p+along(b.rot)*-22.75-radial(b.rot)*side, b.p+along(b.rot)*22.75-radial(b.rot)*side
+        b.block(v(0,side*.354,.482),85.8,.049,.061,steel)
+        b.block(v(0,side*1.039,.398),50.8,.195,.069,pale)
+        b.block(v(0,side*1.095,.204),50.8,.102,.063,pale)
+        start,end = b.p+along(b.rot)*-25.32-radial(b.rot)*side, b.p+along(b.rot)*25.32-radial(b.rot)*side
         city_rail(start.x,start.y,end.x,end.y,.428,.326,style='picket' if side<0 else 'iron')
     for x in piers:
         b.block(v(x,-1.031,.446),.416,.338,.54,cornice)
@@ -587,14 +622,24 @@ def bridge():
         b.block(v(x,-1.179,.162),.098,.063,.135,light)
         lamp('Pendent light',b.at(x,-1.305,.168),4.03,.129,'ffb453')
     b.draw('Bridge • masonry and rails')
+    rest = 6.85
+    # Bevelled body shells are individual objects, while the windows and
+    # running gear share a batch. All of them ride on the same bogies.
+    before_train = set(sc.objects)
     for j in range(4):
-        carriage(b,3.62+3.633*j,j)
+        carriage(b,rest+3.633*(j-1.5),j)
     b.draw('Yellow electric train')
+    for ob in set(sc.objects)-before_train:
+        ob['actor'] = True
+    for key,x in [('start',34.2),('center',rest),('end',-34.2)]:
+        sc['actor_'+key] = tuple(b.at(x,0,.51))
+    sc['actor_seconds'] = 21.
 
 
 def launch():
     group('10  •  River tour')
-    boat = Details(.81,-53.4,river,-.741)
+    boat = Details(-.763,-32.1,river,-.614)
+    scale = .725
     # The flared bow, blue rubbing strakes and an open afterdeck.
     hull = [(-3.71,.706),(-3.604,.9),(-3.37,.976),(2.1,.976),(2.63,.864),
             (3.161,.647),(3.57,.326),(3.73,0)]
@@ -606,9 +651,10 @@ def launch():
         vs = [v(x*radius,y*radius,k) for radius,k in [(s,z),(t,h)] for x,y in line]
         boat.add(vs,[(j,(j+1)%count,(j+1)%count+count,j+count) for j in range(count)],m)
     boat.add([v(x,y,.684) for x,y in line],[tuple(reversed(range(count)))],wood)
-    solid(boat,.31,0,.822,4.95,1.63,.359,white,.087)
-    solid(boat,.31,0,1.144,4.814,1.57,.478,railglass,.067)
-    solid(boat,.25,0,1.45,5.14,1.784,.148,white,.093)
+    for x,z,w,l,h,m,r in [(.31,.822,4.95,1.63,.359,white,.087),
+                            (.31,1.144,4.814,1.57,.478,railglass,.067),
+                            (.25,1.45,5.14,1.784,.148,white,.093)]:
+        solid(boat,x*scale,0,z*scale,w*scale,l*scale,h*scale,m,r*scale)
     for sign in (-1,1):
         f = Front(boat,v(.31,-sign*.793,0),0 if sign==1 else pi)
         for j in range(9):
@@ -650,11 +696,11 @@ def launch():
             boat.tube(p+v(cos(a),0,sin(a))*.145,p+v(cos(t),0,sin(t))*.145,.046,
                       white if i%4==0 else red)
     for x in (-2.06,1.93):
-        lamp('Tour boat',boat.at(x,-1.041,.71),4,.237,'ffc17a')
+        lamp('Tour boat',boat.at(x*scale,-1.041*scale,.71*scale),3,.192,'ffc17a')
     boat.post(v(-1.77,0,1.57),.753,.033,white)
     boat.block(v(-1.77,0,2.19),.068,.58,.042,steel)
     boat.post(v(-1.77,0,2.36),.08,.045,headlight)
-    boat.draw('Launch • wheelhouse')
+    boat.draw('Launch • wheelhouse').scale = (scale,)*3
     seeds = Random(351)
     for sign in (-1,1):
         for j in range(4):
@@ -669,7 +715,7 @@ def launch():
                 boat.tube(a,b,.041-.0009*i,wash,.016,n=5)
                 p = a.lerp(b,seeds.random())+v(-.043,sign*.081,.007)
                 boat.tube(p,p+v(-.138,sign*.059,.01),.024,wash,.011,n=5)
-    boat.draw('Launch • bow wave')
+    boat.draw('Launch • bow wave').scale = (scale,)*3
 
 
 slate = city_material('slate')
@@ -689,8 +735,8 @@ def districts():
     seeds = Random(981)
     panes = (blinds,zinc,zinc,sky_glass,city_material('curtain'),city_material('honey'))
     for distance,w_min,h_min in ((25.4,.87,.65),(22.1,1.38,1.19),(18.7,2.12,1.83)):
-        x = -20
-        while x<18:
+        x = -30
+        while x<29:
             w = w_min*seeds.uniform(1,1.82)
             d = distance+seeds.uniform(-.46,.46)
             h = h_min+seeds.uniform(.18,.84)
@@ -844,7 +890,11 @@ def rooftops():
             (7.53,-5.01,3.69,3.35,'rose','mansard','slate',-.19),
             (11.35,-5.83,3.82,3.77,'white','hip','tile',-.19),
             (15.83,-6.61,4.83,4.06,'cream','mansard','zinc',-.19),
-            (20.58,-7.54,4.31,3.46,'rose','hip','tile',-.19)]:
+            (20.58,-7.54,4.31,3.46,'rose','hip','tile',-.19),
+            (25.18,-8.48,4.79,3.79,'white','mansard','slate',-.19),
+            (29.72,-9.36,4.37,3.38,'cream','hip','tile',-.19),
+            (-26.46,-3.45,5.41,3.41,'sandstone','hip','tile',.08),
+            (-31.51,-3.84,4.71,3.86,'rose','mansard','slate',.08)]:
         city_house(x,d,.136,w,3.86,h,mat,roof,a,floors=5,bays=round(w*1.62),roof_mat=tile,
                    detail=1,dormers=True,chimney=2,balconies=mat=='rose')
     group('10  •  Lateral streets')
@@ -900,27 +950,19 @@ def trees():
                 (-12.1,-27.36,3.31),(-16.67,-35.46,3.71),
                 (7.9,-38.09,2.76),(10.51,-42.23,3.12),(13.9,-49.61,3.86),(17.24,-55.71,3.87)]),
             ('Riverside',('a0ae46','608533','739530','c7b654','355525'),[
-                (-13.56,-58.37,5.78),(-10.52,-65.4,8.41),(-11.94,-76.41,5.63),
-                (-15.83,-77.79,6.56),(-13.67,-86,6.36),(-11.83,-94,6.94),(-10.68,-104,5.13),
-                (-2.48,-98.62,5.62),(-.84,-101.2,5.11),(2.91,-107.66,4.97)])]:
+                (*promenade(u,3.94),h) for u,h in [(4.5,4.35),(9.7,4.78),(15.3,3.8),
+                    (20.3,4.62),(25.1,4.32),(30.9,4.03),(35.9,4.56)]] + [
+                (*riverside(u,4),h) for u,h in [(5.1,3.15),(10.6,3.34),(16.7,2.87),
+                                               (22.4,3.06),(28.1,3.62),(33.4,3.21),(38.3,3.45)]])]:
         leaves.palette = [foliage(name+' '+t,t) for t in tones]
         for x,d,h in specs:
-            z = -.117 if d<-56 else .135
-            city_tree(x,d,z,h,1.78 if h>4.2 else 1.63,well=d>-56)
-            if d<-56 or 5<x<11 and d>-22:
-                shrub(x,d,z+.339*h,h*.274,h*.61,9)
+            city_tree(x,d,.14,h,1.78 if h>4.2 else 1.63,well=True)
+            if 5<x<11 and d>-22:
+                shrub(x,d,.14+.339*h,h*.274,h*.61,9)
         leaves.flush(name+' avenue')['breeze'] = .34
-    for x,d,r in [(-11.9,-81,2.49),(-10.8,-89,2.26),(-12.48,-98,2.97),
-                  (-9.67,-102.3,2.39),(-7.02,-107.2,2.13),(-3.54,-96.93,1.57),
-                  (-1.17,-101.17,2.34),(1.22,-102.74,1.79),(3.22,-106.4,2.428)]:
-        shrub(x,d,-.043,r,r*1.58,12)
-    for j in range(11):
-        x = -10.71+j*1.41
-        shrub(x,-108.62+.31*cos(j),-.096,1.817,2.06+.411*sin(j*1.72),12)
-        if x>-4:
-            shrub(x,-105.1+.547*sin(j),-.103,1.64,2.67,8)
-    for j in range(15):
-        shrub(-10.56+j*.967,-110.29,-.106,1.18,1.47+.291*sin(j*1.128),7)
+    for i in range(24):
+        shrub(*promenade(2+1.55*i,4.45),.14,.943,1.12+.217*sin(i*2.04),8)
+        shrub(*riverside(2+1.65*i,4.45),.14,.913,1.06+.257*cos(i*1.77),8)
     for x,d in [(-9.73,-12.92),(-8.23,-12.55),(-7.41,-11.88),(-5.77,-11.39),
                 (7.16,-20.48),(8.55,-20.39),(9.84,-20.54),(11.53,-20.57),
                 (12.41,-20.66),(13.92,-20.32),(16.95,-22.62),(6.43,-34.09),(8.24,-38.62),
@@ -998,51 +1040,63 @@ def moorings(a):
 def park():
     group('12  •  Quayside')
     # Dressed piers interrupt the ornate ironwork of the near promenade.
-    a = atan2(-39.7,11)
-    tiles(Details(-12,-55.4,-.12,a),41.17,-6.04,.826)
+    a = quay_angle
+    tiles(Details(*promenade(0),.14,a),quay_length-.98,-3.6,.554)
+    tiles(Details(*riverside(1),.14,turn_angle),41.76,-3.6,.554)
+    city_planter(*riverside(.15,2.14),.145,1.35,.78,.39,rot=turn_angle)
+    for i in range(9):
+        u = 2.8+i*4.76
+        streetlamp(*riverside(u,.445),.166,1.87)
+        if i%2:
+            bench(*riverside(u,2.67),.162,turn_angle+pi,1.65)
+        else:
+            city_planter(*riverside(u,2.67),.162,1.42,.6,.39,rot=turn_angle)
     b = atan2(-31.6,13.05)
     tiles(Details(4.69,-32.8,.136,b),47.44,3.84,.563)
     moorings(b)
     tiles(Details(-10.2,-21.9,.136,atan2(-9.8,-2.44)),10.1,-4.31,.583)
-    bench(-9.93,-80.95,-.082,a+pi,2.99)
-    bench(-8.41,-86.46,-.082,a+pi,2.99)
+    for u in (5.11,10.53,16.21,22.38,27.66,33.28):
+        bench(*promenade(u,2.734),.162,a+pi,1.69)
+        city_planter(*promenade(u+1.73,2.734),.162,1.25,.593,.37,rot=a)
     for x,d in [(7.55,-31.12),(9.72,-36.22),(13.11,-44.13),(15.09,-49.33)]:
         bench(x,d,.157,b,1.69)
-    for t in (.05,.22,.39,.56,.73,.9):
-        x,d = -12+11*t,-55.4-39.7*t
-        p = Details(x,d,-.12,a)
-        solid(p,0,0,.663,.517,.51,1.332,stone)
-        solid(p,0,0,1.328,.644,.646,.147,joinery)
-        solid(p,0,0,.136,.658,.633,.168,stone)
-    for t in (.342,.618):
-        x,d = -12+11*t,-55.4-39.7*t
-        streetlamp(x-.519,d-.144,-.12,4.13)
+    for i in range(10):
+        u = 1.47+4.12*i
+        p = Details(*promenade(u),.14,a)
+        solid(p,0,0,.337,.266,.264,.674,stone)
+        solid(p,0,0,.666,.327,.326,.078,joinery)
+        solid(p,0,0,.069,.341,.324,.087,stone)
+        streetlamp(*promenade(u,.445),.166,1.93)
     for x,d in [(-15.6,-14),(-11.09,-14),(-6.61,-14),(-2.44,-14.13),(2,-15.12),
                 (7.44,-16.16),(10.58,-17.14),(14.11,-18.24),(-11.11,-23.68),
                 (-13.27,-31.8),(6.112,-35),(8.96,-42),(11.84,-49),(14.74,-56)]:
         streetlamp(x,d,.136,1.64 if d>-20 else 1.93)
     for x,d in [(5.72,-21.47),(9.13,-21.96),(12.54,-22.46),(15.95,-22.94)]:
         streetlamp(x,d,.136,2.27)
-    lamp('Promenade foliage',xyz(-2.34,-107.43,4.21),41,1.784,'ffad48',xyz(-.51,-108.39,.63))
     for x,d in ((-5.53,-13.79),(-3.16,-13.88),(2.82,-14.94),(4.06,-15.19)):
         city_planter(x,d,.136,.86,.53,.271,rot=-.148)
     for x,d in [(5.72,-34.01),(7.17,-37.61),(9.68,-43.37),(11.71,-48.57),
                 (14.3,-54.62),(-11.8,-25.75),(-12.73,-29.66)]:
         city_planter(x,d,.162,1.81,.663,.334,rot=b if x>0 else -1.81)
-    city_planter(-8.79,-83.93,-.07,1.77,.781,.692,rot=a)
-    city_planter(-6.99,-90.23,-.07,2.55,.85,.692,rot=a)
     for x,d,h in [(-20.33,-10.82,4.31),(-19.21,-17.37,4.93),(-18.08,-37.16,3.12),
                   (-19.42,-56.77,5.94),(-20.75,-67.01,5.42),(20.64,-17.29,3.87),
                   (18.15,-48.53,3.37),(19.41,-58.79,4.16),(21.09,-65.93,3.52)]:
-        city_tree(x,d,-.116 if x<0 and d<-45 else .14,h,1.54,well=True)
+        city_tree(x,d,.14,h,1.54,well=True)
     for x,d in [(-20.98,-13.79),(-18.57,-34.71),(-17.38,-40.26),(19.23,-22.47),
                 (17.64,-53.72),(18.23,-62.98),(20.71,-69.11)]:
         streetlamp(x,d,.14,2.04)
-    tiles(Details(-12.64,-31.7,.14,atan2(-13.3,-6.36)),14.64,-3.41,.614)
     bench(-17.9,-36.83,.172,atan2(13.3,6.36),2.23)
     bench(19.32,-61.42,.173,b,2.11)
     city_planter(-19.65,-42.88,.171,2.32,.831,.473,rot=1.12)
     city_planter(18.15,-63.14,.171,2.32,.831,.473,rot=b)
+    # A second avenue follows the inland edge of the broad square.
+    for i in range(7):
+        x,d = promenade(8+i*4.94,10.1)
+        city_tree(x,d,.14,3.46+.39*cos(i*2.21),1.56,well=True)
+        if i%2:
+            bench(x+1.63,d+.48,.162,a+pi,1.83)
+        else:
+            city_planter(x+1.63,d+.48,.162,1.88,.76,.441,rot=a)
     leaves.flush('Museum gardens')['breeze'] = .38
 
 

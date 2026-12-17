@@ -80,10 +80,24 @@
         <item name="android:textAppearance">@style/FluxSectionTitle</item>
         <item name="android:textSize">19sp</item>
     </style>
+    <string name="scenes_houses">Houses</string>
+    <string name="expand_outlook">Show more details</string>
+    <string name="collapse_outlook">Return to overview</string>
+    <string name="hide_outlook">Hide panel</string>
+    <string name="outlook_prices">Upcoming prices</string>
+    <string name="outlook_windows">Next best times</string>
+    <string name="outlook_daily">Daily lows and highs</string>
     <string name="scene_title">Scene</string>
     <string name="change_scene">Change scene</string>
     <string name="scene_index">%1$d of %2$d</string>
     <string name="scene_select">Use scene</string>
+    <string name="scene_frame">Frame</string>
+    <string name="scene_frame_hint">Drag or pinch to frame</string>
+    <string name="scene_frame_reset">Reset</string>
+    <string name="scene_frame_cancel">Cancel framing</string>
+    <string name="scene_wide">Wide</string>
+    <string name="scene_standard">Standard</string>
+    <string name="scene_close">Close</string>
     <string name="scene_previous">Previous scene</string>
     <string name="scene_next">Next scene</string>
 </resources>

@@ -42,6 +42,8 @@ group('12  •  Volcanic highlands')
 tuff = valley_mist(surface('Tuff','4e505e',.83,texture=('292834',(1.4,.51,.88),.038)),.225)
 ash = valley_mist(surface('Ash','45414b',.9,texture=('2e2c35',(1.62,.61,.34),.061)),.126)
 massifs = [
+    (-27,56,9.7,13,3.35),(-22,45,6.2,9,2.5),(-23,29,6.3,7,1.97),
+    (22.2,55.5,7.7,12,3.41),(27,41,7.1,9,2.56),(22.8,32,6.4,8,2.25),
     (-16,53,7,10,3.55),(-10,59,5.9,7,2.68),(-5.86,61.5,4.25,8,2.72),
     (3.11,56,3.89,7.44,3.92),(7.36,55.7,4.8,6.7,2.85),(14.1,57,4,11,3.15),
     (-6.11,49.6,5.41,5.16,2.12),(-13.2,43.5,5.47,9.7,3.06),(-7.51,38.8,5.6,7,3.39),(-3.21,36,4,7,2.45),
@@ -122,7 +124,8 @@ def terrain(name,w,nx,ny,start,end,sample,mats,channels):
     palette = []
     fields = [[] for _ in channels]
     def vertex(i,j):
-        x,d = w*(2*i/nx-1),start+(end-start)*j/ny
+        d = start+(end-start)*j/ny
+        x = (w+2.5)*(1+max(0,d)/focus)*(2*i/nx-1)
         z,idx,weights = sample(x,d)
         for field,weight in zip(fields,weights):
             field.append(weight)
@@ -239,8 +242,7 @@ def duct(path,r,mat=silver,fillet=.24):
     return grid_mesh('Insulated elbow',24,len(curve)-1,point,mat)
 
 
-# A pair of continuously curved steam mains. An increasing jacket width and
-# cradle spacing give the foreground depth in the orthographic camera.
+# The perspective lens foreshortens the constant-bore mains and regularly spaced cradles.
 waypoints = [
     (-112, 25 if wide else 14.4, -.37 if wide else -.19),
     (-40, 1.63 if wide else .65, -.36 if wide else -.19),
@@ -257,20 +259,19 @@ def route(d):
     return waypoints[-1][1]+(d-4)*waypoints[-1][2]
 
 
-def jacket(d):
-    return .244+max(0,-d)**1.37*.00283
+jacket = .244
 
 
 def trace(d,sign):
     tangent = (route(d+.006)-route(d-.006))/.012
     side = xyz(1,-tangent,0).normalized()
-    return xyz(route(d),d,grade(d)) + side*(sign*(1.34*jacket(d)+.093))
+    return xyz(route(d),d,grade(d)) + side*(sign*(1.34*jacket+.093))
 
 
 def ring(d,sign):
     axis = (trace(d+.012,sign)-trace(d-.012,sign)).normalized()
     side = axis.cross(up).normalized()
-    return trace(d,sign),axis,side,axis.cross(side),jacket(d)
+    return trace(d,sign),axis,side,axis.cross(side),jacket
 
 
 def main_pipe(start,end,sign,steps,sides):
@@ -523,7 +524,7 @@ for sign in (-1,1):
     first = trace(4,sign)
     a,d = first.x*C-first.y*S,first.x*S+first.y*C
     x = 4.72 if sign<0 else 7.32
-    duct([(a,d,first.z),(a,d+.63,first.z),(x,d+.63,first.z),(x,5.11,2.06)],jacket(4))
+    duct([(a,d,first.z),(a,d+.63,first.z),(x,d+.63,first.z),(x,5.11,2.06)],jacket)
 duct([(7.3,5.68,3.04),(7.3,3.74,3.04),(9.67,3.74,3.04),(9.67,3.74,.91),(9.67,8.17,.91)],
      .176,fillet=.37)
 for j in range(5):
@@ -786,7 +787,7 @@ def lava(x,d,r,covered):
 def free_space(x,d,r):
     if 1.1-r<d<16+r and abs(x)<9.9+r:
         return False
-    if d<5 and abs(route(d)-x)<r+2.32*jacket(d):
+    if d<5 and abs(route(d)-x)<r+2.32*jacket:
         return False
     return True
 

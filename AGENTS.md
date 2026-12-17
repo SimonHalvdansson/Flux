@@ -23,6 +23,23 @@ Notes:
 - After editing layout/resource files, run `assembleDebug` immediately. This catches XML/resource merger issues quickly.
 - Exception: for trivial, isolated visual tweaks like a 1-2sp text-size change or a small width/padding adjustment, you do not need to run `assembleDebug`.
 
+## Icon Guidelines
+
+When adding or replacing app icons, use **Material Symbols**, not legacy Material Icons. Prefer the **Rounded** style and the official Android vector export. Match the repo's current default symbol settings unless there is a specific selected/filled state: Fill `0`, Weight `400`, Grade `0`, Optical Size `24`, 24dp size. Use source-aligned drawable names such as `ic_thumb_up.xml`, preserve the existing tint/alpha behavior for the target context, and avoid replacing custom branded/provider/badge assets with generic symbols.
+
+Prefer fetching the official Android vector from Google's Material Symbols repository:
+
+```
+https://raw.githubusercontent.com/google/material-design-icons/master/symbols/android/<symbol_name>/materialsymbolsrounded/<symbol_name>_24px.xml
+```
+
+For selected or filled states, use the same path with `<symbol_name>_fill1_24px.xml` when that filled source asset is appropriate. If the raw Android vector is unavailable, use Google Fonts Material Symbols with the same settings above and export/download the Android vector; do not substitute a different icon family or style without checking with the user.
+
+## Motion and navigation
+
+- Give every new screen, overlay, sheet, and view state an intentional entrance and a matching exit. Keep outgoing content composed until the transition finishes. Animate the surface, controls, and content together, including glass and blur.
+- Use the same return motion for close buttons, Back, and predictive back. Follow gesture progress, restore the open state on cancellation, and respect disabled animations. Check interrupted transitions and both directions before shipping.
+
 ## Device Verification
 
 Do not run or control a connected Android device or emulator unless the user explicitly asks for device verification. When asked, use `adb devices` to confirm a device or emulator is online.

@@ -10,7 +10,9 @@ surface('Weathered brick','b7603d',.76,texture=('773923',(4,2,6),.018))
 
 group('09  •  Cascades')
 level = -1.62
-water(level)
+# End the lower river inside the dam (crest centre at d=12.12), so its
+# water cannot appear beyond the gorge when the full width is visible.
+water(level, far=13)
 
 # Stretch the aerated streaks along the stream, in the dam's own coordinates.
 # Keep the named materials for the phone's shoreline and spray masks.

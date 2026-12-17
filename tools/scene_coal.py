@@ -2,10 +2,14 @@
 
 from hillside import color, foliage
 
+# Fit the chimney and quay between the price and the chart.
+setback = 18 if 'wide' in args else 60
+pull_back(setback)
+
 group('09  •  Navigation and quay')
 # This reach is sheltered by the quay. Dampen the inlet's small waves so
 # the warm window streaks remain legible between the cold reflected hills.
-water(-2.05, -87)
+water(-2.05, -87, setback=setback)
 canal = bpy.data.objects['Inlet']
 canal.scale.z = .38
 canal.location.z = -2.05*(1-canal.scale.z)
@@ -65,8 +69,8 @@ def masonry(name, dark, warm, joint, course):
 masonry(brick, '843829', 'bc5e3d', 'a9755e', .116)
 masonry('Kiln', '753324', 'b2563a', '93604b', .108)
 masonry('Limewash', 'c1af97', 'fff6e6', 'dfd0bd', .108)
-slab(0, 7.5, -1.4, 38, 24, 2.68, 'Quay blocks')
-slab(0, -4.55, -.02, 38, .81, .18, 'Concrete')
+slab(0, 7.5, -1.4, 54, 24, 2.68, 'Quay blocks')
+slab(0, -4.55, -.02, 54, .81, .18, 'Concrete')
 group('10  •  Masonry joints')
 # The lowest course is stained by the waterline. Narrow offset joints sit
 # behind the coping and keep the masonry from reading as a tiled pattern.
@@ -98,7 +102,6 @@ for x in (-5.42, 6.35):
     slab(x, -4.89, .216, .38, .41, .065, 'Patina')
 
 # Tall, slightly tapering chimney with a banded crown, ladder and inspection gallery.
-quay = set(sc.objects)
 cx, cd = 3.37, 7.25
 def stack(z, h, r, end, mat):
     rod(xyz(cx, cd, z), xyz(cx, cd, z+h), r, mat, end, 56)
@@ -342,7 +345,7 @@ wind = nt.nodes.new('ShaderNodeMapRange')
 wind.inputs[1].default_value = .08
 wind.inputs[2].default_value = .97
 wind.inputs[3].default_value = 0
-wind.inputs[4].default_value = .43
+wind.inputs[4].default_value = .72
 nt.links.new(axes.outputs['X'], wind.inputs[0])
 noise = nt.nodes.new('ShaderNodeTexNoise')
 noise.inputs['Scale'].default_value = 3.6
@@ -362,8 +365,8 @@ nt.links.new(plume_edge.outputs[0], nt.nodes['Principled BSDF'].inputs['Alpha'])
 def exhaust(i,j):
     a, t = 2*pi*i/18, j/102
     bend = atan2(9.52*t**.67, 1.355)
-    radius = (.096+.58*t**.87)*(1+.18*sin(47*t-2*a)+.21*cos(54*t+3*a))
-    x = -6.85*t**1.39
+    radius = (.125+.74*t**.87)*(1+.18*sin(47*t-2*a)+.21*cos(54*t+3*a))
+    x = -8.85*t**1.39
     z = 2.15*t**.72 + .098*sin(38*t)*t**.39+.051*sin(19*t)
     return x+radius*cos(a)*cos(bend),radius*sin(a)+.14*t*cos(16*t),z+radius*cos(a)*sin(bend)
 
@@ -372,15 +375,13 @@ cloud.location = xyz(cx,cd,12.321)
 cloud.rotation_euler.z = -yaw
 cloud.visible_shadow = False
 
-fit_landmark(quay, xyz(0,0,0), .856)
-
 # Copper trees mingle with the evergreens on the far bank.
 group('11  •  Copper woods')
 leaves.palette = [foliage('Leaf '+tone,tone) for tone in
                   ('c17a22','99482a','ca6227','e49321','faad33')]
-slab(0, 16, 0, 39, 9, .32, 'Wheat')
-for i in range(52):
-    x, d = rand(-18, 18), rand(11, 17)
+slab(0, 16, 0, 54, 9, .32, 'Wheat')
+for i in range(76):
+    x, d = rand(-26, 26), rand(11, 17)
     pine(xyz(x, d, .06), rand(2.5, 5.2), 1.43)
     rock(xyz(x, d, -.1), (2.4,2.1,rand(1.01,2.48)))
 for x,d,h in [(-13,3,6),(-10.6,6,7),(-8.8,8,5.1),(-6,9,4.8),(-3.6,10,5.4),
@@ -390,16 +391,19 @@ for x,d,h in [(-13,3,6),(-10.6,6,7),(-8.8,8,5.1),(-6,9,4.8),(-3.6,10,5.4),
 for x,d,h in [(-14.4,-.5,7.4),(-10.6,.8,8.18),(11,-1,8.9),(14,4,5.44)]:
     pine(xyz(x,d,-.1), h, 1.4)
 for sign in (-1,1):
-    for i in range(46):
-        x, d = sign*rand(9,18), rand(-10,-4.2)
+    for offset in (18.6,21.3,24.7):
+        birch(xyz(sign*offset, 2, 0), 5.6 + cos(offset), 1.36)
+        pine(xyz(sign*(offset+.7), 6, -.12), 6.7, 1.45)
+    for i in range(65):
+        x, d = sign*rand(9,25), rand(-10,-4.2)
         r = rand(.36,1.58)
         p = xyz(x,d,-2.14+.205*(d+10))
         stone = rock(p,(r,1.9*r,r))
         if i%3 == 0:
             stone.data.materials[0] = material('Lichen')
         if i%3==0: planting(p+up*r,.66,4)
-for i in range(96):
-    x = choose([-1,1])*rand(9.1,18)
+for i in range(151):
+    x = choose([-1,1])*rand(9.1,25)
     d = rand(-3.9,3)
     rock(xyz(x,d,.04),(.71,1.22,rand(.34,1.1)))
     planting(xyz(x,d,.47),.65,2)

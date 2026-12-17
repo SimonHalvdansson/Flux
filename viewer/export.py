@@ -29,8 +29,22 @@ def world(p):
     return [p[0], p[2], -p[1]]
 
 cam = scene.camera
-info = dict(eye=world(cam.location), target=world(cam.matrix_world @ Vector((0,0,-110))),
-            span=[42.24 if city else 34.56,30.72] if wide else [21.009,44.7], timeline=[], lights=[])
+assert cam.data.type == 'PERSP' and cam.data.sensor_fit == 'VERTICAL'
+coverage = scene['coverage']
+span = [42.24 if city else 34.56,30.72] if wide else [21.009,44.7]
+span = [v*coverage for v in span]
+focal = span[1]*cam.data.lens/cam.data.sensor_height
+# The camera may sit well behind the reference plane. Orbit around the
+# neighbourhood at the centre of the site instead of a point in mid-air.
+axis = cam.matrix_world.to_3x3() @ Vector((0,0,-1))
+distance = (Vector((0,0,3.76))-cam.location).dot(axis)
+info = dict(eye=world(cam.location), target=world(cam.location+axis*distance),
+            span=span, focal=focal, coverage=coverage, timeline=[], lights=[])
+if 'actor_seconds' in scene:
+    info['vehicle'] = dict(path=[world(scene['actor_'+k]) for k in ('start','center','end')],
+                           seconds=scene['actor_seconds'])
+    if 'actor_swells' in scene:
+        info['vehicle'].update(swells=list(scene['actor_swells']), heights=list(scene['actor_heights']))
 sun = next(o for o in scene.objects if o.type=='LIGHT' and o.data.type=='SUN')
 # Retain the animated emission gradients when orbiting outside the projector.
 atmosphere = {}
@@ -49,7 +63,7 @@ for frame in (1,61,79,151,211,235,253,289):
         power=sun.data.energy, sky=list(sky.inputs[0].default_value)[:3], gain=sky.inputs[1].default_value))
 scene.frame_set(211)
 for lamp in scene.objects:
-    if lamp.type=='LIGHT' and lamp!=sun:
+    if lamp.type=='LIGHT' and lamp!=sun and not lamp.get('actor'):
         info['lights'].append([world(lamp.location),list(lamp.data.color),lamp.data.energy * 2**lamp.data.exposure])
 hubs=[]
 if site in ('alpine','wind','offshore'):
@@ -150,7 +164,7 @@ def batches(points, normals, faces, transparent):
 groups=defaultdict(list)
 counts=defaultdict(int)
 def emit(key):
-    m,rotor,plant=key
+    m,rotor,plant,vehicle=key
     blocks=groups.pop(key)
     counts.pop(key)
     points=np.concatenate([b[0] for b in blocks])
@@ -178,7 +192,7 @@ def emit(key):
         i=len(glb['nodes'])
         glb['scenes'][0]['nodes'].append(i)
         glb['nodes'].append(dict(name=name+' '+str(i),mesh=i,scale=[step]*3,translation=origin.tolist(),
-                                 extras=dict(rotor=rotor,plant=plant)))
+                                 extras=dict(rotor=rotor,plant=plant,vehicle=vehicle)))
         small=len(positions)<=65535
         primitive=dict(attributes=dict(POSITION=push(positions,'VEC3',5122,True),
                                        NORMAL=push(directions,'VEC3',5120)),
@@ -227,7 +241,7 @@ for ob in scene.objects:
     for slot in np.unique(slots):
         m=mesh.materials[int(slot)]
         if m is None:continue
-        key=material(m),rotor,plant
+        key=material(m),rotor,plant,bool(ob.get('actor'))
         if len(mesh.materials)==1:
             groups[key].append((points,normal,indices))
         else:

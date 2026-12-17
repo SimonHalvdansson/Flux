@@ -168,6 +168,7 @@ internal fun Lens(
     small: Boolean = false,
     smoothEdge: Boolean = false,
     wideRefraction: Boolean = false,
+    blur: Dp = if (small) 6.dp else 14.dp,
     click: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -192,7 +193,7 @@ internal fun Lens(
             tint,
             Modifier.matchParentSize(),
             corner,
-            if (small) 6.dp else 14.dp,
+            blur,
             pressure,
             smoothEdge = smoothEdge,
             wideRefraction = wideRefraction,
@@ -295,13 +296,17 @@ internal fun Segments(options: List<String>, selected: Int, choose: (Int) -> Uni
     }
 }
 
-internal data class Choices(
-    val anchor: Rect,
+internal class Choices(
+    anchor: Rect,
     val options: List<String>,
     val selected: Int,
     val area: Boolean,
+    val followCountry: String? = null,
     val save: (Int) -> Unit,
-)
+) {
+    // Repositioning the new zone chip must not restart the list transition.
+    var anchor by mutableStateOf(anchor)
+}
 
 internal class MenuState {
     var current by mutableStateOf<Choices?>(null)
@@ -315,6 +320,7 @@ internal fun MarketChoice(
     modifier: Modifier = Modifier,
     full: Boolean = false,
     abbreviate: Boolean = false,
+    followZones: Boolean = false,
     onChange: (String, String) -> Unit,
 ) {
     val state = LocalMenu.current
@@ -326,24 +332,43 @@ internal fun MarketChoice(
         if (area) areas.indexOfFirst { it.getCode() == zone } else countries.indexOf(country)
     val labels = if (area) areas.map { it.getLabel() } else countries.map { it.getDisplayName() }
     var anchor by remember { mutableStateOf(Rect.Zero) }
+    fun showChoices() {
+        state.current = Choices(anchor, labels, selection, area) { index ->
+            if (area) onChange(country.getCode(), areas[index].getCode())
+            else {
+                val next = countries[index]
+                val code = next.getCode()
+                val selectedZone = PriceRepository.getSelectedArea(prefs, code)
+                if (followZones && code != country.getCode() && next.hasMultipleAreas()) {
+                    val zones = next.getAreas()
+                    // Keep the same menu alive while the market data loads.
+                    // Aim for the end of the country chip until the new area is measured.
+                    state.current = Choices(
+                        anchor.translate(anchor.width, 0f), zones.map { it.getLabel() },
+                        zones.indexOfFirst { it.getCode() == selectedZone }, true, code,
+                    ) { zoneIndex -> onChange(code, zones[zoneIndex].getCode()) }
+                }
+                onChange(code, selectedZone)
+            }
+        }
+    }
     Row(
         modifier
-            .onGloballyPositioned { anchor = it.boundsInRoot() }
+            .onGloballyPositioned {
+                anchor = it.boundsInRoot()
+                val menu = state.current
+                if (area && !anchor.isEmpty && menu != null &&
+                    menu.followCountry == country.getCode() && menu.anchor != anchor
+                ) {
+                    menu.anchor = anchor
+                }
+            }
             .then(if (full) Modifier.clip(CircleShape) else Modifier)
             .semantics {
                 contentDescription =
                     if (abbreviate) "$title, ${country.getDisplayName()}" else title
             }
-            .clickable(role = Role.Button) {
-                state.current =
-                    Choices(anchor, labels, selection, area) { index ->
-                        if (area) onChange(country.getCode(), areas[index].getCode())
-                        else {
-                            val code = countries[index].getCode()
-                            onChange(code, PriceRepository.getSelectedArea(prefs, code))
-                        }
-                    }
-            }
+            .clickable(role = Role.Button) { showChoices() }
             .heightIn(min = 48.dp)
             .padding(
                 start = if (full) 16.dp else if (area) 5.dp else 14.dp,
@@ -422,17 +447,20 @@ private fun ChoiceList(state: MenuState) {
             .windowInsetsPadding(pad)
             .padding(10.dp)
     ) {
-        val desiredWidth =
-            if (menu.area) {
-                val measurer = rememberTextMeasurer()
-                val longest = remember(menu.options, measurer) {
+        val measurer = rememberTextMeasurer()
+        val limit = maxWidth
+        @Composable fun widthOf(item: Choices): Dp {
+            val desired = if (item.area) {
+                val longest = remember(item.options, measurer) {
                     val style = TextStyle(fontFamily = rounded, fontSize = 15.sp, fontWeight = FontWeight(750))
-                    menu.options.maxOf { measurer.measure(it, style).size.width }
+                    item.options.maxOf { measurer.measure(it, style).size.width }
                 }
                 // List padding, row padding, checkmark and a gap before the checkmark.
                 with(density) { longest.toDp() } + 16.dp + 28.dp + 19.dp + 8.dp
             } else 215.dp * density.fontScale.coerceIn(1f, 1.5f)
-        val width = minOf(maxWidth, desiredWidth)
+            return minOf(limit, desired)
+        }
+        val width = widthOf(menu)
         val height = minOf(maxHeight, 520.dp)
         val insetTop = pad.getTop(density)
         val insetLeft =
@@ -445,14 +473,12 @@ private fun ChoiceList(state: MenuState) {
         val y =
             with(density) { (menu.anchor.bottom - pad.getTop(this)).toDp() - 6.dp }
                 .coerceIn(0.dp, maxHeight - estimated)
-        val list =
-            rememberLazyListState(
-                if (estimated < height) 0 else (menu.selected - 3).coerceAtLeast(0)
-            )
+        val position by animateIntOffsetAsState(
+            with(density) { IntOffset(x.roundToPx(), y.roundToPx()) },
+            MotionScheme.expressive().defaultSpatialSpec(), label = "Market anchor",
+        )
         Lens(
-            Modifier.offset(x, y)
-                .width(width)
-                .heightIn(max = height)
+            Modifier.absoluteOffset { position }
                 .testTag("market-menu")
                 .graphicsLayer {
                     val pivot = ((menu.anchor.center.y - insetTop - (y + 10.dp).toPx()) /
@@ -465,33 +491,52 @@ private fun ChoiceList(state: MenuState) {
             frost(true).copy(alpha = if (LocalNight.current) .82f else .69f),
             wideRefraction = true,
         ) {
-            LazyColumn(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).fadeListEdges(list).graphicsLayer {
-                    alpha = contentAlpha
+            AnimatedContent(
+                targetState = menu, contentKey = { it.options },
+                modifier = Modifier.clip(RoundedCornerShape(26.dp)).graphicsLayer { alpha = contentAlpha },
+                contentAlignment = Alignment.TopStart,
+                transitionSpec = {
+                    val direction = if (targetState.area) 1 else -1
+                    val motion = MotionScheme.expressive()
+                    val enter = slideInHorizontally(motion.slowSpatialSpec()) { direction * it / 2 } +
+                        fadeIn(tween(150, 74, easing = LinearOutSlowInEasing))
+                    val exit = slideOutHorizontally(motion.defaultSpatialSpec()) { -direction * it / 3 } +
+                        fadeOut(tween(104, easing = FastOutLinearInEasing))
+                    (enter togetherWith exit).using(SizeTransform { _, _ -> motion.defaultSpatialSpec() })
                 },
-                list,
-                contentPadding = PaddingValues(8.dp),
-            ) {
-                items(menu.options.size) { i ->
-                    val selected = menu.selected == i
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .heightIn(min = rowHeight)
-                            .clip(RoundedCornerShape(19.dp))
-                            .background(
-                                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .17f)
-                                else Color.Transparent
-                            )
-                            .semantics { this.selected = selected }
-                            .clickable(enabled = visible != null, role = Role.RadioButton) {
-                                dismiss()
-                                menu.save(i)
-                            }
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Ink(menu.options[i], 15, if (selected) 750 else 620, Modifier.weight(1f))
-                        if (selected) Glyph(R.drawable.ic_settings_check, size = 19)
+                label = "Country to zone",
+            ) { choices ->
+                val active = visible != null && choices.options == visible.options
+                val fits = rowHeight * choices.options.size + 16.dp <= height
+                val list = rememberLazyListState(if (fits) 0 else (choices.selected - 3).coerceAtLeast(0))
+                LazyColumn(
+                    Modifier.width(widthOf(choices)).heightIn(max = height)
+                        .then(if (active) Modifier else Modifier.clearAndSetSemantics {})
+                        .fadeListEdges(list),
+                    list, contentPadding = PaddingValues(8.dp),
+                ) {
+                    items(choices.options.size) { i ->
+                        val selected = choices.selected == i
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .heightIn(min = rowHeight)
+                                .clip(RoundedCornerShape(19.dp))
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .17f)
+                                    else Color.Transparent
+                                )
+                                .semantics { this.selected = selected }
+                                .clickable(enabled = active, role = Role.RadioButton) {
+                                    val before = state.current
+                                    choices.save(i)
+                                    if (state.current === before) dismiss()
+                                }
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Ink(choices.options[i], 15, if (selected) 750 else 620, Modifier.weight(1f))
+                            if (selected) Glyph(R.drawable.ic_settings_check, size = 19)
+                        }
                     }
                 }
             }

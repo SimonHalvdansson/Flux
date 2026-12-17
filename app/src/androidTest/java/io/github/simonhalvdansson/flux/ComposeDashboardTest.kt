@@ -1,16 +1,26 @@
 package io.github.simonhalvdansson.flux
 
 import android.content.Context
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.Alignment
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.NavigationEvent
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.chrisbanes.haze.hazeSource
@@ -49,14 +59,17 @@ class ComposeDashboardTest {
         var chosen: Scene? = null
         var preview = Scene.OSLO.ordinal
         screen {
-            SceneGallery(preview, null, remember { SceneTilt() }, false, { preview = it }, {}) {
-                chosen = it
+            SceneGallery(preview, null, remember { SceneTilt() }, false, { preview = it }, {}) { selected, _ ->
+                chosen = selected
             }
         }
         ui.onNodeWithText("Cities").assertIsSelected()
         ui.onNodeWithText("Oslo").assertIsDisplayed()
         ui.onNodeWithContentDescription("London").performClick()
         ui.onNodeWithText("London").assertIsDisplayed()
+        ui.onNodeWithText("Houses").performClick()
+        ui.onNodeWithContentDescription("Lighthouse").performClick()
+        ui.onNodeWithText("Lighthouse").assertIsDisplayed()
         ui.onNodeWithText("Energy").performClick()
         ui.onNodeWithContentDescription("Biogas").performClick()
         ui.onNodeWithText("Biogas").assertIsDisplayed()
@@ -65,6 +78,397 @@ class ComposeDashboardTest {
         ui.onNodeWithText("London").assertIsDisplayed()
         ui.onNodeWithTag("use-scene").performClick()
         ui.runOnIdle { assertEquals(Scene.LONDON, chosen) }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun galleryActionsLeaveRoomForThePageSelectorOnShortScreens() {
+        screen {
+            // 640 dp in landscape with 48 dp reserved for side navigation.
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(androidx.compose.ui.unit.DpSize(592.dp, 336.dp)) then
+                    DeviceConfigurationOverride.FontScale(1.2f)
+            ) {
+                SceneGallery(Scene.SOLAR.ordinal, null, remember { SceneTilt() }, false, {}, {}) { _, _ -> }
+            }
+        }
+        val pages = ui.onNodeWithTag("scene-pages").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val frame = ui.onNodeWithTag("frame-scene").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val apply = ui.onNodeWithTag("use-scene").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(pages.right <= frame.left || pages.bottom <= frame.top)
+        assertTrue(frame.right <= apply.left)
+        ui.onNodeWithTag("frame-scene").performClick()
+        ui.onNodeWithTag("apply-framing").assertIsDisplayed()
+    }
+
+    @Test
+    fun twoFingerZoomAndDragApplyToTheChosenScene() {
+        var saved: SceneFraming? = null
+        screen {
+            SceneGallery(Scene.EDINBURGH.ordinal, null, remember { SceneTilt() }, false, {}, {}) { _, frame ->
+                saved = frame
+            }
+        }
+        ui.onNodeWithTag("frame-scene").performClick()
+        ui.onNodeWithTag("frame-gestures").performTouchInput {
+            val near = Offset(width * .1f, 0f)
+            val far = Offset(width * .34f, 0f)
+            pinch(center - near, center + near, center - far, center + far)
+            swipeLeft()
+        }
+        ui.runOnIdle { assertNull(saved) }
+        ui.onNodeWithTag("apply-framing").performClick()
+        ui.runOnIdle {
+            val frame = requireNotNull(saved)
+            assertEquals(2f, frame.lens, 0f)
+            assertTrue(frame.portraitX < 0f || frame.landscapeX < 0f)
+        }
+    }
+
+    private fun pickLens(name: String) {
+        if (ui.onAllNodesWithTag("lens-menu").fetchSemanticsNodes().isNotEmpty())
+            ui.onNodeWithTag("lens-menu").performClick()
+        ui.onNodeWithText(name).performClick()
+    }
+
+    @Test
+    fun framingStaysLocalUntilConfirmedAndRestoresPerScene() {
+        screen {
+            SceneGallery(Scene.LONDON.ordinal, null, remember { SceneTilt() }, false, {}, {}) { scene, frame ->
+                AppearancePreferences.selectScene(prefs, scene, frame)
+            }
+        }
+        ui.onNodeWithTag("frame-scene").performClick()
+        pickLens("Wide")
+        ui.onNodeWithText("Wide").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Cancel framing").performClick()
+        ui.runOnIdle { assertEquals(Scene.ALPINE, AppearancePreferences.scene(prefs)) }
+        ui.onNodeWithTag("frame-scene").performClick()
+        ui.onNodeWithText("Standard").assertIsDisplayed()
+        pickLens("Close")
+        ui.onNodeWithTag("frame-gestures").performTouchInput { swipeLeft() }
+        ui.onNodeWithText("Reset").performClick()
+        ui.onNodeWithText("Standard").assertIsDisplayed()
+        pickLens("Wide")
+        ui.onNodeWithTag("apply-framing").performClick()
+        ui.runOnIdle {
+            assertEquals(Scene.LONDON, AppearancePreferences.scene(prefs))
+            assertEquals(SceneFraming(0f), AppearancePreferences.framing(prefs, Scene.LONDON))
+            assertEquals(SceneFraming.Standard, AppearancePreferences.framing(prefs, Scene.PARIS))
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun compactLensMenuPreservesAnUnsavedFrameAcrossRecreation() {
+        prefs.edit().clear().commit()
+        val restore = StateRestorationTester(ui)
+        var applied: SceneFraming? = null
+        restore.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(1.5f)) {
+                FluxTheme(prefs = prefs) {
+                    Box(Modifier.width(302.dp).fillMaxHeight()) {
+                        SceneGallery(Scene.PARIS.ordinal, null, remember { SceneTilt() }, false, {}, {}) { _, frame ->
+                            applied = frame
+                        }
+                    }
+                }
+            }
+        }
+        ui.onNodeWithTag("frame-scene").performClick()
+        ui.onNodeWithTag("lens-menu").performClick()
+        ui.onNodeWithText("Close").performClick()
+        ui.onNodeWithTag("frame-gestures").performTouchInput { swipeLeft() }
+        restore.emulateSavedInstanceStateRestore()
+        ui.onNodeWithText("Close").assertIsDisplayed()
+        ui.runOnIdle { assertNull(applied) }
+        ui.onNodeWithTag("apply-framing").performClick()
+        ui.runOnIdle {
+            val frame = requireNotNull(applied)
+            assertEquals(2f, frame.lens, 0f)
+            assertTrue(frame.portraitX < 0f || frame.landscapeX < 0f)
+        }
+    }
+
+    @Test
+    fun changingCountryOffersItsZonesOnce() {
+        var target by mutableStateOf(market)
+        val sweden = Market("SE", "SE1")
+        screen {
+            Header(target, false, {}) { code, area -> target = Market(code, area) }
+        }
+        ui.onNodeWithText(market.region.getDisplayName()).performClick()
+        ui.onNode(hasScrollAction() and hasAnyAncestor(hasTestTag("market-menu")))
+            .performScrollToNode(hasText(sweden.region.getDisplayName()))
+        val menu = ui.onNodeWithTag("market-menu")
+        val initial = menu.fetchSemanticsNode()
+        val start = initial.boundsInRoot
+        ui.mainClock.autoAdvance = false
+        ui.onNodeWithText(sweden.region.getDisplayName()).performClick()
+        ui.waitForIdle()
+        ui.mainClock.advanceTimeBy(112)
+        val middle = menu.fetchSemanticsNode().boundsInRoot
+        ui.mainClock.autoAdvance = true
+        val end = menu.fetchSemanticsNode()
+        assertEquals(initial.id, end.id)
+        assertTrue(middle.height < start.height && middle.height > end.boundsInRoot.height)
+        assertTrue(middle.left > start.left)
+        val area = sweden.region.getAreas().last()
+        ui.onNodeWithText(area.getLabel()).assertIsDisplayed().performClick()
+        ui.onNodeWithTag("market-menu").assertDoesNotExist()
+        ui.runOnIdle { assertEquals(Market("SE", area.getCode()), target) }
+    }
+
+    @Composable
+    private fun BackInput(input: DirectNavigationEventInput) {
+        val dispatcher = requireNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
+        DisposableEffect(dispatcher) {
+            dispatcher.addInput(input)
+            onDispose { dispatcher.removeInput(input) }
+        }
+    }
+
+    private fun previewBack(input: DirectNavigationEventInput) {
+        ui.runOnIdle {
+            input.backStarted(NavigationEvent())
+            input.backProgressed(NavigationEvent(progress = .66f))
+        }
+        ui.waitForIdle()
+    }
+
+    @Test
+    fun frameCloseKeepsTheEditorComposedDuringTheReturn() {
+        screen {
+            SceneGallery(Scene.ALPINE.ordinal, null, remember { SceneTilt() }, false, {}, {}) { _, _ -> }
+        }
+        val frame = ui.onNodeWithTag("frame-scene")
+        frame.performClick()
+        ui.onNodeWithTag("frame-gestures").assertIsDisplayed()
+        ui.mainClock.autoAdvance = false
+        ui.onNodeWithContentDescription(context.getString(R.string.scene_frame_cancel)).performClick()
+        ui.mainClock.advanceTimeBy(96)
+        ui.onNodeWithTag("frame-gestures").assertExists()
+        ui.mainClock.autoAdvance = true
+        frame.assertIsDisplayed()
+        ui.onNodeWithTag("frame-gestures").assertDoesNotExist()
+    }
+
+    @Test
+    fun frameBackCancellationKeepsDraftAndCommitDiscardsIt() {
+        val input = DirectNavigationEventInput()
+        screen {
+            BackInput(input)
+            SceneGallery(Scene.CITY.ordinal, null, remember { SceneTilt() }, false, {}, {}) { _, _ -> }
+        }
+        ui.onNodeWithText("Houses").assertIsSelected()
+        ui.onNodeWithTag("frame-scene").performClick()
+        pickLens("Close")
+        val top = ui.onNodeWithContentDescription(context.getString(R.string.scene_frame_cancel))
+        val bottom = ui.onNodeWithTag("apply-framing")
+        val statusEdge = top.getUnclippedBoundsInRoot().top
+        val navigationEdge = bottom.getUnclippedBoundsInRoot().bottom
+        previewBack(input)
+        assertTrue(top.getUnclippedBoundsInRoot().top >= statusEdge)
+        assertTrue(bottom.getUnclippedBoundsInRoot().bottom <= navigationEdge)
+        ui.runOnIdle { input.backCancelled() }
+        ui.onNodeWithText("Close").assertIsDisplayed()
+        previewBack(input)
+        ui.runOnIdle { input.backCompleted() }
+        ui.onNodeWithTag("frame-scene").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Standard").assertIsDisplayed()
+    }
+
+    private fun outlookScreen(state: OutlookState, input: DirectNavigationEventInput) {
+        val zone = market.region.getZoneId()
+        val rows = MainWidgetRenderDataResolver.buildSampleEntries(zone)
+        val date = rows.first().startTime.atZoneSameInstant(zone).toLocalDate()
+        val days = (-1..1).map { AveragePriceSummaryResolver.resolveDay(rows, market.country, it, date, zone) }
+        val quote = QuoteFrame(market, rows, rows.first(), days)
+        screen {
+            BackInput(input)
+            var day by remember { mutableIntStateOf(-1) }
+            val origin = remember { DayTransition() }
+            val data = OutlookData(quote, rows.first().startTime.toInstant(), false, origin) { day = it }
+            val expansion = state.expansion(day < 0)
+            val progress by predictiveExpansion(day >= 0, .9f) { day = -1 }
+            Column(
+                Modifier.fillMaxSize().padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Bottom,
+            ) {
+                OutlookSlot(state, 320.dp, 164.dp, false, false)
+                Dock(if (state.hidden) -1 else state.tab, state.slide, state::press)
+            }
+            DashboardOutlook(state, data, rememberScrollState(), expansion, false)
+            DailySheet(days, day, market, progress, origin) { day = -1 }
+        }
+    }
+
+    @Test
+    fun swipesPageAndHideWhileDockButtonsCanToggleAndReopen() {
+        val state = OutlookState()
+        outlookScreen(state, DirectNavigationEventInput())
+        val card = ui.onNodeWithTag("outlook")
+        val plan = ui.onNodeWithContentDescription(context.getString(R.string.dashboard_plan_tab))
+        ui.onNodeWithTag("price-chart").performTouchInput { swipeLeft() }
+        plan.assertIsSelected()
+        card.performTouchInput { swipeLeft() }
+        ui.runOnIdle { assertEquals(2, state.tab) }
+        card.performTouchInput { swipeRight() }
+        plan.assertIsSelected()
+        plan.performClick()
+        plan.assertIsNotSelected()
+        card.assertDoesNotExist()
+        plan.performClick()
+        card.assertIsDisplayed().performTouchInput { swipeDown() }
+        card.assertDoesNotExist()
+        plan.assertIsNotSelected()
+        ui.onNodeWithContentDescription(context.getString(R.string.dashboard_prices_tab)).performClick()
+        ui.onNodeWithTag("price-chart").assertIsDisplayed()
+    }
+
+    @Test
+    fun draggingPastTheFirstPageLeavesTheCardInPlaceForAndroidOverscroll() {
+        val state = OutlookState()
+        outlookScreen(state, DirectNavigationEventInput())
+        val card = ui.onNodeWithTag("outlook")
+        val start = card.fetchSemanticsNode().boundsInRoot
+        ui.onRoot().performTouchInput {
+            down(start.center)
+            moveBy(Offset(start.width * .32f, 0f), 80)
+        }
+        ui.runOnIdle { assertEquals(0f, state.slide, 0f) }
+        assertEquals(start.left, card.fetchSemanticsNode().boundsInRoot.left, 1f)
+        ui.onRoot().performTouchInput { up() }
+        ui.runOnIdle { assertEquals(0, state.tab) }
+        card.performTouchInput { swipeLeft() }
+        ui.runOnIdle { assertEquals(1, state.tab) }
+    }
+
+    @Test
+    fun shortPullMovesOneCardWithTheFingerAndCancelRestoresIt() {
+        val state = OutlookState()
+        outlookScreen(state, DirectNavigationEventInput())
+        val card = ui.onNodeWithTag("outlook")
+        val initial = card.fetchSemanticsNode().boundsInRoot
+        val pull = with(ui.density) { 46.dp.toPx() }
+        ui.onRoot().performTouchInput {
+            down(initial.center)
+            moveBy(Offset(0f, -pull), 80)
+        }
+        val sheet = ui.onNodeWithTag("outlook-sheet")
+        val moved = initial.top - sheet.fetchSemanticsNode().boundsInRoot.top
+        assertTrue(moved in (pull * .4f)..(pull + 1f))
+        ui.onAllNodesWithTag("price-chart", useUnmergedTree = true).assertCountEquals(1)
+        ui.onRoot().performTouchInput { cancel() }
+        assertEquals(initial, card.fetchSemanticsNode().boundsInRoot)
+        sheet.assertDoesNotExist()
+        ui.onRoot().performTouchInput {
+            down(initial.center)
+            moveBy(Offset(0f, pull), 80)
+        }
+        val shrinking = card.fetchSemanticsNode().boundsInRoot
+        assertEquals(initial.bottom, shrinking.bottom, 1f)
+        assertTrue(shrinking.height < initial.height)
+        ui.onRoot().performTouchInput { cancel() }
+        assertEquals(initial, card.fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test
+    fun pullingAnOpeningSheetBackDownStartsWhereTheGlassIs() {
+        val state = OutlookState()
+        outlookScreen(state, DirectNavigationEventInput())
+        ui.mainClock.autoAdvance = false
+        ui.runOnIdle { state.settleAt(PanelLevel.Details) }
+        ui.waitForIdle()
+        ui.mainClock.advanceTimeBy(128)
+        val sheet = ui.onNodeWithTag("outlook-sheet")
+        val start = sheet.fetchSemanticsNode().boundsInRoot
+        val startLevel = state.displayedLevel
+        val pull = with(ui.density) { 38.dp.toPx() }
+        ui.onRoot().performTouchInput {
+            down(start.center)
+            moveBy(Offset(0f, pull), 64)
+        }
+        ui.waitForIdle()
+        ui.mainClock.advanceTimeBy(32)
+        val top = sheet.fetchSemanticsNode().boundsInRoot.top
+        assertTrue(
+            "Drag moved from ${start.top} to $top over $pull px. Fraction $startLevel to ${state.displayedLevel}",
+            top > start.top && top <= start.top + pull + 1f,
+        )
+        ui.onRoot().performTouchInput { cancel() }
+        ui.mainClock.autoAdvance = true
+        sheet.assertIsDisplayed()
+    }
+
+    @Test
+    fun reopeningADifferentPagePlacesTheIndicatorAtThePressedButtonImmediately() {
+        outlookScreen(OutlookState(), DirectNavigationEventInput())
+        ui.onNodeWithContentDescription(context.getString(R.string.dashboard_prices_tab)).performClick()
+        ui.onNodeWithTag("outlook").assertDoesNotExist()
+        val daily = ui.onNodeWithContentDescription(context.getString(R.string.dashboard_daily_tab))
+        val destination = daily.fetchSemanticsNode().boundsInRoot.center.x
+        ui.mainClock.autoAdvance = false
+        daily.performClick()
+        ui.waitForIdle()
+        ui.mainClock.advanceTimeBy(64)
+        val indicator = ui.onNodeWithTag("dock-indicator").fetchSemanticsNode().boundsInRoot
+        assertEquals(destination, indicator.center.x, 2f)
+        ui.mainClock.autoAdvance = true
+        daily.assertIsSelected()
+    }
+
+    @Test
+    fun holdingTheChartLetsYouInspectWithoutPaging() {
+        val state = OutlookState()
+        outlookScreen(state, DirectNavigationEventInput())
+        val chart = ui.onNodeWithTag("price-chart")
+        chart.performTouchInput { down(center) }
+        ui.mainClock.advanceTimeBy(InspectHoldMillis + 32)
+        ui.onNodeWithTag("inspection").assertIsDisplayed()
+        chart.performTouchInput {
+            advanceEventTime(InspectHoldMillis + 32)
+            moveTo(centerLeft + Offset(60f, 0f))
+            up()
+        }
+        ui.runOnIdle {
+            assertEquals(0, state.tab)
+            assertTrue(state.inspection >= 0)
+        }
+    }
+
+    @Test
+    fun expandCollapseAndPredictiveDayShareTheSelectedRow() {
+        val input = DirectNavigationEventInput()
+        val state = OutlookState()
+        outlookScreen(state, input)
+        for (i in 0..2) {
+            ui.runOnIdle { state.show(i) }
+            ui.onNodeWithTag("outlook").performTouchInput { swipeUp() }
+            val sheet = ui.onNodeWithTag("outlook-sheet")
+            sheet.assertIsDisplayed()
+            if (i == 2) {
+                val row = ui.onNode(hasTestTag("day-1") and hasAnyAncestor(hasTestTag("outlook-sheet")))
+                val start = row.fetchSemanticsNode().boundsInRoot
+                row.performClick()
+                val dialog = ui.onNodeWithTag("day-sheet")
+                val end = dialog.fetchSemanticsNode().boundsInRoot
+                previewBack(input)
+                val middle = dialog.fetchSemanticsNode().boundsInRoot
+                assertTrue(middle.height > start.height && middle.height < end.height)
+                ui.runOnIdle { input.backCancelled() }
+                assertEquals(end, dialog.fetchSemanticsNode().boundsInRoot)
+                previewBack(input)
+                ui.runOnIdle { input.backCompleted() }
+                dialog.assertDoesNotExist()
+                sheet.assertIsDisplayed()
+            }
+            sheet.performTouchInput { swipeDown() }
+            sheet.assertDoesNotExist()
+            ui.onNodeWithTag("outlook").assertIsDisplayed()
+            ui.runOnIdle { assertEquals(PanelLevel.Overview, state.level) }
+        }
     }
 
     @Test
@@ -100,6 +504,110 @@ class ComposeDashboardTest {
         screen {
             var page by remember { mutableStateOf<Sheet?>(start) }
             SettingsOverlay(page, TransformOrigin.Center, market, emptyList()) { page = it }
+        }
+    }
+
+    @Test
+    fun settingsMorphFollowsBackAndReturnsToTheSameButton() {
+        val input = DirectNavigationEventInput()
+        screen {
+            var page by remember { mutableStateOf<Sheet?>(null) }
+            BackInput(input)
+            SettingsOverlay(page, TransformOrigin(.85f, .1f), market, emptyList()) { page = it }
+        }
+        val button = ui.onNodeWithTag("settings")
+        val panel = ui.onNodeWithTag("settings-surface")
+        val anchor = button.fetchSemanticsNode().boundsInRoot
+        button.performClick()
+        val open = panel.fetchSemanticsNode().boundsInRoot
+        previewBack(input)
+        val part = panel.fetchSemanticsNode().boundsInRoot
+        assertTrue(part.width > anchor.width && part.width < open.width)
+        assertTrue(part.height > anchor.height && part.height < open.height)
+        ui.runOnIdle { input.backCancelled() }
+        assertEquals(open, panel.fetchSemanticsNode().boundsInRoot)
+        previewBack(input)
+        ui.runOnIdle { input.backCompleted() }
+        panel.assertDoesNotExist()
+        assertEquals(anchor, button.fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test
+    fun settingsOnlyReturnsToItsButtonOnceWhenClosing() {
+        val progress = mutableListOf<Float>()
+        screen {
+            var page by remember { mutableStateOf<Sheet?>(Sheet.General) }
+            SettingsOverlay(page, TransformOrigin(.85f, .1f), market, emptyList(), reveal = {
+                progress.add(it)
+            }) { page = it }
+        }
+        ui.onNodeWithContentDescription(context.getString(R.string.settings_back)).performClick()
+        ui.onNodeWithTag("settings").assertIsDisplayed()
+        ui.runOnIdle {
+            assertEquals(1f, progress.first(), 0f)
+            assertEquals(0f, progress.last(), 0f)
+            assertTrue("Settings bounced on close: $progress", progress.zipWithNext().all { (a, b) -> b <= a })
+        }
+    }
+
+    @Test
+    fun settingsSubpageRestoresOnBackCancellationAndReturnsOnCommit() {
+        val input = DirectNavigationEventInput()
+        screen {
+            var page by remember { mutableStateOf<Sheet?>(Sheet.General) }
+            BackInput(input)
+            SettingsOverlay(page, TransformOrigin.Center, market, emptyList()) { page = it }
+        }
+        val about = ui.onNodeWithText(context.getString(R.string.about_button_label))
+        val licenses = ui.onNodeWithText(context.getString(R.string.licenses))
+        about.performScrollTo().performClick()
+        licenses.performScrollTo().assertIsDisplayed()
+        val surface = ui.onNodeWithTag("settings-surface")
+        val original = surface.fetchSemanticsNode().boundsInRoot
+        previewBack(input)
+        ui.runOnIdle { input.backCancelled() }
+        licenses.assertIsDisplayed()
+        assertEquals(original, surface.fetchSemanticsNode().boundsInRoot)
+        previewBack(input)
+        ui.runOnIdle { input.backCompleted() }
+        licenses.assertDoesNotExist()
+        about.performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun mapSelectsOnFingerUpWithoutWaitingForDoubleTapTimeout() {
+        // Preload the real atlas so the view can aim at Germany before the gesture.
+        val atlas = GlobeAtlas.load(context).get(10, java.util.concurrent.TimeUnit.SECONDS)
+        lateinit var globe: MarketGlobeView
+        var selected: String? = null
+        screen {
+            AndroidView(
+                factory = { ctx ->
+                    MarketGlobeView(ctx).also {
+                        globe = it
+                        it.setCountryColors(mapOf("DE" to 0xff224488.toInt()))
+                        it.setOnCountrySelectedListener { code -> selected = code }
+                        it.focusCountry("DE", false)
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        ui.runOnIdle {
+            assertTrue(atlas.countries.containsKey("DE"))
+            val now = SystemClock.uptimeMillis()
+            fun send(action: Int, delay: Long) {
+                val event = MotionEvent.obtain(now, now + delay, action, globe.width / 2f, globe.height / 2f, 0)
+                try {
+                    globe.dispatchTouchEvent(event)
+                } finally {
+                    event.recycle()
+                }
+            }
+            send(MotionEvent.ACTION_DOWN, 0)
+            assertNull(selected)
+            send(MotionEvent.ACTION_UP, 32)
+            assertEquals("DE", selected)
         }
     }
 
@@ -171,6 +679,7 @@ class ComposeDashboardTest {
         val expanded = height()
         ui.mainClock.autoAdvance = false
         ui.runOnIdle { mode = 1 }
+        ui.waitForIdle()
         ui.mainClock.advanceTimeBy(160)
         val midway = height()
         ui.mainClock.advanceTimeBy(96)
@@ -204,11 +713,13 @@ class ComposeDashboardTest {
         ui.setContent { bars = animatedSeries(target, 310) }
         ui.mainClock.autoAdvance = false
         ui.runOnIdle { target = floatArrayOf(1f, 0f) }
+        ui.waitForIdle()
         ui.mainClock.advanceTimeBy(140)
         val middle = bars.value[0]
         assertTrue(middle > 0f && middle < 1f)
         assertEquals(1f - middle, bars.value[1], .001f)
         ui.runOnIdle { target = floatArrayOf(0f, 1f) }
+        ui.waitForIdle()
         ui.mainClock.advanceTimeBy(100)
         assertTrue(bars.value[0] > 0f && bars.value[0] < middle)
         ui.mainClock.advanceTimeBy(350)
@@ -234,6 +745,45 @@ class ComposeDashboardTest {
         )
         ui.onRoot().performTouchInput { click(bottomCenter - Offset(0f, 100f)) }
         ui.onNodeWithTag("inspection").assertDoesNotExist()
+    }
+
+    @Test
+    fun restoredDailyDialogTargetsTheNewPositionOfTheSameRow() {
+        val zone = market.region.getZoneId()
+        val rows = MainWidgetRenderDataResolver.buildSampleEntries(zone)
+        val date = rows.first().startTime.atZoneSameInstant(zone).toLocalDate()
+        val days = (-1..1).map { AveragePriceSummaryResolver.resolveDay(rows, market.country, it, date, zone) }
+        val restore = StateRestorationTester(ui)
+        var width by mutableStateOf(1f)
+        lateinit var transition: DayTransition
+        restore.setContent {
+            FluxTheme(prefs = prefs) {
+                var day by rememberSaveable { mutableIntStateOf(-1) }
+                transition = remember(market) { DayTransition(day) }
+                val progress by predictiveExpansion(day >= 0, .9f) { day = -1 }
+                Box(Modifier.fillMaxSize().hazeSource(LocalScene.current))
+                Box(Modifier.fillMaxWidth(width)) {
+                    DailyRows(days, market, transition = transition) { day = it }
+                }
+                DailySheet(days, day, market, progress, transition) { day = -1 }
+            }
+        }
+        val row = ui.onNodeWithTag("day-1")
+        val original = row.fetchSemanticsNode().boundsInRoot
+        row.performClick()
+        ui.onNodeWithTag("day-sheet").assertIsDisplayed()
+        ui.runOnIdle { width = .8f }
+        restore.emulateSavedInstanceStateRestore()
+        ui.onNodeWithTag("day-sheet").assertIsDisplayed()
+        val current = row.fetchSemanticsNode().boundsInRoot
+        ui.runOnIdle {
+            assertTrue(current.width < original.width)
+            assertEquals(1, transition.index)
+            assertEquals(current, transition.origin)
+        }
+        ui.onNodeWithContentDescription(context.getString(R.string.close_dialog)).performClick()
+        row.assertIsDisplayed()
+        ui.runOnIdle { assertEquals(-1, transition.index) }
     }
 
     @Test
