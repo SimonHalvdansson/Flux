@@ -6,8 +6,11 @@ Loaded by landscapes.py. Both camera crops use the same geometry and lights.
 from collections import defaultdict
 from hillside import aim_camera, color, key, moments
 
-# Centre the towers and the moving bus in the open part of the portrait view.
-aim_camera(sc.camera.location-xyz(0,0,.893),9.7)
+# Look down on the crossing just enough to separate the launch from the
+# bascule deck. The towers hide the full bus at both ends of its route.
+distance = 232
+angle = 11.5
+aim_camera(xyz(0,-distance*cos(angle*pi/180),2.45+distance*sin(angle*pi/180)),angle,338)
 
 river = -2.14
 bridge_angle = .541
@@ -151,7 +154,7 @@ blue,white,navy='Tower blue','Cable white','Prussian blue'
 gilt,shadow='Gilt','Chamfer'
 
 group('10  •  The Thames')
-water(river)
+water(river,setback=distance-focus)
 water_nodes=material('Fjord').node_tree.nodes
 water_nodes['Principled BSDF'].inputs['Roughness'].default_value=.077
 water_nodes['Principled BSDF'].inputs['Metallic'].default_value=.593
@@ -511,7 +514,7 @@ def suspension_rail(sign,t,layer):
     mesh('Suspension chain',vs,faces+[(3,2,1,0),(128,129,130,131)],blue)
 
 
-approach=39.9
+approach=54
 spans=[(-approach,south),(south,north),(north,approach)]
 group('09  •  Bascule deck and high-level walkways')
 for a,b in spans:
@@ -752,10 +755,10 @@ sc['actor_seconds']=14.0
 group('11  •  Downriver')
 rng.seed(742)
 quay_z=-1.182
-slab(0,20.466,quay_z-.707,61,18.85,1.392,'Tide line')
-city_quay(-30,11.062,30,11.062,quay_z,1.47,.567,rail=False)
-city_rail(-30,10.93,30,10.93,quay_z,.257)
-for i in range(-13,14):
+slab(0,20.466,quay_z-.707,78,18.85,1.392,'Tide line')
+city_quay(-38,11.062,38,11.062,quay_z,1.47,.567,rail=False)
+city_rail(-38,10.93,38,10.93,quay_z,.257)
+for i in range(-17,18):
     for dx in (-.113,.113):
         x=i*2.167+dx+.117
         p=xyz(x,10.647,river-.146)
@@ -777,13 +780,17 @@ while x<20:
                floors=floors,bays=round(w/.33),roof_mat='slate',roof_h=rand(.218,.467),
                detail=1,chimney=2,dormers=0,door=False)
     x+=w+.024
-for pos in (-28.076,-25.009,-21.942):
-    city_house(pos,13.572,quay_z,3.044,1.729,1.514,'redbrick','hip',
-               floors=4,bays=8,roof_mat='slate',roof_h=.37,
+for i,pos in enumerate((-37.277,-34.21,-31.143,-28.076,-25.009,-21.942,34.31,37.377)):
+    levels = (4,3,4,3,3,4,4,3)[i]
+    city_house(pos,13.572,quay_z,3.044,1.729,.386*levels,
+               ('redbrick','brick','stone','sandstone','brick')[i%5],('hip','gable','flat')[i%3],
+               floors=levels,bays=6+i%3,roof_mat='slate',roof_h=.084 if i%3==2 else .37,
                detail=1,chimney=2,dormers=0,door=False)
-for x in (-27.874,-26.28,-24.686,-23.092,-21.498,-19.904):
+for x in [-19.904-1.594*i for i in range(12)]+[29.54+1.594*i for i in range(5)]:
     city_lamp(x,11.59,quay_z,.715,power=0)
     city_tree(x+.49,11.973,quay_z,1.609,1.31)
+
+assemble('Thames mooring beams')
 
 # Cooler, softer glass and brick tones recede into the atmospheric skyline.
 def distance_tone(name,base,mist):
@@ -849,13 +856,16 @@ for d,mat,min_h,max_h in [(30.91,roofline,1.307,1.971),(24.9,smoke,1.619,2.894)]
             f.block(0,-.577,j*.262,w,.032,.029,roofline)
         if i%5==0:
             f.block(0,0,h+.249,.036,.044,.565,pewter)
-for j in range(-32,128):
+for j in range(-54,150):
     x=(j-47)*.407
     q=Local(xyz(x,34.177,river),.181*cos(j))
     h=1.017+.124*cos(j*3.13)+.273*sin(j*1.91)
     q.block(0,0,h/2,.461,.668,h,roofline)
     if j%4==0:
         q.block(.044,0,h+.088,.117,.089,.187,roofline)
+# Only the distant ribbons of low roofs share the horizon. Keep the
+# glass, spandrels and lit windows of each closer building at one depth.
+assemble('Thames skyline')
 for x in [-18.3,-16.2,-14.25,-11.41,-9.86,-8.11,-6.42,-3.68,-1.77,-.14,
           1.337,3.92,6.25,9.825,11.748,13.61,15.775,17.953]:
     h=rand(2.313,3.867)*(1-.279*exp(-.081*x*x))
@@ -865,15 +875,99 @@ for x in [-18.3,-16.2,-14.25,-11.41,-9.86,-8.11,-6.42,-3.68,-1.77,-.14,
 # of the rows filling the very edges of the panorama.
 river_seed=rng.getstate()
 for side in (-1,1):
-    for j in range(14):
+    for j in range(24):
         tower=Local(xyz(side*(20.08+j*.794),30.1+rand(-.47,.73),river),rand(-.317,.318))
         h=rand(2.479,3.151)
         tower.block(0,0,h/2,1.107,1.018,h,roofline)
         tower.block(.087,0,h+.062,.538,.671,.158,roofline)
     for d,x,w in [(18.21,20.314,2.331),(16.831,22.311,2.041),
-                  (17.584,24.578,2.314),(18.112,26.613,2.064)]:
+                  (17.584,24.578,2.314),(18.112,26.613,2.064),
+                  (20.27,28.98,2.31),(21.33,31.417,2.311),(23.497,33.914,2.23),
+                  (23.711,36.436,2.337)]:
         trading_floor(side*x,d,w,rand(2.937,4.022),side*.28)
 rng.setstate(river_seed)
+
+
+# Close the channel between the cathedral and London Bridge station.
+# Stagger the towers so a change of camera opens up different streets.
+# Their steelwork stays cooler than the bridge's Portland limestone.
+facade = distance_tone('City blue glass','56829b',.235)
+grid = distance_tone('City mullion','b3c3ce',.185)
+night_glass = distance_tone('City bottle glass','305265',.147)
+ochre = distance_tone('City sandstone','ae8969',.136)
+
+
+def swiss_re():
+    # The diagonal atriums wind around the floors. Model each glass band
+    # and its steel ring as continuous strips around the curved envelope.
+    base = Local(xyz(-1.79,21.24,quay_z),.154)
+    levels, sides = 24, 24
+    def point(j,i):
+        t = j/levels
+        a = (i+.48*j)*2*pi/sides
+        radius = (.74+.746*t-.18*t*t)*sqrt(max(.001,1-t**2.38))
+        return base(radius*cos(a),radius*sin(a),6.84*t)
+    for j in range(levels):
+        for i in range(sides):
+            a,b,c,d = point(j,i),point(j,i+1),point(j+1,i+1),point(j+1,i)
+            m = night_glass if i%4==0 else facade if (i+j)%2 else glass
+            detail([a,b,c,d],[(0,1,2),(0,2,3)],m)
+            beam(a,d,.018,grid)
+            beam(b,d,.013,grid)
+            beam(a,b,.023 if j%3==0 else .014,grid)
+            if (i*5+3*j)%17==1 and j<18:
+                beam(a.lerp(d,.29),b.lerp(c,.29),.048,'Lit office')
+    base.spindle(0,0,6.804,.11,.066,grid,.016,n=12)
+
+
+def wedge(x,d,h,w,turn):
+    # A tapered braced tower. The lift shafts stand proud of the flat back.
+    tower = Local(xyz(x,d,quay_z),turn)
+    def point(t,sign,side):
+        return tower(w*(.5 if sign==1 else .32*t-.5),side*.44*w,h*t)
+    for side in (-1,1):
+        low = [point(0,-1,side),point(0,1,side)]
+        high = [point(1,-1,side),point(1,1,side)]
+        detail(low+high,[(0,1,3,2) if side<0 else (1,0,2,3)],facade)
+        for j in range(5):
+            t,u = j/5,(j+1)/5
+            a,b = point(t,-1,side),point(t,1,side)
+            c,e = point(u,-1,side),point(u,1,side)
+            for alpha,beta in ((a,c),(b,e),(a,e),(b,c),(a,b)):
+                beam(alpha,beta,.039,grid)
+            for k in range(1,5):
+                f = k*.2
+                beam(a.lerp(c,f),b.lerp(e,f),.027,glint)
+        tower.block(.47*w,side*.231*w,.492*h,.213*w,.387*w,.984*h,smoke)
+        tower.block(.513*w,side*.231*w,h,.14*w,.203*w,.35,glint)
+    for sign in (-1,1):
+        detail([point(t,sign,side) for t in (0,1) for side in (-1,1)],
+               [(0,1,3,2) if sign==1 else (1,0,2,3)],night_glass)
+    detail([point(1,i,j) for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]],[(0,1,2,3)],pewter)
+
+
+swiss_re()
+wedge(.65,21.26,6.03,1.62,-.285)
+wedge(-20.4,23.94,4.46,1.76,.343)
+for x,d,w,h in [(-23.4,24,1.46,3.83),(-17.54,22.1,2.11,5.26),
+                 (-10.22,20.31,1.32,4.11),(-8.86,21.32,1.05,3.31),
+                 (-4.13,20.54,1.44,3.38),(2.58,22.04,1.36,4.14),
+                 (17.82,23.31,1.49,3.52),(20.34,23.71,1.88,5.69),
+                 (22.13,24.68,1.21,4.19),(27.12,25.54,1.67,3.13)]:
+    tower = Local(xyz(x,d,quay_z),.284*cos(x*.86))
+    curtain = facade if w > 1.5 else smoke if w < 1.26 else glass
+    tower.block(0,0,h*.5,w,w*.95,h,curtain)
+    tower.block(.08*w,.06,h+.179,w*.78,w*.71,.358,smoke)
+    tower.block(.17*w,.13,h+.46,w*.45,w*.52,.23,pewter)
+    count = 7 if w>1.5 else 4
+    for n in range(count+1):
+        tower.block((n/count-.5)*w,-.48*w,h*.5,.041,.062,h,ochre if x<0 else grid)
+    for n in range(1,24):
+        tower.block(0,0,n*h/24,w+.043,w*.97,.046,glint if n%5 else smoke)
+        if (n*7+int(x))%9<3:
+            tower.block(.23*w*sin(n*1.5+x),-.48*w,(n+.5)*h/24,w*.32,.02,.069,'Lit office')
+    tower.spindle(.246*w,.1,h+.527,.013,.515,smoke,.008,n=5)
+assemble('City of London')
 
 
 def shard():
@@ -971,7 +1065,7 @@ for x,w,h in [(12.031,1.231,4.794),(13.228,1.212,5.754),(14.399,.931,4.238)]:
     if h>5:
         for x0 in (-.21,.26):
             floor.spindle(x0,.08,h+.354,.019,.371,smoke,.012,n=6)
-assemble('Thames skyline')
+assemble('Cathedral and City offices')
 
 # A timber and enamel river launch with a raised wheelhouse, glazed saloon
 # and a curved bow wave. Heading up the Thames into the last of the light.
@@ -1127,11 +1221,12 @@ for finish in ['Rain sheen','Wet granite','Wet flagstone']:
     puddles.inputs['To Max'].default_value=bs.inputs['Roughness'].default_value*1.65
     graph.links.new(graph.nodes['Noise Texture'].outputs['Fac'],puddles.inputs['Value'])
     graph.links.new(puddles.outputs[0],bs.inputs['Roughness'])
-bank.block(-30,-12.1,-.877,120,24,1.576,'Basalt',.011)
-bank.block(-30,0,-.278,120,.957,2.963,coping,.023)
-bank.block(-30,0,.113,120,1.108,.213,'Lamp base',.017)
-bank.block(-30,0,1.116,120,1.053,.098,'Lamp base',.013)
-for j in range(67):
+# Continue the angled river wall around the lower corners as the eye turns.
+bank.block(-24,-31.1,-.877,180,62,1.576,'Basalt',.011)
+bank.block(-24,0,-.278,180,.957,2.963,coping,.023)
+bank.block(-24,0,.113,180,1.108,.213,'Lamp base',.017)
+bank.block(-24,0,1.116,180,1.053,.098,'Lamp base',.013)
+for j in range(-14,88):
     a=-89+j*1.777
     bank.block(a,0,1.291,1.754,1.236,.296,'Coping stone',.046)
     if j%5==4:
@@ -1143,10 +1238,10 @@ for j in range(67):
         for x in (-1,0,1):
             bank.block(a+x*.112,-.773,.636,.016,.022,.463,iron)
         lamp('Wall inset',bank(a,-.941,.602),8.71,.312,'ffb159')
-for j in range(24):
+for j in range(63):
     y=-1.039-j*.979
-    x=-89.91+rand(-1.43,0)
-    while x<28.91:
+    x=-113.91+rand(-1.43,0)
+    while x<65.6:
         w=rand(1.187,2.24)
         floor=choose(['Wet granite','Wet flagstone','Wet granite','Rain sheen'])
         z=rand(-.055,-.037)
@@ -1211,6 +1306,8 @@ def lamp_standard(f):
 
 
 # Keep the lamp standards parallel and evenly spaced along the Embankment.
-for i in range(12):
+for i in range(-5,16):
+    if i==11:  # Leave the road clear where it crosses the river wall.
+        continue
     lamp_standard(bank.at(3.25-i*7.24,-1.653,k=.461))
 assemble('Gas lanterns')

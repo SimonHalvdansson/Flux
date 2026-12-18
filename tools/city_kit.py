@@ -591,8 +591,8 @@ def city_quay(x1,d1,x2,d2,z,h=1.2,depth=.5,mat='stone',rail=False):
     return b.draw('Town • embankment',x1,d1,z,atan2(d2-d1,x2-x1),cap*.069)
 
 
-def city_tree(x,d,z,h=4,spread=1,well=False):
-    """Street linden with a single trunk and a high spreading crown."""
+def city_tree(x,d,z,h=4,spread=1,well=False,*,twigs=True):
+    """Street linden. Omit subpixel twigs in distant stands, preserving leaf placement."""
     rng=Random(round(x*371)+round(d*1531)+round(h*79))
     b=_Parts()
     if well:
@@ -601,19 +601,20 @@ def city_tree(x,d,z,h=4,spread=1,well=False):
         b.vertical(0,0,h*.03,h*.034,r*.898,'earth',n=24)
     p=xyz(x,d,z)
     fork=Vector((rng.uniform(-.028,.028)*h,0,h*.406))
-    b.tube((0,0,0),fork,.025*h,'Bark',.014*h,9)
+    b.tube((0,0,0),fork,.025*h,'Bark',.014*h,9 if twigs else 5)
     for i in range(9):
         a=2.4*i+rng.uniform(-.19,.19)
         v=Vector((cos(a),sin(a),0))
         out=(.137 if i<5 else .079 if i<8 else .016)*spread*h
         end=fork+v*out+up*(h*(.146+i*.041))
-        b.tube(fork,end,.012*h,'Bark',.004*h,6)
+        b.tube(fork,end,.012*h,'Bark',.004*h,6 if twigs else 3)
         for j in range(5):
             t=a+j*2.4
             vec=Vector((cos(t),sin(t),0))
             joint=fork.lerp(end,rng.uniform(.62,.97))
             twig=end+vec*rng.uniform(.028,.084)*h*spread+up*rng.uniform(.013,.09)*h
-            b.tube(joint,twig,h*.004,'Bark',h*.001,5)
+            if twigs:
+                b.tube(joint,twig,h*.004,'Bark',h*.001,5)
             bud=p+xyz(*twig)
             # Broad, shaded leaves in the crown interior keep the branchwork
             # readable without gaps of bright sky between every small leaf.

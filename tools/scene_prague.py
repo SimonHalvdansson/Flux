@@ -3,9 +3,13 @@ from math import acos
 from random import Random
 from hillside import aim_camera, bevel, color, foliage, key, moments
 
-# Look along the arches. On a phone the pinnacles sit just to the right
-# of the time picker, with three spans clear of the chart below.
-aim_camera(xyz(-.52,-180,19.98),5)
+# Sight down the six vaults from above the west bank. The long lens keeps
+# the near landing in proportion to the Old Town tower across the river.
+setback = 30
+elevation = 6.97
+pitch = elevation*pi/180
+aim_camera(xyz(-2.717, -331.532-setback*cos(pitch), 42.485+setback*sin(pitch)),
+           elevation, 500+setback)
 
 # A private stream keeps the bridge independent of changes to planted banks.
 dice = Random(1307)
@@ -48,7 +52,9 @@ rim='Prague coping'
 limestone='Dressed limestone'
 
 group('12  •  Vltava')
-water(level,near=-114, setback=36)
+# Continue past the closest ray on a downward tilt (-189), keeping
+# the wave samples under both walks and the far quay in place.
+water(level,near=-206,far=0,setback=168+setback)
 river=material('Fjord').node_tree.nodes
 river['Color Ramp'].color_ramp.elements[0].color=color('16342e')
 river['Color Ramp'].color_ramp.elements[1].color=color('518475')
@@ -178,14 +184,18 @@ def lantern(at,x,d,z,h=1.77,power=6):
 
 # U follows the paving from the near embankment. V runs across the span,
 # positive toward the church, with the nearest parapet facing -V.
-angle=1.113
+angle=1.078
 tx,td=6.38,-17.6+quay_offset
 bridge=frame(tx,td,0,angle)
 gate_at=frame(tx,td,deck,angle-pi/2)
 
 def gate(x,d,z):
-    return gate_at(.915*x,d,.893*z)
-piers=tuple(-49.15+i*46.6/6 for i in range(7))
+    return gate_at(.892*x,d,.836*z)
+
+
+# Each vault has the same rise, depth and span. Anchor the abutment to
+# the gate, then build the river walk out from the furthest pier.
+piers=tuple(-2.55-(6-i)*6.747 for i in range(7))
 half=1.31
 spring=level+.631
 rise=deck-spring-.659
@@ -505,8 +515,10 @@ orn.flush('Gate • pinnacles')
 group('12  •  Prague terraces')
 surface('Castle hill','8a8e57',.81,texture=('3e4b35',(.93,.84,2),.025))
 surface('Golden lane','c9aa87',.79,texture=('776657',(8,6,4),.014))
+# Allow a full tree crown between the parapet and the first façade.
+# The bridge abutment and gateway stay anchored to the same landing.
 def bank_d(x):
-    return -15.36+quay_offset+.083*x-.941*max(0,x-3.28)
+    return -16.68+quay_offset+.083*x-.941*max(0,x-3.28)
 
 def hill(x,d):
     t=max(0,min(1,(d-10.41)/7.69))
@@ -515,12 +527,12 @@ def hill(x,d):
     return .441+q*(2.703*shoulder+.18*sin(.87*x+.23*d)+.086*sin(x*2.4-d*.42))-max(0,d-24)*.41
 
 def city_ground(i,j):
-    x=.5*i-30
+    x=.5*i-56
     start=bank_d(x)
     d=start+(38-start)*j/76
     return xyz(x,d,hill(x,d))
-grid_mesh('Castle hill',120,76,city_ground,'Castle hill')
-for x0,x1,landing_x in [(-30,3.28,-9.21),(3.28,30,13.168)]:
+grid_mesh('Castle hill',210,76,city_ground,'Castle hill')
+for x0,x1,landing_x in [(-56,3.28,-9.21),(3.28,49,13.168)]:
     d0,d1=bank_d(x0),bank_d(x1)
     city_quay(x0,d0,x1,d1,.545,2.44,.52,'sandstone')
     quay_angle=atan2(d1-d0,x1-x0)
@@ -869,7 +881,7 @@ for i,(x,d,w,l,h,a,roof,wall,rise) in enumerate([
         (18.302,-23.62,3.524,2.813,4.44,-.617,'hip','edce8a',1.29),
         (21.031,-25.846,3.413,2.644,4.74,-.661,'gable','f6e1bc',1.31),
         (-21.533,-14.719,3.853,2.704,4.522,-.082,'mansard','edb190',1.144)]):
-    d+=quay_offset
+    d+=quay_offset+(.76 if x>5 else .49)
     h*=.89
     city_house(x,d,.383,w,l,h,wall,roof,a,floors=4 if h>3.95 else 3,
                bays=round(w/.627),roof_mat='redtile' if i in (0,3,5,8,10) else 'tile',
@@ -885,9 +897,20 @@ for i,(x,d,w,l,h,a,roof,wall,rise) in enumerate([
 # Follow the bends in the quay to both ends of the landscape crop.
 for i,(x,d,a) in enumerate([(-25.62,-5.148,.08),(-29.12,-5.48,.08),
                              (23.82,-17.99,-.661),(26.59,-20.322,-.661)]):
-    city_house(x,d,.383,3.52,2.68,3.86+.26*(i%3),('white','cream','rose','e0a57c')[i],
+    city_house(x,d+.49,.383,3.52,2.68,3.86+.26*(i%3),('white','cream','rose','e0a57c')[i],
                'hip' if i%2 else 'gable',a,floors=3,bays=5,roof_mat='tile',
                roof_h=1.13,dormers=2,detail=1,seed=210+i)
+
+# Continue the same waterside blocks beyond the wide camera. The eastern
+# frontage also turns away from the bridge as the river bends upstream.
+for side,start,a in [(-1,29.12,.083),(1,26.59,-.708)]:
+    for i in range(7):
+        x=side*(start+(i+1)*3.672*cos(a))
+        d=bank_d(x)+3.86/cos(a)
+        city_house(x,d,.383,3.661,2.68,3.607+.362*cos(i*1.831),plaster[(3*i+side)%9],
+                   ('hip','gable','mansard')[i%3],a,floors=3,bays=5,
+                   roof_mat='tile' if i%3 else 'redtile',roof_h=1.108,
+                   dormers=1+(i%3),detail=1,seed=431+i*side)
 
 group('10  •  Rooftops')
 def street(left,right,d,h,spread,detail,depth=2.11):
@@ -936,9 +959,11 @@ for side in (-1,1):
                    floors=3,bays=6,roof_mat='tile' if i%2 else 'redtile',roof_h=1.024,
                    dormers=i%3,detail=0,seed=52+i)
 # Additional streets beyond the riverside row cover the wide view.
-for left,right in [(-29.75,-23.61),(23.83,29.94)]:
-    for d,h in [(1.24,3.68),(4.79,3.24),(8.4,3.46),(13.67,3.11)]:
-        street(left,right,d,h,.49,0)
+for left,right in [(-51.337,-23.61),(23.83,42.117)]:
+    for d,h in [(-6.717,3.612),(.823,3.968),(7.764,3.328),(13.91,3.11)]:
+        street(left,right,d,h,.574,0,2.433)
+street(23.62,40.111,-16.02,4.292,.427,0,3.168)
+street(26.74,40.416,-23.11,3.762,.616,0,3.274)
 # Smaller spires and onion lanterns punctuate the distant side streets.
 for x,d,z,w,h in [(-13.8,5.41,.411,1.224,5.371),(2.4,4.617,.421,.65,4.756),
                   (11.2,8.483,.535,.96,4.671),(16.39,14.84,1.217,.725,3.932)]:
@@ -955,24 +980,73 @@ for x,d,z,w,h in [(-13.8,5.41,.411,1.224,5.371),(2.4,4.617,.421,.65,4.756),
         orb(b(0,0,h+1.51),.048,gold)
 orn.flush('Town • spires')
 
-# Lower wooded embankments frame the water at the foot of both views.
+# The two heights of Kampa meet at the bridge. Draw the waterline, path
+# and garden border from the same chain so they follow the swept bank.
 group('12  •  Kampa')
-def landing(chain,outer,z,access=None):
+surface('Kampa lawn','8e994f',.79,texture=('475133',(.76,.91,1),.048))
+lower_level=-.073
+east_level=-.174
+
+
+def abutment(v):
+    u=piers[0]-.49
+    return tx+u*cos(angle)-v*sin(angle),td+u*sin(angle)+v*cos(angle)
+
+
+garden=[(-57,-25),(-35,-34),(-24,-39),(-19,-42.35),
+        abutment(half+.091),abutment(-half-.091),
+        (-14.735,-52.62),(-16.012,-58.73),(-15.71,-63.7),(-15.71,-65.7),
+        (-15.04,-70.88),(-14.65,-77.5),(-15.69,-86),(-19.84,-102),
+        (-23.679,-127),(-31.4,-184)]
+walk=[(-16.834,-53),(-14.312,-55.027),(-11.861,-58.412),(-9.362,-62.842),
+      (-8.316,-67.26),(-7.28,-73),(-6.946,-79.29),(-7.283,-85.427),
+      (-9.23,-94.751),(-13.181,-105.717),(-18.377,-132.17),(-25.13,-184)]
+opposite=[(51,-56),(34.128,-63.53),(24.317,-69.83),(16.172,-77.23),
+          (12.469,-84.27),(10.026,-92.078),(9.136,-101.662),(10.638,-113.19),
+          (13.42,-126.32),(24.316,-149.942),(32.816,-184)]
+
+
+def landing(chain,outer,z,width,openings=()):
+    inward=1 if outer<0 else -1
+    normals=[]
+    for (x,d),(u,v) in zip(chain,chain[1:]):
+        normals.append(Vector((v-d,x-u)).normalized()*inward)
+    # Offset the paving along the bisector to keep the width at corners.
+    edge=[]
+    for i,(x,d) in enumerate(chain):
+        a,b=normals[max(i-1,0)],normals[min(i,len(normals)-1)]
+        n=(a+b)/(1+a.dot(b))
+        edge.append(xyz(n.x,n.y,0))
     for j,((x,d),(u,v)) in enumerate(zip(chain,chain[1:])):
-        top=[xyz(x,d,z),xyz(u,v,z),xyz(outer,v,z),xyz(outer,d,z)]
-        orn.prism([p-up*(z-level+.299) for p in top],top,'Golden lane')
+        a,b=xyz(x,d,z),xyz(u,v,z)
+        lawn=[a,b,xyz(outer,v,z),xyz(outer,d,z)]
+        orn.prism([p-up*(z-level+.299) for p in lawn],lawn,'Kampa lawn')
+        for start,end,h,mat in [(0,width,.038,'Golden lane'),(width,width+.14,.093,rim)]:
+            if start and any(abs(j-i)<=1 for i in openings): continue
+            path=[a+edge[j]*start,b+edge[j+1]*start,b+edge[j+1]*end,a+edge[j]*end]
+            orn.prism([p-up*.035 for p in path],[p+up*h for p in path],mat)
         city_quay(x,d,u,v,z+.049,z-level+.45,.461,'stone')
-        if j==access: continue
-        city_rail(x,d,u,v,z+.049,.548)
-# The opening in the parapet matches the last pier. The lower path wraps
-# the landing without running below the bridge or behind the camera.
-landing([(-23,-32),(-16.506,-51.124),(-14.156,-52.245),(-13.27,-55.86),
-         (-12.47,-61.78),(-12.24,-72),(-12.31,-88),(-16,-109)],-24,deck,access=1)
-landing([(-13.76,-54.47),(-11.13,-55.41),(-8.263,-56.22),(-5.931,-58.84),
-         (-3.841,-61.87),(-2.3,-66.9),(-1.83,-73),(-2.71,-78),(-5.71,-84),
-         (-9.04,-90),(-13.82,-109)],-16,-.073)
-landing([(23,-47),(13.725,-57.4),(9.079,-63.22),(7.522,-71.61),
-         (8.24,-79),(10.84,-94),(15.68,-109)],24,-.174)
+        if j not in openings:
+            city_rail(x,d,u,v,z+.049,.548)
+
+
+landing(garden,-60,deck,3.279,(4,8))
+landing(walk,-36,lower_level,2.812)
+landing(opposite,55,east_level,3.031)
+# The deck continues into the upper garden. A stair connects both walks.
+block(bridge,piers[0]-34,0,deck-.039,68,2*half,.132,'Golden lane')
+block(xyz,-22.095,-64.7,deck-.038,8.201,2.0,.104,'Golden lane')
+for i in range(18):
+    x=-15.56+.253*i
+    h=(deck-lower_level)*(17-i)/18
+    block(xyz,x,-64.7,lower_level+h/2,.254,1.988,h+.061,'Vltava ashlar')
+    block(xyz,x,-64.7,lower_level+h+.047,.266,2.052,.067,rim)
+    if i in (0,4,9,13,17):
+        for d in (-65.66,-63.74):
+            a=xyz(x,d,lower_level+h)
+            tube(a,a+up*.685,.029,iron)
+for d in (-65.66,-63.74):
+    tube(xyz(-15.56,d,deck+.549),xyz(-11.259,d,lower_level+.685),.037,iron)
 orn.flush('River terraces')
 
 # Linden trees. A handful of leaf sprays around each shaded bough gives a
@@ -1001,10 +1075,12 @@ def linden(x,d,z,h,width=1,detail=0,shrub=False,lean=0):
         bud=trunk+xyz(cos(a)*spread,sin(a)*spread,h*(.113+.31*t+r(-.04,.051)))
         elbow=trunk.lerp(bud,.43)+up*r(.012,.085)*h
         if detail:
-            tube(trunk,elbow,.012*h,'Bark',.007*h,6)
-            tube(elbow,bud,.008*h,'Bark',.003*h,5)
+            # Keep the fine forks with the moving leaves. Only the trunk
+            # should be left behind when the crown bends in the breeze.
+            crowns.rod(trunk,elbow,.012*h,'Bark',.007*h,6)
+            crowns.rod(elbow,bud,.008*h,'Bark',.003*h,5)
         else:
-            tube(trunk,bud,.013*h,'Bark',.005*h,4)
+            crowns.rod(trunk,bud,.013*h,'Bark',.005*h,4)
         # A small irregular volume in shadow, with sprays projecting beyond it.
         vs=[bud-up*radius*.77]
         fs=[]
@@ -1055,38 +1131,184 @@ for i in range(43):
     x=plants.uniform(-9.861,9.751)
     d=plants.uniform(15.41,18.447)
     linden(x,d,hill(x,d)-.16,plants.uniform(1.37,2.326),plants.uniform(.97,1.32))
-for x,d,h in [(-16.23,-5.127,3.86),(-10.716,-5.398,4.733),(-8.249,-2.018,4.134),
-              (-2.769,-5.468,3.635),(.576,-6.148,3.884),(4.618,-4.981,4.829),
-              (11.917,-4.68,3.898),(16.687,-8.293,4.665)]:
-    linden(x,d+max(0,min(quay_offset,5.87-d*.488)),.365,h,1.22)
+# Keep the large lindens on the open river walk, clear of the houses.
 for x,h in [(-20.423,3.378),(-17.64,4.13),(-14.23,3.22),(-10.93,4.93),(-8.112,3.47),(-3.649,2.98),
             (.581,3.29),(3.731,3.55),(8.883,4.56),(12.321,3.796),(14.134,2.781),(17.3,5.252),
             (19.861,4.14),(21.526,3.788)]:
-    linden(x,bank_d(x)+.797,.351,h,1.13,1)
+    linden(x,bank_d(x)+.749,.351,h,1.04,1)
+for x in (-44.24,-39.739,-37.44,-32.468,-27.579,-23.895,24.16,27.492,30.456,35.017):
+    linden(x,bank_d(x)+.921,.368,3.844+.617*sin(x*2.741),1.08)
 orn.flush('Prague • terraces below the castle')
 green.flush('Prague • orchard leaves')['breeze'] = .19
 crowns.flush('Prague • orchard shade',True)['breeze'] = .16
 
-for x,d,z,h,s in [
-        (-18.24,-50.7,deck,4.356,1.22),(-16.869,-54.2,deck,4.367,1.076),
-        (-16.596,-59.4,deck,4.882,1.153),(-13.571,-64.2,deck,4.484,1.176),
-        (-11.817,-57.73,-.073,4.861,1.164),(-9.586,-58.3,-.073,4.418,1.261),
-        (-7.601,-60.12,-.073,4.765,1.244),(-4.941,-62.67,-.073,4.879,1.168),
-        (-3.619,-65.394,-.073,3.687,1.262),(-3.46,-68.71,-.073,4.569,1.298),
-        (15.13,-58.83,-.174,4.613,1.111),(13.497,-62.417,-.174,4.682,1.169),
-        (11.949,-65.385,-.174,4.105,1.182),(10.259,-69.423,-.174,3.294,1.032),
-        (-4.023,-73.62,-.073,3.781,1.135),(-5.166,-78.31,-.073,3.523,1.217),
-        (-7.53,-83.04,-.073,3.803,1.09),(-10.76,-88.31,-.073,3.275,1.034),
-        (9.75,-74.02,-.174,3.705,1.15),(10.83,-79.81,-.174,3.92,1.18)]:
-    linden(x,d,z,h,s,2 if abs(x)<12.3 else 1)
-for x,d,z in [(-16.982,-49.643,deck),(-14.193,-54.336,deck),(-9.517,-56.343,-.073),
-              (-5.245,-60.423,-.073),(10.787,-61.929,-.174),(-2.96,-70.17,-.073),
-              (-3.37,-76.74,-.073),(-6.24,-82.86,-.073),(8.44,-72.32,-.174)]:
-    lantern(xyz,x,d,z,1.682,14)
-for x,d,z in [(-18.507,-54.86,deck),(-15.386,-55.8,deck),(-11.418,-58.87,-.073),
-              (-9.86,-60.84,-.073),(-5.91,-63.66,-.073),(-4.2,-66.83,-.073),
-              (10.35,-62.731,-.174),(9.417,-65.521,-.174),(8.631,-68.17,-.174)]:
-    linden(x,d,z-.106,plants.uniform(1.1,1.748),1.532,1,True)
+# Keep the nearest vault clear. The large trees cluster around the
+# garden and the outside bend, away from the reflections in the river.
+for x,d,h in [(-35.42,-39.95,4.872),(-32.182,-37.97,4.618),(-29.832,-42.682,4.938),
+              (-27.232,-40.879,3.974),(-23.158,-43.771,4.069),(-21.332,-46.423,3.498),
+              (-20.614,-52.792,3.417),(-23.091,-57.741,4.585),(-23.663,-54.441,4.021),
+              (-25.71,-61.414,4.821),(-27.821,-58.54,3.381),(-20.18,-66.941,3.862),
+              (-19.43,-73.629,3.58),(-22.193,-77.482,4.628),(-19.514,-84.543,3.765),
+              (-20.66,-89.311,3.319),(-23.579,-96.419,4.251),(-25.93,-109.62,4.287)]:
+    linden(x,d,deck,h,plants.uniform(1.076,1.283),1)
+
+
+# Keep a few open glades between loose groups of lindens on both banks.
+park=Random(716)
+for x,d,z in [(-34.281,-47.411,deck),(-29.531,-47.088,deck),(-31.719,-56.427,deck),
+              (-33.381,-67.015,deck),(-25.647,-74.872,deck),(-23.678,-86.042,deck),
+              (-27.333,-95.62,deck),(-27.74,-109.712,deck),
+              (27.702,-81.166,east_level),(21.817,-87.362,east_level),
+              (25.413,-95.486,east_level),(15.897,-101.463,east_level),
+              (19.326,-107.332,east_level),(21.934,-121.633,east_level)]:
+    for i in range(3):
+        a=i*2.407+.031*d
+        h=park.uniform(2.091,3.966)
+        linden(x+1.264*cos(a),d+1.814*sin(a),z,h,park.uniform(1.13,1.41))
+        linden(x+1.667*cos(a),d+1.679*sin(a),z-.087,h*.382,1.37,0,True)
+
+
+def inland(chain,d,offset):
+    for (x,a),(y,b) in zip(chain,chain[1:]):
+        if b<=d<=a:
+            slope=(y-x)/(b-a)
+            return x+(d-a)*slope+offset*sqrt(1+slope*slope)
+
+
+for chain,z,side,depths in [
+        (walk,lower_level,-1,[-72.304,-76.17,-82.414,-86.787,-91.198,-98.156,-101.631,-112.395]),
+        (opposite,east_level,1,[-67.134,-73.326,-78.227,-85.621,-91.691,-98.817,-105.213,-116.329])]:
+    for i,d in enumerate(depths):
+        inset=plants.uniform(3.72,5.612) if side<0 else plants.uniform(3.87,6.77)
+        x=inland(chain,d,side*inset)
+        linden(x,d,z,plants.uniform(2.712,4.492),plants.uniform(1.07,1.291),
+               2 if abs(x)<17 else 1,lean=park.uniform(-.072,.08))
+        if i%4!=2:
+            q=d+park.uniform(.543,2.32)*(-1 if i%3==0 else 1)
+            x=inland(chain,q,side*park.uniform(3.717,4.846))
+            linden(x,q,z-.106,plants.uniform(.847,1.437),1.34,0,True)
+
+# Clumps of coppiced shoots spill a little beyond the tree lines.
+# Keep the step clear between the lower walk and the upper terrace.
+for side,chain,z,clumps in [
+        (-1,walk,lower_level,[(-74.103,4.619),(-85.411,5.487),(-96.203,4.526)]),
+        (1,opposite,east_level,[(-72.706,5.563),(-86.721,4.217),(-103.51,7.924)])]:
+    for d,inset in clumps:
+        for j in range(3):
+            q=d+park.uniform(-1.068,1.078)
+            x=inland(chain,q,side*(inset+park.uniform(-.586,.846)))
+            linden(x,q,z-.088,park.uniform(.778,1.674),park.uniform(1.12,1.671),0,True)
+
+# Low rose banks edge the turns. The shrubs share the canopy layers and
+# leave the middle of the garden open between the little groups of lindens.
+east,north=xyz(1,0,0),xyz(0,1,0)
+roses=[foliage('Růžový sad '+str(i),tint) for i,tint in enumerate(
+        ('e8b985','bb4c38','e79475','f4d7a4','c15f66'))]
+for line,z,side,curve in [
+        (garden,deck,-1.,[(-68.236,5.073),(-74.216,4.277),(-88.124,5.39)]),
+        (walk,lower_level,-1.,[(-74.323,4.166),(-86.883,4.236),(-95.127,4.383)]),
+        (opposite,east_level,1.,[(-74.821,4.181),(-86.612,4.384),(-101.747,4.629)])]:
+    for mid,inset in curve:
+        hue=park.randrange(3)
+        for j in range(8):
+            d=mid+(j-3.5)*.531
+            x=inland(line,d,side*(inset+.363*sin(j*1.543)+park.uniform(-.124,.233)))
+            h=park.uniform(.466,.841)
+            p=xyz(x,d,z+.127)
+            for k in range(3):
+                tip=p+xyz(.241*cos(2.4*k),.181*sin(2.4*k),(.397+.132*k)*h)
+                v=[tip+xyz(.343*cos(i*pi/3),.421*sin(i*pi/3),-.067) for i in range(6)]
+                top=tip+up*(h*.394)
+                bottom=xyz(tip.dot(east),tip.dot(north),z-.088)
+                faces=[]
+                for i in range(6):
+                    faces.extend([(i,(i+1)%6,6),(i,7,(i+1)%6)])
+                crowns.add(v+[top,bottom],faces,foliage_cores[park.choice((1,2,2,3))])
+                if park.random()>.26:
+                    center=top.lerp(v[park.randrange(6)],.36)+up*.052
+                    crowns.add([center+east*.129,center+north*.14,center-east*.146,
+                                center-north*.144,center+up*.107],
+                               [(i,(i+1)%4,4) for i in range(4)],roses[hue+park.randrange(3)])
+
+for chain,z,inset,depths in [
+        (garden,deck,-.735,[-39.281,-44.311,-53.891,-62.709,-72.331,-81.676,-91.563]),
+        (walk,lower_level,-.682,[-57.859,-64.571,-71.432,-78.218,-86.083,-94.09,-102.614,-111.854,-119.678]),
+        (opposite,east_level,.742,[-67.149,-74.731,-82.638,-90.162,-98.477,-106.863,-115.092,-123.779])]:
+    for d in depths:
+        lantern(xyz,inland(chain,d,inset),d,z+.038,1.759,12)
+# The park seats face the bridge, set back from the cast-iron rail.
+for chain,d,z,rot,inset in [
+        (garden,-42.36,deck,-.659,-2.743),(garden,-55.619,deck,1.487,-2.607),
+        (garden,-60.774,deck,1.623,-2.531),(walk,-68.564,lower_level,1.728,-2.29),
+        (walk,-80.268,lower_level,1.617,-2.319),(walk,-88.378,lower_level,1.381,-2.307),
+        (opposite,-80.647,east_level,-2.111,2.485),(opposite,-88.541,east_level,-1.887,2.424)]:
+    bench=frame(inland(chain,d,inset),d,z+.038,rot)
+    for x in (-.607,.607):
+        block(bench,x,0,.154,.084,.214,.324,iron)
+        block(bench,x,0,.281,.081,.465,.069,iron)
+        tube(bench(x,.17,.269),bench(x,.239,.701),.029,iron,n=5)
+    for j in range(5):
+        block(bench,0,(j-2)*.084,.343,1.676,.071,.059,'Walnut frame')
+    for j in range(3):
+        block(bench,0,.177+j*.014,.447+j*.095,1.676,.054,.079,'Walnut frame')
 orn.flush('Kampa • linden branches and cast iron lamps')
 green.flush('Kampa • leaves')['breeze'] = .39
 crowns.flush('Kampa • linden shade',True)['breeze'] = .31
+
+# An artist sketches the opposite roofs from the outside bend of the walk.
+painters=frame(inland(walk,-82.822,-1.397),-82.822,lower_level+.038,-.232)
+for a,b in ((-.232,-.105),(.232,-.105),(0,.292)):
+    tube(painters(a,b,0),painters(a*.21,0,.891),.021,'Walnut frame',.015,5)
+block(painters,0,-.076,.371,.529,.147,.034,'Walnut frame')
+block(painters,0,-.081,.576,.467,.049,.378,'Pearl')
+block(painters,0,-.108,.641,.424,.011,.207,'Patina')
+block(painters,0,-.108,.451,.424,.011,.081,'Blue steel')
+for i,dy in enumerate((.057,.084,.065,.111,.081)):
+    block(painters,-.164+.082*i,-.122,.492+.5*dy,.076,.016,dy,'Tiled roof')
+p=painters(0,-.534,0)
+for side in (-1,1):
+    tube(p+xyz(side*.079,.067*side,0),p+xyz(side*.027,0,.365),.037,slate,.048,6)
+turned(painters,0,-.534,[(.281,.088),(.509,.103),(.624,.119)],'Oxide',8)
+orb(painters(0,-.51,.699),.067,'Dressed limestone',1.19)
+tube(painters(0,-.505,.746),painters(0,-.505,.765),.153,'Reed',n=10)
+tube(painters(0,-.505,.765),painters(0,-.505,.823),.095,'Reed',.079)
+tube(painters(.09,-.509,.574),painters(.167,-.341,.486),.044,'Oxide',.036,6)
+tube(painters(.167,-.341,.486),painters(.116,-.237,.577),.034,'Dressed limestone',.025,6)
+tube(painters(.116,-.255,.586),painters(.072,-.13,.556),.009,dark,n=4)
+tube(painters(-.09,-.511,.574),painters(-.127,-.374,.388),.044,'Oxide',.034,6)
+orn.flush('Kampa • plein air')
+
+# Small visitors on the river walk and the central promenade. Leave the
+# full stone parapet and the paired rows of saints visible in silhouette.
+from civic import strollers
+visitors=[(tx+u*cos(angle)-v*sin(angle),td+u*sin(angle)+v*cos(angle),deck+.041,n)
+          for u,v,n in ((-39.24,.104,2),(-29.17,.13,1),(-25.12,-.421,2),
+                         (-14.481,.071,2),(-9.312,-.21,1),(-6.408,.187,3))]
+visitors.extend((inland(chain,d,offset),d,z+.038,n) for chain,d,z,offset,n in (
+    (garden,-47.45,deck,-1.849,2),(garden,-58.73,deck,-1.396,1),
+    (walk,-62.21,lower_level,-1.07,2),(walk,-77.27,lower_level,-1.441,2),
+    (walk,-92.641,lower_level,-1.209,1),(opposite,-82.42,east_level,1.697,2),
+    (opposite,-93.478,east_level,1.743,3),(opposite,-101.35,east_level,1.232,1)))
+strollers('Vltava • an afternoon walk',1958,visitors,
+          ('d36e24','f0e0bc','91412e','4e6f83','5d7568','303748','be3a22'),.699)
+
+# Villa gardens on the far side of the Castle. Gaps left between clusters
+# of houses give the wooded slope a broken, softly lit rim above the roofs.
+from city_districts import District, ridge
+
+group('14  •  Beyond Hradčany')
+ridge('Bohemian hills',1642,64,.75,1.84,.624,('526375','413f51'))
+praha = ridge('Petřín gardens',3619,43,1.99,1.94,.369,
+              ('545939','283b39','727048','937338'),trees=383)
+lane = District('Prague • Garden villas',2831,.314)
+prng = lane.rng
+for x0 in (-52,-46,-41,-33,-29,-24,-17,-11,6,12,18,23,32,41,48):
+    x = x0
+    for _ in range(prng.randint(3,6)):
+        w = prng.uniform(.64,1.53)
+        x += w+prng.uniform(.01,.23)
+        d = prng.uniform(37.4,42.3)
+        lane.house(x,d,praha(x,d)-.37,w,.87,prng.uniform(.9,1.39),3,
+                   prng.choice(('stone','cream','white','sandstone','ochre')),
+                   prng.choice(('redtile','slate','tile','tile')),
+                   prng.uniform(-.49,.45),style='hip',rise=.226,bays=3,chimneys=0)

@@ -2,6 +2,7 @@
 import argparse
 from io import BytesIO
 import json
+import re
 from pathlib import Path
 from shutil import copyfile
 import struct
@@ -141,6 +142,23 @@ def gallery_thumbnail(site, source, destination):
     thumb.save(gallery / f'{site}.webp', quality=76, method=6)
 
 
+def guard_bridge_towers(mask):
+    """Keep the wide bus loop hidden in the masonry during linear filtering."""
+    # One mask texel can span multiple pixels on a wide display. Extend
+    # broad piers by a single tap horizontally, leaving thin suspension
+    # cables and the height of the deck railing unchanged.
+    padded = bytearray(mask)
+    stride = 480*3
+    for row in range(0,len(mask),stride):
+        blue = mask[row+2:row+stride:3]
+        for pier in re.finditer(b'\xff{12,}',blue):
+            if pier.start():
+                padded[row+3*(pier.start()-1)+2] = 255
+            if pier.end() < 480:
+                padded[row+3*pier.end()+2] = 255
+    return padded
+
+
 def pack_actor(source, target):
     """Crop the moving vehicle to a single shared rectangle in all five lights."""
     *path, width, height, focal = struct.unpack('<13f', (source/'actor.path').read_bytes())
@@ -189,6 +207,8 @@ def pack(site, wide, destination, only=False):
             raise ValueError(f'No visible Eiffel Tower lights in {source}')
         if city and not any(mask[1::channels]) and not water:
             raise ValueError(f'No visible motion for {site}')
+        if site == 'london' and wide:
+            mask = guard_bridge_towers(mask)
         (target / name).write_bytes(zlib.compress(mask, level=9))
     # Cities have distinct depth and shoreline data but share the five bakes.
     if city and wide:

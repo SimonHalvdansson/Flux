@@ -19,6 +19,9 @@ variant = scene.get('landscape')
 catalog = json.loads((Path(__file__).resolve().parents[1]/'viewer/catalog.json').read_text(encoding='utf8'))
 entry = next(item for item in catalog if item['id']==(variant or 'alpine'))
 city_view = entry.get('collection')=='Cities'
+if city_view:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from model_layers import layer as model_layer
 if variant:
     out = out / variant
 wide = scene.get('wide',False)
@@ -85,7 +88,13 @@ hydro = variant == 'hydro'
 water_materials = {'Fjord':255,'Whitewater':255,'Seine':255,'Tagus':255,'Spillway':108,'Foam':54}
 vs, fs, response = [], [], []
 for ob in objects:
-    if ob in wind or ob in actors or ob.hide_render or ob.users_collection[0].name.startswith('08'):
+    if ob in wind or ob in actors or ob.hide_render:
+        continue
+    # The original landscape reserves collection 08 for hazy ridgelines.
+    # City artists also use that number for streets, quays and even the
+    # Ebro. Only omit objects painted into the skyline in those groups.
+    if ob.users_collection[0].name.startswith('08') and (
+            not city_view or model_layer(variant, ob) == 'sky'):
         continue
     xf = to_camera @ ob.matrix_world
     base = len(vs)
@@ -120,6 +129,11 @@ for row in range(ny+1):
     for col in range(nx+1):
         hit, _, index, _ = ray(col/nx,row/ny)
         depth = -hit.z if hit is not None else 500.
+        # FLX4's city shader has zero displacement at and beyond its
+        # 500 m sky plane. Encode that limit before applying the glazing
+        # bit, even when a long lens sees farther streets (Nyhavn).
+        if city_view and depth > 500.:
+            depth = 500.
         code = round(depth * 50)
         if not 0 < code <= 32767:
             raise ValueError(f'Outside the mobile depth range at {col},{row}: {depth}')

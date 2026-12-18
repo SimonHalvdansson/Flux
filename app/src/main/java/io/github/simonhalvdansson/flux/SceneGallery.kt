@@ -13,6 +13,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,23 +33,31 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.hazeSource
 import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
+import java.text.Collator
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -55,10 +66,10 @@ internal enum class SceneGroup(val title: Int) {
 }
 
 internal val Scene.group: SceneGroup
-    get() = when {
-        isCity -> SceneGroup.Cities
-        this == Scene.ALPINE || this == Scene.CITY || this == Scene.BEACON -> SceneGroup.Houses
-        else -> SceneGroup.Energy
+    get() = when (this) {
+        Scene.ALPINE, Scene.CITY, Scene.BEACON, Scene.VINEYARD, Scene.POLDER,
+        Scene.TUSCANY, Scene.LOCH, Scene.AZULEJO -> SceneGroup.Houses
+        else -> if (isCity) SceneGroup.Cities else SceneGroup.Energy
     }
 
 private val groups = Scene.entries.groupBy { it.group }
@@ -142,11 +153,10 @@ internal fun SceneGallery(
                                 framing = {
                                     if (framing && item == scene) frame.towards(draft.visible, progress) else frame
                                 },
-                                live = pages.settledPage == i,
-                                paused = collection != group,
+                                live = collection == group && pages.settledPage == i,
                                 skyAlpha = progress,
                                 gallery = stills,
-                            ) { if (item == scene) -progress else 0f }
+                            )
                         }
                     }
                 }
@@ -192,6 +202,9 @@ private fun GalleryControls(
     val choices = groups.getValue(group)
     val index = pager.currentPage
     val scope = rememberCoroutineScope()
+    var browsing by rememberSaveable { mutableStateOf(false) }
+    val expansion by predictiveExpansion(browsing, .93f) { browsing = false }
+    val reveal = expansion.coerceIn(0f, 1f)
     val haze = LocalScene.current
     val tint = Color(0x9b0d172b)
     val font = remember { FontFamily(Font(R.font.google_sans_flex_rounded)) }
@@ -261,73 +274,6 @@ private fun GalleryControls(
                     }
                 }
             }
-            Box(
-                Modifier.align(if (sideBySide) Alignment.BottomStart else Alignment.BottomCenter)
-                    .padding(bottom = if (sideBySide) 0.dp else 62.dp)
-                    .widthIn(max = selectorWidth).testTag("scene-pages")
-            ) {
-                GlassPane(haze, tint, Modifier.matchParentSize(), 36.dp, 14.dp)
-                Column(
-                    Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        BasicText(
-                            stringResource(choices[index].title),
-                            Modifier.weight(1f, fill = false),
-                            style =
-                                TextStyle(
-                                    color = Color.White,
-                                    fontFamily = font,
-                                    fontSize = 19.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                        )
-                        BasicText(
-                            stringResource(R.string.scene_index, index + 1, choices.size),
-                            style =
-                                TextStyle(
-                                    color = Color(0xffe0ecff),
-                                    fontFamily = font,
-                                    fontSize = 14.sp,
-                                ),
-                        )
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        choices.forEachIndexed { i, item ->
-                            val active = index == i
-                            val label = stringResource(item.title)
-                            val width by animateDpAsState(if (active) 19.dp else 6.dp)
-                            Spacer(
-                                Modifier.weight(1f).height(32.dp).clip(CircleShape)
-                                    .semantics {
-                                        contentDescription = label
-                                        selected = active
-                                    }
-                                    .clickable(role = Role.Tab) {
-                                        scope.launch { pager.animateScrollToPage(i) }
-                                    }
-                                    .drawBehind {
-                                        val w = width.toPx().coerceAtMost(size.width - 2.dp.toPx()).coerceAtLeast(0f)
-                                        val h = 6.dp.toPx()
-                                        drawRoundRect(
-                                            if (active) Color.White else Color.White.copy(.44f),
-                                            Offset((size.width - w) / 2, (size.height - h) / 2),
-                                            Size(w, h),
-                                            CornerRadius(h / 2),
-                                        )
-                                    }
-                            )
-                        }
-                    }
-                }
-            }
             CompositionLocalProvider(
                 androidx.compose.material3.LocalContentColor provides Color.White,
             ) {
@@ -368,6 +314,172 @@ private fun GalleryControls(
                         }
                     }
                 }
+            }
+            if (browsing || reveal > 0f) {
+                Spacer(
+                    Modifier.fillMaxSize().background(Color.Black.copy(.18f * reveal))
+                        .clearAndSetSemantics {}
+                        .clickable(interactionSource = null, indication = null) { browsing = false }
+                )
+            }
+            val bottom = if (sideBySide) 0.dp else 62.dp
+            val indexHeight = (maxHeight - bottom - 128.dp).coerceIn(56.dp, 364.dp)
+            Box(
+                Modifier.align(if (sideBySide) Alignment.BottomStart else Alignment.BottomCenter)
+                    .padding(bottom = bottom)
+                    .widthIn(max = selectorWidth).testTag("scene-pages")
+            ) {
+                GlassPane(
+                    haze, tint.copy(alpha = tint.alpha + .18f * reveal), Modifier.matchParentSize(),
+                    radius = 36.dp - 6.dp * reveal, blur = 14.dp + 18.dp * reveal,
+                )
+                Column(
+                    Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (browsing || reveal > 0f) {
+                        CityIndex(
+                            choices, index, reveal, indexHeight,
+                        ) { page ->
+                            browsing = false
+                            scope.launch { pager.animateScrollToPage(page) }
+                        }
+                    }
+                    val showIndex = group == SceneGroup.Cities
+                    val heading = if (showIndex) {
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("browse-cities")
+                            .clip(CircleShape)
+                            .semantics {
+                                if (browsing) collapse { browsing = false; true }
+                                else expand { browsing = true; true }
+                            }
+                            .clickable(role = Role.Button) { browsing = !browsing }
+                            .padding(horizontal = 6.dp)
+                    } else Modifier.heightIn(min = 48.dp)
+                    Row(
+                        heading,
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    ) {
+                        BasicText(
+                            stringResource(choices[index].title),
+                            Modifier.weight(1f, fill = false),
+                            style = TextStyle(color = Color.White, fontFamily = font,
+                                fontSize = 19.sp, fontWeight = FontWeight.Bold),
+                        )
+                        BasicText(
+                            stringResource(R.string.scene_index, index + 1, choices.size),
+                            style = TextStyle(color = Color(0xffe0ecff), fontFamily = font, fontSize = 14.sp),
+                        )
+                        if (showIndex) {
+                            Image(
+                                painterResource(R.drawable.ic_chevron_down_24), null,
+                                Modifier.size(20.dp).graphicsLayer { rotationZ = 180f * (1f - reveal) },
+                                colorFilter = ColorFilter.tint(Color.White),
+                            )
+                        }
+                    }
+                    PageDots(choices, index) { i ->
+                        browsing = false
+                        scope.launch { pager.animateScrollToPage(i) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The city strip follows the pager. Only the visible neighbourhood consumes
+// space, so adding a city never shrinks the other tap targets.
+@Composable
+private fun PageDots(choices: List<Scene>, index: Int, select: (Int) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val visible = if (choices.first().isCity) minOf(7, choices.size) else choices.size
+        val first = (index - visible / 2).coerceIn(0, choices.size - visible)
+        val dots = rememberLazyListState(first)
+        LaunchedEffect(choices, first) { dots.animateScrollToItem(first) }
+        val slot = maxWidth / visible
+        LazyRow(Modifier.fillMaxWidth(), state = dots, userScrollEnabled = choices.size > visible) {
+            items(choices.size, key = { choices[it] }) { i ->
+                val active = i == index
+                val label = stringResource(choices[i].title)
+                val width by animateDpAsState(if (active) 19.dp else 6.dp)
+                Spacer(
+                    Modifier.width(slot).height(32.dp).clip(CircleShape)
+                        .semantics {
+                            contentDescription = label
+                            selected = active
+                        }
+                        .clickable(role = Role.Tab) { select(i) }
+                        .drawBehind {
+                            val w = width.toPx().coerceIn(0f, (size.width - 2.dp.toPx()).coerceAtLeast(0f))
+                            val h = 6.dp.toPx()
+                            drawRoundRect(
+                                if (active) Color.White else Color.White.copy(.44f),
+                                Offset((size.width - w) / 2, (size.height - h) / 2),
+                                Size(w, h),
+                                CornerRadius(h / 2),
+                            )
+                        }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CityIndex(
+    choices: List<Scene>,
+    current: Int,
+    reveal: Float,
+    available: Dp,
+    select: (Int) -> Unit,
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    val resources = LocalResources.current
+    val columns = if (LocalDensity.current.fontScale > 1.15f) 1 else 2
+    val rows = remember(choices, locale, resources, columns) {
+        val order = Collator.getInstance(locale)
+        choices.indices.sortedWith { a, b ->
+            order.compare(resources.getString(choices[a].title), resources.getString(choices[b].title))
+        }.chunked(columns)
+    }
+    val selectedRow = rows.indexOfFirst { current in it }
+    val list = rememberLazyListState((selectedRow - 1).coerceAtLeast(0))
+    // Measure the list at its open height throughout the gesture. Reveal it
+    // upwards from the title so the rows never reflow under the finger.
+    LazyColumn(
+        Modifier.fillMaxWidth().testTag("city-index")
+            .clipToBounds()
+            .layout { measurable, constraints ->
+                val content = measurable.measure(constraints)
+                val visible = (content.height * reveal).roundToInt()
+                layout(content.width, visible) { content.place(0, visible - content.height) }
+            }
+            .heightIn(max = available)
+            .graphicsLayer { alpha = ((reveal - .28f) / .72f).coerceIn(0f, 1f) }
+            .fadeListEdges(list),
+        state = list, contentPadding = PaddingValues(vertical = 8.dp),
+    ) {
+        items(rows.size) { i ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                rows[i].forEach { page ->
+                    val scene = choices[page]
+                    val active = page == current
+                    Box(
+                        Modifier.weight(1f).heightIn(min = 48.dp)
+                            .testTag("browse-" + scene.folder)
+                            .pressTab(active) { select(page) }
+                            .padding(vertical = 3.dp)
+                            .background(if (active) Color(0xffd5f6ff) else Color.Transparent, CircleShape)
+                            .padding(horizontal = 6.dp, vertical = 9.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Ink(stringResource(scene.title), 15, if (active) 730 else 580,
+                            color = if (active) Color(0xff12344a) else Color.White)
+                    }
+                }
+                if (rows[i].size < columns) Spacer(Modifier.weight(1f))
             }
         }
     }

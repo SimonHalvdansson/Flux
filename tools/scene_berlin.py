@@ -2,8 +2,11 @@
 from random import Random
 from hillside import aim_camera, color, foliage, key, moments
 
-# Keep the cathedral and the passing train between the time and the chart.
-aim_camera(xyz(0,-184,25.11),7.3)
+# Frame the dome, passing train and launch together. The TV tower peeks
+# out to the right of the clock, above the line of the new riverfront.
+distance, elevation = 294, 9.7
+angle = elevation*pi/180
+aim_camera(xyz(0,-distance*cos(angle),1.45+distance*sin(angle)),elevation)
 
 # The church fronts the river at an angle. Its oxidised copper contrasts
 # with gold on the lanterns and pale stone along the terraces.
@@ -381,7 +384,7 @@ def cathedral():
 
 def fernsehturm():
     group('09  •  Fernsehturm')
-    tower = Details(6.49,12.18,.256)
+    tower = Details(8.57,12.18,.256)
     sphere_z,r = 7.644,.893
     drum(tower,0,0,-.22,.405,7.16,concrete,48,.192)
     drum(tower,0,0,6.52,.243,.136,steel,48)
@@ -445,7 +448,7 @@ def promenade(u,inset=0):
 # The river turns away from the landing, continuing past the lowest
 # portrait ray. Keep paving and lights aligned with the return wall.
 turn_start = promenade(quay_length)
-turn_end = (-9.12, -112)
+turn_end = (-14.9, -148)
 turn_angle = atan2(turn_end[1]-turn_start[1],turn_end[0]-turn_start[0])
 
 
@@ -483,7 +486,7 @@ def embankment(points,n,level=.136,m=pavement):
 
 def spree():
     group('12  •  Spree banks')
-    water(river,setback=34)
+    water(river,near=-151,setback=distance-focus+8)
     # The bridge spans a narrow reach between tree-lined embankments, then
     # the channel widens again towards the promenade and landing stage.
     embankment([(-44,-14.3),(-6,-14.41),(4.68,-16.1),(44,-27.11),(44,28),(-44,28)],3)
@@ -491,7 +494,7 @@ def spree():
                 (-44,-13.8),(-44,-31.7)],2,.14)
     embankment([(6.33,-23.65),(3.11,-27.27),(4.69,-32.8),(22.8,-76.65),
                 (44,-76.65),(44,-16),(5.37,-15.74),(5.37,-21.91)],3,.14)
-    embankment([promenade(0),turn_start,turn_end,(-44,-112),(-44,-31.7)],2,.14)
+    embankment([promenade(0),turn_start,turn_end,(-44,-148),(-44,-31.7)],2,.14)
     # End the handrails at the viaduct, clear of the sleepers and wheels.
     for a,b in [((-10.2,-14.38),(-6,-14.41)),((-6,-14.41),(4.68,-16.1)),
                 ((-12.64,-31.7),(-10.637,-23.653)),
@@ -544,21 +547,21 @@ def carriage(parts,x,index):
 def bridge():
     group('09  •  Railway viaduct')
     b = Details(0,-23.61,0,-.109)
-    solid(b,0,0,.293,85.8,2.17,.226,cornice,.025)
+    solid(b,0,0,.293,109.4,2.17,.226,cornice,.025)
     piers = (-18.35,-13,-7.63,1.54,8.12,13.11,18.35)
     for x in piers:
         solid(b,x,0,-.677,.822,2.36,1.901,reveal)
         solid(b,x,0,-1.451,1.129,2.646,.816,cornice)
         solid(b,x,0,-1.03,1.049,2.476,.174,pale)
     for sign in (-1,1):
-        solid(b,sign*30.62,0,-.551,24.69,2.166,1.54,stone)
+        solid(b,sign*36.46,0,-.551,36.37,2.166,1.54,stone)
         # Both ends continue into covered sections beyond the widest
         # composition. The entire train fits inside when its route loops.
         for side in (-1,1):
-            solid(b,sign*34.1,side*.93,1.31,17.5,.28,1.84,stone)
+            solid(b,sign*39.96,side*.93,1.31,29.22,.28,1.84,stone)
             solid(b,sign*25.42,side*.93,1.31,.36,.39,1.84,pale)
-        solid(b,sign*34.1,0,2.34,17.52,2.32,.24,cornice)
-        solid(b,sign*42.7,0,1.31,.31,2.16,1.84,stone)
+        solid(b,sign*39.96,0,2.34,29.24,2.32,.24,cornice)
+        solid(b,sign*54.5,0,1.31,.31,2.16,1.84,stone)
     # Shared vertices along the arch keep the exposed spans in the mobile mesh.
     span_body = Details(*b.p,b.rot)
     for i,(left,right) in enumerate(zip(piers,piers[1:])):
@@ -593,10 +596,10 @@ def bridge():
                 lamp('Arch lantern',b.at(x,-.41,spring+.374),16,.39,'ff912f',b.at(x,-.18,spring+1.36))
 
     group('10  •  Arch details')
-    for j in range(311):
-        b.block(v((j-155)*.275,0,.434),.111,1.19,.066,dark)
+    for j in range(399):
+        b.block(v((j-199)*.275,0,.434),.111,1.19,.066,dark)
     for side in (-1,1):
-        b.block(v(0,side*.354,.482),85.8,.049,.061,steel)
+        b.block(v(0,side*.354,.482),109.4,.049,.061,steel)
         b.block(v(0,side*1.039,.398),50.8,.195,.069,pale)
         b.block(v(0,side*1.095,.204),50.8,.102,.063,pale)
         start,end = b.p+along(b.rot)*-25.32-radial(b.rot)*side, b.p+along(b.rot)*25.32-radial(b.rot)*side
@@ -631,14 +634,14 @@ def bridge():
     b.draw('Yellow electric train')
     for ob in set(sc.objects)-before_train:
         ob['actor'] = True
-    for key,x in [('start',34.2),('center',rest),('end',-34.2)]:
+    for key,x in [('start',46.3),('center',rest),('end',-46.3)]:
         sc['actor_'+key] = tuple(b.at(x,0,.51))
-    sc['actor_seconds'] = 21.
+    sc['actor_seconds'] = 27.
 
 
 def launch():
     group('10  •  River tour')
-    boat = Details(-.763,-32.1,river,-.614)
+    boat = Details(-.91,-29.35,river,-.614)
     scale = .725
     # The flared bow, blue rubbing strakes and an open afterdeck.
     hull = [(-3.71,.706),(-3.604,.9),(-3.37,.976),(2.1,.976),(2.63,.864),
@@ -735,11 +738,13 @@ def districts():
     seeds = Random(981)
     panes = (blinds,zinc,zinc,sky_glass,city_material('curtain'),city_material('honey'))
     for distance,w_min,h_min in ((25.4,.87,.65),(22.1,1.38,1.19),(18.7,2.12,1.83)):
-        x = -30
-        while x<29:
+        x = -46
+        while x<45:
             w = w_min*seeds.uniform(1,1.82)
             d = distance+seeds.uniform(-.46,.46)
-            h = h_min+seeds.uniform(.18,.84)
+            # The old blocks all reached exactly the same line on screen:
+            # their decreasing heights cancelled the rising viewing ray.
+            h = h_min+seeds.uniform(.07,1.22)+.27*cos(x*1.36+d)
             b = Details(x+w*.5,d,.129,seeds.uniform(-.28,.27))
             b.block(Z*(h*.5),w,2.07,h,seeds.choice(district))
             b.block(Z*h,w+.04,2.11,.093,zinc)
@@ -872,7 +877,7 @@ def rooftops():
             w = seeds.uniform(2.9,4.7)
             eaves = h+seeds.uniform(-.61,.394)
             x0,d0 = x+w*.5,d+seeds.uniform(-.65,.65)
-            if not (d>10 and x-.25<6.49<x+w+.25):
+            if not (d>10 and x-.25<8.57<x+w+.25):
                 wall = seeds.choice(['cream','stone','rose','white','sandstone','cream'])
                 roof = seeds.choice(['hip','hip','gable','mansard','flat'])
                 mat = seeds.choice(['tile','slate','zinc','redtile']) if roof!='flat' else 'zinc'
@@ -1097,7 +1102,120 @@ def park():
             bench(x+1.63,d+.48,.162,a+pi,1.83)
         else:
             city_planter(x+1.63,d+.48,.162,1.88,.76,.441,rot=a)
+    # Carry both façades and a garden path around the bend. From the
+    # wider eye the outer streets used to end in an empty apron of paving.
+    group('12  •  Riverside streets')
+    for side in (-1,1):
+        for j in range(6):
+            x = 26.9+j*4.6
+            city_house(side*x, 1.69+.58*sin(j), .136, 4.48, 5.14, 3.26+.41*cos(j),
+                       ('sandstone','cream','rose','white')[j%4], 'mansard' if j%2 else 'hip',
+                       .04*side, floors=4, bays=5, detail=0, roof_mat='zinc' if j%2 else 'tile')
+            if j>1:
+                city_house(side*x, -7.24+side*(-3+.19*j), .136, 4.52, 4.81, 3.77-.24*sin(j),
+                           'white' if j%2 else 'rose', 'hip', side*.06,
+                           floors=4,bays=6,detail=0,roof_mat='slate')
+        for j in range(6):
+            d = -32.4-7.63*j
+            x = (28.6+.64*j if side>0 else -27.4+.45*j)
+            city_house(x,d,.14,6.89,5.1,3.48+.63*cos(2.6*j),
+                       ('sandstone','white','cream','rose')[j%4], ('hip','flat','mansard')[j%3],
+                       side*(-1.5), floors=4, bays=8, detail=0, roof_mat='tile' if j%3==0 else 'zinc')
+            if not (side > 0 and j in (1, 2)):
+                city_tree(x-side*4.44,d+2.4,.14,3.5+.56*cos(j),1.55,well=True)
+            streetlamp(x-side*4.7,d-1.22,.166,1.98)
+    # The first four lots are inside the angled row of townhouses.
+    # Start the trees where the triangular square opens out.
+    for i in range(5,10):
+        x,d = promenade(3.91*i+1,15.5)
+        city_tree(x,d,.14,3.8+.87*sin(i*1.37),1.6,well=True)
+        if i%2:
+            bench(x+1.52,d+.36,.162,a+pi,1.94)
+    # Two shaded lawns west of the return wall, with a cross path between
+    # them. They continue underneath the dashboard at the widest framing.
+    lawn = surface('Museum lawns','778945',.88,texture=('425c35',(2.1,2.4,2.8),.043))
+    for i in range(3):
+        garden = Details(-17.75-2.75*i,-78.76-12.61*i,.14,turn_angle)
+        solid(garden,0,0,.028,11.2,14.7,.05,stone)
+        solid(garden,0,0,.063,10.85,14.37,.046,lawn)
+        for j in range(4):
+            q=garden.p+along(turn_angle)*(3.91*cos(j*pi))-radial(turn_angle)*(j-1.5)*3.71
+            city_tree(q.x,q.y,.17,3.68+.67*sin(2*j+i),1.52)
+            shrub(q.x+1.1,q.y+.23,.169,1.1,.73)
+        bench(garden.p.x-1.67,garden.p.y-6.29,.16,.13,1.93)
+    for i in range(7):
+        x,d=24.1+2.96*i,-75.42
+        streetlamp(x,d,.14,1.89)
+        if i%2==0:
+            city_tree(x,d+2,.14,4.22,1.66,well=True)
+    city_rail(22.8,-76.65,44,-76.65,.19,.334,style='iron')
+    # At the widest angle the back of the viaduct comes into view.
+    # Continue the street across both tunnel mouths, leaving the track
+    # open for the entire length of the train.
+    for side in (-1,1):
+        for j in range(4):
+            x = side*(24.89+j*5.33)
+            track = -23.61-x*.109
+            city_house(x,track+4.02,.14,5.11,4.38,3.21+.55*sin(j*2.3),
+                       ('cream','rose','stone','sandstone')[j], 'hip' if j%2 else 'mansard',
+                       -.109, floors=4, bays=7, detail=0, roof_mat='tile' if j%2 else 'slate')
+            city_tree(x+.54,track+8.15,.14,3.65+.71*cos(j*2.1),1.41)
+            if j%2:
+                streetlamp(x-1.7,track+7.63,.14,1.82)
+        # A second row follows the planted lane outside the nearest blocks.
+        for j in range(5):
+            d = -32.84-7.84*j
+            x = 28.6+.64*j if side>0 else -27.4+.45*j
+            city_house(x+side*10.68,d,.14,7.41,5.81,4.27+.63*sin(2.33*j),
+                       ('white','sandstone','rose')[j%3], 'hip' if j%2 else 'flat',
+                       side*(-1.54), floors=5, bays=9, detail=0, roof_mat='tile' if j%2 else 'zinc')
+            city_tree(x+side*5.33,d+1.82,.14,4.26+.58*cos(j*2.3),1.48)
+            streetlamp(x+side*4.65,d-1.93,.14,1.79)
     leaves.flush('Museum gardens')['breeze'] = .38
+
+
+def inner_courts():
+    """Tiled mansions, planted tram streets and staggered office roofs."""
+    from city_districts import District
+
+    group('12  •  Roof gardens in Mitte')
+    block = District('Mitte • Inner courts',1916,.248)
+    # District materials are named independently to keep the distance
+    # wash in aerial_perspective from applying to the same window twice.
+    rng = block.rng
+    for x,d,w,h,roof in [
+            (-22.26,14.6,2.42,4.18,'hip'),(-19.91,14.2,1.74,3.46,'gable'),
+            (-17.71,14.3,2.35,4.12,'gable'),(-12.79,14.7,1.66,3.43,'hip'),
+            (-2.75,14.2,2.31,3.11,'hip'),(-.37,14.6,2.21,3.72,'gable'),
+            (2.12,14.22,2.56,3.35,'hip'),(4.52,14.36,2.01,3.98,'gable'),
+            (6.69,14.23,1.89,3.45,'hip'),(8.86,15.19,1.95,2.91,'gable'),
+            (18.12,14.86,2.36,3.59,'gable'),(20.27,13.83,1.68,4.01,'hip')]:
+        block.house(x,d,.13,w,2.31,h,6,rng.choice(('cream','rose','stone','white','sandstone')),
+                    rng.choice(('tile','tile','slate','redtile')),rng.uniform(-.22,.22),
+                    bays=5,style=roof,rise=rng.uniform(.43,.72),chimneys=2,dormers=True)
+    # Cluster the taller, finer-grained outer streets among breaks in
+    # the skyline. Reserve space around both the TV mast and Rotes Rathaus.
+    far = District('Spree • East bank',1982,.49)
+    for x0 in (-41,-29,-19,-14,-6,3,15,20,32,42):
+        x = x0
+        for i in range(rng.randint(2,4)):
+            w = rng.uniform(.94,1.86)
+            x += w+.21
+            h = rng.uniform(1.58,2.83)
+            far.house(x,28.18+rng.uniform(-.19,1.24),.13,w,1.53,h,round(h/.27),
+                      rng.choice(('cream','white','stone','brick')),'zinc',
+                      rng.uniform(-.33,.49),style='flat',bays=5,chimneys=0)
+
+    # Keep trees planted in the lanes between blocks, away from the
+    # gilded lanterns of the cathedral and the glass Reichstag dome.
+    leaves.palette = [foliage('Berlin • Linden '+tone,tone) for tone in
+                      ('596339','8b9148','44643e','ad9c54','485339')]
+    for road in (7.58,12.62):
+        for i in range(28):
+            x = -19+i*1.44+rng.uniform(-.21,.21)
+            if abs(x)<3.12 or -10.82<x<-6.86 or 8<x<9.29 or 12.82<x<14.4: continue
+            city_tree(x,road+.09*cos(x),.14,rng.uniform(2.54,3.74),1.14)
+    leaves.flush('Courtyard trees')['breeze'] = .33
 
 
 def aerial_perspective():
@@ -1137,10 +1255,11 @@ launch()
 districts()
 reichstag()
 highrise(-5.05,14.88,1.76,5.42,.4,-1)
-highrise(8.694,14.73,1.87,5.63,.31,1)
+highrise(11.01,14.73,1.87,5.63,.31,1)
 highrise(-14.992,15.02,2.34,4.084,-.17,1)
 rathaus()
 rooftops()
 trees()
 park()
+inner_courts()
 aerial_perspective()

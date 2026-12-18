@@ -5,7 +5,6 @@ import java.io.DataInputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.sin
 
 // The near Old Town roofs meet the distant sky in one grid cell. Reduce
 // eye travel there to keep triangles upright during a tilt and a tab switch.
@@ -84,17 +83,15 @@ internal class SceneRoute(input: InputStream) {
 
     // Use the same resting pose in the gallery, when animation is disabled, and at t=0.
     // Reuse the uniform storage so there are no per-frame allocations on the EGL thread.
-    fun project(camera: SceneCamera, time: Float, boat: Boolean): Float {
+    fun project(camera: SceneCamera, time: Float): Float {
         val phase = (time / seconds) % 1f
         val t = (start + phase) % 1f
         fun point(i: Int) = from[i] + (to[i] - from[i]) * t
         val depth = point(2)
         val scale = camera.focal / depth
         val size = rest[2] / depth
-        val wave = phase * (2 * Math.PI).toFloat()
-        val heave = if (boat) .035f * sin(wave * 11f) + .018f * sin(wave * 18f) else 0f
         bounds[0] = point(0) * scale + left * size
-        bounds[1] = (point(1) + heave) * scale + top * size
+        bounds[1] = point(1) * scale + top * size
         bounds[2] = width * size
         bounds[3] = height * size
         return depth

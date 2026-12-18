@@ -34,6 +34,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
 import java.io.DataInputStream
@@ -208,6 +209,32 @@ private fun Bitmap.behindBridge(context: Context, source: String, camera: SceneC
     mask.recycle()
 }
 
+// Keep both the gallery cache and the two light maps bounded even when a
+// decoder returns a full-resolution AVIF despite the sampling request.
+internal fun Context.sceneImage(
+    path: String, width: Int, height: Int, sample: Int, mutable: Boolean = false,
+): Bitmap {
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = sample
+        inMutable = mutable
+    }
+    val image = assets.open(path).use {
+        checkNotNull(BitmapFactory.decodeStream(it, null, options)) { "Invalid image at $path" }
+    }
+    // Odd dimensions may round either way when decoding quarter-size stills.
+    if (image.width in width / sample..(width + sample - 1) / sample &&
+        image.height in height / sample..(height + sample - 1) / sample) return image
+    return try {
+        check(image.width == width && image.height == height) { "Mismatched image at $path" }
+        val scaled = Bitmap.createScaledBitmap(image, width / sample, height / sample, true)
+        if (mutable && !scaled.isMutable) {
+            scaled.copy(Bitmap.Config.ARGB_8888, true).also { scaled.recycle() }
+        } else scaled
+    } finally {
+        image.recycle()
+    }
+}
+
 internal fun Scene.texture(
     context: Context,
     exposure: Exposure,
@@ -216,15 +243,11 @@ internal fun Scene.texture(
     wide: Boolean = false,
     mutable: Boolean = false,
 ): Bitmap {
-    val options = BitmapFactory.Options().apply {
-        inSampleSize = sample
-        inMutable = mutable
-    }
     if (!plants) {
-        val frame = context.assets.open(lightPath(wide, exposure)).use {
-            checkNotNull(BitmapFactory.decodeStream(it, null, options))
-        }
-        if (!isCity) return frame
+        val path = lightPath(wide, exposure)
+        if (!isCity) return if (wide) context.sceneImage(path, 1728, 1536, sample, mutable)
+                            else context.sceneImage(path, 1222, 2600, sample, mutable)
+        val frame = context.sceneImage(path, 2304, 2438, sample, mutable)
         // Crop the shared master before upload. The unused part of a city
         // would cost an extra 11 MB per light in the portrait GPU texture.
         val w = if (wide) frame.width else (frame.width * (21.009f / 42.24f)).roundToInt()
@@ -240,6 +263,7 @@ internal fun Scene.texture(
     val webp = context.assets.open(folder + "wind_${exposure.file}.webp").use {
         foregroundWebP(it, coverage)
     }
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
     return checkNotNull(BitmapFactory.decodeByteArray(webp, 0, webp.size, options))
 }
 
@@ -294,7 +318,23 @@ private fun Bitmap.tintSky(exposure: Exposure) {
 
 // Composite at the requested sample size on the decoder thread. The gallery needs
 // a single complete frame per neighbour, including the cropped foreground layer.
-private fun Scene.still(context: Context, exposure: Exposure, sample: Int, wide: Boolean): ImageBitmap {
+private fun Scene.still(context: Context, exposure: Exposure, sample: Int, wide: Boolean): ImageBitmap? =
+    try {
+        composite(context, exposure, sample, wide)
+    } catch (failure: IOException) {
+        android.util.Log.w("Hillside", "Missing preview for $name", failure)
+        null
+    } catch (failure: IllegalStateException) {
+        if (failure is kotlinx.coroutines.CancellationException) throw failure
+        android.util.Log.w("Hillside", "Could not decode preview for $name", failure)
+        null
+    } catch (_: OutOfMemoryError) {
+        // The still can be our last fallback after a failed GL upload.
+        // Keep the cached thumbnail or the plain sky until memory recovers.
+        null
+    }
+
+private fun Scene.composite(context: Context, exposure: Exposure, sample: Int, wide: Boolean): ImageBitmap {
     val frame = texture(context, exposure, false, sample, wide, mutable = true)
     return frame.apply {
         tintSky(exposure)
@@ -309,7 +349,7 @@ private fun Scene.still(context: Context, exposure: Exposure, sample: Int, wide:
             val camera = context.assets.open(folderPath(wide) + "villa.mesh").use { SceneCamera.read(it) }
             if (hasVehicle) {
                 val route = route(context, wide)
-                route.project(camera, 0f, this@still == Scene.OFFSHORE)
+                route.project(camera, 0f)
                 val rect = route.bounds
                 val x = width * (.5f + rect[0] / camera.span)
                 val y = height * (.5f - rect[1] / camera.rise)
@@ -321,7 +361,7 @@ private fun Scene.still(context: Context, exposure: Exposure, sample: Int, wide:
                 android.graphics.Canvas(this).drawBitmap(bitmap, null, bounds, Paint(Paint.FILTER_BITMAP_FLAG))
                 bitmap.recycle()
             }
-            if (hasTurbines) drawRotors(turbineHubs(context, wide), camera, exposure, this@still)
+            if (hasTurbines) drawRotors(turbineHubs(context, wide), camera, exposure, this@composite)
         }
     }.asImageBitmap()
 }
@@ -339,11 +379,11 @@ internal class GalleryStills(
 
     operator fun get(scene: Scene): ImageBitmap? = cache.get(scene)
 
-    suspend fun load(scene: Scene): ImageBitmap =
+    suspend fun load(scene: Scene): ImageBitmap? =
         cache.get(scene) ?: locks[scene.ordinal].withLock {
             // Paging can request the same still just as prefetch starts.
             cache.get(scene) ?: withContext(decoder) {
-                scene.still(context, exposure, sample = 4, wide).also { cache.put(scene, it) }
+                scene.still(context, exposure, sample = 4, wide)?.also { cache.put(scene, it) }
             }
         }
 }
@@ -358,10 +398,10 @@ internal fun Hillside(
     tilt: SceneTilt,
     framing: () -> SceneFraming,
     live: Boolean = true,
-    paused: Boolean = false,
     skyAlpha: Float = 1f,
     gallery: GalleryStills? = null,
-    pan: () -> Float,
+    // Both the gallery and Frame preview the first dashboard tab.
+    pan: () -> Float = { -1f },
 ) {
     val wide = layout.wide
     val view = remember(scene, wide, layout.aspect) { SceneViewport(scene, wide, layout.aspect) }
@@ -372,39 +412,67 @@ internal fun Hillside(
             Offset(frame.horizontalBias(view), frame.verticalBias(view))
         }
     }
-    var fallback by remember(live) { mutableStateOf(false) }
-    var ready by remember(live) { mutableStateOf(false) }
+    val prefs = LocalSettings.current
+    val requested = remember(prefs, LocalVersion.current) { AppearancePreferences.usesModel(prefs) }
+    val life by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    // Retain the preview across activity changes. Release a stopped dashboard's
+    // EGL window, multisample buffers, mesh and light maps behind the gallery.
+    val active = live && life.isAtLeast(Lifecycle.State.STARTED)
+    val paused = !life.isAtLeast(Lifecycle.State.RESUMED)
+    var modelFailed by remember(scene, wide, live, requested) { mutableStateOf(false) }
+    val target = requested && !modelFailed
+    var displayed by remember(scene, wide, live) { mutableStateOf(target) }
+    val model = displayed
+    var fallback by remember(scene, wide, live, model) { mutableStateOf(false) }
+    var ready by remember(scene, wide, active, model) { mutableStateOf(false) }
+    val reveal = remember(scene, wide, live, model) { Animatable(0f) }
+    LaunchedEffect(ready, reveal, target) {
+        // Only one renderer needs to be resident. Cover its TextureView
+        // with the matching preview before replacing its EGL context. A
+        // quick second tap can reverse this fade without loading a scene.
+        if (model != target) {
+            if (ready && !modelFailed) reveal.animateTo(0f, tween(150))
+            displayed = target
+        } else if (ready) reveal.animateTo(1f, tween(260))
+        else reveal.snapTo(0f)
+    }
     val approach = remember(live) {
         Animatable(if (gallery == null && ValueAnimator.areAnimatorsEnabled()) 0f else 1f)
     }
     LaunchedEffect(approach, ready, fallback) {
         if (ready || fallback) approach.animateTo(1f, tween(1100, easing = LinearOutSlowInEasing))
     }
-    Box(
-        Modifier.fillMaxSize().graphicsLayer {
-            val motion = tilt.offset
-            val frame = framing()
-            val progress = approach.value
-            scaleX = 1f + (frame.scale(wide) - 1f) * progress
-            scaleY = scaleX
-            translationX = size.width * frame.x(wide, -pan() * .62f + motion.x * .08f) * progress
-            translationY = size.height * frame.y(scene, wide, motion.y * .057f) * progress
-        }
-    ) {
+    // Only the preview, sky decorations and lightweight renderer are
+    // transformed as layers. Zooming a finished model image would soften
+    // its railings and masonry, especially at the closest framing.
+    val transform = Modifier.graphicsLayer {
+        val crop = framing().crop(view, pan(), approach.value, if (model) 0f else reveal.value, tilt.offset)
+        scaleX = crop.scale
+        scaleY = crop.scale
+        translationX = size.width * crop.shift.x
+        translationY = size.height * crop.shift.y
+    }
+    val overlay = if (model) transform else Modifier
+    Box(Modifier.fillMaxSize().then(if (model) Modifier else transform)) {
         val exposure = light.nearest
         val context = LocalContext.current
-        // Have a matching sky and a tiny version of the scene ready while EGL uploads
-        // the meshes. Release it once the live view has taken over.
-        val arriving by remember(approach) { derivedStateOf { approach.value < .47f } }
+        // Keep one quarter-resolution preview ready for a renderer change.
+        // A failed renderer may have run out of memory. Even the larger
+        // static fallback stays at half resolution and reuses the preview
+        // until the decode succeeds.
+        val sample = if (fallback) 2 else 4
+        val still by
+            produceState(gallery?.get(scene), scene, wide, exposure, sample) {
+                val next = if (!fallback && gallery != null) gallery.load(scene)
+                else withContext(Dispatchers.IO) { scene.still(context, exposure, sample, wide) }
+                if (next != null) value = next
+            }
+        val arriving by remember(approach, reveal) {
+            derivedStateOf { approach.value < .47f || reveal.value < 1f }
+        }
         if (!ready || arriving || fallback) {
-            val sample = if (fallback) 1 else 4
-            val still by
-                produceState(gallery?.get(scene), scene, wide, exposure, sample) {
-                    value = if (!fallback && gallery != null) gallery.load(scene)
-                    else withContext(Dispatchers.IO) { scene.still(context, exposure, sample, wide) }
-                }
             Box(
-                Modifier.fillMaxSize()
+                Modifier.fillMaxSize().then(overlay)
                     .background(if (light.darkSky) Color(0xff102856) else Color(0xffb7c7de))
             ) {
                 still?.let {
@@ -418,19 +486,34 @@ internal fun Hillside(
                 }
             }
         }
-        if (live && !fallback) {
+        if (active && !fallback) key(scene, wide, model) {
+            // A fast off/on can reverse the fade and keep the same View.
+            // Its callbacks must still target the current preference state.
+            val onFailure by rememberUpdatedState<() -> Unit> {
+                if (model) {
+                    modelFailed = true
+                    android.widget.Toast.makeText(context, R.string.scenes_fallback, android.widget.Toast.LENGTH_SHORT).show()
+                } else fallback = true
+            }
             AndroidView(
-                factory = { context -> HillsideView(context, scene, wide, { ready = it }) { fallback = true } },
-                update = { it.show(light, pan(), bias, current().eye(view, tilt.offset), paused) },
+                factory = { context ->
+                    HillsideView(context, scene, wide, model, modelFailed, { ready = it }) { onFailure() }
+                },
+                update = {
+                    val angle = pan()
+                    val frame = current()
+                    val crop = if (model) frame.crop(view, angle, approach.value) else SceneCrop(bias)
+                    it.show(light, angle, crop, frame.eye(view, tilt.offset), paused, tilt.motionEnabled)
+                },
                 modifier =
                     Modifier.fillMaxSize().graphicsLayer {
                         // The TextureView needs a draw to deliver its first-frame callback.
-                        alpha = if (ready) (approach.value / .47f).coerceIn(.01f, 1f) else .01f
+                        alpha = if (ready) minOf(reveal.value, approach.value / .47f).coerceAtLeast(.01f) else .01f
                     },
             )
         }
-        if (skyAlpha > 0f && live && !wide && !paused) {
-            Box(Modifier.matchParentSize().graphicsLayer { alpha = skyAlpha }) {
+        if (skyAlpha > 0f && live && !wide && !paused && tilt.motionEnabled) {
+            Box(Modifier.matchParentSize().then(overlay).graphicsLayer { alpha = skyAlpha }) {
                 SkyMotion(light.darkness, LocalLifecycleOwner.current.lifecycle, view, bias)
             }
         }
@@ -442,6 +525,12 @@ private data class Star(val x: Float, val y: Float, val radius: Float, val phase
 /** Place decorations in the upper sky, following the same crop as the baked scene. */
 @Composable
 private fun SkyMotion(darkness: Float, lifecycle: Lifecycle, view: SceneViewport, bias: Offset) {
+    val span = 1f + 2 * view.marginX
+    val rise = 1f + 2 * view.marginY
+    val left = (1f + bias.x) * view.marginX
+    val top = (1f + bias.y) * view.marginY
+    val skyHeight = .28f * rise - top
+    if (skyHeight <= 0f) return
     val stars = remember {
         val rng = Random(54)
         List(66) {
@@ -458,22 +547,18 @@ private fun SkyMotion(darkness: Float, lifecycle: Lifecycle, view: SceneViewport
     val night = darkness > .65f
     LaunchedEffect(lifecycle, night) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            if (!ValueAnimator.areAnimatorsEnabled()) return@repeatOnLifecycle
             val start = android.os.SystemClock.uptimeMillis() - (time * 1000).toLong()
             while (true) {
                 time = (android.os.SystemClock.uptimeMillis() - start) * .001f
-                if (!night && time % 34f >= 18f) delay(500L)
-                else androidx.compose.runtime.withFrameNanos {}
+                when {
+                    night -> delay(50L)
+                    time % 34f >= 18f -> delay(500L)
+                    else -> delay(33L)
+                }
             }
         }
     }
     val wing = remember { Path() }
-    val span = 1f + 2 * view.marginX
-    val rise = 1f + 2 * view.marginY
-    val left = (1f + bias.x) * view.marginX
-    val top = (1f + bias.y) * view.marginY
-    val skyHeight = .28f * rise - top
-    if (skyHeight <= 0f) return
     Canvas(Modifier.fillMaxWidth().fillMaxHeight(skyHeight).graphicsLayer()) {
         val seconds = time
         if (exposure > .4f) {

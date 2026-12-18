@@ -173,13 +173,20 @@ def banks(coast):
                 rise*=.55
             # Carry both banks below the frame even where the banks are
             # several metres above the camera's nominal waterline.
-            taper=max(0,d-22)**2*.27
+            if coast:
+                # Lead the sills back under the sea in small fingers of
+                # rock. A straight cutoff shows across the bay on the orbit.
+                point = 20.4+1.44*sin(.64*x+sign)+.79*cos(.99*x)
+                taper = max(0,d-point)**2*.23
+                noise += min(1,max(0,extra*.4))*(.19*sin(.52*x+.31*d)+.17*cos(.48*d-.22*x))
+            else:
+                taper=max(0,d-22)**2*.27
             return xyz(sign*x,d,level+min(rise,1.28 if coast else 5.1)+noise-taper)
         start,end=(-107,28) if wide else (-148,28)
         # The far banks are still visible past the old rectangular boundary
         # at x=19. Carry their slopes across the widest camera's outer rays.
         width=19 if wide else 13
-        reach=28 if wide else 17
+        reach=(43 if wide else 26) if coast else (28 if wide else 17)
         grid_mesh('Shore turf',138,645,lambda i,j:
                   bank(3+(reach-3)*((i if sign>0 else 138-i)/138),start+(end-start)*j/645),'Crowberry')
         for i in range(242):
@@ -210,6 +217,40 @@ def banks(coast):
                 for _ in range(4):
                     q=bank(x+rand(-.5,.5),d+rand(-.48,.48))
                     tuft(q-up*.065,h*rand(.53,1),h*.69,26,choose([0,0,0,1,2]))
+        if coast:
+            # Continue the granite and crowberry around the outside of
+            # the cove. These low headlands enter from the sides on a
+            # tablet and during a tilt, well clear of the wooden landing.
+            rng.seed(1926+sign)
+            for i in range(105):
+                d=rand(-24,22)
+                x=edge(d)+rand(-.72,2.7) if i%3 else rand(15,35)
+                if i%3==0: d=rand(18.5,23.6)
+                r=rand(.23,1.24)
+                rock(bank(x,d)-up*.11,(1.34*r,.88*r,.53*r))
+            for i in range(490):
+                x,d=rand(15,34),rand(-24,21)
+                p=bank(x,d)
+                if p.z<level+.16: continue
+                if i%6==0:
+                    r=rand(.28,1.42)
+                    rock(p-up*.21,(r*1.25,r,.59*r))
+                else:
+                    h=rand(.11,.61)
+                    tuft(p-up*.07,h,.91*h,37,choose([0,0,1,2]))
+            for x,d,h in [(18,17,2.8),(23,12,4.7),(25,3,3.36),(22,-9,3.87),(18,-15,2.1)]:
+                for _ in range(5):
+                    a,b=x+rand(-2,2),d+rand(-2.6,2.6)+sign*1.4
+                    p=bank(a,b)
+                    if p.z>level+.28:
+                        pine(p-up*.2,h*rand(.43,1.15),rand(1.04,1.32))
+        # A ragged stand of spruce carries the planted gorge over the
+        # shoulder, now visible from above the hydropower reservoir.
+        if not coast and wide:
+            rng.seed(208+sign)
+            for i in range(40):
+                p=bank(rand(16.4,26.7),rand(2.4,21.6))
+                pine(p-up*.16,rand(1.7,5.4),rand(1.17,1.54))
     if coast:
         for x,d in [(3.83,-54),(-4.32,-87)]:
             buoy(x,d,level)

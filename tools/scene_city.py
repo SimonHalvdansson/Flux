@@ -1,5 +1,19 @@
 """Brick townhouse and cycle park. Built with the shared helpers in landscapes.py."""
 
+from math import radians
+from hillside import aim_camera, foliage
+from country_homes import Frame, finish, leafy_crown
+from random import Random
+
+# Read the planted cornice, the roof panels and the cycle stands together.
+# Keep the two cameras at the same eye so the street corner stays registered.
+distance, elevation = 171., 13.284
+angle = radians(elevation)
+aim_camera(xyz(.134,-distance*cos(angle),3.575+distance*sin(angle)),elevation,320)
+for layer in sc.objects:
+    if layer.name.startswith('Valley '):
+        layer.parent = sc.objects['Sun and sky']
+
 # Soft lime joints keep the brick courses legible even on the shaded side.
 for i, (light, dark) in enumerate([
     ('b66649','883d2d'), ('b96145','9c4c33'), ('ac5738','8d412c'),
@@ -39,7 +53,8 @@ def photovoltaics(x,y,z,n,m,w=1.65):
             center=Vector((x+w*i,y+j*.98,z+j*.98*sin(angle)))
             def panel(dx,dy,dz,dims,mat,r=0):
                 p=center+Vector((dx,dy*cos(angle)-dz*sin(angle),dy*sin(angle)+dz*cos(angle)))
-                box(p,dims,mat,r).rotation_euler.x=angle
+                name = 'Roof module frame' if mat == 'Aluminium' else None
+                box(p,dims,mat,r,name=name).rotation_euler.x=angle
             panel(0,0,0,(w-.028,.95,.074),'Aluminium',.007)
             panel(0,0,.04,(w-.072,.91,.01),'PV cells')
             for k in range(1,9):
@@ -337,10 +352,12 @@ def lantern(p,h,target=None):
 
 
 def footway(x,y,n,m,w=.83,d=.68,corner=0):
+    # Let the bevels form the joints. A subpixel slot down to the asphalt
+    # flickers as the camera passes the pavement and the cycle stands.
     for i in range(n):
         for j in range(m):
             if corner and j==0 and i==(0 if corner>0 else n-1): continue
-            box((x+w*(i+.5),y+d*(j+.5),-.044),(w-.011,d-.011,.158),
+            box((x+w*(i+.5),y+d*(j+.5),-.044),(w,d,.158),
                 choose(['Pale flagstone','Pale flagstone','Sand cast stone','Sandstone']),.008)
     if corner:
         # The last flagstone and the adjoining granite kerb share a quarter ellipse.
@@ -374,30 +391,117 @@ def crossing():
             column(x,y,.658,.074,.029,'Copper flashing',.059)
 
 
+def block_paving(x, y, top, w, length, depth, mat):
+    # Stop at the back gardens, just behind the line of pitched roofs.
+    # A rectangular lot on this oblique street rises above the skyline.
+    edge=22.53
+    corners=[(x+w*i,y+length*j) for i,j in
+             ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5))]
+    border=[]
+    for (u,v),(a,b) in zip(corners,corners[1:]+corners[:1]):
+        d=u*S+v*C-edge
+        end=a*S+b*C-edge
+        if d<=0:
+            border.append((u,v))
+        if d*end<0:
+            t=d/(d-end)
+            border.append((u+t*(a-u),v+t*(b-v)))
+    n=len(border)
+    verts=[(u,v,z) for z in (top-depth,top) for u,v in border]
+    sides=[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+    mesh(mat,verts,sides+[tuple(reversed(range(n))),tuple(range(n,2*n))],mat)
+
+
+def crossing_walk():
+    """Out to the park. The lead curves down to the little terrier's collar."""
+    x,y=crossing_x-.466,-8.343
+    f=Frame('Morning walk', C*x-S*y, S*x+C*y, .04, -54.)
+    skin, hair, jacket, jeans, trainers='dda277','5b3527','dc8522','294059','f1ebd9'
+    # Weight on the leading heel, rear foot just leaving the road.
+    for side in (-1,1):
+        s=.083*side
+        rear=side<0
+        toe=(-.216 if rear else .386,s,.061)
+        heel=(-.368 if rear else .243,s,.11 if rear else .046)
+        knee=(-.079 if rear else .211,s,.46)
+        hip=(-.026,s,.866)
+        f.tube(hip,knee,.088,jeans,.077,7)
+        f.lump(*knee,.074,.08,.076,jeans,n=7)
+        f.tube(knee,heel,.073,jeans,.052,7)
+        f.tube(heel,toe,.059,trainers,.051,7)
+        f.lump(*toe,.069,.052,.042,trainers,n=6)
+    f.tube((-.031,0,.764),(.042,0,1.314),.203,jacket,.186,9)
+    f.lump(.04,0,1.318,.167,.223,.129,jacket,n=9)
+    f.lump(-.143,0,1.359,.121,.17,.106,'a94e20',n=7)
+    f.tube((.056,0,1.322),(.063,0,1.51),.071,skin,n=7)
+    f.lump(.077,0,1.569,.109,.107,.139,skin,n=8,bands=5)
+    f.lump(.032,0,1.632,.128,.119,.114,hair,n=9,bands=4)
+    f.lump(.191,0,1.56,.029,.025,.027,skin,n=5)
+    f.lump(-.053,.037,1.726,.078,.068,.074,hair,n=7)
+    f.lump(-.172,0,1.122,.126,.169,.229,'1c6461',n=8,bands=4)
+    f.lump(-.241,0,1.068,.094,.162,.121,'1b5149',n=7)
+    grip=(.319,.244,1.024)
+    for side in (-1,1):
+        shoulder=(.036,.161*side,1.321)
+        elbow=(-.036,.212*side,1.103) if side>0 else (-.155,-.194,1.104)
+        hand=grip if side>0 else (-.207,-.197,.847)
+        f.tube(shoulder,elbow,.081,jacket,.068,7)
+        f.lump(*elbow,.071,.067,.072,jacket,n=6)
+        f.tube(elbow,hand,.069,jacket,.051,7)
+        f.lump(*hand,.051,.054,.061,skin,n=6)
+        f.tube((-.106,.127*side,1.34),(.143,.127*side,1.339),.022,'1c6461',n=5)
+        f.tube((.143,.127*side,1.339),(.154,.094*side,1.121),.022,'1c6461',n=5)
+    dog=f.child(1.164,.506,.0,-11.)
+    dog.x*=1.147
+    dog.d*=1.147
+    dog.z=dog.z*1.147
+    honey,fur='d2843a','703819'
+    dog.lump(0,0,.31,.262,.106,.119,honey,n=9,bands=4)
+    dog.lump(-.112,.001,.338,.164,.114,.109,fur,n=8,bands=4)
+    dog.tube((.171,0,.315),(.23,0,.468),.092,honey,.083,7)
+    dog.lump(.243,0,.487,.112,.093,.11,honey,n=8,bands=4)
+    dog.lump(.346,0,.469,.087,.062,.048,'fff3d5',n=7)
+    dog.lump(.415,0,.497,.027,.027,.022,'23242a',n=5)
+    dog.tube((.203,0,.376),(.218,0,.414),.106,'b82227',n=7)
+    dog.line([(-.205,0,.329),(-.344,0,.437),(-.413,0,.549)],.027,honey,5)
+    for s in (-1,1):
+        dog.lump(.213,s*.079,.526,.059,.041,.072,fur,n=6)
+        dog.lump(.305,s*.057,.51,.014,.014,.017,'1b1612',n=5)
+        for t in (-1,1):
+            a=(.171*t,.063*s,.307)
+            b=(.171*t+s*.047*t,.059*s,.149)
+            c=(.171*t+s*.102*t,.063*s,.032)
+            dog.tube(a,b,.041,honey,.033,5)
+            dog.tube(b,c,.033,honey,.024,5)
+            dog.lump(*c,.057,.032,.029,honey,n=5)
+    f.line([grip,(.514,.318,.729),(.73,.351,.54),(.937,.388,.436),
+            (1.191,.417,.448),(1.395,.461,.534)],.009,'b82227',5)
+
+
 def streets():
     group('12  •  Streets')
-    box((0,10,-.24),(80,52,.26),'Asphalt')
-    box((10,7,-.064),(30.78,25.66,.17),'Flamed granite')
-    box((-23,7,-.064),(24.28,25.66,.17),'Flamed granite')
-    footway(-5.39,-6.51,28,6,corner=1)
+    block_paving(0,10,-.11,80,52,.26,'Asphalt')
+    block_paving(13.305,7,.021,37.39,25.66,.17,'Flamed granite')
+    block_paving(-24.43,25.37,.021,27.14,62.4,.17,'Flamed granite')
+    footway(-5.39,-6.51,45,6,corner=1)
     footway(-5.39,-2.43,4,15,.746,.91)
-    footway(-25.8,-6.51,18,4,corner=-1)
+    footway(-37.42,-6.51,32,4,corner=-1)
     footway(-13.35,-3.79,3,15,.83,.91)
-    footway(-33.04,-14.39,60,3,.865,.702)
+    footway(-37.365,-14.39,80,3,.865,.702)
     # Granite kerbs and an inset drain channel. Painted lines sit on the asphalt.
     for x in [-5.48,-10.77]:
         for i in range(16):
-            box((x,-5.83+(i+.5)*1.52,-.041),(.177,1.512,.17),'Pale flagstone')
+            box((x,-5.83+(i+.5)*1.52,-.041),(.177,1.52,.17),'Pale flagstone')
         box((x+(-.167 if x>-8 else .167),4.83,-.119),(.167,21.32,.03),'Flamed granite')
-    for lo,hi,n,y in [(-33,-11.69,16,-6.601),(-4.56,19,18,-6.601),(-33,19,40,-12.19)]:
+    for lo,hi,n,y in [(-37.42,-11.69,20,-6.601),(-4.56,31.96,28,-6.601),(-37.365,31.835,53,-12.19)]:
         width=(hi-lo)/n
         for i in range(n):
-            box((lo+width*(i+.5),y,-.041),(width-.011,.179,.17),'Pale flagstone')
+            box((lo+width*(i+.5),y,-.041),(width,.179,.17),'Pale flagstone')
         box(((lo+hi)/2,y+(.18 if y<-10 else -.18),-.119),(hi-lo,.192,.032),'Flamed granite')
     for i in range(8):
         box((-8.125,-2.16+2.59*i,-.109),(.096,1.22,.004),'Street marking',.002)
-    for i in range(22):
-        x=-32.1+2.57*i
+    for i in range(27):
+        x=-37.24+2.57*i
         if x > -.85 or x < -11.25:
             box((x,-9.395,-.109),(1.22,.096,.004),'Street marking',.002)
     crossing()
@@ -417,6 +521,7 @@ def streets():
     for x,y in [(-4.97,.77),(-11.37,-5.89),(8.47,-5.84),(-1.38,-13.28),(-20.4,-13.2)]:
         lantern(Vector((x,y,.035)),3.87)
     city_bike()
+    crossing_walk()
 
 
 def neighbour(x,y,h,finish):
@@ -453,11 +558,64 @@ def tree_well(x,y):
         tuft(p,rand(.145,.297),.211,30,1 if i%4==0 else 0)
 
 
+def corner_cafe():
+    # The last shop stands a little back from the footway to make room
+    # for a few small tables and olive-striped canvas awnings.
+    x,y=22.419,-.169
+    f=Frame('Corner café',C*x-S*y,S*x+C*y,.041,36.)
+    green,cream,metal='33594b','e6d8ad','Dark bronze'
+    f.box(0,0,1.744,7.2,3.12,3.478,'Clinker')
+    f.box(0,0,3.392,7.39,3.289,.16,metal)
+    f.box(0,0,3.519,7.661,3.47,.154,'Slate')
+    f.box(0,0,3.441,7.601,3.45,.044,'Copper flashing')
+    for side in (-1,1):
+        wall=f.child(side*3.617,0,turn=90*side)
+        wall.box(0,-.021,1.442,2.41,.118,2.176,green)
+        for j in (-1,0,1):
+            wall.box(j*.747,-.094,1.442,.673,.074,2.056,'Neighbour glass' if j else 'Drawn curtains')
+            wall.box(j*.747,-.131,1.937,.707,.04,.081,metal)
+        wall.box(0,-.127,.36,2.551,.227,.067,'Pale flagstone')
+    for j in range(7):
+        u=j*.959-2.877
+        h=1.31 if j==3 else 1.456
+        f.box(u,-1.601,h,.944,.131,4.97-2*h,green)
+        f.box(u,-1.689,h,.813,.06,4.77-2*h,'Drawn curtains' if j%3 else 'Neighbour glass')
+        f.box(u,-1.727,2.032,.87,.051,.079,green)
+    f.box(.339,-1.764,1.08,.036,.066,.479,'Brass')
+    for j in (-1,1):
+        a=f.child(j*1.974,-1.776,2.57)
+        for k in range(11):
+            u=(k-5.5)*.267
+            mat=cream if k%2 else green
+            a.face([(u,0,0),(u,-.94,-.36),(u+.267,-.94,-.36),(u+.267,0,0)],mat)
+            a.box(u+.133,-.939,-.433,.267,.02,.16,mat)
+        for s in (-1,1):
+            a.tube((s*1.426,0,-.691),(s*1.426,-.941,-.37),.021,metal,n=5)
+    for i,u in enumerate((-2.358,1.446,3.11)):
+        table=f.child(u,-3.636+i*.141,turn=9.*i-16.)
+        table.tube((0,0,0),(0,0,.069),.24,metal,.11,8)
+        table.tube((0,0,.055),(0,0,.727),.037,metal,n=6)
+        table.tube((0,0,.716),(0,0,.783),.362,'Oiled chestnut',n=12)
+        for sign in (-1,1):
+            chair=table.child(0,.702*sign,turn=90*(1-sign))
+            chair.box(0,0,.452,.417,.445,.048,'Oiled chestnut')
+            for x in (-.174,.174):
+                chair.tube((x,-.21,0),(x,-.15,.464),.018,metal,n=5)
+                chair.tube((x,.219,0),(x,.191,.826),.018,metal,n=5)
+            for z in (.672,.784):
+                chair.box(0,.214,z,.436,.047,.084,green)
+        table.tube((.122,0,.782),(.122,0,.904),.047,'Pearl',.059,7)
+        table.tube((.122,0,.902),(.122,0,.909),.048,'Clinker',n=7)
+    f.light('Café lantern', (0,-2.126,2.426), 38, .741, 'ffbc72', (0,-3.11,0))
+
+
 def neighbourhood():
     group('12  •  Neighbourhood')
     rng.seed(143)
+    corner_cafe()
     walls=[]
-    for x,y,h,finish in [(-16.93,-.34,6.41,'Limewashed plaster'),(10.69,.57,6.49,'Patina'),
+    for x,y,h,finish in [(-24.55,-.819,5.371,'Clinker'),
+        (-16.93,-.34,6.41,'Limewashed plaster'),(10.69,.57,6.49,'Patina'),
         (-.88,11.87,5.34,'Limewashed plaster'),(6.72,10.53,4.88,'Clinker')]:
         neighbour(x,y,h,finish)
         walls.append((x,y,3.12,3))
@@ -472,7 +630,8 @@ def neighbourhood():
     # Close the triangular gables and drop the rear roofline below the solar array.
     rng.seed(959)
     for i in range(10):
-        x,d=i*4.42-19.8,rand(17,20)
+        # Leave room between the oblique gable roofs, including their eaves.
+        x,d=(i-4.5)*5.95,rand(18.39,18.94)
         p=xyz(x,d,0)
         h=rand(3.38,4.39)
         finish=choose(['825142','a37c60','aaa192','78524b'])
@@ -499,8 +658,34 @@ def neighbourhood():
         birch(p,rand(3.3,5.18),1.44)
 
 
+    # Windbreak of hornbeams at the end of each back garden. The lower
+    # hedge fills the intervals between the pitched roofs.
+    hedge=Frame('Crown clusters • hornbeams')
+    greens=('223e31','30522d','365c34','436748','607e42','779050')
+    for i,green in enumerate(greens[1:]):
+        foliage('Hornbeam leaf %d'%i,green)
+    garden=Random(9173)
+    for j in range(84):
+        x=(j-42)*.852
+        d=garden.uniform(21.86,22.37)
+        h=garden.uniform(1.248,2.061)+.296*cos(x*.78)
+        hedge.lump(x,d,.41*h,.771,.57,.57*h,greens[1],garden,7,4)
+        for i in range(7):
+            a=2.4*i
+            hedge.lump(x+.491*cos(a),d+.371*sin(a),h*(.548+.063*i),
+                       .462,.521,.419,greens[garden.randrange(1,5)],garden,6,3)
+        if j%4==0:
+            z=garden.uniform(2.458,4.568) if abs(x)>8.4 else garden.uniform(1.817,2.481)
+            hedge.tube((x,d,0),(x,d,z),.148,'Saddle leather',.069,5)
+            for i in range(9):
+                a=2.4*i
+                u,v=x+.822*cos(a),d+.601*sin(a)
+                r=garden.uniform(.66,1.017)
+                leafy_crown(hedge,(u,v,z+r*(i*.19-.816)),r,.937*r,garden,'Hornbeam',44)
+
+
 surface('Park lawn','849e51',.82,texture=('42572d',(.67,.56,.54),.039))
-surface('Rose aggregate','bd8971',.62,texture=('905d4a',(5,5,8),.009))
+surface('Rose aggregate','b38a75',.62,texture=('865f4e',(5,5,8),.009))
 surface('Curb edging','e0cbb3',.63,texture=('bca48a',(4,4,3),.013))
 surface('Self-binding gravel','c5ad86',.75,texture=('967d5d',(9,10,3),.008))
 
@@ -509,11 +694,12 @@ surface('Self-binding gravel','c5ad86',.75,texture=('967d5d',(9,10,3),.008))
 park_y=-14.39
 entry_x=-17.85
 end_d=entry_x*S+park_y*C
-seats=[(-37,1),(-61,-1),(-91,1)]
+seats=[(-37,1),(-70,-1),(-91,1)]
+seat_offset=2.9
 
 
 def cycle_x(d):
-    bend=3.86*sin(.108*d+.74)+.23*sin(.24*d+.45)
+    bend=3.55*sin(.108*d+.74)+.18*sin(.24*d+.45)
     t=max(0,min(1,(d+39)/15))
     return bend+((entry_x-S*d)/C-bend)*t*t*(3-2*t)
 
@@ -532,7 +718,7 @@ def path_point(d,t,z):
     return xyz(cycle_x(d)+t,d-s*t,z)
 
 
-seat_centres=[path_point(d,3.03*side,0) for d,side in seats]
+seat_centres=[path_point(d,seat_offset*side,0) for d,side in seats]
 spur_start,spur_end=-34.93,crossing_x*S+park_y*C
 
 
@@ -570,7 +756,7 @@ def meadow(x,d):
 
 def bench(d,side):
     # Set a slatted bench on a small level turnout parallel to the cycleway.
-    p=path_point(d,3.03*side,.046)
+    p=path_point(d,seat_offset*side,.046)
     angle=-yaw-atan2(slope(d),1)
     def part(t,a,z,w,l,h,m,b=.009):
         q=p+Vector((side*t*cos(angle)-a*sin(angle),side*t*sin(angle)+a*cos(angle),z))
@@ -594,18 +780,18 @@ def bench(d,side):
 def promenade():
     group('12  •  Promenade')
     def lawn(i,j):
-        x=i*.25-20
+        x=i*.25-25
         return meadow(x,-121+((park_y+S*x)/C+121)*j/424)
-    grid_mesh('Continuous park',160,424,lawn,'Park lawn')
+    grid_mesh('Continuous park',200,424,lawn,'Park lawn')
     grid_mesh('Footpath to crossing',1,98,walking_route,'Self-binding gravel')
     def ribbon(name,left,right,height,mat,start=-119,end=end_d,count=520):
         grid_mesh(name,1,count,lambda i,j:path_point(start+(end-start)*j/count,
             right if i else left,height),mat)
-    ribbon('Cycleway',-1.89,1.89,.041,'Rose aggregate')
+    ribbon('Cycleway',-1.73,1.73,.041,'Rose aggregate')
     for side in (-1,1):
-        a,b=sorted([side*1.886,side*2.076])
+        a,b=sorted([side*1.726,side*1.916])
         ribbon('Stone edging',a,b,.044,'Curb edging')
-        a,b=sorted([side*1.835,side*1.89])
+        a,b=sorted([side*1.675,side*1.73])
         ribbon('Inset gutter',a,b,.043,'Flamed granite')
     d=-118.45
     while d<end_d-1.9:
@@ -683,14 +869,18 @@ def plant_park():
                 birch(meadow(x,rand(-69,(park_y+S*x)/C-1.56)),rand(4.6,7.85),1.51)
             for i in range(793):
                 grasses(side*rand(11.45,18.7),rand(-74,-4))
-        for x,y,h in [(-20.2,-3.8,9.9),(-19.8,-4.43,7.4),(14.13,-4.3,9.51),(15.75,-3.8,13.4)]:
+        # Space the street birches away from the neighbouring roofs.
+        # The outer corners become visible when the camera crosses the road.
+        for x,y,h in [(-22.43,-3.68,9.34),(-18.47,-5.41,6.63),(14.53,-4.83,9.35),(17.47,-3.8,11.6)]:
             birch(Vector((x,y,.028)),h,1.47)
+            tree_well(x,y)
 
 
 def city():
     townhouse()
     streets()
     neighbourhood()
+    finish()
 
 
 def city_park():
@@ -699,4 +889,7 @@ def city_park():
 
 
 city()
+# Keep the planted parapet, balconies and front steps separate from the
+# lawns. The 3D packer attaches each planter to its floor.
+tussock.flush('Sedum & catmint • terrace boxes')
 city_park()

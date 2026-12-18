@@ -121,11 +121,12 @@ function setLens(projector) {
     const zoom=projector?1:1+lens*(wide ? .12 : .18);
     const aspect=projector?w/h:wide?Math.max(1.33,Math.min(21/9,innerWidth/innerHeight)):9/20;
     const viewWidth=Math.min(w,h*aspect)/zoom, viewHeight=viewWidth/aspect;
+    const x = !projector && wide ? model.userData.shift*viewWidth*Math.min(1,lens) : 0;
     const y = projector ? 0 : wide ? model.userData.bias*(h-zoom*viewHeight)/2
         : model.userData.portraitBias*viewHeight*.09*Math.min(1,lens);
     // Match the vertical sensor fit, including the off-centre Android crop.
     camera.fov=T.MathUtils.radToDeg(2*Math.atan(viewHeight/(2*focal)));
-    camera.setViewOffset(viewWidth,viewHeight,0,-y,viewWidth,viewHeight);
+    camera.setViewOffset(viewWidth,viewHeight,-x,-y,viewWidth,viewHeight);
     camera.updateProjectionMatrix();
 }
 
@@ -182,6 +183,7 @@ async function openScene() {
         if(!model.userData.focal || Math.abs(model.userData.focal-site.perspectiveDistance)>.01)
             throw new Error('Re-export the perspective camera for '+site.id);
         model.userData.bias=site.landscapeBias ?? .045;
+        model.userData.shift=site.landscapeShift ?? -.04;
         model.userData.portraitBias=site.portraitBias ?? -.78;
         scene.add(model);
         reset(true);
@@ -195,39 +197,6 @@ async function openScene() {
         dispose();
         setStatus('Could not load '+site.name+'. Run python viewer/serve.py --export '+site.id+' and check WebGL 2 support.');
     }
-}
-
-// A rigid translation would move sections of the wake below the waves.
-// Recreate scene_offshore.level under the moving foam, retaining the height
-// of each fleck above the original waterline. Only the wake uses this shader.
-function followSwells(mat,{swells,travel}) {
-    const count=swells.length/4;
-    mat.customProgramCacheKey=()=> 'wake-'+count;
-    mat.onBeforeCompile=shader=>{
-        shader.uniforms.swells={value:swells};
-        shader.uniforms.travel={value:travel};
-        shader.vertexShader=`
-            uniform vec4 swells[${count}];
-            uniform vec3 travel;
-            float level(vec2 xz) {
-                vec2 p=mat2(.809017,.587785,.587785,-.809017)*xz;
-                float u=p.x+.26*sin(.37*p.y)+.22*sin(.67*p.x-.23*p.y);
-                float v=p.y+.27*cos(.59*p.x+.1*p.y)+.21*sin(.38*p.y);
-                float height=0.;
-                for(int i=0;i<${count};++i) {
-                    vec4 wave=swells[i];
-                    height+=wave.z*sin(dot(wave.xy,vec2(u,v))+wave.w);
-                }
-                return height*.94/(1.+max(0.,p.y+4.)*.015);
-            }
-        `+shader.vertexShader.replace('#include <begin_vertex>',`
-            #include <begin_vertex>
-            vec3 site=(modelMatrix*vec4(position,1.)).xyz;
-            vec3 rest=site-travel;
-            float spray=max(.018,rest.y-level(rest.xz));
-            transformed.y+=(level(site.xz)+spray-site.y)/length(modelMatrix[1].xyz);
-        `);
-    };
 }
 
 function prepare() {
@@ -249,15 +218,14 @@ function prepare() {
         nuclear:[-.4,.34,3.1,project(-6.6,8.5,5.32).y,project(-1.95,10.2,6.63).y]
     }[place];
     if(model.userData.vehicle) {
-        const {path,seconds,heights,swells}=model.userData.vehicle;
+        const {path,seconds}=model.userData.vehicle;
         const [from,rest,to]=path.map(vec);
         const pivot=new T.Group();
         pivot.position.copy(rest);
         model.add(pivot);
-        vehicle={pivot,from,rest,to,seconds,start:rest.distanceTo(from)/from.distanceTo(to),
-                 boat:!city,heights,swells,travel:new T.Vector3()};
+        vehicle={pivot,from,rest,to,seconds,start:rest.distanceTo(from)/from.distanceTo(to)};
     }
-    const hasCanopy=!city && !key.startsWith('offshore');
+    const hasCanopy=!city && place!=='offshore' && place!=='wave';
     const axis=new T.Vector3(.95106,0,-.30902).normalize();
     spinning=hubs.map((p,i)=>{
         const pivot=new T.Group();
@@ -324,7 +292,7 @@ function prepare() {
     const moving=new Map();
     const seen=new Set();
     for(const obj of meshes) {
-        if(obj.userData.plant) {
+        if(obj.userData.plant || obj.userData.swell) {
             if(!moving.has(obj.material))moving.set(obj.material,obj.material.clone());
             obj.material=moving.get(obj.material);
         }
@@ -338,13 +306,10 @@ function prepare() {
         const falls=mat.name==='Spillway', foam=mat.name==='Foam';
         const sky=/Sky gradient|Solar limb/.test(mat.name);
         const wind=obj.userData.plant;
+        const swell=obj.userData.swell;
         const rotor=obj.userData.rotor>=0;
         const glass=mat.name==='PV cells'||mat.name==='Low iron glass';
         mat.wireframe=wire;
-        if(obj.userData.vehicle && vehicle.swells && /^(Foam|Spindrift)$/.test(mat.name)) {
-            obj.castShadow=false;
-            followSwells(mat,vehicle);
-        }
         if(rotor || obj.userData.vehicle) {
             if(obj.castShadow)movingCasters.push(obj);
             continue;
@@ -363,7 +328,7 @@ function prepare() {
             };
             gradients.push({gradient,bands:haze.bands.value});
         }
-        mat.customProgramCacheKey=()=>[wind,water,noise,gradient?.stops.length,falls,foam,hasCanopy,!!plume,city,sky,glass,beacon,receiver,towerLights].join('-');
+        mat.customProgramCacheKey=()=>[wind,swell,water,noise,gradient?.stops.length,falls,foam,hasCanopy,!!plume,city,sky,glass,beacon,receiver,towerLights].join('-');
         mat.onBeforeCompile=shader=>{
             Object.assign(shader.uniforms,uniforms,haze,{grain:{value:vec(grain)},shade:{value:rgb(dark)}});
             shader.vertexShader='varying vec4 bakeCoord; varying vec3 site; uniform mat4 projector; uniform float clock,projectionWeight;\n'+
@@ -375,6 +340,10 @@ function prepare() {
                     // Express the displacement in metres after dequantisation.
                     float unit=1./length(modelMatrix[0].xyz);
                     ${wind?'transformed.x+=.027*unit*(1.-projectionWeight)*sin(clock*1.47+dot(site,vec3(.41,.63,.57)))*(.61+.39*sin(site.y*4.));':''}
+                    ${swell?`
+                        // Project the light map at rest, then lift the float itself.
+                        vec2 berth=mat2(.809017,.587785,.587785,-.809017)*site.xz;
+                        transformed.y+=.065*unit*sin(1.58*clock+dot(berth,vec2(.29,.24)));`:''}
                     ${water?'transformed.y+=.015*unit*(1.-projectionWeight)*sin(1.48*site.z+clock*1.6+.4*site.x);':''}
                 `);
             shader.fragmentShader=`
@@ -532,6 +501,10 @@ function prepare() {
                     ${glass?`
                         float glint=1.-smoothstep(.0,.096,abs(uvw.x+.42*(1.-uvw.y)-.75-.46*sun.y));
                         light+=vec3(.053,.061,.069)*glint*(1.-sun.x);`:''}
+                    ${swell?`
+                        vec2 floatUV=vec2(uvw.x,uvw.y/(1.-crop));
+                        vec4 hull=mix(texture2D(leaf0,floatUV),texture2D(leaf1,floatUV),blend);
+                        light=hull.rgb+light*(1.-hull.a);`:''}
                     ${hasCanopy?`
                         // All visible polygons sample the same moving cutout.
                         // Keep the stems planted and the edges premultiplied.
@@ -682,20 +655,13 @@ function frame(now) {
     if(playing)elapsed+=dt;
     for(const {pivot,axis,speed} of spinning)pivot.setRotationFromAxisAngle(axis,elapsed*speed);
     if(vehicle) {
-        const {pivot,from,rest,to,start,seconds,boat,heights,travel}=vehicle;
+        const {pivot,from,to,start,seconds}=vehicle;
         const phase=(start+elapsed/seconds)%1;
         // A free orbit can reveal the ends of the route outside the app crop.
         // Dither the group out together before it wraps to the opposite side.
-        const opacity=T.MathUtils.smoothstep(Math.min(phase,1-phase)*seconds,0,boat?1:.5);
+        const opacity=T.MathUtils.smoothstep(Math.min(phase,1-phase)*seconds,0,.5);
         for(const part of pivot.children)part.material.opacity=opacity;
         pivot.position.lerpVectors(from,to,phase);
-        if(heights) {
-            const t=phase*(heights.length-1), i=Math.floor(t);
-            pivot.position.y=T.MathUtils.lerp(heights[i],heights[i+1],t-i);
-        }
-        const wave=elapsed/seconds*2*Math.PI;
-        if(boat)pivot.position.y+=.035*Math.sin(wave*11)+.018*Math.sin(wave*18);
-        travel.subVectors(pivot.position,rest);
     }
     uniforms.clock.value=elapsed;
     const dot=camera.getWorldDirection(new T.Vector3()).dot(homeDir);

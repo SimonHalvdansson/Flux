@@ -19,9 +19,10 @@ internal class HillsideScene(
     private val context: Context,
     private val place: Scene,
     private val wide: Boolean,
-) {
+    private val lowMemory: Boolean,
+) : SceneRenderer(maxResident = if (lowMemory) 2 else Exposure.entries.size) {
     private val camera: SceneCamera
-    private val villa: Mesh
+    private val villa: SceneMesh
     init {
         val surface = asset("villa.mesh")
         camera = SceneCamera.read(surface)
@@ -41,76 +42,12 @@ internal class HillsideScene(
             }
         }
 
-    private fun program(vertex: String, fragment: String): Int {
-        fun compile(type: Int, source: String): Int {
-            val shader = glCreateShader(type)
-            glShaderSource(
-                shader,
-                "#version 300 es\nprecision highp float;\nprecision highp int;\n$source",
-            )
-            glCompileShader(shader)
-            val status = IntArray(1)
-            glGetShaderiv(shader, GL_COMPILE_STATUS, status, 0)
-            check(status[0] != 0) { glGetShaderInfoLog(shader) }
-            return shader
-        }
-        val id = glCreateProgram()
-        for (shader in
-            intArrayOf(compile(GL_VERTEX_SHADER, vertex), compile(GL_FRAGMENT_SHADER, fragment))) {
-            glAttachShader(id, shader)
-            glDeleteShader(shader)
-        }
-        glLinkProgram(id)
-        val status = IntArray(1)
-        glGetProgramiv(id, GL_LINK_STATUS, status, 0)
-        check(status[0] != 0) { glGetProgramInfoLog(id) }
-        return id
-    }
-
-    private class Mesh(vertices: ByteBuffer, indices: ByteBuffer, type: Int = GL_SHORT) {
-        val count = indices.remaining() / 2
-        private val array = IntArray(1)
-
-        init {
-            glGenVertexArrays(1, array, 0)
-            glBindVertexArray(array[0])
-            val buffers = IntArray(2)
-            glGenBuffers(2, buffers, 0)
-            glBindBuffer(GL_ARRAY_BUFFER, buffers[0])
-            glBufferData(GL_ARRAY_BUFFER, vertices.remaining(), vertices, GL_STATIC_DRAW)
-            glEnableVertexAttribArray(0)
-            glVertexAttribPointer(0, 4, type, false, 0, 0)
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffers[1])
-            glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.remaining(), indices, GL_STATIC_DRAW)
-            glBindVertexArray(0)
-        }
-
-        fun draw(instances: Int = 1) {
-            glBindVertexArray(array[0])
-            glDrawElementsInstanced(GL_TRIANGLES, count, GL_UNSIGNED_SHORT, 0, instances)
-        }
-
-        fun setHubs(hubs: FloatArray) {
-            val data = ByteBuffer.allocateDirect(hubs.size * 4).order(ByteOrder.nativeOrder())
-            data.asFloatBuffer().put(hubs)
-            val buffer = IntArray(1)
-            glGenBuffers(1, buffer, 0)
-            glBindVertexArray(array[0])
-            glBindBuffer(GL_ARRAY_BUFFER, buffer[0])
-            glBufferData(GL_ARRAY_BUFFER, data.remaining(), data, GL_STATIC_DRAW)
-            glEnableVertexAttribArray(1)
-            glVertexAttribPointer(1, 4, GL_FLOAT, false, 0, 0)
-            glVertexAttribDivisor(1, 1)
-            glBindVertexArray(0)
-        }
-    }
-
     // Every mesh, including the full canopy grid, fits in unsigned 16-bit indices.
     private fun ByteBuffer.index(i: Int): ByteBuffer = putShort(i.toShort())
 
     // Each grid sample is a camera ray. FLX4 encodes its first hit at 2 cm
     // precision and reserves the high bit for reflective glass and solar cells.
-    private fun grid(depth: ByteBuffer, nx: Int, ny: Int, step: Int = 1, skip: Int = 0): Mesh {
+    private fun grid(depth: ByteBuffer, nx: Int, ny: Int, step: Int = 1, skip: Int = 0): SceneMesh {
         check(depth.remaining() == (nx + 1) * (ny + 1) * 2)
         val offset = depth.position()
         val columns = nx / step + 1
@@ -128,7 +65,7 @@ internal class HillsideScene(
             val j = i + columns
             indices.index(i).index(j).index(i + 1).index(i + 1).index(j).index(j + 1)
         }
-        return Mesh(vertices.apply { flip() }, indices.apply { flip() })
+        return SceneMesh(vertices.apply { flip() }, indices.apply { flip() })
     }
 
     private var canopyColumns = 0
@@ -141,30 +78,6 @@ internal class HillsideScene(
             grid(it, canopyColumns, canopyRows, if (place == Scene.WIND) 2 else 1)
         }
     private val vehicle = if (place.hasVehicle) place.route(context, wide) else null
-
-    // Towers and nacelles are static in all three scenes. Instance three
-    // blades per hub with an edge pair at each twisted airfoil section.
-    private fun turbine(): Mesh {
-        val segments = 32
-        val vertices = bytes(6 * (segments + 1) * 16)
-        val indices = bytes(18 * segments * 2)
-        for (blade in 0..2) {
-            val angle = blade * PI.toFloat() * 2 / 3
-            val x = cos(angle)
-            val y = sin(angle)
-            for (i in 0..segments) {
-                val t = i.toFloat() / segments
-                val j = vertices.position() / 16
-                vertices.putFloat(x).putFloat(y).putFloat(t).putFloat(-1f)
-                vertices.putFloat(x).putFloat(y).putFloat(t).putFloat(1f)
-                if (i < segments) {
-                    indices.index(j).index(j + 1).index(j + 2)
-                    indices.index(j + 1).index(j + 3).index(j + 2)
-                }
-            }
-        }
-        return Mesh(vertices.apply { flip() }, indices.apply { flip() }, GL_FLOAT)
-    }
 
     private val landscape = program(HILL_VERTEX, HILL_FRAGMENT)
     private val crop = glGetUniformLocation(landscape, "crop")
@@ -198,15 +111,7 @@ internal class HillsideScene(
     }
 
     private val turbines = if (place.hasTurbines) Turbines() else null
-    private val textures = mutableMapOf<Exposure, IntArray>()
     private val weightsUniform = glGetUniformLocation(landscape, "weights[0]")
-    private val weights = FloatArray(5)
-    private val startWeights = FloatArray(5)
-    private val targetWeights = FloatArray(5)
-    private var previous: HillsideLight? = null
-    private var transitionStart = 0f
-    private var west = 0f
-    private var startWest = 0f
 
     init {
         glUseProgram(landscape)
@@ -229,6 +134,9 @@ internal class HillsideScene(
             glUniform2f(glGetUniformLocation(landscape, "vent"), rim, secondRim)
         }
         when (place) {
+            Scene.WAVE -> glUniform4f(
+                glGetUniformLocation(landscape, "mooringView"), camera.cosine, camera.sine, camera.eyeX, camera.eyeD,
+            )
             Scene.GEOTHERMAL -> plume(.39f, .48f, 7.6f, camera.y(9.26f, 4.12f))
             Scene.COAL -> plume(-.84f, .36f, 1.92f * camera.scale(7.25f, 12.321f), camera.y(7.25f, 12.321f))
             Scene.NUCLEAR -> plume(-.4f, .34f, 3.1f, camera.y(8.5f, 5.32f), camera.y(10.2f, 6.63f))
@@ -269,19 +177,22 @@ internal class HillsideScene(
         )
     }
 
-    private fun upload(exposure: Exposure): IntArray {
+    override fun upload(exposure: Exposure): IntArray {
         val names = IntArray(if (canopy != null || vehicle != null) 2 else 1)
         glGenTextures(names.size, names, 0)
         for (i in names.indices) {
             val bitmap = if (i == 1 && vehicle != null) place.vehicle(context, exposure, wide)
-                         else place.texture(context, exposure, i == 1, wide = wide)
+                         else place.texture(context, exposure, i == 1, if (lowMemory) 2 else 1, wide)
             glBindTexture(GL_TEXTURE_2D, names[i])
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
-            GLUtils.texImage2D(GL_TEXTURE_2D, 0, bitmap, 0)
-            bitmap.recycle()
+            try {
+                GLUtils.texImage2D(GL_TEXTURE_2D, 0, bitmap, 0)
+            } finally {
+                bitmap.recycle()
+            }
         }
         return names
     }
@@ -294,51 +205,23 @@ internal class HillsideScene(
         }
     }
 
-    // Interpolate from the currently displayed mix so an interrupted change never snaps.
-    // Only the active bakes survive the transition. All of this runs on the EGL thread.
-    fun draw(
-        light: HillsideLight,
+    override fun render(
         seconds: Float,
         pan: Float,
         tilt: Offset,
-        bias: Offset,
+        frame: SceneCrop,
         aspect: Float,
         w: Int,
         h: Int,
+        darkness: Float,
     ) {
-        if (previous != light) {
-            weights.copyInto(startWeights)
-            targetWeights.fill(0f)
-            targetWeights[light.from.ordinal] += 1f - light.blend
-            targetWeights[light.to.ordinal] += light.blend
-            for (exposure in Exposure.entries) {
-                if (targetWeights[exposure.ordinal] > 0f)
-                    textures.getOrPut(exposure) { upload(exposure) }
-            }
-            startWest = west
-            transitionStart =
-                if (previous == null || !android.animation.ValueAnimator.areAnimatorsEnabled())
-                    seconds - 1f
-                else seconds
-            previous = light
-        }
-        val t = ((seconds - transitionStart) / .58f).coerceIn(0f, 1f)
-        val blend = t * t * (3 - 2 * t)
-        west = startWest + (light.west - startWest) * blend
-        var darkness = 0f
-        for (exposure in Exposure.entries) {
-            val i = exposure.ordinal
-            weights[i] = startWeights[i] + (targetWeights[i] - startWeights[i]) * blend
-            darkness += weights[i] * exposure.darkness
-            if (t == 1f && targetWeights[i] == 0f)
-                textures.remove(exposure)?.let { glDeleteTextures(it.size, it, 0) }
-        }
         val x = (21.009f / span) * maxOf(1f, span / rise / aspect)
         val y = (44.7f / rise) * maxOf(1f, aspect * rise / span)
-        val shiftX = -bias.x * (x * span / 21.009f - 1f)
-        val shiftY = bias.y * (y * rise / 44.7f - 1f)
+        val shiftX = -frame.bias.x * (x * span / 21.009f - 1f)
+        val shiftY = frame.bias.y * (y * rise / 44.7f - 1f)
         // The shader offsets vertices in screen space, opposite to camera travel.
-        val eyeX = (tilt.x * SceneCamera.TILT_X - pan * SceneCamera.TAB_X) * place.parallaxScale
+        val travel = (pan.coerceIn(-1f, 1f) + 1f) * .5f
+        val eyeX = (tilt.x * SceneCamera.TILT_X - travel * SceneCamera.TAB_X) * place.parallaxScale
         val eyeY = tilt.y * SceneCamera.TILT_Y * place.parallaxScale
         glViewport(0, 0, w, h)
         glClear(GL_DEPTH_BUFFER_BIT)
@@ -352,7 +235,7 @@ internal class HillsideScene(
         glUniform2f(divisions, camera.columns.toFloat(), camera.rows.toFloat())
         villa.draw()
         vehicle?.let {
-            val depth = it.project(camera, seconds, place == Scene.OFFSHORE)
+            val depth = it.project(camera, seconds)
             glUniform1f(vehicleDepth, depth)
             glUniform4fv(vehicleFrame, 1, it.bounds, 0)
             glUniform1i(pass, 1)
@@ -383,6 +266,7 @@ internal class HillsideScene(
             glDisable(GL_DEPTH_TEST)
         }
         val error = glGetError()
+        if (error == GL_OUT_OF_MEMORY) throw OutOfMemoryError("Depth scene upload")
         check(error == GL_NO_ERROR) { "GL error $error" }
     }
 }

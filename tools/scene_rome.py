@@ -1,13 +1,22 @@
 """The Flavian Amphitheatre from the Forum. Run inside landscapes.py."""
 from hillside import aim_camera, color, foliage, key, moments
 
-# Frame all four arcades between the price readout and the chart.
-aim_camera(xyz(0,-142,26.61),9.7)
+# Look through the broken side into the arena while keeping the surviving
+# orders between the time picker and price chart.
+setback=24.
+angle=23.35*pi/180
+aim_camera(xyz(0,-177.193-setback*cos(angle),77.815+setback*sin(angle)),23.35,500+setback)
 
 east, north = xyz(1,0,0), xyz(0,1,0)
 cx, cd, rx, rd = .18, .2, 9.57, 7.22
 arena_scale = .847
 floor = -1.19
+bearing = -.618
+long_axis = xyz(cos(bearing),sin(bearing),0)
+short_axis = xyz(-sin(bearing),cos(bearing),0)
+origin = xyz(cx,cd,floor)
+# The masonry drawings use different units for elevation and plan.
+storey_scale = .671
 levels = [0, 3.052, 5.993, 8.853, 12.819]
 bays = 34
 arc = 2*pi/bays
@@ -65,7 +74,7 @@ def masonry(name, tones, stone_width, stone_height, radial=True):
     link(split.outputs['Z'],xy.inputs[1])
     if radial:
         coords=[]
-        for vector, origin, radius in [(east,cx,rx),(-north,-cd,rd)]:
+        for vector,radius in [(long_axis,rx),(-short_axis,rd)]:
             project=node('VectorMath')
             project.operation='DOT_PRODUCT'
             link(geometry,project.inputs[0])
@@ -74,7 +83,7 @@ def masonry(name, tones, stone_width, stone_height, radial=True):
             scale.operation='MULTIPLY_ADD'
             link(project.outputs['Value'],scale.inputs[0])
             scale.inputs[1].default_value=1/radius
-            scale.inputs[2].default_value=-origin/radius
+            scale.inputs[2].default_value=-vector.dot(origin)/radius
             coords.append(scale.outputs[0])
         angle=node('Math')
         angle.operation='ARCTAN2'
@@ -161,7 +170,17 @@ surface('Golden stone', 'c39976', texture=('77543c',(4,5,5),.017))
 surface('Ochre stain', 'ab8063', texture=('68432f',(4,3,6),.036))
 surface('Coffer shadow','493328')
 surface('Basalt pavers','928379',texture=('494036',(9,10,4),.038))
-surface('Dusty paving','caba9d',texture=('a28c6b',(7,7,4),.02))
+# Pale, weathered setts on a diagonal pick up a faint joint pattern across
+# the open apron. Reuse the masonry finish but lay the bond in the XY plane.
+apron=city_bond(surface('Dusty paving','cabea7',texture=('a28c6b',(7,7,4),.02)),True)
+joint=next(n for n in apron.node_tree.nodes if n.type=='TEX_BRICK')
+apron.node_tree.links.new(apron.node_tree.nodes.new('ShaderNodeNewGeometry').outputs['Position'],
+                          joint.inputs['Vector'])
+joint.inputs['Brick Width'].default_value=.466
+joint.inputs['Row Height'].default_value=.342
+joint.inputs['Mortar Size'].default_value=.011
+joint.inputs['Color2'].default_value=color('e5dfd8')
+joint.inputs['Mortar'].default_value=color('ac9888')
 surface('Arena','c19d68',texture=('8b6640',(2,4,2),.041))
 surface('Meadow','b09a52',texture=('535329',(1.31,1.432,1),.158))
 surface('Iron railing','3f382e',.471,.448)
@@ -180,7 +199,8 @@ masonry('Tufo',('b89873','926740','e1c7a7'),.62,.284,False)
 
 def point(u, q, h):
     """Bay index, outward offset from the perimeter and height above the plaza."""
-    return xyz(cx,cd,floor) + arena_scale*xyz((rx+q)*sin(u*arc),-(rd+q)*cos(u*arc),h)
+    plan=long_axis*((rx+q)*sin(u*arc))-short_axis*((rd+q)*cos(u*arc))
+    return origin+arena_scale*(plan+up*(h*storey_scale if h>0 else h))
 
 
 def extrude(batch, shape, q, thickness, mat):
@@ -211,9 +231,10 @@ def order(k, storey, q):
     a=point(k,q+.058,z+.174)
     b=point(k,q+.058,z+h*.788)
     detail.beam(a,b,.127,'Tibur',12,.105)
-    for p,r,size in [(a,.15,.071),(a+up*.079,.136,.056),(b-up*.067,.132,.039)]:
-        detail.beam(p,p+up*size,r,'Cut block',12)
-    detail.beam(b-up*.046,b+up*.077,.124,'Tibur',10,.174)
+    upright=up*storey_scale
+    for p,r,size in [(a,.15,.071),(a+upright*.079,.136,.056),(b-upright*.067,.132,.039)]:
+        detail.beam(p,p+upright*size,r,'Cut block',12)
+    detail.beam(b-upright*.046,b+upright*.077,.124,'Tibur',10,.174)
     segment(detail,k-.118,k+.118,z+h*.788+.062,.079,q+.211,.237,'Tibur')
     if storey:
         for sign in [-1,1]:
@@ -396,7 +417,7 @@ for k in range(-11,bays-11):
 group('10  •  Annular galleries')
 detail.flush('Travertine orders and mouldings')
 interior.flush('Ambulatory and arena wall')
-slab(0,0,floor-.268,55.1,23.8,.252,'Dusty paving')
+slab(0,0,floor-.268,70.4,23.8,.252,'Dusty paving')
 plinth=Blocks()
 for k in range(-11,bays-11):
     q=.48 if k<3 else -.834
@@ -416,7 +437,7 @@ for k in range(-11,bays-11):
             for frame,phase in moments:
                 if phase=='evening':
                     key(torch.data,'energy',[77,74,51][j],frame)
-            plinth.beam(p-up*.583,p-up*.092,.034,'Iron railing',6)
+            plinth.beam(p-up*(.583*storey_scale),p-up*.092,.034,'Iron railing',6)
             plinth.beam(p-up*.094,p+up*.081,.041,'Gallery lantern',8)
             plinth.beam(p+up*.081,p+up*.124,.069,'Iron railing',6)
 for k in [-7,-5,-3,-1]:
@@ -430,6 +451,9 @@ for k in [-6.51,-4.51,-2.51,-.51]:
 for k in [3.458,5.163,7.014]:
     lamp('Interior uplight',point(k,-.216,levels[2]-.516),6.8,.831,'ffbe75',
          point(k,-1.386,levels[2]+.746))
+# Soft graze along the exposed cavea, just enough to read the steps at night.
+for k in (10.43,15.81,20.17):
+    lamp('Cavea',point(k,-5.975,2.098),22,1.948,'ffbc7e',point(k,-2.112,3.814))
 # Soft reflected sunlight from the ochre walls on the east of the piazza.
 bounce=lamp('Piazza bounce',xyz(13.87,-5.192,8.43),0,7.118,'ffbd83',xyz(5,-3.23,3.57))
 for frame,phase in moments:
@@ -451,7 +475,7 @@ def relief(x,d):
     back_slope=max(0,d-11.91)
     bank=min(1,max(0,(abs(x-trail(d))-path_radius-.245)*.831))
     return (floor-.159-.207*near+slope*bank*(.31*sin(.42*x-.261*d)+.123*sin(.64*x+.237*d))
-            +.029*back_slope+.197*sin(x*.37+d*.174)*min(1,back_slope*.061))
+            -.313*back_slope+.297*sin(x*.37+d*.174)*min(1,back_slope*.094))
 
 
 def terrain(x,d,h=0):
@@ -459,8 +483,8 @@ def terrain(x,d,h=0):
 
 
 group('11  •  Palatine hill')
-grid_mesh('Open forum',146,144,lambda i,j:terrain((i-12)*.329-20,j*.348-61.9),'Meadow')
-grid_mesh('Campagna',86,51,lambda i,j:terrain((i-43)*.806,j*.772+11.74),'Arena')
+grid_mesh('Open forum',214,144,lambda i,j:terrain((i-107)*.329,j*.348-61.9),'Meadow')
+grid_mesh('Campagna',92,33,lambda i,j:terrain((i-46)*.806,j*.712+11.74),'Arena')
 
 
 # The ochre blocks and lead cupolas along the skyline retain a softer
@@ -482,9 +506,9 @@ def haze(mat):
     link(graph.nodes.new('ShaderNodeNewGeometry').outputs['Position'],axis.inputs[0])
     factor=graph.nodes.new('ShaderNodeMapRange')
     factor.interpolation_type='SMOOTHSTEP'
-    factor.inputs['From Min'].default_value=12
-    factor.inputs['From Max'].default_value=53
-    factor.inputs['To Max'].default_value=.176
+    factor.inputs['From Min'].default_value=4
+    factor.inputs['From Max'].default_value=31
+    factor.inputs['To Max'].default_value=.581
     link(axis.outputs['Value'],factor.inputs[0])
     mist=graph.nodes.new('ShaderNodeEmission')
     tones={'day':'b2d2ef','evening':'d9a8a1','dusk':'ae7b95','night':'3d4d77','dawn':'e9a990'}
@@ -516,7 +540,7 @@ def cupola(x,d,r,base):
         ob=rod(p+up*low*r,p+up*high*r,r*radius,m,None if top is None else r*top,n)
         for cap in ob.data.polygons[-2:]:
             cap.use_smooth=False
-    slab(x,d,z+base*.5,2.493*r,2.46*r,base,'Monastery',.034*r)
+    slab(x,d,z+base*.5-.338,2.493*r,2.46*r,base+.676,'Monastery',.034*r)
     slab(x,d,z+base,2.537*r,2.5*r,.123*r,'Drum')
     drum(0,.837,.916,'Drum')
     drum(.014,.14,1.058,'Drum')
@@ -581,103 +605,197 @@ def campanile(x,d,z,h,w):
 
 
 rng.seed(10241)
-churches=[(7.443,39.87,1.036,1.867),(5.719,41.59,.394,1.534),
-          (9.186,42.147,.366,1.488),(-13.321,34.747,.854,1.94),
-          (14.416,44.32,.468,1.527),(-5.411,45.43,.351,1.146)]
+churches=[(7.128,23.717,1.274,2.389),(5.012,25.292,.482,1.932),
+          (9.211,25.078,.457,1.829),(-13.321,22.747,.838,1.949),
+          (21.73,28.67,.737,1.774),(-5.411,29.44,.397,1.468)]
 for church in churches: cupola(*church)
-campanile(13.178,24.27,relief(13.178,24.27),5.619,.914)
-campanile(-11.659,29.93,relief(-11.659,29.93),4.678,.786)
-campanile(1.401,41.136,relief(1.401,41.136),3.359,.614)
+belfries=[(13.744,19.27,5.328,.914),(-17.614,25.711,4.678,.786),(2.111,28.373,3.557,.614)]
+for x,d,h,w in belfries:
+    z=relief(x,d)
+    slab(x,d,z-.31,w,w,.677,'Drum')
+    campanile(x,d,z,h,w)
 
 
-avenues=[]
-for row,(depth,width,height) in enumerate([(49.9,1.554,1.581),(47.13,1.572,1.436),
-                                         (44.7,1.614,1.656),(41.6,1.629,1.571),
-                                         (38.16,1.823,1.721),(34.55,1.992,1.835),
-                                         (30.293,2.411,2.087),(25.14,2.781,2.472),
-                                         (19.43,3.517,2.986),(13.321,3.843,3.268)]):
-    x=-20
-    while x<19:
-        w=width*rand(.805,1.152)*(.885 if row<6 else 1)
-        length=width*rand(.721,.944)
-        x+=w*.5
-        centre=x
-        x+=w*.5+rand(.114,.551)
-        d=depth+rand(-.459,.439)
-        h=height*rand(.747,1.203)
-        if row>6 and abs(centre)<8.42: continue
-        if any(abs(centre-a)<w*.483+r and abs(d-b)<length*.441+r for a,b,r,_ in churches):
+# The roofs terrace down the far side of the piazza. Stone footings take
+# up the change in level beneath each three- or four-storey house.
+def palazzo(x,d,w,l,h,angle,wall,roof='hip',detail=1):
+    z=relief(x,d)
+    box(xyz(x,d,z-.491),(w*.997,l*.997,1.01),city_material(wall),.009,angle-yaw)
+    city_house(x,d,z,w,l,h,wall,roof,angle,
+               roof_mat=choose(['tile','redtile','tile']),roof_h=rand(.338,.612),
+               floors=3 if h<2.91 else 4,bays=max(3,round(w/.676)),
+               shutters='bottle' if detail else False,balconies=detail>0,dormers=False,
+               chimney=rand(0,1)>.61,detail=detail,door=detail>0)
+
+
+for row,depth in enumerate([31.33,26.97,22.78,18.711,14.474]):
+    x=-35.
+    while x<34:
+        w=rand(2.288,3.864)
+        mid=x+w*.5
+        x+=w+rand(.109,.474)
+        d=depth+rand(-.331,.379)+.281*sin(mid*.381)
+        l=rand(1.923,2.642)
+        if row>=3 and abs(mid)<(5.116 if row==3 else 8.431): continue
+        if any(abs(mid-a)<w*.5+1.241*r and abs(d-b)<l*.5+1.245*r for a,b,r,_ in churches):
             continue
-        city_house(centre,d,relief(centre,d)-.116,w,length,h,
-                   choose(['cream','ochre','rose','ochre','sandstone','cream']),
-                   choose(['hip','hip','hip','gable']),rand(-.463,.467),
-                   roof_mat=choose(['tile','redtile','tile']),roof_h=height*rand(.089,.194),
-                   floors=choose([3,3,4]),bays=choose([4,5,5]),shutters='bottle' if row>6 else False,
-                   balconies=row>7,dormers=False,chimney=row>2 and rand(0,1)>.61,
-                   detail=1 if row>6 else 0,door=row>5)
-    avenues.append((depth,width,height,x))
+        if any(abs(mid-a)<w*.5+r*.625 and abs(d-b)<l*.5+r*.617 for a,b,_,r in belfries):
+            continue
+        wall=choose(['cream','ochre','rose','ochre','sandstone','cream'])
+        h=rand(1.932,3.088)
+        palazzo(mid,d,w,l,h,.184*cos(mid*.296+row)+rand(-.131,.139),wall,
+                choose(['hip','hip','hip','gable']),1 if row>=3 else 0)
 
-# Continue the same blocks to both sides of the piazza for the wide lens.
-for depth,width,height,right in avenues:
-    for side,edge in [(-1,20),(1,right)]:
-        while edge<23.8*(1+depth/focus):
-            w=width*rand(.893,1.134)
-            x=side*(edge+.5*w)
-            edge+=w+.176
-            city_house(x,depth,relief(x,depth)-.113,w,width*.832,height*rand(.842,1.14),
-                       choose(['ochre','rose','cream']),'hip',rand(-.232,.338),
-                       roof_mat='tile',roof_h=height*.173,floors=3,bays=5,shutters='bottle',
-                       detail=1 if depth<20 else 0,chimney=False,dormers=False)
 
-for x,d,w,l,h,rot in [(-14.97,4,4.89,4.386,4.117,-.261),
-                       (14.814,5.727,5.79,4.752,5.504,.216),
-                       (17.309,-.434,3.679,4.31,3.89,.22),
-                       (-19.871,.814,4.629,4.241,5.697,-.197),
-                       (21.641,1.487,4.173,4.184,5.011,.132)]:
-    city_house(x,d,floor-.16,w,l,h,'ochre' if x<0 else 'cream','hip',rot,
-               detail=2,roof_h=.773,shutters='bottle',balconies=True,
-               floors=3,bays=5,dormers=False)
+for x,d,w,l,h,rot in [(-14.97,4,4.89,4.386,3.812,-.261),
+                       (14.814,5.727,5.79,4.752,4.514,.216),
+                       (17.309,-.434,3.679,4.31,3.411,.22),
+                       (-19.871,.814,4.629,4.241,4.171,-.197),
+                       (21.641,1.487,4.173,4.184,4.219,.132)]:
+    palazzo(x,d,w,l,h,rot,'ochre' if x<0 else 'cream',detail=2)
+for hand in (-1,1):
+    for i in range(5):
+        x=(13.648+i*3.794)*hand
+        palazzo(x,9.774-.637*i,3.786,2.814,rand(2.561,3.641),-.169*hand,
+                choose(['cream','rose','ochre']),detail=1)
+    for x,d in [(25.514,-.764),(29.217,-1.837),(32.912,-2.819)]:
+        palazzo(x*hand,d,3.734,3.341,rand(2.518,4.178),-.262*hand,
+                choose(['ochre','cream','sandstone']),detail=1)
 
 
 # Basalt setts and the low iron barrier around the elliptical plaza.
 group('11  •  Piazza del Colosseo')
 rail=Blocks()
-for k in range(-42,42):
+for k in range(-44,92):
     u,v=k/4,(k+1)/4
     for offset in [1.13,1.57]:
         segment(rail,u,v,-.159,.034,offset,.432,choose(
             ['Weathered paving','Grey flags','Grey flags','Basalt pavers']))
-    if k in [-4,-3,-2,15,16,-31,-30]: continue
+    # The two-tone outer paving follows the ellipse through the four entrances.
+    for offset,width,mat in [(2.461,.875,'Weathered paving'),(2.579,.108,'Grey flags')]:
+        segment(rail,u,v,-.178,.039,offset,width,mat)
+    if 7<k<=11 or 75<k<=79 or 41<k<=44 or -27<k<=-24: continue
     rail.beam(point(u,1.298,-.147),point(u,1.298,.373),.021,'Iron railing',6)
+    if k in (7,75,41,-27): continue
     for h in [.057,.311]:
         rail.beam(point(u,1.298,h),point(v,1.298,h),.019,'Iron railing',6)
-for i in range(-10,99):
-    x=-19+.438*i
-    rail.block(xyz(x,-10.552,floor-.138),east*.429,north*.361,up*.042,'Grey flags')
-    if -2.27<x<.473: continue
-    rail.block(xyz(x,-11.665,floor-.141),east*.434,north*.453,up*.281,'Cut block')
-    if i%3==0:
-        rail.beam(xyz(x,-11.59,floor-.093),xyz(x,-11.59,floor+.472),.031,'Iron railing')
-        for h in [.136,.392]:
-            rail.beam(xyz(x,-11.59,floor+h),xyz(x+1.314,-11.59,floor+h),.024,'Iron railing')
+# Join Via Sacra to the opening in the curved barrier with a broad fan
+# of limestone. The promenade upstands and cross rails stop at the path.
+entry=trail(-11.84)
+
+
+def approach(a,b):
+    start=xyz(entry+(a*2-1)*1.101,-11.849,floor-.091)
+    return start.lerp(point(1.75+a*1.25,1.58,-.111),b)
+
+
+for j in range(8):
+    for i in range(6):
+        a,b=i/6+.003,(i+1)/6-.003
+        u,v=j/8+.002,(j+1)/8-.002
+        p=[approach(a,u),approach(b,u),approach(b,v),approach(a,v)]
+        mat='Grey flags' if i in (0,5) else ('Weathered paving' if (i+j)%4 else 'Chalk flags')
+        rail.prism(p,[q-up*.079 for q in p],mat)
+for side in (-1,1):
+    for i in range(77):
+        x=entry+side*(1.395+.438*i)
+        rail.block(xyz(x,-10.552,floor-.138),east*.429,north*.361,up*.042,'Grey flags')
+        rail.block(xyz(x,-11.665,floor-.141),east*.434,north*.453,up*.281,'Cut block')
+        if i%3==0:
+            post=x-side*.19
+            rail.beam(xyz(post,-11.59,floor-.093),xyz(post,-11.59,floor+.472),.031,'Iron railing')
+            for h in [.136,.392]:
+                a=xyz(post,-11.59,floor+h)
+                rail.beam(a,a+east*(side*1.314),.024,'Iron railing')
+    # A shallow retaining wall wraps the rear gardens and hides their
+    # sloping foundations at the edge of the flat piazza.
+    for x,d,span,rot in [(4.86,10.66,6.078,0),(9.295,9.821,3.249,-.541)]:
+        u=xyz(side*cos(rot),sin(rot),0)
+        v=xyz(-sin(rot),side*cos(rot),0)
+        p=xyz(side*x,d,floor)
+        rail.block(p+up*.068,u*span,v*.526,up*.45,'Cut block')
+        rail.block(p+up*.337,u*(span+.063),v*.607,up*.108,'Pearl stone')
 for x,d,rot in [(-14.056,-4.557,-.193),(-11.783,-2.327,-.812),
                 (14.283,-7.735,.172),(11.456,-7.217,.516)]:
-    u=xyz(cos(rot),sin(rot),0)
-    v=xyz(-sin(rot),cos(rot),0)
+    # A seat is about two visitors long. Bring the chairs, arms and
+    # backboards into the same scale as the little figures at the gate.
+    u=xyz(cos(rot),sin(rot),0)*.603
+    v=xyz(-sin(rot),cos(rot),0)*.603
+    z=up*.603
     p=xyz(x,d,floor-.142)
-    for off in [-.603,.603]:
+    for off in (-.603,.603):
         a=p+u*off
-        rail.block(a+up*.157,u*.083,v*.251,up*.321,'Iron railing')
-        rail.block(a+up*.292,u*.074,v*.532,up*.074,'Iron railing')
-        rail.beam(a+up*.271+v*.188,a+up*.713+v*.281,.041,'Iron railing',6)
+        rail.block(a+z*.157,u*.083,v*.251,z*.321,'Iron railing')
+        rail.block(a+z*.292,u*.074,v*.532,z*.074,'Iron railing')
+        rail.beam(a+z*.271+v*.188,a+z*.713+v*.281,.025,'Iron railing',6)
     for j in range(6):
-        rail.block(p+up*.341+v*(j-2.5)*.079,u*1.706,v*.063,up*.043,'Chestnut slats')
+        rail.block(p+z*.341+v*(j-2.5)*.079,u*1.706,v*.063,z*.043,'Chestnut slats')
     for j in range(3):
-        rail.block(p+up*(.51+j*.089)+v*(.206+j*.017),u*1.706,v*.032,up*.074,'Chestnut slats')
+        rail.block(p+z*(.51+j*.089)+v*(.206+j*.017),u*1.706,v*.032,z*.074,'Chestnut slats')
 rail.flush('Iron, basalt and park benches')
 for x,d,h in [(-12.136,-6.329,1.989),(12.211,-8.311,2.064),(-16.048,-7.769,2.488),
-              (16.577,-6.62,2.326),(-20.334,-8.049,2.415),(20.314,-7.663,2.281)]:
-    city_lamp(x,d,floor-.132,h,power=18)
+              (16.577,-6.62,2.326),(-20.334,-8.049,2.415),(20.314,-7.663,2.281),
+              (-9.841,.974,2.319),(9.813,-2.242,2.392),(-6.986,-9.116,1.982),(6.941,-9.316,1.915)]:
+    city_lamp(x,d,floor-.132,.766*h,power=11)
+
+# At the gate, along the iron barrier and between the old palazzi.
+# Leave the arches clear so their lights still read at phone size.
+from civic import strollers
+apron_z=floor-.141
+clothes=('75534f','824237','3b5877','454136','ece0c7','629b99','b84c32','e69837')
+guests=[(x,d,apron_z,n) for x,d,n in (
+        (-8.694,-7.717,2),(-8.426,-8.497,1),
+        (-4.086,-9.384,2),(.982,-9.219,1),
+        (4.682,-9.137,2),(5.379,-8.787,1),
+        (9.829,-6.297,2),(13.784,-3.163,1),
+        (-13.375,-.038,1),(-16.152,-3.682,2),(11.266,3.162,2))]
+for a,b in ((.224,.36),(.433,.431),(.74,.908)):
+    p=approach(a,b)
+    guests.append((p.dot(east),p.dot(north),p.z,1))
+strollers('Piazza • visitatori',722,guests,clothes,.503)
+
+# A cast iron drinking fountain, the curved brass spout falling over a grate.
+fountain=Blocks()
+p=xyz(-8.62,-8.96,apron_z)
+fountain.beam(p,p+up*.053,.148,'Basalt pavers',12)
+fountain.beam(p+up*.04,p+up*.378,.077,'Iron railing',10,.062)
+fountain.beam(p+up*.36,p+up*.401,.087,'Iron railing',10,.047)
+a=p+up*.304
+b=a+east*.112
+c=b+east*.035-up*.069
+fountain.beam(a,b,.026,'Backlit brass')
+fountain.beam(b,c,.023,'Backlit brass')
+fountain.block(p+east*.178+up*.015,east*.188,north*.188,up*.031,'Basalt pavers')
+fountain.flush('Piazza • nasone')
+
+# Two canvas parasols shelter the little pavement café at the palazzo.
+surface('Tuscan canvas','b94d37',texture=('88382b',(6,7,5),.014))
+surface('Canvas lining','ead9ba',texture=('c7b394',(4,6,5),.014))
+tables=Blocks()
+for i,(x,d) in enumerate([(-14.481,-1.311),(-16.221,-.718)]):
+    p=xyz(x,d,apron_z)
+    tables.beam(p,p+up*1.04,.016,'Chestnut slats',6)
+    tables.beam(p+up*.201,p+up*.241,.194,'Canvas lining',12)
+    tables.beam(p,p+up*.071,.123,'Basalt pavers',9)
+    for j in range(12):
+        a=.333*i+j*pi/6
+        v=east*cos(a)+north*sin(a)
+        w=east*cos(a+pi/6)+north*sin(a+pi/6)
+        finish='Tuscan canvas' if (j+i)%2 else 'Canvas lining'
+        f=p+up*.795+v*.615
+        g=p+up*.795+w*.615
+        tables.panel([p+up*1.041,f,g],finish)
+        tables.panel([f,f-up*.071,g-up*.071,g],finish)
+    for j in range(3):
+        a=.69*i+j*2*pi/3
+        v=east*cos(a)+north*sin(a)
+        w=north*cos(a)-east*sin(a)
+        foot=p+v*.319
+        tables.beam(foot,foot+up*.146,.027,'Iron railing',5)
+        tables.block(foot+up*.139,v*.159,w*.177,up*.028,'Chestnut slats')
+        tables.block(foot+v*.079+up*.215,v*.025,w*.179,up*.137,'Chestnut slats')
+tables.flush('Palazzo • caffè')
+
 
 group('11  •  Via Sacra')
 flags=Blocks()
@@ -721,6 +839,13 @@ for side in [-1,1]:
         paving(a,b,d-length+.009,d-.009,rand(.138,.161),'Cut block')
         d-=length
 flags.flush('Hand-laid limestone paving')
+
+# Three walkers follow the sweep of the Via Sacra across the excavations.
+via=[]
+for u,d in [(-.17,-15.231),(.35,-15.037),(.06,-29.416)]:
+    x=trail(d)+u*path_radius
+    via.append((x,d,relief(x,d)+.082,1))
+strollers('Forum • Via Sacra',814,via,clothes,.49)
 
 
 def verge(side,d,h):
@@ -792,20 +917,21 @@ def remains(x,d,turn,n,w,h,depth):
 
 
 rng.seed(68411)
-for wall in [(-8.031,-17.53,-.246,6,1.318,1.378,1.292),
-             (-7.256,-23.316,-.272,8,1.214,1.753,1.126),
-             (-1.226,-26.281,-.197,4,1.308,1.094,1.147),
-             (-4.481,-30.84,.234,2,1.167,1.18,1.637),
-             (-3.632,-35.994,-.339,2,.883,1.4,1.573),
-             (6.971,-19.221,.179,5,.941,1.082,1.286),
-             (10.727,-22.926,.342,5,1.449,1.383,1.417),
-             (9.89,-39.072,-.117,4,1.728,1.573,2.08),
-             (8.338,-47.638,-.471,8,1.117,1.213,1.293),
-             (-14.492,-32.413,.271,4,1.454,1.526,1.681),
-             (-14.681,-48.619,-.316,6,1.183,2.223,1.913),
-             (-19.744,-24.051,-.193,5,1.224,1.342,1.211),
-             (19.823,-17.713,.278,5,1.231,1.14,1.078),
-             (21.317,-31.831,-.321,4,1.378,1.792,1.078)]:
+ruins = [(-8.031,-17.53,-.246,6,1.318,1.378,1.292),
+         (-7.256,-23.316,-.272,8,1.214,1.753,1.126),
+         (-1.226,-26.281,-.197,4,1.308,1.094,1.147),
+         (-4.481,-30.84,.234,2,1.167,1.18,1.637),
+         (-3.632,-35.994,-.339,2,.883,1.4,1.573),
+         (6.971,-19.221,.179,5,.941,1.082,1.286),
+         (10.727,-22.926,.342,5,1.449,1.383,1.417),
+         (9.89,-39.072,-.117,4,1.728,1.573,2.08),
+         (8.338,-47.638,-.471,8,1.117,1.213,1.293),
+         (-14.492,-32.413,.271,4,1.454,1.526,1.681),
+         (-14.681,-48.619,-.316,6,1.183,2.223,1.913),
+         (-19.744,-24.051,-.193,5,1.224,1.342,1.211),
+         (19.823,-17.713,.278,5,1.231,1.14,1.078),
+         (21.317,-31.831,-.321,4,1.378,1.792,1.078)]
+for wall in ruins:
     remains(*wall)
 
 
@@ -851,13 +977,14 @@ def fragment(x,d,h,r,broken=False):
         reliefs.flush('Acanthus')
 
 
-fragment(-8.271,-38.78,6.488,.559)
-fragment(-6.813,-31.247,5.393,.471)
-fragment(-5.12,-44.974,1.761,.577,True)
-fragment(-12.612,-24.12,2.796,.425,True)
-fragment(13.16,-29.842,4.737,.637,True)
-fragment(15.714,-28.19,6.236,.529)
-fragment(-19.014,-29.222,3.248,.571,True)
+columns = [
+    (-8.271,-38.78,6.488,.559), (-6.813,-31.247,5.393,.471),
+    (-5.12,-44.974,1.761,.577,True), (-12.612,-24.12,2.796,.425,True),
+    (13.16,-29.842,4.737,.637,True), (15.714,-28.19,6.236,.529),
+    (-19.014,-29.222,3.248,.571,True),
+]
+for column in columns:
+    fragment(*column)
 
 # Isolated fragments in the grass have lost their dressed corners and
 # settled at different inclinations. Keep their bases below the ground.
@@ -899,6 +1026,9 @@ surface('Myrtle','7c8b36',texture=('343f1b',(7,7,6),.127))
 surface('Crown','76864a',texture=('223824',(4,7,4),.103))
 haze(material('Crown'))
 boughs=Blocks()
+# Keep fine interior branches in the crown layer so a change of angle
+# cannot draw a naked fork in front of its own leaves.
+twigs=Blocks()
 outer_crown=[]
 verdure=Batch(['Pine shade','Pine tips','Cypress green','Olea','Myrtle','Crown'])
 sprays=Batch([foliage('Roman leaf '+s,s) for s in (
@@ -1003,15 +1133,15 @@ def trunk_curve(points,r,tip):
     grid_mesh('Twisting trunk',10,count,bark,'Pine bark')
 
 
-def branch(points,r,tip):
-    if len(points)>=3 and r>.066:
+def branch(points,r,tip,layer=boughs):
+    if layer is boughs and len(points)>=3 and r>.066:
         trunk_curve(points,r,tip)
         return
     for j,(a,b) in enumerate(zip(points,points[1:])):
         root=r+(tip-r)*j/(len(points)-1)
         top=r+(tip-r)*(j+1)/(len(points)-1)
         tangent=(b-a).normalized()
-        boughs.beam(a-tangent*root*.386,b+tangent*top*.386,root,'Pine bark',8,top)
+        layer.beam(a-tangent*root*.386,b+tangent*top*.386,root,'Pine bark',8,top)
 
 
 def umbrella(x,d,h,r,lean,hero=False):
@@ -1050,10 +1180,10 @@ def umbrella(x,d,h,r,lean,hero=False):
             origin=elbow.lerp(joint,rand(.248,1))
             wrist=origin.lerp(end,.497)+side*rand(-.14,.14)*r+v*.081*r
             knuckle=wrist.lerp(end,.56)+v*.098*r-up*r*.041
-            branch([origin,wrist,knuckle,end],h*.007,h*.0018)
+            branch([origin,wrist,knuckle,end],h*.007,h*.0018,twigs)
             for _ in range(5 if hero else 3):
                 tip=end+r*(v*rand(-.161,.129)+side*rand(-.168,.19)+up*rand(-.094,.108))
-                branch([wrist.lerp(knuckle,.716),tip],h*.0028,h*.0008)
+                branch([wrist.lerp(knuckle,.716),tip],h*.0028,h*.0008,twigs)
                 w=rand(.114,.189)*r
                 h_tip=rand(.084,.127)*r
                 foliage_clump(tip,w,h_tip,choose([0,0,1]),61 if hero else 13,needles=True)
@@ -1074,7 +1204,7 @@ def umbrella(x,d,h,r,lean,hero=False):
             for _ in range(5):
                 tip=crest(canopy+v*reach+side*rand(-.176,.174)*r-up*rand(.042,.154)*r)
                 joint=wrist.lerp(tip,.504)-up*.034*r+side*.027*r
-                branch([wrist,joint,tip],h*.0021,.00076*h)
+                branch([wrist,joint,tip],h*.0021,.00076*h,twigs)
                 w=rand(.062,.146)*r
                 foliage_clump(tip,w,w*rand(.491,.917),choose([0,1]),31,needles=True)
                 if hero and h>12:
@@ -1084,7 +1214,9 @@ def umbrella(x,d,h,r,lean,hero=False):
 def cypress(x,d,h):
     p=terrain(x,d,-.117)
     axis=xyz(rand(-.023,.025),rand(-.022,.024),1)
-    boughs.beam(p,p+axis*h*.913,h*.021,'Pine bark',7,h*.006)
+    root=p+axis*h*.158
+    boughs.beam(p,root,h*.021,'Pine bark',7,h*.019)
+    twigs.beam(root,p+axis*h*.913,h*.019,'Pine bark',6,h*.006)
     breadth=h*rand(.069,.094)
     for i in range(21):
         t=i/20
@@ -1105,39 +1237,42 @@ def olive(x,d,h,spread=1):
         q=p+h*(v*rand(.132,.367)*spread+up*rand(.539,.889))
         elbow=seed.lerp(q,.436)+v*h*.067
         mid=elbow.lerp(q,.518)+xyz(.027,.031,0)*h
-        branch([seed,elbow,mid,q],.016*h,.002*h)
+        branch([seed,elbow],.016*h,.011*h)
+        branch([elbow,mid,q],.011*h,.002*h,twigs)
         for k in range(6):
             m=q+xyz(rand(-.138,.13),rand(-.127,.124),rand(-.094,.087))*h
-            branch([mid,m],.006*h,.002*h)
+            branch([mid,m],.006*h,.002*h,twigs)
             w=h*rand(.064,.115)
             foliage_clump(m,w,w*.924,3,22)
 
 
 rng.seed(194)
-umbrella(-12.131,-2.094,14.332,3.799,1.744,True)
+umbrella(-12.131,-2.094,10.159,3.288,1.243,True)
 umbrella(-10.784,-27.219,5.893,2.866,.663,True)
-umbrella(14.37,-6.131,9.287,4.056,.763,True)
-umbrella(2.921,31.759,4.869,1.632,.383)
-umbrella(10.142,32.846,3.974,1.283,-.097)
-umbrella(-8.913,27.317,4.126,1.514,-.248)
+umbrella(14.37,-6.131,7.611,3.248,.763,True)
+umbrella(3.847,20.917,4.637,1.432,.383)
+umbrella(11.968,20.816,3.974,1.283,-.097)
+umbrella(-7.914,16.811,4.126,1.514,-.248)
 for x,d,h in [(9.416,-27.881,7.402),(7.697,-29.022,6.716),(6.624,-32.887,6.239),
               (7.557,-33.812,4.228),(-5.783,-19.497,4.175),(-14.638,-19.446,6.846),
               (11.282,-5.811,5.863),(-10.73,-2.726,4.41),(-11.691,-1.797,5.721),
-              (6.182,26.618,4.422),(5.562,27.743,3.821),(-15.381,18.175,3.993)]:
+              (5.12,20.119,3.616),(4.611,19.841,3.125),(-15.381,20.816,3.717)]:
     cypress(x,d,h)
 for x,d,h in [(-2.047,-20.613,3.119),(9.31,-41.627,5.332),(-12.311,-41.054,4.167),
               (-16.273,-28.686,4.363),(14.716,-18.474,3.635),(-10.378,-9.568,3.319)]:
     olive(x,d,h)
 
-# Gardens on the roof terraces and small stands between the houses.
-for d0,h0 in [(17.194,3.998),(27.917,3.361),(36.146,2.589),(45.19,1.813)]:
+# Small stands on the roof terraces sit on separate levels. Keep each
+# group of stems with its canopy as the rows separate with eye position.
+garden_stems = Blocks()
+for d0,h0 in [(12.334,3.196),(16.764,3.717),(24.915,3.155),(29.196,3.013)]:
     for i in range(28):
         x=rand(-18.177,18.127)
-        if 5.729<x<9.234 and d0>35: continue
-        d=d0+rand(-1.166,1.28)
+        if (5.251<x<9.176 and d0>15) or (d0<13 and abs(x)<1.86): continue
+        d=d0+rand(-.962,.765)
         h=h0*rand(.662,1.147)
         p=terrain(x,d)
-        boughs.beam(p,p+up*h*.805,h*.032,'Pine bark',5)
+        garden_stems.beam(p,p+up*h*.738,h*.024,'Pine bark',5)
         for j in range(12):
             a=j*2.4
             w=h*rand(.079,.157)
@@ -1146,7 +1281,21 @@ for d0,h0 in [(17.194,3.998),(27.917,3.361),(36.146,2.589),(45.19,1.813)]:
             foliage_clump(q,w,w*rand(.816,1.231),5)
 
 
+garden_stems.flush('Garden trunks')
+
+
 def shrub(x,d,r,loose=False):
+    # A clump buried in a ruin bakes almost black. Its crown and the wall
+    # have different depths and separate as the viewer passes the ruin.
+    reach = 1.44*r + .17
+    for wx,wd,turn,n,w,_,depth in ruins:
+        dx,dd = x-wx,d-wd
+        if (abs(dx*cos(turn)+dd*sin(turn)) < n*w*.5+reach and
+                abs(dd*cos(turn)-dx*sin(turn)) < depth*.55+reach):
+            return
+    for cx,cd,_,radius,*_ in columns:
+        if (x-cx)**2+(d-cd)**2 < (radius*2.19 + reach)**2:
+            return
     p=terrain(x,d,.141*r)
     for j in range(5):
         a=j*2.4
@@ -1170,7 +1319,7 @@ for side in [-1,1]:
     for i in range(21):
         shrub(side*rand(17.511,22.36),rand(-35.997,-12.216),rand(.281,.955),i%3==0)
     for i in range(14):
-        x,d=side*rand(17.275,27.847),rand(14.712,44.262)
+        x,d=side*rand(17.275,32.847),rand(14.712,31.773)
         p=terrain(x,d)
         h=4.956-.073*d
         for j in range(9):
@@ -1186,6 +1335,7 @@ olive(-20.911,-26.679,4.641)
 olive(19.264,-24.839,5.233)
 for x,d,r in [(-12.131,-2.094,1.01),(14.37,-6.131,.942),
               (-10.73,-2.726,.624),(-11.691,-1.797,.741),(11.282,-5.811,.803),
+              (-10.378,-9.568,.647),
               (-19.483,-6.146,.913),(19.652,-5.613,.809),(20.641,-4.926,.647)]:
     p=terrain(x,d)
     for j in range(16):
@@ -1195,6 +1345,14 @@ for x,d,r in [(-12.131,-2.094,1.01),(14.37,-6.131,.942),
         q=p+v*r
         boughs.block(q+up*.11,side*.394*r,-v*.184,up*.257,'Cut block')
         foliage_clump(p+v*.61*r+up*.201,r*.249,.257,4,8)
+
+# Clip a line of evergreens to the inside of the angled garden wall.
+for side in (-1,1):
+    for i in range(18):
+        x=2.313+i*.481
+        d=11.316-.595*max(0,x-8.114)
+        r=rand(.337,.552)
+        foliage_clump(terrain(side*x,d,.291),r,r*rand(.713,1.161),4)
 
 # Smaller, lighter terminal shoots soften the outline of the nearest
 # pine, particularly where its crown is silhouetted against the sky.
@@ -1208,6 +1366,7 @@ for p,w,h in outer_crown:
         tip=p+xyz(cos(a)*radius,sin(a)*radius,h*rise)
         foliage_clump(tip,size,size*rand(.686,1.129),choose([0,1,1]),9,needles=True)
 boughs.flush('Twisted boughs')
+twigs.flush('Evergreen canopy • branch tips')['breeze'] = .37
 cover=verdure.flush('Evergreen canopy')
 cover['breeze'] = .41
 cover.data.polygons.foreach_set('use_smooth',[True]*len(cover.data.polygons))
@@ -1281,3 +1440,39 @@ for i in range(456):
     x,d=rand(17.933,22.126)*choose([-1,1]),rand(-35.927,-12.132)
     oats(x,d,rand(.123,.489),rand(.383,.881),11)
 herbs.flush('Forum meadow')['breeze'] = .38
+
+# Carry the view over the last line of palazzi into the rolling Campagna.
+# The ground follows the same receding grade as the streets around the forum.
+from city_districts import District, ridge
+
+group('14  •  Castelli Romani')
+ridge('Alban Hills',618,59,-13.63,2.43,.659,('72687a','5f6275'))
+latium = ridge('Roman farmland',297,45,-9.25,1.49,.506,
+               ('928356','646241','5c5b37','666a41'),trees=288)
+# Villas at the limit of the fields share their wooded ridge pass so
+# the little foundations stay on the same hills during a dolly or tilt.
+villas = District('Wooded ridge • Pasture villas',1482,.476)
+rr = villas.rng
+cypresses = city_parts()
+for start in (-35,-31,-24,-19,-11,-7,2,13,18,22,34):
+    x = start
+    for _ in range(rr.randint(2,5)):
+        d = rr.uniform(39.7,44.6)
+        w = rr.uniform(1.02,1.72)
+        x += w+rr.uniform(.04,.27)
+        h = rr.uniform(.92,1.52)
+        villas.house(x,d,latium(x,d)-.567,w,1.12,h,3,
+                     rr.choice(('cream','ochre','rose','sandstone')),'tile',
+                     rr.uniform(-.26,.36),style='hip',rise=.197,bays=3,chimneys=0)
+        # Split dark groups of narrow cypresses against the limewash.
+        yard = d-.873
+        for i,(dx,hgt) in enumerate(((-.37,.787),(-.241,1.029),(.328,.716))):
+            if sin(3.34*x+.72*d+i)<-.362:
+                continue
+            xx,dd=x+dx*w,yard+.121*sin(x+i)
+            zz = latium(xx,dd)-.211
+            rad = .124*hgt
+            cypresses.vertical(xx,dd,zz,zz+.351,rad*.231,'493d2b',n=5)
+            cypresses.vertical(xx,dd,zz+.277,zz+.704*hgt,rad*.841,'474832',rad,n=6)
+            cypresses.vertical(xx,dd,zz+.704*hgt,zz+1.412*hgt,rad,'595e3b',rad*.127,6)
+villas.finish(cypresses,0,0,0)

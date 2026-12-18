@@ -10,8 +10,10 @@ import android.view.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.exp
@@ -21,9 +23,23 @@ import kotlin.math.hypot
 internal class SceneTilt {
     var offset by mutableStateOf(Offset.Zero)
         private set
+    var motionEnabled by mutableStateOf(ValueAnimator.areAnimatorsEnabled())
+        private set
 
     suspend fun observe(activity: Activity) {
-        if (!ValueAnimator.areAnimatorsEnabled()) return
+        // One listener for the sensor, renderer and sky. This runs only while
+        // resumed, including on devices without a gravity sensor.
+        val changes = ValueAnimator.DurationScaleChangeListener { motionEnabled = it > 0f }
+        ValueAnimator.registerDurationScaleChangeListener(changes)
+        try {
+            motionEnabled = ValueAnimator.areAnimatorsEnabled()
+            snapshotFlow { motionEnabled }.collectLatest { if (it) trackGravity(activity) }
+        } finally {
+            ValueAnimator.unregisterDurationScaleChangeListener(changes)
+        }
+    }
+
+    private suspend fun trackGravity(activity: Activity) {
         val manager = activity.getSystemService(SensorManager::class.java) ?: return
         val sensor = manager.getDefaultSensor(Sensor.TYPE_GRAVITY)
             ?: manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
@@ -51,7 +67,7 @@ internal class SceneTilt {
                 if ((filtered - offset).getDistanceSquared() > .000025f) offset = filtered
             }
         }
-        if (!manager.registerListener(listener, sensor, 8_333)) return
+        if (!manager.registerListener(listener, sensor, 16_667)) return
         try {
             awaitCancellation()
         } finally {

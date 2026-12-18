@@ -1,12 +1,13 @@
 """A farm-scale biogas works in the German hill country, run by landscapes.py."""
-from math import degrees
-from hillside import aim_camera, color, key, moments, foliage, pitch
+from math import radians
+from hillside import aim_camera, color, key, moments, foliage
 
 wide = 'wide' in args
-if not wide:
-    # Leave grass around the digesters and space for the bend in the lane.
-    offset = sc.camera.rotation_euler.to_matrix() @ Vector((.37,-.6,27))
-    aim_camera(sc.camera.location+offset, degrees(pitch))
+# Open up the pasture around the tanks and see across both lids to the farm.
+distance, target = (164.,3.45) if wide else (196.,3.)
+elevation = 12.8
+angle = radians(elevation)
+aim_camera(xyz(.35,-distance*cos(angle),target+distance*sin(angle)),elevation,350)
 extent = 18 if wide else 15
 yard = -1.65
 east, north = xyz(1,0,0), xyz(0,1,0)
@@ -364,7 +365,7 @@ def farmhouse(x,d,z,theta,w,length,wall,rise,engine=False,barn=False):
 farmhouse(3.246,-9.138,yard,-.614,5.42,7.71,2.887,1.926,True)
 
 
-def ground(x,d):
+def natural_height(x,d):
     front=max(0,-d-10)
     slope=min(1,front*.117)
     hill=min(1,max(0,(d-8)*.058))
@@ -375,6 +376,34 @@ def ground(x,d):
     upland+=far*(undulation+.159*sin(.173*d+.51*x)+.382*exp(-.083*(x+8.46)**2))
     crest=max(0,d-55.31)
     return base+upland-crest*crest*.087
+
+
+# Stagger the farmstead along the contours. The threshing barn sits at the
+# end of the tractor lane, in the gap above the two digester caps.
+holdings = [
+    (-1.62,27.45,-.944,2.794,4.35,1.285,1.118,True),
+    (-7.31,26.91,.817,2.276,3.306,1.145,.904,False),
+    (-13.54,21.25,.792,3.29,4.362,1.326,1.124,False),
+    (13.85,20.3,-.733,2.862,4.76,1.231,1.116,False),
+]
+terraces = []
+for x,d,theta,w,l,*_ in holdings:
+    c,s=cos(theta),sin(theta)
+    u,v=x-s*l/2,d+c*l/2
+    terraces.append((u,v,c,s,w/2,l/2,natural_height(u,v)))
+
+
+def ground(x,d):
+    # A level apron below each foundation eases into the sloping meadow.
+    z=natural_height(x,d)
+    if 15<d<36:
+        for u,v,c,s,w,l,h in terraces:
+            a,b=x-u,d-v
+            edge=max(abs(a*c+b*s)-w,abs(b*c-a*s)-l)
+            if edge<2:
+                t=min(1,(2-edge)/1.65)
+                z+=(h-z)*t*t*(3-2*t)
+    return z
 
 
 def field(x,d,h=0):
@@ -457,21 +486,18 @@ for parcel,side in [(3,1),(4,-1)]:
             return field(x,d,.013)
         grid_mesh('Stubble rows',64,1,wheel_marks,'Stubble' if n%5 else 'Furrow')
 
-grid_mesh('Farm pasture',336,243,
-          lambda i,j:field(-36+i*72/336,-69+(69+boundary(-36+i*72/336,0))*j/243),
+grid_mesh('Farm pasture',336,275,
+          lambda i,j:field(-36+i*72/336,-79+(79+boundary(-36+i*72/336,0))*j/275),
           'Summer meadow')
-for x,d,theta,w,l,h,g,barn in [(-2.92,25.9,-.944,2.794,4.35,1.285,1.118,True),
-                              (-6.36,26.35,.887,2.276,3.306,1.145,.904,False),
-                              (-13.86,21.64,.792,3.29,4.362,1.326,1.124,False),
-                              (11.91,19.18,-.733,2.862,4.76,1.231,1.116,False)]:
+for x,d,theta,w,l,h,g,barn in holdings:
     farmhouse(x,d,ground(x,d)-.047,theta,w,l,h,g,barn=barn)
 
 
 # A two-rut tractor lane makes a broad turn across the meadow and rejoins
 # the gravel apron between the engine-room door and the digester steps.
-knots=[(-27,-50),(-18,-42),(-12,-34),(-5.4,-25.6),(-.14,-19.8),
+knots=[(-44,-70),(-35,-60),(-27,-50),(-18,-42),(-12,-34),(-5.4,-25.6),(-.14,-19.8),
        (1.132,-16.34),(-.722,-13.1),(-5.92,-10.4),(-10.09,-8.47),
-       (-13.22,-3.44),(-13.86,3.9),(-10.15,14.34),(-4.01,22),(-2.76,26),(-2.36,29)]
+       (-13.22,-3.44),(-13.86,3.9),(-11.53,14.34),(-6.18,24.1),(-1.62,27.45),(1.6,29.77)]
 
 
 def lane(t):
@@ -492,15 +518,15 @@ group('11  •  Tractor lane')
 for center,width,h,tone in [(0,2.45,.042,'Tracks'),(0,2.25,.059,'Ochre track'),
                             (-.731,.591,.074,'Limestone chippings'),(.731,.591,.074,'Limestone chippings'),
                             (0,.326,.074,'Headland')]:
-    grid_mesh('Wheel tracks',10,308,
-              lambda i,j:verge(j*(len(knots)-3)/308,
+    grid_mesh('Wheel tracks',10,364,
+              lambda i,j:verge(j*(len(knots)-3)/364,
               center+(i/10-.5)*width*(1+.051*sin(1.92*j)+.033*sin(4.761*j)),h),tone)
 
 
 rng.seed(793)
 chippings=Batch(['Rebate','Concrete','Chalk plaster'])
 for j in range(923):
-    t=rand(.683,6.337)
+    t=rand(2.683,8.337)
     side=choose([-1,1])
     p=verge(t,side*rand(.351,1.18),.068)
     r=rand(.013,.047)
@@ -513,6 +539,11 @@ chippings.flush('Gravel')
 
 def lane_distance(x,d):
     return min((x-u)**2+(d-v)**2 for u,v in lane_samples)**.5
+
+
+def footpath_x(d):
+    # Follow the diagonal from the engine-room threshold to the gravel verge.
+    return 1.62+(d+9.304)*.245/.356
 
 
 lane_samples=[lane(i/24) for i in range((len(knots)-3)*24+1)]
@@ -530,10 +561,10 @@ for j in range(4):
         for h in [.354,.841]:
             tube(last+up*h,p+up*h,.018,'Zinc',6)
     last=p
-for i in range(7):
-    x,d=2.053+i*.047,-9.31-i*.433
-    slab(x,d,ground(x,d)+.052,1.217,.397,.11,'Concrete',.017)
-for x,d in [(1.096,-11.08),(-8.153,-7.94)]:
+for i in range(8):
+    d=-9.304-i*.356
+    box(field(footpath_x(d),d,.016),(1.217,.397,.178),'Concrete',.017,-yaw-.603)
+for x,d in [(1.754,-10.89),(-8.153,-7.94)]:
     p=field(x,d)
     tube(p,p+up*.617,.064,'Black enamel')
     tube(p+up*.617,p+up*.741,.063,'Amber')
@@ -623,6 +654,12 @@ def tree(x,d,h,poplar=False,wind=False):
             crown(q,w,w*rand(.9,1.27),1 if i%3 else 2,19,wind)
 
 
+def hedge_clear(x,d,r):
+    if d<30 and lane_distance(x,d)<1.37+r: return False
+    return all(abs((x-u)*c+(d-v)*s)>w+r+.18 or abs((d-v)*c-(x-u)*s)>l+r+.18
+               for u,v,c,s,w,l,_ in terraces)
+
+
 rng.seed(8591)
 for i in range(3580):
     x=rand(-32,32)
@@ -635,17 +672,18 @@ for i in [2,3,4,5]:
         if sin(.539*x+2.12*i)<-.154: continue
         d=boundary(x,i)+rand(-.33,.33)
         r=rand(.105,.222)
+        if i==2 and not hedge_clear(x,d,r): continue
         crown(field(x,d,.065),r,r*rand(.8,1.43),5)
         if rand(0,1)<.17:
             crown(field(x,d,.276),.18,rand(.14,.311),5)
-for x,d,h in [(-7.93,28,4.376),(-6.564,28.4,4.273),(-5.287,27.8,4.387),
-              (13.44,24,4.944),(14.49,22.6,4.88),(15.61,24,4.33)]:
+for x,d,h in [(-7.21,30.45,4.376),(-6.02,30.91,4.273),(-4.83,30.32,4.387),
+              (13.12,25,4.944),(14.49,26.1,4.88),(15.61,26.9,4.33)]:
     tree(x,d,h,True,True)
-for x,d,h in [(-13.32,24.33,2.9),(-11.4,22.9,3.15),(-9.92,24.92,3.551),
-              (-6.36,23.17,1.249),(-4.73,24.2,1.494),(-1.12,29.58,3.538),
-              (2.56,28.53,2.672),(4.32,27.15,2.512),(6.322,25.86,2.214),
-              (8.75,23.42,3.012),(10.322,23.85,2.891),(12.721,23.8,3.627),
-              (-10.94,17.45,2.837),(-8.45,17.3,1.944),(-13.815,7.13,3.464)]:
+for x,d,h in [(-12.78,25.41,2.9),(-10.93,23.04,3.15),(-10.77,24.6,3.551),
+              (-4.54,22.93,1.249),(-3.31,23.74,1.494),(-3.21,32.21,3.11),
+              (3.49,27.59,2.672),(5.72,27.15,2.512),(7.29,25.86,2.214),
+              (8.92,23.42,3.012),(10.322,23.85,2.891),(12.721,23.8,3.627),
+              (-12.84,17.45,2.837),(-11.15,20.21,1.944),(-15.85,7.13,3.464)]:
     tree(x,d,h)
 if wide:
     for x,d,h in [(-14.91,-5.72,5.73),(-17.431,-3.54,6.67),(-15.471,7.282,5.01),
@@ -656,13 +694,14 @@ for i in range(183):
     x=rand(-16,16)
     d=20.13+.633*sin(x*.54)
     r=rand(.141,.32)
-    if abs(x)<4.5: continue
+    if abs(x)<4.5 or not hedge_clear(x,d,r): continue
     crown(field(x,d,r*.31),r,r*rand(.63,1.1),6,6)
-for x,d in [(-12.73,23.14),(-8.736,23.8),(-5.238,24.295),(.461,24.69),
+for x,d in [(-12.73,23.14),(-8.736,23.8),(-4.38,22.34),(.461,24.69),
             (4.72,23.703),(8.34,24.387),(11.537,18.03)]:
     for j in range(16):
         u,v=x+rand(-.873,.827),d+rand(-.354,.341)
         r=rand(.081,.243)
+        if not hedge_clear(u,v,r): continue
         crown(field(u,v,r*.267),r,r*.857,6,9)
 
 
@@ -750,12 +789,15 @@ def corn(p,height,moving):
     if len(maize_static.vs)>150000: maize_static.flush('Maize stand')
 
 
+maize_corner=(-3.45,-48.4)
+
+
 def row(i,j):
-    return -5.058+1.23*i+.943*j,-46.21+1.238*i-1.961*j
+    return maize_corner[0]+1.23*i+.943*j,maize_corner[1]+1.238*i-1.961*j
 
 
 def cornfield(x,d):
-    u,v=x+5.058,d+46.21
+    u,v=x-maize_corner[0],d-maize_corner[1]
     return u*1.961+v*.943>0 and u*1.238-v*1.23>0
 
 
@@ -763,12 +805,13 @@ def plough(i,j):
     return field(*row(i*.5,j*.5),.055)
 
 
-grid_mesh('Worked earth',51,52,plough,'Maize field')
+# Keep the outer furrows on the pasture even in the uncropped model.
+grid_mesh('Worked earth',39,28,plough,'Maize field')
 rng.seed(1285)
-for i in range(24):
-    for j in range(22):
+for i in range(20):
+    for j in range(15):
         x,d=row(i,j)
-        if d<(-47 if wide else -68) or x>extent+1: continue
+        if d<(-52 if wide else -68) or x>extent+1: continue
         p=field(x+rand(-.081,.081),d+rand(-.097,.097))
         h=(4.485-.037*i+.054*j)*rand(.921,1.081)
         corn(p,h,(i+2*j)%4==0 or min(i,j)==0)
@@ -818,7 +861,8 @@ for i in range(6530):
     x=rand(-extent,extent)
     d=rand(-46 if wide else -64,-9.3)
     if cornfield(x-.5,d-.5) or lane_distance(x,d)<1.132: continue
-    if d>-12.1 and 1.23<x<5.31: continue
+    if d>-12.36 and abs(x-footpath_x(d))<1.21: continue
+    if d>-11.1 and 1.23<x<5.31: continue
     p=field(x,d,-.037)
     blotch=sin(.33*x+.72*d)+.72*sin(.435*x-.293*d)
     h=rand(.191,.428)*(.91+.169*blotch)
@@ -841,9 +885,11 @@ for j in range(637):
     if lane_distance(x,d)<1.16: continue
     grass(field(x,d),rand(.156,.381),rand(.24,.537),15)
 for i in range(753):
-    t=rand(.551,6.342)
+    t=rand(2.551,8.342)
     side=choose([-1,1])
     p=verge(t,side*rand(1.19,1.67),-.021)
+    d=p.dot(north)
+    if d>-12.36 and abs(p.dot(east)-footpath_x(d))<.95: continue
     grass(p,rand(.151,.309),rand(.156,.346),16)
     if i%12==0: wildflowers(p,.434,choose([1,2,2]),6)
     if i%3==0:

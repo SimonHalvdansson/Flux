@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.edit
 import androidx.core.content.res.ResourcesCompat
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.NavigationEventTransitionState
@@ -392,6 +393,7 @@ private fun SceneLighting() {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun Setting(
     title: String,
@@ -432,8 +434,20 @@ internal fun Setting(
         }
         Column(Modifier.weight(1f)) {
             Ink(title, 16, 680)
-            if (detail.isNotBlank())
-                Ink(detail, 13, 565, color = LocalContentColor.current.copy(alpha = .8f))
+            val secondary = LocalContentColor.current.copy(alpha = .8f)
+            if (checked != null && detail.isNotBlank()) {
+                // Either description can wrap at large font sizes.
+                AnimatedContent(
+                    targetState = detail,
+                    transitionSpec = {
+                        (fadeIn(tween(155, delayMillis = 70)) togetherWith fadeOut(tween(95)))
+                            .using(SizeTransform { _, _ -> MotionScheme.expressive().defaultSpatialSpec() })
+                    },
+                    label = "Switch description",
+                ) { Ink(it, 13, 565, color = secondary) }
+            } else if (detail.isNotBlank()) {
+                Ink(detail, 13, 565, color = secondary)
+            }
         }
         if (checked != null) Switch(checked, null)
         else Glyph(R.drawable.ic_dashboard_next, size = 16)
@@ -456,6 +470,15 @@ private fun Preferences(market: Market, navigate: (Sheet) -> Unit) {
         R.drawable.ic_settings_background,
     ) {
         context.startActivity(Intent(context, ScenePickerActivity::class.java))
+    }
+    val model = AppearancePreferences.usesModel(prefs)
+    Setting(
+        stringResource(R.string.scenes_3d),
+        stringResource(if (model) R.string.scenes_model else R.string.scenes_depth),
+        R.drawable.ic_scene_model,
+        checked = model,
+    ) {
+        prefs.edit { putBoolean(AppearancePreferences.SCENES_3D, !model) }
     }
     val time = AppearancePreferences.fixedMinutes(prefs)
     Setting(

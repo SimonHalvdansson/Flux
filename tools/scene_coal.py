@@ -1,15 +1,21 @@
 """Brick riverside powerhouse in late autumn. Loaded by landscapes.py."""
 
-from hillside import color, foliage
+from math import radians
+from hillside import aim_camera, color, foliage
 
 # Fit the chimney and quay between the price and the chart.
-setback = 18 if 'wide' in args else 60
-pull_back(setback)
+wide = 'wide' in args
+distance, target = (196.,4.04) if wide else (220.,4.82)
+elevation = 12.9
+tilt = radians(elevation)
+aim_camera(xyz(0,-distance*cos(tilt),target+distance*sin(tilt)),elevation,distance+90)
+for layer in range(5):
+    sc.objects[f'Valley {layer}'].parent = sc.objects['Sun and sky']
 
 group('09  •  Navigation and quay')
 # This reach is sheltered by the quay. Dampen the inlet's small waves so
 # the warm window streaks remain legible between the cold reflected hills.
-water(-2.05, -87, setback=setback)
+water(-2.05, near=-105, far=4, setback=distance-focus+6)
 canal = bpy.data.objects['Inlet']
 canal.scale.z = .38
 canal.location.z = -2.05*(1-canal.scale.z)
@@ -69,8 +75,8 @@ def masonry(name, dark, warm, joint, course):
 masonry(brick, '843829', 'bc5e3d', 'a9755e', .116)
 masonry('Kiln', '753324', 'b2563a', '93604b', .108)
 masonry('Limewash', 'c1af97', 'fff6e6', 'dfd0bd', .108)
-slab(0, 7.5, -1.4, 54, 24, 2.68, 'Quay blocks')
-slab(0, -4.55, -.02, 54, .81, .18, 'Concrete')
+slab(0, 7.5, -1.4, 64, 24, 2.68, 'Quay blocks')
+slab(0, -4.55, -.02, 64, .81, .18, 'Concrete')
 group('10  •  Masonry joints')
 # The lowest course is stained by the waterline. Narrow offset joints sit
 # behind the coping and keep the masonry from reading as a tiled pattern.
@@ -78,15 +84,15 @@ stonework = [surface('Riverstone %d'%i, tone, .68, .04, (shadow, (3, 4, 7), .056
              for i, (tone, shadow) in enumerate([('ab957c','6c675d'), ('9c8574','53493d'),
                          ('93816d','534f45'), ('91897d','605952'), ('635f4b','383e34')])]
 for j in range(5):
-    x = -19+rand(-.5,.1)
-    while x < 18:
+    x = -30+rand(-.5,.1)
+    while x < 30:
         length = rand(.63, 1.19)
         tone = choose(stonework[:4]) if j < 4 else stonework[4]
         slab(x+length/2, -4.57+rand(-.026,.026), -.316-.394*j, length-.009,
              .576, .386, tone, .023)
         x += length
 group('09  •  Railings')
-for i in range(-7, 7):
+for i in range(-10, 10):
     x = 2.94*i+.46
     slab(x, -4.5, .34, .27, .38, .63, 'Quay blocks')
     slab(x, -4.5, .67, .37, .45, .074, 'Concrete')
@@ -379,9 +385,9 @@ cloud.visible_shadow = False
 group('11  •  Copper woods')
 leaves.palette = [foliage('Leaf '+tone,tone) for tone in
                   ('c17a22','99482a','ca6227','e49321','faad33')]
-slab(0, 16, 0, 54, 9, .32, 'Wheat')
-for i in range(76):
-    x, d = rand(-26, 26), rand(11, 17)
+slab(0, 16, 0, 64, 9, .32, 'Wheat')
+for i in range(88):
+    x, d = rand(-31, 31), rand(11, 17)
     pine(xyz(x, d, .06), rand(2.5, 5.2), 1.43)
     rock(xyz(x, d, -.1), (2.4,2.1,rand(1.01,2.48)))
 for x,d,h in [(-13,3,6),(-10.6,6,7),(-8.8,8,5.1),(-6,9,4.8),(-3.6,10,5.4),
@@ -391,11 +397,11 @@ for x,d,h in [(-13,3,6),(-10.6,6,7),(-8.8,8,5.1),(-6,9,4.8),(-3.6,10,5.4),
 for x,d,h in [(-14.4,-.5,7.4),(-10.6,.8,8.18),(11,-1,8.9),(14,4,5.44)]:
     pine(xyz(x,d,-.1), h, 1.4)
 for sign in (-1,1):
-    for offset in (18.6,21.3,24.7):
+    for offset in (18.6,21.3,24.7,28.1):
         birch(xyz(sign*offset, 2, 0), 5.6 + cos(offset), 1.36)
         pine(xyz(sign*(offset+.7), 6, -.12), 6.7, 1.45)
     for i in range(65):
-        x, d = sign*rand(9,25), rand(-10,-4.2)
+        x, d = sign*rand(9,29), rand(-10,-4.2)
         r = rand(.36,1.58)
         p = xyz(x,d,-2.14+.205*(d+10))
         stone = rock(p,(r,1.9*r,r))
@@ -403,7 +409,7 @@ for sign in (-1,1):
             stone.data.materials[0] = material('Lichen')
         if i%3==0: planting(p+up*r,.66,4)
 for i in range(151):
-    x = choose([-1,1])*rand(9.1,25)
+    x = choose([-1,1])*rand(9.1,29)
     d = rand(-3.9,3)
     rock(xyz(x,d,.04),(.71,1.22,rand(.34,1.1)))
     planting(xyz(x,d,.47),.65,2)
@@ -411,29 +417,37 @@ for i in range(151):
 # A shallow bend in the canal. The near bank wraps around the wider camera
 # so that both compositions include the towpath and the water's reflection.
 group('12  •  Towpath')
-wide = 'wide' in args
 rng.seed(466)
+bank_span = 34 if wide else 29
+path_end = -27 if wide else -41
+
+
 def edge(x):
-    return (-37 if wide else -50)+.97*x+1.65*cos(x*.47)+.27*sin(x*2.4)
+    # Round the tip of the promontory before it reaches the far quay.
+    bend=x if x<16 else 16+6*(1-exp(-(x-16)/6))
+    return (-39 if wide else -51)+.97*bend+1.65*cos(x*.47)+.27*sin(x*2.4)
 def path_x(d):
     t = d + (52 if wide else 77)
-    return (11.72 if wide else 5.84)+t*.278-1.55*cos(.155*t+.08)
+    # Keep curving around the inlet until the rails leave the moving frame.
+    turn = max(0,d-path_end+17)
+    return (11.72 if wide else 5.84)+t*.278-1.55*cos(.155*t+.08)+.038*turn*turn
 def shore(x,d):
     t = edge(x)-d
     ripple = .23*sin(.45*x+.23*d)+.12*sin(.61*x-.13*d)+.045*sin(1.2*x+.4*d)
     verge = max(.04, min(1, .59*(abs(x-path_x(d))-1.86)))
     return -2.48+min(1,max(0,t*.147))*(1.63+verge*ripple)
 def path(i,j):
-    d = -119+(.302 if wide else .261)*j
+    d = -119+(119+path_end)*j/294
     width = 4.82+.142*sin(3.64*d)+.076*sin(.81*d)
     x = path_x(d)+(i/14-.5)*width
     return xyz(x,d,shore(x,d)+.04-.024*abs(i-7)/7)
-grid_mesh('Canal bank',150,310,lambda i,j:xyz(i*.25-18.75,j*.34-120,shore(i*.25-18.75,j*.34-120)),'Wheat')
+grid_mesh('Canal bank',bank_span*8,320,lambda i,j:
+          xyz(i*.25-bank_span,j*.34-120,shore(i*.25-bank_span,j*.34-120)),'Wheat')
 grid_mesh('Towpath',14,294,path,'Towpath')
 
 # Split rails, dark end-grain feet and warm weathered wood.
-for i in range(29 if wide else 25):
-    d = (-30 if wide else -42)-i*3.13
+for i in range(30 if wide else 25):
+    d = path_end-i*3.13
     x = path_x(d)-2.64
     p = xyz(x,d,shore(x,d))
     top = p+up*rand(.9,1.04)+xyz(rand(-.049,.049),0,0)
@@ -445,8 +459,8 @@ for i in range(29 if wide else 25):
     prev, prev_top = p, top
 
 # Clusters of water-worn rocks, with quieter pockets between them.
-for x, scale in [(-16,1.41),(-10,.76),(-6.22,1.64),(-3.4,1.12),(1.56,.72),
-                 (6.27,1.4),(8.34,.89),(13,1.23),(16.8,1.1)]:
+for x, scale in [(-20,1.16),(-16,1.41),(-10,.76),(-6.22,1.64),(-3.4,1.12),(1.56,.72),
+                 (6.27,1.4),(8.34,.89),(13,1.23),(16.8,1.1),(21.3,.96)]:
     d = edge(x)-3.37
     for j in range(6):
         a = j*2.4
@@ -458,7 +472,7 @@ for x, scale in [(-16,1.41),(-10,.76),(-6.22,1.64),(-3.4,1.12),(1.56,.72),
 # blade carpet in the ground pass and animate only the seed heads above it.
 sward = Batch([foliage('Sedge '+h,h) for h in
                ('464e25','67712c','909138','c1af68','c58d42','80502b','75412c','b04b1c','ed9f46')])
-spread = 18 if wide else 11
+spread = 26 if wide else 19
 for i in range(38400):
     x = rand(-spread,spread)
     d = rand(-72 if wide else -113,edge(x)-1.37)
@@ -513,8 +527,9 @@ for i in range(18):
         p = xyz(x+rand(-.8,.8),d+rand(-1.7,1.7),-2.037)
         sward.leaf(p,p+xyz(.202*cos(a),.202*sin(a),.01),.103,a-yaw+pi/2,choose((4,7,8)),.022)
 sward.flush('Sedge meadow')
-for x, d, h in [(-10.74,-68,5.62),(-9.41,-85,5.26),(16.34,-74,5.7),(8.73,-105,2.92)]:
-    if wide: d += 18
+near_trees = ([(-16.34,-62,5.51),(-14.41,-73,4.26),(19.74,-52,4.2)] if wide else
+              [(-10.74,-68,5.62),(-9.41,-85,5.26),(16.34,-74,5.7),(8.73,-105,2.92)])
+for x,d,h in near_trees:
     birch(xyz(x,d,shore(x,d)),h,1.42)
 
 

@@ -1,5 +1,21 @@
 """Wind farm. Built with the shared helpers in landscapes.py."""
 
+from math import radians
+from country_homes import Frame, finish
+from hillside import aim_camera, color, key, moments, palettes
+
+# Look down the chain of islets from across the cape. The longer lens keeps
+# the third rotor legible and separates it from the headland behind it.
+distance = 140 if 'wide' in args else 154
+elevation = 13.7
+angle = radians(elevation)
+eye = xyz(-3.4, -distance*cos(angle), 4.24+distance*sin(angle))
+aim_camera(eye, elevation, 290)
+for i in range(5):
+    layer=sc.objects['Valley %d'%i]
+    layer.parent = sc.objects['Sun and sky']
+    layer.location.z += i*.49*(1+(71-8*i)/focus)
+
 # A headland facing the North Sea. The CSV is shared with the moving rotors.
 table=Path(__file__).resolve().parents[1]/'app/src/main/assets/hillside/wind/turbines.csv'
 hubs=[tuple(map(float,row.split(','))) for row in table.read_text().splitlines()]
@@ -29,8 +45,8 @@ surface('Signal','ff5726',.33,.05,glow=1.64)
 surface('Teal','28697a',.34,.28)
 # Enclose the channel with tapering, wooded granite headlands. A broken
 # tidal band follows world height, including the low skerry in the middle.
-from hillside import color
-water(-1.65, -8.4)
+# Leave open water on the port side even at maximum landscape orbit.
+water(-1.65, -58, 54, setback=distance-focus+16)
 surface('Tidal granite','777775',.62,texture=('343a42',(2.2,1.82,4.7),.095))
 turf=surface('Cape turf','657443',.9,texture=('1f3929',(1.28,1.12,1.86),.09))
 nt=turf.node_tree
@@ -52,6 +68,87 @@ nt.links.new(tide.outputs[0],shore.inputs[0])
 shore.inputs[1].default_value=color('343f3a')
 nt.links.new(tint,shore.inputs[2])
 nt.links.new(shore.outputs[0],base)
+
+# Carry the inlet beneath a continuous, tidal shore. Its lower slopes
+# run into the mountain foot, with low shelves between wooded inlets.
+def foreshore(x,t):
+    bay = 42 + 3.33*sin(.169*x+.31) + 1.41*cos(.43*x) + .31*sin(1.39*x)
+    d = bay + t
+    grain = .092*sin(.77*x+d*.54) + .044*cos(2.34*x-d) + .017*sin(4*x+2.41*d)
+    crest = .62 + .27*cos(.396*x+.14*d) + .145*sin(.72*x-d*.19) + grain
+    slope = min(1,max(0,(t+1.5)*.081))
+    shoulder = .39*sin(.176*x+.91)+.31*sin(.56*x+.19*d)+.12*cos(1.23*x-.11*d)
+    # Keep the entire back edge of the water below the bank, even at the
+    # deepest inlet. Bleed the rolling heath into the foothills above it.
+    fold = 58.7+1.87*cos(.24*x)+1.33*sin(.57*x)+.38*sin(1.36*x)
+    z = -1.94 + slope*(.81+crest) + grain + slope*slope*(.29+shoulder)
+    z = max(z,-1.11+.12*sin(x+.24*d)-.79*max(0,53.2-d))-.48*max(0,d-fold)
+    return xyz(x,d,z)
+
+def coastal_mist(mat):
+    nt=mat.node_tree
+    mist=nt.nodes.new('ShaderNodeEmission')
+    for frame,phase in moments:
+        key(mist.inputs[0], 'default_value', color(palettes[phase][7],.88),frame)
+    # Depth, rather than height, softens the tree line as the inlet curves
+    # away. Match the slope and crown haze so roots sit within the bank.
+    depth=nt.nodes.new('ShaderNodeVectorMath')
+    depth.operation='DOT_PRODUCT'
+    depth.inputs[1].default_value=xyz(0,1,0)
+    nt.links.new(nt.nodes.new('ShaderNodeNewGeometry').outputs['Position'],depth.inputs[0])
+    air=nt.nodes.new('ShaderNodeMapRange')
+    air.interpolation_type='SMOOTHSTEP'
+    for i,value in enumerate((42.,59.,.59,.85),1):
+        air.inputs[i].default_value=value
+    nt.links.new(depth.outputs['Value'],air.inputs[0])
+    mix=nt.nodes.new('ShaderNodeMixShader')
+    nt.links.new(air.outputs[0],mix.inputs[0])
+    nt.links.new(nt.nodes['Principled BSDF'].outputs[0],mix.inputs[1])
+    nt.links.new(mist.outputs[0],mix.inputs[2])
+    nt.links.new(mix.outputs[0],nt.nodes['Material Output'].inputs['Surface'])
+    return mat
+
+bank=coastal_mist(surface('Coastal heath','667355',.85,texture=('223c39',(1.3,1.7,3.4),.047)))
+grid_mesh('Northern shore',600,104,
+          lambda i,j:foreshore(i*.184-55.2, .21*j-4 + .015*max(0,j-48)**2),bank)
+rng.seed(702)
+wood=Batch([coastal_mist(surface('Cape pines '+h,h)) for h in
+            ('263434','344340','465344','535e41','4b6049')])
+
+
+def stand(x,t):
+    stand_height=.68+.38*sin(.36*x+.25*t)+.21*cos(.97*x-.37*t)
+    p=foreshore(x,t)
+    if p.z<-1.58 or stand_height<.15:
+        return
+    height=rand(.51,1.36)*stand_height
+    phase=rand(0.,2*pi)
+    # Open spaces between conifer stands have low, softer patches of scrub.
+    if height<.47 or rand(0,1)<.24:
+        h=rand(.17,.34)
+        shrub=[p+xyz(.37*cos(a),.28*sin(a),h*rand(.29,.86))
+               for a in (phase+j*pi/3 for j in range(6))]
+        for i in range(6):
+            wood.face([shrub[i-1],shrub[i],p+up*h],choose([1,2,3,4]))
+            wood.face([shrub[i],shrub[i-1],p-up*.33],1)
+        return
+    # Overlapping tiers with ragged skirts interrupt the triangular outlines.
+    shade=choose([0,0,1,2])
+    for k in range(3):
+        top=p+up*height*(.53+.23*k)
+        base=[]
+        for j in range(6):
+            a=j*pi/3+phase+.46*k
+            radius=(.342-.069*k)*height*rand(.76,1.19)
+            base.append(p+xyz(radius*cos(a),radius*sin(a),height*(.287*k+rand(-.123,.062))))
+        for j in range(6):
+            wood.face([base[j-1],base[j],top],min(4,shade+k+choose([0,0,1])))
+
+
+for i in range(5020):
+    stand(rand(-50,50),rand(1.86,18.61))
+wood.flush('Coastal woodland')
+rng.seed(337)
 
 for x,d,span,h in [(-30.2,33.5,16.8,2.1),(24,32,24,1.68),(-3.7,35,8.2,.79)]:
     def cape(u,v):
@@ -95,21 +192,54 @@ for x,d,span,h in [(-30.2,33.5,16.8,2.1),(24,32,24,1.68),(-3.7,35,8.2,.79)]:
     tussock.flush('Headland sward')
 rng.seed(917)
 
+# A small cutter crossing the channel gives the towers a familiar scale.
+# The two sails belly to the same side, with a strip of red canvas at the foot.
+surface('Sail linen','e7d8ae',.76)
+surface('Reef canvas','a44b33',.78)
+sloop=Frame('Inlet • cutter',-9.46,7.4,-1.65,17.)
+stations=[(-.778,.131,.161),(-.417,.223,.116),(.043,.239,.11),(.483,.17,.141),(.894,.013,.233)]
+for side in (-1,1):
+    for (x,w,h),(u,b,k) in zip(stations,stations[1:]):
+        a,c=(x,w*side,h),(u,b*side,k)
+        sloop.face([(x,.55*w*side,-.076),(u,.55*b*side,-.076),c,a][::-side],'Teal')
+        sloop.face([a,c,(u,0,k),(x,0,h)][::-side],'Driftwood')
+        sloop.tube(a,c,.023,'Enamel',n=5)
+for sign,(x,w,h) in ((-1,stations[0]),(1,stations[-1])):
+    sloop.face([(x,-.55*w,-.076),(x,.55*w,-.076),(x,w,h),(x,-w,h)][::sign],'Teal')
+for (x,w,_),(u,b,_) in zip(stations,stations[1:]):
+    sloop.face([(x,-.55*w,-.076),(x,.55*w,-.076),(u,.55*b,-.076),(u,-.55*b,-.076)],'Teal')
+sloop.box(-.076,0,.18,.412,.313,.169,'Enamel')
+sloop.box(-.076,0,.252,.45,.338,.074,'Teal')
+sloop.tube((.192,0,.143),(.146,0,1.971),.027,'Driftwood',.014,n=6)
+for foot,peak,side in ((-.787,1.867,-1),(.831,1.596,1)):
+    def cloth(u,t):
+        x=.165+side*.027+u*(foot-.165)
+        return (x*(1-t)+.149*t,-(.034+.131*u+.115*sin(pi*u))*(1-t),
+                (.353+.066*u)*(1-t)+peak*t)
+    for i in range(5):
+        a,b=i/5,(i+1)/5
+        sloop.face([cloth(a,0),cloth(b,0),cloth(b,.071),cloth(a,.071)][::side],'Reef canvas')
+        sloop.face([cloth(a,.071),cloth(b,.071),cloth(0.,1.)][::side],'Sail linen')
+sloop.face([(.143,0,1.951),(-.138,.036,1.883),(.143,0,1.847)],'Rescue orange')
+finish()
+
 def track(d):
-    bend=3.35+.068*min(0,max(-18,d))
-    return .74+.079*max(d,-11)+bend*cos(.39*d+.19)+.33*sin(.647*d)
+    return 4.5*cos(.144*d+.23+.00017*d*d)+.47*sin(.233*d-.22)+.104*d-.25
 def sea_edge(d):
-    return -3.4 + 4.75*sin(.176*d-.3) - 2.83*max(0,-d-4)
+    inlet=-3.4+4.75*sin(.176*d-.3)-.245*max(0,-d-4)
+    # Tuck a small cove behind the apron, leaving a clear channel between
+    # the cape and the neighbouring turbine island.
+    inlet+=5.83*exp(-((d-.44)/5.25)**2)+.26*cos(1.8*d)+.18*sin(3.4*d)
+    return min(track(d)-2.47,inlet)-.39*max(0,-d-45)
 def hill(x,d):
     dx=abs(x-track(d))
     crown=.27*sin(x*.73+d*.21)+.29*sin(.47*d-.3*x)+.07*cos(2.4*x+1.19*d)
     falloff=.52*max(0,sea_edge(d)-x)**1.49
-    return (.41-.222*max(0,-d-3.7)+.21*sin(.43*d)
+    return (.41-.58*max(0,min(1,(-d-3.7)/8))+.11*sin(.29*d)+.072*sin(.12*d)
             +min(1,max(0,dx-1.09))*crown
             -min(4.3,falloff)-.46*max(0,d-3))
 def land(x,d): return xyz(x,d,hill(x,d))
-grid_mesh('Sloping meadow',300,340,lambda i,j:land((i/150-1)*24.8,j*.2-47),'Moor')
-grid_mesh('Headland',300,112,lambda i,j:land((i/150-1)*24.8,j*.16-64.92),'Moor')
+grid_mesh('Sloping meadow',360,530,lambda i,j:land((i/180-1)*32,j*.2-85),'Moor')
 
 # A gravel double track, with an eroded crown and small incursions of grass.
 def road(u,d):
@@ -117,24 +247,24 @@ def road(u,d):
     x=track(d)+u*edge
     height=.019+.019*(1-u*u)+.005*sin(2.5*d+5*u)
     return land(x,d)+up*height
-grid_mesh('Fine shingle',18,436,lambda i,j:road(i/9-1,-58+j*.133),'Shingle')
+grid_mesh('Fine shingle',18,616,lambda i,j:road(i/9-1,-82+j*.133),'Shingle')
 for side in (-1,1):
     def rut(i,j):
-        d=j*.133-58
+        d=j*.133-82
         return road(side*.49+(i/4-1)*(.21+.034*sin(d*1.1))+.046*cos(.93*d),d)+up*.008
-    grid_mesh('Worn stone',8,436,rut,'Wheel track')
-    grid_mesh('Marram fringe',5,436,lambda i,j:
-              road(side*(1.04+.08*sin(.51*j))+(i/2.5-1)*.108,-58+j*.133)-up*.005,'Verge')
-for i in range(512):
-    d=rand(-55,-.1)
+    grid_mesh('Worn stone',8,616,rut,'Wheel track')
+    grid_mesh('Marram fringe',5,616,lambda i,j:
+              road(side*(1.04+.08*sin(.51*j))+(i/2.5-1)*.108,-82+j*.133)-up*.005,'Verge')
+for i in range(744):
+    d=rand(-80,-.1)
     u=choose([1,-1])*rand(.944,1.2)
     if i%6:
         tuft(road(u,d)-up*.064,rand(.089,.26),rand(.08,.23),18)
     else:
         r=rand(.04,.115)
         rock(road(u,d)-up*.046,(r*1.48,r,r*.66))
-for i in range(161):
-    d=rand(-56,-2)
+for i in range(223):
+    d=rand(-80,-2)
     if sin(1.11*d)+sin(d*.67)>.31:
         tuft(road(rand(-.19,.19),d)-up*.024,rand(.038,.087),.084,12)
 # A gravel working pad meets the path at the foot of the turbine.
@@ -143,12 +273,13 @@ grid_mesh('Tower apron',32,80,lambda i,j:land(pad_x+1.5*i/32*cos(j*pi/40),
 def on_apron(x,d):
     return (x-pad_x)**2+(d-pad_d+.29)**2<2.54
 
-for i in range(169):
-    d=rand(-37,3.5)
+for i in range(210):
+    d=rand(-56,3.5)
     x=sea_edge(d)+rand(-2.36,.39)
-    if abs(x-track(d))<1.5 or x < -13: continue
-    r=rand(.29,1.33)
-    rock(land(x,d)-up*.29,(r,1.36*r,.74*r))
+    if abs(x-track(d))<1.5 or x < -20: continue
+    r=rand(.21,.91)*(.88+.3*sin(d*1.73))
+    if d>-1: r*=.61
+    rock(land(x,d)-up*.25,(r,1.13*r,.69*r))
 # Low grass continues around the edge of the turning apron.
 for i in range(370):
     x,d=rand(pad_x-1.5,10.8),rand(-.67,6.43)
@@ -156,7 +287,7 @@ for i in range(370):
     tuft(land(x,d)-up*.071,rand(.27,.68),rand(.22,.43),36,choose([0,0,1,2]))
 
 # Two receding islands on the other side of the sound.
-for hub,l in zip(hubs[1:],(3.79,3.29)):
+for hub,l in zip(hubs[1:],(3.11,3.29)):
     x,d,h=foundation(hub)
     def island(u,v):
         return xyz(x+u*l,d+v*2.42,h-.066-.82*(u*u+v*v)
@@ -184,8 +315,8 @@ for hub,l in zip(hubs[1:],(3.79,3.29)):
         if p.z>-1.52:
             patch=.81+.29*sin(9*u+4.6*v)+.14*cos(19*v-11*u)
             tuft(p-up*.037,patch*rand(.157,.38),.24,17,1 if i%14==1 else 0)
-for i in range(1790):
-    x,d=choose([-1,1])*rand(10.5,24.8),rand(-20,7.8)
+for i in range(2560):
+    x,d=choose([-1,1])*rand(14.5,26.8),rand(-52,7.8)
     if x > sea_edge(d):
         h=rand(.24,.71)
         tuft(land(x,d)-up*.062,h,h*.92,41,choose([0,0,0,1,2]))
@@ -194,8 +325,8 @@ for i in range(1790):
             rock(land(x,d)-up*.09,(r,.86*r,r*.54))
 # Heather and sea thrift grow in drifts across a shorter grazed sward.
 rng.seed(2903)
-for i in range(4320):
-    x,d=rand(-11.2,11.2),rand(-57,4.09)
+for i in range(7150):
+    x,d=rand(-15.2,15.2),rand(-76,4.09)
     if abs(x-track(d))<1.04 or x<sea_edge(d)-.45: continue
     if on_apron(x,d): continue
     shade=.38*sin(1.18*x+.82*d)+.31*cos(.46*x-1.34*d)+.31*cos(.8*d-.56*x)
@@ -206,8 +337,8 @@ for i in range(4320):
         r=rand(.18,.75)
         rock(land(x,d)-up*.067,(r,1.16*r,.52*r))
     if len(tussock.vs)>260000: tussock.flush('Ornamental grasses')
-for _ in range(65400):
-    x,d=rand(-22.4,22.4),rand(-36,7.08)
+for _ in range(81500):
+    x,d=rand(-23,23),rand(-74,7.08)
     if abs(x-track(d))<.945 or x<sea_edge(d)-.24: continue
     if on_apron(x,d): continue
     a=rand(0,2*pi)
@@ -218,7 +349,7 @@ for _ in range(65400):
 # Fine wires and fittings are lit by Cycles, leaving a small mobile mesh.
 group('10  •  Trail fence')
 prev=None
-for i in range(38):
+for i in range(55):
     d=-1.25-i*1.45
     x=track(d)-1.251
     p=land(x,d)

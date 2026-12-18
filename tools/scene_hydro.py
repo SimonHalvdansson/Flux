@@ -1,6 +1,15 @@
 """River station. Built with the shared helpers in landscapes.py."""
-from math import exp
-from hillside import bevel, color
+from math import exp, radians
+from hillside import aim_camera, bevel, color
+
+# Lift above the spillways to see the impoundment between the crest and the
+# wooded bank. Keep the station windows clear at the standard portrait crop.
+distance, elevation = 187, 18.5
+angle = radians(elevation)
+aim_camera(xyz(0, -distance*cos(angle), 4.4+distance*sin(angle)), elevation, 348)
+for layer in sc.objects:
+    if layer.name.startswith('Valley '):
+        layer.parent = sc.objects['Sun and sky']
 
 surface('Dam wall','bdb8aa',.73,texture=('807e75',(3,3,.48),.017))
 surface('Coping','d4cabc',.65,texture=('a39883',(3,4,2),.009))
@@ -12,7 +21,7 @@ group('09  •  Cascades')
 level = -1.62
 # End the lower river inside the dam (crest centre at d=12.12), so its
 # water cannot appear beyond the gorge when the full width is visible.
-water(level, far=13)
+water(level, near=-87, far=13, setback=distance-focus+8)
 
 # Stretch the aerated streaks along the stream, in the dam's own coordinates.
 # Keep the named materials for the phone's shoreline and spray masks.
@@ -53,9 +62,15 @@ group('09  •  Power station')
 def wall(x):
     return 3.53-.039*x*x
 
+def shoreline(x):
+    return 13.6-.069*x*x+.85*sin(.91*x)+.43*cos(1.53*x)
+
 def reservoir(i,j):
     x=(i-60)*.19
-    d=wall(x)+.94+.34*j
+    # Keep both ends underwater inside the concrete or the tree-covered
+    # bank. An overlong sheet shows through behind the woods at high tilt.
+    start=wall(x)+.94
+    d=start+(shoreline(x)+2.74-start)*j/48
     return xyz(x,d,6.44+.011*sin(2*x+9*d)+.008*sin(2.4*x-16*d))
 grid_mesh('Reservoir',120,48,reservoir,'Fjord')
 
@@ -284,7 +299,7 @@ for i,x in enumerate(bays):
 rng.seed(334)
 surface('Moss bank','6e8048',.84,texture=('293922',(1.03,.86,1.3),.028))
 def far_shore(x,s):
-    d=13.6-.069*x*x+.85*sin(.91*x)+.43*cos(1.53*x)+s
+    d=shoreline(x)+s
     z=6.41+.34*(1-exp(-.85*s))+.13*sin(x*2.1+d)+.083*cos(.72*x-2*d)
     return xyz(x,d,z)
 grid_mesh('Wooded shore',106,18,lambda i,j:far_shore(.25*i-13.25,j*.4-.74),'Moss bank')
@@ -306,6 +321,22 @@ for center,n in ((-8.5,13),(-5.3,14),(-2.3,18),(1.1,7),(4.17,16),(7.4,15)):
         else:
             pine(p,h,1.26)
 leaves.flush('Birch canopy')
+
+# A floating safety boom bows gently towards the intakes. Use short amber
+# sleeves on the cable, each with one pale reflective band near its end.
+surface('Float orange','ee632b',.42,texture=('b93c23',(11.,9.,5.),.004))
+def mooring(t):
+    return xyz(-7.83+14.94*t,9.43+1.14*t-1.19*sin(pi*t),6.465+.018*cos(11*t))
+
+for i in range(17):
+    a,b=mooring(i/17),mooring((i+1)/17)
+    rod(a,b,.014,'Gunmetal',n=5)
+    rod(a.lerp(b,.22),a.lerp(b,.77),.106,'Float orange',n=9)
+    rod(a.lerp(b,.55),a.lerp(b,.64),.11,'Coping',n=9)
+for t in (0,1):
+    p=mooring(t)
+    rod(p-up*.37,p+up*.42,.082,'Gunmetal',n=7)
+    rod(p+up*.42,p+up*.483,.115,'Coping',n=7)
 
 # Broken shoulders rise steeply to meet the abutments, then flatten at the
 # river. A continuous planted slope sits under the glacial ledges and scree.

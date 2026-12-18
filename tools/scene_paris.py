@@ -1,4 +1,4 @@
-"""The Champ de Mars from a Parisian terrace. Called by landscapes.py."""
+"""The Seine and the Champ de Mars from above Passy. Called by landscapes.py."""
 from hillside import aim_camera, color, key, moments, palettes, foliage
 from math import log2
 from random import Random
@@ -13,9 +13,18 @@ def axes(angle):
     return east*cos(angle)+north*sin(angle), north*cos(angle)-east*sin(angle)
 
 
-# One model metre represents ten city metres. Aim just above level to
-# leave the upper part of the screen clear above the tower.
-aim_camera(xyz(0,-110,8),-.89)
+# One model metre represents ten city metres. Look down over Passy to
+# a point just above the second deck. The extra setback clears both the
+# interval control and the chart on a short phone. Move the atmosphere
+# with the eye so the last few blocks retain the same depth in the haze.
+setback=70.
+incline=12.65
+angle=incline*pi/180
+aim_camera(xyz(0,-158.664-setback*cos(angle),91.394+setback*sin(angle)),incline,500+setback)
+bearing=.355
+esplanade=xyz(0,196.5,0)
+# Both the app and the studio orbit the tower, well beyond the river.
+sc['orbit_target'] = tuple(xyz(0,196.5,15))
 
 
 def place_block(objects, origin, destination, scale):
@@ -121,7 +130,7 @@ surface('Old brass','af7f48',.306,.71)
 esplanade_start=set(sc.objects)
 base=xyz(0,12.2,-1.148)
 mx=mz=.04
-turn=-.769
+turn=0.
 ac,bd=axes(turn)
 lattice=Pieces()
 
@@ -272,8 +281,7 @@ for sx in (-1,1):
 lattice.flush('Girders and balconies')
 tower=set(sc.objects)-esplanade_start
 
-# Aerial perspective over the Paris basin. Reuse these three depth bands
-# across whole streets so the colour stays continuous between houses.
+# Use the same aerial perspective for the roofs and the streets beneath them.
 def misted(suffix,haze,finish,tone,rough=.64,metal=0,glow=0):
     m=surface(f'{finish} • {suffix}',tone,rough,metal,glow=glow)
     nt=m.node_tree
@@ -281,7 +289,17 @@ def misted(suffix,haze,finish,tone,rough=.64,metal=0,glow=0):
     for f,phase in moments:
         key(mist.inputs[0],'default_value',color(palettes[phase][3],.857),f)
     mix=nt.nodes.new('ShaderNodeMixShader')
-    mix.inputs[0].default_value=haze
+    if haze is None:
+        # Continuous atmospheric colour as the roofs turn and recede.
+        depth=nt.nodes.new('ShaderNodeCameraData')
+        fade=nt.nodes.new('ShaderNodeMapRange')
+        fade.interpolation_type='SMOOTHSTEP'
+        for socket,value in [('From Min',308.+setback),('From Max',532.+setback),('To Min',.035),('To Max',.502)]:
+            fade.inputs[socket].default_value=value
+        nt.links.new(depth.outputs['View Z Depth'],fade.inputs[0])
+        nt.links.new(fade.outputs[0],mix.inputs[0])
+    else:
+        mix.inputs[0].default_value=haze
     nt.links.new(nt.nodes.get('Principled BSDF').outputs[0],mix.inputs[1])
     nt.links.new(mist.outputs[0],mix.inputs[2])
     nt.links.new(mix.outputs[0],nt.nodes.get('Material Output').inputs[0])
@@ -309,58 +327,261 @@ def lathe(p,profile,finish,n=32,caps=True):
 
 
 group('10  •  Skyline')
-for k,(district,haze) in enumerate([('Montmartre',.543),('Chaillot',.307),('Passy',.163)]):
-    walls=[misted(district,haze,'Render '+tone,tone) for tone in ('d6bf9d','e6d7c0','b69983','deb7a2')]
-    roofs=[misted(district,haze,'Tin '+tone,tone,.45,.31) for tone in ('555973','837e81','717783')]
-    panes=[misted(district,haze,'Shaded sash','464957'),misted(district,haze,'Reflected light','ffb761',glow=3.24)]
-    streets=Pieces()
-    for j in range(3):
-        d=364-15*(k*3+j)
-        # Houses sit on the rising far side of the basin. Their size is
-        # independent of the street's distance from the camera.
-        def district_row(x,end,rng,ornament):
-            rand,choose=rng.uniform,rng.choice
-            while x<end:
-                w=rand(1.75,3.68)
-                x+=w
-                if abs(d-275)<13 and abs(x-26)<8: continue
-                top=15.64-1.71*(3*k+j)+.47*cos(.16*x+2.33*k)+.17*sin(.87*x)
-                z=top+rand(-1.22,.92)
-                if k==0 and rng.random()<.088: z+=rand(.437,1.92)
-                p=xyz(x-.5*w,d+rand(0,2.019),z)
-                u,v=axes(rand(-.352,.362))
-                roof=choose(roofs)
-                wall=choose(walls)
-                length=rand(1.75,3.943)
-                streets.block(p-up*2.15,u*w*.486,v*(length*.5),up*2.15,wall)
-                h=rand(.28,.571)
-                streets.join([rectangle(p,u*w*.496,v*length*.51),
-                              rectangle(p+up*h,u*w*.342,v*length*.308)],roof)
-                if rng.random()>.262:
-                    streets.block(p+up*h*.78+u*w*.202,u*w*.115,v*.179,up*h*.865,wall)
-                for side in (-1,1):
-                    q=p+u*w*side*.312-v*length*.207
-                    stack=h*ornament.uniform(.49,1.427)
-                    streets.block(q+up*stack,u*.061*w,v*.049*w,up*h*.491,wall)
-                    streets.block(q+up*(stack+.474*h),u*.077*w,v*.065*w,up*.018,roof)
-                    if ornament.random()>.697:
-                        streets.bar(q+up*(stack+.421*h),q+up*(stack+.375),.031,roof)
-                count=round(3+w*.77)
-                for row in range(4):
-                    for bay in range(count):
-                        t=p-v*(length*.501)-up*(.161+.37*row)+u*w*((bay+.5)/count-.5)
-                        ix=int(rng.random()<.357)
-                        streets.patch(rectangle(t,-u*(w*.201/count),up*.087),panes[ix])
-            return x
-        district_row(-111,111,rng,ornament)
-        slab(0,d,11.49-1.71*(3*k+j)-3,224,15,6,walls[0])
-    streets.flush('Distant rooftops • '+district)
+
+# The far side of the Seine rises gently into the haze. Stop the outlying
+# streets before the sky plane, including along the oblique right edge.
+def view_position(x,d):
+    return x*cos(bearing)-(d-196.5)*sin(bearing), 196.5+x*sin(bearing)+(d-196.5)*cos(bearing)
+
+
+def grade(x,d):
+    vx,vd=view_position(x,d)
+    hill=3.2*exp(-((vx+19)/18.1)**2-((vd-297)/23.)**2)
+    return -.06+hill+.017*max(0.,vd-221)*(1+.719*sin(vx*.089+.7))
+
+
+def basin(i,j):
+    x=254*i/36-103
+    limit=196.5+(308-196.5-x*sin(bearing))/cos(bearing)
+    d=181+j*(limit-181)/28
+    return xyz(x,d,grade(x,d))
+
+
+pavement=misted('Ville',None,'Courtyard','97877d')
+grid_mesh('Paris basin',36,28,basin,pavement)
+parcels=Random(8324)
+districts={name:Pieces() for name in ('Saint-Germain','Invalides','Gros-Caillou','Passy')}
+walls=[misted('Ville',None,'Render '+tone,tone) for tone in ('ded0b5','f3e2cb','ccad8a','efbfa0','e8d1a4')]
+roofs=[misted('Ville',None,'Tin '+tone,tone,.52,.184) for tone in
+       ('3b485e','747789','627c8a','56687b','948589','949198','766a64','4e585d')]
+panes=[misted('Ville',None,'Shaded sash','363f4c'),
+       misted('Ville',None,'Reflected light','ffb761',glow=2.44)]
+courts=[]
+passy_squares={}
+inner_gardens=[]
+
+
+def margin(poly,normal,distance):
+    """Clip a convex block to the street setback on one side of a road."""
+    result=[]
+    for a,b in zip(poly[-1:]+poly[:-1],poly):
+        h,k=normal.dot(a)-distance,normal.dot(b)-distance
+        if (h<0)!=(k<0):
+            result.append(a.lerp(b,h/(h-k)))
+        if k>=0:
+            result.append(b)
+    return result
+
+
+def house(streets,footprint,height,depth,ground):
+    """The front and inner walls follow the contours of the courtyard."""
+    choose,rand=parcels.choice,parcels.uniform
+    roof,wall=choose(roofs),choose(walls)
+    center=sum(footprint,Vector())*.25
+    a,b=footprint[:2]
+    span=(b-a).length
+    u=(b-a).normalized()
+    v=up.cross(u)
+    eaves=ground+height
+    crown=rand(.41,.756)
+    # A few corner properties in Passy have steep hipped roofs and an oeil-de-boeuf.
+    # Pick them by position so the roof variation does not move any street.
+    raised = (streets is districts['Passy'] and span>3.821 and depth<146 and
+              sin(.813*center.dot(east)+.983*center.dot(north))>.847)
+    if raised:
+        crown*=1.34
+        roof=roofs[0] if a.dot(east)>-8 else roofs[3]
+    def course(shrink,z):
+        return [p.lerp(center,shrink)+up*z for p in footprint]
+    streets.join([course(0,ground-.572),course(0,eaves)],wall)
+    streets.join([course(-.014,eaves),course(.113,eaves+crown*.61),course(.471,eaves+crown)],roof)
+    if raised:
+        # A pair of round-topped dormers breaks the ridge between the flues.
+        for y in (.284,.716):
+            foot=a.lerp(b,y)+up*(eaves+.016)
+            streets.block(foot+v*.18+up*.171,u*.218,v*.227,up*.195,'Paris stone')
+            streets.block(foot-v*.053+up*.172,u*.128,v*.016,up*.142,'Street glazing')
+            streets.bar(foot-v*.071+up*.047,foot-v*.071+up*.312,.026,'Mullion')
+            hoops=[[foot+u*(.225*cos(k*pi/8))+v*d+up*(.349+.196*sin(k*pi/8))
+                     for k in range(9)] for d in (.638,-.091)]
+            streets.join(hoops,'Flashing')
+    for x in (.19,.76) if span>3.71 else (.51,):
+        mid=a.lerp(b,x).lerp(center,.504)
+        stack=crown+rand(.119,.387)
+        p=mid+up*eaves
+        streets.block(p+up*(stack*.5),u*.142,v*.225,up*(stack*.5),wall)
+        if depth<282:
+            streets.block(p+up*stack,u*.153,v*.247,up*.041,roof)
+    # The street face has sash windows, dormers and a cornice.
+    count=round(span/.457)
+    center=(a+b)*.5+up*eaves
+    if depth<242:
+        streets.block(center-up*.372,u*span*.5,v*.062,up*.039,walls[1])
+    for k in range(count):
+        q=center+u*span*((k+.5)/count-.5)
+        for level in range(3 if depth>231 else int(height/.37)):
+            p=q-up*(.211+.365*level)-v*.016
+            streets.patch(rectangle(p,u*.092,up*.116),panes[int(parcels.random()<.219)])
+        if depth<224 and k%2:
+            p=q+up*.157
+            streets.block(p,u*.151,v*.162,up*.158,roof)
+            streets.patch(rectangle(p-v*.172,u*.097,up*.107),choose(panes))
+    # Courtyard windows break up the short returns between zinc roofs.
+    if depth<265:
+        a,b=footprint[2:]
+        u=(b-a).normalized()
+        v=up.cross(u)
+        count=round((b-a).length/.578)
+        for k in range(count):
+            p=a.lerp(b,(k+.5)/count)-v*.021+up*eaves
+            for j in range(int(height/.473)):
+                streets.patch(rectangle(p-up*(.253+j*.415),u*.104,up*.123),
+                              panes[int(parcels.random()<.152)])
+
+
+def quarter(boundary,roads,near=False):
+    blocks=[boundary]
+    for axis,mark,width in roads:
+        cut=[]
+        for poly in blocks:
+            for side in (-1,1):
+                face=margin(poly,axis*side,mark*side+width*.5)
+                if len(face)>=3:
+                    cut.append(face)
+        blocks=cut
+    for poly in blocks:
+        edges=list(zip(poly,poly[1:]+poly[:1]))
+        center=sum(poly,Vector())/len(poly)
+        x,d=center.dot(east),center.dot(north)
+        vx,vd=view_position(x,d)
+        # Keep complete blocks beyond both edges of the wide camera. The
+        # centre of a lot can be out of frame while its end wall is visible.
+        # Beyond the orbit pivot the opposite bank shifts the other way.
+        half_width = .205*(vd+162+setback) + .088*abs(vd-196.5)
+        if abs(vx) > half_width+16 or vd<0: continue
+        area=.5*sum((a-center).cross(b-center).z for a,b in edges)
+        if area<6.5: continue
+        ground=.198 if near else grade(x,d)
+        if not near and 40<x<59 and 264<d<277: continue
+        if not near and 8<x<25 and 289<d<302: continue
+        if area<21 or (vd<234 and parcels.random()<.086):
+            if near and vd>11 and abs(vx)<65:
+                passy_squares[len(courts)]=poly
+            courts.append((center+up*ground,area))
+            continue
+        name='Passy' if near else 'Saint-Germain' if vd>282 else 'Invalides' if vd>236 else 'Gros-Caillou'
+        # In the nearest rectangular blocks the first street-facing row
+        # is deep enough to model the balconies and their iron fittings.
+        if near and len(poly)==4 and abs(vx)<23 and 26<vd<112:
+            poly=frontage(poly)
+        height=parcels.uniform(1.89,2.87)
+        ratio=parcels.uniform(.37,.596)
+        mid=sum(poly,Vector())/len(poly)
+        if vd<243 and area>74 and parcels.random()<.618:
+            inner_gardens.append((mid+up*ground,area))
+        for a,b in zip(poly,poly[1:]+poly[:1]):
+            span=(b-a).length
+            if span<.02: continue
+            n=max(1,round(span/parcels.uniform(3.886,6.34)))
+            for i in range(n):
+                p=a.lerp(b,i/n)
+                q=a.lerp(b,(i+1)/n)
+                lot=[p,q,mid.lerp(q,ratio),mid.lerp(p,ratio)]
+                h=height+parcels.uniform(-.313,.445)
+                house(districts[name],lot,h,vd,ground)
+
+
+def boulevard(x,d,angle,width):
+    across=axes(angle)[0]
+    return across,across.dot(xyz(x,d,0)),width
+
+
+# On the Left Bank, diagonal boulevards fan out from the tower gardens.
+for sign in (-1,1):
+    riverfront=rectangle(xyz(sign*82,220,0),east*62,north*35)
+    roads=[(north,d,1.552) for d in (194.1,206.8,221.61,234.78,245.2)]
+    roads.extend(boulevard(sign*x,225,sign*.097,2.11) for x in (34.5,47,65.1,82.5,99.6,116.8))
+    roads.extend([boulevard(sign*19,185,-sign*.737,3.177),boulevard(sign*35,255,sign*.576,2.491)])
+    quarter(riverfront,roads)
+    quarter(rectangle(xyz(sign*15.19,236,0),east*3.737,north*18),
+            [(north,d,1.39) for d in (229,242)])
+# The far blocks run towards Les Invalides, with room for the gilded dome.
+far_blocks=rectangle(xyz(25,319,0),east*126,north*62)
+far_blocks=margin(far_blocks,-axes(-bearing)[1],-307+196.5*(1-cos(bearing)))
+roads=[(north,d,1.471) for d in (263.36,277.21,288.6,302,318,329,345)]
+roads.extend((east,x,1.793) for x in (-81,-66,-49,-34,-20,-7,8,25,40,59,71,85,101,119))
+roads.extend([boulevard(-32,267,-1.096,3.17),boulevard(33,287,.771,4.75)])
+quarter(far_blocks,roads)
+
+
+# A second layer of low rooflines closes the gaps at the ends of the
+# avenues. Its broken silhouette leaves the sunset visible in the valley.
+belt=Pieces()
+plaster=misted('Horizon',.557,'Limestone','d3b8a7')
+tin=misted('Horizon',.557,'Zinc','616281')
+across,away=axes(-bearing)
+for d in (310.4,315.7):
+    x=-135.
+    while x<135:
+        width=parcels.uniform(1.173,3.376)
+        p=esplanade+across*(x+width*.5)+away*(d-196.5+parcels.uniform(-.6,.6))
+        height=(parcels.uniform(1.236,3.012)+2.715*exp(-((x+19)/19.82)**2)
+                +1.162*sin(x*.076-.842)+.681*cos(x*.137)+1.116*cos(.184*x))
+        ridge=p+up*height
+        belt.block(ridge-up*2.142,across*width*.5,away*2.121,up*2.142,plaster)
+        belt.join([rectangle(ridge,across*width*.505,away*2.134),
+                   rectangle(ridge+up*.493,across*width*.43,away*1.582)],tin)
+        if parcels.random()<.066:
+            belt.block(ridge+up*.892,across*.373,away*.406,up*.952,plaster)
+            belt.join([rectangle(ridge+up*1.818,across*.429,away*.43),
+                       rectangle(ridge+up*3.74,across*.034,away*.037)],tin)
+        x+=width
+belt.flush('Far mansards')
+
+# A compressed butte de Montmartre closes the avenue on the left.
+# The white domes, open arches and belfry are solid geometry, on a
+# separate plane of focus from Les Invalides on the right.
+chalk=misted('Montmartre',.226,'Travertine','fff9ed')
+shade=misted('Montmartre',.228,'Arcades','595968')
+lead=misted('Montmartre',.25,'Copper','718585',.47,.31)
+mount=xyz(16.4,295.4,grade(16.4,295.4))
+u,v=axes(-.164)
+basilica=Pieces()
+basilica.block(mount-up*.83,u*6.85,v*5.28,up*.925,walls[0])
+basilica.block(mount+up*.147,u*6.65,v*5.07,up*.145,chalk)
+basilica.block(mount+up*1.688,u*3.41,v*4.21,up*1.427,chalk)
+for j in range(9):
+    p=mount+u*((j-4)*.758)-v*4.28
+    basilica.block(p+up*.973,u*.215,v*.102,up*.679,shade)
+    basilica.block(p+up*2.507,u*.14,v*.102,up*.351,shade)
+for z in (1.821,2.988):
+    basilica.block(mount+up*z,u*3.587,v*4.421,up*.087,chalk)
+for x,y,k in ((0,0,1),(-2.36,-2.87,.498),(2.36,-2.87,.498),
+              (-2.36,2.9,.49),(2.36,2.9,.49)):
+    p=mount+u*x+v*y+up*2.944
+    profile=[(0,1.883),(.23,1.938),(.411,1.787),(1.516,1.757),
+             (1.711,1.855),(2.12,1.776),(2.883,1.504),(3.538,1.141),
+             (4.162,.499),(4.211,.441),(4.357,.32),(4.87,.247),(5.284,.036)]
+    lathe(p,[(z*k,r*k) for z,r in profile],chalk,n=24)
+    for j in range(14):
+        a,b=axes(j*pi/7)
+        basilica.block(p+(a*1.747+up*.917)*k,a*.047*k,b*.142*k,up*.425*k,shade)
+    basilica.bar(p+up*(k*5.185),p+up*(k*5.772),.065*k,lead)
+    basilica.bar(p+(up*5.58-east*.185)*k,p+(up*5.58+east*.185)*k,.064*k,lead)
+bell=mount+u*3.79+v*3.48
+basilica.block(bell+up*3.282,u*.854,v*.854,up*3.236,chalk)
+for i in range(3):
+    basilica.block(bell+u*((i-1)*.42)-v*.86+up*5.781,u*.104,v*.052,up*.403,shade)
+basilica.block(bell+up*6.532,u*1.042,v*1.042,up*.116,chalk)
+lathe(bell,[(6.62,.908),(7.074,.748),(7.82,.181),(8.18,.031)],lead,n=12)
+basilica.flush('Sacré-Cœur')
+pool('Basilica',mount-v*7.69+up*2.74,mount+up*4.23,194,4.188,'ffd999')
 
 # The lantern of Les Invalides, east of the tower.
 dome_start=set(sc.objects)
-gold=misted('Dôme',.26,'Gilding','e1a85c',.29,.64)
-stonework=misted('Dôme',.26,'Limestone','f5d8aa')
-pierce=misted('Dôme',.26,'Louvres','544754')
+gold=misted('Dôme',.143,'Gilding','e1a85c',.29,.64)
+stonework=misted('Dôme',.143,'Limestone','f5d8aa')
+pierce=misted('Dôme',.143,'Louvres','544754')
 gilding=Pieces()
 dome=xyz(0,0,0)
 box(dome+up*.727,(2.07,1.716,1.703),stonework,.042,-yaw-.3)
@@ -401,7 +622,7 @@ gilding.flush('Drum and lantern')
 
 pool('Invalides',dome-east*.624-north*1.312+up*1.45,dome+up*2.98,14,1.05,'ffc062')
 pool('Couronne',dome+east*1.078-north*.991+up*3.77,dome+up*3.047,23,.882,'ffc76b')
-place_block(set(sc.objects)-dome_start,dome,xyz(26,275,4.2),2.58)
+place_block(set(sc.objects)-dome_start,dome,xyz(49,270.4,grade(49,270.4)),2.58)
 park_start=set(sc.objects)
 
 # Plane trees along the two quays and the esplanade.
@@ -422,7 +643,7 @@ for m in greens:
             {'day':.026,'dawn':.031,'evening':.071,'dusk':.018,'night':.004}[phase],f)
 
 
-def plane_spray(c,loops,az,level,size,tone):
+def plane_spray(c,loops,az,level,size,tone,leaves):
     # Grow each spray from the contour of its lobe. Scatter blades around
     # the normal so that the lower edge of the canopy also catches light.
     row=min(2,int(level))
@@ -438,17 +659,19 @@ def plane_spray(c,loops,az,level,size,tone):
         tip=root+(forward+tangent*(sign*.737)+up*(.375*sign))*size
         rib=root.lerp(tip,.528)+up*(size*.116)
         blade=tangent*(size*.387)
-        canopy.patch([root,rib-blade,tip,rib+blade],greens[tone if sign>0 else max(0,tone-1)])
+        canopy.patch([root,rib-blade,tip,rib+blade],leaves[tone if sign>0 else max(0,tone-1)])
 
 
-def treetop(x,d,z,h,w):
+def treetop(x,d,z,h,w,leaves=greens,trunk='Bark'):
     p=xyz(x,d,z)
     fork=p+up*.54*h
-    trunks.bar(p,fork,.05*h,'Bark')
+    trunks.bar(p,fork,.05*h,trunk)
     for j in range(16):
         u,v=axes(j*2.4)
         c=fork+u*rand(.667,1.)*w*(1-j/16)+up*h*(.042+.016*j+rand(0,.071))
-        trunks.bar(fork,c,.032*h,'Bark')
+        # Keep the radiating boughs in the moving crown. Otherwise the
+        # live depth pass can put a whole bare fan in front of the leaves.
+        canopy.bar(fork,c,.028*h,trunk)
         r=rand(.264,.484)*w
         loops=[]
         for t,a in [(-.75,.467),(-.129,1),(.616,.788),(.898,.249)]:
@@ -460,29 +683,31 @@ def treetop(x,d,z,h,w):
                 loop.append(c.lerp(point,.809))
             loops.append(loop)
         shade=int((j/16)*2)+choose([0,0,1])
-        canopy.join(loops,greens[shade])
+        canopy.join(loops,leaves[shade])
         if z>-2 and h>.95:
-            for t in range(17):
+            for t in range(5):
                 plane_spray(c,loops,t*2.399+ornament.uniform(-.4,.4),ornament.uniform(.009,2.58),
-                      r*ornament.uniform(.351,.587),shade+ornament.choice([0,1,1,2]))
-        for i in range(9):
-            plane_spray(c,loops,rand(0,2*pi),rand(.064,2.784),r*rand(.297,.571),shade+1)
+                      r*ornament.uniform(.351,.587),shade+ornament.choice([0,1,1,2]),leaves)
+        for i in range(4):
+            plane_spray(c,loops,rand(0,2*pi),rand(.064,2.784),r*rand(.297,.571),shade+1,leaves)
 
 
-for d,z,h in [(23,-3.376,1.737),(19,-1.821,1.425),(15,-1.155,1.543),
-              (10,-1.159,1.376),(7.742,-1.155,1.474),(6.714,-1.151,1.388)]:
-    for i in range(44):
-        x=i*1.26-26.9+rand(-.418,.363)
-        if d<15 and abs(x)<3.73 and d>=9: continue
-        if d<9 and abs(x)<4.18: continue
-        treetop(x,d+rand(-.417,.414),z,h*rand(.933,1.447),rand(.518,.861))
-for i in range(16):
-    treetop(-4.24+i*.559,6.76+rand(-.54,.54),-1.135,rand(.367,.613),rand(.211,.465))
+# A promenade along the quay and looser groups of trees either side of
+# the four piers. None of the crowns cross the open central arch.
+for sign in (-1,1):
+    for i in range(37):
+        x=sign*(3.64+i*.836+rand(-.13,.16))
+        treetop(x,rand(6.851,7.318),-1.153,rand(.718,1.197),rand(.383,.689))
+    for i in range(29):
+        x=sign*rand(3.765,7.361)
+        treetop(x,rand(8.044,16.641),-1.148,rand(.578,1.361),rand(.438,.828))
+    for i in range(7):
+        treetop(sign*(1.725+i*.246),6.894,-1.145,rand(.231,.409),rand(.167,.331))
 plane_trees=canopy.flush('Plane trees')
 plane_trees['breeze']=.32
 tree_mesh=plane_trees.data
 tree_mesh.polygons.foreach_set('use_smooth',[True]*len(tree_mesh.polygons))
-slab(0,11.712,-2.031,62,11.389,1.766,'Paris stone')
+slab(0,11.712,-2.031,15.57,11.389,1.766,'Paris stone')
 surface('Esplanade','a2a449',texture=('465539',(2.9,2.51,1.7),.021))
 site=Pieces()
 
@@ -523,9 +748,8 @@ for hand in (-1,1):
         site.block(q,east*.216,north*.315,up*.076,'Parapet')
         topiary(q+up*.076,.186,.268,.213,i%2)
 site.flush('Jardins de la Tour')
-grid_mesh('Back slope',1,1,lambda i,j:xyz(i*62-31,17.395+j*18,-1.148-j*.6),'Esplanade')
 for sign in (-1,1):
-    slab(sign*16.2,11.712,-1.148,29.6,10.64,.034,'Esplanade')
+    slab(sign*4.483,11.712,-1.148,6.166,10.64,.034,'Esplanade')
     slab(sign*2.65,12,-1.119,5.15,8.821,.048,'Paris stone')
     for k in range(3):
         city_lamp((1.36+1.281*k)*sign,6.964,-1.144,.713,power=.37)
@@ -539,11 +763,9 @@ for x in (-20.144,-11.38,-4.861,4.75,9.923,14.313,20.662):
 for x in (-8.613,-2.492,3.916,7.866,13.241,16.599):
     pool('Parc',xyz(x,12.417,1.621),xyz(x-.932,15.341,.034),28.14,1.593,'ffc279')
 trunks.flush('Champ de Mars')
-esplanade=xyz(0,196.5,0)
 place_block(tower|(set(sc.objects)-park_start),base,esplanade,2.5)
-sc['tower_pins'] = [v for point in pins for v in esplanade+(point-base)*2.5]
 
-# A diagonal crossing leads from the avenue to the gardens under the tower.
+# Five low arches lead from the avenue to the gardens under the tower.
 quays_start=set(sc.objects)
 group('10  •  Pont d’Iéna')
 seine=surface('Seine','84a9c2',.168,.532,('395677',(.852,8.791,2),.033))
@@ -552,17 +774,43 @@ bs.inputs['Emission Color'].default_value=color('90acc8')
 for frame,phase in moments:
     gain={'day':.298,'dawn':.117,'evening':.284,'dusk':.109,'night':.041}[phase]
     key(bs.inputs['Emission Strength'],'default_value',gain,frame)
-slab(0,1.17,-2.237,62,9.62,.19,'Seine')
-city_quay(-31,5.971,31,5.971,-1.151,h=1.217,depth=.323,mat='sandstone')
-slab(0,5.936,-1.129,62,.354,.089,'Parapet')
-slab(0,6.225,-1.039,62,.798,.107,'Paris stone')
+slab(0,1.17,-2.237,78,9.62,.19,'Seine')
+# Continue the bank behind the individual facing stones. At grazing
+# angles even the tiny mortar joints can otherwise reveal sky below.
+slab(0,8.22,-1.888,78,4.455,1.186,'Paris stone',0).name='Paris quay fill'
+city_quay(-39,5.971,39,5.971,-1.151,h=1.217,depth=.323,mat='sandstone')
+slab(0,5.936,-1.129,78,.354,.089,'Parapet')
+slab(0,6.225,-1.039,78,.798,.107,'Paris stone')
 for i in range(-1,12):
     city_lamp(i*3.62-17.92,5.95,-1.09,.438)
 
+# Below the tree walk, steps descend to the landing stages. Leave the
+# bridge mouth clear so the middle arch reads across the entire channel.
+landing=Pieces()
+for first,last in [(-39,-2.19),(.936,39)]:
+    length=last-first
+    p=xyz((first+last)*.5,5.434,-1.894)
+    landing.block(p-up*.181,east*(length*.5),north*.451,up*.237,'Concrete')
+    landing.block(p+up*.077,east*(length*.5),north*.476,up*.055,'Parapet')
+    for i in range(round(length/1.193)):
+        q=xyz(first+i*1.193,5.013,-1.899)
+        landing.block(q,east*.044,north*.073,up*.276,'Bark')
+        landing.block(q+up*.276,east*.053,north*.081,up*.024,'Soot')
+    for i in range(round(length/3.274)):
+        q=xyz(first+i*3.274+.32,5.778,-1.478)
+        landing.block(q,east*.109,north*.09,up*.379,'Paris stone')
+        landing.block(q+up*.341,east*.147,north*.135,up*.04,'Parapet')
+        city_lamp(q.dot(east)+.241,5.181,-1.762,.216,'classic',.117)
+for x in (-28.3,-13.2,-4.45,8.71,18.94,32):
+    for i in range(13):
+        q=xyz(x+i*.119,5.63,-1.764+.051*i)
+        landing.block(q-up*(.0255*i),east*.061,north*.211,up*(.051+.0255*i),'Paris stone')
+landing.flush('Lower quays')
+
 bridge=Pieces()
-u,v=axes(-.759)
-start=xyz(0,6.13,-2.148)
-span=2.773
+u,v=axes(-1.305)
+start=xyz(-.793,6.13,-2.148)
+span=2.015
 
 
 def voussoir(x,y,h):
@@ -591,11 +839,12 @@ for i in range(5):
     top=voussoir(i*span,-.431,1.164)
     city_lamp(top.dot(east),top.dot(north),top.z,.662,'classic',power=.647)
 bridge.block(voussoir(span*2.5,0,1.042),u*span*2.51,v*.516,up*.053,'Parapet')
-bridge.block(voussoir(span*2.5,-.447,1.148),u*span*2.51,v*.036,up*.078,'Paris stone')
-for i in range(118):
-    t=span*5*i/117
-    bridge.bar(voussoir(t,-.446,1.217),voussoir(t,-.446,1.371),.021,'Soot')
-bridge.bar(voussoir(0,-.446,1.371),voussoir(span*5,-.446,1.371),.037,'Soot')
+for edge in (-.447,.447):
+    bridge.block(voussoir(span*2.5,edge,1.148),u*span*2.51,v*.036,up*.078,'Paris stone')
+    for i in range(96):
+        t=span*5*i/95
+        bridge.bar(voussoir(t,edge,1.217),voussoir(t,edge,1.371),.021,'Soot')
+    bridge.bar(voussoir(0,edge,1.371),voussoir(span*5,edge,1.371),.037,'Soot')
 # The fifth arch meets a splayed abutment and the promenade on the far bank.
 abutment=voussoir(5*span,0,0)
 bridge.block(abutment+u*1.868+up*.412,u*1.941,v*.784,up*.621,'Concrete')
@@ -618,37 +867,23 @@ for i in range(25):
 bridge.bar(voussoir(5*span+.291,-.732,1.38),voussoir(5*span+3.697,-.732,1.38),.037,'Soot')
 bridge.flush('Limestone bridge')
 # A low towpath faces the tall stone embankment across the river.
-slab(0,-4.765,-2.573,62,2.56,1.128,'Paris stone')
-city_quay(-31,-3.47,31,-3.47,-2.008,h=.496,depth=.197,mat='sandstone')
+slab(0,-4.765,-2.573,78,2.56,1.128,'Paris stone')
+city_quay(-39,-3.47,39,-3.47,-2.008,h=.496,depth=.197,mat='sandstone')
 for i in range(30):
     x=i*1.78-25
-    if abs(x-10.5)>1:
+    if abs(x-2.32)>1:
         city_lamp(x,-3.66,-2.008,.227,'classic',.062)
 
-# The garden paths are edged with low shrubs, leaving the iron feet visible
-# through breaks in the canopy. The taller lindens belong to the lower court.
 group('12  •  Understorey')
-for i in range(82):
-    x=rand(-18,18)
-    if abs(x)<3.46: continue
-    treetop(x,rand(6.32,7.54),-1.147,rand(.362,.945),rand(.208,.526))
-for i in range(17):
-    treetop(-4.68+i*.532,rand(6.331,7.41),-1.147,rand(.281,.482),rand(.16,.426))
-for i in range(17):
-    treetop(7.689+i*.558,6.276+rand(-.216,.327),-1.147,rand(.419,.864),rand(.312,.459))
-canopy.flush('Clipped hedges')['breeze'] = .23
-# The park and the riverside street continue past the edges of the wide view.
-for hand in (-1,1):
-    for d,z,h in [(21,-1.164,1.79),(15,-1.164,1.84),(9,-1.164,1.766),(6.861,-1.164,1.52)]:
-        for i in range(2):
-            x=hand*(20.619+1.328*i+rand(-.149,.186))
-            treetop(x,d+rand(-.312,.345),z,h*rand(.926,1.24),rand(.763,.971))
-for i in range(10):
-    treetop(17.558+i*.563,6.371+rand(-.142,.19),-1.147,rand(.451,.844),rand(.287,.495))
+for sign in (-1,1):
+    for i in range(65):
+        x=sign*(1.64+i*.504)
+        if sign<0 and x>-1.92: continue
+        treetop(x,rand(6.337,6.747),-1.147,rand(.276,.58),rand(.156,.389))
 
 # A shallow-draft sightseeing boat passes between the two promenades.
 craft=Pieces()
-bow=xyz(-3.748,1.715,-2.135)
+bow=xyz(-7.953,1.715,-2.135)
 run,beam=axes(.065)
 shape=[(-.89,-.109),(.761,-.135),(1,0),(.761,.135),(-.89,.109)]
 def hull(level,w):
@@ -659,6 +894,22 @@ craft.block(bow+up*.176-run*.09,run*.624,beam*.097,up*.061,'Blue glass')
 craft.block(bow+up*.24-run*.09,run*.65,beam*.113,up*.013,'Pearl')
 for i in range(10):
     craft.block(bow+up*.17+run*(i*.137-.714),run*.011,beam*.102,up*.06,'Pearl')
+# Moored bateaux along the stone walk. Canopies and gunwales are picked
+# out separately so each boat has a readable profile at phone size.
+for i,x in enumerate((-24.18,-16.92,-14.13,-5.981,6.849,11.492,23.467)):
+    p=xyz(x,4.371+rand(-.39,.27),-2.14)
+    r,t=axes(rand(-.11,.071))
+    hull_color=['Blue steel','Soot','Patina'][i%3]
+    cover=['Pearl','Clinker','Oxide','Patina'][i%4]
+    length=rand(1.73,2.523)
+    boat=[p+r*(length*a)+t*b for a,b in [(-.48,-.158),(.41,-.158),(.5,0),(.41,.158),(-.48,.158)]]
+    craft.join([[q-up*.11 for q in boat],[q+up*.097 for q in boat]],hull_color)
+    craft.join([[q+up*.095 for q in boat],[q+up*.122 for q in boat]],'Parapet')
+    craft.block(p-r*.174+up*.186,r*(length*.267),t*.126,up*.067,'Blue glass')
+    craft.block(p-r*.174+up*.256,r*(length*.287),t*.146,up*.016,cover)
+    for j in range(8):
+        craft.block(p+r*(length*(j-3.5)*.071-.174)+up*.181,r*.011,t*.129,up*.071,'Pearl')
+    craft.bar(p+r*.712+up*.128,p+r*.712+up*.439,.018,'Old brass')
 craft.flush('Vedette')
 trunks.flush('Quayside trunks')
 quay=canopy.flush('Quayside planting')
@@ -668,37 +919,63 @@ trees.polygons.foreach_set('use_smooth',[True]*len(trees.polygons))
 for i in range(1,6):
     pool('Arch lights',voussoir(i*span,-1.181,.304),voussoir(i*span,-.421,.942),
          12.148,.601,'ffb769')
-place_block(set(sc.objects)-quays_start,base,xyz(0,76,0),2.5)
-slab(0,121,-1.08,155,121,2.12,'Esplanade')
-# A long allée with paired parterres, gravel walks and reflecting pools.
-for d in (84,108,132,156):
-    slab(0,d,-.006,4.722,18.94,.049,'Parapet')
-    slab(0,d,.019,4.37,18.42,.039,'Seine')
-    slab(0,d-11.801,-.009,16.6,2.991,.021,'Paris stone')
-    for side in (-1,1):
-        for i in range(10):
-            q=xyz(side*5.776,d-8.57+i*1.91,-.009)
-            topiary(q,.534,.944,.477,i%2)
-            topiary(q-east*side*2.302,.367,.938,.312,(i+1)%2)
-        for sign in (-1,1):
-            city_lamp(side*4.716,d+9.214*sign,-.011,.61,'classic',.472)
-site.flush('Parterres')
-for hand in (-1,1):
-    slab(hand*8.4,121,-.011,3.71,121,.021,'Paris stone')
-    for i in range(54):
-        d=63.4+i*2.18
-        x=hand*(12.75+rand(-.434,.714))
-        treetop(x,d,-.02,rand(1.982,2.696),1.181)
-        if i%3==0:
-            city_lamp(hand*10.07,d,-.01,.574,'classic',.43)
-    for i in range(9):
-        x=hand*(15.86+i*3.71)
-        for j in range(10):
-            treetop(x+rand(-1.4,1.5),64.7+11.63*j+rand(-2.18,2.17),-.02,
-                    rand(1.797,3.667),1.471)
-trunks.flush('Avenue trunks')
-canopy.flush('Avenue of plane trees')['breeze']=.28
+place_block(set(sc.objects)-quays_start,base,esplanade,2.5)
 
+# The far end of the park follows the ground up towards the École
+# Militaire. Keep the lawns, lime-tree walks and margins on this grade.
+group('10  •  Champ de Mars')
+for x,width,tone in [(0,21,'Paris stone'),(0,8,'Esplanade'),(-7.96,3.81,'Esplanade'),
+                     (7.96,3.81,'Esplanade')]:
+    def grass(i,j):
+        a=x+(i/3-.5)*width
+        d=208.12+48.69*j/10
+        return xyz(a,d,grade(a,d)+(.13 if tone=='Esplanade' else .086))
+    grid_mesh('Allée',3,10,grass,tone)
+for hand in (-1,1):
+    for i in range(20):
+        x=hand*(8.126+rand(-.49,.48))
+        d=209.36+i*2.417
+        treetop(x,d,grade(x,d),rand(1.786,2.928),rand(1.049,1.514))
+    for i in range(9):
+        d=210.61+i*5.207
+        x=hand*3.293
+        topiary(xyz(x,d,grade(x,d)+.076),.508,2.08,.419,i%2)
+trunks.flush('Lime walk')
+canopy.flush('Lime trees')['breeze']=.28
+site.flush('Parterres')
+
+
+for hand in (-1,1):
+    for i in range(6):
+        x,d=hand*5.365,212.3+i*6.893
+        z=grade(x,d)
+        city_lamp(x,d,z+.062,.661,'classic',.867)
+        pool('Allée',xyz(x,d,z+1.735),xyz(x+hand*2.53,d,z+1.216),4.476,1.226,'ffc66a')
+
+# The pale wings and pavilion at the head of the formal gardens.
+academy=Pieces()
+stone='Parapet'
+p=xyz(0,253.96,grade(0,253.96))
+academy.block(p+up*.92,east*9.149,north*1.218,up*1.22,stone)
+academy.join([rectangle(p+up*2.137,east*9.248,north*1.249),
+              rectangle(p+up*2.903,east*8.737,north*.371)],roofs[0])
+for i in range(-18,19):
+    for j in range(2):
+        q=p+east*(i*.491)-north*1.24+up*(.664+.822*j)
+        academy.block(q,east*.123,north*.032,up*.242,panes[0])
+for i in (-1,0,1):
+    q=p+east*(i*7.72)
+    academy.block(q+up*1.315,east*1.447,north*1.63,up*1.591,'Paris stone')
+    for k in range(-3,4):
+        t=q+east*(k*.387)-north*1.662
+        academy.block(t+up*1.178,east*.114,north*.036,up*.856,panes[0])
+        academy.block(t+up*1.118+east*.147,east*.081,north*.115,up*1.119,stone)
+    academy.block(q+up*2.459,east*1.56,north*1.784,up*.113,stone)
+    academy.join([rectangle(q+up*2.901,east*1.498,north*1.696),
+                  rectangle(q+up*3.812,east*1.285,north*1.119),
+                  rectangle(q+up*(4.756 if not i else 4.291),east*.722,north*.485)],roofs[0])
+academy.flush('École Militaire')
+pool('Pavilion',p-north*3.734+up*1.414,p+up*1.827,7.42,1.273,'ffc278')
 
 # Coursed limestone, zinc standing seams and tall inward-opening casements.
 surface('Lutetian stone','f1d5ac',.704,texture=('c39b76',(1.81,2.43,3.76),.014))
@@ -753,8 +1030,8 @@ def apartment(x,d,ground,rot,width,length,pitch_h,bays,finish,roof,floors=6):
             if j%2:
                 details.block(q+up*.058*s,u*.024*s,v*.026*s,up*.023*s,bloom)
 
-    # Keep the main masonry shell and the broken roof profile in the depth
-    # mesh. The narrow sills, casings and railings belong to the light map.
+    # Keep the masonry shell and broken roof profile separate from the
+    # finer casements, sills and railings.
     group('09  •  Immeubles')
     box(p-up*(height*.5),(width,length,height),finish,.021*s,-yaw+rot)
     bottom=rectangle(p,u*(half+.044*s),v*(end+.047*s))
@@ -897,561 +1174,285 @@ def apartment(x,d,ground,rot,width,length,pitch_h,bays,finish,roof,floors=6):
             course(side*(half+.071*s),t,h+.114*s,.019*s,.314*s,.018*s,'Mullion')
 
 
-# A ramp connects the tree-lined boulevard to the raised bridge deck.
-group('11  •  Avenue')
-slab(0,-67,-2.39,155,95,4.74,'Slate')
-def bank(d):
-    return -.02-(d+19.5)*.0426
+# Passy, on the near bank. The main avenue runs diagonally from the
+# rooftops to a small roundabout at the end of the bridge.
+group('10  •  Avenue')
+surface('Macadam','817d79',texture=('4d4f58',(.43,.746,1.48),.017))
+slab(0,69.4,-1.256,244,163.04,2.912,'Macadam')
+slab(0,149.04,-.963,208,3.631,2.399,'Paris stone')
+slab(0,150.68,.26,208,.278,.324,'Parapet')
 
-grid_mesh('Sloping lawn',1,1,lambda i,j:xyz(i*155-77.5,j*50.2-19.5,bank(j*50.2-19.5)),'Esplanade')
-slab(28.404,32.059,-1.327,4.041,5.217,3.001,'Paris stone')
-grid_mesh('Bridge approach',1,1,lambda i,j:xyz(i*3.87+26.469,j*31-1.27,.173*j),'Paris stone')
-for sign in (-1,1):
-    x=28.404+sign*1.935
-    grid_mesh('Ramp wall',1,1,lambda i,j:xyz(x,j*31-1.27,i*3+.173*j-3),'Paris stone')
-
-def block_row(x,d,angle,count,width,floors):
-    u=axes(angle)[0]
-    p=xyz(x,d,0)
-    for i in range(count):
-        w=width*rand(.87,1.143)
-        q=p+u*(.5*w)
-        h=rand(.329,.394)
-        apartment(q.dot(east),q.dot(north),0,angle,w,2.21,h,round(w/.548),
-                  choose(['Lutetian stone','Chalk','Paris stone']),
-                  choose(['Zinc tile','Blue zinc']),floors=choose(floors))
-        p+=u*w
-
-block_row(-8.4,-86,.371,2,3.5,[6,7])
-block_row(1.73,-82.34,-.293,2,3.47,[6,7])
-block_row(-8.99,-77.4,-.176,4,3.126,[5,6,7])
-block_row(5.92,-76,.371,2,3.25,[6,7])
-block_row(-10.4,-72.37,.27,3,3.52,[6,7])
-block_row(.26,-68.8,-.124,3,3.14,[7,8])
-block_row(11.5,-74.12,.517,2,3.49,[6,7])
-block_row(-14.42,-60.23,.251,7,3.21,[5,6,7])
-block_row(8.37,-58.11,-.193,3,3.11,[5,6,7])
-block_row(-19.42,-43.61,-.271,5,3.41,[6,7,8])
-block_row(2.63,-43.71,.372,5,3.438,[6,7])
-block_row(-21.73,-31.36,.281,4,3.276,[5,6,7])
-block_row(-7.18,-35.04,-.217,5,3.29,[5,6,7])
-block_row(10.43,-28.51,.037,4,3.216,[5,6])
-details.flush('Dormers, casements and cast iron')
+angle=-.692
+u,v=axes(angle)
+crossing=xyz(6.15,144.61,.208)
+verges=Pieces()
 for hand in (-1,1):
-    for j in range(11):
-        d=-17+4.337*j
-        x=28.404+hand*2.66
-        treetop(x,d,bank(d),rand(1.172,2.082),.811)
-        city_lamp(x-hand*.84,d,max(0,d*.0055) if d>=-1.27 else bank(d),.71,'classic',.43)
-    for j in range(16):
-        x=hand*(1+j*2.44)
-        if abs(x-25)>3:
-            treetop(x,-22+rand(-2.,1.8),0,rand(1.12,1.55),.69)
-            treetop(x,-51.2+rand(-1.,1.),0,rand(2.158,3.039),1.087)
-trunks.flush('Promenade trunks')
-canopy.flush('Promenade leaves')['breeze']=.32
-for d in (-90,-80,-74,-63):
-    for i in range(12):
-        x=(i-5.5)*1.941
-        city_tree(x,d,0,rand(1.634,2.327),1.384)
-        if i%3==1:
-            city_lamp(x-.681,d,0,.64,'classic',.5)
+    verge=crossing+u*(3.719*hand)-v*87.3
+    verges.block(verge,u*.936,v*86.2,up*.043,'Paris stone')
+    verges.block(verge+up*.049,u*.627,v*86.2,up*.019,'Esplanade')
+    for i in range(54):
+        if i%6==2: continue
+        p=crossing+u*(3.719*hand)-v*(3.147*i+2.975)
+        treetop(p.dot(east),p.dot(north),.246,rand(1.991,2.847),rand(.862,1.371))
+        if i%5==1:
+            p-=u*hand*.794
+            city_lamp(p.dot(east),p.dot(north),.25,.618,'double',.513)
+for i in range(49):
+    x=-85+3.45*i
+    if abs(x-6.634)<4.681: continue
+    treetop(x,148.189+rand(-.239,.238),.226,rand(1.512,2.216),rand(.906,1.327))
+    if i%4==0:
+        city_lamp(x-.882,149.983,.218,.577,'classic',.347)
+verges.flush('Avenue verges')
+lathe(crossing,[(-.127,1.755),(.107,1.746),(.149,1.635)],'Paris stone')
+lathe(crossing,[(.139,1.498),(.199,1.498)],'Esplanade')
+lathe(crossing,[(.194,.637),(.572,.433),(.711,.527),(.744,.519),(.882,.309),
+                (1.471,.227),(1.543,.266),(1.626,.139),(1.824,.039)],'Parapet')
+for i in range(12):
+    a,b=axes(i*pi/6)
+    topiary(crossing+a*1.022+up*.198,.258,.269,.417,1)
+site.flush('Place')
+pool('Place',crossing-u*.491-v*.879+up*.481,crossing+up*.896,2.728,.539,'ffc57f')
 
-# The terrace was drawn with five units per metre. Keep it full of detail
-# but at the same physical scale as the rest of the site.
-terrace_start=set(sc.objects)
-group('11  •  Chambre de bonne')
-floor=-7.441
-surface('Balcony flagstone','e8cbac',.521,texture=('9b7658',(.98,1.3,1),.037))
-surface('Wrought iron','232229',.326,.497,texture=('16131c',(2.6,3.8,5.1),.008))
-surface('Patinated copper','9c744f',.41,.569)
-surface('Lead','57677a',.372,.44,texture=('36435c',(.85,.42,.56),.031))
-surface('Buttered limestone','f4d8ab',.56,texture=('b4947d',(1.63,2.551,.79),.039))
-surface('Sash','494343',.389,.46)
-surface('Silk drape','f8bc72',.49,texture=('9e6039',(.711,3.282,.12),.006),glow=.73)
-surface('Evening glass','ffaf47',.162,.439,glow=1.322)
-surface('Lantern','ffba5e',.29,.177,glow=6.7)
+# Striped parasols and pairs of chairs on two café terraces above the towpath.
+cafe=Pieces()
+for center in (-18.7,-7.17):
+    for i in range(6):
+        p=xyz(center+i*.675,149.756,.238)
+        cafe.bar(p,p+up*.318,.018,'Old brass')
+        cafe.block(p+up*.088,east*.051,north*.051,up*.011,'Pearl')
+        for hand in (-1,1):
+            cafe.block(p+east*hand*.119+up*.042,east*.034,north*.039,up*.043,'Old brass')
+        for j in range(12):
+            r=axes(j*pi/6)[0]
+            t=axes((j+1)*pi/6)[0]
+            cafe.patch([p+up*.333,p+up*.262+r*.239,p+up*.262+t*.239],
+                       'Pearl' if j%2 else 'Oxide')
+    pool('Café terrace',xyz(center+1.72,149.877,1.684),
+         xyz(center+1.72,149.582,.238),5.436,2.386,'ffc57a')
+cafe.flush('Quayside cafés')
 
-# Roof surface with a rolled lead seam on each strip. The cheeks of the
-# projecting windows continue back to meet the roof on both sides.
-mansard=Pieces()
-endpoints=[(-45.7,-45.01725),(-1.623,-44.481),(-5.238,-40.115),(-44,-40.49875)]
-low=[xyz(x,d,floor) for x,d in endpoints[:2]]
-high=[xyz(x,d,7.16-(x+5.238)*.121) for x,d in reversed(endpoints[2:])]
-corners=[low[0],low[1],high[1],high[0]]
-# Keep each vaulted sheet on the ruled surface defined by its own seams.
-# A single quadrilateral across the sloped ridge would twist through them.
-back=[p+north*6.38 for p in corners]
-mansard.join([back,corners],'Lead',False)
-mansard.patch(list(reversed(back)),'Lead')
-sheets=44
-for i in range(sheets):
-    a,b=i/sheets,(i+1)/sheets
-    mansard.patch([low[0].lerp(low[1],a),low[0].lerp(low[1],b),
-                   high[0].lerp(high[1],b),high[0].lerp(high[1],a)],'Lead')
-for i in range(sheets+1):
-    p=low[0].lerp(low[1],i/sheets)-north*.035
-    q=high[0].lerp(high[1],i/sheets)-north*.035
-    mansard.bar(p,q,.088,'Flashing')
-for t in (.255,.491,.732,.957):
-    mansard.bar(low[0].lerp(high[0],t),low[1].lerp(high[1],t),.042,'Flashing')
-mansard.tube([high[0],high[1]],.106,'Blue zinc')
-for x,d,z,w in [(-9.81,-38.167,9.59,2.834),(-16.84,-38.691,9.828,2.339)]:
-    slab(x,d,(z+7.266)*.5,w,1.639,z-7.266,'Buttered limestone',.037)
-    slab(x,d,z,w+.263,1.773,.218,'Paris stone',.026)
-    slab(x,d,z-.194,w+.147,1.721,.167,'Parapet',.024)
-    slab(x,d,z+.118,w+.344,1.882,.077,'Lead',.017)
-    for k in range(1 if x<-12 else 3):
-        slab(x,d,z-.61-k*.647,w+.019,1.654,.023,'Ashlar joint',0)
-    for i in range(3):
-        p=xyz(x+w*(i-1)*.312,d,z+.047)
-        h=rand(.583,1.196)
-        lathe(p,[(0,.248),(.154,.245),(.167,.198),(h,.181),(h+.024,.229),(h+.079,.228)],
-              'Flue pot' if i!=1 else 'Flashing',20)
-        lathe(p,[(h+.068,.169),(h+.089,.167)],'Soot',20)
-
-
-def bay_window(x,d,angle,lit):
-    a,b=axes(angle)
-    p=xyz(x,d,floor)
-    def at(u,t,h):
-        return p+a*u+b*t+up*h
-    def block(u,t,z,w,l,h,m):
-        box(at(u,t,z),(w,l,h),m,.018,angle-yaw)
-    def outline(rx,rz,t,h):
-        pts=[at(-rx,t,.425),at(rx,t,.425)]
-        pts.extend(at(rx*cos(i*pi/24),t,h+rz*sin(i*pi/24)) for i in range(25))
-        return pts
-
-    spring=11.314
-    mansard.join([outline(2.225,1.843,5.694,spring),outline(2.225,1.843,.137,spring)],'Lead')
-    mansard.patch(outline(2.147,1.72,.122,spring),'Buttered limestone')
-    mansard.patch(outline(1.748,1.385,.099,spring),'Sash')
-    mansard.patch(outline(1.547,1.199,.072,spring),'Evening glass' if lit else 'Street glazing')
-    for rx,rz,t,th,mat in [(2.248,1.84,.031,.25,'Flashing'),
-                            (2.102,1.763,-.104,.196,'Buttered limestone'),
-                            (1.963,1.576,-.218,.196,'Parapet'),
-                            (1.764,1.389,-.214,.108,'Paris stone'),
-                            (1.664,1.247,-.095,.087,'Sash')]:
-        mould=[]
-        for i in range(27):
-            angle_i=i*pi/26
-            def corner(q,r):
-                return at((rx+q)*cos(angle_i),t+r,spring+(rz+q)*sin(angle_i))
-            mould.append([corner(0,0),corner(th,0),corner(th,.468),corner(0,.468)])
-        mansard.join(mould,mat)
-    for hand in (-1,1):
-        block(hand*1.951,-.013,5.977,.438,.396,10.693,'Buttered limestone')
-        block(hand*1.811,-.241,5.979,.099,.114,10.676,'Paris stone')
-        block(hand*1.648,-.036,5.959,.189,.267,10.861,'Sash')
-        block(hand*1.951,-.014,11.245,.629,.683,.335,'Parapet')
-        block(hand*1.924,-.041,11.023,.578,.491,.145,'Ashlar joint')
-        block(hand*1.919,-.036,1.257,.664,.552,.643,'Paris stone')
-        if lit:
-            def curtain(i,j):
-                h=j*.482+.648
-                w=i/24
-                spread=.519+.158*cos(.61*h)
-                return at(hand*(1.532-w*spread),.003+.046*cos(4*w*pi),h)
-            grid_mesh('Curtains',24,22,curtain,'Silk drape')
-    block(0,-.094,6.524,.142,.192,12.163,'Sash')
-    for h in (1.106,4.646,8.189,11.281):
-        block(0,-.084,h,3.23,.171,.143,'Sash')
-    for hand in (-1,1):
-        block(hand*1.651,-.132,6.121,.033,.039,10.091,'Patinated copper')
-    block(.16,-.219,6.677,.055,.142,.394,'Old brass')
-    block(0,-.21,.799,4.809,1.276,.243,'Paris stone')
-    block(0,-.209,.583,4.58,1.131,.243,'Buttered limestone')
-    block(0,0,.231,4.331,.83,.482,'Lead')
-    block(0,-.43,.126,4.418,.116,.14,'Flashing')
-    if lit:
-        lamp('Lueur',at(.118,-.47,5.193),132,2.88,'ffb761',at(4.44,-1.43,3.92))
-
-
-bay_window(-6.936,-46.247,.586,True)
-bay_window(-14.682,-45.677,.274,False)
-bay_window(-21.942,-45.852,.192,True)
-bay_window(-29.257,-45.936,.15,False)
-bay_window(-36.572,-46.037,.14,True)
-mansard.flush('Plaster and zinc')
-
-# Coach lantern, sheathed gas line and forged bracket.
-def bezier(points,n=9):
-    pts=[points[0]]
-    for j in range(0,len(points)-1,3):
-        a,b,c,d=points[j:j+4]
-        for i in range(1,n+1):
-            t=i/n
-            pts.append(a*(1-t)**3 + b*(3*t*(1-t)**2) + c*(3*t*t*(1-t)) + d*t**3)
-    return pts
-
-
-scroll=Pieces()
-fixture=xyz(-3.756,-47.181,floor+9.008)
-wall=xyz(-5.198,-45.296,floor+9.008)
-scroll.block(wall,east*.148,north*.271,up*.766,'Wrought iron')
-bracket=[wall,wall+up*1.15,wall+up*2.16,wall.lerp(fixture,.56)+up*2.17,
-         fixture+up*2.181,fixture+up*1.79,fixture+up*1.54]
-scroll.tube(bezier(bracket),.061,'Wrought iron',9)
-scroll.tube(bezier([wall+up*.864,wall+up*1.353,fixture+up*1.22,
-                    fixture+up*1.764]),.047,'Wrought iron')
-lathe(fixture,[(1.067,.492),(1.109,.637),(1.191,.638),(1.387,.218),
-               (1.453,.116),(1.533,.162),(1.681,.044)],'Wrought iron',6)
-lathe(fixture,[(1.091,.616),(1.114,.654),(1.153,.653)],'Old brass',6,caps=False)
-lathe(fixture,[(-.332,.331),(1.073,.531)],'Lantern',6)
-lathe(fixture,[(-.753,.038),(-.668,.113),(-.542,.088),(-.392,.411),
-               (-.321,.431)],'Wrought iron',6)
-lathe(fixture,[(-.411,.396),(-.383,.429),(-.356,.431)],'Old brass',6,caps=False)
-for i in range(6):
-    q=axes(i*pi/3)[0]
-    scroll.bar(fixture+q*.344-up*.37,fixture+q*.554+up*1.098,.063,'Wrought iron')
-lamp('Balcon lamp',fixture+up*.376+east*.691,25,.421,'ffb159')
-lamp('Warm sill',fixture+up*.311-east*.687,46,.423,'ffac4b')
-
-# Flagstones and the deep limestone lip at the edge of the terrace.
-def rail(x,h=0):
-    return xyz(x,-46.36-.151*x,floor+h)
-
-
-start=-4.62
-step=2.396
-panels=69
-end=start+panels*step
-corners=[xyz(-96,-223,floor),xyz(end,-223,floor),rail(end),rail(start),xyz(-96,-45.662,floor)]
-scroll.join([[p-up*320 for p in corners],[p-up*.76 for p in corners]],'Lutetian stone')
-scroll.join([[p-up*.76 for p in corners],corners],'Balcony flagstone')
-for i in range(-37,64):
-    x=i*2.53
-    scroll.bar(xyz(x,-223,floor),rail(max(start,x))+east*min(0,x-start),.029,'Ashlar joint')
-for i in range(65):
-    d=-223+i*2.753
-    scroll.bar(xyz(-96,d,floor),xyz(min(end,(-46.36-d)/.151),d,floor),.028,'Ashlar joint')
-
-# Paired C-scrolls in the railing, double volutes under the handrail and
-# a cast rosette at the centre of each panel. Profiles follow the balcony.
-rail_u,rail_v=axes(atan2(-.151,1))
-for z,w,mat in [(.28,.526,'Paris stone'),(.521,.269,'Parapet'),(.829,.132,'Wrought iron'),
-                (1.058,.074,'Wrought iron'),(4.865,.093,'Wrought iron'),
-                (5.427,.128,'Wrought iron'),(5.59,.215,'Wrought iron'),
-                (5.719,.052,'Patinated copper')]:
-    scroll.bar(rail(start,z),rail(end,z),w,mat)
-for i in range(panels+1):
-    x=start+i*step
-    post=rail(x)
-    scroll.bar(post+up*.375,post+up*5.613,.157,'Wrought iron')
-    for z in (.886,1.203,4.698,5.412):
-        scroll.block(post+up*z,rail_u*.134,rail_v*.137,up*.063,'Wrought iron')
-    if i==panels: break
-    center=rail(x+.5*step,2.948)
-    scroll.bar(center-up*1.901,center+up*1.914,.074,'Wrought iron')
-    for j in range(5):
-        p=center+up*2.196+rail_u*(j-2)*.512
-        scroll.tube([p+(up*cos(t*pi/7)+rail_u*sin(t*pi/7))*.228
-                     for t in range(15)],.039,'Wrought iron',5)
-    for left in (-1,1):
-        u=rail_u*left
-        for above in (-1,1):
-            z=up*above
-            def curl(points,w):
-                scroll.tube(bezier([center+u*a+z*b for a,b in points],8),w,'Wrought iron')
-            curl([(.042,.024),(.179,.273),(1.179,.651),(1.173,1.301),
-                  (1.184,1.938),(.351,2.107),(.34,1.478),
-                  (.327,1.121),(.753,1.169),(.696,1.505)],.064)
-            curl([(.07,1.021),(.166,1.311),(.627,1.052),(.541,.805),
-                  (.473,.607),(.276,.715),(.319,.814)],.046)
-        for h in (2.206,-2.025):
-            scroll.bar(center+u*.72+up*(h-.213),center+u*.72+up*(h+.213),.071,'Wrought iron')
-    for j in range(8):
-        ray=rail_u*cos(j*pi/4)+up*sin(j*pi/4)
-        scroll.tube([center-rail_v*.143,center+ray*.269-rail_v*.103],.072,'Wrought iron',6)
-    rod(center-rail_v*.209,center,.101,'Patinated copper',n=10)
-scroll.flush('Fer forgé')
-
-group('11  •  Petit café')
-surface('Bamboo','d79c53',.317,.039,texture=('744229',(2.02,2.26,.48),.017))
-surface('Rattan ties','34201d',.412,.174)
-surface('Cane ivory','f7e9d1',.458)
-surface('Cane ink','181923',.451)
-surface('Carrara','f5e9dd',.291,.089,texture=('aba498',(.34,.63,1.86),.011))
-surface('Gilt edge','c49b63',.28,.755)
-surface('Copper cup','d59446',.317,.625)
-surface('Wax light','ff972d',.271,.042,glow=3.94)
-glass_vase=surface('Glass vase','f6faed',.045)
-vase_bs=glass_vase.node_tree.nodes.get('Principled BSDF')
-vase_bs.inputs['Transmission Weight'].default_value=.986
-vase_bs.inputs['Coat Weight'].default_value=.257
-vase_bs.inputs['Coat Roughness'].default_value=.026
-vase_bs.inputs['IOR'].default_value=1.478
-chairs=Pieces()
-
-
-def wicker(patch,m,n):
-    # Two sets of cane ribbons pass over and under one another. Map both
-    # to the same bent backrest or circular seat, changing only their weave.
-    for vertical in (False,True):
-        columns,rows=(m,n) if vertical else (n,m)
-        for j in range(columns):
-            prev=None
-            for k in range(2*rows+1):
-                z=0 if k%2==0 else .023*(-1 if (j+k//2)%2 else 1)
-                def point(s):
-                    a=(j+.5+s)/columns
-                    b=k/(rows*2)
-                    return patch(a,b,z) if vertical else patch(b,a,-z)
-                pair=[point(-.479),point(.479)]
-                if prev:
-                    chairs.patch([prev[0],prev[1],pair[1],pair[0]],'Cane ink' if vertical else 'Cane ivory')
-                prev=pair
-
-
-def bistro_chair(x,d,angle):
-    p=xyz(x,d,floor)
-    u,v=axes(angle)
-    def at(a,t,h):
-        return p+u*a+v*t+up*h
-    def backrest(a,z,offset=0):
-        return at(a,1.472+.157*(z-2.296)-.254*a*a+offset,z)
-    def seat(s,t,q):
-        a,b=s*2-1,t*2-1
-        x=a*sqrt(1-.5*b*b)
-        y=b*sqrt(1-.5*a*a)
-        return at(x*1.644,y*1.644,2.23+.053*(x*x+y*y)+q)
-    def back_panel(s,t,q):
-        x=2*s-1
-        h=2.697+t*(1.893+.968*sqrt(max(0,1-x*x)))
-        return backrest(1.269*x,h,q)
-    wicker(seat,25,25)
-    wicker(back_panel,21,23)
-    for h,r,w,mat in [(2.204,1.69,.109,'Bamboo'),(2.021,1.637,.081,'Rattan ties'),
-                       (1.934,1.614,.054,'Bamboo'),(1.232,1.505,.054,'Bamboo')]:
-        chairs.tube([at(r*cos(i*pi/28),r*sin(i*pi/28),h) for i in range(57)],w,mat,10)
-    for hand in (-1,1):
-        c=hand*1.318
-        # The swept rear legs continue through the seat into the arch.
-        # Wrappings protect the cane at the joints.
-        for direction in (-1,1):
-            foot=at(c*1.128,direction*1.604,.061)
-            junction=at(c,direction*1.011,2.192)
-            path=bezier([foot,at(c*1.09,direction*1.254,.616),
-                         at(c,direction*.993,1.744),junction],12)
-            if direction==1:
-                path.extend([backrest(c,2.192+i*.1995) for i in range(1,13)])
-            chairs.tube(path,.121,'Bamboo',12)
-            for i in [0,5,9,10]+([14,15,21] if direction==1 else []):
-                chairs.tube([path[i],path[i].lerp(path[i+1],.55)],.134,'Rattan ties',10)
-            chairs.tube([foot,foot.lerp(path[1],.714)],.134,'Wrought iron')
-            chairs.tube(bezier([path[5],at(c,direction*.969,1.926),
-                                at(c*.326,direction*1.081,1.792),at(0,direction*1.552,2.048)]),.052,'Bamboo')
-    chairs.tube([backrest(1.318*cos(i*pi/32),4.586+1.09*sin(i*pi/32))
-                 for i in range(33)],.122,'Bamboo',12)
-    chairs.tube([backrest(1.314*(i/8-1),2.668) for i in range(17)],.075,'Bamboo',10)
-
-
-bistro_chair(-6.344,-55.643,.856)
-bistro_chair(.829,-61.623,-2.339)
-chairs.flush('Bentwood and woven cane')
-
-# Cast pedestal, polished marble, beaded rim and a filigree candle cup.
-table=xyz(-3.138,-59.18,floor)
-table_height=3.812
-lathe(table,[(.187,.387),(.467,.315),(.519,.432),(.672,.421),(.88,.248),
-             (1.077,.21),(1.158,.255),(1.193,.227),(3.08,.172),(3.226,.357),
-             (3.378,.416),(3.491,.647),(3.547,.668)],'Wrought iron',28)
-metal=Pieces()
-for i in range(4):
-    a=axes(i*pi/2+.411)[0]
-    metal.tube(bezier([table+up*.77,table+a*.649+up*1.217,table+a*1.089+up*.119,
-                       table+a*1.533+up*.118]),.113,'Wrought iron',10)
-    metal.tube(bezier([table+up*2.228,table+a*.475+up*2.814,
-                       table+a*.511+up*3.373,table+a*1.573+up*3.569]),.055,'Wrought iron')
-lathe(table,[(3.509,3.078),(3.528,3.283),(3.581,3.34),(3.709,3.348),(3.73,3.316)],'Gilt edge',96)
-lathe(table,[(3.7,3.291),(3.777,3.309),(table_height,3.219)],'Carrara',96)
-votive=table+up*table_height+east*1.074+north*.259
-lathe(votive,[(0,.468),(.043,.536),(.126,.517),(.158,.434)],'Copper cup')
-lathe(votive,[(.139,.402),(.792,.372),(.996,.345)],'Wax light')
-lathe(votive,[(.981,.462),(1.04,.493),(1.09,.491),(1.106,.416)],'Gilt edge')
-for j in range(14):
-    for sign in (-1,1):
-        helix=[]
-        for i in range(16):
-            t=i/15
-            a=2*pi*j/14+sign*1.507*t
-            helix.append(votive+axes(a)[0]*(.484+.046*sin(t*pi))+up*(.131+.895*t))
-        metal.tube(helix,.024,'Copper cup',5)
-metal.flush('Pedestal and votive')
-lamp('Veilleuse',votive+up*1.166,4.583,.24,'ff9746')
-lamp('Candle pool',votive+up*.611+east*.559,1.941,.216,'ff8729')
-vase=table-east*.586+north*.179+up*table_height
-lathe(vase,[(0,.372),(.067,.469),(.143,.468),(.224,.452),(.472,.344),(.85,.219),
-            (1.206,.221),(1.247,.268),(1.272,.26),(1.255,.199),
-            (.86,.179),(.37,.337),(.14,.415)],glass_vase).visible_shadow=False
-lathe(vase,[(.069,.464),(.078,.471),(.104,.47),(.116,.461)],'Gilt edge',caps=False)
-lathe(vase,[(1.198,.214),(1.222,.244),(1.241,.253)],'Gilt edge',caps=False)
-
-# Rose and coral geraniums in a folded copper window box. Each flower head
-# is an umbel of little florets with a pale centre.
-group('12  •  Geraniums')
-surface('Old terra cotta','bf7956',texture=('854932',(1.73,1.58,1.22),.057))
-surface('Planter soil','49312a',texture=('1f1c1a',(7,6,3),.038))
-surface('Vert-de-gris','556459',.398,.461,texture=('233432',(.86,1.42,1.22),.011))
-stem='55643a'
-leaf_colors=[foliage('Pelargonium '+h,h) for h in ('324423','495f27','668139','799443','9aa34f')]
-petals=[[foliage('Rose '+h,h) for h in pair] for pair in (
-    ('bd2145','f5425a','ff9776'),('ef4d8b','fa79a8','ffb7c4'),
-    ('e88199','ffa6b1','ffe1d5'),('aa123d','d90442','f4466f'))]
-florets=Pieces()
-
-
-def umbel(p,r,shade):
-    # Even spacing on a domed head. Orient the five petals of each floret
-    # about its own tangent plane, with the outer florets turning down.
-    count=53
-    for i in range(count):
-        h=1-i*1.64/count
-        v=axes(i*2.4)[0]
-        normal=up*h+v*sqrt(1-h*h)
-        q=p+normal*(r*rand(.658,.851))
-        tangent=normal.cross(up if i else east).normalized()
-        side=tangent.cross(normal)
-        k=rand(0,2*pi)
-        for j in range(5):
-            theta=k+2*pi*j/5
-            ray=(tangent*cos(theta)+side*sin(theta))*r
-            cross=(side*cos(theta)-tangent*sin(theta))*r
-            rim=q+ray*rand(.145,.211)+normal*(r*.096)
-            florets.patch([q,rim+cross*.087,rim+ray*.061,rim-cross*.087],
-                          petals[shade][choose([0,0,1,1,1,2])])
-        florets.patch([q+normal*.071*r,q+tangent*.053*r,q+side*.05*r],'ffdfa8')
-
-
-def geranium_leaf(p,r,theta):
-    u,v=axes(theta)
-    mid=p+u*r*.546+up*r*.341
-    q=p+u*r+up*r*rand(-.24,.427)
-    m=choose(leaf_colors)
-    for sign in (-1,1):
-        flank=sign*v*r*.448
-        florets.patch([p,p+flank*.75+u*r*.031,mid+flank-up*.128*r,mid],m)
-        florets.patch([mid,mid+flank-up*.128*r,q+flank*.58-u*r*.085,q],m)
-
-
-def spray(p,h,r,shade):
-    c=p+up*h
-    florets.tube([p,c-up*r*.474,c],r*.081,stem,5)
-    for j in range(5):
-        angle=j*2.4
-        lower=p+up*h*(.58+.061*j)
-        upper=lower+axes(angle)[0]*r*.391+up*.226*r
-        flank=upper+axes(angle+.171)[0]*r*.688+up*.192*r
-        q=upper.lerp(flank,.619)+up*.173*r
-        width=axes(angle)[1]*.332*r
-        florets.bar(lower,upper,.053*r,stem)
-        florets.patch([upper,q+width,flank,q-width],leaf_colors[j%4])
-    for j in range(16):
-        a=j*2.4
-        v=axes(a)[0]
-        q=p+v*r*rand(.18,.873)+up*h*rand(.16,.61)
-        florets.bar(p,q,.039*r,stem)
-        geranium_leaf(q,r*rand(.662,1.198),a)
-    umbel(c,r,shade)
-
-
-# Projecting trough and two turned clay pots.
-pot=rail(-2.66,4.38)-rail_v*.782
-florets.join([rectangle(pot,rail_u*2.242,rail_v*.511),
-               rectangle(pot+up*1.122,rail_u*2.539,rail_v*.736)],'Vert-de-gris')
-florets.block(pot+up*1.132,rail_u*2.613,rail_v*.769,up*.089,'Patinated copper')
-florets.block(pot+up*1.229,rail_u*2.514,rail_v*.677,up*.023,'Planter soil')
+# Tiny taxis and green-and-cream buses give the boulevard its scale.
+traffic=Pieces()
 for sign in (-1,1):
-    p=pot+rail_u*sign*1.721
-    florets.tube([p-rail_v*.524,p+rail_v*.959,p+rail_v*.968+up*1.404,
-                  p+rail_v*.539+up*1.407],.082,'Wrought iron',8)
-florets.flush('Balcony planter')
-florets=Pieces()
-for j in range(2):
-    for i in range(7):
-        p=pot+rail_u*((i-3)*.721+rand(-.148,.169))+rail_v*(j-.5)*.76+up*1.198
-        spray(p,rand(.63,1.37)+j*.485,rand(.299,.595),choose([0,1,2,3]))
-for i in range(8):
-    p=pot+rail_u*rand(-2.36,2.36)+up*1.374
-    for j in range(10):
-        q=p-rail_v*(.894 if j==0 else .039)+rail_u*rand(-.161,.142)-up*.193
-        florets.bar(p,q,.026,stem)
-        geranium_leaf(q,rand(.208,.365),-2.11+j*2.4)
-        p=q
+    for j in range(72):
+        p=crossing-v*(6.514+j*1.89)+u*sign*.157
+        traffic.block(p,u*.039,v*.414,up*.012,'Parapet')
+    for j in range(26):
+        bus=j%11==1
+        p=crossing-v*(4.477+5.066*j+rand(.067,3.181))+u*(sign*choose([1.013,1.941]))
+        shade='Patina' if bus else choose(['Pearl','Blue steel','Oxide','Paris stone','Soot','Slate'])
+        w,l,h=(.142,.642,.294) if bus else (.099,.231,.137)
+        traffic.block(p+up*(h*.374),u*w,v*l,up*(h*.273),shade)
+        traffic.block(p+up*(h*.773),u*(w*.903),v*l*(.951 if bus else .669),up*(h*.181),'Blue glass')
+        traffic.block(p+up*(h*.986),u*(w*.941),v*l*(.968 if bus else .691),up*(h*.044),'Pearl' if bus else shade)
+        for side in (-1,1):
+            traffic.block(p+u*side*w*.718+v*sign*l+up*h*.441,u*(w*.208),v*.014,up*.021,'Amber')
+        if bus:
+            for k in range(7):
+                traffic.block(p+v*l*(k-3)*.258+up*(h*.773),u*(w*.919),v*.013,up*(h*.181),'Pearl')
+traffic.flush('Taxis and buses')
+for hand in (-1,1):
+    for i in range(13):
+        p=crossing-v*(4.294+i*10.772)+u*(2.861*hand)
+        pool('Boulevard',p+up*2.894,p-u*hand*.918,8.774,2.329,'ffc177')
 
 
-def terracotta(x,d,r):
-    p=xyz(x,d,floor)
-    lathe(p,[(z*r,w*r) for z,w in [(.017,.628),(.092,.648),(.147,.648),
-           (.173,.592),(.247,.612),(.267,.637),(.291,.635),
-           (.305,.627),(.977,.798),(1.434,.913),(1.465,.942),
-           (1.492,.945),(1.52,.935),(1.607,.957),(1.623,1.011),(1.664,1.01),
-           (1.683,.982),(1.957,1.042),(2,1.029),(2,.932),(1.878,.91)]],'Old terra cotta')
-    rod(p+up*1.813*r,p+up*1.882*r,.93*r,'Planter soil',n=32)
-    return p+up*1.88*r
+def frontage(poly):
+    # For a rectangular block, replace the front strip with full-depth
+    # apartments. Leave the oblique corners to the courtyard generator.
+    a,b,c,d=poly
+    e=(b-a).normalized()
+    n=up.cross(e)
+    if abs((c-b).dot(e))>.01 or abs((d-a).dot(e))>.01 or abs((d-c).dot(n))>.01:
+        return poly
+    if abs(e.dot(u))<.9:
+        a,b,c,d=b,c,d,a
+    if (b-a).dot(u)<0:
+        a,b,c,d=c,d,a,b
+    width=(b-a).length
+    if width<5 or (d-a).length<8: return poly
+    count=round(width/4.274)
+    length=parcels.uniform(2.247,3.147)
+    for i in range(count):
+        p=a.lerp(b,(i+.5)/count)+v*length*.5
+        apartment(p.dot(east),p.dot(north),.2,angle,width/count,length,rand(.339,.407),
+                  round(width/count/.526),choose(['Lutetian stone','Chalk','Paris stone']),
+                  choose(['Zinc tile','Blue zinc']),floors=choose([5,6,6,7]))
+    return [a+v*length,b+v*length,c,d]
 
 
-p=terracotta(-6.23,-50.614,1.067)
-for i in range(9):
-    spray(p+axes(i*2.399)[0]*.719,rand(1.247,2.025),rand(.441,.651),choose([0,1,2]))
-for i in range(5):
-    u,v=axes(2.4*i)
-    q=vase+u*.092
-    c=q+up*(rand(1.686,2.109)+(.342 if i==0 else 0))+u*(.138 if not i else .447)
-    bend=q+up*1.232
-    florets.tube([vase-u*.117+up*.053,bend,bend.lerp(c,.487)+up*.07,c],.038,stem,6)
-    geranium_leaf(q+up*1.264,.523,2.4*i)
-    umbel(c,rand(.272,.417),choose([1,1,2]))
-    tip=bend.lerp(c,.45)+v*.464
-    throat=bend.lerp(c,.45)
-    mid=throat.lerp(tip,.561)+up*.136
-    florets.patch([throat,mid+u*.175,tip,mid-u*.152],leaf_colors[2])
-florets.flush('Géraniums et bouquet')['breeze'] = .46
+# Reuse the clipped street boundaries for planted squares. Each entry
+# has its own low curb, light gravel paths and a small clipped parterre.
+surface('Sable du square','d4ba8e',texture=('a8957f',(.874,1.71,1.),.014))
+surface('Rosiers de Passy','a95a41',texture=('724027',(2.9,3.7,1.),.012))
+surface('Treillage','5c7542',texture=('294334',(4.7,6.7,2.),.022))
+squares=Pieces()
 
-# A clipped olive in a weathered pot. The woody limbs fork into thin
-# silvery sprays, keeping the neighbouring window visible through the leaves.
-olive=Pieces()
-olive_green=[foliage('Olive '+h,h) for h in ('333e29','4f5b35','747e42','939956','beb278')]
-p=terracotta(-9.723,-53.589,1.569)
-root=p-east*.069
-trunk=bezier([root,p+up*1.043+east*.449,p+up*1.628-east*.42,p+up*3.467])
-olive.tube(trunk,.144,'Bark',11)
-for i in range(13):
-    az=i*2.3999
-    side=axes(az)[0]
-    joint=trunk[5+i%5]
-    crown=trunk[-1]+side*(2.836-i*.169)+up*(.534+i*.331)
-    fork=joint.lerp(crown,.481)+up*.464
-    olive.tube([joint,fork,crown],rand(.049,.091),'Bark',8)
-    for j in range(9):
-        a=az+2.4*j
-        sprig=crown+axes(a)[0]*rand(.421,1.117)+up*rand(.117,1.127)
-        start=fork.lerp(crown,rand(.211,.749))
-        olive.tube([start,sprig],.034,'Bark',6)
-        for k in range(5):
-            angle=a+2.4*k
-            q=sprig+axes(angle)[0]*rand(.159,.513)+up*rand(.119,.717)
-            olive.bar(sprig,q,.021,'Bark')
-            for h in range(10):
-                u,v=axes(angle+2.41*h)
-                o=sprig.lerp(q,(h+.5)*.1)
-                tip=o+u*rand(.147,.411)+up*rand(.114,.287)
-                rim=o.lerp(tip,.457)+up*.048
-                w=v*rand(.047,.088)
-                olive.patch([o,rim+w,tip,rim-w],choose(olive_green))
-olive.flush('Olivier')['breeze'] = .34
+def square(p,outline):
+    base=[q+up*p.z for q in outline]
+    edges=list(zip(base,base[1:]+base[:1]))
+    # Distance to the nearest building line. The wedge-shaped plots at
+    # boulevard junctions are sometimes only large enough for one tree.
+    room=min((a-p).cross(b-p).z/(b-a).length for a,b in edges)
+    def inset(t,h):
+        return [q.lerp(p,t)+up*h for q in base]
+    squares.join([inset(.012,-.074),inset(.012,.092)],'Paris stone')
+    squares.join([inset(.061,.089),inset(.061,.129)],'Sable du square')
+    if room<1.66:
+        squares.join([inset(.213,.126),inset(.227,.218)],'Esplanade')
+        return [p]
+    trees=[]
+    for j,(a,b) in enumerate(edges):
+        width=(b-a).length
+        if width<.39:
+            continue
+        unit=(b-a).normalized()
+        side=up.cross(unit)
+        edge_a=a.lerp(b,.066)
+        edge_b=a.lerp(b,.934)
+        # The gaps between the trapezoids leave radial paths. Clip the
+        # hedge short of each corner to keep each path entrance readable.
+        plots=[edge_a.lerp(p,.154),edge_b.lerp(p,.154),
+               edge_b.lerp(p,.657),edge_a.lerp(p,.657)]
+        squares.join([[q+up*h for q in plots] for h in (.118,.181)],'Esplanade')
+        if width>2.41:
+            start=plots[0].lerp(plots[1],.206)+side*.176
+            end=plots[0].lerp(plots[1],.794)+side*.176
+            mid=(start+end)*.5+up*.274
+            squares.block(mid,(end-start)*.5,side*.156,up*.117,'Treillage')
+            for k in range(max(1,int(width*.36))):
+                q=start.lerp(end,(k+.5)/max(1,int(width*.36)))+side*.18+up*.365
+                squares.block(q,unit*.314,side*.156,up*.093,
+                              'Rosiers de Passy' if (k+j)%3 else 'Reed')
+        trees.append(plots[0].lerp(plots[2],.332))
+        if width>8.71:
+            trees.append(plots[1].lerp(plots[3],.284))
+    # A zinc bandstand in the wide garden. On narrow plots the same
+    # paths meet at a limestone basin with a tiny bronze centrepiece.
+    radius=min(1.33,room*.298)
+    def tower(profile,finish,n=12):
+        rings=[[p+axes(k*2*pi/n)[0]*(radius*w)+up*z for k in range(n)]
+               for z,w in profile]
+        squares.join(rings,finish)
+    tower([(.127,1.04),(.256,1.04),(.275,.91)],'Paris stone')
+    if room>4.04 and view_position(p.dot(east),p.dot(north))[0]>0:
+        tower([(.274,.901),(.421,.901),(.443,.958)],'Parapet',8)
+        for j in range(8):
+            q=p+axes(j*pi/4)[0]*radius*.846
+            squares.bar(q+up*.403,q+up*1.267,.063,'Soot')
+            squares.bar(q+up*1.163,p+up*1.516,.065,'Old brass')
+        tower([(1.212,1.108),(1.29,1.064),(1.538,.447),(1.849,.167)],'Blue zinc',8)
+        tower([(1.524,.491),(1.594,.384),(1.632,.409)],'Patina',8)
+        tower([(1.831,.154),(2.091,.021)],'Old brass',8)
+        pool('Kiosque',p+up*1.184,p+up*.536,2.583,.615,'ffd397')
+    else:
+        tower([(.269,.86),(.31,.86)],'Blue glass')
+        tower([(.296,.197),(.65,.135),(.722,.271),(.773,.182)],'Paris stone')
+        tower([(.757,.152),(1.061,.045)],'Old brass')
+    return trees
+
+# A second system of diagonal streets cuts across the main avenue,
+# leaving chamfered corners, small planted squares and interior courts.
+for hand in (-1,1):
+    district=margin(rectangle(xyz(-16,68,0),east*99,north*72),u*hand,hand*u.dot(crossing)+5.273)
+    roads=[(v,v.dot(crossing)-d,parcels.uniform(1.39,2.737)) for d in
+           (-51,-37,-23,-11,5.87,18.61,34.86,48.81,66.474,79.613,94.81,109.55,125,137,151,166)]
+    roads.extend((u,u.dot(crossing)+hand*x,1.771) for x in (17.81,30.274,46.88,62.13,74.3,89.61,103.4))
+    roads.extend([boulevard(5,145,angle+hand*.421,3.115),boulevard(-18,109,.867,2.78),
+                  boulevard(-33,64,.42,2.831)])
+    quarter(district,roads,True)
+for district,streets in districts.items():
+    streets.flush('Distant rooftops • '+district)
+for index,(p,area) in enumerate(courts):
+    if index in passy_squares:
+        spots=square(p,passy_squares[index])
+        for q in spots[:7]:
+            h=rand(1.317,2.619) if area>=32 else rand(.937,1.943)
+            treetop(q.dot(east),q.dot(north),p.z+.121,h,h*rand(.316,.482))
+        continue
+    if p.dot(north)>263: continue
+    if p.dot(north)>193:
+        inner_gardens.append((p,area))
+        continue
+    for i in range(min(6,round(area/19)+1)):
+        q=p+axes(i*2.4)[0]*sqrt(area)*rand(.011,.205)
+        treetop(q.dot(east),q.dot(north),p.z,rand(1.696,3.36),rand(.882,1.462))
+squares.flush('Passy • squares et kiosques')
+# Clumps of trees in interior gardens interrupt the long terraces of zinc.
+clumps=Pieces()
+faded=[misted('Ville',None,'Canopy '+tone,tone,.86) for tone in ('53622f','748644','9b9e4f')]
+bark=misted('Ville',None,'Bark','665243',.82)
+# Plane trees soften the square terraces of the butte. Two lines of
+# crowns mark the boulevards beyond the lawns without hiding the tower.
+groves=Random(1901)
+for a,b,h,count in [((9.57,290.16),(13.47,289.07),3.57,6),
+                    ((18.92,289.37),(23.49,290.29),3.92,6),
+                    ((10.13,291.28),(10.81,300.64),3.05,9),
+                    ((23.74,290.16),(23.46,299.69),3.37,9),
+                    ((-31.62,263.36),(-9.43,263.36),2.74,13),
+                    ((-53.47,221.61),(-21.35,221.61),2.9,17),
+                    ((27.4,234.78),(61.42,234.78),3.03,17),
+                    ((45.67,263.63),(55.88,263.63),2.79,8)]:
+    for i in range(count):
+        t=i/(count-1)
+        x=a[0]*(1-t)+b[0]*t+groves.uniform(-.254,.254)
+        d=a[1]*(1-t)+b[1]*t+groves.uniform(-.21,.21)
+        p=xyz(x,d,grade(x,d))
+        tip=p+up*(h+groves.uniform(-.36,.47))
+        trunks.bar(p,tip,.11,bark)
+        for j in range(5):
+            a1=axes(j*2.399)[0]
+            center=tip+a1*(.66-.128*j)-up*(.91-.215*j)
+            rad=groves.uniform(.412,.752)
+            rings=[[center+up*(z*rad)+axes(k*pi/3+.33*z)[0]*width*rad*groves.uniform(.86,1.13)
+                    for k in range(6)] for z,width in [(-.822,.39),(.027,1.),(.813,.561)]]
+            clumps.join(rings,groves.choice(faded))
+for p,area in inner_gardens:
+    tints=faded if p.dot(north)>164 else greens
+    for i in range(4):
+        center=p+axes(i*2.4)[0]*sqrt(area)*rand(.016,.084)+up*rand(1.778,2.552)
+        r=min(1.186,sqrt(area)*.084)
+        trunks.bar(center,p,.132,bark)
+        for j in range(8):
+            u1,v1=axes(j*2.399)
+            tip=center+u1*r*(1-j*.114)+up*(j*.116)
+            width=r*rand(.441,.837)
+            loops=[]
+            for z,a in [(-.912,.31),(-.118,.969),(.561,.84),(.928,.231)]:
+                loops.append([tip+up*(width*z)+axes(k*pi/3+.231*z)[0]*width*a*rand(.721,1.177)
+                              for k in range(6)])
+            clumps.join(loops,tints[choose([0,1,1,2])])
+# Carry the waterside promenade to the corners visible on an orbit.
+# Two short rows mark the mouths of the outer boulevards at the Seine.
+hazy_limes = faded+[misted('Ville',None,'Canopy '+hexcode,hexcode,.86)
+                     for hexcode in ('a9a852','c2b464')]
+for side in (-1,1):
+    for i in range(6):
+        x=side*(86.384+i*2.17)
+        d=183.475+groves.uniform(-.41,.373)
+        treetop(x,d,-.043,groves.uniform(1.978,2.82),groves.uniform(1.144,1.516))
+    for width in (65.1,82.5):
+        for i in range(9):
+            d=188.154+3.311*i
+            if min(abs(d-194.1),abs(d-206.8))<1.56:
+                continue
+            x=side*(width+(225-d)*sin(.097)/cos(.097)-.571)
+            treetop(x,d,grade(x,d),groves.uniform(1.8,2.39),groves.uniform(.686,.998),
+                    hazy_limes,bark)
+clumps.flush('Courtyard trees')['breeze']=.18
+details.flush('Dormers, casements and cast iron')
+trunks.flush('Promenade trunks')
+canopy.flush('Avenue of plane trees')['breeze']=.28
+
+# Turn the entire site about the tower, including every light and the
+# animated beacons, so both cameras see the identical Seine crossing.
+city_rotation=Matrix.Rotation(bearing,3,'Z')
+def orient(point):
+    return esplanade+city_rotation@(point-esplanade)
 
 
-pool('Lumière du soir',xyz(-6.89,-46.351,1.52),table+up*3.87,392,4.8,'ffbc7c',.74)
-pool('Salon',xyz(-2.679,-65.864,.612),table+up*3.419,443,6.424,'ffd2a6',.47)
-pool('Rim of olive',xyz(-6.674,-50.781,3.105),root+up*4.493,54,1.463,'ffb875',.631)
-pool('Rose highlights',fixture+east*1.617-north*.699+up*1.993,pot+up*2.219,
-     82,2.173,'ffcd88',.716)
-pool('Lantern reflector',fixture-north*1.31+up*.138,pot+up*1.473,33,.891,'ffba6f',.689)
-pool('Quai',xyz(10.47,-48.861,9.611),xyz(3.476,-30.575,1.623),
-     1081,12.619,'ffce8c',1)
-pool('Candlelight on petals',votive+up*1.742-north*.373,vase+up*1.932,6,.452,'ffb56b')
-lamp('Candle reflection',votive+up*.811-north*.646,6.423,.347,'ff9d43')
-
-place_block(set(sc.objects)-terrace_start,table,xyz(-.387,-101.2,6.356),.02)
+for ob in set(sc.objects)-esplanade_start:
+    ob.location=orient(ob.location)
+    ob.rotation_euler.rotate(city_rotation)
+sc['tower_pins']=[v for point in pins for v in orient(esplanade+(point-base)*2.5)]

@@ -53,6 +53,8 @@ if backend in {d[0] for d in cycles.get_device_types(bpy.context)}:
         device.use = device.type == backend
         if device.use:
             sc.cycles.device = 'GPU'
+            if backend == 'OPTIX' and hasattr(sc.cycles,'denoising_use_gpu'):
+                sc.cycles.denoising_use_gpu = True
 print('Cycles', sc.cycles.device, flush=True)
 sc.world = bpy.data.worlds.new('Skylight')
 sc.world.use_nodes = True
@@ -124,7 +126,14 @@ wide_extent = 42.24 if city_view else 34.56
 # Leave an extra eight percent around each composition for the wide lens.
 coverage = 1.08
 sc['coverage'] = coverage
-sky_width = 53 if city_view else 46
+wide_horizon = site in ('alpine', 'beacon', 'city', 'vineyard', 'polder', 'tuscany',
+                        'loch', 'azulejo', 'hydrogen', 'wave')
+if city_view:
+    from city_skies import SKIES
+    sky_plan = SKIES[site]
+    sky_width = sky_plan.width
+else:
+    sky_width = 56 if wide_horizon else 46
 sky_top = 32
 # Make room for the dashboard price above the tallest landmarks. City
 # cameras share the same centre so both orientations can use one image.
@@ -139,34 +148,34 @@ camera.data.lens = camera.data.sensor_height * focus / (coverage * (30.72 if 'wi
 camera.location = center + xyz(0,-focus*cos(pitch),focus*sin(pitch)) + xyz(0,-sin(pitch)*lift,cos(pitch)*lift)
 camera.rotation_euler = xyz(0,cos(pitch),-sin(pitch)).to_track_quat('-Z','Y').to_euler()
 sc['city_view'] = city_view
-seed, summit, spacing, relief, sunset, sky_tint = {
-    'alpine': (83, 11.25, 1.16, 1.12, 6.35, '809cd4'),
-    'city':   (27, 10.45, .88, .48, 4.91, '92a8d7'),
-    'hydro':  (12, 10.88, 1.09, 1.08, 3.66, '6d95c3'),
-    'beacon': (71, 8.78, .87, .38, -5.1, '75a1de'),
-    'wind':   (46, 10.87, 1.32, .64, 7.38, '6892c7'),
-    'oil': (52, 5.17, .45, .16, -8.18, '7194cc'),
-    'offshore': (13, 8.65, 0, 0, -7.65, '739edc'),
-    'nuclear': (67, 8.6, .88, .7, 6.1, '7796d0'),
-    'solar': (23, 10, 0, 0, -9.5, '7e9fd7'),
-    'coal': (37, 9.8, 1, .8, -6.2, '758fc2'),
-    'gas': (81, 9.7, 0, 0, -7.6, '6e9cdc'),
-    'geothermal': (101, 11.35, 0, 0, 7.1, '7797c5'),
-    'csp': (102, 9.67, 0, 0, 9.55, '7499db'),
-    'biogas': (103, 11.15, 0, 0, -8.55, '719cdb'),
-    'stockholm': (231, 10.3, 0, 0, 7.8, '799bca'),
-    'oslo': (232, 10.65, 0, 0, -7.65, '7496bd'),
-    'copenhagen': (233, 9.3, 0, 0, 4.94, '83aadb'),
-    'amsterdam': (234, 10.3, 0, 0, 7.6, '7098cc'),
-    'paris': (235, 9.6, 0, 0, 7.84, '8badcc'),
-    'london': (236, 9.34, 0, 0, -8.15, '7397c7'),
-    'berlin': (237, 10.2, 0, 0, -7.53, '86a9d6'),
-    'prague': (238, 11.3, 0, 0, -7.4, '859dcc'),
-    'rome': (239, 10.94, 0, 0, -3.04, '7d9fce'),
-    'lisbon': (240, 10.93, 0, 0, 7.8, '84aacc'),
-    'zurich': (241, 11.76, 0, 0, -7.45, '688aca'),
-    'edinburgh': (242, 12.33, 0, 0, -7.39, '778dad'),
-}[site]
+if city_view:
+    seed, summit = sky_plan.seed, sky_plan.sun_z
+    spacing = relief = 0
+    sunset, sky_tint = sky_plan.sun_x, sky_plan.tint
+else:
+    seed, summit, spacing, relief, sunset, sky_tint = {
+        'vineyard': (111, 12.22, .81, .64, 5.85, '8fa9d1'),
+        'tuscany': (117, 12.86, .76, .54, 6.73, 'a1b8db'),
+        'azulejo': (119, 12.47, .82, .79, 5.82, '87a9de'),
+        'polder': (114, 10.47, 0, 0, -5.55, '8fa9d6'),
+        'loch': (151, 12.21, 0, 0, 6.79, '809ac7'),
+        'hydrogen': (123, 10.6, 0, 0, -8.45, '7c9bd3'),
+        'wave': (124, 12.86, 0, 0, -7.28, '789bc9'),
+        'alpine': (83, 11.25, 1.16, 1.12, 6.35, '809cd4'),
+        'city':   (27, 10.45, .88, .48, 4.91, '92a8d7'),
+        'hydro':  (12, 10.88, 1.09, 1.08, 3.66, '6d95c3'),
+        'beacon': (71, 8.78, .87, .38, -5.1, '75a1de'),
+        'wind':   (46, 10.87, 1.32, .64, 7.38, '6892c7'),
+        'oil': (52, 5.17, .45, .16, -8.18, '7194cc'),
+        'offshore': (13, 9.27, 0, 0, -7.65, '739edc'),
+        'nuclear': (67, 8.6, .88, .7, 6.1, '7796d0'),
+        'solar': (23, 10, 0, 0, -6.81, '7e9fd7'),
+        'coal': (37, 9.8, 1, .8, -6.2, '758fc2'),
+        'gas': (81, 9.7, 0, 0, -7.6, '6e9cdc'),
+        'geothermal': (101, 11.35, 0, 0, 7.1, '7797c5'),
+        'csp': (102, 9.67, 0, 0, 9.55, '7499db'),
+        'biogas': (103, 11.15, 0, 0, -8.55, '719cdb'),
+    }[site]
 
 # Direction, direct sunlight, sky fill, interior dimmer.
 lighting = {
@@ -414,7 +423,7 @@ if __name__ == '__main__':
     for i in range(6):
         for j in range(6):
             x,y = -1.32 + .93 + 1.866*i, -.43 + .554 + 1.13*j
-            box((x,y,6.628),(1.842,1.106,.068),'Aluminium',.006)
+            box((x,y,6.628),(1.842,1.106,.068),'Aluminium',.006,name='Roof module frame')
             box((x,y,6.667),(1.79,1.06,.019),'PV cells',.002)
             for k in range(1,10):
                 box((x-.894+k*.179,y,6.678),(.014,1.053,.002),'93aed1',0)
@@ -534,8 +543,17 @@ stair_run = .524
 bend_start = stair_start-stair_run
 bend_end = -7.4
 
+if __name__ == '__main__':
+    # A level turning space on the straightest part of the descent. Include
+    # the same flat stretch in the verge and the underside of the steps.
+    landing_first, landing_last = 24, 27
+    landing_start = stair_start-landing_first*stair_run
+    level_run = (landing_last-landing_first)*stair_run
+
 
 def meadow_path(d):
+    if __name__ == '__main__':
+        return 2.5+1.53*sin(-d*.272+.53)+.86*sin(d*.421+.47)
     return 2.56+1.97*sin(-d*.272+.53)+1.24*sin(d*.421+.47)
 
 
@@ -553,6 +571,8 @@ def walk(d):
 
 
 def path_height(d):
+    if __name__ == '__main__':
+        d+=min(level_run,max(0,landing_start-d))
     return .005-.32*max(0,stair_start-d)
 
 
@@ -575,7 +595,12 @@ def soil(x,d):
     near,distance=path_section(x,d)
     q=min(1,max(0,(distance-1.32)/2.23))
     q=q*q*(3-2*q)
-    return q*z+(1-q)*(path_height(near)-.046)
+    clearance=.046
+    if __name__ == '__main__':
+        # The coarser meadow mesh interpolates across the change in grade
+        # at the landing. Seat the limestone in a slightly deeper bed there.
+        clearance+=.031+.071*min(1,max(0,(1.94-abs(near-landing_start))/.79))
+    return q*z+(1-q)*(path_height(near)-clearance)
 
 
 
@@ -592,7 +617,9 @@ def grid_mesh(name, nx, ny, vertex, m):
 
 if __name__ == '__main__':
     # Continue the meadow to the whole wide frame, including the forest edge.
-    grid_mesh('Sloping meadow',276,340,lambda i,j:ground((i-138)*.18,j*.2-47),'Meadow')
+    meadow_half_width = 27
+    grid_mesh('Sloping meadow',280,360,
+              lambda i,j:ground((i/140-1)*meadow_half_width,j*.21-54.6),'Meadow')
 
 # Closed, weathered fieldstone. A single shared vertex ring at each latitude
 # avoids the cracks left by two independently displaced ends of a rectangular grid.
@@ -639,6 +666,7 @@ if __name__ == '__main__':
     surface('Coursed sandstone','bbae9d',.74,texture=('82766c',(4,3,9),.022))
     for mid,length in [(-2.79,9.12),(7.05,5.3)]:
         box((mid,-3.18,-.61),(length,.56,1.15),'Coursed sandstone',.013)
+        box((mid,-3.351,-1.147),(length+.041,.741,.324),'Coursed sandstone',.014)
         n=round(length/.82)
         for i in range(n):
             x=mid-length/2+(i+.5)*length/n
@@ -657,12 +685,12 @@ if __name__ == '__main__':
         rock(ground(x,d,-.31),(r,1.33*r,.73*r))
     # Sweep perpendicular cross sections through the turns. Each riser and
     # tread share their endpoints with the next one, including on the tight bend.
-    surface('Honed limestone','d7c7ae',.72,texture=('ab9882',(4,4,2),.011))
-    surface('Fossil stone','d1bfa7',.73,texture=('a79481',(8,8,2),.012))
+    surface('Honed limestone','c6b69e',.72,texture=('a08d78',(4,4,2),.011))
+    surface('Fossil stone','bdac91',.73,texture=('937f69',(8,8,2),.012))
     def tread(d,x,z):
         slope=(walk(d+.02)-walk(d-.02))*25
-        # Fill the full opening in the coping on the level landing.
-        width=1+.054*min(1,max(0,(d-bend_start+stair_run)/stair_run))
+        # Fill the full opening at the coping, taper down into the meadow.
+        width=.9+.154*min(1,max(0,1+(d-bend_start)/(3*stair_run)))
         r=x*width/sqrt(1+slope*slope)
         return xyz(walk(d)+r,d-r*slope,z)
 
@@ -671,15 +699,18 @@ if __name__ == '__main__':
         fs=[(0,2,3,1),(4,5,7,6),(0,1,5,4),(1,3,7,5),(3,2,6,7),(2,0,4,6)]
         return bevel(mesh(name,vs,fs,mat),edge)
 
-    for i in range(79):
+    for i in range(98):
         d0=stair_start-i*stair_run
         d1=d0-stair_run
         z=path_height(d0)-.023
-        paver(d0,d1,z-.079,-1.236,1.236,.204,'Fossil stone',.009,'Garden step')
+        paver(d0,d1,z-.079,-1.236,1.236,.275,'Fossil stone',.009,'Garden step')
+        # Flat stones meet across a fine joint. Only risers have a projecting lip.
+        back_edge=d0+(-.004 if landing_first<i<=landing_last else .006)
+        front_edge=d1+(.004 if landing_first<=i<landing_last else -.021)
         joint=(-.391,.276,-.24,.56)[i%4]
         for side,(left,right) in enumerate(((-1.246,joint-.005),(joint+.005,1.246))):
             mat='Honed limestone' if (i+2*side)%5 else 'Fossil stone'
-            paver(d0+.006,d1-.021,z,left,right,.081,mat,.013)
+            paver(back_edge,front_edge,z,left,right,.081,mat,.013)
         if 1 <= i <= 6:
             # Short returns on the retaining wall taper down into the banks.
             lip=(.164,.135,.117,.09,.064,.036)[i-1]
@@ -687,7 +718,7 @@ if __name__ == '__main__':
                 a,b=sorted((side*1.25,side*1.51))
                 paver(d0,d1,z+lip-.078,a+.014,b-.014,.344,'Coursed sandstone',.013)
                 paver(d0+.004,d1-.012,z+lip,a,b,.082,'Limestone',.011)
-        if i%6==1:
+        if i%6==1 and not landing_first<=i<landing_last:
             # Small recessed lights in the riser, leaving the stone edges dark.
             for side in (-1,1):
                 rod(tread(d1-.006,side*.92-.13,z-.124),
@@ -789,13 +820,13 @@ def tuft(p,h,r,count,flowers=0):
 if __name__ == '__main__':
     for i in range(1510):
         x,d=rand(-11,11),rand(-47,3)
-        if d>wall(x)-.72 or path_section(x,d)[1]<(1.84 if d>-5 else 1.48): continue
+        if d>wall(x)-.72 or path_section(x,d)[1]<(1.84 if d>-5 else 1.38): continue
         h=rand(.22,.71)*(.95+.19*cos(.83*d+x))
         tuft(ground(x,d,-.07),h,h*rand(.94,1.27),91,choose([0,0,0,1,2]))
         if len(tussock.vs)>240000: tussock.flush('Ornamental grasses')
     for i in range(95600):
         x,d=rand(-11,11),rand(-45,3)
-        if d>wall(x)-.56 or path_section(x,d)[1]<(1.55 if d>-5 else 1.226): continue
+        if d>wall(x)-.56 or path_section(x,d)[1]<(1.55 if d>-5 else 1.15): continue
         p=ground(x,d,-.025)
         a=rand(0,6.28)
         h=rand(.067,.26)
@@ -987,7 +1018,7 @@ if __name__ == '__main__':
     for x,d,h in [(-6.94,5.99,8.51),(-8.68,1,5.39),(9.93,7.98,7.79),(-8.81,-4.9,3.14),
                   (-5.18,-10.75,2.26),(9.77,-9.41,5.74)]:
         birch(ground(x,d),h)
-    for x,d,h in [(-9.04,-3.22,15.21),(10.74,1,14.15),(-11.22,2,12.51)]:
+    for x,d,h in [(-9.04,-3.22,15.21),(11.98,1,14.15),(-11.22,2,12.51)]:
         pine(ground(x,d),h,.98,True)
     leaves.flush('Birch canopy')
     needles.flush('Pine foliage')
@@ -1011,12 +1042,13 @@ if __name__ == '__main__':
     # A low screen of firs separates the house from the distant white
     # masts. Keep the crowns clear of the blades throughout a full turn.
     forest_state=rng.getstate()
-    for x,d,h in [(7.727,17,5.566),(8.424,18.36,5.621),(8.872,16.8,5.714),(9.614,17.7,5.863)]:
+    for x,d,h in [(7.727,17,5.566),(8.424,18.36,5.621),(8.872,16.8,5.714),(9.614,17.7,5.863),
+                  (6.337,16.431,5.844),(6.852,17.922,6.184),(7.167,16.71,5.961)]:
         pine(ground(x,d),h,1.26)
     rng.setstate(forest_state)
     needles.flush('Woodland behind the house')
     for x0,d0 in [(-8.23,-3.09),(-8.25,-8.47),(-9.1,-9),(-7.74,-10.76),(9.59,4.3),(8.4,5.83),
-                  (9.12,1.2),(-5.46,-9.21),(-2,-9.15),(7.04,-5.13)]:
+                  (9.12,1.2),(-5.46,-9.21),(-2,-9.15),(8.642,-5.812)]:
         for j in range(12):
             x,d=x0+rand(-1.3,1.3),d0+rand(-1.05,1.05)
             p=ground(x,d)
@@ -1067,25 +1099,30 @@ if 'wide' in args:
     sc.render.resolution_y = height
     out = out / 'wide'
     out.mkdir(exist_ok=True,parents=True)
-    if __name__ == '__main__':
-        group('12  •  Forest edge')
-        for side in [-1,1]:
-            for i in range(68):
-                x,d=rand(11.5,20)*side,rand(-16,18)
-                pine(ground(x,d),rand(4.4,10.5),1.23)
-                r=rand(.45,1.38)
-                rock(ground(x,d),(r,1.16*r,r))
-            for i in range(810):
-                x,d=rand(10,18)*side,rand(-38,-2)
-                tuft(ground(x,d,-.05),rand(.28,.79),.54,39,choose([0,0,0,1,2]))
-            for i in range(12400):
-                x,d=rand(10,18)*side,rand(-36,-1)
-                p=ground(x,d,-.036)
-                a=rand(0,6.28)
-                h=rand(.08,.32)
-                tussock.leaf(p,p+Vector((.12*cos(a),.12*sin(a),h)),.021,a+1.57,choose([0,1,1,2,3]),.049)
-        needles.flush('Pine foliage')
-        tussock.flush('Heather')
+
+if __name__ == '__main__':
+    # Carry the forest floor to the edge of the open lens, including the
+    # narrow strips of meadow beside the house in the portrait view.
+    group('12  •  Forest edge')
+    wide_view='wide' in args
+    forest_edge=23.6 if wide_view else 15.2
+    for side in [-1,1]:
+        for i in range(82 if wide_view else 17):
+            x,d=rand(12.36,forest_edge)*side,rand(-16,18)
+            pine(ground(x,d),rand(4.4,10.5),1.23)
+            r=rand(.45,1.38)
+            rock(ground(x,d),(r,1.16*r,r))
+        for i in range(1090 if wide_view else 339):
+            x,d=rand(10.45,forest_edge)*side,rand(-38,-2)
+            tuft(ground(x,d,-.05),rand(.28,.79),.54,39,choose([0,0,0,1,2]))
+        for i in range(16600 if wide_view else 5310):
+            x,d=rand(10.45,forest_edge)*side,rand(-36,-1)
+            p=ground(x,d,-.036)
+            a=rand(0,6.28)
+            h=rand(.08,.32)
+            tussock.leaf(p,p+Vector((.12*cos(a),.12*sin(a),h)),.021,a+1.57,choose([0,1,1,2,3]),.049)
+    needles.flush('Pine foliage')
+    tussock.flush('Heather')
 
 group('08  •  Hazy ridgelines')
 # A graduated sky and receding strata of forest, painted by emission ramps so
@@ -1102,37 +1139,8 @@ palettes = {
 # The long axis of each sky bank follows the local horizon. The city palette
 # keeps the same five lighting stops while varying the low sky and cloud cover.
 if city_view:
-    # Upper blue, horizon glow, low cloud colour, stretch, opacity.
-    upper_sky, horizon_tint, cirrus_tint, strands, cloud_amount = {
-        'stockholm':  ('65a2ef','ffac86','ff9666',24,.69),
-        'oslo':       ('74a7da','ffbc98','ffac83',20,.71),
-        'copenhagen': ('78ade6','fca38a','ff9368',23,.76),
-        'amsterdam':  ('738fce','ffc18c','ffa688',17,.74),
-        'paris':      ('849fdf','ffb699','ff956b',23,.7),
-        'london':     ('7898c9','ffb488','ffaf89',15,.78),
-        'berlin':     ('83a7f2','ffaa86','ff9568',20,.66),
-        'prague':     ('9a9ee1','fec196','ff8059',17,.64),
-        'rome':       ('71abe2','ffbc7d','ff9566',23,.65),
-        'lisbon':     ('58abdf','ffb785','ff9c77',23,.67),
-        'zurich':     ('719bf2','ffadaa','ff8f71',22,.61),
-        'edinburgh':  ('7999c4','ffac91','ffac87',16,.83),
-    }[site]
-    # Reflected light near each skyline. Cool, clear skies on the northern
-    # waterfronts and warmer light above the denser, stone-built districts.
-    palettes['night'][1:4] = {
-        'stockholm':  ('153965','415e91','6d7499'),
-        'oslo':       ('12355a','375d81','637f9f'),
-        'copenhagen': ('163763','455c94','836b92'),
-        'amsterdam':  ('1a315a','495381','956472'),
-        'paris':      ('1c3059','594c82','b47b8e'),
-        'london':     ('223253','4b5176','947578'),
-        'berlin':     ('193667','4d4789','776aa1'),
-        'prague':     ('222f60','584477','a27384'),
-        'rome':       ('1e315c','604b7b','ae796d'),
-        'lisbon':     ('153766','544e93','976799'),
-        'zurich':     ('143969','3d5f92','7e7099'),
-        'edinburgh':  ('1b3052','3a4e71','745f7e'),
-    }[site]
+    upper_sky, horizon_tint, cirrus_tint, strands, cloud_amount = sky_plan.evening
+    palettes['night'][1:4] = sky_plan.night
 
 
 def cirrus(nt, generated, elevation, sky):
@@ -1360,9 +1368,11 @@ def foothills(layer):
     d = 71-layer*8
     z0 = summit-spacing*layer
     spacing_x = .018
-    count = round(44/spacing_x)+1
+    # The last tab can see beyond the cape or around the corner house.
+    extent = 26 if wide_horizon else 22
+    count = round(2*extent/spacing_x)+1
     vs,fs,brightness=[],[],[]
-    profile=[ridge(i*spacing_x-22,layer) for i in range(count)]
+    profile=[ridge(i*spacing_x-extent,layer) for i in range(count)]
     def elevation(i):
         return profile[max(0,min(count-1,i))]
     snow=layer==0 and site in ('alpine','hydro','wind')
@@ -1370,7 +1380,7 @@ def foothills(layer):
     # Focus the detail along the skyline. Let it dissolve into the lower valley.
     levels=(0,.018,.06,.135,.26,.49,.83,1.4,2.25,3.45,6.1,9)
     for i,peak in enumerate(profile):
-        x=i*spacing_x-22
+        x=i*spacing_x-extent
         aspect=(elevation(i-14)-elevation(i+14))*1.24+(elevation(i-3)-elevation(i+3))*2.3
         sun_face=max(-.9,min(1,aspect if sunset>0 else -aspect))
         grove=.54+.21*sin(3.17*x+seed)+.19*sin(9.35*x)+.06*sin(21*x)
@@ -1414,13 +1424,15 @@ if spacing:
 
 
 if __name__ == '__main__':
-    # Keep the painted mountains and sky on the same camera rays, beyond
-    # the far turbine. Move this site's backdrop as a unit, including the sun.
-    backdrop=obj('Alpine horizon',None)
-    backdrop.matrix_world=(Matrix.Translation(camera.location) @ Matrix.Scale(2.42,4)
-                           @ Matrix.Translation(-camera.location))
-    for layer in ['Sky','Afterglow']+[f'Valley {i}' for i in range(5)]:
-        sc.objects[layer].parent=backdrop
+    # Let the terrace fit between the trees without moving the ridge turbines.
+    distance,elevation=128.,10.
+    angle=radians(elevation)
+    aim_camera(xyz(.37,-distance*cos(angle),3.75+distance*sin(angle)),elevation,520)
+    # Keep the mountains and sky on their original rays, beyond the pasture.
+    backdrop=sc.objects['Sun and sky']
+    backdrop.name='Alpine horizon'
+    for layer in range(5):
+        sc.objects[f'Valley {layer}'].parent=backdrop
 
     group('10  •  Ridge turbines')
     surface('Ridge enamel','ced9e9',.48,.03,glow=.047)
@@ -1439,10 +1451,10 @@ if __name__ == '__main__':
 
     def hillside(i,j):
         d=21+j*1.75
-        x=(i/138-1)*(24.84+.187*(d-21))
+        x=(i/140-1)*(meadow_half_width+.187*(d-21))
         return xyz(x,d,slope(x,d))
 
-    grid_mesh('Alpine pasture',276,130,hillside,'Valley meadow')
+    grid_mesh('Alpine pasture',280,130,hillside,'Valley meadow')
     # Stands of distant conifers give the slope a broken silhouette.
     grove=random.Random(821)
     evergreens=Batch(['Needle 183222','Needle 234130','Needle 2a5041','Needle 33563c','Bark'])

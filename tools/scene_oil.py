@@ -2,12 +2,26 @@
 
 The rig and support boats stay at one scale in both camera views.
 """
-from hillside import key, moments, solar_position
+from math import radians
+from hillside import aim_camera, key, lift, moments, pitch, solar_position
 
 wide = 'wide' in args
-setback = 24 if wide else 55
-pull_back(setback)
+distance, target, horizon = (205.,4.08,37.) if wide else (228.,4.6,43.)
+# Leave space beside the crane for the suspended winch in the wide view.
+sightline = 1.51 if wide else 0.
+elevation = 14.
+tilt = radians(elevation)
+aim_camera(xyz(sightline,-distance*cos(tilt),target+distance*sin(tilt)),elevation,distance+87)
 sea = -1.44
+# The elevated eye sees over the old skyline. Carry the hazy bank and the
+# low sun up to the new waterline, keeping the glow clear of the headlands.
+edge_depth = distance+horizon*cos(tilt)-(sea-target)*sin(tilt)
+waterline = focus*(horizon*sin(tilt)+(sea-target)*cos(tilt))/edge_depth
+sun_z = solar_position('evening')[1]
+raise_by = waterline+.84-(sun_z-3.76*cos(pitch)-lift)
+sc.objects['Valley 0'].parent = sc.objects['Sun and sky']
+for layer,d in [('Valley 0',71),('Afterglow',79)]:
+    sc.objects[layer].delta_location.z = raise_by*(1+d/focus)/cos(pitch)
 surface('Ochre jacket', 'ffb626', .53, .13, ('b77512', (6, 6, 1.4), .012))
 surface('Lifting gear', 'ffc743', .4, .17, ('df8212', (8, 8, 2), .006))
 surface('Vermilion', 'cf3b1b', .42, .19, ('832719', (5, 4, .8), .011))
@@ -39,11 +53,11 @@ def foam_strip(name,length,width,point,weight):
 gold, yellow, red, steel = 'Ochre jacket', 'Lifting gear', 'Vermilion', 'Catwalk'
 silver, enamel = 'Stainless', 'Marine enamel'
 group('09  •  North Sea')
-water(sea, setback=setback)
+water(sea,near=-134,far=horizon,setback=distance-focus+10)
 
 # The distant headlands enter the frame from opposite sides. Their crests
 # overlap the hazy skyline but never cover the sun.
-for side, edge, height, depth in [(-1,6.9,.4,36), (1,5.3,.62,36), (1,8.9,.35,35)]:
+for side, edge, height, depth in [(-1,6.9,.4,horizon-1), (1,5.3,.62,horizon-1), (1,8.9,.35,horizon-2)]:
     profile = []
     for i in range(401):
         u = i/400
@@ -52,7 +66,7 @@ for side, edge, height, depth in [(-1,6.9,.4,36), (1,5.3,.62,36), (1,8.9,.35,35)
         z+=height*min(1,u*8)*(.037*sin(8.3*x)+.022*sin(19*x)+.018*cos(39*x))
         profile.extend([xyz(x,depth,sea-.15), xyz(x,depth,sea+z)])
     far_mesh('Outer skerries', profile, [(i,i+2,i+3,i+1) for i in range(0,800,2)],
-             atmosphere('Sea haze', [(0,5),(1,6)], .63 if depth == 35 else .86))
+             atmosphere('Sea haze', [(0,5),(1,6)], .63 if depth == horizon-2 else .86))
 
 # At this shallow grazing angle the horizon reflects well into the foreground.
 # This soft strip is visible to reflection rays alone.
@@ -67,7 +81,7 @@ nt.links.new(mask.outputs['Fac'],mix.inputs[0])
 nt.links.new(nt.nodes.new('ShaderNodeBsdfTransparent').outputs[0],mix.inputs[1])
 nt.links.new(nt.nodes.get('Principled BSDF').outputs[0],mix.inputs[2])
 nt.links.new(mix.outputs[0],nt.nodes.get('Material Output').inputs[0])
-reflection=grid_mesh('Sun on swell',32,1,lambda i,j:xyz((i-16)*.094,38,j*35),glint)
+reflection=grid_mesh('Sun on swell',32,1,lambda i,j:xyz((i-16)*.117,horizon+1,sea+j*130),glint)
 reflection.visible_shadow=False
 reflection.visible_diffuse=False
 falloff=reflection.data.attributes.new('Sun falloff','FLOAT','POINT')
@@ -75,7 +89,7 @@ falloff.data.foreach_set('value',[exp(-((i-16)/5.7)**2) for i in range(33) for j
 reflection.visible_camera = False
 reflection.visible_glossy = True
 for frame,phase in moments:
-    key(reflection, 'location', xyz(solar_position(phase)[0]*(1+(38+setback)/focus),0,0), frame)
+    key(reflection, 'location', xyz(sightline+solar_position(phase)[0]*edge_depth/focus,0,0), frame)
     key(reflection, 'hide_render', phase in ('day','night'), frame)
     key(strength,'default_value',dict(evening=5,day=.5,dawn=3,dusk=.6,night=.02)[phase],frame)
 
@@ -555,7 +569,7 @@ def vessel(x,d,k,heading,crew=False):
             -1.44-i*.111,.181*(j-2)+.11*sin(i*.37+j)+.103*l,
             rand(.023,.068)-i*.00049),lambda t,u:.84*(1-t)*sin(pi*u))
 
-vessel(-7.72,9.56,1.026,-.28)
+vessel(-8.85,7.94,1.026,-.28)
 if wide:
     vessel(12.89,14.61,.771,pi+.263,crew=True)
 
@@ -564,6 +578,7 @@ if wide:
 group('12  •  Tidal pools')
 rng.seed(1048)
 span=17.3 if wide else 10.5
+coast_edge=24.6 if wide else 21.5
 
 def sea_oats(p,size):
     # A few taller sunlit seed heads arc in the prevailing wind.
@@ -603,23 +618,27 @@ def heath(p,size):
 def cliff(x,t):
     # Distance inland follows a winding contour, then falls to the cove.
     u=abs(x/span-.116)
-    d=(-69+10*u if wide else -93+15*u)-t+sin(.817*x)*.967
+    if u>.91:
+        u=.91+.21*(1-exp(-((u-.91)/.21)))
+    d=(-64+11*u if wide else -93+15*u)-t+sin(.817*x)*.967
     z=1.13+3.57*u-.092*t+min(0,t)*1.42
     z+=.419*cos(.721*x+.336*t)+.35*sin(1.18*x-.657*t)+.212*cos(.571*x+.541*t)
     z+=.116*sin(3.37*x+.852*t)+.069*cos(2.32*x-2.83*t)
-    # Carry soil below both frame edges before reaching the near clip plane.
-    return xyz(x,max(-107,d),sea+z+min(0,d+103)*1.31)
+    # Roll the near and lateral rims under water outside the moving camera's
+    # footprint. At maximum tilt the headland can cross the entire lower edge.
+    z-=2.2*max(0,abs(x)-coast_edge)+.82*max(0,t-26)
+    return xyz(x,d,sea+z)
 
 surface('Coastal turf','858444',.77,texture=('343121',(.82,.69,1.76),.044))
 surface('Coastal gneiss','998a7f',.81,texture=('4e474b',(1.18,1.21,5.86),.117))
-grid_mesh('Windward bluff',240,220,lambda i,j:cliff((i/120-1)*(span+3),37-.20*j),
+grid_mesh('Windward bluff',430,230,lambda i,j:cliff((i/215-1)*(coast_edge+3.6),37-.20*j),
           'Coastal turf')
 # Broad, partially buried slabs protrude from the turf. Lower fragments sit
 # at their feet, leaving patches of bare rock between the heather.
 for u,t,r in [(-.99,1.44,2),(-.774,2,2.31),(-.538,4.36,1.62),(-.174,.58,1.22),
               (-.766,12,2.79),(-.312,8.21,1.99),(-.523,18,2.4),(.285,7.12,1.831),
               (.814,1.7,2.36),(.927,5.5,1.789),(.603,10.77,2.5),(.973,17.66,2.403),
-              (-.923,21.72,2.562),(.795,18,1.921)]:
+              (-.923,21.72,2.562),(.795,18,1.921),(-1.27,2.55,2.34),(1.29,1.68,1.81)]:
     x=u*span
     for dx,dt,k in [(0,0,1),(-.782,.47,.53),(.697,.27,.38),(.29,.96,.424)]:
         q=cliff(x+dx*r,t+dt*r)
@@ -637,9 +656,9 @@ for u,t,r in [(-.99,1.44,2),(-.774,2,2.31),(-.538,4.36,1.62),(-.174,.58,1.22),
                 root=patch+xyz(rand(-.374,.381),rand(-.376,.331),-.086)
                 tuft(root,rand(.57,.88),.539,45,0)
                 heath(root,rand(.56,.841))
-for i in range(191 if wide else 154):
-    x=rand(-span-1,span+1)
-    t=rand(.16,21 if wide else 11+15*abs(x/span))
+for i in range(265 if wide else 247):
+    x=rand(-coast_edge,coast_edge)
+    t=rand(.16,21 if wide else 11+15*min(1,abs(x/span)))
     grass=choose([0,0,1,2,2,2])
     size=rand(.51,.981)
     for j in range(7):

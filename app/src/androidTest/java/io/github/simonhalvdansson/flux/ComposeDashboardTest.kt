@@ -80,6 +80,61 @@ class ComposeDashboardTest {
         ui.runOnIdle { assertEquals(Scene.LONDON, chosen) }
     }
 
+    @Test
+    fun cityIndexPreviewsADistantSceneWithoutCommittingIt() {
+        val input = DirectNavigationEventInput()
+        var preview = Scene.STOCKHOLM.ordinal
+        var picked: Scene? = null
+        screen {
+            BackInput(input)
+            SceneGallery(Scene.STOCKHOLM.ordinal, null, remember { SceneTilt() }, false,
+                { preview = it }, { fail("Back should only close the index") }) { selected, _ ->
+                picked = selected
+            }
+        }
+        val browse = ui.onNodeWithTag("browse-cities")
+        val list = ui.onNodeWithTag("city-index")
+        browse.performClick()
+        list.assertIsDisplayed()
+        previewBack(input)
+        ui.runOnIdle { input.backCancelled() }
+        ui.onNodeWithTag("browse-stockholm").assertIsSelected()
+        previewBack(input)
+        ui.runOnIdle { input.backCompleted() }
+        list.assertDoesNotExist()
+        ui.runOnIdle { assertEquals(Scene.STOCKHOLM.ordinal, preview) }
+        browse.performClick()
+        list.performScrollToNode(hasTestTag("browse-zurich"))
+        ui.onNodeWithTag("browse-zurich").performClick()
+        list.assertDoesNotExist()
+        ui.runOnIdle {
+            assertEquals(Scene.ZURICH.ordinal, preview)
+            assertNull(picked)
+        }
+        ui.onNodeWithTag("use-scene").performClick()
+        ui.runOnIdle { assertEquals(Scene.ZURICH, picked) }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun cityIndexKeepsItsSelectedRowReachableOnShortScreens() {
+        screen {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(androidx.compose.ui.unit.DpSize(592.dp, 336.dp)) then
+                    DeviceConfigurationOverride.FontScale(1.4f)
+            ) {
+                SceneGallery(Scene.LONDON.ordinal, null, remember { SceneTilt() }, false, {}, {}) { _, _ -> }
+            }
+        }
+        ui.onNodeWithTag("browse-cities").performClick()
+        ui.onNodeWithTag("browse-london").assertIsSelected().assertIsDisplayed()
+        ui.onNodeWithTag("city-index").performScrollToNode(hasTestTag("browse-amsterdam"))
+        ui.onNodeWithTag("browse-amsterdam").performClick()
+        ui.onNodeWithText("Amsterdam").assertIsDisplayed()
+        ui.onNodeWithTag("frame-scene").performClick()
+        ui.onNodeWithTag("apply-framing").assertIsDisplayed()
+    }
+
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun galleryActionsLeaveRoomForThePageSelectorOnShortScreens() {
@@ -505,6 +560,47 @@ class ComposeDashboardTest {
             var page by remember { mutableStateOf<Sheet?>(start) }
             SettingsOverlay(page, TransformOrigin.Center, market, emptyList()) { page = it }
         }
+    }
+
+    @Test
+    fun rendererSwitchPicksUpThePreviewChoiceUntilChanged() {
+        settings(Sheet.General)
+        ui.runOnIdle {
+            prefs.edit().putBoolean("copenhagen_real_time_3d", false).commit()
+            AppearancePreferences.selectScene(prefs, Scene.LISBON, SceneFraming.Standard)
+        }
+        val option = ui.onNodeWithText(context.getString(R.string.scenes_3d))
+        option.performScrollTo().assertIsOff().performClick()
+        option.assertIsOn()
+        ui.runOnIdle {
+            assertTrue(prefs.getBoolean(AppearancePreferences.SCENES_3D, false))
+            assertTrue(AppearancePreferences.usesModel(prefs))
+        }
+    }
+
+    @Test
+    fun oneRendererSwitchFollowsAllScenesAndKeepsTheirSavedFrames() {
+        val frame = SceneFraming(lens = 1.5f, portraitX = .04f)
+        settings(Sheet.General)
+        val option = ui.onNodeWithText(context.getString(R.string.scenes_3d))
+        option.performScrollTo().assertIsOn().performClick()
+        option.assertIsOff()
+        ui.runOnIdle {
+            AppearancePreferences.selectScene(prefs, Scene.COPENHAGEN, frame)
+            assertFalse(AppearancePreferences.usesModel(prefs))
+        }
+        option.assertIsOff()
+        ui.runOnIdle {
+            AppearancePreferences.selectScene(prefs, Scene.PARIS, SceneFraming.Standard)
+        }
+        option.performScrollTo().assertIsOff().performClick()
+        option.assertIsOn()
+        ui.runOnIdle {
+            AppearancePreferences.selectScene(prefs, Scene.WIND, SceneFraming.Standard)
+            assertTrue(AppearancePreferences.usesModel(prefs))
+            assertEquals(frame, AppearancePreferences.framing(prefs, Scene.COPENHAGEN))
+        }
+        option.assertIsOn()
     }
 
     @Test

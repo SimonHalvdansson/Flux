@@ -1,11 +1,19 @@
 """Icelandic geothermal station on a moss-covered lava field. Built by landscapes.py."""
+from math import radians
 from mathutils.noise import noise
-from hillside import color, key, lighting, moments
+from hillside import aim_camera, color, key, lighting, moments
 
 wide = 'wide' in args
-extent = 19.4 if wide else 12.3
+extent = 20.4 if wide else 13.4
 rng.seed(372)
 deck = .66
+
+# The elevated view opens up the glacial trough and the space between the
+# buildings and the first bend. Hold the inlet and the plume in either crop.
+distance = 155. if wide else 170.
+elevation = 12.2
+angle = radians(elevation)
+aim_camera(xyz(0,-distance*cos(angle),3.57+distance*sin(angle)),elevation,340)
 
 
 def clamp(t):
@@ -45,9 +53,9 @@ massifs = [
     (-27,56,9.7,13,3.35),(-22,45,6.2,9,2.5),(-23,29,6.3,7,1.97),
     (22.2,55.5,7.7,12,3.41),(27,41,7.1,9,2.56),(22.8,32,6.4,8,2.25),
     (-16,53,7,10,3.55),(-10,59,5.9,7,2.68),(-5.86,61.5,4.25,8,2.72),
-    (3.11,56,3.89,7.44,3.92),(7.36,55.7,4.8,6.7,2.85),(14.1,57,4,11,3.15),
+    (3.11,56,5.52,7.44,4.33),(7.36,55.7,4.8,6.7,2.85),(14.1,57,4,11,3.15),
     (-6.11,49.6,5.41,5.16,2.12),(-13.2,43.5,5.47,9.7,3.06),(-7.51,38.8,5.6,7,3.39),(-3.21,36,4,7,2.45),
-    (.52,45,4.3,7.2,3.74),(4.39,42.2,5.83,8,3.02),(9.95,38.3,6.72,7,3.54),
+    (.52,45,4.3,7.2,3.74),(4.39,42.2,7.07,8,3.28),(9.95,38.3,6.72,7,3.54),
     (16,39,7.8,8.3,3.68),(-14.7,28.44,7.61,5.7,2.1),(-2.51,29.4,5.9,6,2.01),
     (6.58,28.2,4.04,6,1.46),(15.68,26.2,4.21,5,1.87),
 ]
@@ -143,9 +151,7 @@ def terrain(name,w,nx,ny,start,end,sample,mats,channels):
 deposit(tuff,'Ice','7ea6cb',.95)
 deposit(tuff,'Firn','e2def2',.96)
 deposit(ash,'Lichen','655e38',.70)
-terrain('Glacial valley',20,614,286,19,70,mountain,[tuff,ash],['Ice','Firn','Lichen'])
 
-group('12  •  Eldhraun')
 moss = [
     surface('Olivine','808d2d',.85,texture=('394621',(2.62,2.34,3.23),.072)),
     surface('Reindeer moss','8f9935',.78,texture=('526521',(3.9,3.6,5.1),.044)),
@@ -168,7 +174,7 @@ def floor_height(d):
     return grade(d) - 1.12 + .023*min(0,d)
 
 
-def field(x,d):
+def lava_level(x,d):
     # Rounded lava pillows with very small angular scoria exposed at the edges.
     edge = max(fade((-d+1)/8),fade((abs(x)-9.5)/4.8),fade((d-14)/7))
     ridge = 1-abs(grain(.76*x,.47*d,6))
@@ -178,9 +184,54 @@ def field(x,d):
     h = floor_height(d)+edge*(wave+lumps-.5)+.077*grain(.7*x,d)
     if d>15:
         h += fade((d-15)/9)*(.23+.25*sin(.71*x+.29*d)+.21*grain(.83*x,.26*d,5))
-    return h,0,(fade((d-14.5-.93*sin(x)-.27*sin(4*x))/4.),)
+    return h
 
 
+# The near edge of the glacial mesh used to overhang hollows in the lava
+# field. Give both meshes the same rolling profile through the transition,
+# then tuck the last rows under each other on opposite sides of the join.
+def foothills(x,d,near,far):
+    seam=23.6+.82*sin(.41*x)+.43*cos(.96*x+.291)
+    u=fade(.5+(d-seam)/7.8)
+    return near+(far-near)*u,u
+
+
+def trough(x,d):
+    z,idx,weights=mountain(x,d)
+    if d<29:
+        z,u=foothills(x,d,lava_level(x,d),z)
+        z-=.41*(1-u)**2
+    return z,idx,weights
+
+
+def seep(x,d):
+    # The two lobes of a small mineral spring share an irregular silica rim.
+    u,v=(x-14.04)/1.99,(d-11.93)/2.21
+    lateral=v+.31*u
+    a=sqrt((u-.22)**2+1.69*lateral*lateral)
+    b=sqrt((u+.48)**2+1.31*(lateral+.18)**2)+.36
+    return min(a,b)+.187*grain(x*1.42,d*.85,7)+.057*grain(x*3.4,d*2.3,5)
+
+
+def field(x,d):
+    z=lava_level(x,d)
+    if d>18:
+        z,u=foothills(x,d,z,mountain(x,d)[0])
+        z-=.41*u*u
+    clay=sinter=pool=0.
+    if 9.<x<19. and 7.<d<17.:
+        r=seep(x,d)
+        clay=fade((1.44-r)/.44)
+        sinter=fade((1.24-r)/.27)
+        pool=fade((.976-r)/.173)
+        rim=.173+.125*grain(x*2.2,d*1.9,11)
+        z+=fade((1.76-r)/.62)*(.645+rim*(1-pool)-z)
+    return z,0,(fade((d-14.5-.93*sin(x)-.27*sin(4*x))/4.),clay,sinter,pool)
+
+
+terrain('Glacial valley',27,806,286,19,70,trough,[tuff,ash],['Ice','Firn','Lichen'])
+
+group('12  •  Eldhraun')
 soil = surface('Moss and clinker','888d3c',.95,texture=('364020',(5.8,5.22,4.7),.056))
 nt = soil.node_tree
 tex = nt.nodes.new('ShaderNodeTexNoise')
@@ -201,7 +252,19 @@ nt.links.new(ramp.outputs[0],mottling.inputs[1])
 nt.links.new(nt.nodes['Color Ramp'].outputs[0],mottling.inputs[2])
 nt.links.new(mottling.outputs[0],nt.nodes['Principled BSDF'].inputs['Base Color'])
 deposit(soil,'Heath','4b462e',.81)
-terrain('Lava field',extent,373 if wide else 291,591,-76 if wide else -111,29,field,[soil],['Heath'])
+deposit(soil,'Clay','986232',.73)
+deposit(soil,'Silica','c3b597',.84)
+deposit(soil,'Spring','46898b',.964)
+wet=nt.nodes.new('ShaderNodeAttribute')
+wet.attribute_name='Spring'
+gloss=nt.nodes.new('ShaderNodeMath')
+gloss.operation='MULTIPLY_ADD'
+gloss.inputs[1].default_value=-.484
+gloss.inputs[2].default_value=.95
+nt.links.new(wet.outputs['Fac'],gloss.inputs[0])
+nt.links.new(gloss.outputs[0],nt.nodes['Principled BSDF'].inputs['Roughness'])
+terrain('Lava field',extent+1.8,409 if wide else 323,591,-76 if wide else -111,29,
+        field,[soil],['Heath','Clay','Silica','Spring'])
 
 # Natural silk finish over spiral-jointed insulation.
 silver = surface('Aluminium jacket','dce0e4',.193,.86,('b1b7bf',(1.12,1.76,21),.00158))
@@ -242,12 +305,11 @@ def duct(path,r,mat=silver,fillet=.24):
     return grid_mesh('Insulated elbow',24,len(curve)-1,point,mat)
 
 
-# The perspective lens foreshortens the constant-bore mains and regularly spaced cradles.
+# One centreline for both cameras. Let the mains sweep into the station with a
+# little mossy ground still visible beyond the far side of the first bend.
 waypoints = [
-    (-112, 25 if wide else 14.4, -.37 if wide else -.19),
-    (-40, 1.63 if wide else .65, -.36 if wide else -.19),
-    (-23, -2.68 if wide else -1.37, 0),
-    (-12, 5.75, 1.15),(-7.43,8.58,0),(-.25,3.28,0),(4,4.68,.09)
+    (-112,17.6,-.23),(-40,1.1,-.21),(-23,-1.61,0),
+    (-12,4.8,.94),(-7.43,7.1,0),(-.25,3.28,0),(4,4.68,.09)
 ]
 
 
@@ -260,12 +322,16 @@ def route(d):
 
 
 jacket = .244
+offset = 1.34*jacket+.093
+
+
+def tangent(d):
+    return (route(d+.006)-route(d-.006))/.012
 
 
 def trace(d,sign):
-    tangent = (route(d+.006)-route(d-.006))/.012
-    side = xyz(1,-tangent,0).normalized()
-    return xyz(route(d),d,grade(d)) + side*(sign*(1.34*jacket+.093))
+    side = xyz(1,-tangent(d),0).normalized()
+    return xyz(route(d),d,grade(d)) + side*(sign*offset)
 
 
 def ring(d,sign):
@@ -691,8 +757,10 @@ rod(xyz(.17,9.26,3.72),xyz(.17,9.26,4.28),.236,silver,n=36)
 rng.seed(9214)
 fumarole(xyz(.17,9.26,4.12),9.38,2.17,8.36,.4)
 for x,d,h in [(-9.49,21,3.02),(8.72,19.9,3.72)]:
-    p = xyz(x,d,1.68)
-    rod(p-up*1.32,p,.182,steel,n=24)
+    footing=field(x,d)[0]
+    p = xyz(x,d,max(1.68,footing+.53))
+    rod(xyz(x,d,footing-.45),p,.182,steel,n=24)
+    rod(p-up*.136,p-up*.081,.236,'Plate',n=24)
     fumarole(p-.1*up,h,.79*h/3,1.06*h,x)
 
 # The station and the curved silver jackets reflect a narrow warm horizon
@@ -787,7 +855,10 @@ def lava(x,d,r,covered):
 def free_space(x,d,r):
     if 1.1-r<d<16+r and abs(x)<9.9+r:
         return False
-    if d<5 and abs(route(d)-x)<r+2.32*jacket:
+    if 8.<x<20. and 6.<d<18. and seep(x,d)<1.32+r:
+        return False
+    # Clear the full width normal to the pipes, including the cradle feet.
+    if d<5 and abs(route(d)-x)<(r+offset+1.25*jacket)*sqrt(1+tangent(d)**2):
         return False
     return True
 

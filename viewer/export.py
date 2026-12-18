@@ -10,6 +10,7 @@ import math
 import numpy as np
 from pathlib import Path
 import struct
+import sys
 from collections import defaultdict
 from mathutils import Vector
 
@@ -18,8 +19,8 @@ scene = bpy.context.scene
 site = scene.get('landscape', 'alpine')
 wide = scene.get('wide', False)
 city = scene.get('city_view', False)
-location = root/'viewer/.cache-path'
-cache = Path(location.read_text().strip()) if location.exists() else root/'build/review'
+sys.path.insert(0, str(root/'tools'))
+from scene_cache import CACHE as cache
 cache.mkdir(exist_ok=True, parents=True)
 target = cache / (site + ('-wide' if wide else '') + '.glb.gz')
 scene.frame_set(211)
@@ -37,14 +38,13 @@ focal = span[1]*cam.data.lens/cam.data.sensor_height
 # The camera may sit well behind the reference plane. Orbit around the
 # neighbourhood at the centre of the site instead of a point in mid-air.
 axis = cam.matrix_world.to_3x3() @ Vector((0,0,-1))
-distance = (Vector((0,0,3.76))-cam.location).dot(axis)
+subject = Vector(scene.get('orbit_target', (0,0,3.76)))
+distance = max(24., (subject-cam.location).dot(axis))
 info = dict(eye=world(cam.location), target=world(cam.location+axis*distance),
             span=span, focal=focal, coverage=coverage, timeline=[], lights=[])
 if 'actor_seconds' in scene:
     info['vehicle'] = dict(path=[world(scene['actor_'+k]) for k in ('start','center','end')],
                            seconds=scene['actor_seconds'])
-    if 'actor_swells' in scene:
-        info['vehicle'].update(swells=list(scene['actor_swells']), heights=list(scene['actor_heights']))
 sun = next(o for o in scene.objects if o.type=='LIGHT' and o.data.type=='SUN')
 # Retain the animated emission gradients when orbiting outside the projector.
 atmosphere = {}
@@ -164,7 +164,7 @@ def batches(points, normals, faces, transparent):
 groups=defaultdict(list)
 counts=defaultdict(int)
 def emit(key):
-    m,rotor,plant,vehicle=key
+    m,rotor,plant,vehicle,swell=key
     blocks=groups.pop(key)
     counts.pop(key)
     points=np.concatenate([b[0] for b in blocks])
@@ -192,7 +192,7 @@ def emit(key):
         i=len(glb['nodes'])
         glb['scenes'][0]['nodes'].append(i)
         glb['nodes'].append(dict(name=name+' '+str(i),mesh=i,scale=[step]*3,translation=origin.tolist(),
-                                 extras=dict(rotor=rotor,plant=plant,vehicle=vehicle)))
+                                 extras=dict(rotor=rotor,plant=plant,vehicle=vehicle,swell=swell)))
         small=len(positions)<=65535
         primitive=dict(attributes=dict(POSITION=push(positions,'VEC3',5122,True),
                                        NORMAL=push(directions,'VEC3',5120)),
@@ -203,6 +203,8 @@ for ob in scene.objects:
     if ob.type!='MESH' or ob.hide_render or not ob.visible_camera: continue
     plant=bool(ob.get('breeze')) if city else ob.name.startswith(('Ornamental grasses','Heather','Crown clusters',
               'Pine foliage','Woodland fringe','Birch canopy','Ground cover','Boxwood','Wind •','Sedum & catmint'))
+    swell=bool(ob.get('swell'))
+    if swell: plant=False
     ev=ob.evaluated_get(deps)
     mesh=ev.data
     if not mesh.materials or not len(mesh.polygons): continue
@@ -241,7 +243,7 @@ for ob in scene.objects:
     for slot in np.unique(slots):
         m=mesh.materials[int(slot)]
         if m is None:continue
-        key=material(m),rotor,plant,bool(ob.get('actor'))
+        key=material(m),rotor,plant,bool(ob.get('actor')),swell
         if len(mesh.materials)==1:
             groups[key].append((points,normal,indices))
         else:

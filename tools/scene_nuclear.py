@@ -1,8 +1,19 @@
 """Lakeside power station. Executed with the modelling helpers from landscapes.py."""
-from hillside import lighting, key, moments, foliage, color
+from math import radians
+from hillside import aim_camera, lighting, key, moments, foliage, color
 
-wide = 'wide' in args
-extent = 23.5 if wide else 15.5
+# Both crops use the same plant and shoreline. Leave room at the sides for
+# landscape travel, and carry the inlet below the portrait frame.
+distance, elevation = 177.,16.4
+tilt = radians(elevation)
+aim_camera(xyz(0,-distance*cos(tilt),4.16+distance*sin(tilt)),elevation,distance+83)
+# The elevated eye sees just past the left ridge on a full landscape tilt.
+overscan = Matrix.Scale(1.045,4,xyz(1,0,0))
+for backdrop in [sc.objects['Sky']]+[sc.objects[f'Valley {i}'] for i in range(5)]:
+    backdrop.data.transform(overscan)
+    backdrop.parent = sc.objects['Sun and sky']
+extent = 28.2
+near_edge = -80.
 waterline = -1.14
 
 surface('Cast stone', 'd9cfc3', .71, texture=('b4a99f', (5.6, 5.6, .69), .009))
@@ -24,8 +35,8 @@ lake.nodes['Bump'].inputs['Distance'].default_value = .015
 
 
 def ripples(i, j):
-    x = .115*i - (24.15 if wide else 16.1)
-    d = j*.125 - (69 if wide else 111)
+    x = (i/210-1)*extent
+    d = j*.125 + near_edge
     wave = .0032*sin(.94*x+3.35*d+cos(x+.61*d))
     wave += .0017*cos(.92*x-7.4*d+sin(.51*x+2.3*d))
     wave += .0008*sin(2.31*x+13.6*d+1.33*cos(1.73*x))
@@ -33,7 +44,7 @@ def ripples(i, j):
     return xyz(x,d,waterline+wave*wind)
 
 
-grid_mesh('Lake',420 if wide else 280,600 if wide else 936,ripples,'Fjord')
+grid_mesh('Lake',420,round((6-near_edge)/.125),ripples,'Fjord')
 
 
 def mathnode(tree, op, a, b):
@@ -110,6 +121,7 @@ def tower(x, d, h, r):
         return xyz(x+radius*cos(a),d+radius*sin(a),foot+(h-foot)*t)
 
     group('09  •  Cooling shell')
+    rod(xyz(x,d,-.086),xyz(x,d,.048),r+.21,'Concrete',n=64)
     # Arc strips stay below the mobile exporter's 150 vertex limit. Include
     # only the envelope, with pour joints in the projected lighting.
     for i in range(8):
@@ -141,9 +153,11 @@ def tower(x, d, h, r):
         ball(point(1,pi*(.75+.5*sign))+up*.086,(.027,.027,.037),'Ruby lamp')
 
 
-tower(-6.6,8.5,5.32,2.27)
-tower(-1.95,10.2,6.63,2.72)
+shells = [(-7.48,10.2,5.32,2.27),(-.25,18.4,6.63,2.72)]
+for spec in shells:
+    tower(*spec)
 
+before_hall = set(sc.objects)
 group('09  •  Containment')
 x,d,r,h = 6.36,5.2,1.95,3.12
 base = xyz(x,d,0)
@@ -248,6 +262,15 @@ for a in (-4.26,4.59,5.45):
     slab(a,1.23,.831,.32,.064,.045,'Light')
     lamp('Entry',xyz(a,1.11,.82),1.08,.17)
 
+# Turn the hall and its adjoining dome on the terrace. The raised eye can
+# now see the end wall and the rear tower's open arches above the roof.
+centre = xyz(0,3.15,0)
+turn = (Matrix.Translation(centre+xyz(0,.86,0)) @ Matrix.Rotation(radians(-13),4,'Z')
+        @ Matrix.Translation(-centre))
+bpy.context.view_layer.update()
+for part in set(sc.objects)-before_hall:
+    part.matrix_world = turn @ part.matrix_world
+
 group('12  •  Lakeside forest')
 surface('Moss bed','8d904e',.86,texture=('485125',(1.17,1.32,1.54),.078))
 groundcover = Batch([foliage('Meadow grass '+c,c) for c in
@@ -260,20 +283,29 @@ def sedge(p, h):
     groundcover.leaf(p-up*.043,q,rand(.12,.24)*h,a+pi/2,choose([0,0,1,2,2,3,4]),h*.25)
 
 
-slab(0,9.5,-.9,50,19,1.78,'Moss bed')
+def clearing(a,d):
+    # Keep the approach to each tower clear of trees.
+    return any((a-x)**2+max(0,d-y)**2 < (r+.67)**2 for x,y,_,r in shells)
+
+
+woodland = extent+2
+slab(0,12,-.9,2*woodland,24,1.78,'Moss bed')
 # Uneven clearings and loose copses break the transition to the distant forest.
+for i in range(round(woodland*4)):
+    a,d = -woodland+i*.5,rand(17.6,23.4)
+    if not clearing(a,d):
+        pine(xyz(a,d,-.2),rand(1.72,2.83)+.46*cos(a*.61),1.73)
 for i in range(round(extent*4)):
-    a = -extent + i*.5
-    pine(xyz(a,rand(16.1,18.6),-.2),rand(1.88,3.12)+.46*cos(a*.61),1.73)
-for i in range(round(extent*5)):
-    a = rand(-extent,extent)
-    pine(xyz(a,rand(12.1,16.85),-.01),rand(1.74,3.68)+.51*sin(a*.93),1.48)
+    a,d = rand(-extent,extent),rand(12.1,16.85)
+    if not clearing(a,d):
+        pine(xyz(a,d,-.01),rand(1.74,3.68)+.51*sin(a*.93),1.48)
 for sign in (-1,1):
-    for i in range(31 if wide else 12):
-        a = sign*rand(8.85,extent+1)
-        pine(xyz(a,rand(.47,12.5),-.06),rand(1.85,4.91),1.41)
-for a,d,h in [(-8.3,2.1,3),(-5.2,1.5,2.26),(3.95,6.3,3.13),
-              (4.9,7.5,3.5),(8.38,.93,2.15),(-9.5,4.6,4.71)]:
+    for i in range(32):
+        a,d = sign*rand(9.2,extent-.21),rand(.47,12.5)
+        if not clearing(a,d):
+            pine(xyz(a,d,-.06),rand(1.85,4.91),1.41)
+for a,d,h in [(-8.3,2.1,3),(-5.2,1.5,2.26),(3.8,7.45,3.13),
+              (4.9,7.5,3.5),(8.38,.93,2.15),(-10.32,4.6,4.71)]:
     pine(xyz(a,d,-.12),h,1.56)
 leaves.palette = [foliage('Aspen '+tone,tone)
                   for tone in ('9c6522','b19045','b88235','ffd474','7c6931')]
@@ -362,9 +394,8 @@ group('12  •  Reed beds')
 def shore(x):
     # The left headland frames the reflected light. The right bank recedes
     # to leave a longer reach of open water in front of the dome.
-    u = x/extent
-    headland = 18*u*u - 15*u
-    d = -46+.65*headland if wide else -72+headland
+    u = x/18.8
+    d = -61+13.4*u*u-16*u
     return d + 1.53*sin(x*.69) + .71*sin(x*1.6)
 
 
@@ -373,16 +404,17 @@ def near_bank(x,t):
     ridges = .31*sin(.62*x-.26*t) + .19*cos(.88*x+.17*t) + .08*sin(1.4*x+.63*t)
     # Let the rise level out beneath the bottom edge of the portrait framing.
     depth = shore(x)-t
-    relief = min(1,max(0,(depth+112)/9))
+    relief = min(1,max(0,(depth-near_edge)/9))
     z = waterline + min(.33,.124*t) + (.41+ridges*relief)*rise
     return xyz(x,depth,z)
 
 
 def inlet(i,j):
-    return near_bank((i/94-1)*extent,84-j)
+    x = (i/135-1)*extent
+    return near_bank(x,(shore(x)-near_edge)*(1-j/84))
 
 
-near = grid_mesh('Headland',188,88,inlet,'Moss bed')
+near = grid_mesh('Headland',270,88,inlet,'Moss bed')
 near.data.materials.append(material('Shingle'))
 for f in near.data.polygons:
     if f.center.z < waterline+.38:
@@ -394,6 +426,8 @@ for x,t,r in [(-.84,24,1.99),(-.68,13,1.67),(-.47,27,2.08),(-.78,7,1.16),
               (-.3,-2,1.29),(.12,1,1.12),(.36,16,1.35),(.71,-1.1,1.22),
               (.94,10,1.94),(.89,26,2.22),(.12,32,2.28),(-.21,32,1.21)]:
     a = x*extent
+    if shore(a)-t < near_edge+2:
+        continue
     rock(near_bank(a,t)-up*(r*.15),(r,r*1.28,r*.66))
     for k in range(3):
         b = a + rand(-1,1)*r
@@ -415,12 +449,12 @@ for a,t,h in [(-.88,10.3,5.93),(-.79,12,5.05),(-.71,14,4.51),(-.69,12,2.77)]:
 rng.seed(1132)
 for i in range(round(extent*923)):
     a = rand(-extent,extent)
-    t = rand(1,shore(a)+(68 if wide else 110))
+    t = rand(1,shore(a)-near_edge)
     sedge(near_bank(a,t),rand(.11,.34))
 groundcover.flush('Ground cover')
 for i in range(round(extent*64)):
     a = rand(-extent,extent)
-    t = rand(1,shore(a)+(71 if wide else 108))
+    t = rand(1,shore(a)-near_edge)
     h = rand(.34,.78)+.16*sin(a+t*.41)
     tuft(near_bank(a,t)-up*.077,h,.89,47,1 if i%16==0 else 0)
 for a,n in [(-.67,11),(-.53,13),(-.34,9),(-.07,6),(.36,15),(.46,10),(.84,14)]:
@@ -468,6 +502,6 @@ for a,t,h in [(-.78,15,1.41),(-.86,31,1.88),(-.45,12,1.48),(-.58,39,1.56),
     for i in range(28):
         x = a*extent+rand(-1.41,1.41)
         depth = t+rand(-4.76,4.76)
-        if shore(x)-depth > -110:
+        if shore(x)-depth > near_edge:
             willowherb(near_bank(x,depth)-up*.06,h*rand(.51,1.32))
 bloom.flush('Heather')

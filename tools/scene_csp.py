@@ -6,9 +6,9 @@ east = xyz(1,0,0)
 north = xyz(0,1,0)
 datum = -.9
 
-# The same station sits under both cameras. Step back in portrait to keep
-# the entire tower between the dashboard's timestamp and price chart.
-distance, elevation, aim = (131.,10.,4.65) if 'wide' in args else (161.,12.,3.55)
+# A high, long lens opens up the concentric service roads and keeps the
+# foreground mirrors at the same scale as the far side of the field.
+distance, elevation, aim = (223.,16.4,2.48) if 'wide' in args else (258.,16.4,2.35)
 camera_pitch = radians(elevation)
 eye = xyz(0,-distance*cos(camera_pitch),aim+distance*sin(camera_pitch))
 aim_camera(eye,elevation)
@@ -16,13 +16,14 @@ sky_rig = sc.objects['Sky'].parent
 
 
 def verge(x):
-    return -58.8 + .008*x*x + .37*sin(.52*x) - .096*x
+    return -69.4 + .007*x*x + .37*sin(.52*x) - .096*x
 
 
 def ground(x,d):
     undulation = .045*sin(x*.82+cos(d*.72)) + .041*cos(x*.57+d*1.38)
     ledge=min(1,max(0,(verge(x)-d)/5.4))
-    bank=.49+.32*sin(.713*x+.12*d)+.223*cos(x*1.36-d*.47)
+    bank=.38+.16*sin(.482*x+.083*d+.81*cos(.22*d))
+    bank+=.124*cos(.283*x-.57*d+.32*sin(.4*x))+.07*sin(1.04*x-.22*d)
     grade = .032*d*min(1,max(0,(sqrt(x*x+d*d)-5.7)*.773))
     roughness = min(1,max(0,(abs(d)-7)*.12),max(0,29-d))
     return datum+grade + undulation*roughness + ledge*bank
@@ -50,11 +51,11 @@ surface('Steel','939196',.35,.55)
 surface('Nickel','b8b3ae',.27,.706)
 
 def soil(i,j):
-    x,d = i*.25-36,j*.25-89
+    x,d = i*.25-40,j*.25-109
     return xyz(x,d,ground(x,d))
 
 
-grid_mesh('Mirror field',288,472,soil,'Dry clay')
+grid_mesh('Mirror field',320,552,soil,'Dry clay')
 
 # Layered folds of the sierras. Move the lower vertices away from each
 # crest along its fall line so the lit shoulders taper into the valley.
@@ -125,7 +126,9 @@ def slope(x,d):
     a=min(1,max(0,(d-29)*.28))
     hills=.253*sin(.56*x+.42*d)+.141*cos(1.18*x-.43*d)+.051*sin(2.54*x+.66*d)
     hills+=.346*exp(-.107*(x-8.1)**2-.043*(d-45.92)**2)
-    return xyz(x,d,datum+.032*29+.049*(d-29)+hills*a)
+    # The groves descend into a shallow valley beyond the last mirror,
+    # leaving the sierra visible above the rooftops from the higher eye.
+    return xyz(x,d,datum+.032*29-.114*(d-29)+hills*a)
 
 
 def dusty(m):
@@ -179,18 +182,18 @@ for j in range(7):
     def patch(x,u):
         d=strip(j,x)*(1-u)+strip(j+1,x)*u
         return x+.62*(u+j),d
-    for i in range(360):
-        x=i*.2-40
+    for i in range(440):
+        x=i*.2-46
         tone=(int((x+22+j*1.35)/4.92)*5+j*2)%6
         for k in range(9):
             v=k/9
             points=[slope(*patch(x+u*.2,v+t/9)) for u,t in [(0,0),(1,0),(1,1),(0,1)]]
             parcels.face(points,tone)
-    for i in range(164):
-        for k in range(5):
-            x,d=patch(i*.39-35.6+.066*k+rand(-.047,.047),.12+k*.19)
+    for i in range(158):
+        for k in range(4):
+            x,d=patch(i*.51-42.6+.066*k+rand(-.047,.047),.135+k*.236)
             if sin(x*.66+j*1.41)<-.684 or (3.67<x<11.8 and 43<d<49): continue
-        olive(slope(x,d)-up*.039,rand(.139,.258))
+            olive(slope(x,d)-up*.039,rand(.125,.22))
 for d in (30.94,38.16,42.86):
     for i in range(242):
         x=i*.25-30
@@ -493,6 +496,9 @@ def silver():
         }[phase]
         key(u,'color',color(shade,amount),f)
         key(v,'color',color(lit,amount),f)
+        # The moon hits one arc of parked mirrors squarely. Spread that
+        # reflection into a soft band, keeping the sharp daylight glints.
+        key(bs.inputs['Roughness'],'default_value',.51 if phase=='night' else .24,f)
     nt.links.new(cloud.outputs['Fac'],ramp.inputs[0])
     nt.links.new(ramp.outputs[0],bs.inputs['Emission Color'])
     bs.inputs['Emission Strength'].default_value=.72
@@ -579,13 +585,13 @@ def on_lane(x,d,width):
 
 
 mirror_width = .96
-for j in range(19):
+for j in range(22):
     radius = 6.76+ring_pitch*j
     count = round(2*pi*radius/(mirror_width*1.44))
     for i in range(count):
         t = (i+.5*(j%2))*2*pi/count
         x,d = radius*sin(t), -radius*cos(t)
-        if d>27 or abs(x)>31: continue
+        if d>27 or abs(x)>37: continue
         if on_lane(x,d,1.1): continue
         heliostat(x,d,mirror_width)
 panels.flush('Heliostats')
@@ -604,7 +610,7 @@ def access_road(length, point):
                   lambda i,j: point(i/n,sign*(.191+.103*j),.019),'Limestone fines')
 
 
-for angle,end in zip(lanes,(82,32,32,32)):
+for angle,end in zip(lanes,(109,38,32,38)):
     def lane(t,offset,h):
         radius=5.67+t*(end-5.67)
         x=radius*sin(angle)+offset*cos(angle)
@@ -620,6 +626,17 @@ def circuit(t,offset,h):
 
 
 access_road(2*pi*service_ring,circuit)
+
+
+# A perimeter road links the outer rows to the main radial access lane.
+def perimeter(t,offset,h):
+    angle = 1.1*(t-.5)
+    radius = 6.76+21.5*ring_pitch-offset
+    x,d=radius*sin(angle),-radius*cos(angle)
+    return xyz(x,d,ground(x,d)+h+.012)
+
+
+access_road(1.1*(6.76+21.5*ring_pitch),perimeter)
 
 group('12  •  Esparto and sage')
 dry_palette=[foliage('Esparto '+h,h) for h in ('c4944e','e2b86d','f7d385','a77543',
@@ -695,9 +712,9 @@ for i in range(1852):
     x,d=rand(-17,17),rand(-78,-22)
     if not on_lane(x,d,.61):
         pebble(xyz(x,d,ground(x,d)-.014),rand(.026,.103))
-for i in range(575):
-    x=rand(-17,17)
-    d=verge(x)-rand(-.46,19)
+for i in range(1840):
+    x=rand(-21,21)
+    d=verge(x)-rand(-.46,35)
     if on_lane(x,d,.87): continue
     p=xyz(x,d,ground(x,d)-.041)
     if i%6==0: sage(p,rand(.227,.532),47)

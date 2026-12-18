@@ -4,7 +4,10 @@ from random import Random
 from hillside import aim_camera, color, key, moments, solar_position
 
 wide = 'wide' in args
-aim_camera(xyz(0,-72,6.9), 3.83)
+# Raise the eye so the launch and the first line of foundations
+# read separately. Keep all three blades clear of the horizon.
+setback = 97.6
+aim_camera(xyz(0, -setback, 10.76), 5.)
 group('09  •  North Sea')
 surface('Enamel', 'fafafa', .25, .2)
 surface('Rotor enamel', 'afc3da', .38, .14)
@@ -113,13 +116,13 @@ half = 24 if wide else 16
 nx, ny = round(half*14), 890
 margin = 34
 def swell(i, j):
-    depth = 8*(453/8)**(j/ny)
+    depth = 8*((381+setback)/8)**(j/ny)
     # Keep the detailed patch on the original rays. Progressively coarser
     # swells to either side carry the sea beyond the normal orbit range.
     u = i-margin
     edge = max(-u, u-nx, 0)/margin
     x = (half*(2*u/nx-1) + copysign(64*edge**2,u-nx/2))*depth/focus
-    d = depth-72
+    d = depth-setback
     return xyz(x,d,level(x,d))
 grid_mesh('Open sea',nx+2*margin,ny,swell,'Fjord')
 
@@ -153,7 +156,7 @@ graph.links.new(emission.outputs[0],add.inputs[0])
 graph.links.new(graph.nodes.new('ShaderNodeBsdfTransparent').outputs[0],add.inputs[1])
 graph.links.new(add.outputs[0],graph.nodes.get('Material Output').inputs['Surface'])
 for frame,phase in moments:
-    key(reflection,'location',xyz(solar_position(phase)[0]*454/focus,0,0),frame)
+    key(reflection,'location',xyz(solar_position(phase)[0]*(382+setback)/focus,0,0),frame)
 
 foundations = []
 
@@ -229,16 +232,14 @@ def service_deck(base, center, k):
         p = base.lerp(center,h)
         rod(p,p+up*.018*k,(.296-.143*h)*k,'Aluminium',n=24)
 
-# The mobile camera moves only nearby objects. Distant rails and ladders
-# stay baked into the static plate, with their towers retained for depth.
+# Keep distant fittings grouped separately for the lighter camera.
 for nearby in (False, True):
     group('09  •  Landing hardware' if nearby else '10  •  Distant fittings')
     for base, center, k, d in foundations:
         if (d < 0) == nearby:
             service_deck(base,center,k)
 
-# The launch crosses in front of the nearest tower, clear of the foundations.
-stationary = set(sc.objects)
+# The launch is tied to a mooring buoy in front of the nearest tower.
 group('09  •  Service boat')
 boat_d,boat_x = -18.5,-2.31
 origin = xyz(boat_x,boat_d,level(boat_x,boat_d))
@@ -286,10 +287,6 @@ ball(launch(-.158,0,1.009),(.023,)*3,'Light')
 lamp('Navigation lamp',launch(-.158,0,1.04),.21,.046)
 lamp('Deck light',launch(-.45,-.16,.43),.23,.067)
 
-# Follow the swells to keep the eddies and bow wave at the waterline.
-# Eddies around the towers belong to the sea. The bow wash travels with the hull.
-for ob in set(sc.objects)-stationary:
-    ob['actor'] = True
 group('10  •  Surface currents')
 side_axis, depth_axis = xyz(1,0,0), xyz(0,1,0)
 
@@ -315,53 +312,18 @@ for base, _, k, _ in foundations:
             return crest(p,rand(.003,.018)*k)
         foam('Eddy',14,ripple,'Foam' if i%4 else 'Spindrift')
 
-before_wash = set(sc.objects)
-# Each bow sheds a small wave curving out into the divergent wake. Broken
-# whitecaps leave a less regular, wider band of churn behind the propellers.
-for side in (-1,1):
-    def wash(t, spread):
-        return launch(.754-t,side*spread+.052*max(0,t-1.44)**2,0)
-
-    for i in range(5):
-        width = rand(.049,.13)
-        spread = .215 + i*.025
-        angle = .19 + i*.017
-        phase = rand(0,2*pi)
-        def wake(j,edge):
-            t = j/19
-            fade = max(0,min(1,(9.86-i*.48-t)/5.28))
-            rough = sin(t*14 + 1.7*cos(6.3*t+phase))
-            offset = spread + angle*t + .028*rough + .045*sin(t*5.3+phase)
-            w = offset + edge*width*fade*(1+.43*rough + .28*sin(t*3.6))
-            spray = max(0,1-t*1.7)*rand(.014,.089)
-            return crest(wash(t,w),.004+spray+fade*rand(-.006,.045))
-        foam('Bow wash',188,wake,'Foam' if i%2 else 'Spindrift')
-
-    for i in range(155):
-        start = rand(1.27,9.81)
-        dist = rand(.13,.75)
-        spread = rand(-.015,.251)
-        angle = rand(-.03,.172)
-        fade = max(.02,1-(start-1.27)/9.66)
-        width = rand(.064,.183)*fade
-        def streak(j,edge):
-            t = start + dist*j/7
-            w = spread + angle*t + edge*width*sin(pi*j/7) + .028*sin(t*18+start)
-            return crest(wash(t,w),rand(.005,.032)*fade)
-        foam('Prop wash',7,streak,'Spindrift' if i%2 else 'Foam')
-
-for ob in set(sc.objects)-before_wash:
-    ob['actor'] = True
-sc['actor_start'] = tuple(launch(-17 if wide else -10.5,0,0))
-sc['actor_center'] = tuple(origin)
-sc['actor_end'] = tuple(launch(27 if wide else 21,0,0))
-sc['actor_seconds'] = 38 if wide else 29
-# The studio moves the actual hull and wash over the sea mesh. Reuse the
-# wave spectrum for the foam and sample the waterline along the route.
-sc['actor_swells'] = [v for wave in waves for v in wave]
-start = Vector(sc['actor_start'])
-end = Vector(sc['actor_end'])
-def waterline(t):
-    p = start.lerp(end,t)
-    return level(p.dot(side_axis),p.dot(depth_axis))
-sc['actor_heights'] = [waterline(i/256) for i in range(257)]
+# A slack bridle tied off at the bow. Keep the buoy, line and hull in
+# the static pass so the water carries their contact shadows at all hours.
+buoy = crest(launch(1.57,.08,0),.022)
+ball(buoy,(.096,.096,.086),'Safety yellow')
+rod(buoy+up*.062,buoy+up*.17,.038,'Rescue orange',.026,n=8)
+rod(buoy+up*.149,buoy+up*.17,.031,'Enamel',n=8)
+for s in (-1,1):
+    cleat = launch(.721,s*.21,.253)
+    rod(cleat-up*.036,cleat+up*.021,.017,'Blue steel',n=6)
+    p = cleat
+    for i in range(1,9):
+        t = i/8
+        q = cleat.lerp(buoy+up*.123,t)-up*(.334*t*(1-t))
+        rod(p,q,.009,'Rubber',n=5)
+        p = q

@@ -1,14 +1,14 @@
 """Coastal combined-cycle station. Executed by landscapes.py with its shared builders."""
 from random import Random
-from math import degrees
-from hillside import aim_camera, color, foliage, key, moments, pitch, solar_position
+from math import radians
+from hillside import aim_camera, color, foliage, key, moments, solar_position
 
 wide = 'wide' in args
-if not wide:
-    # Include both stacks and the glazed hall above the chart.
-    offset = sc.camera.rotation_euler.to_matrix() @ Vector((.95,.2,32))
-    aim_camera(sc.camera.location+offset, degrees(pitch))
-radius = 18 if wide else 16
+distance, centre, target = (178.,.33,4.05) if wide else (218.,.84,3.72)
+elevation = 13.4
+tilt = radians(elevation)
+aim_camera(xyz(centre,-distance*cos(tilt),target+distance*sin(tilt)),elevation,distance+80)
+radius = 24.6 if wide else 20.1
 group('10  •  Costa del Sol')
 surface('Macchia', 'bc9c5c', texture=('636b36', (.63,.84,1.3), .062))
 limestone=surface('Chalk bluff','ccac72',texture=('535e31',(1.69,2.14,4.2),.14))
@@ -78,11 +78,10 @@ for node in material('Fjord').node_tree.nodes:
 
 
 def sun_path(graph):
-    # In parallel projection all rays meet the water at the same angle.
-    # Localise the glints under the solar disc with the existing ripple field.
+    # Follow the ray through the disc across the bay, including the extra
+    # lateral distance out at the breakwater in the telephoto view.
     axis=graph.nodes.new('ShaderNodeVectorMath')
     axis.operation='DOT_PRODUCT'
-    axis.inputs[1].default_value=xyz(1,0,0)
     graph.links.new(graph.nodes.new('ShaderNodeNewGeometry').outputs['Position'],axis.inputs[0])
     offset=graph.nodes.new('ShaderNodeMath')
     offset.operation='SUBTRACT'
@@ -108,7 +107,9 @@ def sun_path(graph):
     bs=graph.nodes.get('Principled BSDF')
     graph.links.new(strength.outputs[0],bs.inputs['Emission Strength'])
     for frame,phase in moments:
-        key(offset.inputs[1],'default_value',solar_position(phase)[0],frame)
+        ray=solar_position(phase)[0]/focus
+        key(axis.inputs[1],'default_value',xyz(1,-ray*cos(tilt),ray*sin(tilt)),frame)
+        key(offset.inputs[1],'default_value',centre+ray*(distance+target*sin(tilt)),frame)
         gain={'dawn':1.16,'evening':1.81,'dusk':.21}.get(phase,0)
         key(bs.inputs['Emission Color'],'default_value',color('ffae60',gain),frame)
 
@@ -117,10 +118,10 @@ sun_path(material('Fjord').node_tree)
 
 
 def swell(i,j):
-    x,d = .2*i-34, .145*j+7.5
+    x,d = .2*i-38, .145*j+7.5
     return xyz(x,d,-1.1+.016*sin(.86*x+3*d+sin(.7*x))+.009*sin(.47*x-7.1*d))
 
-grid_mesh('Cala',340,345,swell,'Fjord')
+grid_mesh('Cala',380,345,swell,'Fjord')
 
 
 def shore(x):
@@ -135,7 +136,7 @@ def bluff(x,d):
     return -1.16+slope*crest+.089*sin(x+.79*d)+.023*cos(5*d-3*x)-falloff
 
 
-grid_mesh('Headland',270,103,lambda i,j: xyz(i*.12-34,39+j*.166,bluff(i*.12-34,39+j*.166)), 'Chalk bluff')
+grid_mesh('Headland',300,103,lambda i,j: xyz(i*.12-37.6,39+j*.166,bluff(i*.12-37.6,39+j*.166)), 'Chalk bluff')
 
 # Dwellings arranged on short, winding streets with gardens in between.
 def casita(x,d):
@@ -310,8 +311,8 @@ def grille(x,d,z,w,h,n,blade='Silencer blade'):
 # Project the main volumes onto the mobile mesh. Fine trims, fixings and
 # machinery behind the glazing are captured in the lighting plates.
 group('09  •  Turbine hall')
-slab(0,2,-1.14,41,23.8,2.22,'Concrete')
-slab(0,2,-.05,41,23.76,.11,'Paving')
+slab(0,2,-1.14,2*radius+4,23.8,2.22,'Concrete')
+slab(0,2,-.05,2*radius+4,23.76,.11,'Paving')
 block(-.977,0,2.14,9.604,6.3,4.28,'Standing seam',.042)
 block(-.977,0,4.29,9.664,6.37,.11,'Aluminium')
 block(-.977,0,4.36,9.574,6.22,.06,'Standing seam')
@@ -488,26 +489,28 @@ for x in [6.61,9.1]:
 
 # Air-cooled banks on cross-braced frames behind the hall.
 group('09  •  Cooling banks')
-coolers=[side*((11 if side>0 else 13.07)+i*3.2) for side in [-1,1] for i in range(3)]
+coolers=[side*((11 if side>0 else 12.28)+i*3.2) for side in [-1,1] for i in range(3)]
+cooler_depth=7
 for x in coolers:
-    block(x,5,2.629,3.084,4.3,1.89,'Enclosure')
-    block(x,5,3.57,3.143,4.45,.12,'Standing seam')
+    block(x,cooler_depth,2.629,3.084,4.3,1.89,'Enclosure')
+    block(x,cooler_depth,3.57,3.143,4.45,.12,'Standing seam')
     for side in [-1,1]:
-        for d in [3.101,6.92]:
+        for d in [cooler_depth-1.899,cooler_depth+1.92]:
             block(x+side*1.35,d,.822,.169,.181,1.732,'Enclosure')
 
 group('10  •  Heat exchanger fins')
 for x in coolers:
-    grille(x,2.838,2.617,2.753,1.374,9)
-    block(x,2.731,1.861,3.15,.216,.14,'Coastal blue')
-    block(x,2.649,2.638,.046,.081,1.351,'Enclosure',0)
-    block(x,2.856,1.326,3.22,.107,.105,'Silencer blade',0)
-    block(x,2.836,1.258,.48,.103,.051,'Strip',0)
-    lamp('Cooling bank',site(x,2.767,1.147),17,.451,'ffbf82',site(x,2,.086))
+    d=cooler_depth
+    grille(x,d-2.162,2.617,2.753,1.374,9)
+    block(x,d-2.269,1.861,3.15,.216,.14,'Coastal blue')
+    block(x,d-2.351,2.638,.046,.081,1.351,'Enclosure',0)
+    block(x,d-2.144,1.326,3.22,.107,.105,'Silencer blade',0)
+    block(x,d-2.164,1.258,.48,.103,.051,'Strip',0)
+    lamp('Cooling bank',site(x,d-2.233,1.147),17,.451,'ffbf82',site(x,d-3,.086))
     for side in [-1,1]:
-        rod(site(x+side*1.35,3.13,.042),site(x,3.13,1.68),.048,'Silencer blade',n=6)
-        block(x+side*1.35,3.101,.203,.398,.422,.405,'Concrete')
-    for d in [3.921,6.06]:
+        rod(site(x+side*1.35,d-1.87,.042),site(x,d-1.87,1.68),.048,'Silencer blade',n=6)
+        block(x+side*1.35,d-1.899,.203,.398,.422,.405,'Concrete')
+    for d in [cooler_depth-1.079,cooler_depth+1.06]:
         rod(site(x,d,3.62),site(x,d,3.724),.947,'Enclosure',n=24)
         rod(site(x,d,3.725),site(x,d,3.746),.842,'Slate',n=24)
         rod(site(x,d,3.747),site(x,d,3.821),.22,'Enclosure')
@@ -554,34 +557,69 @@ for j in range(8):
 for x in [-2.972,5.032]:
     slab(x,-8.023,.012,4.176,.046,.01,'Limestone',0)
 
+# A low sea wall behind the exchanger banks and a marked maintenance
+# turnout on the west apron, both visible past the ends of the hall.
+slab(0,13.57,.134,2*radius+4,.52,.264,'Concrete')
+slab(0,13.57,.28,2*radius+4,.57,.042,'Limestone')
+for i in range(6):
+    slab(-18.43+1.26*i,-3.32,.018,.048,2.79,.014,'Limestone',0)
+    if i<5:
+        slab(-17.8+1.26*i,-2.05,.071,.847,.134,.133,'Concrete')
+slab(-15.28,-1.89,.018,6.34,.045,.014,'Limestone',0)
+
 group('11  •  Cypress road')
 rng.seed(9357)
+road_start=-89
 
 
 def road(d):
-    return 5.37*sin((d+9)*.145)+1.54
+    return 5.37*sin((d+9)*.145)+1.18
+
+
+def cross_section(d):
+    # A strip cut across the bend must be slightly wider where the road
+    # runs diagonally, to keep the lanes and shoulders at the same gauge.
+    return .94*sqrt(1+(5.37*.145*cos((d+9)*.145))**2)
+
+
+def clearance(x,d):
+    return abs(x-road(d))/cross_section(d)
 
 
 def grade(d):
-    # Meet the top of the concrete apron at its southern edge.
-    return min(0, (d+9.93)*.166) + .012
+    # Ease the approach into the level concrete apron.
+    slope=max(0,-d-9.93)
+    bend=min(slope,4)
+    return .012-.166*(slope-bend+bend*bend/8)
 
 
 def ground(x,d):
-    shoulder = min(1, max(0, (abs(x-road(d))-1.98)*.65))
+    # Keep the bank outside the stone shoulder after terrain simplification.
+    shoulder = min(1, max(0, (clearance(x,d)-2.06)*.57))
+    shoulder = shoulder*shoulder*(3-2*shoulder)
     bank = .44 + .24*sin(x+d*.3) + .11*cos(.7*d) + .13*cos(.52*x-.26*d)
     return grade(d)-.095 + shoulder*bank*min(1,max(0,(-d-9.81)*.49))
 
 
 def verge(offset,d,h):
-    return xyz(road(d)+offset, d, grade(d)+h)
+    return xyz(road(d)+offset*cross_section(d), d, grade(d)+h)
 
 
-grid_mesh('Sunlit hillside',180,244,lambda i,j:xyz(i*.22-19.8,j*.226-64,ground(i*.22-19.8,j*.226-64)), 'Macchia')
-for offset,width,h,m in [(0,3.77,-.042,'Sandstone'),(0,3.29,0,'Asphalt'),
-                         (-1.43,.047,.004,'Limestone'),(1.43,.047,.004,'Limestone')]:
-    grid_mesh('Access road',1,220,lambda i,j:verge(offset+width*(i-.5),j*.25-64,h),m)
-for i in range(28):
+def hillside(i,j):
+    x,d=(i/110-1)*radius,road_start+.25*j
+    return xyz(x,d,ground(x,d))
+
+
+rows=4*(-9-road_start)
+grid_mesh('Sunlit hillside',220,rows,hillside,'Macchia')
+# Turn the top layers down at the edges so there is no light under the
+# tarmac or between the stone shoulder and the thyme on the embankment.
+for width,h,m in [(1.885,-.042,'Sandstone'),(1.645,0,'Asphalt')]:
+    profile=[(-width,-.14),(-width,h),(width,h),(width,-.14)]
+    grid_mesh('Access road',3,rows,lambda i,j:verge(profile[i][0],road_start+.25*j,profile[i][1]),m)
+for offset in (-1.43,1.43):
+    grid_mesh('Access road',1,rows,lambda i,j:verge(offset+.047*(i-.5),road_start+.25*j,.004),'Limestone')
+for i in range(40):
     d=-10.21-i*1.97
     grid_mesh('Centre stripe',1,5,lambda a,b: verge(.041*(a-.5),d-.16*b,.004), 'Limestone')
 
@@ -600,19 +638,20 @@ def guardrail(side, d, count):
         a=verge(side*1.84,y,-.137)
         rod(a,a+up*.496,.042,'Slate',n=6)
         if j%3==1:
-            slab(road(y)+side*1.737,y,.331+grade(y),.073,.097,.091,'Amber',.004)
+            slab(road(y)+side*1.737*cross_section(y),y,.331+grade(y),.073,.097,.091,'Amber',.004)
 
 
 guardrail(1,-10.8,6)
 guardrail(-1,-13.65,13)
 guardrail(1,-34.72,11)
 guardrail(-1,-54.14,9)
+guardrail(1,-75.82,10)
 
 # Galvanized handrail, stone bases and low lights around the turbine yard.
 for way, offset in [(-1,-1.22),(1,3.584)]:
-    for i in range(12):
+    for i in range(18):
         x=offset+way*1.47*i
-        if abs(x)>radius+.6: break
+        if abs(x)>radius-.45: break
         slab(x,-9,.345,.051,.067,.69,'Slate',0)
         for z in [.3,.634]:
             slab(x+.735*way,-9,z,1.47,.038,.04,'Coast guardrail',0)
@@ -623,9 +662,9 @@ for way, offset in [(-1,-1.22),(1,3.584)]:
             slab(x,-9,.9,.193,.19,.054,'Slate')
             lamp('Apron light', xyz(x,-9.116,.85), 7,.12)
 
-for i in range(24):
+for i in range(36):
     d=-13.6-2.08*i
-    x=road(d)+2.05*(-1)**i
+    x=road(d)+2.05*(-1)**i*cross_section(d)
     p=xyz(x,d,ground(x,d)-.08)
     rod(p,p+up*.432,.051,'Slate')
     rod(p+up*.432,p+up*.505,.049,'Amber')
@@ -645,7 +684,7 @@ def sprig(p, length, a, shade, slope):
     sprays.face([p,mid+side,p+u*length,mid-side],shade)
 
 
-def crown(p, size, mat):
+def crown(p, size, mat, name='Macchia canopy'):
     # Uneven sprays break up the outline of each lobe. Use shared vertices
     # across rings so normals stay continuous around the branches.
     phase=rand(0,6.28)
@@ -665,7 +704,7 @@ def crown(p, size, mat):
     vs.append((0,0,size[2]))
     for i in range(nx):
         fs.append((top-nx+i,top-nx+(i+1)%nx,top))
-    mesh('Macchia canopy',vs,fs,mat,True).location=p
+    mesh(name,vs,fs,mat,True).location=p
 
 
 def branch(points, r0, r1):
@@ -741,7 +780,7 @@ def tree(p,h,kind):
                     sprig(start,h*rand(.022,.047),ang+offset,shade,slope+rand(-.61,.86))
 
 # Planting beds between the access lanes and the western condenser bank.
-for x,d,h in [(-9.78,0,2.52),(-8.64,1,3.27),(-10.61,1,2.97),(-9.21,4,2.08),(-10.97,7,2.92)]:
+for x,d,h in [(-9.78,0,2.52),(-8.64,1,3.27),(-10.61,1,2.97),(-9.21,4,2.08),(-10.97,4.91,2.92)]:
     slab(x,d,.082,.936,.977,.151,'Concrete')
     cypress(xyz(x,d,0),h)
     for k in range(7):
@@ -762,31 +801,37 @@ for d,offset,h in [(-14,4.21,2.21),(-17.4,-4.987,2.54),(-17,3.76,2.83),
     cypress(xyz(x,d,ground(x,d)),h)
 if wide:
     for i in range(22):
-        x,d=choose([-1,1])*rand(11.1,18),rand(-45,-14)
+        x,d=choose([-1,1])*rand(11.1,22.6),rand(-45,-14)
         tree(xyz(x,d,ground(x,d)),rand(2.64,5.34),choose(['olive','pine']))
+for x,d,h in [(-19.76,-1.38,2.85),(-18.24,-1.38,2.47),(-15.37,-1.38,1.94),
+              (19.58,-2.83,2.23),(20.97,-2.83,3.18)]:
+    slab(x,d,.073,1.24,1,.137,'Concrete')
+    cypress(xyz(x,d,.096),h)
+    for k in (-1,1):
+        crown(xyz(x+k*.36,d,.24),(.33,.29,.24),'Olive')
 sprays.flush('Wind • Coastal foliage')
 
 # Drought-tolerant ground cover in drifts, interrupted by patches of bare ochre.
 rng.seed(169)
-for i in range(121 if wide else 84):
-    x,d=rand(-radius,radius),rand(-61,-12)
-    if abs(x-road(d))<3.11: continue
+for i in range(168 if wide else 133):
+    x,d=rand(-radius,radius),rand(road_start+3,-12)
+    if clearance(x,d)<3.11: continue
     m=choose(['Olive','Stone pine','Olive'])
     for j in range(5):
         a,b=x+rand(-.57,.57),d+rand(-.57,.57)
         p=xyz(a,b,ground(a,b))
         r=rand(.132,.49)
-        crown(p,(r,1.29*r,r*rand(.57,.94)),m)
+        crown(p,(r,1.29*r,r*rand(.57,.94)),m,'Hillside scrub')
         tuft(p,1.33*r,1.14*r,25,1 if i%3 else 2)
 
 rng.seed(218)
-for i in range(4330):
-    x,d=rand(-radius,radius),rand(-63,-10)
-    if abs(x-road(d))<2.17: continue
+for i in range(5560):
+    x,d=rand(-radius,radius),rand(road_start+1,-10)
+    if clearance(x,d)<2.17: continue
     p=xyz(x,d,ground(x,d)-.026)
     if i%30==0:
         r=rand(.22,.86)
-        if abs(x-road(d))>2.31+r*1.4:
+        if clearance(x,d)>2.31+r*1.4:
             rock(p,(r,r*1.18,r*.76))
     else:
         clump=sin(.6*x+.12*d)+cos(d*.71-x*.26)
@@ -809,8 +854,8 @@ def agave(x,d,size):
 
 
 rng.seed(327)
-for i in range(37):
-    d=rand(-61,-25)
+for i in range(52):
+    d=rand(road_start+3,-25)
     x=road(d)+choose([-1,1])*rand(3.44,7.8)
     if abs(x)<radius: agave(x,d,rand(.56,1.07))
 for x,d,size in [(-5.8,-57,1.77),(6.56,-58,1.26),(-.91,-45,1.24),
@@ -819,9 +864,9 @@ for x,d,size in [(-5.8,-57,1.77),(6.56,-58,1.26),(-.91,-45,1.24),
 
 # Clumps of sea lavender and straw-coloured grass between the stones.
 blooms=Batch([foliage('Wildflower '+h,h) for h in ('747e47','d8b760','93558d','cf85a7','eaaf57')])
-for i in range(96):
-    x,d=rand(-radius,radius),rand(-61,-21)
-    if abs(x-road(d))<3.13: continue
+for i in range(139):
+    x,d=rand(-radius,radius),rand(road_start+3,-21)
+    if clearance(x,d)<3.13: continue
     straw=i%3==0
     for j in range(31):
         a=j*2.398

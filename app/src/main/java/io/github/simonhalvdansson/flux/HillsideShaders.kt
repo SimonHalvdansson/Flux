@@ -16,6 +16,7 @@ uniform vec3 motion;
 uniform int passId;
 uniform vec3 flow;
 uniform vec2 vent;
+uniform vec4 mooringView; // Pitch cosine/sine and eye position on the sea plane
 out vec2 uv;
 out float material;
 out float gust;
@@ -27,7 +28,7 @@ void main() {
     vec3 p;
     float depth;
     if (passId == 1) {
-        // A single strip for the boat and wake, train or bus. The CPU
+        // A single strip for the train or bus. The CPU
         // projects the contact point before scaling the reference rectangle.
         uv = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
         p.xy = vehicleFrame.xy + uv*vehicleFrame.zw*vec2(1.,-1.);
@@ -54,7 +55,14 @@ void main() {
         windMask = smoothstep(.0,.7,-rise);
         flight = smoothstep(.0,flow.z,rise);
     }
-    if (passId == 2 && windMask > 0.) {
+    if (passId == 2 && mooringView.x > 0.) {
+        // Reconstruct the mooring position from the reference ray. The
+        // foreground here is articulated floats, so use the model's swell.
+        vec2 ray = p.xy * (depth/focal);
+        vec2 berth = mooringView.zw + vec2(ray.x, dot(vec2(depth,ray.y),mooringView.xy));
+        float swell = sin(motion.x*1.58 + dot(berth,vec2(.29,.24)));
+        p.y += edge*.065*swell*focal/depth;
+    } else if (passId == 2 && windMask > 0.) {
         float t = motion.x;
         float crown = 1. - smoothstep(.25,.50,uv.y);
         float closeUp = smoothstep(.60,.94,uv.y);
@@ -138,14 +146,7 @@ void main() {
     float glimmer = 0.;
     vec3 signal = vec3(0.);
     float brightness = gust;
-    if (passId == 1) {
-        // Keep traffic behind the stone arches and metal railings. The boat
-        // sits in front of all foundations with its whole wake on this layer.
-        if (!cityView) {
-            float wash = 1.-smoothstep(.48,.86,uv.x);
-            sampleAt.y += .018*wash*sin(uv.x*39.+motion.x*4.1);
-        }
-    } else if (passId == 2 && flight > 0.) {
+    if (passId == 2 && flight > 0.) {
         // Advect two scales of turbulence up and downwind. Smaller plumes
         // have shorter eddies and less lateral travel.
         vec2 p = (worldUv-.5)*vec2(21.009,-44.7);
@@ -235,10 +236,9 @@ void main() {
     if (weights[3] > .0) color += weights[3]*texture(fourth, sampleAt);
     if (weights[4] > .0) color += weights[4]*texture(fifth, sampleAt);
     if (passId == 1) {
-        if (cityView) {
-            vec2 lookup = .5+(worldUv-.5)*vec2(21.009,44.7)/extent;
-            color *= 1.-texture(motionMap,lookup).b;
-        }
+        // Keep traffic behind the stone arches and metal railings.
+        vec2 lookup = .5+(worldUv-.5)*vec2(21.009,44.7)/extent;
+        color *= 1.-texture(motionMap,lookup).b;
         return;
     }
     if (spray > .0) {
@@ -287,8 +287,12 @@ uniform float spinner;
 uniform vec3 eye;
 uniform vec2 slope;
 uniform float focal;
+// Left at zero for the depth-grid renderer. A model uses the same hub
+// geometry, with the yaw and near plane of its moving perspective camera.
+uniform vec3 orbit;
 
 vec3 pitch(vec3 p) {
+    if (orbit.z > 0.) p.xz = mat2(orbit.x,orbit.y,-orbit.y,orbit.x)*p.xz;
     p.yz = mat2(slope.x,slope.y,-slope.y,slope.x)*p.yz;
     return p;
 }
@@ -336,7 +340,12 @@ void main() {
     float depth = clamp((rotorHub.y-3.)/323.,0.,1.);
     haze = .63*depth*depth*depth;
     projected += edge + turn.yz*clamp(12.*(scale-focal/500.),0.,24.);
-    gl_Position = vec4(projected/vec2(10.5045,22.35)*crop.xy + crop.zw,-position.z/600.,1.);
+    if (orbit.z > 0.) {
+        float depth = -position.z;
+        gl_Position = vec4((projected*crop.xy+crop.zw)*depth,depth-2.*orbit.z,depth);
+    } else {
+        gl_Position = vec4(projected/vec2(10.5045,22.35)*crop.xy + crop.zw,-position.z/600.,1.);
+    }
 }
 """
 

@@ -4,21 +4,23 @@ The street follows a crest, then bends below the camera. The houses run
 along the tracks and the neighbourhood slopes down towards the Tagus.
 """
 from random import Random
-from hillside import aim_camera, bevel, key, moments
+from hillside import aim_camera, bevel, foliage, key, moments
 
-# Lower the eye to keep the carriage in the opening above the dashboard
-# chart while retaining the view of the Tagus behind the church.
-incline = 9.15
-aim_camera(xyz(0,-focus*cos(incline*pi/180),.329+focus*sin(incline*pi/180)),incline)
-
-
-def height(d, elevation):
-    return 3.76-.171*d+elevation
+# Look down the hill from well above the crossing. The long lens keeps the
+# church and the south bank legible behind the tram and its overhead wires.
+incline = 16.1
+range_to_square = 365
+aim_camera(xyz(0,-range_to_square*cos(incline*pi/180),
+               1.75+range_to_square*sin(incline*pi/180)),incline)
+before_district = set(sc.objects)
 
 
 def level(d):
-    # Constant grade under the wheelsets, easing into the downhill bend.
-    return -.967-.088*(d+13)-.0057*max(0,-13-d)**2+.0081*max(0,d)**2
+    # Constant under the wheels. Vertical curves ease into straight grades
+    # either side, all the way to the quays and the lower street.
+    return (-.967-.088*(d+13)
+            -.0057*(max(0,-13-d)**2-max(0,-33-d)**2)
+            -.0024*(max(0,d)**2-max(0,d-10)**2))
 
 
 class Pieces:
@@ -90,11 +92,19 @@ front = -13
 offset = -.34
 turn = .177
 length = 11.4
+# The original coachwork was drawn in a separate set of local units.
+# Fit a 3.71 m clerestory and a 7.75 m body to this street's 3.8 m floors.
+coach_scale = .54
+stretch = 1.26
+coach_middle = length/2
+coach_axis = front+cos(turn)*coach_middle
+coach_pivot = xyz(offset+sin(turn)*coach_middle,coach_axis,level(coach_axis)+.064)
 
 
 def tram(x, l, z):
+    l = coach_middle + stretch*(l-coach_middle)
     d = front + cos(turn)*l - sin(turn)*x
-    return xyz(offset + sin(turn)*l + cos(turn)*x, d, level(d)+z)
+    return xyz(offset + sin(turn)*l + cos(turn)*x, d, level(front)-.088*(d-front)+z)
 
 
 def nose(x):
@@ -116,6 +126,7 @@ def shell(label, profile, mat, radius=.022):
 
 
 group('09  •  Ascending tram')
+before_coach = set(sc.objects)
 shell('Skirt', [(2.13,.09,1.05), (2.2,.03,1.34), (2.2,.03,3.28)], enamel, .055)
 shell('Saloon', [(2.09,3.7,3.27), (2.09,3.7,5.76)], cabin)
 shell('Clerestory', [(2.3,-.075,5.74), (2.31,-.09,6.16), (2.15,.06,6.34)], cream, .047)
@@ -247,12 +258,24 @@ for x in (-1.34,1.34,0):
     z,r = (1.374,.134) if x else (2.074,.351)
     for d,scale,m in ((-.055,1.11,iron),(-.106,1,bronze),(-.137,.838,iron),(-.148,.779,cream),(-.161,.664,bulb if not x else stop),(-.182,.344,bulb)):
         rod(tram(x,y,z),tram(x,y+d,z),r*scale,m,n=32)
-lamp('Headlamp',tram(0,-.37,2.08),39,.36,'ffca6c')
-lamp('Pool of light',tram(0,-.55,2.07),570,1.1,'ffb15d',tram(-.81,-6,.07))
+lamp('Headlamp',tram(0,-.37,2.08),39*coach_scale**2,.36*coach_scale,'ffca6c')
+lamp('Pool of light',tram(0,-.55,2.07),570*coach_scale**2,1.1*coach_scale,'ffb15d',tram(-.81,-6,.07))
 car.block(0,5.38,6.939,3.16,8.41,.383,iron)
 car.block(0,5.38,7.21,3.32,8.64,.17,tin)
 car.block(0,1.1,6.9,2.24,.37,.56,cream)
 car.block(0,.905,6.94,1.88,.047,.32,iron)
+# Mount the 28 above the camber so the roof doesn't cut through both
+# lower strokes when seen from the elevated camera.
+board = 7.08
+car.block(0,.38,board,1.53,.29,.929,cream)
+car.block(0,.203,board,1.391,.09,.799,iron)
+for x in (-.292,.292):
+    for z in (-.281,0,.281):
+        car.block(x,.137,board+z,.418,.055,.076,cream)
+    for sign in (-1,1):
+        car.block(x+.173*sign,.136,board+.14*sign,.072,.059,.281,cream)
+        if x>0:
+            car.block(x-.173*sign,.136,board+.14*sign,.072,.059,.281,cream)
 for j in range(5):
     car.block(1.605,2.04+j*1.59,6.95,.05,1.04,.22,bronze)
 for j in (-1,1):
@@ -269,14 +292,19 @@ for j in range(7):
 for x in (-1.21,1.21):
     car.shaft((x,.831,6.849),(x,10.103,6.849),.019,'594c42')
 car.finish('Tram • details',.016)
-lamp('Remodelado • vestibule',tram(0,1.321,5.302),35,.531,'ffc471')
+lamp('Remodelado • vestibule',tram(0,1.321,5.302),35*coach_scale**2,.531*coach_scale,'ffc471')
+for ob in set(sc.objects)-before_coach:
+    ob.location = coach_pivot+coach_scale*(ob.location-coach_pivot)
+    if ob.type == 'MESH':
+        ob.scale *= coach_scale
 
 # A double bend in granite cobbles. The rail heads are continuous polished
 # bands above a dark groove. The stone courses follow the curves.
 def centre(d):
     if d < front:
-        return offset + 1.87*sin(.096*(d-front)) + .00188*max(0,-d-31)**2
-    return offset + (d-front)*.179 - .012*max(0,d+2)**2 + .008*max(0,d-8)**2
+        bend = min(1, max(0,(-d-38)/48))
+        return offset + 1.87*sin(.096*(d-front)) + 12*bend*bend*(3-2*bend)
+    return offset + (d-front)*.179 - .012*(max(0,d+2)**2-max(0,d-21)**2)
 
 
 def rail(x,d,z):
@@ -327,12 +355,13 @@ def sett(batch, a, b, d, e, z, m):
 
 
 group('09  •  Street grade')
-for k in range(5):
-    base = Pieces(square)
-    for i in range(30):
-        d = -59+(k*30+i)*.46
-        base.face([(-29,d,-.043),(29,d,-.043),(29,d+.46,-.043),(-29,d+.46,-.043)],ground)
-    base.finish('Setts • mortar')
+street_start = -121
+courses = 344
+base = Pieces(square)
+for i in range(courses):
+    d = street_start+i*.46
+    base.face([(-72,d,-.043),(72,d,-.043),(72,d+.46,-.043),(-72,d+.46,-.043)],ground)
+base.finish('Setts • mortar')
 group('11  •  Calçada')
 road = Pieces(square)
 setts = [surface('Granite %s'%i,c,.173+i*.023,.12) for i,c in enumerate(
@@ -340,39 +369,51 @@ setts = [surface('Granite %s'%i,c,.173+i*.023,.12) for i,c in enumerate(
 limestone = [surface('Limestone %s'%i,c,.56) for i,c in enumerate(
     ('e4d3b7','d3bfa7','ecd6bc','c7b7a8','ceb69d'))]
 basalt = ['645c56','635c59','726762']
-for j in range(148):
-    d, e = -59+j*.46, -59+(j+1)*.46
+for j in range(courses):
+    d, e = street_start+j*.46, street_start+(j+1)*.46
     n = round(curb(d+.23)*4.31)
     edges = [0] + [(k+.5*(j%2)+stones.uniform(-.102,.102))/n for k in range(1,n)]+[1]
     for a,b in zip(edges,edges[1:]):
         sett(road,2*a-1,2*b-1,d,e-.01,rand(-.011,.009),choose(setts))
     for sign in (-1,1):
         a,b = path(sign,d),path(sign,e)
-        road.face([(a,d,.156),(b,e,.156),(29*sign,e,.156),(29*sign,d,.156)],'8c7d70')
+        road.face([(a,d,.156),(b,e,.156),(72*sign,e,.156),(72*sign,d,.156)],'a89988')
         road.face([(a,d,-.08),(b,e,-.08),(b,e,.158),(a,d,.158)],'a19281')
         if j%2 == 0:
             c = path(sign,e+.46)
             l,r = sorted((a,a+sign*.47))
             s,t = sorted((c,c+sign*.47))
             cobble(road,l,r,s,t,d,e+.435,.218,choose(limestone))
-        for k in range(44):
+        width = min(44,10+int(2.3*max(0,min(-d-14,d+66))))
+        for k in range(width):
             l,r = sorted((a+sign*(.49+k*.377),a+sign*(.85+k*.377)))
             s,t = sorted((b+sign*(.49+k*.377),b+sign*(.85+k*.377)))
-            if min(abs(l),abs(r)) > 20: break
             black = k % 12==0 or abs((k%12)-5.5-2.06*sin(.266*j))<1.13
             cobble(road,l,r,s,t,d,e-.016,.18,choose(basalt if black else limestone))
 road.finish('Calçada portuguesa • basalt in limestone')
 tracks = Pieces(rail)
 for sign in (-1,1):
     for x,w,z,m in [(1.097,.302,.031,iron),(1.143,.128,.064,steel),(.986,.043,.052,'c69763')]:
-        for i in range(170):
-            d = -59 + i*.4
-            a,b = sign*x-w/2,sign*x+w/2
+        for i in range(375):
+            d = street_start + i*.4
+            a,b = sign*x*coach_scale-w*.36,sign*x*coach_scale+w*.36
             tracks.face([(a,d,z),(b,d,z),(b,d+.4,z),(a,d+.4,z)],m)
             if m==steel:
                 tracks.face([(a-.018,d,.036),(a,d,z),(a,d+.4,z),(a-.018,d+.4,.036)],steel)
                 tracks.face([(b,d,z),(b+.018,d,.036),(b+.018,d+.4,.036),(b,d+.4,z)],steel)
 tracks.finish('Grooved rails')
+
+# Street at the foot of the stairs. Let the paving of the square overlap
+# the return kerb, with a band of darker cobbles along the crossing.
+lane = Pieces(square)
+for k in range(27):
+    d = -59.18+k*.363
+    for sign in (-1,1):
+        a = path(sign,d)+sign*4.26
+        b = path(sign,d+.359)+sign*4.26
+        lane.face([(a,d,.162),(b,d+.359,.162),(61*sign,d+.359,.162),
+                   (61*sign,d,.162)],choose(basalt if 6<=k<19 else limestone))
+lane.finish('Largo • travessa')
 
 # Warm limewash, tile, stone and painted joinery.
 plinth = surface('Lioz', 'e4ceb4', .64, texture=('ad8c70',(2,2,4),.022))
@@ -658,6 +699,18 @@ def frontage(side, x0, x1, da, db, stories, floor_h, bays, paint, title, entry=0
                               j==1 or (j+i+1)%3==0 or (paint==glaze and j==3),
                               paint==rose or (paint!=glaze and i%2==1),
                               lit if paint==glaze and i==0 and j in (1,3) else shade if i==0 and j==2 else lit_glass)
+        if side<0 and (paint==glaze and i>1 or paint==plaster and i<2):
+            # Canvas shades share the rhythm of the shop windows below.
+            z = z0+floor_h-.26
+            for j in range(11):
+                l,r = x+(j-5.5)*.306,x+(j-4.5)*.306
+                m = cream if j%2 else olive
+                p.face([(l,-.08,z),(l,-1.621,z-.72),(r,-1.621,z-.72),(r,-.08,z)],m)
+                p.face([(l,-1.621,z-.72),(l,-1.621,z-.972),
+                        (r,-1.621,z-.972),(r,-1.621,z-.72)],m)
+            for sign in (-1,1):
+                u = x+sign*1.51
+                p.shaft((u,-.063,z-1.16),(u,-1.613,z-.761),.044,bronze)
     p.finish(title+' • joinery').visible_shadow = shade_street
     boxes = f.finish(title+' • geraniums')
     boxes.visible_shadow = shade_street
@@ -669,65 +722,78 @@ def frontage(side, x0, x1, da, db, stories, floor_h, bays, paint, title, entry=0
         rng.setstate(state)
 
 
-frontage(-1,5.96,10.88,-13,-31.65,4,3.848,4,glaze,'Casa dos azulejos',1)
+frontage(-1,5.96,10.88,-13,-31.65,3,3.848,4,glaze,'Casa dos azulejos',1)
 frontage(-1,10.88,19.16,-31.65,-50,4,3.86,5,plaster,'Pensão',0,corner=True)
 frontage(-1,3.49,5.96,-4.6,-13,3,3.462,2,ochre,'Casa amarela',0)
 frontage(1,8.48,12.76,-15,-31.65,4,3.744,4,rose,'Rua das flores',0)
 frontage(1,12.76,19.76,-31.65,-50,4,3.822,5,ochre,'Rua da saudade',1,corner=True)
 frontage(1,6.48,8.48,-4.5,-15,2,3.844,2,rose,'Miradouro')
 
-# Alfama. Each terrace is a little smaller and higher than the preceding
-# one, with the bell tower of the parish church rising among the red roofs.
-group('09  •  Church district')
-buildings = sc.collection.children[-1]
-group('13  •  Alfama')
-houses = sc.collection.children[-1]
+# Step down towards the Tagus. Each block stands on a level masonry
+# terrace with its front entrance on the low side of the hill.
+group('09  •  Travessas de Alfama')
+district = Random(5029)
+palettes = ['cream','rose','white','ochre','sage','white','blue','cream','white']
 
 
-def villa(x,d,eaves,w,depth,h,wall,r,angle=0,floors=3,bays=3,detail=1,shutters=False):
-    house = city_house(x,d,height(d,eaves)-h,w,depth,h,wall,'hip',angle,
-               floors=floors,bays=bays,roof_mat=choose(['redtile','tile','redtile']),
-               roof_h=r*.794,trim_mat='joinery',shutters=shutters,balconies=detail>1,
-               dormers=0,detail=detail)
-    if d<30:
-        buildings.objects.link(house)
-        houses.objects.unlink(house)
+def casa(x,d,w,depth,floors,paint,angle=0,storey=3.08,detail=1):
+    front_d = d-depth*cos(angle)/2
+    z = level(front_d)+.176
+    grade = abs(level(d-depth/2)-level(d+depth/2))+.65
+    box(xyz(x,d,z-grade/2),(w,depth,grade),plinth,.016,angle-yaw)
+    city_house(x,d,z,w,depth,floors*storey,paint,'hip',angle,
+               floors=floors,bays=max(2,round(w/2.77)),
+               roof_mat=district.choice(['redtile','tile','redtile']),
+               roof_h=min(depth*.237,storey*.619),shutters=detail>0,
+               balconies=detail>1,dormers=0,detail=detail)
 
 
-villa(-2.54,1.09,.14,3.63,4.83,7.5,'cream',.88,.23,3,3,2,True)
-villa(6.52,1.64,-1.07,2.74,4.79,6.28,'ochre',.68,-.26,3,3,2)
-villa(-.68,4.4,-1.27,2.41,3.02,5.47,'white',.759,.12,3,2,1,True)
-villa(6.18,7.65,-.473,3.19,3.5,6.55,'white',.74,-.25,4,4,1,True)
-villa(1.58,11.52,-.83,3.38,3.9,6.5,'rose',.89,.12,4,4)
-villa(-2.38,11.58,1.123,3.58,4.23,5.47,'ochre',.87,-.13,4,3,1,True)
-villa(4.79,12.36,-1.221,2.76,3.13,4.99,'sage',.81,-.14,4,3)
-villa(2.13,16.16,.794,3.14,3.3,5.6,'cream',.839,.26,4,4,1,True)
-villa(-.52,17.29,-.04,2.27,2.96,4.3,'rose',.63,-.28,3,3)
-villa(5.68,17.83,.641,3.69,4.13,5.61,'rose',.71,.03,4,4,1,True)
-villa(-3.97,18.75,1.97,3.51,3.01,4.42,'white',.731,.09)
-villa(-1.73,22.28,1.058,2.62,2.68,3.32,'cream',.71,-.27)
-villa(3.96,21.92,2.41,2.46,2.39,3.7,'white',.669,-.31)
-villa(1.24,24.54,1.64,2.77,2.34,3.9,'sandstone',.593,.21,4,4)
-villa(-1.37,26.06,3.13,2.11,2.68,4.19,'white',.56,-.33,4,3)
-villa(4.69,26.76,3.24,2.46,2.33,3.88,'ochre',.62,.17,3,3)
-villa(2.54,28.32,2.372,2.12,1.93,2.79,'cream',.53,.16)
-for i in range(12):
-    villa(-5.1+i*1.36,34.12+rand(-.5,.5),rand(2.89,3.57),rand(1.37,1.51),1.77,3.91,
-          choose(['cream','white','rose','white','ochre']),rand(.27,.48),rand(-.32,.34),4,3,0)
-for i in range(21):
-    x = rand(-5.47,7.6)
-    d = rand(37,43)
-    city_tree(x,d,height(d,2.32),rand(1.23,1.86),rand(.48,.88))
-for x,d,y,h in [(-3.01,4,.86,3.3),(4.05,3,-1.53,2.7),(.23,8,.04,2.62),
-                (3.74,11,1.51,2.41),(-.235,14,1.61,3.24),(-2.52,20,2.19,2.72),
-                (2.8,21,2.2,1.77),(2.61,26,3.4,1.8),(-2.67,28,3.15,1.67)]:
-    city_tree(x,d,height(d,y)-h,h,.83)
+def row(left,right,d,floors,angle=0,depth=8):
+    # Roofs share a party wall. Vary lot widths, colours and eave heights.
+    count = max(1,round((right-left)/10))
+    widths = [district.uniform(8.6,12.7) for _ in range(count)]
+    scale = (right-left)/sum(widths)
+    for width in widths:
+        span = width*scale
+        u = left+span/2
+        x = u*cos(angle)
+        y = d+u*sin(angle)
+        h = district.choice(floors)
+        detail = 2 if abs(x)<30 and d<0 else 1 if abs(x)<49 else 0
+        casa(x,y,span-.42,depth,h,district.choice(palettes),angle,
+             district.uniform(2.91,3.32),detail)
+        left += span
 
 
-def campanile(x,d,y):
-    z = height(d,y)
+# The cross street at the top of the lower district runs past the
+# two corner buildings with hand-tiled roofs and wrought-iron balconies.
+for left,right,d,lo,hi in [
+        (-63,-27,-45,25,65),(-65,-23,-33,25,66),(-67,-18,-21,20,68),
+        (-67,-15,-9,17,67),(-69,-9,3,13,69),(-70,-15,15,14,70),
+        (-70,-16,27,10,70)]:
+    stages = [2,3,3,4] if d<0 else [2,2,3]
+    row(left,right,d,stages)
+    row(lo,hi,d,stages)
+
+# The line passes the lower lane and bends left into the terminal square.
+casa(-5.38,3,6.72,8,2,'cream',.135,3.15,2)
+casa(9.46,3,5.44,8,2,'ochre',-.083,3.27,2)
+casa(9.64,15,7.32,8,2,'rose',-.119,3.49,2)
+casa(4.97,27,8.35,7.4,3,'blue',-.168,2.83,1)
+casa(-11.47,27,7.51,7.4,2,'ochre',.118,2.84,1)
+
+# The nearer lane turns past the apartments below the belvedere.
+for y in [-64,-76,-88,-100,-112]:
+    axis = centre(y)
+    row(-53,axis-8.6,y,[2,3,3],.034,8.6)
+    row(axis+8.6,56,y,[2,2,3],-.031,8.6)
+for y in [-64,-76,-88,-100,-112]:
+    row(56,73,y,[2,3],-.031,8.6)
+
+
+def campanile(x,d,z,scale):
     def tower(u,v,h):
-        return xyz(x+.917*u+.398*v,d-.398*u+.917*v,z+h)
+        return xyz(x+scale*(.953*u+.303*v),d+scale*(-.303*u+.953*v),z+scale*h)
     p = Pieces(tower)
     p.block(0,0,-1.81,1.059,1.059,4.73,plaster)
     for i in (-1,1):
@@ -761,137 +827,187 @@ def campanile(x,d,y):
     p.finish('Igreja • campanário')
 
 
-campanile(-1.186,25.74,3.729)
+# The church steps face the junction. Behind the stone bell tower a
+# moulded pediment and rose window mark the entrance to the nave.
+casa(-8.17,15.72,9.89,10.3,3,'white',0,3.29,1)
+campanile(-10.37,10.27,8.18,2.85)
+p = Pieces(lambda x,d,z: xyz(x-6.17,d+10.26,z+level(10.26)))
+p.block(0,0,5.15,6.16,.98,10.25,plaster)
+for side in (-1,1):
+    p.block(side*2.87,-.492,5.04,.462,.28,10.1,mould)
+    p.block(side*2.87,-.51,9.95,.634,.407,.382,plinth)
+p.block(0,-.486,10.24,6.67,.438,.329,mould)
+p.face([(-3.211,-.429,10.36),(3.211,-.429,10.36),(0,-.429,12.28)],plaster)
+p.line([(-3.48,-.49,10.31),(0,-.49,12.42),(3.48,-.49,10.31)],.168,mould)
+portico = Pieces(lambda x,d,z: xyz(x-6.17,d+9.71,z+level(10.26)))
+doorway(portico,0,.25,2.81,5.71)
+portico.finish('Igreja • pórtico')
+for y,r,m in [(-.56,1.298,mould),(-.61,1.122,plinth),(-.68,.949,shade)]:
+    p.shaft((0,-.48,7.87),(0,y,7.87),r,m,n=24)
+for k in range(12):
+    a = pi*k/6
+    p.shaft((0,-.69,7.87),(.993*cos(a),-.69,7.87+.993*sin(a)),.061,mould)
+p.shaft((0,-.509,12.199),(0,-.509,13.29),.046,iron)
+p.shaft((-.289,-.509,12.951),(.289,-.509,12.951),.045,iron)
+p.finish('Igreja • frontão')
+p = Pieces(lambda u,v,z: xyz(-3.21-v,10.58+u,z+level(10.26)))
+for i in range(4):
+    x = 1.27+i*2.563
+    p.block(x-1.156,-.045,4.91,.261,.28,9.81,mould)
+    for y,w,m in [(-.12,1.69,plinth),(-.153,1.327,shade)]:
+        p.block(x,y,5.344,w,.05,3.16,m)
+        p.face(arc(x,y-.03,6.92,w*.5,w*.79),m)
+    p.block(x,-.211,5.881,.111,.085,4.281,mould)
+    p.block(x,-.209,6.939,1.404,.076,.099,mould)
+    p.block(x,-.205,3.708,1.81,.26,.187,mould)
+p.finish('Igreja • nave')
+
+waterline = -10.35
+edge = street_start+courses*.46
+city_quay(-72,edge,72,edge,level(edge)+.19,h=level(edge)-waterline+1.16,
+          depth=.74,rail=.891)
+for x in range(-65,69,11):
+    city_lamp(x,edge-.921,level(edge-.921)+.17,3.56)
+buffers = Pieces(rail)
+for side in (-1,1):
+    buffers.shaft((side*1.15,27.4,.083),(side*1.15,28.7,1.21),.116,iron)
+    buffers.shaft((side*1.15,28.71,.081),(side*1.15,28.7,1.21),.127,iron)
+buffers.block(0,28.7,1.238,3.28,.27,.37,frame)
+buffers.block(0,28.51,1.238,1.27,.12,.31,cream)
+buffers.finish('Terminal • buffers')
+
+street_objects = set(sc.objects)-before_district
 
 # The Tagus extends beyond both rows of houses. Looking down the street
 # from the side should still reveal water backed by the hills of Almada.
 group('14  •  Almada and the Tagus')
 estuary = surface('Tagus', '65b7e3', .32, .16, ('3575a1',(1.7,2.1,2),.043))
 bay = Pieces()
-waterline = -1.52
-bay.block(0,49,waterline-.18,102,43,.36,estuary)
-for j in range(1470):
-    x,d = rand(-7.52,8.82),rand(47,69)
-    r = rand(.026,.29)
-    bay.face([(x-r,d,waterline+.007),(x,d-.069,waterline+.007),
-              (x+r,d,waterline+.007),(x,d+.07,waterline+.007)],
+bay.block(0,57,waterline-.18,186,99,.36,estuary)
+for j in range(2410):
+    x,d = rand(-75,75),rand(35,99)
+    r = rand(.18,.89)
+    bay.face([(x-r,d,waterline+.007),(x,d-.117,waterline+.007),
+              (x+r,d,waterline+.007),(x,d+.103,waterline+.007)],
              choose(['abcada','8cbdd5','6085a1','6095ad','659cbd','92c0d8']))
 bay.finish('Mar da Palha')
 
 
-def hill(x):
-    return -.934+.148*cos(.67*x+1.6)+.066*sin(x*1.5)-.215*sin(x*.43)
-
-
 def bluff(x,d):
-    f = (d-68.61)/3.15
-    return -1.612+(hill(x)+1.62)*sin(f*2.097)+.043*cos(3.2*x)+.021*sin(4.9*d+7*x)
+    # The headland fades to a low blue ridge across the water.
+    f = max(0,min(1,(d-96)/10))
+    rise = 2.16 + .421*cos(.296*x+1.6)+.19*sin(.587*x)-.872*sin(x*.12)
+    return waterline-.16 + rise*sin(f*1.863)+.075*cos(x)+.061*sin(d+2*x)
 
 
-bank = Pieces()
 ridge = []
 strips = []
-# Keep the original centre samples and the random sequence for the boats.
-flank = 175
-columns = 211+2*flank
-outer = Random(1764)
-for j in range(17):
-    d = 68.61+.197*j
-    for i in range(-flank,211+flank):
-        x = -19+.182*i
-        jitter = rand if 0<=i<211 else outer.uniform
-        ridge.append(xyz(x,d,bluff(x,d)+jitter(-.038,.031)))
+columns = 372
+for j in range(23):
+    d = 95.6+j*.53
+    for i in range(columns):
+        x = -93+.5*i
+        ridge.append(xyz(x,d,bluff(x,d)+rand(-.086,.078)))
         n = len(ridge)-1
-        if i>-flank and j:
+        if i and j:
             strips.append((n-columns-1,n-columns,n,n-1))
 mesh('Almada • hillside',ridge,strips,'748b88',True)
-# Scale drops rapidly across the air gap to the south bank. Small rounded
-# clumps break up the treeline with a narrow strip of waterfront houses.
-for i in range(299):
-    x = -6.33+i*.052
-    d = rand(70.524,71.76)
+
+bank = Pieces()
+for i in range(855):
+    x = -81+i*.19
+    d = rand(98.11,105.47)
     h = bluff(x,d)
-    r = rand(.057,.131)
+    r = rand(.18,.491)
     for k in range(3):
-        bank.tuft((x+rand(-.069,.069),d,h+.016+.04*k),r,choose(['758d8a','697d7b','7d9393','68818a']),rand(.66,1.01))
-    if i%4==0:
-        d -= .639
+        bank.tuft((x+rand(-.37,.4),d,h+.13+.149*k),r,choose(['758d8a','697d7b','7d9393','68818a']),rand(.66,1.01))
+    if i%2:
+        d = rand(96.11,100.7)
         h = bluff(x,d)
-        w = rand(.123,.199)
-        t = rand(.082,.211)
-        bank.block(x,d,h,w,.153,t,choose(['bac8c6','97adb4','b3c1c7','99acb4']))
-        bank.block(x,d,h+t*.5,w+.014,.154,.021,'b28c7a')
+        w = rand(.31,.78)
+        t = rand(.38,.892)
+        bank.block(x,d,h+t*.41,w,.533,t,choose(['bac8c6','97adb4','b3c1c7','99acb4']))
+        bank.block(x,d,h+t*.93,w+.074,.564,.067,'b28c7a')
         if i%3:
-            bank.block(x,d-.084,h+.023,.026,.013,.029,lit if i%5 else shade)
-    if i%5==0 and not 1.37<x<2.46:
-        u,d = x+rand(-.05,.05),rand(68.226,68.41)
-        w = rand(.133,.315)
-        h = rand(.104,.251)
-        bank.block(u,d,waterline+h*.37,w,.32,h,choose(['a8b6bc','c5c6c3','dacec2','d4cfbf','aebbc1']))
-        bank.block(u,d,waterline+h*.91,w+.015,.34,.026,'af7d61')
+            bank.block(x,d-.294,h+.15,.108,.055,.118,lit if i%5 else shade)
+    if i%5==0:
+        x,d = x+rand(-.11,.11),rand(94.91,95.76)
+        w,h = rand(.68,.92),rand(.47,.955)
+        bank.block(x,d,waterline+h*.42,w,.78,h,choose(['a8b6bc','c5c6c3','dacec2','d4cfbf','aebbc1']))
+        bank.block(x,d,waterline+h*.94,w+.072,.846,.084,'af7d61')
         for k in range(2):
-            bank.block(u+.036*(1-2*k),d-.169,waterline+h*.46,.041,.013,.049,choose([warm,shade,lit]))
-bank.block(0,68.746,waterline+.025,37,1.29,.064,'83948f')
-for i in range(830):
-    x,d = rand(-6.87,7.517),rand(68.993,70.487)
-    h = bluff(x,d)
-    if i%4:
-        bank.tuft((x,d,h+.041),rand(.062,.129),choose(['607979','668180','5c756c','73877f','717f6a']))
-    else:
-        bank.block(x,d,h+.035,rand(.063,.176),.11,rand(.077,.15),choose(['a3a4a9','b8b3a7','888e89']))
-        if i%3:
-            bank.block(x,d-.068,h+.065,.027,.014,.023,lit)
+            bank.block(x+.179*(1-2*k),d-.399,waterline+h*.46,.135,.036,.167,choose([warm,shade,lit]))
+bank.block(0,96.136,waterline+.014,181,4.63,.126,'83948f')
 bank.finish('Almada • villas')
 
-# Cristo Rei on its four tapering piers.
-landmarks = Pieces()
-cx,cd = -1.943,70.32
+# Cristo Rei on the headland. Four tapering concrete piers carry
+# the pale monument, looking out over the water and suspension bridge.
+cx,cd = -17.23,101.94
 cz = bluff(cx,cd)+.096
+landmarks = Pieces(lambda u,v,z: xyz(cx+3.2*u,cd+3.2*v,cz+3.2*z))
+concrete = surface('Almada • monument', '998475',.84)
 for a in (-1,1):
     for b in (-1,1):
-        landmarks.shaft((cx+a*.083,cd+b*.06,cz-.151),(cx+a*.039,cd+b*.039,cz+.797),.067,plaster,.039,n=4)
-landmarks.block(cx,cd,cz+.824,.25,.221,.073,mould)
-landmarks.shaft((cx,cd,cz+.86),(cx,cd,cz+1.116),.083,plinth,.062,n=8)
-landmarks.shaft((cx-.219,cd,cz+1.114),(cx+.219,cd,cz+1.114),.036,plinth)
-landmarks.shaft((cx,cd,cz+1.113),(cx,cd,cz+1.241),.041,plinth)
+        landmarks.shaft((a*.083,b*.06,-.151),(a*.039,b*.039,.797),.067,concrete,.045,n=4)
+landmarks.block(0,0,.824,.25,.221,.073,concrete)
+landmarks.shaft((0,0,.86),(0,0,1.116),.083,concrete,.062,n=8)
+landmarks.shaft((-.219,0,1.114),(.219,0,1.114),.036,concrete)
+landmarks.shaft((0,0,1.113),(0,0,1.241),.043,concrete)
 landmarks.finish('Santuário de Cristo Rei')
 
-# Ponte 25 de Abril • paired red legs, open truss and parabolic hangers.
-bridge = Pieces()
-red = 'a54a42'
-deck = -.288
-bd = 64.6
-bx = 4.41
-gap = 10.56
+# Two towers, an open truss and paired cables over the Tagus. A slight
+# angle to the bank reveals both sides of the deck.
+bd = 81
+bx = 12.4
+gap = 26
+deck = 2.56
+red = 'b24336'
+bridge = Pieces(lambda x,v,z: xyz(x,bd+v+x*.141,waterline+z))
 for u in (bx-gap,bx):
-    for s in (-1,1):
-        x = u+s*.1
-        bridge.shaft((x,bd,-1.518),(x,bd,1.116),.056,red,.036,n=6)
-        bridge.block(x,bd,-1.473,.143,.177,.117,'989699')
-    for i in range(7):
-        z = -1.412+i*.354
-        bridge.shaft((u-.1,bd,z),(u+.1,bd,z),.024,red)
-        bridge.shaft((u-.1,bd,z),(u+.1,bd,z+.354),.012,red)
-        bridge.shaft((u+.1,bd,z),(u-.1,bd,z+.354),.012,red)
-bridge.block(0,bd,deck,36.2,.123,.087,red)
-bridge.block(0,bd,deck+.06,36.2,.131,.036,'8a6b63')
-for k in (-2,-1,0):
-    u = bx+k*gap
-    def cable(t):
-        return (u+t*gap,bd,deck+.124+(t-.5)**2*4.97)
-    bridge.line([cable(i/56) for i in range(57)],.019,red)
-    for i in range(1,40):
-        x,v,z = cable(i/40)
-        bridge.shaft((x,v,deck),(x,v,z),.009,'7e5c59',n=4)
-for i in range(65):
-    x = -8.38+.268*i
-    bridge.block(x,bd-.067,deck+.126,.043,.034,.034,blinds)
-    if i%4==0:
-        bridge.block(x,bd-.063,deck-.044,.032,.035,.032,lit)
-for s in (-1,1):
-    bridge.block(bx+s*.103,bd,1.147,.045,.045,.047,stop)
-for z in (.124,.651):
-    bridge.block(bx,bd-.05,z,.083,.034,.026,warm)
+    for i in (-1,1):
+        v = i*.366
+        bridge.block(u,v,.149,.51,.57,.41,'989699')
+        for j in (-1,1):
+            bridge.shaft((u+j*.239,v,.29),(u+j*.239,v,5.99),.092,red,.067,n=6)
+        for j in range(8):
+            z = .289+j*.711
+            bridge.shaft((u-.24,v,z),(u+.24,v,z),.055,red)
+            bridge.shaft((u-.24,v,z),(u+.24,v,z+.711),.024,red)
+            bridge.shaft((u+.24,v,z),(u-.24,v,z+.711),.024,red)
+        bridge.block(u,v,5.99,.72,.19,.16,red)
+        bridge.block(u,v,6.11,.113,.134,.096,stop)
+    for j in range(5):
+        bridge.block(u,0,.341+j*1.398,.46,.8,.093,red)
+bridge.block(0,0,deck,162,.8,.258,red)
+bridge.block(0,0,deck+.16,162,.84,.084,'8a6b63')
+for sign in (-1,1):
+    # Carry the approach into the headland outside the broad river view.
+    bridge.block(sign*80,0,1.16,2.24,2.24,2.66,'a49c97')
+    def headland(i,j):
+        x = 65+i*.72
+        d = 58+j*.88
+        shoulder = (x-72)*.516-.007*(d-bd-sign*11)**2
+        z = min(3.38,shoulder)+.237*sin(x*.47+d*.27)+.18*cos(x*.744-d*.276)
+        return xyz(sign*x,d,waterline+z)
+    grid_mesh('Almada • promontory',40,51,headland,'72847d')
+    for i in range(8):
+        x = bx + (-gap if sign<0 else 0) + sign*(12.67+i*7.37)
+        bridge.block(x,0,deck*.47,.291,.77,deck,'a49c97')
+    for v in (-.386,.386):
+        def cable(t):
+            return bx+gap*(.5*sign*t-.5),v,deck+.32+3.19*t*t
+        bridge.line([cable(i/36) for i in range(37)],.048,red)
+        for i in range(26):
+            x,y,z = cable(i/26)
+            bridge.shaft((x,v,deck),(x,v,z),.021,'845950',n=4)
+        x0 = bx+gap*(.5*sign-.5)
+        bridge.line([(x0+sign*.44*i,v,deck+.24+3.27*(1-i/29)**1.3)
+                     for i in range(30)],.048,red)
+for j in range(141):
+    x = bx-gap/2+(j-70)*.782
+    bridge.block(x,-.405,deck+.257,.083,.087,.092,blinds)
+    if j%4==0:
+        bridge.block(x,-.402,deck-.131,.082,.098,.079,lit)
 bridge.finish('Ponte 25 de Abril')
 
 
@@ -907,20 +1023,27 @@ def sailboat(x,d,h):
     boat.finish('Lateen sails')
 
 
-sailboat(2.91,59.02,.849)
-sailboat(-1.46,61.8,.41)
+sailboat(13.91,71.02,2.39)
+sailboat(6.24,74.87,3.12)
+sailboat(-11.46,72.8,2.44)
+sailboat(-32.13,61.84,2.74)
+sailboat(31.17,53.33,2.88)
 
 # A bow collector, tension wire and ornamental wall brackets. The trolley
 # pole and contact line share exactly the same shoe, even on the gradient.
+before_details = set(sc.objects)
 group('15  •  Line and lamplight')
 ironwork = Pieces()
-shoe = (1.196,-2.51,7.213)
-root = (.217,-9.91,level(-9.91)+7.64)
-ironwork.shaft(root,shoe,.105,iron,.055)
-ironwork.shaft((root[0]+.01,root[1],root[2]-.178),shoe,.041,bronze)
-ironwork.shaft((1.067,shoe[1],shoe[2]),(1.369,shoe[1],shoe[2]),.063,iron)
+root_d = coach_axis+cos(turn)*coach_scale*stretch*(3.15-coach_middle)
+root = (centre(root_d),root_d,level(root_d)+.064+coach_scale*(7.58-.064))
+shoe_d = root_d+4.55
+shoe = (centre(shoe_d),shoe_d,level(shoe_d)+6.02)
+ironwork.shaft(root,shoe,.055,iron,.03)
+ironwork.shaft((root[0]+.01,root[1],root[2]-.092),shoe,.026,bronze)
+ironwork.shaft((shoe[0]-.12,shoe_d,shoe[2]),(shoe[0]+.12,shoe_d,shoe[2]),.043,iron)
 for k in range(4):
-    ironwork.shaft((.021,-9.88,root[2]+k*.071),(.332,-9.88,root[2]+k*.071),.066,iron)
+    ironwork.shaft((root[0]-.112,root_d,root[2]+k*.038),
+                   (root[0]+.112,root_d,root[2]+k*.038),.036,iron)
 
 
 def curve_wire(p,start,stop,sag,r=.021):
@@ -953,9 +1076,38 @@ def anchor(x,d,z,side,reach):
     return x+side*reach,d,z
 
 
-contact = anchor(-5.959,-13.021,10.041,1,2.117)
-curve_wire(ironwork,contact,shoe,.092,.026)
-curve_wire(ironwork,shoe,(2.16,7.08,4.35),.129)
+# Wire droppers sit on wall brackets in the narrow section. Cast-iron
+# masts on the kerb continue the run around both open bends.
+def support(d,side):
+    x = path(side,d)+.288*side
+    z = level(d)
+    for lo,hi,w,t,m in [(.173,.431,.251,.257,iron),(.431,1.64,.217,.154,iron),
+                        (1.64,1.78,.188,.182,bronze),(1.78,7.047,.119,.081,iron),
+                        (7.038,7.231,.134,.069,bronze)]:
+        ironwork.shaft((x,d,z+lo),(x,d,z+hi),w,m,t,n=8)
+    y = centre(d)
+    ironwork.shaft((x,d,z+6.457),(y-side*.35,d,z+6.457),.046,iron)
+    ironwork.shaft((x,d,z+6.917),(y,d,z+6.457),.021,iron)
+    ironwork.shaft((x,d,z+5.304),(x-side*1.765,d,z+6.457),.039,iron)
+    ironwork.shaft((y,d,z+6.468),(y,d,z+6.165),.065,bronze)
+    return y,d,z+6.165
+
+
+contacts = [support(d,-1) for d in (-113,-95,-80,-65,-52,-40)]
+for d in (-29,-15):
+    width = 5.96 + (-d-13)*4.92/18.65
+    opposite = 8.48 + (-d-15)*4.28/16.65
+    x = centre(d)
+    z = level(d)+6.195
+    clip = anchor(-width,d,z+.782,1,1.762)
+    curve_wire(ironwork,clip,(x,d,z),.052,.024)
+    clip = anchor(opposite,d,z+.782,-1,1.761)
+    curve_wire(ironwork,(x,d,z),clip,.052,.024)
+    contacts.append((x,d,z))
+contacts.append(shoe)
+contacts.extend(support(d,1) for d in (9,19,29))
+for start,end in zip(contacts,contacts[1:]):
+    curve_wire(ironwork,start,end,.133,.024)
 ironwork.finish('Catenary • bronze and steel')
 
 
@@ -1052,9 +1204,86 @@ def jardiniere(x,d,s,petals,flourish=1):
 
 for x,d,s,petals in [(-9.43,-38,.869,purple),(-8.681,-36,.826,geranium),(-6.722,-23.239,.683,greens),
                      (-4.89,-10,.64,geranium),(6.888,-10,.92,purple),(5.836,-14,.897,geranium),
-                     (7.29,-32,.771,greens),(7.58,-34,.884,purple),(7.66,-36,.697,geranium),
+                     (10.29,-32,.771,greens),(10.58,-34,.884,purple),(10.66,-36,.697,geranium),
                      (-5.913,-45.131,.784,geranium),(-7.311,-46.162,.661,purple)]:
     jardiniere(x,d,s,petals)
+
+
+def esplanada(x,d,canvas):
+    # A level, stone-edged landing allows the small café tables to sit
+    # on the slope. Bentwood chair backs follow the rim of each table.
+    p = Pieces(lambda u,v,z: xyz(x+u,d+v,level(d)+.432+z))
+    p.block(0,0,-.308,3.819,3.819,.561,plinth)
+    p.block(0,0,-.061,3.88,3.88,.122,mould)
+    p.shaft((0,0,0),(0,0,.117),.48,iron,.32,n=14)
+    p.shaft((0,0,.117),(0,0,3.77),.065,bronze)
+    p.shaft((0,0,.872),(0,0,.966),.729,cream,n=20)
+    p.shaft((.32,.139,.969),(.32,.139,1.22),.097,blinds,.071,n=9)
+    for k in range(3):
+        angle = 2*pi*k/3+.19
+        def seat(u,v,z):
+            return (u*cos(angle)-v*sin(angle),v*cos(angle)+u*sin(angle),z)
+        p.shaft(seat(1.222,0,.516),seat(1.222,0,.637),.339,teak,n=12)
+        for s in (-1,1):
+            for t in (-1,1):
+                p.shaft(seat(1.222+s*.247,t*.25,0),seat(1.222+s*.198,t*.205,.561),.035,iron)
+            p.shaft(seat(1.42,s*.214,.594),seat(1.49,s*.251,1.198),.043,teak)
+        p.line([seat(1.42,.247,1.189),seat(1.535,0,1.23),seat(1.42,-.247,1.189)],.077,teak)
+    for k in range(16):
+        a,b = 2*pi*k/16,2*pi*(k+1)/16
+        left,right = (1.93*cos(a),1.93*sin(a)),(1.93*cos(b),1.93*sin(b))
+        m = cream if k%2 else canvas
+        p.face([(0,0,3.616),(*left,3.001),(*right,3.001)],m)
+        p.face([(*left,3.001),(*left,2.82),(*right,2.82),(*right,3.001)],m)
+        p.shaft((0,0,3.567),(*left,2.99),.02,teak)
+    p.finish('Esplanada • mesas e cadeiras')
+    lamp('Esplanada',xyz(x,d,level(d)+2.757),62,.652,'ffb864')
+
+
+esplanada(8.14,-39.24,terracotta)
+esplanada(8.97,-44.51,terracotta)
+esplanada(9.95,-49.2,terracotta)
+esplanada(-8.98,-35.06,olive)
+for d in (-61,-79,-94,-111):
+    city_lamp(path(1,d)+.659,d,level(d)+.21,5.21,power=209)
+for x in (-46,-30,-8,13,29,45):
+    city_lamp(x,-56.89,level(-56.89)+.16,5.14,'double',143)
+
+# Orange trees shade the little squares. A few jacarandas flower along the
+# cross street, with narrower crowns beside the line and the church.
+group('16  •  Laranjeiras')
+def grove(name,colors,positions):
+    leaves.palette = [foliage(name+' '+color,color) for color in colors]
+    for x,d,h,r in positions:
+        city_tree(x,d,level(d)+.168,h,r,well=True)
+    leaves.flush(name)['breeze'] = .36
+
+
+avenue = []
+for i in range(16):
+    x = -55+7.2*i
+    if -8<x<18:
+        continue
+    avenue.append((x,-52.72,district.uniform(6.9,10.11),1.49))
+for i in range(5):
+    d = -65-i*11
+    avenue.append((centre(d)-6.12,d,district.uniform(6.51,8.2),1.28))
+    avenue.append((centre(d+4)+5.89,d+4,district.uniform(7.1,9.63),1.36))
+for d in (-39,-27,-15,-3,9,21):
+    for side in (-1,1):
+        for i in range(3):
+            x = side*(25.22+13.6*i+district.uniform(-1.88,1.93))
+            avenue.append((x,d,district.uniform(8.4,13.71),1.35))
+grove('Laranjeiras',('687830','879638','445c26','b8bd4b','455122'),avenue + [
+    (-10.77,-41.05,8.16,1.33),(-9.88,-48.86,7.23,1.36),(12.92,-50.48,8.97,1.28),
+    (10.93,-29.2,6.34,1.18),(5.91,7.86,6.74,1.14),(-3.91,7.94,5.95,1.31),
+    (-13.71,9.22,9.56,1.37),(9.03,21.16,7.83,1.22),(-4.81,22.27,6.77,1.57),
+    (-11.23,33.43,9.43,1.36),(-2.27,33.8,7.89,1.75),(5.61,33.26,8.81,1.44),
+    (14.87,33.15,7.17,1.58),(17.16,32.92,6.18,1.32)])
+grove('Jacarandá',('795299','9565b8','55426e','bd9fdf','526734'),[
+    (-13.51,-46.41,8.01,1.39),(14.16,-42.7,8.51,1.32),(17.16,-53.21,8.63,1.61),
+    (-19.8,-26.8,10.38,1.32),(22.34,-15.6,9.25,1.38),
+    (-23.4,8.76,10.74,1.54),(14.52,9.03,9.61,1.51)])
 
 # Local light sources take over after sunset. Keep the street dark enough
 # for the tram headlight to paint a reflection down the curve.
@@ -1068,9 +1297,9 @@ def nocturne(label, point, watts, width, tint='ffb673', target=None):
         key(ob.data,'energy',watts*amount,frame)
 
 
-nocturne('Campanário', (-.487,24.24,2.329),69,.29,'ffd28f',(-1.157,25.7,3.928))
-nocturne('Campanário • bells',(-1.348,24.93,3.1),13,.19)
-nocturne('Chapel • plaza',(-1.79,18.74,2.35),207,.791)
+nocturne('Campanário',(-9.35,6.66,4.379),398,.61,'ffd28f',(-10.37,10.27,8.12))
+nocturne('Campanário • bells',(-10.88,8.11,7.01),67,.31)
+nocturne('Chapel • plaza',(-4.11,7.26,3.2),322,.791)
 nocturne('Miradouro • plaza',(3.41,15.27,2.33),253,.792)
 nocturne('Village • up the hill',(-1.5,7.66,1.37),287,.714)
 nocturne('Archway',(-3.991,-8.21,2.328),242,.631)
@@ -1082,5 +1311,16 @@ nocturne('Balconies • west',(-7.451,-33.952,1.31),428,1.013)
 nocturne('Calçada',(-1.236,-25.8,4.573),217,1.626,'ffb569',(-1.738,-29.6,-.589))
 nocturne('Calçada • plaza',(7.45,-39.31,-.215),498,.849)
 nocturne('Calçada • corner',(-8.39,-47.94,-1.915),306,.89)
-nocturne('Cristo Rei',(-2.1,69.523,.215),8,.17)
-nocturne('Ponte • tower',(4.41,64.112,-.962),27,.18,'ff7347',(4.41,64.57,.248))
+
+# Alfama runs obliquely down to the waterfront. Rotate the entire
+# neighbourhood, including its light rig, about the front of the car.
+street_objects.update(set(sc.objects)-before_details)
+pivot = xyz(0,front,0)
+alignment = Matrix.Rotation(-14.8*pi/180,4,'Z')
+for ob in street_objects:
+    ob.location = pivot+xyz(-1.68,0,0)+alignment @ (ob.location-pivot)
+    ob.rotation_euler.rotate(alignment)
+
+nocturne('Cristo Rei',(cx-.55,cd-1.17,cz+1.66),65,.35)
+nocturne('Ponte • tower',(bx,bd+.141*bx-1,waterline+1.76),69,.46,'ff7347',
+         (bx,bd+.141*bx,waterline+4.42))

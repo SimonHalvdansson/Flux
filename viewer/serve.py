@@ -16,19 +16,12 @@ import vendor
 
 here = Path(__file__).resolve().parent
 root = here.parent
-location = here/'.cache-path'
-cache = Path(location.read_text().strip()) if location.exists() else root/'build/review'
+sys.path.insert(0, str(root/'tools'))
+from scene_cache import CACHE as cache, source_blend
 catalog_file = here/'catalog.json'
 
 def read_catalog():
     return json.loads(catalog_file.read_text(encoding='utf8'))
-
-def blend(key, wide):
-    folder = root/('build/hillside' if key=='alpine' else 'build/mobile/'+key)
-    source=folder/('wide' if wide else '')/('Hillside.blend' if key=='alpine' else key+'.blend')
-    # Prefer the latest camera saved by the Blender tools in this checkout.
-    if source.is_file(): return source
-    return cache/'sources'/(key+('-wide' if wide else '')+'.blend')
 
 export_lock = threading.Lock()
 
@@ -39,7 +32,7 @@ def find_blender(args):
     return exe
 
 def export_camera(exe, key, wide, from_scripts):
-    source=blend(key,wide)
+    source=source_blend(key,wide)
     command=[exe,'-b','-t','5','--python-exit-code','1']
     if source.exists() and not from_scripts:
         command.extend([source,'-P',here/'export.py'])

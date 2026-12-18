@@ -1,4 +1,18 @@
 """Lighthouse and skerries. Built with the shared helpers in landscapes.py."""
+from math import radians
+from country_homes import Frame, finish
+from hillside import aim_camera, color, key, moments, palettes
+
+# The mastheads, lantern and near end of the wooden landing all sit in
+# the gap between price and chart. Leave space between the tower and sails.
+distance, elevation = 214, 14.3
+angle = radians(elevation)
+aim_camera(xyz(0, -distance*cos(angle), 3.6+distance*sin(angle)), elevation, 373)
+backdrop = sc.objects['Sun and sky']
+backdrop.location.z += 2.42*358/focus
+for layer in sc.objects:
+    if layer.name.startswith('Valley '):
+        layer.parent = backdrop
 
 surface('Red ochre','cb412c',.48,texture=('99241c',(4,5,.75),.009))
 surface('Limewash','fff7e3',.56,texture=('d6c8ae',(2,2,1.65),.006))
@@ -132,7 +146,7 @@ def cottage(x,y,z,w,l,h):
 
 # The granite outcrop drops away unevenly beneath a thin layer of turf.
 group('09  •  Skerries light')
-water(-1.33)
+water(-1.33, near=-106, far=52, setback=distance-focus+8)
 def turf(x,d):
     edge=sqrt((x/8.53)**2+(d/5.37)**2)
     edge+=.024*sin(x*2.1+d*.43)+.037*sin(d*2.26-x*.7)
@@ -362,6 +376,72 @@ group('10  •  Sailing boats')
 surface('Deep keel','1b4154',.31,.24)
 surface('Sailcloth','fff3d8',.64,glow=.065)
 surface('Canvas','dec397',.66)
+
+
+def tender():
+    """A clinker-built rowing boat on two short painters."""
+    # Point the bow out from the piles. The sheer lifts towards both ends.
+    x,v=-2.611,5.853
+    f=Frame('Keeper’s tender',1.23+x*.972-v*.235,-4.54-x*.235-v*.972,-1.333,-124.)
+    surface('Hull • varnished oak','b56428',.396,texture=('773514',(1.6,3.1,9.),.01))
+    surface('Hull • honey rail','e9b451',.39,texture=('bf7533',(1.5,3.,11.),.01))
+    surface('Hull • claret','a42922',.413,texture=('7b2419',(2.3,2.1,7.),.011))
+    planks='Hull • varnished oak'
+    rail='Hull • honey rail'
+    red='Hull • claret'
+    stations=((-1.656,.362,.411),(-1.358,.491,.367),(-.928,.617,.303),
+              (-.371,.683,.291),(.285,.644,.322),(.859,.55,.383),
+              (1.286,.404,.477),(1.653,.206,.579),(1.904,.016,.697))
+
+    def strake(station,side):
+        u,w,h=station
+        return [(u*.859,side*w*.528,-.221),(u*.934,side*w*.77,.023),
+                (u*.961,side*w*.877,h-.197),(u*.977,side*w*.932,h-.121),
+                (u*.989,side*w*.981,h-.052),(u,side*w,h),
+                (u*.994,side*max(.12*w,w-.043),h+.009),
+                (u*.978,side*max(.10*w,w*.874-.056),h-.151),
+                (u*.924,side*max(.08*w,w*.527-.054),.058)]
+    colors=('Deep keel',red,planks,'Pearl',red,rail,planks,planks)
+    for j,(a,b) in enumerate(zip(stations,stations[1:])):
+        for side in (-1,1):
+            A,B=strake(a,side),strake(b,side)
+            for k,mat in enumerate(colors):
+                q=[A[k],B[k],B[k+1],A[k+1]]
+                f.face(q if side<0 else q[::-1],mat)
+            f.tube(A[5],B[5],.037,rail,n=6)
+            if j:
+                f.line([A[-1],A[-2],A[-3]],.021,wood,5)
+        f.face([strake(a,1)[0],strake(b,1)[0],
+                strake(b,-1)[0],strake(a,-1)[0]],'Deep keel')
+        f.face([strake(a,-1)[-1],strake(b,-1)[-1],
+                strake(b,1)[-1],strake(a,1)[-1]],'Floor')
+    for a,sign in [(stations[0],-1),(stations[-1],1)]:
+        A,B=strake(a,-1),strake(a,1)
+        for k in range(6):
+            q=[A[k],B[k],B[k+1],A[k+1]]
+            f.face(q if sign>0 else q[::-1],planks if k<3 else rail)
+        for k in (6,7):
+            q=[A[k],B[k],B[k+1],A[k+1]]
+            f.face(q if sign>0 else q[::-1],planks)
+        f.tube(A[5],B[5],.036,rail,n=6)
+    for x,w,h in [(-1.187,.87,.219),(-.227,1.157,.197),(.842,.923,.26)]:
+        f.box(x,0,h,.266,w,.059,rail)
+    for side in (-1,1):
+        f.tube((-.922,.23*side,.273),(.893,.139*side,.331),.027,rail,n=6)
+        f.beam((.88,.139*side,.331),(1.377,.104*side,.358),.071,.114,planks)
+        f.tube((-.473,.673*side,.314),(-.473,.673*side,.416),.024,'Brass',n=6)
+    for a,b in [(f.p(-1.511,.372,.398),jetty(-1.11,4.56,.196)),
+                (f.p(1.821,.011,.651),jetty(-1.11,6.84,.249))]:
+        def line(t):
+            return a.lerp(b,t)-up*.936*t*(1-t)
+        for j in range(8):
+            rod(line(j/8),line((j+1)/8),.021,'Hemp',n=5)
+    finish()
+
+
+tender()
+
+
 def sailboat(x,d,h,heading,coat,dinghy=False):
     def boat(s,t,z):
         # Longitudinal station, beam and height in units of mast length.
@@ -404,8 +484,8 @@ def sailboat(x,d,h,heading,coat,dinghy=False):
     p=boat(mast,0,1.04)
     mesh('Masthead pennant',[p,p+xyz(-.162,-.02,-.033)*h,boat(mast,0,.97)],[(0,1,2)],'Oxide')
 sailboat(-5.05,30.03,2.16,-.21,'Deep keel')
-sailboat(5.04,22.91,2.69,.32,'Oxide')
-sailboat(9.48,15.16,1.62,pi+.33,'Spruce',dinghy=True)
+sailboat(5.864,24.874,2.69,.32,'Oxide')
+sailboat(10.118,14.167,1.62,pi+.33,'Spruce',dinghy=True)
 
 # Windward ledges, sheltered heather and a few uneven stands of trees.
 group('10  •  Outer skerries')
@@ -430,9 +510,62 @@ def skerry(cx,depth,span,height,stands):
     for center,size,count in stands:
         for i in range(count):
             u=rand(center-.155,center+.155)
-            p=point(u,rand(-.36,.61))
+            v=rand(-.36,.61)
+            if abs(u)>.424:
+                v=.52*v-.163
+            p=point(u,v)
+            if p.z<-.916:
+                p=point(.847*u,.732*v)
             pine(p-up*.13,size*rand(.47,1.14),rand(1.03,1.42))
 
-skerry(-11.47,31.89,4.58,.886,[(-.51,1.39,4),(-.076,1.85,7),(.29,1.19,5),(.58,.88,3)])
+skerry(-11.47,31.89,4.58,.886,[(-.51,1.39,4),(-.076,1.85,7),(.29,1.19,5),(.448,1.073,3)])
 skerry(.44,33.9,3.68,.708,[(-.08,1.37,6),(-.39,.63,2),(.49,1.11,3)])
 skerry(11.56,31.33,4.98,.912,[(-.63,1.23,5),(-.32,2.37,8),(.064,1.04,5),(.55,1.46,4)])
+
+# Carry the bay under a low, hazy pine shore beyond the anchored boats.
+# Irregular inlets break up the horizon, even from the high side of a tilt.
+def coast(x, s):
+    d = 43.3+2.21*sin(.38*x)+.51*cos(.93*x)+.25*sin(2.7*x)+s
+    h = 1.32+.41*cos(.67*x-.21*s)+.33*sin(.29*x+s*.31)
+    z = -1.64+min(1,max(0,(s+1)*.13))*h+.075*sin(x*3.44+.82*s)
+    return xyz(x,d,z-.39*max(0,d-53))
+
+def distant(name, hue):
+    m = surface(name,hue,.91)
+    nt = m.node_tree
+    haze = nt.nodes.new('ShaderNodeEmission')
+    for f, phase in moments:
+        key(haze.inputs[0],'default_value',color(palettes[phase][7],.83),f)
+    fade = nt.nodes.new('ShaderNodeMixShader')
+    fade.inputs[0].default_value = .74
+    nt.links.new(nt.nodes['Principled BSDF'].outputs[0],fade.inputs[1])
+    nt.links.new(haze.outputs[0],fade.inputs[2])
+    nt.links.new(fade.outputs[0],nt.nodes['Material Output'].inputs['Surface'])
+    return m
+
+grid_mesh('Northern shore',340,54,lambda i,j:coast(i*.23-39.1,j*.39-3),
+          distant('Distant outcrops','65735a'))
+woods = Batch([distant('Waterside firs '+h,h) for h in ('253531','283c38','42543f')])
+rng.seed(453)
+for i in range(1580):
+    x, s = rand(-37,37), rand(2.7,9.65)
+    h = rand(.36,1.02)*(.91+.3*sin(.87*x)+.37*sin(.33*x+.43*s))
+    if h<.32: continue
+    p = coast(x,s)-up*.1
+    for k in range(2):
+        base = [p+up*(.32*k*h)+xyz(cos(j*pi*.4+k),sin(j*pi*.4+k),0)*(.29-.09*k)*h
+                for j in range(5)]
+        for j in range(5):
+            woods.face([base[j-1],base[j],p+up*(.71+.29*k)*h],choose([0,1,1,2]))
+woods.flush('Coastal woodland')
+
+# A soft tidal line breaks up the lip of the far terrain. Nest a lighter
+# row of exposed granite between the first pines and the dark reflection.
+tidal = distant('Silver granite','686e70')
+for i in range(217):
+    x = i*.34-36.72
+    if sin(x*.93)+.75*sin(x*2.47)<-.66: continue
+    p = coast(x,rand(.01,1.83))
+    size = rand(.24,.72)
+    stone = rock(p-up*.04,(size,1.12*size,.31*size))
+    stone.data.materials[0] = tidal

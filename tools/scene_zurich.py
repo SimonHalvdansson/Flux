@@ -6,9 +6,18 @@ The Alpine ridges line up with the far shore across the full view.
 from math import asin, atan2, cos, hypot, pi, sin, sqrt
 from random import Random
 from mathutils.noise import noise
-from hillside import color, foliage, key, moments, pitch
+from hillside import aim_camera, color, foliage, key, moments, pitch
 
-P=cos(pitch)
+# Look over the whole stretch of river between the bridge and the churches.
+# Place the reference plane on the church terraces. The snow line and the
+# skyline share this plane, so pulling back preserves their relative height.
+sightline=258
+aim_x,aim_d,aim_z=.82,-7.65,3.65
+view_cos,view_sin=cos(pitch),sin(pitch)
+eye_d=aim_d-sightline*view_cos
+eye_z=aim_z+sightline*view_sin
+aim_camera(xyz(aim_x,eye_d,eye_z),pitch*180/pi,382)
+shore_d=29.35
 waterline=0
 surface('Molasse','e8cfad',.72,texture=('bea382',(3.7,3.7,5),.012))
 surface('Fine ashlar','ebd5b4',.68,texture=('c5ac8d',(2.3,2.3,5),.009))
@@ -254,7 +263,7 @@ def nave(x,d,z,w,l,h,rise,bays,rot,turret=False):
 
 
 def grossmunster():
-    x,d,z,rot=-4.093,-1.89,.996,-.462
+    x,d,z,rot=-5.283,-9.54,.996,-.462
     for i in [-1,1]:
         gross_tower(*local(x,d,z,rot,i*1.77,0),rot)
     group('09  •  Cathedral nave')
@@ -268,7 +277,7 @@ def grossmunster():
         f.line(0,4.271,.985*sign,3.517,.041,.07,'Glazed slate')
     b.draw('Choir',x,d,z,rot)
     group('09  •  Nave')
-    nave(-9.653,.167,.987,8.757,3.282,4.107,1.291,6,-.086,True)
+    nave(-10.843,-7.483,.987,8.757,3.282,4.107,1.291,6,-.086,True)
 
 
 def dial(f,z):
@@ -286,7 +295,7 @@ def dial(f,z):
 
 
 def fraumunster():
-    x,d,z,rot=6.297,.94,1.21,.254
+    x,d,z,rot=7.487,-6.71,1.21,.254
     w=1.534
     group('09  •  Fraumünster')
     ashlar(x,d,z+2.069,w,w,5.838,rot,'Fine ashlar',.019)
@@ -326,10 +335,10 @@ def fraumunster():
         lamp('Clock tower',p,10.564,.91,'ffcc80',xyz(x,d,z+5.147))
     lamp('Copper spire',xyz(x-1.311,d-2.275,z+6.445),39.7,1.385,'8cccd3',xyz(x,d,z+8.098))
     group('09  •  Abbey')
-    nave(5.021,-.846,.397,3.612,2.736,2.896,1.171,3,rot)
+    nave(6.211,-8.496,.397,3.612,2.736,2.896,1.171,3,rot)
     # The short cross-arm projects from the church toward the square.
     group('09  •  Abbey transept')
-    x,d,z=5.847,-2.097,.396
+    x,d,z=7.037,-9.747,.396
     nave(x,d,z,2.758,1.962,2.824,1.21,2,rot-pi/2)
     g=city_parts()
     f=Elevation(g,0,1.471)
@@ -427,7 +436,10 @@ def alps():
                 dx=(crest(x+.147,layer)-crest(x-.147,layer))/.294
                 u=x+t*(.34*sin(1.03*x+layer)+.21)
                 d=depth-reach*t+.29*sin(.87*x+t*3.4)
-                vs.append(back(u,y+3.76*P,d))
+                # Project from the high eye through the profile, retaining
+                # the actual depth and folds of all three mountain faces.
+                scale=(d-eye_d)/(sightline*view_cos-y*view_sin)
+                vs.append(xyz(aim_x+u*scale,d,eye_z+(y*view_cos-sightline*view_sin)*scale))
                 if i>-flank and j:
                     k=len(vs)-1
                     fs.append((k-rows-2,k-rows-1,k,k-1))
@@ -463,11 +475,11 @@ def lakefront():
     walls=[distant(t) for t in ('c9b79e','dfcfb8','e1be90','bb837b','879caf')]
     roofs=[distant(t) for t in ('8391a0','667489','a77265')]
     def ground(x,d):
-        return .012+max(0,d-37.16)*(.083+.038*sin(2.74*x)+.041*cos(1.15*x))
-    shore_width=34
-    for i in range(477):
+        return .012+max(0,d-shore_d-.16)*(.083+.038*sin(2.74*x)+.041*cos(1.15*x))
+    shore_width=48
+    for i in range(674):
         x=rng.uniform(-shore_width,shore_width)
-        d=rng.uniform(37.18,39.83)
+        d=shore_d+rng.uniform(.18,2.83)
         w=rng.uniform(.085,.264)
         h=w*rng.uniform(.436,.86)
         base=ground(x,d)-.046
@@ -478,9 +490,9 @@ def lakefront():
                [(-.54,-.38,0),(.54,-.38,0),(.54,.38,0),(-.54,.38,0),(-.36,0,.336),(.36,0,.336)]],
               [(0,1,5,4),(1,2,5),(2,3,4,5),(3,0,4)],roof)
         if i%3==0: b.block(x,d-w*.33,base+h*.67,w*.51,.014,.034,'honey')
-    for i in range(1900):
+    for i in range(2682):
         x=rng.uniform(-shore_width,shore_width)
-        d=rng.uniform(37,40.06)
+        d=shore_d+rng.uniform(0,3.06)
         h=(1+.339*sin(x*2.46)+.117*sin(x*8))*rng.uniform(.082,.266)
         z=ground(x,d)
         w=h*rng.uniform(.224,.615)
@@ -493,7 +505,8 @@ def lakefront():
     # Low bank between the settlement and its reflections.
     xs=[k*.1 for k in range(-480,481)]
     n=len(xs)
-    vs=[(x,d,ground(x,d)-.024) for d in (36.96,37.91,39.23,40.15) for x in xs]
+    vs=[(x,d,ground(x,d)-.024) for d in (shore_d-.04,shore_d+.91,shore_d+2.23,shore_d+3.15)
+        for x in xs]
     fs=[(i,i+1,i+n+1,i+n) for i in range(n*3) if i%n<n-1]
     b.add(vs,fs,trees[0])
     b.draw('Lakeside villas',0,0,0)
@@ -501,7 +514,7 @@ def lakefront():
 
 def sailboat():
     group('10  •  White sail')
-    x,d=2.56,24.11
+    x,d=2.56,16.46
     b=city_parts()
     plan=[(-.609,0),(-.251,-.167),(.423,-.142),(.587,-.105),(.587,.105),(.423,.142),(-.251,.167)]
     for z,t,r,R,m in [(-.036,.057,.737,.91,'white'),(.057,.078,.91,.95,'Glazed slate'),
@@ -540,7 +553,7 @@ surface('Water course','847961',.71,texture=('554d42',(1.08,1.37,3),.032))
 surface('Old flagstones','c9b8a5',.68,texture=('938477',(2.81,2,3.32),.014))
 surface('Vault','897661',.62,texture=('574638',(2,3,4),.018))
 surface('Promenade','c1b9aa',.57,texture=('8a827a',(4.53,4.53,.54),.021))
-bridge_x,bridge_d,bridge_rot=-4.238,-34.863,.326
+bridge_x,bridge_d,bridge_rot=-4.238,-33.45,.24
 quay_top=1.451
 
 
@@ -606,20 +619,22 @@ def paving_material():
 def banks():
     group('12  •  Limmat embankments')
     paving_material()
-    left=[(-24,-53.921),(-3.488,-35.817),(-3.146,-33.175),(1.621,-25.48),(2.35,-20.48),
+    left=[(-44,-71.573),(-3.488,-35.817),(-3.146,-33.175),(1.621,-25.48),(2.35,-20.48),
           (1.42,-12.13),(-.86,-11.9)]
-    right=[(24,-45.15),(12.89,-30.672),(9.36,-26.88),(6.44,-23.568),(5.673,-16.78),(5.82,-11.67)]
-    quay_block('Rathausquai',left+[(-24,-11.9)],quay_top)
-    quay_block('Stadthausquai',list(reversed(right))+[(24,-11.67)],quay_top)
+    right=[(44,-71.214),(12.89,-30.672),(9.36,-26.88),(6.44,-23.568),(5.673,-16.78),(5.82,-11.67)]
+    quay_block('Rathausquai',left+[(-44,-11.9)],quay_top)
+    quay_block('Stadthausquai',list(reversed(right))+[(44,-11.67)],quay_top)
     for edge in (left,right):
         for (x,d),(u,v) in zip(edge,edge[1:]):
             city_quay(x,d,u,v,quay_top+.021,quay_top+.212,.456)
-    upper_left=[(-24,-11.96),(-.826,-11.96),(-.793,9.12),(-29,14.3)]
-    upper_right=[(5.78,-11.71),(24,-11.71),(29,18),(3.635,11.01),(3.022,2.39),(3.075,-5.97)]
+    upper_left=[(-44,-11.96),(-.826,-11.96),(-.793,9.12),(-48,14.3)]
+    upper_right=[(5.78,-11.71),(44,-11.71),(48,18),(3.635,11.01),(3.022,2.39),
+                 (3.075,-5.97),(4.157,-10.56)]
     quay_block('Grossmünster terrace',upper_left,.996)
     quay_block('Abbey square',upper_right,.414)
     city_quay(-.846,-11.95,-.846,9.14,1.008,1.37,.31)
-    for (x,d),(u,v) in zip(upper_right[3:],upper_right[4:]+upper_right[:1]):
+    city_quay(*upper_left[2],*upper_left[3],1.008,1.37,.31)
+    for (x,d),(u,v) in zip(upper_right[2:],upper_right[3:]+upper_right[:1]):
         city_quay(x,d,u,v,.427,.76,.295)
     steps=city_parts()
     for i in range(6):
@@ -631,7 +646,7 @@ def banks():
             if i in (0,3,5): steps.vertical(x,d,h,h+.438,.024,'iron',n=6)
     for x in (5.883,7.845):
         steps.tube((x,-10.164,.612),(x,-11.724,1.482),.024,'iron')
-    steps.draw('Abbey steps',0,0,.414,0,.005)
+    steps.draw('Abbey steps',2.94,0,.414,0,.005)
     city_rail(1.434,-12.183,2.223,-19.879,quay_top,.421)
     for x,d in [(1.078,-14.66),(1.471,-18.704)]:
         flowers(x,d,quay_top,1.276,.476,.381,'stone',-1.472)
@@ -693,8 +708,10 @@ def flowers(x,d,z,w,depth,h,mat,rot):
 
 
 def river_bridge():
-    piers=[1.122,.747,.686,.627,.892]
-    spans=[4.843,4.173,3.582,3.09]
+    # Land the end piers on the masonry returns. All four vaults remain
+    # open to the river even when viewed along the eastern approach.
+    piers=[1.01,.728,.683,.678,.942]
+    spans=[3.78,3.63,3.26,3.047]
     length=sum(piers)+sum(spans)
     depth=1.055
     def top(x):
@@ -752,7 +769,7 @@ def river_bridge():
             detail.block(p,v,h+.681,.444,.464,.11,'Drip stone')
         detail.block(p,-depth-.104,h-.574,.182,.094,.239,'Clock lamp')
         lamp('Pier light',xyz(*bridge_pos(p,-depth-.321,h-.672)),4.452,.159,'ff9a34')
-        lantern(*bridge_pos(p,-depth,h+.732),2.22-i*.152,bridge_rot,66)
+        lantern(*bridge_pos(p,-depth,h+.732),2.032,bridge_rot,66)
         if i==len(piers)-1: continue
         q=p+w/2+spans[i]+piers[i+1]/2
         for sign in (-1,1):
@@ -883,12 +900,15 @@ def old_town():
     group('09  •  Merchants’ houses')
     # The row turns the corner onto the upper quay before reaching the steeples.
     rot=.218
-    start=-23.739
-    for i,(end,h,m,shutters,shop) in enumerate([
+    start=-41.93
+    for end,h,m,shutters,shop in [
+        (-38.28,6.191,'Guild red','River green','arcade'),(-34.51,6.928,'rose',False,'canvas'),
+        (-30.94,6.482,'white','Duck egg','arcade'),(-27.46,6.038,'ochre',False,'canvas'),
+        (-23.739,6.871,'cream','River green','arcade'),
         (-20.48,6.592,'Guild red',False,'canvas'),(-17.13,5.88,'ochre','River green','arcade'),
         (-13.82,6.72,'rose','Duck egg','canvas'),
         (-10.113,6.28,'white','River green','arcade'),(-6.42,6.499,'cream','Duck egg','canvas'),
-        (-3.323,6.034,'Guild red',False,'arcade')]):
+        (-3.323,6.034,'Guild red',False,'arcade')]:
         u=.5*(start+end)
         d=-31.48+(u+3.323)*sin(rot)/cos(rot)
         group('09  •  Merchants’ houses')
@@ -914,17 +934,83 @@ def old_town():
     for x,d,w,h,m in [(9.38,-14.99,2.165,3.061,'cream'),(11.351,-16.09,2.21,3.644,'white'),
                      (13.443,-17.34,2.35,3.214,'ochre'),(15.864,-18.71,2.812,3.987,'rose'),
                      (18.315,-20,2.418,4.289,'cream'),(20.71,-21.41,2.884,3.747,'white'),
-                     (23.002,-22.61,2.386,4.079,'ochre')]:
+                     (23.002,-22.61,2.386,4.079,'ochre'),(25.33,-23.91,2.83,4.397,'white'),
+                     (27.74,-25.26,2.61,3.819,'sage'),(30.15,-26.61,2.81,3.992,'rose'),
+                     (32.73,-28.05,2.97,4.612,'cream'),(35.37,-29.53,2.98,4.03,'white'),
+                     (37.91,-30.95,2.74,3.895,'ochre'),(40.12,-32.19,2.2,4.06,'cream')]:
         city_house(x,d,quay_top,w,2.174,h,m,'gable',-.51,floors=3,bays=3,
                    roof_mat='redtile' if m=='white' else 'slate',roof_h=.782,
                    detail=1,dormers=True,shutters='River green')
+    # Smaller houses nest behind the merchants' shops along the lake.
+    for side in (-1,1):
+        for i in range(10):
+            x=side*(24.115+i*2.086)
+            d,z=(-13.83,quay_top) if side<0 else (-2.154,.414)
+            city_house(x,d,z,2.068,2.153,rng.uniform(3.17,4.21),
+                rng.choice(['rose','white','cream','ochre','sage']),rng.choice(['hip','gable']),
+                -.061*side,roof_mat='slate' if i%5 else 'redtile',roof_h=.92,
+                detail=1,floors=3,bays=3)
+
+    # A second bend in the Stadthausquai leaves a small square between
+    # the bridge and the shallow arcades facing the water.
+    run=0
+    for w,h,m,shutters,shop in [
+        (3.67,5.41,'cream','River green','arcade'),(3.84,5.85,'Guild red',False,'canvas'),
+        (3.51,5.93,'white','Duck egg','canvas'),(3.88,6.17,'ochre',False,'arcade'),
+        (3.54,5.68,'cream','River green','canvas'),(3.66,5.82,'rose',False,'arcade')]:
+        x,d,z=local(23.291,-35.234,quay_top,-.906,run+w/2,0)
+        group('09  •  Quayside arcades')
+        guild_house(x,d,z,w-.036,h,-.906,m,shutters,shop)
+        run+=w
+
+
+def courtyards():
+    # The back streets show between the pitched roofs from above. Keep
+    # the low workshops below the public fronts and leave passages between
+    # blocks for the lanes running from the market towards the lake.
+    group('12  •  Courtyards')
+    rng=Random(6072)
+    for x,d,z,angle,length,count,depth,h in [
+        (-41.31,-29.97,quay_top,.117,31.28,9,3.68,3.76),
+        (-41.24,-19.56,quay_top,.036,34.44,10,3.31,3.54),
+        (-42.1,-5.15,.996,.08,23.85,7,3.38,2.87),
+        (-42.5,4.06,.996,-.081,24.24,8,2.73,2.11),
+        (15.24,4.14,.414,.085,27.12,9,2.8,1.99),
+        (18.46,-7.91,.414,-.065,23.67,7,2.97,2.74),
+        (21.6,-15.36,quay_top,-.159,20.44,6,3.37,2.84),
+        (31.14,-22.6,quay_top,-.38,11.48,4,2.51,3.21)]:
+        ends=[0]+[length*i/count+rng.uniform(-.31,.31) for i in range(1,count)]+[length]
+        for i,(a,b) in enumerate(zip(ends,ends[1:])):
+            u,v,_=local(x,d,z,angle,(a+b)*.5,0)
+            w=b-a-(1.086 if i%5==3 else .046)
+            city_house(u,v,z,w,depth,h+rng.uniform(-.36,.36),
+                       rng.choice(['white','sandstone','cream','ochre','rose']),
+                       rng.choice(['hip','gable']),angle,detail=0,bays=3,floors=2,
+                       roof_mat='slate' if rng.random()>.184 else 'redtile',roof_h=depth*.254)
+
+    # Clipped hedging and pale walks inside the two cloister gardens.
+    for x,d,z,w,depth,rot in [(-10.36,2.31,.996,10.63,6.81,-.086),
+                              (9.57,5.27,.414,7.94,7.164,.014)]:
+        b=city_parts()
+        b.block(0,0,.029,w,depth,.058,'Old flagstones')
+        for i in (-1,1):
+            for j in (-1,1):
+                u,v=i*w*.25,j*depth*.25
+                width,h=w*.5-.764,depth*.5-.764
+                b.block(u,v,.066,width,h,.04,'7d944a')
+                for k in (-1,1):
+                    b.block(u+k*width/2,v,.242,.141,h,.331,'48592d')
+                    b.block(u,v+k*h/2,.242,width,.141,.331,'48592d')
+        b.draw('Cloister gardens',x,d,z,rot)
 
 
 def terraces():
     group('10  •  Riverside terraces')
-    for x,d,rot,size in [(-19.689,-40.726,.197,1.038),(-16.137,-39.581,.254,1.064),
+    for x,d,rot,size in [(-31.143,-43.103,.187,1.103),(-26.422,-42.207,.201,.966),
+                         (-19.689,-40.726,.197,1.038),(-16.137,-39.581,.254,1.064),
                          (12.418,-20.678,-.517,.847),(15.784,-23.44,-.527,.933),
-                         (18.533,-25.016,-.518,1.004)]:
+                         (18.533,-25.016,-.518,1.004),(22.022,-37.909,-.912,.958),
+                         (24.695,-41.183,-.844,1.045)]:
         b=city_parts()
         cafe_sets(b,-.614,-.363,.927)
         cafe_sets(b,.655,.044,1.005)
@@ -941,8 +1027,10 @@ def terraces():
             b.tube((0,0,1.79),u,.011,'Walnut',n=5)
         b.draw('Parasol and tables',x,d,quay_top,rot).scale=(size,)*3
         lamp('Café table',xyz(x,d-.104,quay_top+1.398*size),4.362,.365,'ffb44f')
-    for x,d,rot in [(-15.326,-43.783,.691),(-11.181,-40.073,.619),
-                    (11.857,-27.356,-.821),(15.553,-31.531,-.796),(18.711,-35.344,-.794)]:
+    for x,d,rot in [(-29.49,-56.66,.691),(-24.897,-52.546,.731),
+                    (-15.326,-43.783,.691),(-11.181,-40.073,.619),
+                    (11.857,-27.356,-.821),(15.553,-31.531,-.796),(18.711,-35.344,-.794),
+                    (24.314,-43.541,-.917),(27.858,-48.121,-.912)]:
         b=city_parts()
         for sign in (-1,1):
             for k in (-1,1):
@@ -973,8 +1061,8 @@ def avenue():
     greens=sun_leaves('Linden',('58732b','789232','506422','9faf35','748a29','bfb437'),.564)
     leaf=Batch(greens)
     rng=Random(12843)
-    for x,d,z,h,spread in [(.374,-25.74,quay_top,6.155,1.008),(2.15,-20.627,1.483,4.071,1.017),
-                           (4.088,-21.798,1.483,5.023,.964),(6.914,-22.631,quay_top,3.875,.931)]:
+    for x,d,z,h,spread in [(.374,-25.74,quay_top,5.27,.981),(2.15,-20.627,1.483,3.46,1.017),
+                           (4.431,-21.798,1.483,4.37,.964),(6.914,-22.631,quay_top,3.32,.931)]:
         p=xyz(x,d,z)
         b=city_parts()
         b.vertical(0,0,0,h*.023,h*.132,'stone',n=24)
@@ -1016,28 +1104,36 @@ def promenade():
     group('12  •  Promenade trees and streetlights')
     leaves.palette=sun_leaves('Chestnut',('48582b','7c9231','495d23','9ea24a','638033'),.872)
     avenue()
-    for x,d,h in [(-21.08,-45.818,4.22),(-17.93,-40.097,4.49),(-14.19,-38.13,4.013),(-11.3,-36.898,4.228),
-                  (1.154,-16.477,3.733),
-                  (7.79,-15.34,2.816),(9.56,-18.697,4.418),(11.816,-22.08,3.557),
-                  (14.16,-26.76,3.73),(17.73,-29.06,4.139),(20.572,-30.848,4.426)]:
+    for x,d,h in [(-34.436,-53.66,4.426),(-30.291,-49.903,5.269),(-25.893,-47.552,5.841),
+                  (-21.08,-45.818,4.22),(-17.93,-40.097,4.49),(-14.19,-38.13,4.013),(-11.3,-36.898,4.228),
+                  (1.154,-16.477,3.35),
+                  (7.79,-15.34,2.51),(9.56,-18.697,3.92),(11.816,-22.08,3.557),
+                  (14.16,-26.76,3.73),(17.73,-29.06,4.139),(20.572,-30.848,4.426),
+                  (22.863,-34.721,4.098),(26.475,-44.993,4.602),(30.637,-50.482,4.566)]:
         city_tree(x,d,quay_top,h,1.125,True)
-    for x,d,h in [(4.173,-7.86,2.47),(8.507,-7.09,3.72),(10.72,-7.811,4.006),
-                  (13.65,-6.52,5.03),(-1.542,-7.54,2.15),(-8.78,-7.48,3.81)]:
+    for x,d,h in [(3.63,-4.92,2.47),(9.21,-7.09,3.15),(11.72,-7.811,4.006),
+                  (13.65,-6.52,5.03),(-1.542,-7.54,2.15),(-15.98,-6.39,3.81),
+                  (-16.49,4.41,2.18),(-4.13,2.33,2.09),(5.02,3.41,2.15),(14.23,6.61,2.29)]:
         city_tree(x,d,.414 if x>0 else .996,h,1.247)
-    for x,d in [(-20.993,-50.342),(-17.3,-45.78),(-12.445,-42.398),(-8.215,-38.81),
-                (-5.625,-36.839),(-.694,-28.331),(-2.773,-32.21),
+    for x,d in [(-31.67,-59.84),(-26.187,-54.62),(-20.993,-50.342),
+                (-17.3,-45.78),(-12.445,-42.398),(-8.215,-38.81),
+                (-5.625,-36.839),(-.694,-28.331),(-2.156,-31.002),
                 (8.242,-18.31),(11.92,-25.796),(15.38,-29.892),
-                (16.45,-34.279),(19.411,-38.481),(21.61,-41.765)]:
+                (16.45,-34.279),(19.411,-38.481),(21.61,-41.765),
+                (25.477,-46.163),(29.752,-51.816),(33.892,-57.126)]:
         lantern(x,d,quay_top,2.228)
-    for x,d in [(4.827,-7.6),(7.338,-6.006),(10.927,-6.09),(-1.144,-7.72)]:
+    for x,d in [(3.904,-7.536),(8.906,-5.89),(10.927,-6.09),(-1.144,-7.72)]:
         lantern(x,d,.414 if x>0 else .996,1.725)
-    city_rail(-22.51,-52.65,-4.756,-36.528,quay_top,.588)
-    city_rail(14.603,-32.795,23.117,-43.977,quay_top,.639,style='picket')
-    city_rail(-3.094,-33.175,1.559,-25.48,quay_top,.571,style='picket')
+    city_rail(-43.1,-70.49,-4.756,-36.528,quay_top,.588)
+    city_rail(-4.756,-36.528,-3.64,-35.698,quay_top,.588)
+    city_rail(-3.64,-35.698,-3.47,-34.734,quay_top,.588)
+    city_rail(13.318,-31.075,43.19,-69.83,quay_top,.639,style='picket')
+    city_rail(-2.612,-32.119,1.559,-25.48,quay_top,.571,style='picket')
     city_rail(1.559,-25.48,1.799,-23.77,quay_top,.562)
-    city_rail(12.89,-30.672,6.44,-23.568,quay_top,.452,style='picket')
+    city_rail(11.035,-28.33,6.44,-23.568,quay_top,.452,style='picket')
     city_rail(5.998,-19.94,5.729,-16.78,quay_top,.458)
-    city_rail(3.267,-6.003,5.578,-11.294,.414,.422)
+    city_rail(3.267,-6.003,4.334,-10.425,.414,.422)
+    city_rail(4.334,-10.425,5.578,-11.294,.414,.422)
     for x,d,h in [(-18.382,-41.081,2.278),(13.913,-27.423,2.259),
                   (10.464,-26.912,2.158),(8.973,-24.918,2.044)]:
         lantern(x,d,quay_top,h)
@@ -1128,7 +1224,7 @@ def hydrangeas(x,d,z,rot,scale):
 def zurich():
     alps()
     group('12  •  Limmat and Zürichsee')
-    water(waterline,setback=60)
+    water(waterline,near=-136,far=shore_d+.07,setback=112)
     nt=material('Fjord').node_tree
     nt.nodes['Principled BSDF'].inputs['Metallic'].default_value=.464
     nt.nodes['Principled BSDF'].inputs['Roughness'].default_value=.092
@@ -1143,6 +1239,7 @@ def zurich():
     grossmunster()
     fraumunster()
     old_town()
+    courtyards()
     promenade()
     terraces()
     leaves.flush('Chestnut canopy')['breeze'] = .35

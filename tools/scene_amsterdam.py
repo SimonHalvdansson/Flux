@@ -1,11 +1,17 @@
 """Amsterdam at the blue hour. One shared canal model for both views."""
 
-from hillside import bevel, color, foliage
+from hillside import aim_camera, bevel, color, foliage
+
+# See through the vault to the three glowing cellar doors. The long
+# sightline fits the clock and the waterline together above the chart.
+incline = 9.3
+distance=318.
+aim_camera(xyz(0,-distance*cos(incline*pi/180),3.17+distance*sin(incline*pi/180)),incline,424)
 
 rng.seed(1764)
 group('10  •  Herengracht')
 level = -1.5
-water(level)
+water(level,near=-159,far=8,setback=78)
 # Sheltered water still picks up the breeze at the mouth of the canal.
 canal = bpy.data.objects['Inlet']
 canal.scale.z = .473
@@ -384,6 +390,9 @@ def house(x,d,w,h,peak,wall,kind,angle=.32,z=.825,depth=5.65,floors=4):
     lots.append((L,w,h,peak,kind,floors))
     a = w/2
     L.box(0,depth/2+.073,h/2,w-.012,depth,h,wall,.023)
+    if d<-15:
+        # The street slopes towards the water on both sides of the vault.
+        L.bar(0,depth/2+.073,-.614,w-.014,depth,1.234,'Wharf')
     # Courtyard windows on the reverse of the house for the orbiting view.
     for i in range(floors):
         v = (i+.497)*h/floors
@@ -491,7 +500,7 @@ for i in range(-7,29):
                wall=choose(('stone','brick','rose','blue')),roof=choose(('dutch','hip','gable')),
                rot=.18,roof_h=rand(.451,.873),detail=0,chimney=i%3==1)
 group('09  •  Clock tower')
-T = Plot(7.186,19.06,1.157,.24)
+T = Plot(7.626,19.06,1.438,.24)
 T.box(0,0,2.38,1.748,1.88,5.609,'Merchant')
 T.box(0,0,5.51,1.287,1.31,1.038,lead)
 for u in (-.248,.248):
@@ -560,16 +569,16 @@ def pavers(name,tone,shade,size):
 pavers('Setts','b19a87','726157',.325)
 pavers('Cobblestones','bfa895','775e52',.392)
 Q = Plot(0,-8,.825,.19)
-Q.box(0,17,-1.55,68,34,3.017,'Wharf')
-Q.box(0,17,-.037,68,34,.079,'Setts')
-Q.box(0,0,0,66,.449,.202,'Capping')
+Q.box(0,21,-1.55,96,42,3.017,'Wharf')
+Q.box(0,21,-.037,96,42,.079,'Setts')
+Q.box(0,0,0,18.8,.449,.202,'Capping')
 for i in range(-5,6):
     x = i*3.251+.426
     d = -8.09+x*.192
     city_lamp(x,d,.91,h=2.653,power=11)
 
 def bank_x(sign,d):
-    return sign*9.14+.044*(-d-18)
+    return sign*9.14+.044*(-d-18)-.00055*max(0,-d-47)**2
 
 def bank_h(d):
     high = bridge_d+1.85
@@ -577,20 +586,22 @@ def bank_h(d):
         return .812+1.23*exp(-((d-high)/3.35)**2)
     return .216+1.82*exp(-((d-high)/10.11)**2)
 
-bank_segments = 81
+bank_segments = 157
 for sign in (-1,1):
     vs = []
     faces = []
     for i in range(bank_segments+1):
-        d = -2-i
+        d = 3-i
         x = bank_x(sign,d)
         h = bank_h(d)
-        vs.extend([(x,d,-2.17),(x,d,h),(x+sign*18,d,h),(x+sign*18,d,-2.17)])
+        vs.extend([(x,d,-2.17),(x,d,h),(x+sign*45,d,h),(x+sign*45,d,-2.17)])
         if i:
             for j in range(3):
                 k = (i-1)*4+j
                 f = (k,k+4,k+5,k+1)
                 faces.append(f if sign>0 else tuple(reversed(f)))
+            if d>-8+x*.192:
+                continue
             px,py,pz = vs[-7]
             a = xyz((px+x)/2,(py+d)/2,(pz+h)/2)
             cap = box(a,(.52,1.006,.174),'Capping',.015,-yaw+atan2(x-px,1))
@@ -624,14 +635,22 @@ for d,height in ((.64,1.34),(3.78,1.21)):
 
 # Both banks use the same ironwork, with one post doubling as a mooring.
 for sign in (-1,1):
-    for i in range(20):
+    for i in range(41):
         d = bridge_d-1.28-3.41*i
         x = bank_x(sign,d)+sign*.121
         h = 1.172
         p = xyz(x,d,bank_h(d)+.093)
         post(p,h,.061)
-        if sign==1 and i==6:
-            mooring = p+up*h*.39
+        if sign==1 and i==4:
+            # Extend the eye over the coping. The short line clears the
+            # lip of the quay, even at the steep rise beside the bridge.
+            root = p+up*h*.423
+            eye = root+xyz(-.426,0,0)
+            line(root,eye,.051,iron,n=9)
+            ring = eye-up*.128
+            pipe([ring+xyz(.036*cos(t*pi/9),.128*cos(t*pi/9),.128*sin(t*pi/9))
+                  for t in range(19)],.028,gold,7)
+            mooring = ring-up*.123
         finial(p+up*h*1.031,.073*h,iron)
         if i:
             for k,r in ((.331,.032),(.935,.038)):
@@ -641,12 +660,15 @@ for sign in (-1,1):
                 ring = p+up*(h*.211-.144)+xyz(-sign*.379,0,0)
                 pipe([ring+xyz(.098*cos(t*pi/9),.106*cos(t*pi/9),.174*sin(t*pi/9))
                       for t in range(19)],.025,gold,7)
+                if sign==-1 and i==10:
+                    bow_ring = ring
         prev,prev_h = p,h
-    for i in range(32):
+    for i in range(59):
         d = -34.3-i*1.493
         x = bank_x(sign,d)
         alt = 'Capping' if i%3 else 'Sandstone'
-        sett = box(xyz(x+sign*.468,d,bank_h(d)+.023),(.451,1.491,.061),alt,.026,-yaw+.044)
+        angle = atan2(bank_x(sign,d-.5)-bank_x(sign,d+.5),1)
+        sett = box(xyz(x+sign*.468,d,bank_h(d)+.023),(.451,1.491,.061),alt,.026,-yaw+angle)
         sett.rotation_euler.x = atan2(bank_h(d+.74)-bank_h(d-.74),1.49)
 
 # From water level, arched cellar doors open onto a low timber landing.
@@ -681,10 +703,11 @@ for x in (-4.83,-2.61,-.48,1.74,3.83):
 surface('Wine red','8a271c',.29,.36)
 surface('British green','134331',.32,.37)
 surface('Leather','8b5325',.47)
-def bicycle(x,d,scale,direction,frame,dutch):
+def bicycle(x,d,scale,direction,frame,dutch,path=B):
     def f(u,v,w):
         a = x+direction*u*scale
-        return B(a,d+(v+.07*w)*scale,path_height(a)+.12+w*scale)
+        road = path_height(a)+.12 if path is B else .025
+        return path(a,d+(v+.07*w)*scale,road+w*scale)
     def tube(a,b,r,m=None):
         line(f(*a),f(*b),r*scale,m or frame,n=7)
     for side in (-1,1):
@@ -723,7 +746,7 @@ for bike in [(-6.32,.218,1.154,-1,iron,True),(-.57,.228,1.204,1,'British green',
 # A converted tjalk. The ends pull up and round inwards, leaving a narrow
 # walk along either side of the teak deck. The cabin roof is cambered too.
 group('10  •  Woonboot')
-H = Plot(5.36,-30.72,level,-.974,.623)
+H = Plot(6.117,-29.06,level,-.937,.511)
 stations = [(-7.95,.06,.617),(-7.88,.428,.59),(-7.57,.962,.467),(-7.09,1.464,.314),
             (-6.37,1.784,.176),(-5.16,1.96,.068),(-3.42,2.018,.021),(-1,2.028,0),
             (2.4,2.023,.019),(4.58,1.979,.081),(5.58,1.862,.141),(6.22,1.611,.206),
@@ -731,18 +754,19 @@ stations = [(-7.95,.06,.617),(-7.88,.428,.59),(-7.57,.962,.467),(-7.09,1.464,.31
 layers = [(-.47,.787,iron),(.041,.947,iron),(.23,.994,'Barge enamel'),
           (.873,1.004,'Barge enamel'),(1.062,1,ivory),(1.138,.984,'Leather'),(1.27,.97,None)]
 for sign in (-1,1):
+    winding = (0,1,2,3) if sign<0 else (3,2,1,0)
     for x,w,sheer in stations:
         points = [H(x,sign*w*k,z+sheer) for z,k,_ in layers]
         if x>stations[0][0]:
             for i,(_,_,mat) in enumerate(layers[:-1]):
-                piece(mat,[prev[i],points[i],points[i+1],prev[i+1]],[(0,1,2,3)])
+                piece(mat,[prev[i],points[i],points[i+1],prev[i+1]],[winding])
         prev = points
     for z,k,r,m in ((.167,.999,.058,'Faded red'),(.86,1.012,.052,iron),
                     (1.169,.99,.056,'Leather'),(1.253,.98,.041,gold)):
         pipe([H(x,k*sign*w,z+sheer) for x,w,sheer in stations],r*H.scale,m)
 for x,w,sheer in (stations[0],stations[-1]):
     piece(iron,[H(x,sign*w*k,z+sheer) for sign in (-1,1) for z,k,_ in layers],
-          [(i,i+1,i+8,i+7) for i in range(6)])
+          [(i,i+1,i+8,i+7) if x<0 else (i+7,i+8,i+1,i) for i in range(6)])
 for (x,w,h),(u,v,j) in zip(stations,stations[1:]):
     piece(iron,[H(x,-w*.787,h-.47),H(u,-v*.787,j-.47),H(u,v*.787,j-.47),H(x,w*.787,h-.47)],
           [(0,3,2,1)])
@@ -755,7 +779,7 @@ for x in (-5.74,-1.54,3.84,5.31):
     line(H(x,-1.838,1.36),H(x,-2.113,1.012),.024*H.scale,'Quay')
     line(H(x,-2.113,1.012),H(x+.043,-2.247,.226),.165*H.scale,'Quay' if x==-1.54 else iron,.128*H.scale,14)
     line(H(x,-2.113,1.012),H(x-.019,-2.086,1.09),.166*H.scale,'Dock',.056*H.scale,10)
-rope = [H(6.33,0,2.073).lerp(mooring,t/16)-up*.521*sin(t*pi/16) for t in range(17)]
+rope = [H(6.33,0,2.073).lerp(mooring,t/16)-up*.266*sin(t*pi/16) for t in range(17)]
 pipe(rope,.036,'Quarter sawn oak')
 
 H.box(-.19,0,2.344,10.32,2.93,2.16,'Barge enamel',.041)
@@ -793,6 +817,8 @@ for x in (-5.356,4.976):
     beam = [(j-6)*.245 for j in range(13)]
     ends = [H(x,beam[0],3.362),H(x,beam[-1],3.362)]
     ends.extend(H(x,d,3.759-.079*d*d) for d in reversed(beam))
+    if x<0:
+        ends.reverse()
     piece('Barge enamel',ends,[tuple(range(len(ends)))])
 for i in range(6):
     x = -4.418+i*1.693
@@ -813,6 +839,28 @@ for z,k,r,m in ((3.741,3.914,.243,iron),(3.914,4.603,.128,lead),(4.603,4.672,.21
     line(H(1.501,.418,z),H(1.501,.418,k),r*H.scale,m,n=16)
 lamp('Saloon',H(-3.86,-2.016,2.441),4,.318,'ffb45f',H(-4.463,-1.38,3.367))
 lamp('Galley',H(1.859,-2.148,2.181),5.2,.359,'ffb35d',H(2,-1.59,1.541))
+
+# A small rowing boat tied to the opposite bank. The narrow shell opens
+# towards the thwarts, with a pair of oars stowed along the gunwales.
+R = Plot(-5.64,-54.31,level,-1.203)
+for side in (-1,1):
+    winding = (0,1,2,3) if side>0 else (3,2,1,0)
+    for j in range(19):
+        t = j*pi/18
+        u = -2.39*cos(t)
+        w = side*.883*sin(t)
+        h = .466+.224*cos(t)**2
+        section = [R(u,w*k,z) for k,z in ((0,-.264),(.666,-.147),(1,h),(.892,h),(.675,.149),(0,.149))]
+        if j:
+            for i,m in enumerate((iron,'Wine red',ivory,'Leather','Quarter sawn oak')):
+                piece(m,[prev[i],prev[i+1],section[i+1],section[i]],[winding])
+            line(prev[2],section[2],.038,ivory)
+        prev = section
+    R.bar(side*.978,0,.389,.396,1.388,.075,'Leather')
+    line(R(-1.02,side*.644,.514),R(1.303,side*.489,.483),.042,'Quarter sawn oak')
+    R.bar(1.487,side*.481,.482,.577,.137,.062,'Quarter sawn oak')
+pipe([R(-2.31,0,.666).lerp(bow_ring,t/12)-up*.447*sin(t*pi/12)
+      for t in range(13)],.023,'Quarter sawn oak')
 
 # Corner houses stand back from the canal walk. Their lower roofs let
 # the sun reach the underside of the bridge between the trees.
@@ -1041,13 +1089,12 @@ gaslight(-9.413,-35.336,4.281,46)
 gaslight(11.302,-32.21,4.281,46)
 city_lamp(8.14,bridge_d+2.18,2.31,h=4.331,power=28)
 
-# The two corner shop fronts continue around the return walls. Striped
-# valances shade the western café and the tables under its windows.
+# Striped valances shade the western café and the tables under its windows.
 group('10  •  Pavement cafés')
 surface('Canvas','e7cea0',.81,texture=('c49d76',(3,5,8),.012))
 surface('Claret','95463a',.79,texture=('642e2e',(3,5,8),.012))
-for L,w,h,_,_,floors in lots[-3:]:
-    side = 1 if L.origin.dot(xyz(1,0,0))>0 else -1
+def side_windows(plot,side):
+    L,w,h,_,_,floors = plot
     for storey in range(floors):
         z = (storey+.496)*h/floors
         for j in range(3):
@@ -1133,4 +1180,239 @@ for x,d in [(-14.22,-25.4),(14.57,-26.104)]:
         hydrangeas(xyz(x+.69*k,d,bank_h(d)+.638),.774,5)
 hort.flush('Terrace flowers')['breeze'] = .44
 
+# Follow the corners around the cross streets. Each terrace shares the
+# gables, tiled roofs and courtyard windows of the canal houses. Their
+# smaller panes have simpler glazing, with an occasional lit upper room.
+group('10  •  Cross streets')
+def terrace(side,x,d,turn,plots,corner=False):
+    for w,h,peak,mat,kind in plots:
+        dx = side*w*cos(turn)
+        dd = -w*sin(turn)
+        floors = 4 if h>7 else 3
+        house(x+dx/2,d+dd/2,w,h,peak,mat,kind,-side*turn,
+              bank_h(d+dd/2),floors=floors)
+        L = lots[-1][0]
+        storey = h/floors
+        for i in range(floors):
+            for j in (-1,0,1):
+                u,z = j*w*.295,(i+.48)*storey
+                if i==0 and j==side:
+                    entrance(L,u,w*.195,storey*.897,'Barge enamel')
+                    continue
+                room = choose(('Fanlight','Fanlight','Fanlight','Coffee room','Golden room'))
+                width,height = w*.184,storey*.681
+                L.bar(u,-.062,z,width+.115,.152,height+.102,ivory)
+                L.bar(u,-.154,z,width,.064,height,room)
+                L.bar(u,-.195,z,.045,.044,height,iron)
+                L.bar(u,-.211,z+height*.153,width,.057,.046,ivory)
+                L.bar(u,-.139,z-height/2-.049,width+.218,.313,.085,'Capping')
+        sash(L,0,h+.273*peak,w*.133,peak*.316,'Fanlight',attic=True)
+        x,d = x+dx,d+dd
+    if corner:
+        side_windows(lots[-1],side)
+        townhouse_lamp(L,side*w*.132,storey*.862,.124)
+
+terrace(-1,-18.14,-8.84,.208,[
+    (4.28,7.51,2.21,'Ginger','step'),(4.51,7.24,2.67,'Charcoal','neck'),
+    (4.38,8.18,2.03,'Merchant','peak'),(4.21,7.29,2.38,'Coffee','bell'),
+    (4.87,7.74,2.12,'Oxblood','step'),(4.92,6.53,2.27,'Coffee','neck'),
+    (5.11,7.38,2.62,'Ginger','peak')])
+terrace(1,24.19,-7.48,.25,[
+    (4.63,7.22,2.29,'Oxblood','bell'),(4.08,7.98,2.13,'Charcoal','step'),
+    (4.84,7.54,2.62,'Coffee','neck'),(4.13,7.53,2.44,'Merchant','peak'),
+    (5.16,6.85,2.36,'Ginger','step'),(4.17,7.66,2.18,'Charcoal','neck')])
+
+terrace(-1,-18.72,-22.268,.604,[
+    (4.83,7.11,2.18,'Coffee','peak'),(4.39,7.67,2.41,'Charcoal','step'),
+    (4.96,6.56,2.08,'Oxblood','neck'),(5.05,6.18,2.29,'Ginger','bell'),
+    (4.05,6.43,1.98,'Coffee','peak'),(5.86,6.61,2.27,'Merchant','step')],corner=True)
+terrace(1,18.73,-25.04,.455,[
+    (4.27,6.94,2.62,'Charcoal','step'),(5.12,7.18,2.38,'Merchant','neck'),
+    (4.31,6.16,1.93,'Coffee','peak'),(4.56,6.62,2.46,'Ginger','bell'),
+    (4.87,6.96,2.12,'Charcoal','step'),(5.37,6.29,1.92,'Oxblood','neck')],corner=True)
+
+terrace(-1,-16.89,-40.68,.48,[
+    (4.44,6.26,2.13,'Merchant','peak'),(4.94,6.51,2.09,'Charcoal','bell'),
+    (4.13,5.82,1.86,'Ginger','step'),(4.71,6.02,2.11,'Coffee','neck')],corner=True)
+terrace(1,15.09,-43.7,.495,[
+    (4.24,5.81,2.04,'Coffee','step'),(5.41,6.86,2.58,'Oxblood','neck'),
+    (4.11,6.51,2.13,'Charcoal','peak'),(5.14,5.71,2.38,'Merchant','bell')],corner=True)
+
+# At the next junction the façades turn along the towpath. Offset the
+# entrances to leave an open space at the café on the eastern bank.
+terrace(-1,-16.61,-59.46,1.33,[
+    (4.81,5.52,1.68,'Coffee','step'),(5.43,6.01,1.91,'Ginger','bell'),
+    (4.17,5.82,1.68,'Merchant','peak'),(5.3,6.49,2.14,'Charcoal','neck')],corner=True)
+terrace(1,19.79,-64.18,1.409,[
+    (5.51,6.44,1.82,'Merchant','peak'),(4.72,6.51,2.14,'Charcoal','neck'),
+    (5.62,5.94,1.91,'Oxblood','step')],corner=True)
+
+# A second row encloses the eastern lane. Look along its façades when
+# the last tab opens a view past the end of the café block.
+terrace(1,33.28,-57.44,1.379,[
+    (4.74,6.33,1.75,'Ginger','neck'),(4.21,5.78,2.01,'Coffee','peak'),
+    (4.45,5.89,1.97,'Oxblood','step'),(4.83,6.33,1.76,'Charcoal','bell')],corner=True)
+for x,d,h in [(29.96,-60.45,7.22),(31.72,-69.64,5.97),(-29.83,-66.12,6.74)]:
+    city_tree(x,d,bank_h(d),h,1.24,True)
+    city_lamp(x-1.45,d+1.48,bank_h(d),h=3.74,power=19)
+group('11  •  Canal walk')
+for side in (-1,1):
+    vs,fs = [],[]
+    for i in range(72):
+        d = -52-i
+        # A darker strip of setts and two narrow kerbstones. The service
+        # lane turns out toward the cross street beside the corner shops.
+        a,b = 3.95,32.42 if i<=4 else 7.42
+        for u in (a-.15,a,b,b+.15):
+            vs.append((bank_x(side,d)+side*u,d,bank_h(d)+.024))
+        if i:
+            for j in range(3):
+                k = (i-1)*4+j
+                quad = (k,k+4,k+5,k+1)
+                fs.append(quad if side>0 else tuple(reversed(quad)))
+    lane = mesh('Service lane',vs,fs,['Quay','Setts'],indices=[0,1,0]*71)
+    lane.rotation_euler.z = -yaw
+
+for x,d,h,w in [(-23.74,-28.81,10.91,1.31),(26.11,-32.18,9.76,1.14),
+                (-18.67,-46.31,6.97,1.24),(22.73,-51.81,6.51,1.19),
+                (-10.55,-62.75,5.59,1.12),(13.66,-63.43,7.91,1.26),
+                (-15.47,-74.28,6.73,1.09),(14.11,-82.16,6.29,1.23),
+                (-12.446,-88.62,6.63,1.129)]:
+    city_tree(x,d,bank_h(d),h,w,True)
+
+for side,d in ((-1,-52.48),(1,-56.14),(-1,-68.72),(1,-75.16),(-1,-84.12)):
+    x = bank_x(side,d)+side*.931
+    city_lamp(x,d,bank_h(d),h=3.82,power=23)
+def towpath_seat(P):
+    for j in (-1,1):
+        P.bar(j*.919,0,.273,.108,.624,.544,iron)
+        P.bar(j*.919,.28,.836,.098,.091,.671,iron)
+    for j in (-1,0,1):
+        P.bar(0,j*.204,.571,2.59,.178,.071,'Quarter sawn oak')
+        P.bar(0,.222,.939+j*.153,2.59,.049,.132,'Quarter sawn oak')
+
+for side,d in ((-1,-54.22),(1,-50.34),(-1,-65.07),(1,-69.11),(-1,-81.12),
+               (1,-89.21),(-1,-112.15),(1,-118.15)):
+    towpath_seat(Plot(bank_x(side,d)+side*3.19,d,bank_h(d),-side*1.54))
+
+for side,d,m in ((-1,-50.26,iron),(1,-53.22,'British green'),(-1,-71.43,'Wine red')):
+    P = Plot(bank_x(side,d)+side*.55,d,bank_h(d),side*1.43)
+    bicycle(0,0,1.03,-1,m,True,P)
+
 flush()
+
+# Continue the cross streets at the outer edges of the pulled-back view.
+# The short lower terraces sit well behind the trees on the canal walk.
+group('11  •  Flower market')
+terrace(-1,-17.26,-92.86,1.494,[
+    (4.94,5.23,1.91,'Coffee','neck'),(5.16,5.64,1.77,'Ginger','peak'),
+    (4.84,5.77,1.92,'Charcoal','step')],corner=True)
+terrace(1,21.31,-94.45,1.513,[
+    (5.18,5.01,2.28,'Oxblood','step'),(4.84,5.79,1.71,'Merchant','peak'),
+    (5.41,5.51,1.86,'Ginger','bell')],corner=True)
+
+# A small handcart, turned slightly towards the water. The flower trays
+# lift out of the slatted bed and the red valance catches the late sun.
+cart = Plot(-9.351,-87.447,bank_h(-87.447)+.031,1.047)
+for sign in (-1,1):
+    cart.bar(sign*1.122,0,.356,.077,.065,.682,'Quarter sawn oak')
+    for j in (-1,1):
+        cart.bar(sign*1.137,j*.341,1.411,.047,.048,1.838,'Barge enamel')
+    cart.bar(0,sign*.409,.713,2.477,.072,.511,'Barge enamel')
+    cart.bar(0,sign*.444,.947,2.584,.065,.063,ivory)
+    cart.bar(0,sign*.449,.527,2.583,.063,.048,gold)
+    x,y,z = -.739,sign*.524,.34
+    wheel = [cart(x+.323*cos(j*pi/7),y,z+.323*sin(j*pi/7)) for j in range(15)]
+    pipe(wheel,.031,iron,6)
+    for q in wheel[:-1:2]:
+        line(cart(x,y,z),q,.017,'Quarter sawn oak',n=4)
+    for j in range(12):
+        u,v = -1.551+j*.259,-1.551+(j+1)*.259
+        tone = 'Canvas' if j%2 else 'Claret'
+        piece(tone,[cart(t,s*sign,h) for t in (u,v)
+                    for s,h in ((0,2.648),(.841,2.39),(.841,2.206))],
+              [(0,3,4,1),(1,4,5,2)])
+cart.bar(0,0,.5,2.579,.845,.117,'Quarter sawn oak')
+cart.bar(.218,0,.711,3.015,.756,.087,'Quarter sawn oak')
+cart.bar(0,0,2.593,3.096,.048,.121,ivory)
+for i in range(5):
+    x = (i-2)*.483
+    cart.bar(x,0,.922,.452,.699,.223,'Rose rim')
+    cart.bar(x,0,1.132,.435,.673,.221,'617a32')
+    for j in range(8):
+        t = 2.39*j
+        u,v = x+.156*cos(t),.253*sin(t)
+        z = 1.227+.033*(j%3)
+        line(cart(u,v,z-.064),cart(u,v,z+.132),.047,('d9423c','ffc553','de4b73','ffecd4','ac233b')[i],.084,5)
+lamp('Flower cart',cart(.246,-.172,2.204),6,.364,'ffc97f',cart(.26,-.194,.81))
+
+for side,d,h in ((-1,-99.,6.21),(1,-96.2,6.62),(-1,-115.84,6.64),(1,-112.1,6.17)):
+    x = bank_x(side,d)+side*(3.592 if side==-1 else 2.51)
+    city_tree(x,d,bank_h(d),h,1.131,True,twigs=False)
+
+for x,d,h in ((30.857,-86.543,6.914),(34.926,-94.411,7.38),(-27.31,-87.72,7.11)):
+    city_tree(x,d,bank_h(d),h,1.162,True,twigs=False)
+    towpath_seat(Plot(x-1.952,d,bank_h(d),-1.104))
+
+for side,d in ((1,-86.681),(-1,-93.19),(1,-102.172),(-1,-107.54),(1,-119.15),
+               (-1,-122.018),(1,-132.628),(-1,-139.918)):
+    x = bank_x(side,d)+side*.923
+    foot = xyz(x,d,bank_h(d)+.024)
+    for a,b,r,k,m in ((0,.314,.161,.129,iron),(.311,.869,.104,.073,iron),
+                      (.856,2.957,.061,.043,iron),(2.896,3.124,.041,.169,iron),
+                      (3.121,3.606,.167,.241,'Lantern glass'),(3.598,3.843,.312,.043,iron)):
+        line(foot+up*a,foot+up*b,r,m,k,7)
+    finial(foot+up*3.871,.068,gold)
+    lamp('Quay light',foot+up*2.914,16,.293,'ffae63')
+
+from civic import strollers
+paths=[(side*span+bank_x(side,d),d,bank_h(d)+.026,count) for side,span,d,count in (
+       (-1,1.463,-38.39,2),(1,2.193,-46.271,1),(-1,1.847,-60.82,1),
+       (1,1.943,-72.88,2),(-1,1.562,-86.356,1),(-1,1.631,-103.847,2))]
+strollers('Canal walkers',8437,paths,['8c2931','485572','d28f37','1d3251','596561'],1.517)
+
+flush()
+
+# Two cross canals inland the roofscape tightens into smaller gables.
+# The lower ridge at the eastern bend leaves the gilded clock legible.
+from city_districts import District
+
+group('12  •  Binnenstad')
+slab(0,22.5,-.71,126,40,2.88,'Wharf')
+for i,(d,turn,veil) in enumerate(((10.74,-.119,.076),(22.83,.058,.126),(31.74,-.086,.22))):
+    block = District('Binnenstad • warehouses',1669+i,veil)
+    prng = block.rng
+    x = -47.
+    while x < 47:
+        w = prng.uniform(2.14,3.72)
+        mid = x+w/2
+        x += w+prng.uniform(.035,.176)
+        if i == 1 and abs(mid-7.61)<w/2+1.36:
+            continue
+        if i == 2 and abs(mid+10.45)<w/2+1.5:
+            continue
+        floors = prng.choice((3,4,4,4,5))
+        h = 6.819+.792*(floors-4)+.483*sin(mid*.467)+.27*cos(mid*1.1)
+        h -= .629*i+2.275*exp(-.086*(mid-7.61)**2)
+        style = prng.choice(('front','front','hip','gable'))
+        block.house(mid,d+.347*sin(mid*.452),.73,w,3.822,h,floors,
+                    prng.choice(('redbrick','timber','rose','brick','white','earth')),
+                    prng.choice(('slate','slate','tile','redtile','tile')),turn,
+                    style=style, dormers=i < 2, bays=3)
+    # At full orbit the far corners can see 55 m either side of
+    # the axis. Carry the last roof and ground courses past both edges.
+    for side,end in ((-1,-47.),(1,x)):
+        for j in range(3):
+            w = prng.uniform(3.46,4.73)
+            a = end+side*w*.5
+            h = prng.uniform(6.1,7.63)-i*.59
+            block.house(a,d+.316*sin(.8*a),.73,w,3.81,h,4,
+                        prng.choice(('brick','redbrick','timber','rose')),
+                        prng.choice(('slate','tile','zinc')),turn,
+                        style=prng.choice(('gable','hip','front')),bays=3)
+            end += side*(w+.13)
+    if i==2:
+        block.lantern(-10.45,d,.73,9.762,1.918,'brick','zinc',rot=-.19)
+    else:
+        for x in (-32.61,-23.62,-14.91,-1.67,12.17,17.89,26.31,32.61):
+            city_tree(x,d+2.79,.73,prng.uniform(6.8,8.36),1.013)

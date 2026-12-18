@@ -1,29 +1,36 @@
 """Copenhagen • Nyhavn from the south quay, in metres along and across the canal."""
 from random import Random
-from hillside import focus, foliage, obj
+from hillside import focus, foliage, obj, pitch
 
 tide = -2.46
 grade = 1.70
-along = .202
+along = .512
 inland = sqrt(1 - along**2)
 random = Random(1854)
 
-# Both crops share a pinhole and a 91 m reference plane. Match the union
-# vertically, then use the same pixels per metre for the landscape crop.
+# Look across the bow of the white cutter from above the opposite bank.
+# The longer lens keeps the distant houses close in scale to the first row.
 camera = sc.camera
-camera.location = xyz(0, -104, tide+15.7)
-camera.rotation_euler = xyz(0, 1, -2.6/focus).to_track_quat('-Z', 'Y').to_euler()
+sight = .138
+camera.location = xyz(0, -464, 70.9)
+camera.rotation_euler = xyz(0, 1, -sight).to_track_quat('-Z', 'Y').to_euler()
+camera.data.clip_end = 960
 
-# Move the painted sky and animated sun behind the far bank together.
+# Place the painted sky beyond the end of the canal, keeping the sun
+# above the ridge of pantiles in both crops.
 sky = obj('Harbour sky', None)
-sky.scale = (5.5,)*3
-sky.location = camera.location + (xyz(0, focus, -2.6) - back(0,4,84))*5.5
+sky.scale = (760/focus,)*3
+sky.location = camera.location + (xyz(.073, focus, -sight*focus+2.58) - back(0,4,84))*(760/focus)
 for layer in ('Sky','Afterglow'):
     sc.objects[layer].parent = sky
+for vertex in sc.objects['Sky'].data.vertices:
+    # Continue the sunset behind the low end of the street in the wide crop.
+    if vertex.co.z < 0:
+        vertex.co.z -= 7
 
 
 def harbour(t, v, h):
-    return -8.95 + along*t - inland*v, -10 + inland*t + along*v, tide + h
+    return along*(t-45) - inland*(v+4), inland*(t-45) + along*(v+4), tide + h
 
 
 def quay(t, v, h):
@@ -31,8 +38,8 @@ def quay(t, v, h):
 
 
 def promenade(u, v, h):
-    # One drafting unit on the rail and paving is 18 cm.
-    return quay(-27+.18*v, -14-.18*u, grade+.18*h)
+    # The cycle and its rail now sit along the café quay.
+    return quay(8+.18*u, .12-.18*v, grade+.18*h)
 
 
 class Parts(city_parts):
@@ -88,14 +95,14 @@ group('09  •  Nyhavn canal')
 
 def wave(i,j):
     # Cover the entire canal. Tighter sampling near the moorings.
-    t = -31 + .125*j + .00022*j*j
-    v = 1 - .17*i
+    t = -180 + .35*j if j < 420 else -33+.125*(j-420)+.00022*(j-420)**2
+    v = 1 - .156*i - .00086*max(0,i-160)**2
     z = .013*sin(1.64*t+.39*v+.54*cos(.68*v+.33*t)) + .007*sin(1.17*v-2.36*t)
     z += .003*sin(1.03*v+6.95*t) + .0017*sin(2.41*v-13.7*t)
     return quay(t,v,z)
 
 
-grid_mesh('Inlet',390,1000,wave,'Fjord')
+grid_mesh('Inlet',510,1420,wave,'Fjord')
 water_nodes = material('Fjord').node_tree.nodes
 water_nodes['Bump'].inputs['Distance'].default_value = .024
 water_nodes['Principled BSDF'].inputs['Roughness'].default_value = .069
@@ -159,11 +166,8 @@ for number,t,w,e,_,_,wall,roof,rise,_ in [*houses,corner]:
     cap.finish('Pan-tiled roof')
 
 bank = Parts()
-bank.block(142.5,20,(grade-1.2)/2,339,40,grade+1.2,'Herring')
+bank.block(98,20,(grade-1.2)/2,428,40,grade+1.2,'Herring')
 bank.finish('North quay • retaining wall')
-near = Parts()
-near.block(-48,-24,(grade-1.2)/2,42,128,grade+1.2,'Herring')
-near.finish('South quay • embankment')
 
 # Finish the block on the camera side, and close the opposite shore.
 group('10  •  Copenhagen roofscape')
@@ -171,10 +175,10 @@ bank_angle = atan2(inland,along)
 city_house(*harbour(-21.65,front_y+depth/2,grade),10.7,depth,14.6,
            'ochre','gable',bank_angle,floors=4,bays=4)
 south = Parts()
-south.block(142.5,-76,(grade-1.2)/2,339,24,grade+1.2,'Herring')
+south.block(66,-190,(grade-1.2)/2,492,24,grade+1.2,'Herring')
 south.finish('Opposite quay')
 for t in range(-18,307,18):
-    city_house(*harbour(t,-74,grade),18,11,random.uniform(12,17),
+    city_house(*harbour(t,-188,grade),18,11,random.uniform(12,17),
                random.choice(['sage','cream','brick','ochre']),rot=bank_angle+pi,
                floors=4,bays=5,detail=1)
 
@@ -299,7 +303,7 @@ for i in range(-9,110):
         docks.vertical(t,.4,grade,grade+.381,.119,'iron')
         docks.vertical(t,.4,grade+.328,grade+.432,.181,'iron')
 docks.finish('Granite coping, bollards and oak fenders')
-for t in (-8.37,5.1,27,42.6,61,80,101,129,158,196,245):
+for t in (-8.37,5.1,27,45.773,61,80,99.19,125.23,158,196,245):
     x,d,z = harbour(t,.65,grade)
     h = 8.07
     city_lamp(x,d,z,h=h,power=392)
@@ -513,9 +517,10 @@ def cutter(start, offset, length, beam, mast_height, paint, index):
 group('13  •  Historic vessels')
 hulls, masts = [], []
 cutter(20.5,-4.49,33.9,3.42,23.42,'Hull',0)
-cutter(70.8,-4.45,27.9,3.33,24.76,'Oxford',1)
-cutter(109,-4.28,28.8,3.07,19.76,'Hull',2)
+cutter(70.8,-5.14,27.9,3.33,24.76,'Oxford',1)
+cutter(110,-4.28,23.8,2.91,17.76,'Herring',2)
 cutter(147,-3.56,31.4,3.04,23.56,'Keel',3)
+cutter(-15,-4.35,22.8,3.01,18.54,'Keel',2)
 
 
 group('09  •  Masts and hulls')
@@ -536,7 +541,7 @@ for i in range(-17,18):
 for i in (-20,-19,-18,*range(18,34)):
     kerb.block(3.44*i,-.624,.061,3.413,1.556,.287,edge_random.choice(['stone','Sett 5','stone']))
 kerb.finish('Hammer-dressed granite kerb',promenade,.071)
-for i in range(85):
+for i in range(31):
     y = -1.89-i*.971
     for j in range(-50,80):
         x = 1.459*(j+.45*(i%2))
@@ -545,17 +550,7 @@ for i in range(85):
                      f'Sett {palette.randrange(6)}')
 stones.finish('Nyhavn • hand-laid setts',promenade,.069)
 
-# Carry the apron into the side street beyond the widest portrait crop.
-# Broader flags need no bevel and keep the extra geometry inexpensive.
-apron = Parts()
-for i in range(39):
-    for j in range(-25,40):
-        apron.block(2.918*(j+.45*(i%2)),-85.40-i*2.913,.019,2.87,2.86,.159,
-                    f'Sett {edge_random.randrange(6)}')
-apron.finish('South quay • paving flags',promenade)
-
-
-# Two pools of warm light from the south-side cafés beyond the frame.
+# Two pools of warm light from the cafés.
 lamp('South quay • terrace',promenade(1.5,-12.2,11.89),36,.44,'ffd198')
 lamp('South quay • street',promenade(18.83,1.14,11.65),19,.32,'ffc480')
 
@@ -761,39 +756,125 @@ for t,y in ((8.9,1.79),(11.61,2.18),(24.8,2.4),(43.7,2.39),(59,1.957),(97,1.53))
 tub(quay(-11.47,2.21,grade),.84,random=edge_random)
 petals.flush('Hydrangea panicles')['breeze'] = .38
 greenery.flush('Hydrangea leaves')['breeze'] = .38
-for t,y,h in ((7.7,4.64,8.786),(24.4,4.85,7.619),(40.12,4.32,6.254),
-              (58.6,4.67,6.31),(82,4.54,8.24),(113.6,4.58,7.9),(149,4.473,9.44),(202,4.32,9.66)):
-    city_tree(*harbour(t,y,grade),h,spread=.97,well=True)
+# The pollarded limes sit between neighbouring café terraces. Each short
+# bough carries separate lobes of foliage, leaving space to see the fork,
+# the hanging shoots and a little of the shopfront through the crown.
+limes, leaves_on_quay = Parts(), Parts()
+lime_green = [foliage('Nyhavn leaf '+str(i), col, (shade, (5.8,6.4,6.6),.013))
+              for i,(col,shade) in enumerate((
+                  ('38512d','293b25'),('516732','304127'),('6d8239','415d30'),
+                  ('92a048','596a29'),('b4bb61','859647')))]
+
+
+def linden(t, v, h):
+    rng = Random(round(t*181+.53*v))
+    u = rng.uniform
+    trunk = Vector((t,v,grade))
+    shoulder = trunk + Vector((u(-.024,.029),-.017,u(.378,.432)))*h
+    limes.vertical(t,v,grade-.063,grade+.121,.841,'stone',n=16)
+    limes.vertical(t,v,grade+.112,grade+.136,.757,'earth',n=16)
+    limes.lathe(t,v,[(grade+.092,.794),(grade+.192,.794),(grade+.192,.721),
+                     (grade+.136,.721)],'bronze',16)
+    limes.limb([trunk, trunk.lerp(shoulder,.411)+Vector((.046,.016,0)), shoulder],
+               .026*h, .016*h)
+
+    def spray(p, size, tint):
+        radius = Vector((size*u(.89,1.21),size*u(.746,.881),size*u(.887,1.259)))
+        angle = u(0,2*pi)
+        rings = []
+        # Tilted and offset rings avoid round, cottony silhouettes.
+        for dz,width in ((-.826,.471),(-.374,.936),(.341,.987),(.795,.571)):
+            angle += .344
+            ring = []
+            for j in range(7):
+                a = angle+j*2*pi/7
+                s = width*u(.726,1.208)
+                ring.append(p + Vector((radius.x*(s*cos(a)+.131*dz),
+                                        radius.y*s*sin(a),radius.z*(dz+u(-.229,.164)))))
+            rings.append(ring)
+        leaves_on_quay.strip(rings[:2],lime_green[max(0,tint-1)],True)
+        leaves_on_quay.strip(rings[1:],lime_green[tint],True)
+        leaves_on_quay.add(rings[0]+rings[3],[(6,5,4,3,2,1,0),(7,8,9,10,11,12,13)],
+                           lime_green[tint])
+        # Broad pointed sprays at the silhouette catch the evening light.
+        for j in range(9):
+            azimuth = angle+j*2.4
+            axis = Vector((cos(azimuth),sin(azimuth),u(-.63,.94)))
+            stem = p+axis*size*.616
+            point = p+axis*size*u(1.01,1.501)-up*size*.157
+            for sign in (-1,1):
+                edge = Vector((-axis.y,axis.x,u(-.33,.45)))*size*.383*sign
+                c = stem.lerp(point,.467)+edge*.507+up*size*.114
+                tip = point+edge*.684
+                tone = max(0,min(4,tint+rng.choice((-1,0,0,1))))
+                leaves_on_quay.add([stem,c-edge*.474,tip,c+edge*.494],
+                                  [(0,1,2),(0,2,3)],lime_green[tone])
+
+    for i in range(8):
+        a = 2.4*i + u(-.217,.248)
+        s = u(.181,.245) if i < 4 else u(.088,.142) if i < 7 else .012
+        branch = Vector((s*cos(a),s*sin(a)*.543,.149+.037*i+u(-.033,.034)))*h
+        elbow = shoulder + branch*.607-up*.034*h
+        bud = shoulder + branch
+        limes.limb([shoulder,elbow,elbow.lerp(bud,.412)],.0128*h,.0071*h)
+        leaves_on_quay.tube(elbow,bud,.008*h,'Bark',.0033*h,5)
+        tint = rng.choice((1,1,2) if i < 4 else (1,2,2,3))
+        spray(bud,h*u(.090,.115),tint)
+        for side in (-1,1):
+            angle = a+side*1.33
+            tip = bud+Vector((.107*cos(angle),.069*sin(angle),u(-.113,.097)))*h
+            spray(tip,h*u(.062,.086),rng.choice((tint,tint,2,3)))
+
+
+for t,y,h in ((4.11,4.34,8.786),(24.1,4.15,7.619),(40.12,4.12,6.848),
+              (58.6,4.1,6.94),(81.3,4.36,8.24),(114.1,4.3,7.9),(149,4.31,9.44),(193,4.11,9.66)):
+    linden(t,y,h)
+limes.finish('Nyhavn • pollarded limes')
+leaves_on_quay.finish('Linden canopy • Nyhavn')['breeze'] = .31
 
 
 group('17  •  Harbour cafés')
 surface('Parasol','fff8e9',.64,0,('edcfaa',(5,5,4),.003))
 surface('Cane','dfae71',.5,0,('ad6935',(6,6,8),.009))
+surface('Harbour canvas', 'f2d7ab', .75, texture=('cfaf83',(5,6,3),.004))
+surface('Mist canvas', 'd5ded6', .72, texture=('acbdb6',(6,5,4),.004))
+surface('Sewn edge', '91563c', .77)
+surface('Danish blue', '375060', .74)
 
 
 def terrace(t,y,r):
     b = Parts()
     detail = t<54
-    # Eight stitched canvas panels with a loose scalloped apron.
-    peak = grade+5.171 + r*.31
-    b.vertical(t,y,grade,peak+.089,.071,'Varnish',n=10)
-    b.vertical(t,y,peak-.021,peak+.116,.132,'Bronze trim',.067,10)
+    # A low cast iron foot and a warm timber spar remain visible between
+    # the two tables. Vary the hems and heights as the cafés change hands.
+    warm = int(t/26)%2 == 0
+    canvas = 'Harbour canvas' if warm else 'Mist canvas'
+    hem = 'Sewn edge' if warm else 'Danish blue'
+    peak = grade+4.122 + r*.321 + .122*sin(t*1.7)
+    b.vertical(t,y,grade,grade+.161,.415,'Oxford',.372,10)
+    b.vertical(t,y,grade+.155,grade+.343,.295,'iron',.202,10)
+    b.vertical(t,y,grade+.337,peak+.089,.122,'Wet oak',.107,10)
+    for z in (grade+.41, peak-1.471):
+        b.vertical(t,y,z-.084,z+.067,.159,'Bronze trim',n=10)
+    b.vertical(t,y,peak-.041,peak+.157,.166,'Bronze trim',.072,10)
     for i in range(8):
         a = i*pi/4+.17
         ends = [Vector((t+r*cos(v),y+r*sin(v),peak-r*.369)) for v in (a,a+pi/4)]
         p,q = ends
         apex = Vector((t,y,peak))
-        b.add([apex,p,q],[(0,1,2)],'Parasol' if i%2 else 'Limewash')
-        b.tube(p,apex,.017,'stone',n=5)
-        b.tube(p.lerp(apex,.239),(t,y,peak-1.15),.025,'Varnish',n=5)
+        b.add([apex,p,q],[(0,1,2)],'Parasol' if i%2 else canvas)
+        b.tube(p,apex,.029,'stone',n=5)
+        b.tube(p.lerp(apex,.239),(t,y,peak-1.47),.046,'Wet oak',n=5)
         edge = [p.lerp(q,j/6) for j in range(7)]
-        b.strip([[v-up*(.132+.058*sin(j*pi/6)) for j,v in enumerate(edge)],edge],'Parasol')
+        lower = [v-up*(.147+.088*sin(j*pi/6)) for j,v in enumerate(edge)]
+        b.strip([lower,edge],'Parasol')
+        b.strip([[v-up*.064 for v in lower],lower],hem)
 
     for side in (-1,1):
         x = t+side*r*.41
         b.vertical(x,y,grade,grade+.102,.361,'iron')
-        b.vertical(x,y,grade,grade+1.29,.061,'iron')
-        b.vertical(x,y,grade+1.223,grade+1.302,.686,'Varnish',n=12)
+        b.vertical(x,y,grade,grade+1.29,.082,'iron')
+        b.vertical(x,y,grade+1.19,grade+1.302,.686,'Varnish',n=12)
         b.vertical(x,y,grade+1.302,grade+1.335,.692,'Cane',n=12)
         b.vertical(x+.178,y,grade+1.34,grade+1.581,.091,'opal')
         for guest in (-1,1):
@@ -814,7 +895,7 @@ def terrace(t,y,r):
         lamp('Table lantern',quay(t,y-.451,grade+2.637),66,.584,'ffb96d')
 
 
-for t,r in ((-8,2.583),(-2,2.47),(3,2.28),(14.6,2.631),(20.38,2.71),(30.36,2.53),(35.86,2.48),
+for t,r in ((-8,2.583),(-2,2.47),(14.6,2.631),(20.38,2.71),(30.36,2.53),(35.86,2.48),
             (47.9,2.57),(53.88,2.69),(67,2.51),(72.76,2.57),(87.7,2.6),(94.28,2.48),
             (121.5,2.71),(131,2.6),(143,2.44)):
     terrace(t,3.337,r)
@@ -903,7 +984,7 @@ b.lathe(0,0,[(5.15,.353),(5.221,.399),(5.307,.339),(5.409,.232),(5.62,.168),
              (6.442,.051),(6.651,.023)],'copper',8)
 b.vertical(0,0,6.622,6.862,.024,'Bronze trim')
 b.tube((-.14,0,6.796),(.14,0,6.796),.018,'Bronze trim')
-b.finish('Copper lantern',lambda x,y,z: quay(322+5*y,-9-5*x,grade+5*z))
+b.finish('Copper lantern',lambda x,y,z: quay(67+4.1*x,28+4.1*y,grade+4.1*z))
 
 
 group('20  •  Quayside fragments')
@@ -937,3 +1018,124 @@ for level in (1,2):
     sill = grade+(level+.49-.305)*(e-grade)/floors
     city_planter(*harbour(right_bay,front_y-.379,sill-.47),2.118,.443,.314,
                  mat='bottle',rot=bank_angle)
+
+# Continue past the old end wall. In the wide view the camera can now
+# follow the street to the left of the moorings.
+for i,wall in enumerate(('brick','cream','white','sage','ochre','brick')):
+    t = -34.5-15*i
+    city_house(*harbour(t,front_y+depth/2,grade),15,depth,15+i%3,wall,
+               'front' if i%3==1 else 'gable',bank_angle,floors=4,bays=4)
+    city_tree(*harbour(t-2,3.9,grade),6.8,well=True)
+    city_lamp(*harbour(t+4,.65,grade),h=6.5)
+    b = Parts()
+    b.block(t,.37,grade-.22,15,1.08,.55,'stone')
+    b.block(t,.11,.45,15,.31,1.62,'Tide mark')
+    b.finish('West quay')
+
+# Beyond the quayside, three streets converge towards the copper church.
+# Preserve a small court for the bell tower and an open square beneath the
+# drum. The parallel rows retain the changing angle of the quay on tilt.
+from city_districts import District
+
+group('21  •  Frederiksstaden')
+# Groups in the courtyards are seen over the rooftops. Keep their
+# colours in the same evening haze as the masonry on either side.
+garden_haze = District('Linden canopy • courtyard',1767,.34)
+gr = garden_haze.rng
+urban_trees = city_parts()
+
+
+def courtyard_lime(x,d,z,h,span):
+    b = urban_trees
+    stem = Vector((x,d,z))
+    fork = stem+Vector((gr.uniform(-.016,.023)*h,0,h*.44))
+    b.tube(stem,fork,h*.0188,'Bark',h*.0128,7)
+    for i in range(12):
+        a = i*2.4+gr.uniform(-.146,.224)
+        r = h*span*gr.uniform(.109,.159)
+        spread = h*span*(1-i/12)*gr.uniform(.137,.206)
+        q = fork+Vector((spread*cos(a),spread*sin(a),h*(.168+.023*i)))
+        b.tube(fork,q,h*.009,'Bark',h*.0036,5)
+        ring = [q+Vector((r*cos(a+j*pi/3),r*sin(a+j*pi/3),r*gr.uniform(-.33,.24)))
+                for j in range(6)]
+        tip = q+Vector((.071*r,.158*r,r*gr.uniform(.867,1.147)))
+        faces = [(i,(i+1)%6,6) for i in range(6)]+[(i,7,(i+1)%6) for i in range(6)]
+        b.add(ring+[tip,q-up*r],faces,gr.choice(('4a633a','5b743b','797932','8f9438')))
+
+
+infill = Parts()
+infill.block(114,65,.25,451,50,2.9,'Herring')
+infill.finish('Paved courtyards')
+for row,(v,depth,veil) in enumerate(((26,11,.067),(46,14,.139),(72,13,.253))):
+    street = District('Merchant courtyards',1826+row,veil)
+    r = street.rng
+    t = -67+row*46
+    while t < 320:
+        w = r.uniform(10.1,16.7)
+        mid = t+w/2
+        t += w
+        if row == 0 and abs(mid-67) < w/2+3.6:
+            continue
+        if row == 2 and abs(mid-229.4) < w/2+9.6:
+            continue
+        floors = r.choice((3,4,4,4,5) if row < 2 else (3,3,4,4,4))
+        style = r.choice(('hip','gable','hip','front','gable','gable'))
+        off = r.uniform(-.88,.88)
+        height = floors*r.uniform(3.48,4.09)
+        angle = bank_angle
+        if row == 2:
+            off += 1.137*sin(mid*.153)
+            angle += .061*sin(mid*.127)
+            height *= .886 + .108*sin(mid*.124)
+        street.house(*harbour(mid,v+off,grade),w-(.604 if row==2 else 0),depth,
+                     height,floors,
+                     r.choice(('white','sage','rose','cream','ochre','brick','redbrick')),
+                     r.choice(('slate','tile','redtile','tile','zinc')),angle,
+                     style=style, dormers=row < 2, chimneys=r.choice((1,1,2)))
+        if row != 2 and r.random() < .2:
+            x,d,z = harbour(t-1.17,v+depth/2+2.1,grade)
+            ht = r.uniform(15.6,21.7)
+            if abs(x-31.95) < 15.284:
+                ht *= .679
+            courtyard_lime(x,d,z,ht,r.uniform(.91,1.18))
+    if row == 2:
+        church = District('Marble church',1749,.169)
+        church.lantern(*harbour(229.4,68.62,grade),29.21,17.64,'stone',dome=True,rot=bank_angle)
+
+
+# Beyond the diagonal of Nyhavn are shorter streets, with the distant
+# roofs offset against one another. Work directly in camera-local metres.
+# The church sits in a clear square where the two street grids meet.
+group('22  •  The streets beyond the canal')
+slab(-68,166,-1.8,154,118,1.94,'Herring')
+for row,(road,start,end,veil) in enumerate(((126,-143,-26,.392),
+                                           (171,-142,1,.472),(204,-146,9,.602))):
+    district = District('Old Copenhagen • pantiles',1712+row,veil)
+    rd = district.rng
+    x = start
+    turn = .097 if row == 0 else -.141 if row == 1 else .063
+    while x < end-4.1:
+        w = min(rd.uniform(7.4,13.9),end-x)
+        mid = x+w/2
+        x += w + rd.uniform(.298,1.373)
+        if row == 1 and abs(mid+41.48) < w/2+4.96:
+            continue
+        d = road + rd.uniform(-2.17,1.929)+turn*(mid+63)
+        floors = rd.choice((3,3,3,4) if row == 0 else (2,3,3))
+        h = floors*rd.uniform(2.64,3.309)*(1.+.122*cos(mid*.141))
+        if row:
+            h *= .876 + .106*sin(mid*.218)
+        district.house(mid,d,-.839,w-.319,rd.uniform(6.92,10.84),h,floors,
+                       rd.choice(('white','sage','rose','cream','ochre','brick')),
+                       rd.choice(('slate','tile','tile','redtile','zinc')),turn+rd.uniform(-.048,.061),
+                       style=rd.choice(('hip','gable','hip','front','hip')),bays=4,
+                       dormers=row!=2 and sin(mid*1.153)>.0, chimneys=rd.choice((0,1,1,1,2)))
+    if row == 1:
+        district.lantern(-41.48,166.27,-.838,20.018,4.42,'brick',rot=turn)
+        district.house(-40.08,176.61,-.837,9.07,12.46,8.117,2,'brick','copper',
+                       turn,style='front',rise=4.688,bays=3,chimneys=0)
+for x,d,count in ((-98,144,3),(-69,147,3),(-58,151,2),(-29,153,2),(-10,186,3)):
+    for i in range(count):
+        courtyard_lime(x+i*4.528,d+gr.uniform(-2.13,2.51),-.854,
+                       gr.uniform(9.15,14.38),gr.uniform(.919,1.181))
+garden_haze.finish(urban_trees,0,0,0)['breeze'] = .147

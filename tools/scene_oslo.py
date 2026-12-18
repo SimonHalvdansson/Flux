@@ -1,7 +1,12 @@
 """Bjørvika, across the water towards the opera, Barcode and the wooded ridge."""
 import numpy as np
 import random
-from hillside import bevel, color, key, moments
+from hillside import aim_camera, bevel, color, key, moments
+
+# Centre the complete diagonal quay, leaving room for the kayak under
+# the folds of the Opera House and the Barcode skyline behind them.
+incline = 12.44
+aim_camera(xyz(2.65,-224*cos(incline*pi/180),2.52+224*sin(incline*pi/180)),incline)
 
 surface('Bianco Carrara','fffdfa',.41,texture=('cecfd5',(1.7,3.6,.77),.005))
 surface('Pearl marble','fcfcfe',.4,texture=('d9d5d5',(1.7,3,.93),.004))
@@ -101,7 +106,7 @@ def curtain(bl,br,tr,tl,bays,levels=2,posts=.052):
 
 waterline = -.68
 group('10  •  Inner Oslofjord')
-water(waterline)
+water(waterline,near=-111,far=13,setback=109)
 # The sheltered basin has smaller ripples than the open fjord.
 inlet = bpy.data.objects['Inlet']
 inlet.scale.z = .64
@@ -459,8 +464,8 @@ class GeometryBatch:
         return mesh(name,self.vs,self.fs,self.mats,smooth,self.indices)
 
 group('10  •  Dronning Eufemias gate')
-slab(0,19.86,-.61,60,18.78,1.41,'Slate paver')
-slab(0,19.93,.098,60,18.96,.12,'Museum limestone')
+slab(0,19.86,-.61,100,18.78,1.41,'Slate paver')
+slab(0,19.93,.098,100,18.96,.12,'Museum limestone')
 for material_name,tone in [('Champagne','bc9a72'),('Mill aluminium','d7d9d9'),
                            ('Umber','644b41'),('Sand white','ded8cc'),
                            ('Ocean','48616a'),('Ceramic','32383b')]:
@@ -579,31 +584,52 @@ office(-25.39,20.65,3.45,2.83,4.41,-.37,10,9,'Mill aluminium','marble')
 office(25.28,15.13,2.98,2.85,3.21,-.28,7,7,'Umber','wood')
 office(-23.98,14.27,3.18,3.02,3.82,-.28,8,6,'Ceramic','stack')
 office(-27.49,14.59,3.06,2.87,2.96,-.29,7,8,'Ocean','glass')
+for specs in [
+    (-29.37,20.78,3.72,3.25,4.73,-.25,10,8,'Umber','wood'),
+    (-33.55,21.32,3.42,3.81,3.18,-.28,7,8,'Sand white','stack'),
+    (-37.91,20.66,4.19,2.78,4.41,-.21,9,9,'Ocean','glass'),
+    (-42.21,19.8,3.67,3.22,3.52,-.18,8,8,'Champagne','wood'),
+    (-46.44,19.23,3.91,2.68,3.65,-.23,8,9,'Ceramic','glass'),
+    (-32.41,15.12,4.24,3.82,2.38,-.19,5,9,'Mill aluminium','marble'),
+    (-37.89,14.55,4.86,3.09,3.03,-.23,7,10,'Umber','wood'),
+    (-43.12,14.67,4.13,2.92,2.74,-.06,6,9,'Titanium','glass'),
+    (29.28,21.77,3.53,3.12,4.07,-.25,9,8,'Sand white','stack'),
+    (33.14,21.08,3.1,3.53,3.57,-.25,8,7,'Ocean','glass'),
+    (37.06,21.33,3.82,3.12,4.49,-.21,10,8,'Umber','wood'),
+    (41.94,21.17,4.64,3.04,3.88,-.25,8,9,'Mill aluminium','marble'),
+    (46.83,20.04,3.48,2.94,3.62,-.14,8,8,'Champagne','glass'),
+    (30.35,15.16,4.68,3.35,2.91,-.17,6,10,'Ceramic','glass'),
+    (35.88,14.91,4.06,3.34,3.72,-.18,8,9,'Sand white','stack'),
+    (40.74,15.61,3.81,3.89,2.64,-.09,6,8,'Umber','wood'),
+    (45.62,15.34,4.69,3.92,2.81,-.12,6,9,'Ocean','glass'),
+]:
+    office(*specs)
 rng.setstate(street_state)
 
-# The ridge beyond Barcode rises above the fly tower and continues past
-# the widest crop. The outer stands soften the edges on the far shore.
+# The hillside starts immediately behind the offices, with broad stands of
+# birch below the crest and a lower saddle towards the opening of the fjord.
 group('10  •  Ekeberg')
 def elevation(x,d):
-    climb = max(0,min(1,(d-27.6)/15))
-    height = 4.72+2.25*exp(-.014*(x-.8)**2)+.28*sin(.34*x)+.097*sin(1.22*x)
-    return height*(.28+.72*climb)+.134*sin(.89*x+.55*d)+.097*sin(.36*x-.89*d)
-surface('Hillside earth','485449',texture=('212e32',(.76,.41,.67),.064))
-grid_mesh('Wooded ridge',272,64,lambda i,j:xyz(i*.25-34,27.6+j*15/64,
-          elevation(i*.25-34,27.6+j*15/64)),'Hillside earth')
-surface('Close spruce','263e34',.9,texture=('192d31',(6,9,11),.038))
-surface('Distant spruce','394c49',.86,texture=('233e36',(9,9,12),.037))
-surface('Canopy','475739',.86,texture=('324436',(7.9,9.3,9.8),.042))
-surface('Gilt leaves','636337',.81,texture=('434629',(6,9,11),.044))
-surface('High birch','58683b',.86,texture=('2e4834',(6,9,11),.045))
-surface('Pine ridge','263531')
+    climb = max(0,min(1,(d-26.1)/11))
+    height = 4.19+1.731*exp(-.009*(x-11)**2)+1.163*exp(-.014*(x+24)**2)
+    height += .318*sin(.33*x)+.106*sin(.88*x)
+    return height*(.139+.861*climb)+.083*sin(.89*x+.55*d)+.062*sin(.36*x-.89*d)
+surface('Hillside earth','425346',texture=('2c413b',(.46,.31,.47),.017))
+grid_mesh('Wooded ridge',384,44,lambda i,j:xyz(i*.3-57.6,26.1+j*.25,
+          elevation(i*.3-57.6,26.1+j*.25)),'Hillside earth')
+surface('Close spruce','30483d',.9)
+surface('Distant spruce','374b47',.86)
+surface('Canopy','43553b',.86)
+surface('Gilt leaves','57603e',.81)
+surface('High birch','4d5f41',.86)
+surface('Pine ridge','303f3d')
 
 def mist(mat,amount):
     tree=material(mat).node_tree
     blend = tree.nodes.new('ShaderNodeMixShader')
     blend.inputs[0].default_value = amount
     veil = tree.nodes.new('ShaderNodeEmission')
-    tints = dict(dawn='c5a0b3',evening='b2b4bd',dusk='886886',night='505781',day='c1d6f5')
+    tints = dict(dawn='b898a8',evening='8e9ba6',dusk='766582',night='3f4b69',day='a2bacd')
     for frame,phase in moments:
         key(veil.inputs[0],'default_value',color(tints[phase]),frame)
     tree.links.new(tree.nodes['Principled BSDF'].outputs[0],blend.inputs[1])
@@ -611,18 +637,17 @@ def mist(mat,amount):
     tree.links.new(blend.outputs[0],tree.nodes['Material Output'].inputs[0])
 
 for m in ('Hillside earth','Close spruce','Distant spruce','Canopy','Gilt leaves','High birch','Pine ridge'):
-    mist(m,.235)
-    material(m).node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value=.18
+    mist(m,.461)
+    material(m).node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value=.12
 forest = GeometryBatch()
 growth = random.Random(31458)
-def tree_top(x,d,h,spruce=False,raise_by=0):
-    base = xyz(x,d,elevation(x,d)-h*.19+raise_by)
-    mat = choose(['Close spruce','Distant spruce','Pine ridge'] if spruce else
-                 ['High birch','Canopy','Canopy','Canopy','Distant spruce','Gilt leaves'])
-    # Birch and spruce form broader stands at a distance.
-    stand = sin(x*.85+d*1.3)+.62*cos(x*1.27-.58*d)+.48*sin(d*2.7-x*1.87)
-    if not spruce and growth.random()<.8:
-        mat = 'Canopy' if stand<.54 else 'High birch' if stand<1.62 else 'Gilt leaves'
+def tree_top(x,d,h,spruce=False):
+    base = xyz(x,d,elevation(x,d)-h*.215)
+    stand = sin(x*.44+d*.79)+.62*cos(x*.89-.48*d)+.27*sin(d*.97-x*1.14)
+    if spruce:
+        mat = 'Close spruce' if stand<-.44 else 'Distant spruce' if stand<.79 else 'Pine ridge'
+    else:
+        mat = 'Canopy' if stand<.31 else 'High birch' if stand<1.23 else 'Gilt leaves'
     # Pin the crown to its lower ring. A compact round cap and a ragged
     # whorl partway up the spruce break the triangular silhouette at the crest.
     radii = [(.05,.29),(.46,.147),(.39,.207),(.96,.014)] if spruce else [
@@ -632,40 +657,49 @@ def tree_top(x,d,h,spruce=False,raise_by=0):
     orientation = growth.random()*pi
     lean = growth.uniform(-.11,.11)
     for j,(z,r) in enumerate(radii):
-        # Keep the separate scatter of houses, streets and boats reproducible.
-        sample = growth.uniform if spruce and j==2 else rand
         for k in range(5):
             a = k*2*pi/5+.21*j+orientation
-            radius = r*sample(.89,1.19)
-            vs.append(base+xyz(radius*cos(a)+z*lean,radius*sin(a),z*sample(.96,1.057))*h)
+            radius = r*growth.uniform(.91,1.16)
+            vs.append(base+xyz(radius*cos(a)+z*lean,radius*sin(a),z*growth.uniform(.96,1.057))*h)
             if j:
                 p,q = 5*j+k,5*j+(k+1)%5
                 fs.append((p-5,q-5,q,p))
     forest.append(vs,fs+[tuple(range(len(vs)-5,len(vs)))],mat)
 
-def woodland(left,right,trees,crest,count,understory):
-    for i in range(trees):
-        x,d = rand(left,right),rand(31.7,42.56)
-        reach = .66+.34*min(1,(42.6-d)/4.1)
-        h = rand(.299,.502)*reach
-        tree_top(x,d,h,d>41.73 or rand(0,1)<.14)
-    for i in range(count):
-        tree_top(i*.06+crest+growth.uniform(-.055,.055),42.6-growth.random()*.19,
-                 rand(.083,.224)*(.81+.25*sin(i*.16)),True)
-    for i in range(understory):
-        x,d = rand(left,right),rand(34.6,41.78)
-        tree_top(x,d,rand(.11,.262),rand(0,1)<.36,rand(.142,.296)*min(1,(42.6-d)/3.7))
-
-woodland(-18.3,18.3,6570,-18.6,620,4260)
-ridge_state = rng.getstate()
-woodland(-33,-18.3,2640,-33,245,1712)
-woodland(18.3,33,2640,18.6,245,1712)
-# A broken line of smaller, irregular stands softens the canopy at the ridge.
-for i in range(2100):
-    x,d = rand(-33,33),rand(41.69,42.56)
-    tree_top(x,d,rand(.081,.19),growth.random()<.38,raise_by=.023)
-rng.setstate(ridge_state)
+# Individual needles would sparkle on a moving phone. Model the crowns
+# and plant them in small stands, tapering off on the distant skyline.
+for i in range(8600):
+    x,d = growth.uniform(-54,54),growth.uniform(29.4,37.08)
+    reach = .51+.49*min(1,(37.1-d)/2.72)
+    h = growth.uniform(.351,.671)*reach
+    tree_top(x,d,h,d>36.33 or growth.random()<.145)
+for i in range(1375):
+    x = i*.08-55+growth.uniform(-.048,.048)
+    tree_top(x,37.1-growth.random()*.123,
+             growth.uniform(.119,.276)*(.87+.21*sin(x*1.89)),True)
 forest.flush('Oslo hills',True)
+
+# The terraces stop below the forest line. Two softer northern ridges in
+# the same far pass give the woods a receding silhouette behind Barcode.
+for j,(name,depth,crest,tint,veil) in enumerate([
+    ('Marka woodland',47.1,5.64,'415459',.625),
+    ('Marka horizon',59.5,5.26,'445773',.793),
+]):
+    surface(name,tint,.87,texture=('304045',(.93,.86,1.37),.004))
+    mist(name,veil)
+    edge = random.Random(1229+j)
+    tips = [edge.uniform(-.053,.143) for _ in range(1131)]
+    def hillside(i,k):
+        x = i*.114-64.41
+        d = depth-5.+k*.8
+        rolling = (1.13*cos(x*.136+j*2.67)+.49*sin(.291*x+2*j)
+                   +.29*cos(.68*x+.501)+.175*sin(1.19*x+1.84*j))
+        # Carry the wooded flank down behind the valley floor, including
+        # the two saddles visible from the camera near the quay.
+        slope = max(0., (6-k)/6)
+        needles = tips[i] * max(0.,1.-.36*abs(k-6))
+        return xyz(x,d,crest+rolling+needles-12*slope**2-.095*max(0,k-6)**2)
+    grid_mesh('Oslo hills • '+name,1130,10,hillside,name)
 
 # Houses picked out between the trees share the hill's atmospheric haze.
 walls = ['958575','855545','aca194','b19a7f']
@@ -674,9 +708,9 @@ surface('Hill lamp','ffae53',glow=1.8)
 surface('Hill window','263345')
 for m in walls+shingles+['Hill window','Hill lamp']:
     mist(m,.197)
-for i in range(49):
-    x = choose([-12.7,-3.15,.87,11.6]) + rand(-2,2)
-    d = rand(37.33,40.53)
+for i in range(62):
+    x = choose([-36,-25.6,-12.7,-3.15,.87,11.6,15.7,28.3,36.7]) + rand(-2,2)
+    d = rand(33.33,36.29)
     z = elevation(x,d)+.067
     w,l,h = rand(.19,.387),rand(.25,.432),rand(.178,.318)
     slab(x,d,z+h*.36,w,l,h,choose(walls))
@@ -695,7 +729,7 @@ surface('Buoyancy vest','ffac07',.53)
 surface('Storm jacket','182032')
 surface('Sunlit face','a66548')
 surface('Wake','90b5c6',.196,.19,glow=.035)
-kayak = xyz(4.16,-24.21,waterline)
+kayak = xyz(-2.05,-14.68,waterline)
 forward = xyz(-.795,.609,0).normalized()
 near_side = up.cross(forward)
 boat_angle = atan2(forward.y,forward.x)
@@ -785,9 +819,11 @@ for j in range(2):
 
 # On either side of the opera island the urban quay slips into view.
 group('10  •  Waterfront walk')
-for a,b in ((-19,-10.14),(14.72,19),(-29.8,-19),(19,29.8)):
+for a,b in ((-19,-10.14),(14.72,19),(-29.8,-19),(19,29.8),(-49.8,-29.8),(29.8,49.8)):
     city_quay(a,10.46,b,10.46,.173,1.18,.28,'stone')
-    city_rail(a,10.37,b,10.37,.172,.324,'iron')
+    for l,r in [(-49.8,-32.4),(-20.5,20.74),(31.83,49.8)]:
+        if max(a,l)<min(b,r):
+            city_rail(max(a,l),10.37,min(b,r),10.37,.172,.324,'iron')
     for j in range(round((b-a)/1.36)):
         x = a+.61+1.31*j
         city_tree(x,11.28,.153,h=rand(1.33,2.14),spread=1.35,well=True)
@@ -885,3 +921,200 @@ for edge in (left,right):
     for j in range(12):
         p = start.lerp(end,j/11)+edge
         beam(p,p+up*.331,.026,'Titanium')
+
+# A handful of visitors gives the public roof and its granite steps
+# a human scale. Place their shoes directly on the promenade stones.
+group('10  •  On the marble steps')
+def visitor_on_quay(x,inset,angle,h,coat,scarf,skin,stride=0):
+    origin = xyz(x,edge_d(x)+inset,.011)
+    front = xyz(cos(angle),sin(angle),0)
+    side = up.cross(front)
+    def point(u,v,z):
+        return origin + (front*u+side*v+up*z)*h
+    def oval(u,v,z,w,d,r,paint):
+        ob = ball(point(u,v,z),(w*h,d*h,r*h),paint)
+        ob.rotation_euler.z = angle-yaw
+    def limb(p,q,r,s,m):
+        rod(point(*p),point(*q),h*r,m,h*s,n=7)
+    for sign in (-1,1):
+        foot = stride*sign
+        knee = (.043+foot*.62,sign*.054,.256)
+        limb((0,sign*.052,.513),knee,.051,.044,'384353')
+        limb(knee,(foot,sign*.066,.043),.043,.028,'384353')
+        oval(foot+.029,sign*.066,.029,.072,.041,.028,'251f1a')
+        elbow = (-.038-foot*.49,sign*.138,.628)
+        limb((0,sign*.117,.769),elbow,.049,.042,coat)
+        limb(elbow,(.058-foot*.69,sign*.13,.479),.042,.026,coat)
+        oval(.058-foot*.69,sign*.13,.466,.024,.026,.041,skin)
+    oval(.002,0,.638,.091,.127,.204,coat)
+    oval(.005,0,.481,.095,.119,.077,coat)
+    oval(.015,0,.827,.098,.094,.049,scarf)
+    limb((.019,.052,.827),(.097,.038,.692),.032,.029,scarf)
+    oval(.02,0,.913,.071,.063,.089,skin)
+    oval(-.006,0,.932,.064,.068,.074,'472e1d')
+    oval(.006,0,.967,.083,.071,.053,coat)
+
+
+visitor_on_quay(-6.16,2.41,1.39,.807,'303c4d','d19151','cc8b65',.076)
+visitor_on_quay(-5.67,2.28,1.68,.748,'a95433','fbefc9','d69c73',-.057)
+visitor_on_quay(.37,1.68,-.38,.813,'264657','782e23','8e5037',.146)
+visitor_on_quay(7.27,1.91,-1.48,.81,'41495a','b28340','ad6845')
+visitor_on_quay(7.86,1.97,-2.21,.758,'b27e49','344658','d69879')
+
+# The eastern gallery stands on its own island. Its bent aluminium screen
+# rises over the low glazed hall, distinct from the rectangular offices.
+group('10  •  Munch brygge')
+surface('Gallery screen','81939e',.52,.34,('647684',(7,3,.79),.004))
+slab(26.285,6.29,-.48,11.09,8.54,1.24,'Interlock')
+slab(26.285,6.29,.115,11.09,8.54,.091,'Museum limestone')
+for a,b in [((20.74,10.46),(20.74,2.02)),((20.74,2.02),(31.83,2.02)),
+            ((31.83,2.02),(31.83,10.46))]:
+    city_quay(*a,*b,.171,1.223,.35,'stone',rail=.332)
+for i in range(6):
+    city_lamp(21.24+i*1.994,2.443,.166,.989,'modern',2.7)
+for x in (21.66,30.72):
+    for d in (4.05,6.32,8.59):
+        city_tree(x,d,.161,1.961,1.49,well=True)
+leaves.flush('Gallery lindens')['breeze'] = .22
+
+
+def exhibition_hall(x,d):
+    office(x,d,6.97,4.63,1.337,-.108,2,15,'Mill aluminium','glass')
+    u,v = xyz(cos(-.108),sin(-.108),0),xyz(-sin(-.108),cos(-.108),0)
+    origin = xyz(x+.57,d,.15)
+    def corner(a,b,z):
+        shift = max(0,z-4.81)*.487
+        return origin+u*(a-shift)+v*b+up*z
+    # Light glints along the folded edges of the metal fins. Thin bands
+    # of glazing separate them at the restaurant and the upper galleries.
+    corners = [(-1.823,-2.032),(1.823,-2.032),(1.823,2.032),(-1.823,2.032)]
+    screen = GeometryBatch()
+    for a,b in zip(corners,corners[1:]+corners[:1]):
+        a0,b0 = corner(*a,0),corner(*b,0)
+        across = b0-a0
+        front = across.cross(up).normalized()
+        for low,high,n in [(1.37,4.81,7),(4.81,7.39,5)]:
+            skin = [corner(*a,low),corner(*b,low),corner(*b,high),corner(*a,high)]
+            screen.append(skin,[(0,1,2,3)],'Office green')
+            for j in range(n):
+                z0 = low+(high-low)*j/n
+                z1 = low+(high-low)*(j+1)/n
+                p = corner(*a,z0)+front*.019
+                q = corner(*a,z1)+front*.019
+                screen.panel(p+across*.5,across*.515,-front*.065,up*.021,'Titanium')
+                glass = (j in (0,n-1) and high>5) or (j==4 and high<5)
+                for i in range(26):
+                    c = p+across*((i+.5)/26)
+                    if glass:
+                        if (i+3*j)%15 in (3,4,11):
+                            points = [c+front*.014+across*t+(q-p)*s for t,s in
+                                      [(-.018,.061),(.018,.061),(.018,.912),(-.018,.912)]]
+                            screen.append(points,[(0,1,2,3)],'Office curtains')
+                        screen.panel(c+front*.036+(q-p)*.5,across*.0019,-front*.032,(q-p)*.5,'Brushed aluminium')
+                    else:
+                        width = .016 if i%8 else .011
+                        mat = 'Gallery screen' if (i+5*j)%11 else 'Brushed aluminium'
+                        screen.panel(c+(q-p)*.5+front*.019,across*width+front*.017,
+                                     -front*.019,(q-p)*.471,mat)
+    screen.flush('Bent screen')
+    plate('Roof terrace',[corner(*a,7.44) for a in corners],.094,'Titanium')
+
+
+exhibition_hall(26.33,6.53)
+
+# On the opposite bank granite steps lead down to a timber pontoon.
+group('10  •  Ferry landing')
+for i in range(9):
+    slab(-26.45,10.37-.368*i,-.514-.036*i,11.9,.389,1.36-.071*i,'Interlock')
+slab(-26.45,6.785,waterline+.072,11.97,1.19,.192,'Black spruce')
+for i in range(7):
+    slab(-26.45,6.276+i*.17,waterline+.18,11.99,.159,.039,'Sauna boards')
+for i in range(7):
+    p = xyz(-32.08+1.855*i,6.16,waterline)
+    rod(p-up*.47,p+up*.435,.095,'Black spruce')
+    rod(p+up*.403,p+up*.46,.105,'Titanium')
+    if i%2==0:
+        city_lamp(-32.08+1.855*i,8.424,-.221,1.21,'modern',2.68)
+
+
+def harbour_ferry(x,d):
+    # The hull narrows at both ends below the wheelhouse windows.
+    def point(u,v,h):
+        return xyz(x+u,d+v,waterline+h)
+    def cabin(u,v,z,w,l,h,m):
+        slab(x+u,d+v,waterline+z,w,l,h,m,.013)
+    outline = [(-3.39,-.46),(-2.67,-.94),(2.67,-.94),(3.39,-.46),
+               (3.39,.46),(2.67,.94),(-2.67,.94),(-3.39,.46)]
+    for z,h,m,factor in [(.218,.38,'Office blue',1),(.398,.202,'Pearl marble',1.009),
+                         (.461,.078,'Float',1.032),(.516,.068,'Pearl marble',1.011)]:
+        plate('Harbour ferry',[point(u*factor,v*factor,z) for u,v in outline],h,m)
+    cabin(0,0,.786,5.18,1.588,.584,'Office shade')
+    cabin(0,0,1.103,5.56,1.81,.107,'Pearl marble')
+    cabin(.151,0,1.304,1.51,1.232,.363,'Office blue')
+    cabin(.151,0,1.511,1.726,1.449,.089,'Bianco Carrara')
+    cabin(.151,0,1.58,.591,.576,.103,'Aluminium')
+    for side in (-1,1):
+        for i in range(15):
+            x0 = -2.424+i*.348
+            cabin(x0,.801*side,.774,.297,.057,.42,
+                  'Office warmth' if i%5 in (0,3) else 'Office green')
+            cabin(x0,.81*side,.976,.31,.035,.056,'Aluminium')
+        for i in range(5):
+            cabin(.149+.295*(i-2),.63*side,1.302,.264,.037,.237,'Office green')
+        for i in (-2,-1,1,2):
+            rod(point(i*1.118,side*.939,.184),point(i*1.118,side*.981,.501),.082,'Float')
+        cabin(2.039*side,0,1.234,.72,1.187,.174,'Pearl marble')
+        cabin(2.039*side,0,1.333,.684,.735,.066,'Lifering')
+        q = point(2.859*side,.7,.538)
+        rod(q,xyz(x+side*3.713,6.16,waterline+.34),.019,'Harbour brass')
+        rod(q,q+up*.27,.058,'Titanium')
+        city_rail(x+side*3.02,d-.445,x+side*3.02,d+.445,waterline+.511,.293)
+    rod(point(.186,0,1.569),point(.186,0,2.089),.032,'Titanium',.017)
+    rod(point(-.094,0,1.814),point(.466,0,1.814),.035,'Pearl marble')
+    ball(point(.186,0,2.123),(.046,)*3,'Cove lamp')
+
+
+harbour_ferry(-26.55,4.89)
+
+# Behind Barcode, the shorter painted buildings climb towards the
+# forest. Build the older street fronts in three steps, seated on
+# Ekeberg's ground profile. A blue glass tower punctuates the station end.
+from city_districts import District
+
+group('12  •  Above Bjørvika')
+office(-7.22,25.04,1.94,2.36,7.48,-.43,22,7,'Ocean','glass')
+# The hotel's recessed top floor has a silver roof and paired aerials.
+for z,w,l,h,m in ((7.835,1.69,2.03,.28,'Office blue'),(8.017,1.77,2.14,.092,'Mill aluminium'),
+                  (8.139,.83,1.37,.174,'Slate')):
+    box(xyz(-7.22,25.04,z),(w,l,h),m,.007,-.43-yaw)
+for x in (-7.436,-7.214):
+    rod(xyz(x,25.11,8.19),xyz(x,25.11,8.661),.018,'Titanium',.009,n=5)
+office(-9.61,24.96,2.18,2.14,5.34,-.37,15,7,'Mill aluminium','marble')
+office(13.47,25.16,2.18,2.49,5.58,-.312,15,6,'Ocean','stack')
+office(16.2,25.81,2.13,2.48,6.25,-.329,18,7,'Champagne','wood')
+office(-26.25,25.33,2.94,2.48,5.48,-.32,14,6,'Ceramic','marble')
+office(30.92,25.53,2.24,2.03,5.665,-.238,16,6,'Ocean','glass')
+for i,(d,haze) in enumerate(((26.27,.083),(29.65,.141),(32.42,.229))):
+    lane = District('Oslo • Grønlikaia',1848+i,haze)
+    pick = lane.rng
+    x = -47.
+    while x < 47:
+        w = pick.uniform(1.34,2.89)*(1.-i*.142)
+        mid = x+w/2
+        x += w+pick.uniform(.012,.162)
+        if i==0 and any(a-w/2 < mid < b+w/2 for a,b in
+                        ((-27.9,-24.5),(-11.1,-5.84),(11.86,17.66),(29.41,32.32))):
+            continue
+        if i==1 and abs(mid-9.13)<w/2+.71:
+            continue
+        s = d+.43*sin(mid*.77+i)
+        base = .15 if i==0 else elevation(mid,s)-.59
+        floors = pick.choice((6,7,8,9)) if i==0 else pick.choice((4,5,6))
+        tall = .49*floors if i==0 else .55+floors*(.45-.065*i)
+        lane.house(mid,s,base,w,1.56-.17*i,tall,floors,
+                   pick.choice(('redbrick','brick','rose','cream','white','ochre','sage','stone')),
+                   pick.choice(('zinc','copper','slate','redtile','tile','slate')),
+                   .151*sin(mid*.463)-.055,
+                   style=pick.choice(('hip','gable','hip','flat')), dormers=(i==0))
+    if i==1:
+        lane.lantern(9.13,d,elevation(9.13,d)-.49,4.652,1.286,'redbrick',rot=.14)
