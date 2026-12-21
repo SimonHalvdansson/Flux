@@ -345,6 +345,7 @@ class ComposeDashboardTest {
             val origin = remember { DayTransition() }
             val data = OutlookData(quote, rows.first().startTime.toInstant(), false, origin) { day = it }
             val expansion = state.expansion(day < 0)
+            val hide = state.hideProgress()
             val progress by predictiveExpansion(day >= 0, .9f) { day = -1 }
             Column(
                 Modifier.fillMaxSize().padding(16.dp),
@@ -352,9 +353,9 @@ class ComposeDashboardTest {
                 verticalArrangement = Arrangement.Bottom,
             ) {
                 OutlookSlot(state, 320.dp, 164.dp, false, false)
-                Dock(if (state.hidden) -1 else state.tab, state.slide, state::press)
+                Dock(state, hide, state::press)
             }
-            DashboardOutlook(state, data, rememberScrollState(), expansion, false)
+            DashboardOutlook(state, data, rememberScrollState(), expansion, hide, false)
             DailySheet(days, day, market, progress, origin) { day = -1 }
         }
     }
@@ -418,6 +419,8 @@ class ComposeDashboardTest {
         ui.onRoot().performTouchInput { cancel() }
         assertEquals(initial, card.fetchSemanticsNode().boundsInRoot)
         sheet.assertDoesNotExist()
+        val indicator = ui.onNodeWithTag("dock-indicator")
+        val selected = indicator.fetchSemanticsNode().boundsInRoot
         ui.onRoot().performTouchInput {
             down(initial.center)
             moveBy(Offset(0f, pull), 80)
@@ -425,8 +428,10 @@ class ComposeDashboardTest {
         val shrinking = card.fetchSemanticsNode().boundsInRoot
         assertEquals(initial.bottom, shrinking.bottom, 1f)
         assertTrue(shrinking.height < initial.height)
+        assertTrue(indicator.fetchSemanticsNode().boundsInRoot.width < selected.width)
         ui.onRoot().performTouchInput { cancel() }
         assertEquals(initial, card.fetchSemanticsNode().boundsInRoot)
+        assertEquals(selected, indicator.fetchSemanticsNode().boundsInRoot)
     }
 
     @Test

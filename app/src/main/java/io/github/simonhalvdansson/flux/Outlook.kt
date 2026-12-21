@@ -350,7 +350,7 @@ private fun DayHeader(
                     Ink(day.date.dayOfMonth.toString(), lerp(14, 18, progress), 730,
                         color = MaterialTheme.colorScheme.onSecondaryContainer)
                 }
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy((-4).dp * travel)) {
                     Ink(
                         stringResource(day.titleResId),
                         lerp(if (minimal) 13 else if (compact) 14 else 16, 22, travel),

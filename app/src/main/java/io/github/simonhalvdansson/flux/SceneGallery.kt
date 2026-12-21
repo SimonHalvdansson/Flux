@@ -229,11 +229,13 @@ private fun GalleryControls(
                 .background(Brush.verticalGradient(listOf(Color(0x9909162c), Color.Transparent)))
                 .statusBarsPadding().height(128.dp)
         )
-        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
+        val controls = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)
+        val selectorWidth = 280.dp
+        fun BoxWithConstraintsScope.sideBySide() = maxHeight < 458.dp && maxWidth >= selectorWidth + 208.dp
+        BoxWithConstraints(controls) {
             // A side navigation bar can take a full button's width in landscape.
             val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-            val selectorWidth = 280.dp
-            val sideBySide = maxHeight < 458.dp && maxWidth >= selectorWidth + 208.dp
+            val sideBySide = sideBySide()
             val actionSpace = if (sideBySide) maxWidth - selectorWidth - 12.dp else maxWidth
             val iconOnly = actionSpace < 160.dp + 130.dp * scale || scale > 1.25f
             val checkOnly = actionSpace < 140.dp + 80.dp * scale
@@ -315,13 +317,16 @@ private fun GalleryControls(
                     }
                 }
             }
-            if (browsing || reveal > 0f) {
-                Spacer(
-                    Modifier.fillMaxSize().background(Color.Black.copy(.18f * reveal))
-                        .clearAndSetSemantics {}
-                        .clickable(interactionSource = null, indication = null) { browsing = false }
-                )
-            }
+        }
+        if (browsing || reveal > 0f) {
+            Spacer(
+                Modifier.matchParentSize().background(Color.Black.copy(.18f * reveal))
+                    .clearAndSetSemantics {}
+                    .clickable(interactionSource = null, indication = null) { browsing = false }
+            )
+        }
+        BoxWithConstraints(controls) {
+            val sideBySide = sideBySide()
             val bottom = if (sideBySide) 0.dp else 62.dp
             val indexHeight = (maxHeight - bottom - 128.dp).coerceIn(56.dp, 364.dp)
             Box(

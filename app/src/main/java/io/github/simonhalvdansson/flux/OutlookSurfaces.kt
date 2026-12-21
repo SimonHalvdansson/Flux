@@ -72,23 +72,13 @@ internal fun DashboardOutlook(
     data: OutlookData,
     scroll: ScrollState,
     expansion: Float,
+    hide: Float,
     preview: Boolean,
 ) {
     val scope = rememberCoroutineScope()
-    val drag = state.vertical
     LaunchedEffect(state.pageRevision) {
         if (state.pageRevision > 0) scroll.scrollTo(0)
     }
-    val hiding by animateFloatAsState(
-        drag?.let { (-it).coerceAtLeast(0f) } ?: if (state.hidden) 1f else 0f,
-        when {
-            drag != null -> snap()
-            state.hidden -> MotionScheme.expressive().slowEffectsSpec()
-            else -> MotionScheme.expressive().defaultSpatialSpec()
-        },
-        label = "Hide outlook",
-    )
-    val hide = (drag?.let { -it } ?: hiding).coerceIn(0f, 1f)
     SideEffect { state.displayedLevel = expansion - hide }
     val slot = state.slot
     if (slot.isEmpty || state.hidden && hide >= 1f) return
@@ -182,7 +172,7 @@ internal fun DashboardOutlook(
                         .testTag(if (inSheet) "outlook-sheet" else "outlook")
                         .then(if (state.hidden) Modifier.clearAndSetSemantics {} else Modifier)
                         .graphicsLayer {
-                            val finish = ((hide - .62f) / .38f).coerceIn(0f, 1f)
+                            val finish = ((hide - ContentFadeEnd) / (1f - ContentFadeEnd)).coerceIn(0f, 1f)
                             alpha = 1f - finish
                             scaleX = 1f - .65f * finish * finish
                         },
@@ -197,7 +187,7 @@ internal fun DashboardOutlook(
                                 val visible = (child.height * (1f - hide)).roundToInt().coerceAtLeast(1)
                                 layout(child.width, visible) {
                                     child.placeWithLayer(0, 0) {
-                                        alpha = (1f - hide / .62f).coerceIn(0f, 1f)
+                                        alpha = outlookContentAlpha(hide)
                                     }
                                 }
                             }.then(if (inSheet) Modifier.fillMaxHeight() else Modifier)

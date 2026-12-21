@@ -135,6 +135,25 @@ internal class OutlookState(tab: Int = 0, level: PanelLevel = PanelLevel.Overvie
     }
 }
 
+internal const val ContentFadeEnd = .62f
+
+internal fun outlookContentAlpha(hide: Float) = (1f - hide / ContentFadeEnd).coerceIn(0f, 1f)
+
+@Composable
+internal fun OutlookState.hideProgress(): Float {
+    val drag = vertical
+    val hiding by animateFloatAsState(
+        drag?.let { (-it).coerceAtLeast(0f) } ?: if (hidden) 1f else 0f,
+        when {
+            drag != null -> snap()
+            hidden -> MotionScheme.expressive().slowEffectsSpec()
+            else -> MotionScheme.expressive().defaultSpatialSpec()
+        },
+        label = "Hide outlook",
+    )
+    return (drag?.let { -it } ?: hiding).coerceIn(0f, 1f)
+}
+
 @Composable
 internal fun OutlookState.expansion(enabled: Boolean): Float {
     val navigation = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)

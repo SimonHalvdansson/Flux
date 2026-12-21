@@ -344,6 +344,7 @@ internal fun ComponentActivity.Dashboard(
                 }
             }
         }
+        val hide = outlookState.hideProgress()
         val expansion = outlookState.expansion(enabled = day < 0 && page == null)
         val dayProgress by predictiveExpansion(day >= 0, .90f) { day = -1 }
         val dayVisibility = 1f - dayProgress * .76f
@@ -426,7 +427,7 @@ internal fun ComponentActivity.Dashboard(
             OutlookSlot(outlookState, panelHeight, curveHeight, small, shortDays)
             Spacer(Modifier.height(gap))
             if (preview != null) Spacer(Modifier.height(57.dp))
-            else Dock(if (outlookState.hidden) -1 else outlookState.tab, outlookState.slide) {
+            else Dock(outlookState, hide) {
                 outlookState.press(it)
                 scope.launch { scroll.scrollTo(0) }
             }
@@ -443,7 +444,7 @@ internal fun ComponentActivity.Dashboard(
                 alpha = dayVisibility * (1f - reveal * 2.5f).coerceIn(0f, 1f)
             }.then(if (dayVisible || page != null) Modifier.clearAndSetSemantics {} else Modifier)
         ) {
-            DashboardOutlook(outlookState, outlookData, scroll, expansion, preview != null)
+            DashboardOutlook(outlookState, outlookData, scroll, expansion, hide, preview != null)
         }
         if (preview != null) return@BoxWithConstraints
         Box(
@@ -808,36 +809,36 @@ internal fun PanelHeading(index: Int, suffix: String = "", small: Boolean = fals
 }
 
 @Composable
-internal fun Dock(index: Int, drag: Float = 0f, onSelect: (Int) -> Unit) {
+internal fun Dock(state: OutlookState, hide: Float, onSelect: (Int) -> Unit) {
     val tabs =
         listOf(
             R.string.dashboard_prices_tab,
             R.string.dashboard_plan_tab,
             R.string.dashboard_daily_tab,
         )
-    var last by remember { mutableIntStateOf(index.coerceAtLeast(0)) }
-    if (index >= 0) SideEffect { last = index }
-    val anchor = if (index == -1) last else index
+    val anchor = state.tab
+    val drag = state.slide
     // A new selection after hiding starts at the pressed button. Only slide
     // between selections that were actually visible together.
-    val slide by key(index >= 0) {
+    val slide by key(state.hidden) {
         animateFloatAsState(
             (anchor - drag).coerceIn(0f, 2f),
             if (drag == 0f) spring(.82f, 405f) else snap(),
         )
     }
-    val indicator by animateFloatAsState(if (index < 0) 0f else 1f, MotionScheme.expressive().defaultEffectsSpec())
+    val indicator = outlookContentAlpha(hide)
     Lens(Modifier.width(206.dp).testTag("dock"), radius = 32.dp, small = true, tint = frost(true)) {
         Box(Modifier.padding(4.dp)) {
             Box(
                 Modifier.offset { IntOffset((slide * 66.dp.toPx()).toInt(), 0) }
-                    .size(66.dp, 49.dp).testTag("dock-indicator")
+                    .size(66.dp, 49.dp)
                     .graphicsLayer {
                         val stretch = kotlin.math.abs(slide - anchor).coerceAtMost(1f)
                         alpha = indicator
                         scaleX = (.72f + .28f * indicator) * (1f + stretch * .23f)
                         scaleY = (.72f + .28f * indicator) * (1f - stretch * .14f)
                     }
+                    .testTag("dock-indicator")
                     .background(
                         Brush.verticalGradient(listOf(Color(0xff4c6da4), Color(0xff28457d))),
                         CircleShape,
@@ -845,10 +846,12 @@ internal fun Dock(index: Int, drag: Float = 0f, onSelect: (Int) -> Unit) {
             )
             Row {
                 tabs.forEachIndexed { i, label ->
-                    val active = i == index
-                    val scale by animateFloatAsState(if (active) 1.1f else .93f, spring(.55f, 400f))
-                    val ink by
-                        animateColorAsState(if (active) Color.White else LocalContentColor.current)
+                    val active = i == anchor && !state.hidden
+                    val emphasis by animateFloatAsState(if (active) 1f else 0f, spring(.55f, 400f))
+                    val scale = .93f + .17f * emphasis * indicator
+                    val ink = androidx.compose.ui.graphics.lerp(
+                        LocalContentColor.current, Color.White, (emphasis * indicator).coerceIn(0f, 1f),
+                    )
                     Box(
                         Modifier.size(66.dp, 49.dp)
                             .clip(CircleShape)
