@@ -44,10 +44,10 @@ class View:
         self.pivot = max(24., float((subject.y-self.eye[1])*self.cosine +
                                     (self.eye[2]-subject.z)*self.sine))
         self.near = self.pivot * .19
-        self.chart_height = 1856 if self.city else 1216
+        self.chart_height = layers.PARKS.get(self.site,1856) if self.city else 1216
         if self.site in ('wind', 'offshore', 'beacon', 'hydro'):
             self.chart_height = 800
-        if self.site in ('city', 'alpine', 'geothermal', 'csp'):
+        if self.site in ('city', 'alpine', 'geothermal', 'csp', 'oslo'):
             self.chart_height = 1536
         self.extent = 58 if self.city or self.site in ('offshore','wave') else 50
         self.rise = 58
@@ -133,10 +133,11 @@ def separate_trees(view, groups):
     for ob in groups.pop('leaves'):
         mesh = ob.data
         depth = charts.coordinates(ob, view.rotation)[:,1]
-        if not len(depth):
+        if not len(depth) or not mesh.polygons:
             continue
         lo,hi = np.searchsorted(cuts, (depth.min(),depth.max()))
-        if lo == hi or len(depth)<128:
+        spans = ob.get('crown_faces', ())
+        if not len(spans) and (lo == hi or len(depth)<128):
             rows[np.searchsorted(cuts,depth.mean())].append(ob)
             continue
         starts = np.empty(len(mesh.polygons),np.int32)
@@ -149,7 +150,11 @@ def separate_trees(view, groups):
         indices = np.empty(len(mesh.loops),np.int32)
         mesh.loops.foreach_get('vertex_index',indices)
         mid = np.add.reduceat(depth[indices],starts)/length
+        layers.group_crowns(mid, spans, (view.rotation @ ob.matrix_world)[1])
         membership = np.searchsorted(cuts,mid)
+        if membership.min() == membership.max():
+            rows[membership[0]].append(ob)
+            continue
         points = np.empty((len(depth),3),np.float32)
         mesh.vertices.foreach_get('co',points.ravel())
         for i in np.unique(membership):
@@ -181,9 +186,11 @@ def separate_trees(view, groups):
             groups['leaves_'+str(i)] = group
 
 
-def grid_indices(nx, ny, dx, dy, *, keep_y=()):
+def grid_indices(nx, ny, dx, dy, *, keep_x=(), keep_y=()):
     x = np.append(np.arange(0, nx-1, dx), nx-1)
     y = np.append(np.arange(0, ny-1, dy), ny-1)
+    if keep_x:
+        x = np.union1d(x, keep_x)
     if keep_y:
         y = np.union1d(y, keep_y)
     cells = x[:, None]*ny + y[None, :]
@@ -262,20 +269,51 @@ def surface(ob, view, layer):
             # long, distant swell only needs half as many rows in depth.
             if view.site == 'wave' and ob.name == 'Outer sound':
                 steps = (108, 96)
+            elif view.site == 'genoa':
+                # Resolve the shingle beach and small wakes in the cove.
+                steps = (104, 127)
+            elif view.site == 'nice':
+                # The shallow breakers cross both axes of this grid.
+                steps = (108, 128)
             else:
                 steps = (108, 148) if view.site in ('offshore','wave') else (56, 93)
         elif layer == 'rapids':
             steps = (12, 25)
         elif ob.name == 'Glacial valley':
             steps = (206, 61)
+        elif view.site == 'beacon' and ob.name == 'Northern shore':
+            # Retain the small inlets where the trees meet the water.
+            # The slope inland is much smoother along the depth axis.
+            steps = (nx, 18)
+        elif view.site == 'genoa' and ob.name == 'Fine shingle':
+            # Keep the outline across the beach and the grade beneath
+            # the launching timbers. The beach is smoother in depth.
+            steps = (nx,64)
+        elif view.site == 'nice' and ob.name == 'Fine shingle':
+            steps = (nx, ny)
+        elif view.site == 'hydrogen' and ob.name.startswith(('Shore','Sierra')):
+            # Keep the eroded headlands and the inlets between them.
+            # Each spur already tapers to a point under the waterline.
+            steps = (nx, ny)
+        elif view.site == 'amsterdam' and ob.name.partition('.')[0] == 'Towpath':
+            # Keep the one-metre changes of grade and the two abrupt
+            # turns of the setts coincident with the kerbs and coping.
+            steps = (nx, ny)
         else:
             steps = (70, 92)
         # The Brda bed and both quay walls occupy five adjacent rows in
         # scene_bydgoszcz.terraces. A uniform stride bridges the channel
         # with a slope that hides the river and the moored boats.
-        brda = view.site == 'bydgoszcz' and ob.name == 'Towpath'
+        keep_x=keep_y=()
+        if view.site == 'bydgoszcz' and ob.name == 'Towpath':
+            keep_y=range(97, 102)
+        elif view.site == 'sintra' and ob.name == 'Castle hill':
+            # Keep the actual grade at the granite outcrops and stairs.
+            # A chord across the hill exposes unlit parts of the walls.
+            keep_x=range(91, 154)
+            keep_y=range(236, 295)
         tri = grid_indices(nx, ny, max(1, round(nx/steps[0])), max(1, round(ny/steps[1])),
-                           keep_y=range(97, 102) if brda else ())
+                           keep_x=keep_x, keep_y=keep_y)
     else:
         tri = np.empty((len(mesh.loop_triangles),3),np.int32)
         mesh.loop_triangles.foreach_get('vertices',tri.ravel())
@@ -290,7 +328,8 @@ def surface(ob, view, layer):
     if not len(tri):
         return None
     tag = 0
-    if stone or ob.name in ('Castle Rock • dolerite', 'Tilted faces of the dolerite plug'):
+    if (stone or ob.name in ('Castle Rock • dolerite', 'Tilted faces of the dolerite plug')
+            or ob.name.partition('.')[0] in layers.ROCKS.get(view.site, ())):
         assert layer == 'land'
         tag = layers.STONE
     elif layer == 'land':
@@ -340,6 +379,28 @@ def sea_glint(view, reflected, objects, label):
     render.use_border = False
 
 
+def render_bounds(view, objects):
+    """Keep the original canvas but skip empty pixels around a static pass."""
+    lower, upper = np.full(2, np.inf), np.full(2, -np.inf)
+    for ob in objects:
+        # A base mesh is not a bound for evaluated or animated geometry.
+        if (ob.modifiers or ob.parent or ob.animation_data or ob.constraints or
+                ob.data.shape_keys or ob.data.animation_data):
+            return None
+        pos = view.project(charts.coordinates(ob, view.rotation))
+        if not len(pos):
+            continue
+        if pos[:,2].min() <= .01:
+            return None
+        lower = np.minimum(lower, pos[:,:2].min(axis=0))
+        upper = np.maximum(upper, pos[:,:2].max(axis=0))
+    # Leave space for filtering and the denoiser on all four sides.
+    span = np.array([view.extent, view.rise])
+    lo = np.maximum(0., .5+(lower-24/view.resolution)/span)
+    hi = np.minimum(1., .5+(upper+24/view.resolution)/span)
+    return (lo, hi) if (lo < hi).all() and np.prod(hi-lo)<.95 else None
+
+
 def capture(view, groups, *, passes=None):
     separate_trees(view,groups)
     camera = SC.camera
@@ -367,7 +428,8 @@ def capture(view, groups, *, passes=None):
             samples = []
             for ob in group:
                 xyz = charts.coordinates(ob, view.rotation)
-                samples.append(view.project(xyz[::max(1,len(xyz)//26000)]))
+                pos = view.project(xyz)
+                samples.append(pos[::max(1,len(pos)//26000)].copy())
             np.save(view.out/(layer+'.npy'), np.concatenate(samples).astype(np.float32))
         elif layer != 'sky':
             faces = [m for ob in group if ob.data.polygons and (m:=surface(ob, view, layer)) is not None]
@@ -388,11 +450,26 @@ def capture(view, groups, *, passes=None):
                 # A moving vehicle mustn't leave a parked reflection or
                 # shadow behind at the start of its route.
                 ob.hide_render = True
-        # Camera rays alone change. Retain secondary rays so the water sees
-        # all of the boats and the terrain receives the trees' dappled shadows.
+        # Retain secondary rays so the water sees the boats and the
+        # terrain receives the trees' dappled shadows. At a shingle beach,
+        # expose the full strip under the swash. The reduced wave mesh can
+        # uncover this strip, which the opaque sea otherwise bakes black.
+        water_shadows = []
+        if layer == 'land' and view.site in ('nice', 'genoa'):
+            for ob in groups['water']:
+                water_shadows.append((ob, ob.visible_shadow))
+                ob.visible_shadow = False
         restore = detach_receiver_glow() if layer == 'sky' and view.site == 'csp' else None
         sun_strip = {'oil': 'Sun on swell', 'offshore': 'Sun on water'}.get(view.site)
         reflection = SC.objects[sun_strip] if layer == 'water' and sun_strip else None
+        bounds = None
+        if layer not in ('sky','steam') and reflection is None:
+            bounds = render_bounds(view, active)
+        if bounds is not None:
+            SC.render.use_crop_to_border = False
+            SC.render.border_min_x, SC.render.border_min_y = bounds[0]
+            SC.render.border_max_x, SC.render.border_max_y = bounds[1]
+            SC.render.use_border = True
         for label, frame in view.phases:
             SC.cycles.samples = 6 if view.proof else (16 if layer=='sky' else 32)
             SC.frame_set(frame)
@@ -406,6 +483,9 @@ def capture(view, groups, *, passes=None):
                 if label != 'night' and (label != 'day' or view.site != 'oil'):
                     sea_glint(view, reflection, groups['architecture'], label)
                 reflection.visible_glossy = True
+        SC.render.use_border = False
+        for ob, visible in water_shadows:
+            ob.visible_shadow = visible
         if restore is not None:
             restore()
     (view.out/'view.json').write_text(json.dumps(info), encoding='utf8')

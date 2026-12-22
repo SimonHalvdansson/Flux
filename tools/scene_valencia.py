@@ -259,7 +259,11 @@ def auditorium():
             p = (u,-.533,.965)
             b.tube(p,top,.089,rim,.039,7)
             b.tube(p,envelope(u,-lid,-.13),.083,rim,.06,7)
-            b.vertical(u,-.731,1.764,2.083,.019,dark,n=5)
+            # Suspend each pendant from the inner radius at this bay.
+            r = envelope(u,0,-.062).z-sill
+            ceiling = sill+sqrt(r*r-.731**2)
+            b.vertical(u,-.731,1.764,ceiling+.017,.019,dark,n=5)
+            b.vertical(u,-.731,ceiling-.048,ceiling+.024,.081,frame,n=8)
             b.vertical(u,-.731,1.686,1.793,.129,'Wall light',.046,10)
         lamp('Gallery',xyz(*turia(x,-1.543),1.387),7.87,.521,'ffb045')
     place(b,'Hemisfèric • galleries')
@@ -360,9 +364,14 @@ opera_u,opera_v = 8.773,15.931
 opera_angle = radians(-91.846)
 surface('Porcelain panels','fffdfa',.43,.06,('d7dde6',(12,12,14),.004))
 surface('Corten','b48655',.48,.27,('704829',(9,7,12),.005))
+surface('Bronze soffit','c49565',.51,.21,('875334',(6,2,7),.005),.093)
 surface('Louvers','595343',.52,.23,('433932',(7,6,1),.004))
 surface('Bronze fins','cb9b61',.51,.39,('8c7152',(8,8,7),.004))
 surface('Gallery soffit','dbb582',.55,.09,('bf8e5a',(6,7,8),.004),.148)
+# Keep the eye and the Palau smooth while reserving space for the
+# overlapping palm fronds in front of the pool.
+for finish in (ceramic,glass,'Porcelain panels','Iris'):
+    material(finish)['bake_density'] = 1.24
 
 
 def theatre(b,label,*,smooth=False):
@@ -386,18 +395,18 @@ def feather():
         return (x,y,z+depth*(-.337+.777*k*k-(.532-.326*k*k if low else 0.)))
 
     patch(b,48,12,lambda t,k:crown(t,k*2-1),'Porcelain panels')
-    patch(b,48,12,lambda t,k:crown(t,k*2-1,True),'Corten',reverse=True)
+    patch(b,48,12,lambda t,k:crown(t,k*2-1,True),'Bronze soffit',reverse=True)
     for side in (-1,1):
         patch(b,48,1,lambda t,k:crown(t,side,bool(k)),milk,reverse=side<0)
     theatre(b,'swept canopy',smooth=True)
     b = city_parts()
     for side in (-1,1):
         tube(b,[crown(i/48,side) for i in range(49)],.043,rim,7)
-        for j in range(1,44):
-            t = j/44
-            p = crown(t,side*.083,True)
-            q = crown(t,side*.972,True)
-            b.tube(p,q,.019,'Bronze fins',n=5)
+        for j in range(1,48):
+            # Follow the soffit. A single chord disappears inside the
+            # curved roof before it reaches the centre rib.
+            path = [crown(j/48,side*i/6,True) for i in range(7)]
+            tube(b,path,.021,'Bronze fins',5)
     for j in range(5):
         k = (j-2)*.371
         tube(b,[crown(i/48,k) for i in range(49)],.012,weld,5)
@@ -754,6 +763,7 @@ surface('Sintered stone','f5dfbd',.66,texture=('cdb393',(9,9,8),.006))
 surface('Flags','ebd9c5',.72,texture=('c2ac9e',(12,13,9),.009))
 surface('Paver joint','907d68',.77)
 surface('Glazed paver','638690',.51,texture=('456176',(7,8,9),.006))
+surface('Saffron tile','dfab57',.44,texture=('b87c34',(6,6,9),.005))
 surface('Grass edging','77954a',.74,texture=('466438',(8,9,8),.009))
 
 
@@ -855,12 +865,16 @@ def plaza():
                        (3.886,.154,'Sintered stone'),(2.716,.157,'Flags'),
                        (2.561,.163,'Glazed paver'),(2.417,.167,'Sintered stone')):
         b.vertical(0,0,.132,z,radius,m,n=64)
+    def tip(k,r):
+        return (r*cos(k*pi/8),r*sin(k*pi/8),.172)
     for i in range(16):
-        def tip(k,r):
-            return (r*cos(k*pi/8),r*sin(k*pi/8),.172)
-        p = tip(i,2.326 if i%2==0 else 1.513)
-        panel(b,[(0,0,.172),tip(i-.5,.838),p],'Glazed paver')
-        panel(b,[(0,0,.172),p,tip(i+.5,.838)],'Cobalt tiles')
+        p = tip(i,2.326 if i%4==0 else 1.937 if i%2==0 else 1.417)
+        panel(b,[(0,0,.172),tip(i-.5,.764),p],'Glazed paver')
+        panel(b,[(0,0,.172),p,tip(i+.5,.764)],'Cobalt tiles')
+        panel(b,[tip(i-.372,2.518),tip(i,2.612),tip(i+.372,2.518),tip(i,2.425)],
+              milk if i%2 else 'Saffron tile')
+    b.vertical(0,0,.166,.178,.452,milk,n=24)
+    b.vertical(0,0,.176,.183,.348,'Saffron tile',n=24)
     place(b,'Ground cover • glazed compass rose',u,v)
 
 
@@ -983,6 +997,10 @@ def palms():
             if abs(v+52.381)<5.06:
                 continue
             u = avenue(v)+side*r.uniform(2.861,3.441)
+            # Open the avenue around the compass rose. Follow the
+            # outside of the bend with the taller row of palms.
+            if side<0 and 4<=j<=10:
+                u -= (1.85,3.24,4.14,4.56,4.31,3.21,1.91)[j-4]
             h = r.uniform(2.554,4.062)
             if j>=2 or side<0:
                 palm(u,v,h,detail=2 if v> -82.113 else 1)
@@ -1186,6 +1204,7 @@ def orchard():
             (6.983,-35.701),(9.369,-36.117),(13.623,-30.168),(18.324,-22.632)]
     for u,v in beds:
         orange(u,v,r.uniform(1.113,2.024))
+    cypresses = []
     for j in range(15):
         v = -3.238-j*3.247
         for side in (-1,1):
@@ -1194,7 +1213,8 @@ def orchard():
             u = side*r.uniform(20.74,22.673)
             orange(u,v,r.uniform(1.527,2.847))
             if j%2==0:
-                cypress(u+1.119*side,v-.815,r.uniform(2.05,3.894))
+                cypresses.append((u+1.119*side,v-.815))
+                cypress(*cypresses[-1],r.uniform(2.05,3.894))
     for i in range(16):
         for j in range(12):
             u = (j-7)*3.761+r.uniform(-.89,.833)
@@ -1207,6 +1227,12 @@ def orchard():
             if r.random()<.21:
                 continue
             h = r.uniform(1.626,3.411)
+            if u<avenue(v):
+                # Carry the grove round the outside of the same palm
+                # avenue, leaving the spacing between orange trees intact.
+                u -= 4.821*max(0.,min(1.,(v+86.)/7.,(-v-50.)/9.))
+            if any(hypot(u-x,v-y)<1.04 for x,y in cypresses):
+                u += 1.32 if u<0 else -1.32
             orange(u,v,h)
             if r.random()<.632:
                 bougainvillea(u+r.uniform(-.734,.787),v+r.uniform(-1.328,-.631),
@@ -1239,6 +1265,7 @@ def bench(u,v,z,a=0.):
     b = city_parts()
     for side in (-1,1):
         b.block(side*.271,0,.063,.086,.229,.133,rim)
+        b.block(side*.271,-.129,.185,.032,.029,.215,frame)
     for j in range(5):
         b.block(0,(j-2)*.047,.143,.743,.041,.032,'Oak wall')
     for j in range(3):
@@ -1289,15 +1316,17 @@ def walks():
                 u = avenue(v)+side*1.381
                 path_light(u,v,.141,j%3==0)
                 if j%3==1:
-                    angle = atan2(1.86,avenue(v+.93)-avenue(v-.93))
-                    bench(avenue(v+.817)+side*1.351,v+.817,.137,angle)
+                    d = v+.817
+                    angle = atan2(.16,avenue(d+.08)-avenue(d-.08))
+                    bench(avenue(d)+side*1.351,d,.137,angle+(pi if side<0 else 0))
     v = -52.381
     for i in range(6):
         t = i*pi/3
         w = avenue(v)+4.083*cos(t)
         d = v+4.083*sin(t)
         path_light(w,d,.15,True)
-        bench(w-.626*sin(t),d+.626*cos(t),.15,t+pi/2)
+        t += .154
+        bench(avenue(v)+4.013*cos(t),v+4.013*sin(t),.15,t+pi/2)
     strollers('Turia • visitors',328,paths,('42657a','df5d32','eee0c1','ae2b1f',
               '234451','375250','ffac32','bf6544','66656b','f4cda1','862f51'),.251)
     # Gentle evening pools of light along the foliage and the museum steps.

@@ -15,6 +15,7 @@ group('09  •  Atlantic swell')
 surface('Signal vermilion','fb552c',.34,.117,('d3381f',(1.6,1.4,2.5),.004),glow=.054)
 surface('Rust red','a93416',.326,.24)
 surface('Painted flange','f2602c',.28,.24)
+surface('Reflective band','ffe8bb',.33,.092,glow=.103)
 surface('Sea boot','272935',.42,.08)
 surface('Hinge ring','434553',.31,.33)
 surface('Stainless','d7d6ce',.28,.51)
@@ -259,21 +260,38 @@ def ring_shell(name, center, axis, side, rise, profile, sides, finishes):
         face.use_smooth = False
 
 
-def foredeck(point, axis, side, rise):
-    # The guardrails follow the pitch of each individual section. Both
-    # the steps over the crown and its narrow shadow survive in side view.
+def foredeck(point, axis, side, rise, ladder):
+    # Build in the pitched frame of the shell. The treads sit on two
+    # stringers above the crown, clear of the round barrel in the middle.
     def at(x,d,z):
         return point+axis*x+side*d+rise*(section_radius+z)
     for s in (-1,1):
         d = .226*s
-        for x in (-.894,-.388,.374,.894):
-            rod(at(x,d,-.076),at(x,d,.327),.018,'Stainless',n=7)
-            rod(at(x,d,-.063),at(x,d,.002),.036,'Galvanised',n=8)
-        for z in (.135,.327):
-            rod(at(-.899,d,z),at(.899,d,z),.018,'Stainless',n=7)
-    for i in range(7):
-        x = .243*(i-3)
-        rod(at(x,-.241,-.003),at(x,.241,-.003),.021,'Access deck',n=6)
+        rod(at(-.929,d,.015),at(.929,d,.015),.034,'Galvanised',n=6)
+        for x in (-.894,-.259,.259,.894):
+            rod(at(x,d,-.076),at(x,d,.388),.018,'Stainless',n=7)
+            rod(at(x,d,-.063),at(x,d,.034),.036,'Painted flange',n=8)
+        spans = ((-.894,-.259),(.259,.894)) if ladder and s<0 else ((-.894,.894),)
+        for a,b in spans:
+            for z in (.217,.388):
+                rod(at(a,d,z),at(b,d,z),.018,'Stainless',n=7)
+        for k in (-1,1):
+            rod(at(k*.894,d,.062),at(k*.259,d,.217),.011,'Galvanised',n=5)
+    for i in range(11):
+        x = .168*(i-5)
+        points = [at(x+u,d,z) for z in (.037,.074) for d in (-.222,.222)
+                  for u in (-.073,.073)]
+        mesh('Grating',points,[(0,2,3,1),(4,5,7,6),(0,1,5,4),(1,3,7,5),
+                               (3,2,6,7),(2,0,4,6)],'Access deck')
+    if ladder:
+        # Access from the lee side. Both stiles are welded to the deck and
+        # tied back into the hull above the highest moving waterline.
+        for x in (-.174,.174):
+            rod(at(x,-.202,.054),at(x,-.663,.054),.019,'Stainless',n=6)
+            rod(at(x,-.663,.054),at(x,-.663,-.526),.019,'Stainless',n=6)
+            rod(at(x,-.663,-.5),at(x,-.583,-.5),.024,'Galvanised',n=6)
+        for z in (-.063,-.209,-.356,-.498):
+            rod(at(-.174,-.663,z),at(.174,-.663,z),.017,'Marker yellow',n=6)
     # Circular inspection cover with a chain of visible fasteners.
     rod(at(1.459,0,-.089),at(1.459,0,.012),.257,'Rust red',n=18)
     rod(at(1.459,0,.007),at(1.459,0,.038),.222,'Painted flange',n=18)
@@ -281,11 +299,10 @@ def foredeck(point, axis, side, rise):
         t = j*pi/3
         x,d = 1.459+.171*cos(t),.171*sin(t)
         rod(at(x,d,.036),at(x,d,.059),.021,'Galvanised',n=6)
-    # Mooring eye and a short welded toe rail.
+    # Mooring eye at the other end of the grating.
     for x in (-1.591,-1.347):
         rod(at(x,0,-.041),at(x,0,.093),.035,'Painted flange',n=8)
     rod(at(-1.593,0,.093),at(-1.343,0,.093),.033,'Painted flange',n=8)
-    rod(at(-.981,-.295,-.083),at(.975,-.295,-.083),.023,'Rust red',n=7)
 
 
 def lantern(p, axis, scale):
@@ -319,9 +336,9 @@ def string(index,x,d,heading,heights):
         # barrel. Rings along the centreline let it ride the live swell.
         nose = [(.001,.076,0),(.018,.238,2),(.061,.446,0),(.127,.614,0),
                 (.238,.802,0),(.387,.936,0),(.539,.997,0),(.583,1,2),
-                (.609,1,1),(.644,1.003,2),(.688,1,0)]
+                (.609,1,1),(.644,1.003,2),(.688,1,0),(.799,1,3)]
         lip = [(.139,.791,1),(.159,.889,1),(.177,.966,0),(.211,1.012,2),
-               (.262,1.014,2),(.287,.991,1),(.375,1,0)]
+               (.262,1.014,2),(.287,.991,1),(.375,1,0),(.512,1,3)]
         front = nose if j==0 else lip
         aft = nose if j==3 else lip
         profile = list(front)
@@ -331,8 +348,8 @@ def string(index,x,d,heading,heights):
             t,r,_ = aft[i]
             profile.append((length-t,r,aft[i+1][2] if i+1<len(aft) else 0))
         ring_shell('Pontoon',a,axis,side,rise,profile,32,
-                   ['Signal vermilion','Rust red','Painted flange'])
-        foredeck(a.lerp(b,.479),axis,side,rise)
+                   ['Signal vermilion','Rust red','Painted flange','Reflective band'])
+        foredeck(a.lerp(b,.479),axis,side,rise,ladder=j in (1,2))
         if j in (0,3):
             point = a.lerp(b,.147 if j==0 else .853)
             rod(point+rise*.549,point+rise*.693,.113,'Painted flange',.081,n=10)
@@ -362,7 +379,9 @@ def navigation_mark(x,d):
         rod(p+up*z,p+up*(z+h),r,finish,end,n=24)
     band(-.574,.582,.316,'Dial',.563)
     band(-.041,.098,.593,'Sea boot')
-    band(.036,.254,.568,'Marker yellow',.511)
+    band(.036,.113,.568,'Marker yellow',.543)
+    band(.149,.061,.543,'Reflective band',.529)
+    band(.210,.080,.529,'Marker yellow',.511)
     band(.282,.091,.512,'Marker yellow',.259)
     band(.371,.963,.059,'Marker yellow')
     band(1.312,.075,.158,'Dial')

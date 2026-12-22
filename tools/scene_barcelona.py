@@ -4,6 +4,7 @@ from random import Random
 
 from mathutils import Vector
 
+from city_plots import Plots, fit_plot
 from country_homes import Frame, finish, haze, leaf
 from hillside import aim_camera, color, foliage, key, lamp, moments
 
@@ -610,17 +611,21 @@ def basilica():
 
 
 sea_level = -9.153
+crest = 7.65
 
 
 def street_level(d):
-    return max(sea_level+.17, -.159*(d-7.65)) if d>7.65 else 0.
+    return max(sea_level+.17, -.159*(d-crest)) if d>crest else 0.
 
 
 def coastline():
-    # The sea is behind the last district. Its shallow ripples and sails
-    # share the sky pass, right to the horizon.
-    grid_mesh('Road bed', 42, 75,
-              lambda i, j: xyz((i-21)*3., j*2.-86., street_level(j*2.-86.)), 'Diagonal')
+    # Give the sea, the beach and the breakwaters their own depth.
+    # A distant backdrop opens a second channel behind the last houses.
+    # A vertex row at the change of grade keeps the pavement and the
+    # carriageway parallel across the entire block.
+    rows = sorted([*range(-86, 65, 2), crest])
+    grid_mesh('Road bed', 42, len(rows)-1,
+              lambda i, j: xyz((i-21)*3., rows[j], street_level(rows[j])), 'Diagonal')
     nt = surface('Mediterranean', '637fa7', .532, .217).node_tree
     bs = nt.nodes['Principled BSDF']
     nt.links.remove(nt.nodes['Material Output'].inputs['Surface'].links[0])
@@ -649,14 +654,16 @@ def coastline():
     nt.links.new(bs.outputs[0], mix.inputs[1])
     nt.links.new(light.outputs[0], mix.inputs[2])
     nt.links.new(mix.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
-    grid_mesh('Valley • Mediterranean', 359, 65,
-              lambda i, j: xyz((i-179.5)*.341, 61.49+j*.477,
-                               sea_level+.013*sin(2.215*j+.351*i)+.004*cos(i*.711-j*.415)),
-              'Mediterranean')
-    grid_mesh('Valley • Barceloneta', 238, 8,
-              lambda i, j: xyz((i-119)*.47, 63.61+j*(.378+.089*sin(.089*i)),
+    def water_surface(i, j):
+        # Let the ripples diminish to a level horizon.
+        wave = .013*sin(2.215*j+.351*i)+.004*cos(i*.711-j*.415)
+        return xyz((i-179.5)*.341, 61.49+j*.477, sea_level+wave*min(1., (65-j)/7.))
+
+    grid_mesh('Mediterranean', 359, 65, water_surface, 'Mediterranean')
+    grid_mesh('Barceloneta beach', 238, 8,
+              lambda i, j: xyz((i-119)*.47, 63.58+j*(.354+.081*sin(.179*i)+.053*cos(.481*i)),
                                sea_level+.132-.021*j), 'Beach')
-    harbour = Frame('Valley • marina', 0., 64.31, sea_level)
+    harbour = Frame('Port • molls', 0., 64.31, sea_level)
     rng = Random(583)
     for k, x in enumerate((-42., -24.69, -16.27, -6.31, -1.58, 4.84, 19.776, 26.21, 39.83)):
         pier = harbour.child(x, rng.uniform(-.51, .11), turn=rng.uniform(-29., 27.))
@@ -674,7 +681,7 @@ def coastline():
             (-4.373, 69.366, .568), (4.926, 70.458, .869), (9.43, 75.76, .531),
             (17.177, 73.238, 1.175), (25.37, 76.65, .833), (27.144, 74.908, .678),
             (33.88, 71.83, 1.16), (42.39, 73.539, .847))):
-        g = Frame('Valley • white sails', x, d+7.131, sea_level+.025, (-1)**i*13.3)
+        g = Frame('Port • white sails', x, d+7.131, sea_level+.025, (-1)**i*13.3)
         g.prism([(u*scale, v*scale) for u, v in ((-.369, .021), (.299, .021), (.453, .143),
                                                  (-.454, .123))], -.101*scale, .212*scale, 'White hull')
         g.tube((0, 0, .084*scale), (0, 0, 1.091*scale), .018*scale, 'Sail battens', n=5)
@@ -682,10 +689,11 @@ def coastline():
                 (-.037*scale, 0., 1.036*scale)], 'Sailcloth')
         g.face([(.041*scale, 0., .162*scale), (.317*scale, .039*scale, .162*scale),
                 (.041*scale, 0., .893*scale)], 'Sailcloth')
+    ripples = harbour.child(name='Sea glints')
     for i in range(421):
         x, d = rng.uniform(-44., 44.), rng.uniform(5.84, 27.56)
         a = rng.uniform(.127, .681)
-        harbour.face([(x, d, .021), (x+a, d+.049, .021), (x+.11, d+.076, .021)], 'Sea foam')
+        ripples.face([(x, d, .021), (x+a, d+.049, .021), (x+.11, d+.076, .021)], 'Sea foam')
     # Glints pick up the orange sky at sunset. They fade through late dusk.
     glint = surface('Reflection of the sun', 'f8dbbd', .731).node_tree
     output = glint.nodes['Material Output'].inputs['Surface']
@@ -703,12 +711,15 @@ def coastline():
         d = rng.uniform(7.113, 28.17)
         x = rng.gauss(13.932, 1.227-d*.026)
         w = rng.uniform(.107, .813)
-        harbour.face([(x-w, d, .041), (x+w, d+.051, .041),
+        ripples.face([(x-w, d, .041), (x+w, d+.051, .041),
                       (x+w*.447, d+.165, .041), (x-w*.762, d+.097, .041)], 'Reflection of the sun')
 
 
+glories = -11.303, 45.361
+
+
 def torre_glories():
-    f = Frame('Torre Glòries', -11.303, 45.361, street_level(45.361), 15.179)
+    f = Frame('Torre Glòries', *glories, street_level(glories[1]), 15.179)
     rng = Random(1473)
     n, steps = 33, 49
 
@@ -730,7 +741,7 @@ def torre_glories():
 
 
 def vela():
-    f = Frame('Valley • Vela at the port', 11.391, 67.278, sea_level, 11.062)
+    f = Frame('Vela at the port', 11.391, 67.278, sea_level, 11.062)
     f.box(0., -.581, .084, 4.061, 3.982, .216, 'Grey quay')
     f.box(0., -.453, .354, 2.811, 1.291, .387, 'Vela • edge')
     f.box(.145, -.311, .543, 2.173, 1.217, .496, 'Vela • mirror')
@@ -747,6 +758,60 @@ def vela():
         f.beam((x0+.062, -.756, z0), (1.151, -.756, z0), .02, .016, 'Vela • reflection')
     f.box(1.16, -.304, 2.602, .093, 1.069, 4.005, 'Vela • edge')
     f.box(.881, -.342, 2.471, .137, .973, 3.554, 'Vela • edge')
+
+
+
+def terrassa(name, tone, shade):
+    """Run the courses along the eaves on pitched roofs and the grid on flat terraces."""
+    mat = surface(name, tone, .632, texture=(shade, (13., 13., 4.), .009))
+    nt = mat.node_tree
+    add, link = nt.nodes.new, nt.links.new
+    geo = add('ShaderNodeNewGeometry')
+    normal, position = geo.outputs['True Normal'], geo.outputs['Position']
+
+    def vector(op, a, b=None):
+        node = add('ShaderNodeVectorMath')
+        node.operation = op
+        link(a, node.inputs[0])
+        if isinstance(b, (tuple, Vector)):
+            node.inputs[1].default_value = b
+        elif b is not None:
+            link(b, node.inputs[1])
+        return node.outputs['Value' if op in ('DOT_PRODUCT', 'LENGTH') else 'Vector']
+
+    along = vector('CROSS_PRODUCT', normal, (0., 0., 1.))
+    flat = add('ShaderNodeMath')
+    flat.operation = 'LESS_THAN'
+    link(vector('LENGTH', along), flat.inputs[0])
+    flat.inputs[1].default_value = .002
+    # A horizontal terrace has no slope from which to infer the eaves.
+    axis = add('ShaderNodeVectorMath')
+    axis.operation = 'SCALE'
+    axis.inputs[0].default_value = xyz(ct, st, 0)
+    link(flat.outputs[0], axis.inputs['Scale'])
+    along = vector('NORMALIZE', vector('ADD', along, axis.outputs[0]))
+    uv = add('ShaderNodeCombineXYZ')
+    link(vector('DOT_PRODUCT', position, along), uv.inputs[0])
+    link(vector('DOT_PRODUCT', position, vector('CROSS_PRODUCT', normal, along)), uv.inputs[1])
+    tile = add('ShaderNodeTexBrick')
+    link(uv.outputs[0], tile.inputs[0])
+    for key, value in (('Color1', color(tone)), ('Color2', color(shade)), ('Mortar', color('744637')),
+                       ('Scale', 1.), ('Brick Width', .161), ('Row Height', .112),
+                       ('Mortar Size', .005), ('Mortar Smooth', .674)):
+        tile.inputs[key].default_value = value
+    bs = nt.nodes['Principled BSDF']
+    clay = add('ShaderNodeMixRGB')
+    clay.inputs[0].default_value = .483
+    link(bs.inputs['Base Color'].links[0].from_socket, clay.inputs[1])
+    link(tile.outputs['Color'], clay.inputs[2])
+    link(clay.outputs[0], bs.inputs['Base Color'])
+    joint = add('ShaderNodeBump')
+    joint.invert = True
+    joint.inputs['Strength'].default_value = .292
+    joint.inputs['Distance'].default_value = .005
+    link(tile.outputs['Fac'], joint.inputs['Height'])
+    link(bs.inputs['Normal'].links[0].from_socket, joint.inputs['Normal'])
+    link(joint.outputs[0], bs.inputs['Normal'])
 
 
 plasters = []
@@ -766,7 +831,7 @@ for j, (tone, shadow) in enumerate((
         ('b94d2e', '843944'), ('bf7453', '7f4639'), ('eea46d', 'b4643c'),
         ('b68d71', '836554'), ('c18a6a', '94614b'), ('bba18c', '8f7364'))):
     tiles.append('Terrassa %d' % j)
-    surface(tiles[-1], tone, .632, texture=(shadow, (13., 13., 4.), .009))
+    terrassa(tiles[-1], tone, shadow)
 for j, tone in enumerate(('435438', '66382d', '39424a', '36372f', '8a5747')):
     shutters.append('Persiana %d' % j)
     surface(shutters[-1], tone, .662)
@@ -834,15 +899,42 @@ def octagon(a, c):
     return [(-b, -a), (b, -a), (a, -b), (a, b), (b, a), (-b, a), (-a, b), (-a, -b)]
 
 
+def split_at_crest(d, points):
+    """Split the paving where the flat streets start to descend to the sea."""
+    before, after = [], []
+    u, v = points[-1]
+    a = d+st*u+ct*v-crest
+    for x, y in points:
+        b = d+st*x+ct*y-crest
+        if a*b < 0:
+            t = a/(a-b)
+            seam = (u+t*(x-u), v+t*(y-v))
+            before.append(seam)
+            after.append(seam)
+        if b <= 0:
+            before.append((x, y))
+        if b >= 0:
+            after.append((x, y))
+        u, v, a = x, y, b
+    return [side for side in (before, after) if len(side) >= 3]
+
+
+def paving(f, d, points, tone, level):
+    for side in split_at_crest(d, points):
+        f.face([(u, v, street_level(d+u*st+v*ct)+level) for u, v in side], tone)
+
+
 def street_block(x, d, park=False):
     g = Frame('Hand-laid limestone paving', x, d, 0., turn)
     outline = octagon(block*.5+.339, chamfer+.186)
-    paved = []
-    for u, v in outline:
-        paved.append((u, v, street_level(d+st*u+ct*v)+.063))
-    for a, b in zip(paved, paved[1:]+paved[:1]):
-        g.face([a, b, (0, 0, street_level(d)+.063)], 'Market paving' if park else 'City pavements')
-        g.face([(a[0], a[1], a[2]-.135), (b[0], b[1], b[2]-.135), b, a], 'Stone trim')
+    for side in split_at_crest(d, outline):
+        ring = [(u, v, street_level(d+st*u+ct*v)+.063) for u, v in side]
+        g.face(ring, 'Market paving' if park else 'City pavements')
+        for a, b in zip(ring, ring[1:]+ring[:1]):
+            # Only the outer edges of the block have kerbs.
+            if abs((a[0]-b[0])*st+(a[1]-b[1])*ct) < .00001:
+                continue
+            g.face([(a[0], a[1], a[2]-.135), (b[0], b[1], b[2]-.135), b, a], 'Stone trim')
 
 
 def house_front(f, w, h, floors, rng, trim, detail):
@@ -902,8 +994,8 @@ def roofscape(f, w, h, depth, skew, ratio, rng, detail):
     else:
         g.box(0, .017, .047, w-.007, .044, .105, trim)
         if rng.random()<.783:
-            v = rng.uniform(.31, .677)
-            u = v*skew+rng.uniform(-.164, .164)*a
+            v = rng.uniform(.478, .601)
+            u = v*skew+rng.uniform(-.094, .094)*a
             k = g.child(u, depth*v)
             rise = rng.uniform(.181, .391)
             k.box(0, 0, rise*.5, w*.38, depth*.226, rise, rng.choice(plasters[:7]))
@@ -918,15 +1010,18 @@ def roofscape(f, w, h, depth, skew, ratio, rng, detail):
             g.face([edge[1], edge[2], (skew+b, depth, .126), (a, 0, .126)], trim)
             if detail>1 and rng.random()<.421:
                 cloth = rng.choice(('Canvas green', 'Canvas red', 'Chalk'))
-                t = g.child(skew*.214+a*.267, depth*.213)
+                # Leave a clear bay between the awning and stair enclosure.
+                t = g.child(skew*.18+a*.267, depth*.18)
                 for s in (-1, 1):
-                    t.tube((s*.241, 0, 0), (s*.241, 0, .234), .011, 'Rod iron', n=4)
+                    for y in (-.249, .269):
+                        t.tube((s*.241, y, 0), (s*.241, y, .234), .011, 'Rod iron', n=4)
+                    t.box(s*.241, .01, .238, .019, .56, .018, 'Rod iron')
                 for k in range(5):
                     ground_quad(t, (k-2)*.12, .01, .247, .118, .571, cloth if k%2 else 'Chalk')
             elif rng.random()<.276:
-                g.box(skew*.314-a*.399, depth*.29, .066, .211, .264, .126, 'Roof ventilator')
+                g.box(skew*.213-a*.399, depth*.213, .066, .211, .264, .126, 'Roof ventilator')
     if detail and rng.random()<.231:
-        pole = g.child(skew*.653, .731*depth)
+        pole = g.child(skew*.801, .801*depth)
         pole.tube((0, 0, 0), (0, 0, .573), .012, 'Rod iron', n=4)
         for j in range(3):
             pole.box(0., 0., .447+j*.054, .167, .012, .014, 'Rod iron')
@@ -986,7 +1081,10 @@ def eixample(x, d, seed):
             if detail and k%2 and visible and rng.random()<.156:
                 modernisme(f, h, rng)
     garden = octagon(half*ratio+.012, chamfer*ratio)
-    base.face([(u, v, street_level(d+u*st+v*ct)+.079) for u, v in garden], 'Courtyard garden')
+    paving(base, d, garden, 'Courtyard garden', .079)
+
+
+waterfront = Plots()
 
 
 def neighborhood():
@@ -1017,10 +1115,23 @@ def neighborhood():
             h *= .714
         elif rng.random()<.127 and abs(x)>15.:
             h += rng.uniform(.616, 1.397)
-        f = Frame('Poblenou • port buildings', x+w*.5, d, street_level(d), rng.uniform(-18., 17.))
-        f.box(0, .834, h*.5-.145, w, 1.664, h+.31, rng.choice(plasters))
-        f.box(0, .834, h, w+.04, 1.71, .097, rng.choice(tiles))
-        house_front(f, w, h, max(3, round(h/.291)), rng, 'Parapet', 0)
+        # Measure the rotated footprint at its centre. Where a chamfered
+        # block reaches the harbour, step the row back towards the beach.
+        bearing = rng.uniform(-12., 12.)
+        a = radians(bearing)
+        size = (w-1.71*abs(sin(a)))/cos(a)-.04
+        if size > .56:
+            for j in range(10):
+                mid = d+.834+j*.347
+                if mid+.86*cos(a)+size*.5*abs(sin(a))>63.92:
+                    break
+                if waterfront.reserve(x+w*.5, mid, size+.087, 1.753, a):
+                    centre = Frame('Poblenou • port buildings', x+w*.5, mid, street_level(mid), bearing)
+                    f = centre.child(d=-.834)
+                    f.box(0, .834, h*.5-.183, size, 1.664, h+.386, rng.choice(plasters))
+                    f.box(0, .834, h, size+.04, 1.71, .097, rng.choice(tiles))
+                    house_front(f, size, h, max(3, round(h/.291)), rng, 'Parapet', 0)
+                    break
         x += w+rng.uniform(.079, .326)
     marina_towers()
 
@@ -1032,17 +1143,20 @@ def harbourside(x, d, seed):
         width = rng.randint(4, 7)
         for col in range(width):
             u = (col+.5)*9.671/width-4.836
-            v = row*1.944+rng.uniform(-.186, .173)
+            v = row*1.944+rng.uniform(-.052, .052)
             if abs(u)+abs(v)>7.873:
                 continue
             x0, d0 = x+ct*u-st*v, d+st*u+ct*v
             floor = street_level(d0)
-            g = Frame('Barceloneta • port terraces', x0, d0, floor, turn+rng.uniform(-6., 9.))
-            w, b = 9.638/width, rng.uniform(1.376, 1.827)
+            tilt = rng.uniform(-4., 5.)
+            w, b = fit_plot(9.671/width, rng.uniform(1.556, 1.831), radians(tilt), .061)
+            if not waterfront.reserve(x0, d0, w+.099, b+.101, radians(turn+tilt)):
+                continue
+            g = Frame('Barceloneta • port terraces', x0, d0, floor, turn+tilt)
             h = rng.uniform(.843, 1.658)
             if abs(x0)<4.4:
                 h *= .783
-            g.box(0, 0, h*.5-.146, w, b, h+.303, rng.choice(plasters))
+            g.box(0, 0, h*.5-.171, w, b, h+.353, rng.choice(plasters))
             house_front(g.child(d=-b*.5), w, h, max(3, round(h/.283)), rng, 'Stone trim', 0)
             g.box(0, 0, h, w+.074, b+.079, .087, rng.choice(tiles))
             if rng.random()<.671:
@@ -1070,13 +1184,14 @@ def marina_towers():
         tower.lump(0, 0, h+.149, .062, .062, .079, 'Port lamps', n=5, bands=2)
 
 
-def plant_base(x, d, u, v, name='Eixample • trunks', height=.066):
+def plant_base(x, d, u, v, name='Eixample • trunks', height=.059):
     dx, dd = x+ct*u-st*v, d+st*u+ct*v
     return Frame(name, dx, dd, street_level(dd)+height, turn)
 
 
 def plane(f, h, r, rng, detail=1):
     c = f.child(name='Crown clusters • planes')
+    first = len(c.parts.faces)
     trunk = f if detail else c
     head = (rng.uniform(-.033, .042), rng.uniform(-.037, .048), h*.564)
     trunk.tube((0, 0, 0), head, h*.025, 'Plane bark', h*.016, 5)
@@ -1101,6 +1216,7 @@ def plane(f, h, r, rng, detail=1):
             tone = max(0, min(5, index+rng.choice((-1, 0, 1, 2))))
             leaf(c, edge, .277*r, .128*r, angle0+.426, rng.uniform(-.073, .062),
                  'Plane leaf %d' % tone)
+    c.finish_crown(first)
 
 
 def palm(f, h, rng):
@@ -1112,6 +1228,7 @@ def palm(f, h, rng):
         f.tube((tilt*z/h, .034*z/h, z), (tilt*z/h, .034*z/h, z+.036),
                .063-i*.0011, 'Plane bark', .056-i*.001, 6)
     crown = f.child(tilt, .034, h, name='Crown clusters • date palms')
+    first = len(crown.parts.faces)
     crown.lump(0, 0, -.021, .113, .121, .171, 'Palm bark', rng)
     for i in range(15):
         a = i*2.39996
@@ -1135,6 +1252,7 @@ def palm(f, h, rng):
                 span = length*(.274-.018*j)*rng.uniform(.875, 1.27)
                 leaf(crown, p, span, .032, a+s*(1.306-j*.063),
                      -.069-.048*cos(j*.221), mat)
+    crown.finish_crown(first)
 
 
 def street_trees(x, d, seed):
@@ -1154,17 +1272,17 @@ def street_trees(x, d, seed):
             plane(g, h, rng.uniform(.361, .513), rng, int(near))
     # The building perimeter surrounds an open, planted inner court.
     if d<26.:
+        court = Plots()
         for _ in range(rng.randint(4, 9)):
-            g = plant_base(x, d, rng.uniform(-1.818, 1.818), rng.uniform(-1.669, 1.669))
+            u, v = rng.uniform(-1.818, 1.818), rng.uniform(-1.669, 1.669)
+            if not court.reserve(u, v, .334, .334):
+                continue
+            g = plant_base(x, d, u, v, height=.075)
             plane(g, rng.uniform(1.413, 2.193), rng.uniform(.446, .871), rng,
                   2 if near and d<0. else 1)
 
 
-def paving(f, d, points, tone, level):
-    f.face([(u, v, street_level(d+u*st+v*ct)+level) for u, v in points], tone)
-
-
-def walkway(f, d, points, width):
+def walkway(f, d, points, width, paths):
     pairs = []
     for i, (x, v) in enumerate(points):
         ax, av = points[max(0, i-1)]
@@ -1174,18 +1292,25 @@ def walkway(f, d, points, width):
         pairs.append(((x+w*scale, v-u*scale), (x-w*scale, v+u*scale)))
     for (p0, q0), (p1, q1) in zip(pairs, pairs[1:]):
         paving(f, d, [p0, p1, q1, q0], 'Garden walk', .116)
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        dx, dy = x1-x0, y1-y0
+        paths.reserve((x0+x1)/2, (y0+y1)/2, sqrt(dx*dx+dy*dy), width,
+                      atan2(dy, dx), fixed=True)
 
 
 def garden(x, d, seed, sunny):
     r = Random(seed)
     ground = Frame('Marble tiles • gardens and walks', x, d, 0., turn)
     outline = octagon(5.042, 1.516)
-    for p, q in zip(outline, outline[1:]+outline[:1]):
-        paving(ground, d, [p, q, (0, 0)], 'Summer lawns', .094)
+    paving(ground, d, outline, 'Summer lawns', .094)
+    # Bow the paths around the circular flower bed and leave the walks clear.
+    paths = Plots()
     for side in (-1, 1):
-        walkway(ground, d, [(side*(1.019*sin(.214*j)+.864), j*.387-5.)
-                             for j in range(27)], .439)
-    walkway(ground, d, [(j*.387-5., .611*sin(.341*j)) for j in range(27)], .446)
+        walkway(ground, d, [(side*(.889+.954*sin(pi*j/26)), j*.388-5.044)
+                            for j in range(27)], .439, paths)
+        end = 1.26 if sunny else 0.
+        walkway(ground, d, [(side*(end+(5.044-end)*j/13.), side*.436*sin(pi*j/13.))
+                            for j in range(14)], .446, paths)
     for i in range(32):
         a, b = 2*pi*i/32., 2*pi*(i+1)/32.
         band = [(rad*cos(theta), rad*sin(theta)) for theta, rad in
@@ -1199,7 +1324,11 @@ def garden(x, d, seed, sunny):
             continue
         if sunny and ((u<.164 and v>2.74) or v<0. and abs(u)<2.):
             continue
-        g = plant_base(x, d, u, v)
+        if (x+ct*u-st*v-glories[0])**2+(d+st*u+ct*v-glories[1])**2 < 1.56**2:
+            continue
+        if not paths.reserve(u, v, .326, .326):
+            continue
+        g = plant_base(x, d, u, v, height=.089)
         if j%9==1 and (not sunny or abs(u)>2.961):
             palm(g, r.uniform(1.681, 2.341), r)
         else:
@@ -1208,7 +1337,8 @@ def garden(x, d, seed, sunny):
     if sunny:
         garden_mosaic(plant_base(x, d, 0., 0., 'Park • parterre'), r)
         for p, q in ((3.41, 3.314), (-4.13, .811), (-3.616, -.659)):
-            palm(plant_base(x, d, p, q), r.uniform(1.843, 2.153), r)
+            if paths.reserve(p, q, .352, .352):
+                palm(plant_base(x, d, p, q, height=.089), r.uniform(1.843, 2.153), r)
 
 
 def garden_mosaic(f, r):
@@ -1247,11 +1377,13 @@ def fanal(foot, h, twin=False, shine=False):
 def cypress(foot, h, rng):
     foot.tube((0, 0, 0), (0, 0, h*.574), .037, 'Plane bark', .023, 6)
     f = foot.child(name='Crown clusters • cypresses')
+    first = len(f.parts.faces)
     for i in range(8):
         t = i/7.
         r = h*(.14-.079*t*t)
         f.lump(.019*cos(i*2.3), .022*sin(i*2.1), h*(.259+.651*t), r, r, .163*h,
                'Plane leaf %d' % rng.choice((0, 0, 1, 1, 2)), rng, n=6, bands=4)
+    f.finish_crown(first)
 
 
 def piazza():
@@ -1263,7 +1395,7 @@ def piazza():
                     'Facing' if j%3==0 else 'Stone trim')
     for u, v, h in ((-4.984, 2.563, 2.181), (-3.671, -4.646, 1.981),
                     (3.271, -4.427, 2.166), (4.641, -2.767, 2.273)):
-        palm(plaza.child(u, v, name='Plaça • palms'), h, rng)
+        palm(plaza.child(u, v, .103 if abs(v)<3.735 and abs(u)<4.899 else 0., name='Plaça • palms'), h, rng)
     for side in (-1, 1):
         for j in range(3):
             cypress(plaza.child(side*(4.411-.437*j), -3.984, name='Plaça • cypress trunks'),
@@ -1280,14 +1412,32 @@ def piazza():
             g = plaza.child(5.114*side, j*.561-1.962, name='Plaça • bollards')
             g.tube((0, 0, 0), (0, 0, .146), .024, 'Gaudí bronze', n=5)
             g.lump(0, 0, .151, .032, .032, .034, 'Rod iron', n=5, bands=2)
+    visitors = Plots()
+    for j in range(8):
+        visitors.reserve(-5.114, j*.561-1.962, .077, .077)
     for i in range(46):
         if i<24:
             u, v = rng.uniform(-2.014, 2.131), rng.uniform(-5.322, -4.421)
-            level = 0. if v<-5.033 else (.027 if v<-4.818 else .096)
+            # Set both feet on the same tread or the inlaid border below.
+            if v < -5.083:
+                v, level = -5.231, .012
+            else:
+                step = min(3, max(0, int((v+5.045)/.123)))
+                u = max(-1.97, min(u, 1.97))
+                v = -4.984+.123*step if step<3 else max(v, -4.617)
+                level = .0195+.03*step
         elif i<32:
             u, v, level = rng.uniform(-5.241, -5.079), rng.uniform(-1.561, 1.737), 0.
         else:
             u, v, level = rng.choice((-1., 1.))*rng.uniform(2.793, 3.737), rng.uniform(-5.258, -4.887), 0.
+            if v < -5.084 and abs(u)<3.35:
+                v = -5.241
+                level = .012 if abs(u)<3.304 else 0.
+        for shift in (0., -.081, .081, -.162, .162):
+            spot = round((u+shift)/.189)*.189 if level==.012 else u+shift
+            if visitors.reserve(spot, v, .069, .069):
+                u = spot
+                break
         g = plaza.child(u, v, level, rng.uniform(-129., 177.), name='Plaça • visitors')
         h = rng.uniform(.137, .181)
         for s in (-1, 1):
@@ -1302,7 +1452,7 @@ def vehicle(f, color0, bus):
     size, w = (1.014, .214) if bus else (.371, .161)
     for s in (-1, 1):
         f.tube((s*.321*size, -.509*w, .036), (s*.321*size, .509*w, .036),
-               .036, 'Rod iron', n=6)
+               .036, 'Rod iron', n=8)
         f.box(size*.501, s*.053, .075, .018, .037, .027, 'Running lights')
         f.box(-size*.501, s*.056, .083, .018, .029, .031, 'Rear lights')
     if bus:
@@ -1349,7 +1499,7 @@ def transport():
                         pos = -2.189+k*2.249+rng.uniform(-.297, .448)
                         offset = -.252*side
                         u, v = xc+pos*nx-nd*offset, dc+pos*nd+nx*offset
-                        body = Frame('Eixample • traffic', u, v, .005, turn+direction+(180 if side<0 else 0))
+                        body = Frame('Eixample • traffic', u, v, 0., turn+direction+(180 if side<0 else 0))
                         bus = side==1 and k==0 and direction==0 and i==0 and j in (0, -2)
                         vehicle(body, rng.choice(('Yellow cab', 'Bus red', 'Carbon', 'Bus roof',
                                                   'Carbon', 'Silver paint', 'Yellow cab')), bus)

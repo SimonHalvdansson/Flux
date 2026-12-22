@@ -420,15 +420,38 @@ if __name__ == '__main__':
     box((4.28,2.98,6.36),(11.94,7.67,.33),stone,.032)
     box((4.28,2.98,6.535),(11.56,7.35,.04),'354252')
     group('03  •  Roof photovoltaic array')
+    # One low rack on the flat roof. Tilt the glass, mullions and frames
+    # about the same front edge. The feet under the tracks end on the roof.
+    tilt = radians(5.5)
+    rack = Matrix.Rotation(tilt,3,'X')
+    origin = Vector((-.41,-.446,6.699))
+    surface('Roof rail','384255',.45,.58)
+    surface('93aed1','718ab2',.42,.34)
+    silicon = material('PV cells').node_tree.nodes['Principled BSDF']
+    silicon.inputs['Roughness'].default_value = .265
+    silicon.inputs['Metallic'].default_value = .31
+    silicon.inputs['IOR'].default_value = 1.36
+
+    def module(u,v,w,dims,mat,r=0,name=None):
+        part = box(origin + rack @ Vector((u,v,w)),dims,mat,r,name=name)
+        part.rotation_euler.x = tilt
+
     for i in range(6):
+        x = i*1.874
+        for u in (x-.581,x+.581):
+            module(u,3.425,-.069,(.065,6.63,.074),'Roof rail',.004)
+            for v in (.23,2.36,4.49,6.62):
+                p = origin + rack @ Vector((u,v,-.102))
+                box((p.x,p.y,(p.z+6.552)/2),(.082,.092,p.z-6.552),'Roof rail',.004)
+                box((p.x,p.y,6.569),(.18,.218,.032),trim,.004)
         for j in range(6):
-            x,y = -1.32 + .93 + 1.866*i, -.43 + .554 + 1.13*j
-            box((x,y,6.628),(1.842,1.106,.068),'Aluminium',.006,name='Roof module frame')
-            box((x,y,6.667),(1.79,1.06,.019),'PV cells',.002)
+            y = .553 + 1.13*j + .047*(j//2)
+            module(x,y,0,(1.842,1.106,.068),'Aluminium',.006,'Roof module frame')
+            module(x,y,.039,(1.79,1.06,.019),'PV cells',.002)
             for k in range(1,10):
-                box((x-.894+k*.179,y,6.678),(.014,1.053,.002),'93aed1',0)
+                module(x+(k-5)*.179,y,.049,(.012,1.053,.002),'93aed1')
             for k in range(1,6):
-                box((x,y-.53+k*.177,6.678),(1.788,.014,.002),'93aed1',0)
+                module(x,y+(k-3)*.177,.049,(1.788,.012,.002),'93aed1')
 
     group('04  •  Terrace & joinery')
     box((4.92,-1.68,3.013),(8.91,3.68,.325),stone,.022)
@@ -451,7 +474,8 @@ if __name__ == '__main__':
         box((x,-2.94,2.758),(.194,.224,.104),trim,.009)
     for x in [2.26,4.9,7.53]:
         lamp('Deck wash',(x,-2.76,2.73),9,.86,'ffca88',(x,-1.82,.22))
-    box((1.8,-1.39,-.1),(15.7,3.28,.19),'Travertine')
+    # Carry the end slabs on the foundation down to the graded verge.
+    box((1.59,-1.39,-.276),(15.74,3.28,.538),'Travertine')
     for i in range(17):
         box((-5.85+i*.93,-1.42,0),(.919,3,.035),stone,.006)
 
@@ -628,6 +652,9 @@ def rock(p,dims,wall_stone=False):
     # Keep later objects' placement independent of tessellation and stone style.
     jitter=[rand(-1,1) for _ in range(21*13)]
     material_name=choose(['Granite','Gneiss','Granite','Lichen' if not wall_stone else 'Travertine'])
+    outcrop = __name__ == '__main__' and not wall_stone and dims[0] > .82
+    if outcrop:
+        material_name = 'Alpine '+material_name
     q=.21 if wall_stone else .72+.13*jitter[0]
     def shape(v):
         return math.copysign(abs(v)**q,v)
@@ -646,6 +673,13 @@ def rock(p,dims,wall_stone=False):
             scale=1+(.53 if wall_stone else 1)*(.113*ridge+.024*seam+.013*jitter[j*n+i])
             drift=0 if wall_stone else .11*z*jitter[1]
             slope=0 if wall_stone else .14*(x*jitter[2]+y*jitter[3])
+            if outcrop:
+                # Weather one oblique face and break the slope at the
+                # bedding plane. Leave the pole and shared rings closed.
+                face = x*cos(phase)+y*sin(phase)
+                scale = min(scale, (.85-.126*z)/max(.1,face))
+                scale -= .071*exp(-((z-.28+.14*face)/.11)**2)
+                slope -= .116*max(0.,face+.35*z)
             vs.append((dims[0]*(x*scale+drift),dims[1]*y*scale,
                        dims[2]*(z*(.53+.47*scale)+slope)))
             a0=1+(j-1)*n+i
@@ -662,11 +696,17 @@ def rock(p,dims,wall_stone=False):
 
 
 if __name__ == '__main__':
+    # Broad mineral bands survive the mobile grass texture better than
+    # a uniform fine grain on the large stones in the foreground.
+    surface('Alpine Granite','a4a19a',.76,texture=('423f3b',(1.37,1.53,6.42),.074))
+    surface('Alpine Gneiss','baab96',.74,texture=('524644',(1.05,1.31,7.56),.083))
+    surface('Alpine Lichen','9c986c',.85,texture=('383e2f',(1.72,1.66,6.82),.061))
     # Lay the wall with offset joints, capstones and shadowed mortar.
     surface('Coursed sandstone','bbae9d',.74,texture=('82766c',(4,3,9),.022))
     for mid,length in [(-2.79,9.12),(7.05,5.3)]:
         box((mid,-3.18,-.61),(length,.56,1.15),'Coursed sandstone',.013)
-        box((mid,-3.351,-1.147),(length+.041,.741,.324),'Coursed sandstone',.014)
+        # The outer edge crosses the hollow below the first two courses.
+        box((mid,-3.351,-1.274),(length+.041,.741,.578),'Coursed sandstone',.014)
         n=round(length/.82)
         for i in range(n):
             x=mid-length/2+(i+.5)*length/n
@@ -703,7 +743,8 @@ if __name__ == '__main__':
         d0=stair_start-i*stair_run
         d1=d0-stair_run
         z=path_height(d0)-.023
-        paver(d0,d1,z-.079,-1.236,1.236,.275,'Fossil stone',.009,'Garden step')
+        bed = .371 if i < 2 else .275
+        paver(d0,d1,z-.079,-1.236,1.236,bed,'Fossil stone',.009,'Garden step')
         # Flat stones meet across a fine joint. Only risers have a projecting lip.
         back_edge=d0+(-.004 if landing_first<i<=landing_last else .006)
         front_edge=d1+(.004 if landing_first<=i<landing_last else -.021)
@@ -727,9 +768,31 @@ if __name__ == '__main__':
                      tread(d1-.48,side*.71,z-.32))
 
 
+class TreeSpan:
+    """Keep the leaves and branches of one tree in the same live-model row."""
+    def __init__(self, x, d, z, *batches):
+        self.root = xyz(x,d,z)
+        self.starts = [(batch, len(batch.fs)) for batch in batches]
+
+    def finish(self):
+        for batch, first in self.starts:
+            if first < len(batch.fs):
+                batch.crown_faces.append((first, len(batch.fs), self.root))
+
+    @staticmethod
+    def save(ob, spans):
+        if spans:
+            # Store the root in mesh space so that later changes to the
+            # street alignment also move the row used for each tree.
+            local = ob.matrix_basis.inverted()
+            ob['crown_faces'] = [float(v) for start, stop, p in spans
+                                 for v in (start, stop, *(local @ p))]
+
+
 class Batch:
     def __init__(self, palette):
         self.vs, self.fs, self.ids = [], [], []
+        self.crown_faces = []
         self.palette = palette
 
     def face(self,pts,idx):
@@ -759,6 +822,8 @@ class Batch:
     def flush(self,name):
         if self.vs:
             ob=mesh(name,self.vs,self.fs,self.palette,False,self.ids)
+            TreeSpan.save(ob, self.crown_faces)
+            self.crown_faces = []
             self.vs,self.fs,self.ids=[],[],[]
             return ob
 

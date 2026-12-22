@@ -1149,7 +1149,9 @@ def rails():
                 if t<36.741:
                     for s in (-1,1):
                         g.box(.189*s,.0,.043,.094,.063,.013,'Old iron')
-            t += .169
+            # Space the sleepers along the rails, including the diverging
+            # curve where a step in depth covers more ground.
+            t += .169*cos(track_pos(t,j)[1])
     for t,j in ((7.746,0),(7.797,2)):
         stop_block(track(t,j,'Gleispark • Prellböcke'))
     stop_block(track(42.61,2,'Gleispark • Prellböcke').child(turn=180.))
@@ -1174,7 +1176,7 @@ def hopper(f,rng,loaded=True):
         for s in (-1,1):
             x = .189*s
             p = f.child(x,d,.183,90.*s)
-            hoop(p,.099,.029,.046,'Rail steel',14)
+            hoop(p,.099,.029,.046,'Rail steel',16)
             p.tube((.0,-.017,.0),(.0,.017,.0),.077,'Old iron',n=10)
             p.tube((.0,-.051,.0),(.0,.051,.0),.047,'Rust',n=8)
             f.box(.233*s,d,.223,.063,.12,.147,'Oxide')
@@ -1210,10 +1212,24 @@ def hopper(f,rng,loaded=True):
 
 def wagons():
     rng = Random(1952)
-    for t in (22.147,23.794,25.396):
-        hopper(track(t,-1,'Gleispark • Förderwagen'),rng,t<24.)
-    for t in (14.741,16.474):
-        hopper(track(t,2,'Gleispark • Förderwagen'),rng,t>15.)
+    f = yard.child(name='Gleispark • Förderwagen')
+    for branch,cars in ((-1,(22.147,23.794,25.396)),(2,(14.741,16.637))):
+        previous = None
+        # Top of rail plus wheel radius, less the axle height in the tub.
+        z = .087+.002*branch+.099-.183
+        for i,t in enumerate(cars):
+            # Fit the rigid wheelbase to the chord between its two axles.
+            _,a = track_pos(t,branch)
+            dt = .461*cos(a)
+            first,last = route(t-dt,branch),route(t+dt,branch)
+            x,a = .5*(first+last),atan2(last-first,2.*dt)
+            p = f.child(x,-t,z,180.*a/pi)
+            hopper(p,rng,i<2 if branch<0 else i>0)
+            if previous:
+                # The short drawbar pivots between the two buffer heads.
+                pin = x-.86*sin(a),-t+.86*cos(a),z+.336
+                f.tube(previous,pin,.027,'Steel',n=6)
+            previous = x+.86*sin(a),-t-.86*cos(a),z+.336
 
 
 def cube_face(f,w,rng,n,entrance=False):
@@ -1341,7 +1357,8 @@ def birch(f,h,rng,width=.254,kind='Birch',rich=False):
         return x*h,.031*h*sin(pi*t*1.433),h*t
     for j in range(6):
         a,b = j*.153-.016,(j+1)*.153-.016
-        f.tube(trunk(a),trunk(b),(.021-.017*a)*h,bark,(.021-.017*b)*h,n=7)
+        wood = f if j<3 else q
+        wood.tube(trunk(a),trunk(b),(.021-.017*a)*h,bark,(.021-.017*b)*h,n=7)
     if rich and kind=='Birch':
         for j in range(19):
             t = rng.uniform(.0,.741)
@@ -1349,9 +1366,10 @@ def birch(f,h,rng,width=.254,kind='Birch',rich=False):
             r = h*(.024-.019*t)
             u = rng.uniform(-.357,.433)*pi
             b = rng.uniform(.311,1.476)
-            f.tube((x+sin(u-b*.5)*r,d-cos(u-b*.5)*r,z-.013),
-                   (x+sin(u+b*.5)*r,d-cos(u+b*.5)*r,z+.017),
-                   rng.uniform(.007,.029),'Cork',.009,n=4)
+            wood = f if t<.443 else q
+            wood.tube((x+sin(u-b*.5)*r,d-cos(u-b*.5)*r,z-.013),
+                      (x+sin(u+b*.5)*r,d-cos(u+b*.5)*r,z+.017),
+                      rng.uniform(.007,.029),'Cork',.009,n=4)
     base = rng.random()*pi
     n = 17 if rich else 9
     tips = Random(int(h*10137))
@@ -1365,12 +1383,12 @@ def birch(f,h,rng,width=.254,kind='Birch',rich=False):
         z = target[2]+rng.uniform(-.071,.051)*h
         elbow = (.537*start[0]+.463*x,.527*start[1]+.473*d,start[2]+.671*(z-start[2]))
         if rich or not j%2:
-            f.tube(start,elbow,h*.011,bark,.014,n=5)
+            q.tube(start,elbow,h*.011,bark,.014,n=5)
             q.tube(elbow,(x,d,z),.019,'Cork',.007,n=4)
         shade = min(5,rng.randint(0,3)+round(t*2.411))
         mat = kind+' leaf %d'%shade
         size = h*width*rng.uniform(.417,.707)*(1.-.391*t)
-        q.lump(x,d,z,size,size*.891,size*1.044,mat,rng,n=6 if rich else 5)
+        q.spray(x,d,z,size,size*.891,size*1.044,mat,rng,n=6 if rich else 5,close=rich)
         if not rich:
             for i in range(3):
                 phi = a+i*2.094

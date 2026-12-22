@@ -7,7 +7,9 @@ the western shore visible from both sides of the camera's travel.
 from math import atan2, hypot, radians
 from random import Random
 from city_districts import District
-from hillside import aim_camera, color, foliage, key, moments
+from city_plots import Plots, fit_plot
+from civic import lathe
+from hillside import TreeSpan, aim_camera, color, foliage, key, moments
 
 incline=12.1
 distance=261.5
@@ -128,7 +130,9 @@ def danube(i,j):
     return xyz(x,d,z)
 
 
-grid_mesh('Confluence',322,1020,danube,'Fjord')
+# End the water inside the opposite bank, beyond even its deepest inlet.
+# Carrying it over the back slope leaves a second waterline in the skyline.
+grid_mesh('Confluence',322,950,danube,'Fjord')
 curve=[(-124,-43),(-77,-38.75),(-47,-28.5),(-29,-17.1),(-21,-13.1),
        (-12,-9.21),(-6,-7.516),(1,-7.21),(9,-6.724),(14,-6.37),
        (18,-4.04),(22,-1.72),(26,3.852),(30,13.42),(36,41.689),(39,57.14)]
@@ -452,8 +456,9 @@ def clock(x,d):
             for i in range(12):
                 X,Z=sin(i*pi/6),cos(i*pi/6)
                 bar(q,.206*X,3.135+.206*Z,.286*X,3.135+.286*Z,-.95,.042,.037,'iron')
-            bar(q,0,3.135,-.171,3.334,-.962,.046,.041,'Wrought iron')
-            bar(q,0,3.135,.189,3.179,-.965,.051,.044,'Wrought iron')
+            for t,r in [(10.5*pi/6,.183),(pi,.249)]:
+                bar(q,0,3.135,r*sin(t),3.135+r*cos(t),-.965,.044,.041,'Wrought iron')
+            q.tube((0,-.965,3.135),(0,-1.005,3.135),.046,'Gilt',n=8)
         q.draw('Sahat • gallery',x,d,upper,a-.217)
         for h,r,R,H,m in layers[-4:]:
             p.tube((r*sin(a+pi/8),-r*cos(a+pi/8),h),(R*sin(a+pi/8),-R*cos(a+pi/8),h+H),
@@ -466,10 +471,10 @@ def clock(x,d):
 
 octagon(7.857,-5.572,apron)
 clock(10.281,7.746)
-city_house(7.664,6.532,upper,3.377,3.164,1.81,'Lime plaster','hip',-.176,
-           floors=1,bays=3,roof_h=1.202,roof_mat='Tile roof',detail=1)
-city_house(9.531,10.337,upper,5.936,2.13,2.47,'Spring plaster','hip',-.391,
-           floors=2,bays=4,roof_h=1.071,roof_mat='tile',detail=1)
+city_house(7.478,6.532,upper,3.019,3.083,1.81,'Lime plaster','hip',-.176,
+           floors=1,bays=3,roof_h=1.202,roof_mat='Tile roof',detail=1,slate_dormers=True)
+city_house(9.531,10.641,upper,5.487,2.13,2.47,'Spring plaster','hip',-.391,
+           floors=2,bays=4,roof_h=1.071,roof_mat='tile',detail=1,slate_dormers=True)
 
 
 group('12  •  Pobednik')
@@ -541,25 +546,31 @@ def cross(p,x,d,z,h):
 def dome(p,x,d,z,r,central=False):
     # Copper shells are rings of gradually shallower pitch. Seam ribs
     # follow the same rings and end under a real gilt cupola finial.
-    n=32 if central else 12
+    n=32 if central else 16
     rings=[(-.107,1.054),(0,1.057),(.048,1.013),(.248,.973),(.507,.854),
            (.679,.696),(.818,.488),(.922,.204),(.937,.093)]
-    for j,((v,u),(V,U)) in enumerate(zip(rings,rings[1:])):
-        course(p,x,d,z+r*v,u*r,(V-v)*r,U*r,'Old copper' if j<1 else 'Verdigris',n)
-        if central:
-            for i in range(0,n,2):
-                a=(2*i+1)*pi/n
-                X,Z=sin(a)*r,-cos(a)*r
-                p.tube((x+X*u,d+Z*u,z+r*v),(x+X*U,d+Z*U,z+r*V),r*.011,'Old copper',n=5)
+    course(p,x,d,z-.107*r,r*1.054,.107*r,r*1.057,'Old copper',n)
+    # Loft a single shell so the patina shades continuously over each rib.
+    first=len(p.fs)
+    lathe(p,x,d,[(z+v*r,u*r) for v,u in rings[1:]],'Verdigris',n,pi/n-pi/2)
+    p.shells.extend(range(first,len(p.fs)-2))
+    if central:
+        for i in range(0,n,2):
+            a=(2*i+1)*pi/n
+            X,Y=sin(a)*r,-cos(a)*r
+            for (v,u),(V,U) in zip(rings[1:],rings[2:]):
+                p.tube((x+X*(u+.006),d+Y*(u+.006),z+r*v),
+                       (x+X*(U+.006),d+Y*(U+.006),z+r*V),r*.014,'Old copper',n=5)
     p.vertical(x,d,z+.905*r,z+1.016*r,r*.123,'Gilt',r*.061,n=8)
     cross(p,x,d,z+1.01*r,.936 if central else .349)
 
 
 def church(x,d):
     p=city_parts()
+    p.shells=[]
     s=-.196
     z=.686
-    for dz,w,l,h,m in [(-.38,8.12,7.621,.641,'Carved marble'),(.232,7.783,7.132,.151,'Pale marble'),
+    for dz,w,l,h,m in [(-1.46,8.12,7.621,1.721,'Carved marble'),(.232,7.783,7.132,.151,'Pale marble'),
                        (.383,6.937,4.248,2.153,'Spring plaster'),(2.504,7.073,4.363,.136,'Carved marble'),
                        (2.631,7.266,4.637,.156,'Old copper'),(.373,4.183,6.667,2.581,'Pale marble'),
                        (2.946,4.371,6.832,.186,'Carved marble'),(3.082,4.46,6.936,.112,'Verdigris'),
@@ -612,7 +623,9 @@ def church(x,d):
         panel(p,loop,-3.352,.108,'Carved marble')
     p.block(0,-3.327,1.947,3.717,.492,.159,'Carved marble')
     p.block(0,-3.372,2.094,3.899,.563,.142,'Old copper')
-    p.draw('Saint Sava',x,d,z,s)
+    temple=p.draw('Saint Sava',x,d,z,s)
+    for i in p.shells:
+        temple.data.polygons[i].use_smooth=True
     lamp('Cupola',xyz(x+1.246,d-3.496,8.961),114,1.873,'ffe3ba',xyz(x,d,6.938))
     lamp('Dome wash',xyz(x-2.317,d-4.621,4.677),271,2.122,'fff0ce',xyz(x,d-1.611,6.177))
     for sign in (-1,1):
@@ -666,6 +679,7 @@ for j,depth in enumerate((59.732,55.334,51.115,47.718)):
     x=-60
     while x<60:
         w=haze_rng.uniform(.627+.227*j,1.432+.347*j)
+        x+=w/2
         l=haze_rng.uniform(.874+j*.19,1.731+j*.291)
         d=depth+haze_rng.uniform(-.481,.525)
         top=1.354+.796*j+.387*cos(.82*x)+.486*sin(.211*x+1.498*j)+haze_rng.uniform(-.113,.641)
@@ -675,7 +689,8 @@ for j,depth in enumerate((59.732,55.334,51.115,47.718)):
             top+=haze_rng.uniform(1.12,2.041)
         wall=haze_rng.choice(sand if j>0 else dust)
         roof=haze_rng.choice(lead if j>0 else dust)
-        city.block(x,d,top*.5,w,l,top,wall)
+        floor=min(-.31,north(x,d)-.6,top-.831)
+        city.block(x,d,(top+floor)*.5,w,l,top-floor,wall)
         if haze_rng.random()<.649:
             cap(city,x,d,top,w+.082,l+.074,.378+j*.077,.644*w,.037,roof)
             city.block(x+.338*w,d,top+.257,.113,.169,.997,roof)
@@ -689,7 +704,8 @@ for j,depth in enumerate((59.732,55.334,51.115,47.718)):
                     X=x+((u+.5)/count-.5)*w
                     glass=haze_rng.choice([lead[0],lead[0],lead[2],dust[1],dust[2],'curtain','smoke','honey'])
                     city.block(X,d-l/2,top-.341-.561*v,.172,.052,.257,glass)
-        x+=w+haze_rng.uniform(.082,.611)
+        # Widths vary along each row. Advance between outside walls.
+        x+=w/2+haze_rng.uniform(.101,.611)
 for i in range(1224):
     x=haze_rng.uniform(-59,59)
     d=haze_rng.uniform(44.87,55.48)
@@ -700,7 +716,9 @@ for i in range(1224):
 city.draw('Wooded ridge • distant streets',0,0,0)
 
 
-distant=District('River district',611,.239)
+distant=District('River district',611,.239,roof_course=.124)
+lots=Plots()
+lots.reserve(5.013,41.621,8.39,7.94,-.196)
 
 
 def townhouse(x,d,z,w,L,h,angle,detail=0):
@@ -710,11 +728,17 @@ def townhouse(x,d,z,w,L,h,angle,detail=0):
     r=(.261 if roof=='flat' else .936 if roof=='mansard' else .576)*min(1.57,L*.452)
     floors=max(2,round(h/1.325))
     bays=max(3,round(w/.973))
+    # The riverfront lots are narrow. Turn the houses within their street
+    # frontage, leaving room for the line of linden trees and the cornices.
+    angle*=.69
+    w,L=fit_plot(w+.136,L+.113,angle,.059 if d>29 else .125)
+    if not lots.reserve(x,d,w+.163,L+.163,angle): return
     if d>29:
-        distant.house(x,d,z,w,L,h,floors,finish,tiles,angle,style=roof,rise=r,bays=bays)
+        distant.house(x,d,z,w,L,h,floors,finish,tiles,angle,style=roof,rise=r,bays=bays,
+                      roof_detail=d<37)
     else:
-        city_house(x,d,z,w,L,h,finish,roof,angle,floors=floors,bays=bays,
-                   roof_h=r,roof_mat=tiles,detail=detail)
+        city_house(x,d,z-.431,w,L,h+.431,finish,roof,angle,floors=floors,bays=bays,
+                   roof_h=r,roof_mat=tiles,detail=detail,slate_dormers=True)
 
 
 for row in (0,1):
@@ -730,7 +754,7 @@ for row in (0,1):
             townhouse(a,d,.766,w,roof_rng.uniform(2.088,2.683),h,roof_rng.uniform(-.118,.171))
         x+=w+roof_rng.uniform(.236,1.102)
 for d,x0,x1 in [(-13.88,28,43),(-5.11,22,44),(1.343,20,45),(8.214,19,46),
-                (15.138,15,44),(21.766,7.331,49),(26.93,13.73,44)]:
+                (15.138,17.119,44),(21.766,7.331,49),(26.93,13.73,44)]:
     x=x0
     while x<x1:
         w=roof_rng.uniform(3.429,5.911)
@@ -803,7 +827,7 @@ def parapet(a,b):
 parapet(-30.572,-12.171)
 parapet(-55.131,-41.31)
 for x,d,z,h,power in [(-3.39,2.462,upper,1.926,13),(1.089,1.271,upper,1.879,17),
-                       (5.971,1.22,upper,2.032,21),(8.135,3.177,upper,1.956,14),
+                       (5.971,1.22,upper,2.032,21),(8.135,3.617,upper,1.956,14),
                        (-4.825,-7.785,middle,1.991,17),(-.313,-6.224,middle,1.897,8),
                        (5.671,-5.557,middle,1.869,19),(10.617,-5.07,middle,2.078,16)]:
     city_lamp(x,d,z+.019,h,power=power)
@@ -824,10 +848,10 @@ lamp('On the terrace',xyz(2.983,-2.883,10.721),131,1.629,'ffd396',xyz(.981,1.849
 lamp('Ivy walk',xyz(-6.119,-4.054,5.871),96,1.491,'ffbf78',xyz(-4.233,-.568,6.313))
 for d in (1.33,7.53,14.316,19.481):
     x=island_edge(d)-1.089
-    city_lamp(x,d,island_z(x,d)-.111,2.078,power=57)
+    city_lamp(x,d,island_z(x,d)-.078,2.078,power=57)
 for x in (-32.744,-26.247,-20.136,-14.149,-8.082,-2.135):
     d=across(x)+1.938
-    city_lamp(x,d,north(x,d)-.113,1.89,power=38)
+    city_lamp(x,d,north(x,d)-.041,1.89,power=38)
 
 surface('Flag red','c6383a')
 surface('Flag blue','173763')
@@ -869,7 +893,7 @@ def roundel(p,x,y,z,r,h,m):
     p.vertical(x,y,h*.743+z,h+z,r*.943,m,r*.377,n=7)
 
 
-def visitor(x,d,z,orientation,coat,seated=False):
+def visitor(x,d,z,orientation,coat,seated=False,ground=None):
     p=city_parts()
     waist=.448 if seated else .621
     p.vertical(0,0,waist-.027,waist+.314,.133,coat,.151,n=8)
@@ -878,11 +902,18 @@ def visitor(x,d,z,orientation,coat,seated=False):
     roundel(p,0,-.021,waist+.453,.1,.136,'Nut brown' if coat!='Jacket' else 'Copper hair')
     for s in (-1,1):
         a=s*.074
-        joint=(a,.209 if seated else s*.044+.044,.288)
-        foot=(a*1.12,.246 if seated else s*.133,.047)
+        joint=(a,.279 if seated else s*.044+.044,.419 if seated else .288)
+        u,v=a*1.12,.316 if seated else s*.133
+        ankle=toe=.041
+        if ground is not None:
+            def level(offset):
+                X,D=move(x,d,orientation,u*.759,offset*.759)
+                return (ground(X,D)-z)/.759+.041
+            ankle,toe=level(v),level(v+.117)
+        foot=(u,v,ankle)
         p.tube((a,0,waist),joint,.064,'Apron',.051,6)
         p.tube(joint,foot,.048,'Apron',.036,6)
-        p.tube(foot,(a*1.12,foot[1]+.117,.044),.039,'Boots',n=6)
+        p.tube(foot,(u,v+.117,toe),.039,'Boots',n=6)
         elbow=(a*2.126,.087,waist+.116)
         hand=(a*1.844,.309 if seated else .112-s*.077,waist+(.118 if seated else -.074))
         p.tube((a*1.563,0,waist+.298),elbow,.054,coat,.042,6)
@@ -909,18 +940,26 @@ def bench(x,d,z,rot):
 for x,d,z,a in [(2.56,2.873,upper+.037,-.169),(-1.639,-3.862,middle+.041,.294),
                 (7.529,-16.834,lawn(7.529,-16.834),.557),(16.069,-13.157,lawn(16.069,-13.157),-.233)]:
     bench(x,d,z,a)
-for spec in [(-3.712,4.211,upper+.302,1.273,'Apron'),(.276,1.226,upper+.037,2.348,'Coral'),
-             (.572,1.571,upper+.037,2.816,'Linen'),(2.867,2.869,upper+.037,pi-.169,'Raincoat',True),
+for spec in [(*move(base_x,base_d,-.293,-1.099,-.864),upper+.436,1.273,'Apron'),
+             (.276,1.226,upper+.037,2.348,'Coral'),(.572,1.571,upper+.037,2.816,'Linen'),
+             (*move(2.56,2.873,-.169,.227,-.044),upper+.037,pi-.169,'Raincoat',True),
              (5.361,2.734,upper+.037,.772,'Jacket'),(-3.715,-7.715,middle+.041,1.644,'Jacket'),
              (-2.22,-7.471,middle+.041,-1.616,'Linen'),(4.646,-5.845,middle+.041,3.726,'Raincoat')]:
     visitor(*spec)
+
+
+def path_level(u,v):
+    rise=.047 if abs(u-interpolate(walk,v))<1.41 else .039
+    return lawn(u,v)+rise
+
+
 for x,d,a,coat in [(2.594,-8.939,2.667,'Jacket'),(1.751,-10.362,3.13,'Linen'),
                    (.097,-12.693,-.576,'Coral'),(.629,-12.921,-.592,'Apron'),
                    (-4.684,-18.785,-.305,'Jacket'),(-4.669,-22.26,-3.151,'Raincoat'),
                    (-2.461,-29.723,1.953,'Linen'),(-1.763,-30.661,2.153,'Coral'),
                    (3.447,-19.749,-2.156,'Linen'),(12.437,-16.311,-1.161,'Jacket'),
                    (15.246,-15.53,1.846,'Raincoat'),(9.771,-41.817,.036,'Coral')]:
-    visitor(x,d,lawn(x,d)+.057,a,coat)
+    visitor(x,d,path_level(x,d),a,coat,ground=path_level)
 
 group('16  •  Plane trees and linden groves')
 # Layers of overlapping leaf sprays, dark inside and pale in the high
@@ -961,6 +1000,8 @@ def spray(p,r,stretch,kind,close):
 
 
 def linden(x,d,z,h,spread=1,autumn=False):
+    span = TreeSpan(x, d, z, crowns, boughs)
+    if not lots.fits(x,d,.09*h,.09*h): return
     close=-64<d<20 and abs(x)<22.72
     # A bent, tapering trunk. The leader and branches reach the centres
     # of the sprays, including the little shade crowns below the fork.
@@ -980,6 +1021,7 @@ def linden(x,d,z,h,spread=1,autumn=False):
             boughs.tube(joint,end,.008*h,'Bark',.003*h,n=5)
         r=h*garden.uniform(.121,.161)*(1 if close else 1.097)
         spray(xyz(*end),r*spread,1.079/spread,shade,close)
+    span.finish()
 
 
 def flush():
@@ -1085,6 +1127,23 @@ for i in range(5):
     x=-5.407+.112*i
     bush(x,d,middle-.172,garden.uniform(.43,.726),garden.uniform(.916,1.376))
 # Distant riverside tree avenues and the irregular shore behind them.
+# Keep the treetops at the back of the built bank in front of the
+# painted suburbs, even when the eye passes above the cathedral.
+grove=Random(5291)
+greenbelt=city_parts()
+for i in range(178):
+    x=-53.71+i*.612+grove.uniform(-.17,.17)
+    d=46.147+grove.uniform(-.31,.29)
+    if not lots.fits(x,d,.44,.44): continue
+    z=north(x,d)
+    h=grove.uniform(1.47,2.798)+.253*sin(.748*x)
+    r=grove.uniform(.415,.749)
+    for sign in (-1,1):
+        ellipsoid(greenbelt,x+sign*r*.471,d,z+h*.406,r,r*.973,
+                  h*grove.uniform(.417,.648),grove.choice(trees),7)
+for face in greenbelt.draw('Riverside avenue • poplars',0,0,0).data.polygons:
+    face.use_smooth=True
+
 for side in range(2):
     x=-58
     while x<51:
@@ -1149,8 +1208,8 @@ def landing(x,d,angle):
     for i in range(23):
         p.block(-1.669,2.134+i*.18,.409,1.019,.167,.081,'Teak')
     p.draw('River landing',x,d,0,angle)
-    city_lamp(*move(x,d,angle,-2.799,1.769),.438,1.612,power=26)
-    visitor(*move(x,d,angle,.839,1.469),.442,angle+pi,'Coral')
+    city_lamp(*move(x,d,angle,-2.799,1.769),.448,1.612,power=26)
+    visitor(*move(x,d,angle,1.037,1.559),.4485,angle+pi,'Coral')
 
 
 def launch(x,d,angle):
@@ -1177,7 +1236,9 @@ def launch(x,d,angle):
             if i in (0,1,5,6):
                 u,v,h=a
                 U,V,H=b
-                p.vertical(u,v,h,h+.282,.018,'Launch white',n=5)
+                if i in (0,5):
+                    p.vertical(u,v,h,h+.282,.018,'Launch white',n=5)
+                p.vertical(U,V,H,H+.282,.018,'Launch white',n=5)
                 p.tube((u,v,h+.282),(U,V,H+.282),.019,'Launch white',n=5)
         p.add([station(i,5,-1),station(i+1,5,-1),station(i+1,5,1),station(i,5,1)],
               [(0,1,2,3)],'Teak')
@@ -1185,9 +1246,17 @@ def launch(x,d,angle):
         for j in range(5):
             p.add([station(i,j,-1),station(i,j,1),station(i,j+1,1),station(i,j+1,-1)],
                   [(0,1,2,3) if i else (3,2,1,0)],'Launch white')
-    for u,v in [(-2.343,-2.531),(1.955,2.176)]:
-        p.vertical(u,.544,.419,.557,.043,'iron',n=6)
-        p.tube((u,.544,.536),(v,1.042,.609),.017,'Hemp',n=6)
+    for i,v in [(1,-2.531),(5,2.176)]:
+        # Both cleats sit inboard of the gunwale. Lay each line over the
+        # cap rail and wrap it around a pile just below the white tip.
+        u,beam,h=station(i,5,1)
+        p.vertical(u,beam-.124,h-.038,h+.106,.043,'iron',n=6)
+        p.tube((u-.084,beam-.124,h+.094),(u+.084,beam-.124,h+.094),.024,'iron',n=6)
+        rope=[(u,beam-.124,h+.077),(u,beam,h+.073),
+              ((u+v)*.5,(beam+1.042)*.5,h+.059),(v,1.042,.59)]
+        for start,end in zip(rope,rope[1:]):
+            p.tube(start,end,.017,'Hemp',n=6)
+        p.vertical(v,1.042,.559,.623,.086,'Hemp',n=8)
     p.block(-.106,0,.53,3.522,1.287,.292,'Launch white')
     for s in (-1,1):
         for i in range(6):

@@ -4,11 +4,12 @@ The steps of the courthouse, bridge, riverboats and the two quays use
 one frame. The basilica on the hill has its own local coordinates. Its
 apse faces the river and the green gardens of the Rosary.
 """
-from math import atan2, hypot, radians
+from math import atan2, dist, hypot, radians
 from random import Random
 from city_districts import District, ridge
+from city_kit import roof_light, roof_trim
 from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers, tricolour
-from hillside import aim_camera, color, foliage, key, lighting, moments
+from hillside import TreeSpan, aim_camera, color, foliage, key, lighting, moments
 
 incline=8.47
 distance=261.3
@@ -105,11 +106,12 @@ bond('Rose granite','d1b595','9a7967',.981,.416,True)
 bond('Cut limestone','e1ca9e','b1a17e',.874,.337,True)
 bond('Lyon stone','bfb5a8','897f74',1.617,1.243,True)
 bond('Marble setts','b8a895','908073',.267,.236,True)
-bond('Rhone slate','647685','3a485b',.477,.328)
-bond('Penitents • slate','866660','654a42',.365,.259)
-bond('Tuiles','d57447','963925',.372,.224)
-bond('Rose tiles','c15e43','7a3932',.371,.249)
-bond('Clay tiles','cb7c59','914833',.383,.274)
+for name,sun,shade,course in [('Rhone slate','647685','3a485b',.077),
+                               ('Penitents • slate','866660','654a42',.091),
+                               ('Tuiles','d57447','963925',.107),
+                               ('Rose tiles','c15e43','7a3932',.103),
+                               ('Clay tiles','cb7c59','914833',.112)]:
+    city_bond(surface(name,sun,.742,texture=(shade,(2.212,2.023,2.416),.021)),course=course)
 
 group('09  •  Notre-Dame de Fourvière')
 # Four octagonal towers flank the nave. Each upper gallery has an
@@ -502,7 +504,9 @@ panel(p,0,leg,1.026,2.357,1.628,.116,'Fourvière')
 for s in (-1,1):
     panel(p,s*.813,leg,1.136,.431,.449,.181,'Garnet')
     p.tube((s*.821,leg,1.261),(s*.138,leg-.636,5.364),.166,'Bridge red',.108,n=8)
-    p.tube((s*.121,leg-.632,5.176),(s*.083,leg-1.062,7.737),.119,'Bridge red',.107,n=7)
+    heel=(s*.121,leg-.632,5.176)
+    head=(s*.083,leg-1.062,7.737)
+    p.tube(heel,head,.119,'Bridge red',.107,n=7)
     rail(p,s*.817,leg-.141,1.431,s*.137,leg-.753,5.388,.032,'Vermilion')
     rail(p,s*.137,leg-.753,5.388,s*.083,leg-1.172,7.663,.022,'Vermilion')
     rail(p,s*.417,leg-.376,3.711,0,leg-.581,4.764,.069,'Garnet')
@@ -510,18 +514,21 @@ for s in (-1,1):
     panel(p,s*.97,-span-.761,2.317,1.122,1.741,.094,'Tracery')
     for j in range(9):
         v=-2.146-2.061*j
-        z=7.633-.201*j
-        anchor=leg-1.04+.037*j
-        start=(s*.114,anchor,z)
+        t=(.104+.201*j)/(head[2]-heel[2])
+        start=tuple(a+t*(b-a) for a,b in zip(head,heel))
         tip=(s*width,v,level(v)-.074)
         rail(p,*start,*tip,.018,'Stay',5)
         rail(p,*start,s*1.047,-span-.143-j*.153,2.361,.021,'Stay',5)
         panel(p,s*.477,v,level(v)-.056,.139,.164,.147,'Vermilion')
-        t=.028
-        rail(p,*tip,s*(.447-t*.331),v*(1-t)+anchor*t,tip[2]*(1-t)+z*t,.042,'Bridge red',5)
+        # A sleeve of constant length, coaxial with this stay.
+        length=dist(tip,start)
+        joint=tuple(a+.395*(b-a)/length for a,b in zip(tip,start))
+        rail(p,*tip,*joint,.042,'Bridge red',5)
+    panel(p,s*width,-span,level(-span)-.111,.038,.044,.416,'Steel grey')
     rail(p,s*.72,-span,deck,s*.72,-span,deck+.724,.087,'Steel grey')
     panel(p,s*.661,.237,deck,.381,.712,.247,'Cut limestone')
 panel(p,0,leg-.983,7.614,.387,.271,.156,'Bridge red')
+p.vertical(0,leg-1.074,7.746,7.811,.047,'Garnet',n=8)
 oval(p,0,leg-1.074,7.824,.067,.062,.056,'Transmission lamp',6)
 quay(p,'Pierre-Truche • single forked mast')
 
@@ -792,6 +799,36 @@ def awning(p,x,y,z,w,m):
               [(0,3,2,1),(3,4,5,2)],m if i%2==0 else 'Ivory')
 
 
+def lucarne(p,x,rows,wall,cover):
+    # A gabled dormer. Each cheek and both valleys end where the
+    # dormer meets the inclined plane of the main roof.
+    (z,_,depth),(top,_,cap)=rows
+    run=(depth-cap)*.5
+    slope=(top-z)/run
+    sill=z+.146*(top-z)
+    eave=sill+min(.452,.57*(top-z))
+    peak=eave+min(.194,.238*(top-z))
+    front=-depth*.5+.146*run
+    def back(h):
+        return -depth*.5+(h-z)/slope
+    a=.259
+    polygon(p,[(x-a,sill-.022),(x+a,sill-.022),(x+a,eave-.012),(x,peak-.012),(x-a,eave-.012)],
+            front,back(peak)-front,wall)
+    # Extend the eaves past the gable, without protruding through the ridge.
+    for side in (-1,1):
+        u=x+side*(a+.046)
+        h=eave-.046*(peak-eave)/a
+        edge=[(x,front-.046,peak),(u,front-.046,h),(u,back(h),h),(x,back(peak),peak)]
+        p.add(edge,[(0,1,2,3) if side>0 else (3,2,1,0)],cover)
+        p.tube(edge[0],edge[1],.026,cover,n=5)
+        p.tube(edge[2],edge[3],.019,'Lead trim',n=5)
+    p.tube((x,front-.059,peak),(x,back(peak),peak),.027,cover,n=6)
+    H=eave-sill
+    pane(p,x,front-.014,sill+.122*H,.347,.814*H,'Iron glass')
+    panel(p,x,front-.022,sill+.105*H,.026,.031,.855*H,'Dove white')
+    panel(p,x,front-.037,sill+.023*H,.421,.107,.099*H,'Limestone')
+
+
 def wing(u,v,w,L,h,m,roof,n,stories,i):
     p=city_parts()
     panel(p,0,0,-.183,w,L,h+.184,m)
@@ -803,19 +840,19 @@ def wing(u,v,w,L,h,m,roof,n,stories,i):
     if i%4 in (0,3):
         panel(p,0,0,h-pitch+.019,w+.101,L+.114,.073,'Limestone')
     rise=homes.uniform(.183,.264)*L
-    frieze(p,0,0,[(h+.038,w+.328,L+.314),(h+rise,w*.718,.153)],roof)
+    rows=[(h+.027,w+.217,L+.314),(h+rise,w*.718,.153)]
+    frieze(p,0,0,rows,roof)
+    roof_trim(p,rows,1,roof,metal=roof=='Rhone slate')
     for k in range(2 if i%3==0 else 1):
         x=(.293 if k==0 else -.314)*w
-        y=homes.uniform(-.419,.377)
+        y=homes.uniform(.263,.539)
         panel(p,x,y,h,.277,.414,rise+.322,'Rose trim')
         panel(p,x,y,h+rise+.261,.348,.457,.086,'Tracery')
         for s in (-1,1):
             p.vertical(x,y+s*.116,h+rise+.291,h+rise+.481,.073,'Tuiles',n=5)
     for j in range(2 if i%3==1 else 1):
         x=((j-.5)*.371*w) if i%3==1 else -.074*w
-        panel(p,x,-L*.334,h+.086,.537,L*.39,.434,m)
-        pane(p,x,-L*.531,h+.131,.339,.341,'Iron glass')
-        frieze(p,x,-L*.324,[(h+.471,.622,L*.43),(h+.719,.063,L*.286)],roof)
+        lucarne(p,x,rows,m,roof)
     quay(p,'Saône • rendered frontage',u,v,deck)
     p=city_parts()
     y=-L/2
@@ -869,7 +906,7 @@ for s in (-1,1):
             H*=.673 if i<3 else .863
             if i<3: sill-=1
         X=s*(u+W/2)
-        wing(X,3.573+depth/2+homes.uniform(-.124,.227),W,depth,H,m,
+        wing(X,3.573+depth/2+homes.uniform(-.124,.227),W-.173,depth,H,m,
              ('Rhone slate' if i==4 and s>0 else homes.choice(tiles)),n,sill,i+(1 if s>0 else 0))
         u+=W+(.847 if i in (2,5,9) else .131)
 
@@ -888,11 +925,14 @@ grid_mesh('Wooded ridge • hillside streets',136,44,
           lambda i,j: xyz(i-68,40.727+j*.537,outside(i-68,40.727+j*.537)),'Rosaire')
 skyline=District('Far mansards • Sainte-Foy',583,.361)
 suburbs=District('Saint-Just • rooftops',313,.216)
-streets=District('Vieux Lyon • traboules',1142,.122)
+streets=District('Vieux Lyon • traboules',1142,.122,spaced_dormers=True)
 town=Random(54812)
+belfries=[(-42.41,17.14,5.814,1.371),(-26.38,14.98,4.912,1.274),
+          (-14.813,19.72,4.347,1.147),(22.073,28.116,4.119,.961),
+          (32.419,36.174,4.312,1.462),(44.182,29.114,4.687,1.133)]
 
 
-def rooftops(d,w,h):
+def rooftops(d,w,h,pitch):
     x=-56
     lane=skyline if d>42 else suburbs if d>21 else streets
     while x<55:
@@ -910,22 +950,31 @@ def rooftops(d,w,h):
         H=h*town.uniform(.749,1.14)*lower
         tile=town.choice(tiles)
         m=town.choice(walls)
-        a=town.uniform(-.181,.324)
-        lane.house(X,D,z-.437,W,L,H+.437,3,m,tile,a,style=town.choice(['hip','hip','gable']),
-                   rise=L*town.uniform(.169,.248),bays=4,chimneys=town.randrange(1,3),
-                   dormers=d<21 and int(x)%3==0)
+        a=town.uniform(-.113,.171)
+        style=town.choice(['hip','hip','gable'])
+        slope=town.uniform(.169,.248)
+        stacks=town.randrange(1,3)
+        # Leave space for the corners of a turned roof in its plot.
+        c,t=cos(a),abs(sin(a))
+        W=min(W,(W-L*t)/c)
+        L=min(L,(pitch-2*abs(D-d)-.211-W*t)/c)
+        if v<8.883+.5*(W*abs(sin(a-turn))+L*cos(a-turn)): continue
+        if any(abs(X-u)<.5*(W*c+L*t)+.846*b and abs(D-y)<.5*(L*c+W*t)+.846*b
+               for u,y,_,b in belfries): continue
+        lane.house(X,D,z-.437,W,L,H+.437,3,m,tile,a,style=style,
+                   rise=L*slope,bays=4,chimneys=stacks,
+                   dormers=d<21 and int(x)%3==0,roof_detail=d<21)
 
 
-for d,w,h in [(52.37,2.134,1.619),(49.724,2.473,1.914),(46.817,2.896,1.843),
+terraces=[(52.37,2.134,1.619),(49.724,2.473,1.914),(46.817,2.896,1.843),
               (43.327,3.279,2.123),(40.176,3.487,2.186),(36.676,3.893,2.314),
               (32.717,3.824,2.17),(28.643,4.213,2.281),(24.419,4.347,2.389),
               (20.327,4.173,2.473),(16.114,4.646,2.519),(11.264,4.814,3.121),
               (6.614,4.873,3.557),(1.944,5.12,3.539),(-2.916,5.247,3.746),
-              (-7.916,5.172,4.138),(-12.619,5.083,4.354),(-17.414,5.117,4.813)]:
-    rooftops(d,w,h)
-for i,(x,d,H,W) in enumerate([(-42.41,17.14,5.814,1.371),(-26.38,14.98,4.912,1.274),
-                              (-14.813,19.72,4.347,1.147),(22.073,28.116,4.119,.961),
-                              (32.419,36.174,4.312,1.462),(44.182,29.114,4.687,1.133)]):
+              (-7.916,5.172,4.138),(-12.619,5.083,4.354),(-17.414,5.117,4.813)]
+for d,w,h in terraces:
+    rooftops(d,w,h,min(abs(d-y) for y,_,_ in terraces if y!=d))
+for i,(x,d,H,W) in enumerate(belfries):
     suburbs.lantern(x,d,hill(x,d)-.343,H,W,'Warm cream','Bronze green',rot=.131,dome=i%3==0)
 
 p=city_parts()
@@ -977,6 +1026,7 @@ def spray(bud,r,h,shade,fine):
 
 
 def tree(x,d,z,h,spread=1,yellow=False):
+    span = TreeSpan(x, d, z, crowns, branches)
     base=Vector((x,d,z-.071))
     fork=base+Vector((.021,-.008,.383))*h
     branches.tube(base,fork,.028*h,'Umber',.017*h,n=7)
@@ -1006,6 +1056,7 @@ def tree(x,d,z,h,spread=1,yellow=False):
                 edge=side*r*twigs.uniform(.079,.164)
                 heart=bud.lerp(end,.497)+up*.081*r
                 crowns.face([bud,heart-edge,end,heart+edge],twigs.choice(shade))
+    span.finish()
 
 
 def leaves_flush():
@@ -1204,12 +1255,19 @@ for v,u,n in [(-1.831,.193,1),(-3.781,-.06,2),(-6.811,-.077,2),(-8.511,.124,1),
               (-11.24,.021,2),(-13.842,.098,2),(-16.479,-.113,1),(-19.343,.026,2),
               (-21.142,.171,1),(-22.872,-.116,2),(-23.764,.081,1)]:
     visitors.append((*river(u,v,level(v)),n))
+pots=[-21.113,-16.142,-8.832,-3.436,.957,3.029,9.512,11.667,14.661,18.246]
+occupied=[]
 for i in range(46):
     for v,b in [(market.uniform(.567,1.979),0),(market.uniform(.719,1.893),-span)]:
         u=market.uniform(-42 if b else -35,21 if b else 33)
         if abs(u)<2.866 and v>1.421: continue
         if b and u> -2.1: continue
-        visitors.append((*river(u,b-v if b else v,deck+.026),market.choice((1,2,2,3))))
+        n=market.choice((1,2,2,3))
+        if not b and any(abs(x-u)<.571 for x in pots): v=max(v,1.713)
+        y=b-v if b else max(.964,v)
+        if any(hypot(u-x,y-Y)<.372 for x,Y in occupied): continue
+        occupied.append((u,y))
+        visitors.append((*river(u,y,deck+.026),n))
 strollers('Saône • the afternoon walk',481,visitors,coats,.316)
 
 
@@ -1264,7 +1322,7 @@ def planter(x,d,z,r,tone):
 for x,d,z,j in flowerboxes:
     for k in (-1,0,1):
         cluster(*move(x,d,turn,k*.131,0),z,.118,3*j)
-for i,u in enumerate([-21.113,-16.142,-8.832,-3.436,.957,3.029,9.512,11.667,14.661,18.246]):
+for i,u in enumerate(pots):
     planter(*river(u,1.137,deck),.176,3*(i%4))
 petals.flush('Crown clusters • geraniums')['breeze']=.228
 blossoms.flush('Trailing flowers')
@@ -1359,7 +1417,9 @@ panel(p,0,18.117,-.201,39.411,31.327,20.382,stone)
 panel(p,0,33.491,-.173,35.717,7.711,17.637,'Courthouse • wall')
 frieze(p,0,28.474,[(19.274,38.373,17.967),(21.896,28.967,3.413)],'Rhone slate')
 panel(p,0,4.117,0,36.381,9.471,18.686,stone)
-panel(p,0,4.171,.321,32.378,12.273,5.171,trim)
+# Recess the masonry behind the five entrance arches. At theatre scale
+# the old reveal was thinner than a step of the packed model's depth.
+panel(p,0,4.298,.321,32.378,12.273,5.171,trim)
 for j in range(9):
     z=j*.17
     panel(p,0,-7.711+j*.56,-.021,36.413-j*.257,.64,z+.198,'Sandy molasse')
@@ -1656,11 +1716,13 @@ stagecraft(p,'Célestins • periscope',0,-41.48)
 visitors=[]
 for x,y,n in [(-13.71,-8.641,2),(-6.811,-8.921,3),(-1.663,-2.973,2),
               (2.712,-9.21,1),(8.517,-13.43,2),(16.477,-14.316,1),
-              (-8.42,-22.643,2),(2.75,-33.217,1),(1.461,-42.218,2),
+              (-8.42,-22.643,2),(2.75,-33.217,1),(3.312,-42.218,2),
               (-5.481,-49.351,1),(-8.256,-57.472,2),(7.482,-54.283,3),
               (9.372,-29.242,1),(7.247,-65.284,2),(-2.421,-69.317,2),
               (-17.234,-60.352,3),(16.18,-60.481,1),(-15.321,-22.961,2)]:
-    z=1.616 if y> -5 else .286 if abs(x)<12.182 and y< -16.841 else .144
+    z=.05 if y< -10.86 else 0
+    if y> -5: z=1.592
+    if abs(x)<12.182 and -66.35<y< -16.84: z=.289
     visitors.append((*place(x,y,z),n))
 strollers('Célestins • spectators',7112,visitors,coats,.491)
 petals.flush('Crown clusters • square')['breeze']=.218
@@ -1669,7 +1731,7 @@ blossoms.flush('Trailing flowers • magnolia beds')
 group('24  •  The Presqu’île')
 # The lower blocks on the long side of the square carry the shutters
 # and iron balconies of the surrounding streets.
-presquile=District('Presqu’île • rooftops',3913,.067)
+presquile=District('Presqu’île • rooftops',3913,.067,spaced_dormers=True)
 slates=['Rhone slate','Célestins • zinc','Penitents • slate']
 ochres=['Golden ochre','Milk white','Rose plaster','Apricot','Warm cream',
         'Blush','Yellow stone','Pale yellow','Grey green','Powder']
@@ -1684,11 +1746,17 @@ def street_front(x,y,w,L,h,m,roof,n,a,j):
         panel(p,0,0,z,w+.133,L+.176,.094,'Courthouse • trim')
     panel(p,0,0,h-.027,w+.217,L+.309,.112,'Limestone')
     rise=.241*L
-    frieze(p,0,0,[(h+.041,w+.294,L+.333),(h+rise,w*.727,.133)],roof)
+    rows=[(h+.063,w+.294,L+.333),(h+rise,w*.727,.133)]
+    frieze(p,0,0,rows,roof)
+    roof_trim(p,rows,1.14,roof,metal=roof in ('Rhone slate','Célestins • zinc'))
+    if j%2==0:
+        for side in (-1,1):
+            roof_light(p,side*.146*w,(-.5*rows[0][2],rows[0][0]),(-.0665,h+rise),
+                       1.24,'Lead trim','Iron glass')
     for s in (-1,1):
         if s==-1 and j%3!=0: continue
         u=s*w*(.281+.062*sin(j*.741))
-        v=s*(.273+.364*cos(j*.317))
+        v=.414+.132*cos(j*.317)
         panel(p,u,v,h,.381,.522,rise+.378,'Rose trim')
         panel(p,u,v,h+rise+.336,.47,.626,.088,'Limestone')
         for t0 in (-1,1):
@@ -1714,9 +1782,7 @@ def street_front(x,y,w,L,h,m,roof,n,a,j):
                 pane(p,u+s*W*.808,v-.079,Z,.474*W,H,shade)
             if i==1 and k%2: wrought(p,u,v,Z-.122,.759*b)
             if i==n-1 and k%2 and j%2:
-                panel(p,u,-L*.343,h,.531,L*.411,.457,m)
-                pane(p,u,-L*.553,h+.057,.377,.377,'Iron glass')
-                frieze(p,u,-L*.349,[(h+.443,.617,L*.443),(h+.711,.073,L*.341)],roof)
+                lucarne(p,u,rows,m,roof)
     p.draw('Presqu’île • shutters',*place(x,y),a)
     X,D,Z=place(x,y)
     for s in (-1,1):
@@ -1737,24 +1803,27 @@ for s in (-1,1):
     for j,y in enumerate([28.41,8.414,-11.493,-31.613,-51.716,-71.882,-92.134]):
         a=angle+s*-pi/2
         H=stalls.uniform(4.337,6.227)
-        street_front(s*44.332,y,5.297,4.77,H,ochres[(j*3+s)%len(ochres)],
+        street_front(s*45.53,y,4.991,3.54,H,ochres[(j*3+s)%len(ochres)],
                      stalls.choice(tiles+slates),5,a,j)
-    boulevard(*place(s*30.284,-48.263),angle+pi/2,1.713,53.681)
+    # Terminate both lanes before the cross street at the far end of the square.
+    start,end=-104.7,37.42
+    boulevard(*place(s*30.72,(start+end)/2),angle+pi/2,1.55,(end-start)*stage)
     for j in range(8):
-        y=-119.231+j*20.719+stalls.uniform(-4.341,4.214)
-        if -82<y< -68: continue
-        saloon('Presqu’île • taxi',*place(s*30.28,y,.143),1.241,
+        y=start+9.3+j*17.92+stalls.uniform(-3.2,3.2)
+        if j==2: continue
+        saloon('Presqu’île • taxi',*place(s*32.15,y,.125),1.241,
                angle+s*pi*.5,stalls.choice(['Garnet','Dove white','Prussian blue','Steel grey']))
     for y in (-23.714,-51.183,-61.621):
         p=city_parts()
         for j in (-1,1):
             cafe_table(p,j*.743,0,'Teak',True)
         umbrella(p,0,.083,1.217,1.071,'Red wine' if s>0 else 'Green cloth')
-        p.draw('Célestins • café terrace',*place(s*35.081,y),angle-s*pi/2)
+        ob=p.draw('Célestins • café terrace',*place(s*36.293,y),angle-s*pi/2)
+        ob.scale=(.563,)*3
 
 for j in range(5):
     x=20.43*(j-2)
-    street_front(x,-112.74,5.317,4.611,stalls.uniform(3.41,4.417),
+    street_front(x,-116.2,5.079,4.611,stalls.uniform(3.41,4.417),
                  ochres[(3*j+1)%len(ochres)],stalls.choice(tiles+slates),
                  4,angle,j)
 
@@ -1778,14 +1847,15 @@ def outlying(u,v,w,L,H,j,r,k):
         return
     m=stalls.choice(ochres)
     roof=stalls.choice(tiles+slates)
-    a=angle+stalls.uniform(-.116,.136)
+    a=angle+stalls.uniform(-.079,.092)
     if r==1:
-        street_front(u,v,w,L,H,m,roof,5,a,k+3)
+        street_front(u,v,w-.247,L,H,m,roof,5,a,k+3)
         return
     style=stalls.choice(['hip','hip','gable'])
     presquile.house(x,d,z-.112,w,L,H,round(H/1.379)+1,m,roof,a,
                     style=style,rise=L*stalls.uniform(.167,.292),bays=5,
-                    dormers=j%5==1,chimneys=stalls.randrange(1,3))
+                    dormers=j%5==1,chimneys=stalls.randrange(1,3),roof_detail=True,
+                    standing_seams=roof in ('Rhone slate','Célestins • zinc'))
     p=city_parts()
     panel(p,0,0,H-.319,w+.171,L+.176,.116,'Limestone')
     for i in range(5):

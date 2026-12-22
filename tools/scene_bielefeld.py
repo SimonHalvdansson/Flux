@@ -570,6 +570,19 @@ def bridge():
     p = f.child(.0,-step*1.51,threshold)
     p.box(.0,.0,-.079,b+.177,step*3.063,.169,'Pale courses')
     p.box(.0,.0,.011,b-.36,step*3.057,.059,'Stone path')
+    # Ease the last paving stones down to the sloping trail. Keep the
+    # threshold above the bedding slab all the way to its outer edge.
+    end = q-step*(1.51+3.057*.5)
+    landing = city.child(name='Halsgraben • Bogenbrücke')
+    def stone(row,x):
+        t = row/5.
+        d = end-.87*t
+        x *= 1.057+.262*t
+        return x,d,(1.-t)*(threshold+.042)+t*(hill(x,d)+.068)
+    for j in range(5):
+        for u,v,mat in ((-1.,-.894,'Pale courses'),(-.894,.894,'Stone path'),
+                        (.894,1.,'Pale courses')):
+            landing.face([stone(j,u),stone(j+1,u),stone(j+1,v),stone(j,v)],mat)
     for s in (-1,1):
         p.box(s*(.5*b-.116),.0,.249,.291,step*3.013,.516,'Kurtine')
         p.box(s*(.5*b-.116),.0,.513,.373,step*3.061,.121,'Pale courses')
@@ -1001,8 +1014,8 @@ lots = []
 
 def town():
     rng = Random(1346)
-    sides = District('Bielefeld • Villen',811,.043)
-    old = District('Bielefeld • Neustadt',742,.097)
+    sides = District('Bielefeld • Villen',811,.043,spaced_dormers=True,roof_course=.136)
+    old = District('Bielefeld • Neustadt',742,.097,spaced_dormers=True,roof_course=.136)
     for j in range(11):
         d = -16.719+j*5.611
         x = -56.413+rng.uniform(-1.191,1.617)
@@ -1058,11 +1071,11 @@ def beech(f,h,rng,close):
         spread = h*rng.uniform(.121,.207)*(1.-.11*t)
         index = min(6,hue+int(2.971*(1.-t*t))+rng.randint(0,2))
         mat = '%s leaf %d'%(tone,index)
-        crown.lump(x,d,z,spread,.871*spread,1.113*spread,mat,rng,n=6)
+        crown.spray(x,d,z,spread,.871*spread,1.113*spread,mat,rng,close=close)
         if j%4==0:
             joint = (x*.547,d*.547,z*.718)
-            f.tube(lean,joint,.017*h,bark,.013*h,n=5)
-            f.tube(joint,(x,d,z),.013*h,bark,.007*h,n=5)
+            crown.tube(lean,joint,.017*h,bark,.013*h,n=5)
+            crown.tube(joint,(x,d,z),.013*h,bark,.007*h,n=5)
         for k in range(11 if close else 2):
             p = a+2.39996*k
             b = rng.uniform(-.891,.916)
@@ -1078,7 +1091,8 @@ def beech(f,h,rng,close):
 
 def fir(f,h,rng):
     crown = f.child(name='Crown clusters • Fichten')
-    f.tube((.0,.0,-.319),(.0,.0,h),.026*h,'Trunk',.006*h,n=6)
+    f.tube((.0,.0,-.319),(.0,.0,.24*h),.026*h,'Trunk',.021*h,n=6)
+    crown.tube((.0,.0,.23*h),(.0,.0,.98*h),.021*h,'Trunk',.006*h,n=6)
     for j in range(11):
         a = j*2.399
         t = j/11.
@@ -1379,7 +1393,10 @@ def inn():
 def verge(v,s,offset=.0):
     i = (-v-25.837)/.293
     spread = 1.+.174*sin(i*.073)+.099*sin(i*.179)
-    u = trail(v)+s*(1.737*spread+offset)
+    # Line up with the two stone posts on the end of the causeway,
+    # then flare out to the full width of the hillside walk.
+    t = ease((-v-25.97)/1.31)
+    u = trail(v)+s*(1.26*(1.-t)+1.737*spread*t+offset)
     return u,v,hill(u,v)
 
 
@@ -1396,7 +1413,9 @@ def walk_wall(s):
             faces = [(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(4,5,6,7)]
             f.shape(points,[q[::s] for q in faces],mat)
     for i in (4,28,52,72):
-        p = f.child(*point(i,.011,.0))
+        x,d,_ = point(i-1,.011,.0)
+        a,b,_ = point(i+1,.011,.0)
+        p = f.child(*point(i,.011,.0),turn=degrees(atan2(a-x,d-b)))
         p.box(.0,.0,.271,.431,.431,.743,'Kalkstein')
         p.box(.0,.0,.667,.539,.539,.119,'Limestone')
         if i in (4,52):

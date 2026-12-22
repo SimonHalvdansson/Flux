@@ -7,7 +7,8 @@ looks towards -d. A positive rotation in radians carries the local x axis toward
 from math import atan2, cos, hypot, pi, sin
 from random import Random
 from mathutils import Vector
-from hillside import Batch, ball, box, color, lamp, leaves, material, mesh, surface, up, xyz, yaw
+from city_plots import prune
+from hillside import Batch, TreeSpan, ball, box, color, lamp, leaves, material, mesh, surface, up, xyz, yaw
 
 
 # Created on demand. Each alias has a private name so that a city's landmark can
@@ -49,21 +50,30 @@ _glass = {
 _cache = {}
 
 
-def _bond(m,stone):
-    # Use object-space courses on both wall directions. Project x+y onto the
-    # horizontal coordinate so the bond turns corners without a stretched side.
+def _bond(m,stone,course=None,paving=None):
     nt=m.node_tree
     n,link=nt.nodes.new,nt.links.new
     bs=nt.nodes['Principled BSDF']
-    split=n('ShaderNodeSeparateXYZ')
-    link(nt.nodes['Texture Coordinate'].outputs['Object'],split.inputs[0])
-    along=n('ShaderNodeMath')
-    along.operation='ADD'
-    link(split.outputs['X'],along.inputs[0])
-    link(split.outputs['Y'],along.inputs[1])
-    uv=n('ShaderNodeCombineXYZ')
-    link(along.outputs[0],uv.inputs[0])
-    link(split.outputs['Z'],uv.inputs[1])
+    coords=nt.nodes['Texture Coordinate'].outputs['Object']
+    if paving is not None:
+        # Set the paving out along the walk, even on a sloped approach.
+        width,depth,turn=paving
+        uv=n('ShaderNodeVectorRotate')
+        uv.rotation_type='Z_AXIS'
+        uv.inputs['Angle'].default_value=-turn
+        link(coords,uv.inputs['Vector'])
+    else:
+        # Project x+y onto the horizontal coordinate so the bond turns
+        # corners without a stretched side.
+        split=n('ShaderNodeSeparateXYZ')
+        link(coords,split.inputs[0])
+        along=n('ShaderNodeMath')
+        along.operation='ADD'
+        link(split.outputs['X'],along.inputs[0])
+        link(split.outputs['Y'],along.inputs[1])
+        uv=n('ShaderNodeCombineXYZ')
+        link(along.outputs[0],uv.inputs[0])
+        link(split.outputs['Z'],uv.inputs[1])
     brick=n('ShaderNodeTexBrick')
     link(uv.outputs[0],brick.inputs['Vector'])
     brick.inputs['Scale'].default_value=1
@@ -74,6 +84,19 @@ def _bond(m,stone):
     brick.inputs['Color1'].default_value=color('fffdf5')
     brick.inputs['Color2'].default_value=color('d8d0c6' if stone else 'e4cdc4')
     brick.inputs['Mortar'].default_value=color('a49b93' if stone else 'f4dcd0')
+    if paving is not None:
+        brick.inputs['Brick Width'].default_value=width
+        brick.inputs['Row Height'].default_value=depth
+        brick.inputs['Mortar Size'].default_value=.021*min(width,depth)
+        brick.inputs['Mortar'].default_value=color('817971')
+    if course:
+        # Slate and pantile courses follow the elevation on all four
+        # planes of a hip. A dark overlap replaces the pale pointing.
+        brick.inputs['Brick Width'].default_value=2.41*course
+        brick.inputs['Row Height'].default_value=course
+        brick.inputs['Mortar Size'].default_value=.056*course
+        brick.inputs['Color2'].default_value=color('e6ded5')
+        brick.inputs['Mortar'].default_value=color('91847e')
     mix=n('ShaderNodeMixRGB')
     mix.blend_type='MULTIPLY'
     mix.inputs[0].default_value=.64
@@ -82,16 +105,22 @@ def _bond(m,stone):
     link(mix.outputs[0],bs.inputs['Base Color'])
     mortar=n('ShaderNodeBump')
     mortar.invert=True
-    mortar.inputs['Distance'].default_value=.012
+    mortar.inputs['Distance'].default_value=.086*course if course else .012
     mortar.inputs['Strength'].default_value=.44
     link(brick.outputs['Fac'],mortar.inputs['Height'])
     link(bs.inputs['Normal'].links[0].from_socket,mortar.inputs['Normal'])
     link(mortar.outputs[0],bs.inputs['Normal'])
 
 
-def city_bond(m,stone=False):
-    """Give an existing textured hillside surface a brick or stone bond."""
-    _bond(m,stone)
+def city_bond(m,stone=False,*,course=None):
+    """Add courses of brick, cut stone or roofing tile to a textured surface."""
+    _bond(m,stone,course)
+    return m
+
+
+def city_paving(m,width,depth,turn=0):
+    """Run stone joints across a continuous floor without thin coplanar faces."""
+    _bond(m,True,paving=(width,depth,turn))
     return m
 
 
@@ -127,12 +156,16 @@ class _Parts:
     """Join repeated small parts in local metres before handing them to Blender."""
     def __init__(self):
         self.vs,self.fs,self.ids,self.slots=[],[],[],{}
+        self.crown_faces = []
 
     def add(self,vs,fs,m):
         k=len(self.vs)
         self.vs.extend(vs)
         self.fs.extend(tuple(k+i for i in f) for f in fs)
         self.ids.extend([self.slots.setdefault(m,len(self.slots))]*len(fs))
+
+    def face(self,points,m):
+        self.add(points,[tuple(range(len(points)))],m)
 
     def block(self,x,y,z,w,d,h,m):
         a,b,c=w/2,d/2,h/2
@@ -177,6 +210,7 @@ class _Parts:
         ob=mesh(name,self.vs,self.fs,[city_material(m) for m in self.slots],indices=self.ids)
         ob.location=xyz(x,d,z)
         ob.rotation_euler.z=rot-yaw
+        TreeSpan.save(ob, self.crown_faces)
         if edge:
             mod=ob.modifiers.new('Edge highlights','BEVEL')
             mod.width=edge
@@ -347,7 +381,71 @@ def _tiles(b,corners,s,mat,detail):
                   [(0,1,2,3),(3,2,4,5)],mat)
 
 
-def _roof_panels(b,w,d,h,r,roof,mat,frame,s,wall,detail):
+def roof_trim(b,rows,s,cap,*,metal=False):
+    """Dress a rectangular roof loft. Each course is (height, width, depth).
+
+    Unlike a gable, a hip cuts the outer standing seams short. Terminate
+    each at the sloping arris and keep the same spacing across a mansard.
+    """
+    pitch = .464*s
+    for (z,w,d),(top,W,D) in zip(rows,rows[1:]):
+        for i in (-1,1):
+            for j in (-1,1):
+                b.tube((i*w*.5,j*d*.5,z),(i*W*.5,j*D*.5,top),.033*s,cap,n=5)
+        if not metal:
+            continue
+        for end in (False,True):
+            a,c,u,v = (d,w,D,W) if end else (w,d,W,D)
+            if c<=v:
+                continue
+            for j in range(round(a/(2*pitch))):
+                x = (j+.5)*pitch
+                t = 1. if 2*x<=u else (a-2*x)/(a-u)
+                for sign in (-1,1):
+                    for side in (-1,1):
+                        seam = []
+                        for k in (0.,t):
+                            y = side*(c+k*(v-c))*.5
+                            for m in (-1,0,1):
+                                q = sign*x+m*.018*s
+                                h = z+k*(top-z)+(.026 if m==0 else -.002)*s
+                                seam.append((y,q,h) if end else (q,y,h))
+                        faces = [(0,1,4,3),(1,2,5,4)]
+                        if (side>0) != end:
+                            faces = [f[::-1] for f in faces]
+                        b.add(seam,faces,cap)
+    z,w,d = rows[-1]
+    if d<.28*s:
+        b.block(0,0,z,w+.041*s,max(d,.086*s),.051*s,cap)
+    else:
+        for sign in (-1,1):
+            b.block(0,sign*d*.5,z,w,.071*s,.049*s,cap)
+            b.block(sign*w*.5,0,z,.071*s,d,.049*s,cap)
+
+
+def roof_light(b,x,eave,ridge,s,trim='zinc',glass='cool',*,front=False):
+    """A two-pane skylight. Turn the roof axes for a street-facing gable."""
+    y,z = eave
+    dy,dz = ridge[0]-y,ridge[1]-z
+    span = hypot(dy,dz)
+    y,z = y+.46*dy,z+.46*dz
+    c,t = abs(dy)/span,(dz if dy>0 else -dz)/span
+    a,h = .173*s,min(.278*s,.31*span)
+    # Each sash and flashing shares the same orthonormal roof axes.
+    def frame(u,v,w,d,top,mat):
+        vs = [(x+u+i,y+c*(v+j)-t*k,z+t*(v+j)+c*k)
+              for k in (-.014*s,top*s) for j in (-d,d) for i in (-w,w)]
+        if front:
+            vs = [(-v,u,h) for u,v,h in vs]
+        b.add(vs,_box_faces,mat)
+    for sign in (-1,1):
+        frame(sign*(a+.021*s),0,.021*s,h+.042*s,.048,trim)
+        frame(0,sign*(h+.021*s),a,.021*s,.048,trim)
+    frame(0,0,a,.016*s,.051,trim)
+    frame(0,0,a,h,.031,glass)
+
+
+def _roof_panels(b,w,d,h,r,roof,mat,frame,s,wall,detail,skylights):
     """Form closed roof volumes, including the triangular ends behind the fascia."""
     a=w*.5+s*.049
     c=d*.5+s*.059
@@ -386,6 +484,11 @@ def _roof_panels(b,w,d,h,r,roof,mat,frame,s,wall,detail):
         for u in [-span,span]:
             b.tube(point(sign*length,u,h),point(sign*length,0,h+rise),s*.026,mat if decorative else frame)
     b.tube(point(-length,0,h+rise),point(length,0,h+rise),s*.037,mat)
+    if skylights and front and d>2.65*s:
+        # Leave the back quarter of the roof clear for chimney pots.
+        for side in (-span,span):
+            for x in (-.252*d,0):
+                roof_light(b,x,(side,h),(0,h+rise),s,glass='smoke',front=True)
 
 
 def _attic(f,h,r,roof,wall,frame,detail,s):
@@ -448,9 +551,45 @@ def _dormers(f,h,r,n,s,roof,mat,frame,detail,rng):
                        (a,-inset+.046*s,z+height+w*.26),s*.017,frame)
 
 
+def _slate_dormers(f,h,r,n,s,roof,mat,frame,detail,rng):
+    """Gabled dormers with valleys terminating on the host roof plane."""
+    if n<=0 or r<.26*s: return
+    half=f.width*.5+.049*s
+    eave=f.distance+.059*s
+    run=eave*(.968 if roof=='hip' else 1.)
+    retreat=min(.954*half,.684*eave) if roof=='hip' else 0
+    # Leave the hipped ends clear at the level of the dormer eaves.
+    span=2*(half-.66*retreat)
+    n=min(n,max(1,int(span/(.594*s))))
+    pitch=span/(n+.25)
+    w=min(r*.485,pitch*.68,s*.476)
+    sill=h+.151*r
+    top=h+.639*r
+    ridge=top+.281*w
+    def at(z):
+        return .059*s-run*(z-h)/r
+    front=at(sill)
+    for i in range(n):
+        x=(i-(n-1)*.5)*pitch
+        f.panel([(x-w/2,sill-.022*s),(x+w/2,sill-.022*s),
+                 (x+w/2,top-.009*s),(x,ridge-.009*s),(x-w/2,top-.009*s)],
+                front,front-at(ridge),frame)
+        _window(f,x,sill+.521*(top-sill),w*.681,(top-sill)*.768,frame,
+                rng.choice(['cool','smoke','amber','curtain']),min(1,detail),front)
+        for side in (-1,1):
+            u=x+side*.574*w
+            z=top-.074*w*.562
+            vs=[f.at(x,front+.037*s,ridge),f.at(u,front+.037*s,z),
+                f.at(u,at(z),z),f.at(x,at(ridge),ridge)]
+            f.b.add(vs,[(0,1,2,3) if side>0 else (3,2,1,0)],mat)
+            if detail:
+                f.b.tube(vs[0],vs[1],.017*s,mat,n=5)
+
+
 def city_house(x,d,z,w,depth,h,wall='ochre',roof='gable',rot=0,*,floors=None,bays=None,
                roof_mat=None,roof_h=None,trim_mat=None,shutters=False,balconies=False,
-               dormers=None,chimney=True,door=True,detail=None,seed=None):
+               dormers=None,chimney=True,door=True,detail=None,seed=None,slate_dormers=False,
+               skylights=False):
     """Historic house with a centre footprint and h measured to its eaves.
 
     Roof options are gable (ridge along x), front, dutch, step, mansard, hip and
@@ -483,12 +622,13 @@ def city_house(x,d,z,w,depth,h,wall='ochre',roof='gable',rot=0,*,floors=None,bay
         _facade(_Front(b,face,w,depth),h,floors,n,frame,max(0,detail-1),False,False,False,rng)
     if cos(rot)<0:
         _facade(_Front(b,2,w,depth),h,floors,bays,frame,max(0,detail-1),False,False,False,rng)
-    _roof_panels(b,w,depth,h,r,roof,mat,frame,s,wall,detail)
+    _roof_panels(b,w,depth,h,r,roof,mat,frame,s,wall,detail,skylights)
     if front:
         _attic(f,h,r,roof,wall,frame,detail,s)
     elif roof!='flat' and (dormers or (dormers is None and detail)):
         n=max(1,round(bays*.68)) if dormers is None or isinstance(dormers,bool) else int(dormers)
-        _dormers(f,h,r,n,s,roof,mat,frame,detail,rng)
+        dormer=_slate_dormers if slate_dormers and roof in ('gable','hip') else _dormers
+        dormer(f,h,r,n,s,roof,mat,frame,detail,rng)
     if chimney:
         count=1 if chimney is True else int(chimney)
         for i in range(count):
@@ -567,22 +707,28 @@ def city_rail(x1,d1,x2,d2,z,h=.9,mat='iron',style='iron'):
     return b.draw('Town • quay railing',x1,d1,z,atan2(d2-d1,x2-x1))
 
 
-def city_quay(x1,d1,x2,d2,z,h=1.2,depth=.5,mat='stone',rail=False):
+def city_quay(x1,d1,x2,d2,z,h=1.2,depth=.5,mat='stone',rail=False,*,solid_wall=False):
     """Dressed masonry along the wall centre. z is the top of the coping."""
     L=hypot(x2-x1,d2-d1)
     if L<.001 or h<=0 or depth<=0: return
     b=_Parts()
     cap=min(.17*h,.27*depth,.184)
     pitch=max(.245,min(1.02,1.61*depth))
-    b.block(L/2,0,-.511*h,L,.926*depth,.96*h,'reveal')
     n=max(1,round(L/pitch))
-    rows=max(1,round((h-cap)/(.479*pitch)))
-    height=(h-cap)/rows
-    for j in range(rows):
-        for i in range(n+j%2):
-            a=max(0,(i-.5*(j%2))*L/n)
-            c=min(L,(i+1-.5*(j%2))*L/n)
-            b.block((a+c)/2,0,-cap-(j+.5)*height,(c-a)*.988,depth,height*.972,mat)
+    if solid_wall:
+        # Both stone finishes carry a staggered bond. At a shallow
+        # viewing angle, bake that bond on one face so the narrow joints
+        # cannot expose slivers of the dark backing between courses.
+        b.block(L/2,0,-(h+cap)/2,L+.012,depth,h-cap+.016,mat)
+    else:
+        b.block(L/2,0,-.511*h,L,.926*depth,.96*h,'reveal')
+        rows=max(1,round((h-cap)/(.479*pitch)))
+        height=(h-cap)/rows
+        for j in range(rows):
+            for i in range(n+j%2):
+                a=max(0,(i-.5*(j%2))*L/n)
+                c=min(L,(i+1-.5*(j%2))*L/n)
+                b.block((a+c)/2,0,-cap-(j+.5)*height,(c-a)*.988,depth,height*.972,mat)
     for i in range(n):
         b.block((i+.5)*L/n,0,-cap*.5,L/n*.989,depth*1.119,cap,'joinery')
     if rail:
@@ -591,8 +737,10 @@ def city_quay(x1,d1,x2,d2,z,h=1.2,depth=.5,mat='stone',rail=False):
     return b.draw('Town • embankment',x1,d1,z,atan2(d2-d1,x2-x1),cap*.069)
 
 
-def city_tree(x,d,z,h=4,spread=1,well=False,*,twigs=True):
+def city_tree(x,d,z,h=4,spread=1,well=False,*,twigs=True,blocks=None):
     """Street linden. Omit subpixel twigs in distant stands, preserving leaf placement."""
+    span = TreeSpan(x, d, z, leaves)
+    first = len(leaves.vs)
     rng=Random(round(x*371)+round(d*1531)+round(h*79))
     b=_Parts()
     if well:
@@ -643,6 +791,15 @@ def city_tree(x,d,z,h=4,spread=1,well=False,*,twigs=True):
                     rib=q.lerp(tip,.57)+up*h*.01
                     side=(tip-q).cross(up).normalized()*h*rng.uniform(.009,.016)
                     leaves.face([q,rib-side,tip,rib+side],shade if m<2 else rng.choice([shade,0,1,2,4]))
+    if blocks is not None:
+        walls = list(blocks.walls(x,d,h*(.235*spread+.18)))
+        if walls:
+            # Branches are in the tree's local frame. Leaf sprays have
+            # already been rotated and planted by the shared world batch.
+            prune(b.vs,0,0.,0.,walls)
+            world = [(*xyz(u,v,0)[:2],r) for u,v,r in walls]
+            prune(leaves.vs,first,p.x,p.y,world)
+    span.finish()
     return b.draw('Town • street tree',x,d,z)
 
 

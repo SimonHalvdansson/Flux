@@ -92,19 +92,23 @@ def arch_band(z,h,front,back,m):
 arch_band(-2.1,8.97,0,2.1,'Dam wall')
 arch_band(6.55,.12,-.18,.7,'Basalt')
 arch_band(6.86,.24,-.27,1.32,'Coping')
+# The spillways run straight across the curved face. Key each pier and
+# the lintel behind its gate into the arch, including the deep left bay.
 for i in range(4):
     x=-.56+i*2.27
-    slab(x,2.26,2.16,.6,2.29,8.94,'Dam wall',.08)
-    slab(x,2.26,6.75,.69,2.41,.75,'Basalt',.045)
-    slab(x,2.22,7.21,.77,2.51,.19,'Coping',.035)
+    back=wall(x)+.34
+    slab(x,(1.115+back)/2,2.16,.6,back-1.115,8.94,'Dam wall',.08)
+    slab(x,(1.055+back)/2,6.75,.69,back-1.055,.75,'Basalt',.045)
+    slab(x,(.965+back)/2,7.15,.77,back-.965,.19,'Coping',.035)
     if i<3:
+        slab(x+1.135,(2.43+back)/2,6.78,1.84,back-2.43,.57,'Dam wall')
         slab(x+1.135,2.33,5.86,1.72,.54,1.54,'Gunmetal',.04)
 
 rng.seed(195)
 for index in range(3):
     x=.575+index*2.27
     phase=rand(0,2*pi)
-    # Flight time t is encoded as vertex index % 65 in export_hillside.py.
+    # export_hillside.py recovers flight time from the local height.
     # A fluted sheet contracts at release and fans into uneven filaments.
     def cascade(i,j):
         u,t=.5-i/24,j/64
@@ -151,15 +155,18 @@ for i in range(-10,11):
         rod(xyz(x,d+.149,-1.64),xyz(x,d+.149,6.59),.014,'Basalt')
 for i in range(4):
     x=-.56+i*2.27
+    slab(x,1.035,6.665,.512,.138,.086,'Gunmetal')
     slab(x,1.028,6.6,.41,.066,.082,'Light')
     lamp('Spillway light',xyz(x,.86,6.53),22,.42)
     if i==3: break
     x+=1.135
     for side in (-1,1):
-        slab(x+.756*side,1.98,5.91,.073,.13,1.32,'Slate')
+        slab(x+.756*side,2.005,5.91,.073,.184,1.32,'Slate')
         rod(xyz(x+.51*side,1.85,5.37),xyz(x+.51*side,1.85,6.54),.034,'Brass')
+        for z in (5.37,6.352):
+            slab(x+.51*side,1.89,z,.147,.165,.118,'Gunmetal')
     for k in range(4):
-        slab(x,1.968,5.37+k*.328,1.62,.13,.085,'Blue steel')
+        slab(x,1.993,5.37+k*.328,1.62,.185,.085,'Blue steel')
         slab(x,1.922,5.41+k*.328,1.62,.062,.025,'Aluminium')
     slab(x,2,5.175,1.75,.34,.17,'Basalt')
     # Broken radial wakes and fine spray follow the current from each chute.
@@ -237,6 +244,9 @@ for i,x in enumerate(bays):
         angle=pi*j/24
         return xyz(x+(.852+.082*k)*cos(angle),-3.286,-.84+(.76+.082*k)*sin(angle))
     grid_mesh('Arch trim',24,1,trim_arch,'Coping')
+    for j in range(1,12):
+        rod(trim_arch(2*j,0),trim_arch(2*j,1),.012,'Dam wall',n=6)
+    slab(x,-3.282,-.045,.176,.102,.164,'Coping',.015)
     for side in [-1,1]:
         slab(x+side*.893,-3.27,-1.37,.084,.038,1.07,'Coping')
     for j in range(-4,5):
@@ -270,7 +280,7 @@ for i,x in enumerate(bays):
         slab(x,-3.145,z,1.987,.064,.054 if z==2.39 else .033,trim,.005)
     # A bent penstock enters the hall vertically through a flashed sleeve.
     # Sweep circular sections perpendicular to a cubic's analytic tangent.
-    a=xyz(x,wall(x)+.19,6.016)
+    a=xyz(x,wall(x)+.35,6.016)
     b=xyz(x,wall(x)-1.5,6.016)
     c=xyz(x,-.93,5.46)
     e=xyz(x,-.93,3.28)
@@ -284,6 +294,15 @@ for i,x in enumerate(bays):
         p,_,normal=bend(k/24)
         return p+.46*(axis*cos(pi*j/18)+normal*sin(pi*j/18))
     grid_mesh('Penstock',36,24,jacket,'Verdigris')
+    # The outermost pipe meets a steep part of the arch. Embed the full
+    # perimeter of each sleeve and carry its front clear of the concrete.
+    def sleeve(j,k):
+        a=pi*j/18
+        u=x+.533*cos(a)
+        depth=wall(x)-.319 if k else wall(u)+.045
+        return xyz(u,depth,6.016+.533*sin(a))
+    grid_mesh('Penstock socket',36,1,sleeve,'Gunmetal')
+    rod(xyz(x,wall(x)-.342,6.016),xyz(x,wall(x)-.295,6.016),.55,'Gunmetal',n=36)
     slab(x,-.93,3.482,1.25,1.21,.15,'Basalt',.044)
     rod(xyz(x,-.93,3.5),xyz(x,-.93,3.72),.55,'Gunmetal',.515,36)
     for t in (.158,.418,.659,.853):

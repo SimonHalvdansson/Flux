@@ -105,7 +105,7 @@ surface(plaster,'fff9ea',.64,texture=('eadfca',(11,8,13),.004))
 surface(timber,'925134',.78,texture=('46281e',(12,9,.86),.011))
 surface(black,'394040',.39,.53,('141620',(12,13,8),.006))
 surface(green,'395746',.54,.11,('0e251f',(8,11,8),.006))
-surface(slate,'50536b',.46,.31,('212336',(13,8,14),.007))
+city_bond(surface(slate,'50536b',.46,.31,('212336',(13,8,14),.007)),course=.094)
 surface(seam,'8a91a1',.44,.37,('515164',(11,14,13),.003))
 surface(copper,'619481',.42,.47,('2b5c5c',(6,9,13),.006))
 surface(gilt,'ffcf5a',.32,.58,('c87c21',(11,14,12),.002),.347)
@@ -157,10 +157,15 @@ def banks():
                          (east,(far+near)*.5,far-near,pi/2),
                          (west,(far+near)*.5,far-near,-pi/2)):
         b = city_parts()
-        b.block(0,.094,-.458,length+.087,.311,.854,basalt)
-        b.block(0,.034,-.517,length+.048,.241,.163,black)
-        b.block(0,.077,-.022,length+.112,.346,.106,stone)
         n = round(length/.794)
+        # Dress the wall in bays so that the basalt bond and wet course
+        # survive at the waterline along the entire length of the pond.
+        bays = round(length/5.5)
+        for i in range(bays):
+            x = length*((i+.5)/bays-.5)
+            b.block(x,.094,-.458,length/bays,.311,.854,basalt)
+            b.block(x,.034,-.517,length/bays,.241,.163,black)
+            b.block(x,.077,-.022,length/bays,.346,.106,stone)
         for j in range(n):
             x = length*((j+.5)/n-.5)
             b.block(x,.087,.037,length/n-.017,.329,.047,stone if j%3 else shell)
@@ -269,12 +274,16 @@ def hip(b,x,y,z,w,d,h,m=slate,*,dormers=0):
         b.tube(pt[i],pt[j],.049,seam,n=6)
     for i in range(dormers):
         u = x+(i-(dormers-1)*.5)*(w-.483)/dormers
-        r = z+.197
-        b.block(u,y-c+.354,r+.129,.437,.758,.331,seam)
-        sash(b,u,y-c-.046,r,.266,.261,'cool' if i%3 else 'curtain',rows=1)
-        polygon(b,[(u-.301,r+.297),(u+.301,r+.297),(u,r+.539)],y-c-.119,.869,m)
-        wire(b,[(u-.291,y-c-.119,r+.301),(u,y-c-.119,r+.547),
-                (u+.291,y-c-.119,r+.301)],.024,light)
+        # The old dormer began beyond the eaves, leaving air below its
+        # sill. Bury its cheeks in the slate and seat the sill on the pitch.
+        run = min(.327,c*.18)
+        face = y-c+run
+        r = z+h*run/c+.047
+        b.block(u,face+.356,r+.097,.437,.712,.409,seam)
+        sash(b,u,face,r,.266,.261,'cool' if i%3 else 'curtain',rows=1)
+        polygon(b,[(u-.301,r+.297),(u+.301,r+.297),(u,r+.539)],face-.103,.869,m)
+        wire(b,[(u-.291,face-.103,r+.301),(u,face-.103,r+.547),
+                (u+.291,face-.103,r+.301)],.024,light)
 
 
 def pilaster(b,x,y,z,w,h):
@@ -734,7 +743,8 @@ def skyline():
         district.finish(b,x,d,0,a)
 
 
-streets = [District(label,732+i*34,haze) for i,(label,haze) in enumerate((
+streets = [District(label,732+i*34,haze,spaced_dormers=True,
+                    roof_course=.098 if i<2 else None) for i,(label,haze) in enumerate((
     ('Lange Vijverberg',.012),('Plein',.097),('Hofweg',.167),
     ('Spui',.246),('Korte Poten',.333),('Het Plein',.456)))]
 bricks = ('redbrick','brick','brick','sandstone','stone','redbrick',
@@ -773,7 +783,7 @@ def district_house(r,u,v,w,depth,*,a=0.,front=False):
     streets[row].house(x,d,z,w,depth,h,stories,wall_m,r.choice(roofs),axis+a,
                        style=style,rise=rise,bays=bays,
                        chimneys=r.choice((1,1,2)) if row<3 else r.choice((0,1)),
-                       dormers=(row<3 and r.random()<.651))
+                       dormers=(row<3 and r.random()<.651),roof_detail=row<2)
     if (-25.<u< -21. and -34.<v<0.) or (-88.<v< -49. and abs(x)<26.):
         herenhuis(u,v,z,w,depth,h,stories,bays,rise,a,style,wall_m)
 
@@ -1019,9 +1029,6 @@ def herenhuis(u,v,z,w,depth,h,stories,bays,rise,a,style,wall_m):
     y = -depth*.5
     if style=='front':
         stepped_gable(b,w,h,rise,y-.09,wall_m)
-    if style in ('hip','gable'):
-        end = .5*w if style=='gable' else max(.124*w,.5*w-.43*depth)
-        b.tube((-end,0,h+rise+.016),(end,0,h+rise+.016),.049,seam,n=6)
     for k in range(2):
         b.block(0,y-.05,h-.148*k,w+.083,.183-.046*k,.094-.043*k,light)
     for i in range(bays):

@@ -91,6 +91,10 @@ class SceneAssetsTest {
                 if (scene == Scene.HYDRO) {
                     assertTrue(mask.path, (values.indices step 2).any { values[it].toInt() == 108 })
                     assertTrue(mask.path, (values.indices step 2).any { values[it].toInt() in 1..107 })
+                    // The first visible row is just below the gate. Foam
+                    // covers the last few centimetres of the fall.
+                    assertTrue(mask.path, (1 until values.size step 2).any { values[it].toInt() in 1..36 })
+                    assertTrue(mask.path, (1 until values.size step 2).any { (values[it].toInt() and 255) in 228..254 })
                     assertTrue(mask.path, (1 until values.size step 2).any { values[it].toInt() == -1 })
                 }
                 if (channels == 3) {
@@ -158,7 +162,7 @@ class SceneAssetsTest {
             }
         }
         // Roof panels and front steps of the two houses.
-        landmark(Scene.ALPINE, 1.71099f, 4.92659f, 6.667f)
+        landmark(Scene.ALPINE, 1.71900f, 4.90706f, 7.06609f)
         landmark(Scene.ALPINE, -.21503f, -.72482f, 0f)
         landmark(Scene.CITY, -.3919f, -1.14998f, 8.573f)
         landmark(Scene.CITY, 3.24499f, -2.0675f, .081f)

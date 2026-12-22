@@ -8,7 +8,9 @@ from math import radians, tau, hypot
 from random import Random
 
 from city_districts import District, ridge
-from civic import arch, archivolt, frieze, lathe, rings, saloon, strollers, tricolour
+from city_kit import city_paving
+from city_plots import Plots, fit_plot
+from civic import arch, archivolt, frieze, lathe, rings, saloon, strollers, tricolour, tyre_offset
 from hillside import aim_camera, color
 
 distance, pitch, target = 231.4, 7.183, 4.976
@@ -48,6 +50,7 @@ surface('Ambre','ffa342',.244,.392,('a04a17',(6.733,3.632,7.47),.013),1.641)
 shell, emerald, edge, honey = 'Calcaire','Florence','Corniche','Molasse'
 iron, zinc, gilded, core = '293037','Zinc','Dorure','Ambre'
 sand, old, earth = 'Bibémus','Pierres','Lauze'
+city_bond(material(old),True)
 panes = ['curtain','smoke','amber','honey','cool','cool','cool','smoke']
 
 
@@ -166,15 +169,19 @@ for k in range(16):
     on_hill(w,'Tambour • vitrail',-2.409+1.094*sin(a),-1.094*cos(a),0,a)
 cupola.vertical(0,0,3.451,3.586,1.214,edge,n=24)
 dome = [(3.572,1.156),(3.816,1.074),(4.146,.826),(4.362,.526),(4.468,.112)]
+start = len(cupola.fs)
 lathe(cupola,0,0,dome,zinc,32)
+stop = len(cupola.fs)-2
 for j in range(16):
     a = j*tau/16
     for k in range(len(dome)-1):
-        cupola.tube(*[((r+.025)*sin(a),(r+.025)*cos(a),z) for z,r in dome[k:k+2]],
+        cupola.tube(*[((r+.011)*sin(a),(r+.011)*cos(a),z+.009) for z,r in dome[k:k+2]],
                     .023,'77848b',n=6)
 cupola.vertical(0,0,4.442,4.649,.153,edge,.098,n=10)
 cross(cupola,0,0,4.64,.323,gilded)
-on_hill(cupola,'Basilique • coupole',-2.409)
+skin = on_hill(cupola,'Basilique • coupole',-2.409)
+for i in range(start,stop):
+    skin.data.polygons[i].use_smooth = True
 
 # Bell chamber above the porch. All four faces have working openings
 # between the masonry piers. A freestanding bell sits inside this space.
@@ -321,6 +328,7 @@ def mare(i,j):
 
 grid_mesh('Méditerranée',376,812,mare,'Fjord')
 surface('Quai','d7c5b2',.689,texture=('95897b',(5.63,3.161,8.789),.011))
+city_paving(material('Quai'),.469,.314,heading-yaw)
 def quay_plane(i,j):
     x = i-63
     v = j/72.*(50.16-x*quay_s)/quay_c
@@ -329,7 +337,7 @@ def quay_plane(i,j):
 
 grid_mesh('Road bed',126,72,quay_plane,'Quai')
 pier = city_parts()
-pier.block(0,.277,.009,121,.523,.758,old)
+pier.block(0,.277,-.029,121,.523,.682,old)
 pier.block(0,.122,.407,121,.344,.094,'Quai')
 for i in range(145):
     pier.block((i-72)*.637,.082,.395,.625,.36,.142,choice([shell,'Quai','stone']))
@@ -437,7 +445,7 @@ for lo,hi in [(-47.54,-18.54),(-17.053,-7.981),(-6.812,2.865),(4.416,16.34),(18.
         h = .793+(n-1)*uniform(.485,.606)
         if -3.44<u<6.34:
             n,h = 5,uniform(2.59,2.897)
-        frontage(u+w/2,3.087+uniform(-.041,.125),w-.039,uniform(2.15,2.707),h,
+        frontage(u+w/2,3.087+uniform(-.041,.125),w-.122,uniform(2.15,2.707),h,
                  n,round(w/.723),choice(tints),choice(cane),choice(shades))
         u += w
 
@@ -454,7 +462,21 @@ for x in [-17.485,-7.368,3.627,17.268]:
         asphalt.block(x,1.741+(i-2)*.211,.345,.53,.132,.011,'f3e6cf')
 dock(asphalt,'Ground cover • voie')
 
+def promenade(at,count,lo,hi,near,far,z,scale,obstacles,groups):
+    """Keep the groups between the coping and the next line of furniture."""
+    for i in range(count):
+        x,y,n = uniform(lo,hi),uniform(near,far),choice(groups)
+        span = (n*.4+.04)*scale
+        # Try alternate positions along the same stretch of pavement.
+        for j in (0,-1,1,-2,2,-3,3):
+            u = x+j*span
+            if lo<=u<=hi and obstacles.reserve(u,y,span,span):
+                yield (*at(u,y),z,n)
+                break
+
+
 cafes = city_parts()
+pedestrians = Plots()
 for k,(x,w,m) in enumerate(facades):
     front = w*.834
     if k%5!=0:
@@ -471,9 +493,10 @@ for k,(x,w,m) in enumerate(facades):
             lamp('Marseille • terrasse',xyz(*wharf(x,2.688),.756),.469,.362,'ff942f',
                  xyz(*wharf(x,2.444),.36))
     if k%3:
-        city_tree(*wharf(x+front*.446,2.29),.327,uniform(1.11,1.706),1.44,well=True)
+        city_tree(*wharf(x+w*.474,2.568),.314,uniform(1.11,1.706),1.44,well=True)
     else:
-        city_lamp(*wharf(x,1.046),.327,.892,power=.267)
+        city_lamp(*wharf(x,1.016),.314,.892,power=.267)
+        pedestrians.reserve(x,1.016,.139,.139)
 for i in range(73):
     x = (i-36)*1.172
     cafes.vertical(x,.224,.408,.534,.037,'iron',n=7)
@@ -487,16 +510,19 @@ for u in [-21,-15,-11.043,-9.645,-5.296,-3.181,.883,2.083,5.554,8.923,10.574,14.
     cafes.block(u,y,.632,.354,.253,.037,body)
     for a in [-1,1]:
         for b in [-1,1]:
-            cafes.tube((u+.211*a,y+.118*b,.394),(u+.211*a,y+.154*b,.394),.071,'iron',n=6)
+            cafes.tube((u+.211*a,y+.118*b,.398),(u+.211*a,y+.154*b,.398),.071,'iron',n=8)
 dock(cafes,'Marseille • marché')
 strollers('Passants • quai',882,
-          [(*wharf(uniform(-22.15,24.16),uniform(.48,.953)),.316,choice([1,2,2,3])) for _ in range(84)],
+          promenade(wharf,84,-22.15,24.16,.54,.939,.314,.268,pedestrians,(1,2,2,3)),
           ['305580','477d77','f4c554','f88749','ffd49a','f5ede4','403c47','da4d35'],scale=.268)
 
 # From the old façades to the hill. The streets climb in short steps
 # across the slope. Above them is a saddle of stunted pines, scrub and
 # white outcrops. The fort is deliberately left clear of the back rows.
 group('14  •  Les quartiers de la colline')
+lots = Plots()
+lots.reserve(13.36,4.52,7.63,4.08,-.331)
+streets = []
 for j,(v,opacity) in enumerate([(6.807,.025),(9.182,.059),(11.773,.093),(14.461,.121),
                                 (17.271,.15),(20.05,.18),(22.8,.211),(25.683,.241),
                                 (28.721,.277),(32.152,.315),(36.6,.369),(40.216,.485)]):
@@ -505,7 +531,8 @@ for j,(v,opacity) in enumerate([(6.807,.025),(9.182,.059),(11.773,.093),(14.461,
     while u<46:
         w = uniform(2.688,4.652)
         w *= .776 if j<5 else (.912-.054*(j-5))
-        x,d = wharf(u+w*.5,v+uniform(-.23,.259))
+        # Leave a lane between the first row and the backs of the cafés.
+        x,d = wharf(u+w*.5,v+uniform(-.17,.184)+(.47 if j==0 else .19 if j==1 else 0))
         a,b = x-anchor[0],d-anchor[1]
         level = roche(x,d) if 1<d<27 and abs(x)<26.88 else .317
         base = max(.2,level-.541)
@@ -522,17 +549,36 @@ for j,(v,opacity) in enumerate([(6.807,.025),(9.182,.059),(11.773,.093),(14.461,
         if climb<2.16:
             h = min(h,1.993+.481*(climb-1.))
         if climb>1 and (not 9.1<x<18.83 or d>9.32):
-            district.house(x,d,base,w-.079,uniform(1.524,2.118),h,max(2,round(h/.738)),
-                           choice(tints),choice(copings if j<4 else roof),
-                           heading+uniform(-.175,.213),style='hip',rise=uniform(.229,.631),
-                           bays=max(2,round(w*1.416)),chimneys=choice([1,1,2,3]))
+            depth = uniform(1.683,2.096)
+            wall,cover = choice(tints),choice(copings if j<4 else roof)
+            skew = uniform(-.124,.137)
+            width,b = fit_plot(w+.046,depth,skew,.072)
+            streets.append((district,x,d,base,width,b,h,wall,cover,heading+skew,
+                            uniform(.229,.631),choice([1,1,2,3])))
         u += w+uniform(.057,.273)
     if j>3:
         for side in (-1,1):
             x = side*uniform(17.65,29.816)
             if not j%3:
-                district.lantern(x,v-6.78,.192,uniform(4.712,6.761),1.351,shell,choice([zinc,'tile']),
-                                 dome=j==6,rot=uniform(-.615,-.213))
+                h,m,a = uniform(4.712,6.761),choice([zinc,'tile']),uniform(-.615,-.213)
+                lots.reserve(x,v-6.78,1.88,1.88,a)
+                district.lantern(x,v-6.78,.192,h,1.351,shell,m,dome=j==6,rot=a)
+
+plinths = city_parts()
+for district,x,d,base,w,b,h,wall,cover,a,rise,count in streets:
+    if not lots.reserve(x,d,w+.135,b+.135,a):
+        continue
+    if base>.314:
+        # The sharp limestone slope can drop more than a storey across a
+        # plot. Extend the footings below the stepped street to the quay.
+        half,depth=w/2+.021,b/2+.021
+        rings(plinths,[[(x+u*cos(a)-v*sin(a),d+u*sin(a)+v*cos(a),z)
+                        for u,v in ((-half,-depth),(half,-depth),(half,depth),(-half,depth))]
+                       for z in (.268,base+.008)],old)
+    district.house(x,d,base,w,b,h,max(2,round(h/.738)),wall,cover,a,
+                   style='hip',rise=rise,bays=max(2,round(w*1.416)),
+                   chimneys=count,roof_detail=district.haze<.12)
+plinths.draw('Roucas Blanc • soubassements',0,0,0)
 # St Victor above the western end of the basin. The two deeply recessed
 # belfries and slit windows are cut into squat ochre volumes.
 abbey = city_parts()
@@ -570,31 +616,41 @@ for j in range(229):
         continue
     z = roche(x,d)-.169
     h = uniform(.816,1.814)
+    clear = lots.reserve(x,d,h*.23,h*.23)
     if summer.random()<.373:
         h *= 1.055
         rad = h*uniform(.076,.132)
-        lathe(shrub,x,d,[(z,rad*.41),(z+.32*h,rad),(z+.68*h,rad*.784),(z+h,.012)],
-              choice(leaf_shades),7)
+        shade = choice(leaf_shades)
+        if clear:
+            lathe(shrub,x,d,[(z,rad*.41),(z+.32*h,rad),(z+.68*h,rad*.784),(z+h,.012)],shade,7)
     elif summer.random()<.42:
-        city_tree(x,d,z,h,1.62)
+        if clear:
+            city_tree(x,d,z,h,1.62,blocks=lots)
     else:
         top = z+h
-        pines.vertical(x,d,z,top-.103,h*.034,'Bark',h*.014,6)
+        if clear:
+            pines.vertical(x,d,z,top-.103,h*.034,'Bark',h*.014,6)
         for k in range(5):
             u = x+.23*h*cos(k*tau/5)
             v = d+.231*h*sin(k*tau/5)
             height = top+uniform(-.102,.184)
+            shade = choice(leaf_shades)
+            if not clear: continue
             pines.tube((x,d,z+h*.514),(u,v,height-.036),h*.024,'Bark',h*.013,n=5)
             lathe(shrub,u,v,[(height-h*.169,.091*h),(height-.058*h,.24*h),
                              (height+.013*h,.276*h),(height+.138*h,.146*h)],
-                  choice(leaf_shades),7)
+                  shade,7)
 pines.draw('Pins • écorce',0,0,0)
 shrub.draw('Pinus pinea • calanques',0,0,0)
 for j in range(24):
     x = (j-11.5)*2.761
     d = 8.422+uniform(-3.248,3.486)
     if abs(x)>17:
-        city_tree(x,d,.312,uniform(2.156,3.417),1.437)
+        h = uniform(2.156,3.417)
+        for offset in (0,-.8,.8,1.6,-1.6):
+            if lots.reserve(x,d+offset,.421,.421):
+                city_tree(x,d+offset,max(.314,roche(x,d+offset))-.083,h,1.437,blocks=lots)
+                break
 
 ridge('Prado',1775,45.1,1.815,.919,.488,('7a7853','476147'),trees=317)
 ridge('Mazargues',1765,57.2,1.611,.813,.564,('756955','4f6948'),trees=262)
@@ -610,7 +666,7 @@ sailcloth = ['f5eee4','cba36d','e7e4dd','d88657']
 surface('Enseigne','ffbe66',.236,.36,glow=2.7)
 
 
-def voilier(u,v,length,bearing,*,fishing=False,detail=False,set_sail=False):
+def voilier(u,v,length,bearing,*,fishing=False,detail=False,set_sail=False,mooring=None):
     b = city_parts()
     size = length
     beam = uniform(.126,.159)*size if not fishing else .177*size
@@ -667,26 +723,42 @@ def voilier(u,v,length,bearing,*,fishing=False,detail=False,set_sail=False):
         b.vertical(.074*size,0,.18*size,mast_height,.0104*size,silver,.0076*size,n=6)
         if detail or summer.random()<.239:
             b.vertical(.074*size,0,mast_height-.007*size,mast_height+.024*size,.014*size,'Enseigne',n=6)
-        b.tube((-.372*size,0,.283*size),(.074*size,0,.266*size),.011*size,'slate',n=5)
+        boom = Vector((-.358,.096 if set_sail else 0,.283))*size
+        swivel = Vector((.074,0,.266))*size
+        peak = Vector((.074*size,0,mast_height))
+        b.tube(boom,swivel,.011*size,'slate',n=5)
         for x in [-.48,.491]:
-            b.tube((x*size,0,.139*size),(.074*size,0,mast_height),.0037*size,iron,n=4)
+            cleat = Vector((x,0,.11+sheer(x)))*size
+            b.tube(cleat,peak,.0037*size,iron,n=4)
         b.tube((.074*size,-beam,mast_height*.586),(.074*size,beam,mast_height*.586),
                .0071*size,silver,n=4)
         if set_sail:
-            # Asymmetric cuts and a slight belly, with an open slot between
-            # the luff and the forestay. The headsail is tacked to the bow.
-            for s,tip,lo,hi in [(1.,.394,.202,.844),(-1.,.403,.302,.993)]:
-                panels = []
-                for j in range(6):
-                    f = j/6
-                    panels.append([((.074+s*(.013+tip*(1-f)*i*.25))*size,
-                                    (-.029*i*s+.081*sin(i*pi/4))*(1-f)*size,
-                                    (1-f)*lo*size+hi*mast_height*f) for i in range(5)])
-                p = [p for row in panels for p in row]
-                p.append(((.074+s*.012)*size,0,hi*mast_height))
-                faces = [(j,j+1,j+6,j+5) for j in range(25) if j%5!=4]
-                faces.extend((25+k,26+k,30) for k in range(4))
-                b.add(p,faces,choice(sailcloth))
+            # Cut both sails from their three actual attachment points.
+            # The jib follows the forestay. Its sheet and the boom are
+            # eased out on the same side, with a little draft in each panel.
+            def sail(left,right,head):
+                cloth=choice(sailcloth)
+                rows=[]
+                for j in range(8):
+                    f=j/8
+                    row=[]
+                    for i in range(7):
+                        t=i/6
+                        p=left.lerp(right,t).lerp(head,f)
+                        p.y+=size*.087*sin(t*pi)*sin(f*pi)*(1-f)
+                        row.append(p)
+                    rows.append(row)
+                faces=[(j,j+1,j+8,j+7) for j in range(49) if j%7!=6]
+                faces.extend((49+k,50+k,56) for k in range(6))
+                b.add([p for row in rows for p in row]+[head],faces,cloth)
+                for j in (2,4,6):
+                    for p,q in zip(rows[j],rows[j][1:]):
+                        b.tube(p,q,.0019*size,'linen',n=4)
+            jib = Vector((.129,.087,.211))*size
+            sail(jib,cleat.lerp(peak,.021),cleat.lerp(peak,.862))
+            b.tube(jib,(.014*size,.894*beam,.116*size),.0032*size,'linen',n=4)
+            sail(boom.lerp(swivel,.033),swivel.lerp(boom,.016),swivel.lerp(peak,.977))
+            b.tube(boom.lerp(swivel,.11),(-.342*size,0,.137*size),.0036*size,'linen',n=4)
         else:
             b.tube((-.348*size,0,.301*size),(.073*size,0,.277*size),.022*size,
                    choice(['314f78','d7c99e','708bac','f9f5e4']),.034*size,6)
@@ -711,6 +783,18 @@ def voilier(u,v,length,bearing,*,fishing=False,detail=False,set_sail=False):
                 b.add([((-.446-t*.027)*size,.019*sin(1.41*t)*size,
                         (.344-t*.007-y*.059)*size) for t,y in [(j,0),(j+1,0),(j+1,1),(j,1)]],
                       [(0,1,2,3)],m)
+    if mooring:
+        # Both ends belong to real fittings. Bring the shore attachment
+        # into the boat's axes so the line follows the individual yaw.
+        x,d,z = mooring
+        ox,od = wharf(u,v)
+        c,s = cos(heading+bearing),sin(heading+bearing)
+        x,d = (x-ox)*c+(d-od)*s,(d-od)*c-(x-ox)*s
+        a = -.423*size
+        y = (.293 if d>0 else -.293)*beam
+        rim = (.118+sheer(-.423))*size
+        b.vertical(a,y,rim-.031,rim+.039,.022,iron,n=6)
+        b.tube((a,y,rim+.025),(x,d,z),.009,'linen',n=4)
     dock(b,'Pointu • liseré' if fishing else 'Voilier • haubans',u,v,0,bearing)
 
 
@@ -729,7 +813,9 @@ def ponton(origin,start,orientation,l,rows,both=True):
         deck.block(0,j*.244-l/2,.222,.387,.012,.014,'timber')
     dock(deck,'Estacade',origin+s*l*.5,start-c*l*.5,0,orientation)
     for j in range(rows):
-        y = -(.95+j*(l-1.831)/(rows-1))
+        # Leave turning room beside the angled finger pier, especially
+        # at the first berth where the port bow points at the quay.
+        y = -(1.379+j*(l-2.26)/(rows-1))
         for side in ([-1,1] if both else [-1]):
             if summer.random()<.21:
                 continue
@@ -737,7 +823,9 @@ def ponton(origin,start,orientation,l,rows,both=True):
             x = side*(.432+.5*length)
             aa = orientation+uniform(-.091,.106)+(pi if side<0 else 0)
             tx,ty = origin+c*x-s*y,start+s*x+c*y
-            voilier(tx,ty,length,aa,fishing=summer.random()<.23,detail=abs(tx)<8.518 and j%3==0)
+            end = wharf(origin+c*side*.23-s*y,start+s*side*.23+c*y)
+            voilier(tx,ty,length,aa,fishing=summer.random()<.23,
+                    detail=abs(tx)<8.518 and j%3==0,mooring=(*end,.243))
     if abs(origin)<18.:
         lamp('Lanterne • estacade',xyz(*wharf(origin+s*l,start-c*l),.886),.766,.264,'ffaf69')
 
@@ -764,7 +852,7 @@ def waterside(x,d):
 
 
 stonework,kerb = city_parts(),city_parts()
-grid_mesh('Towpath',73,6,lambda i,j:xyz(*waterside(i*1.198-43.24,-18.+j*3.),.661),'Quai')
+grid_mesh('Towpath',75,6,lambda i,j:xyz(*waterside(i*89/75-44.5,-18.+j*3.),.661),'Quai')
 stonework.block(0,-.268,.228,89,.547,.841,old)
 stonework.block(0,-.071,.574,89,.277,.09,honey)
 for i in range(112):
@@ -775,16 +863,16 @@ for i in range(112):
         stonework.vertical(u,-.037,.821,.917,.077,'iron',n=7)
         stonework.vertical(u,.072,-.282,.576,.081,'timber',n=6)
     if i%8==0:
-        city_lamp(*waterside(u,-.412),.664,1.489,power=1.519)
+        city_lamp(*waterside(u,-.412),.661,1.489,power=1.519)
         city_planter(*waterside(u+2.421,-.617),.661,.984,.482,.274,rot=quay_turn)
     if i%4==0:
-        city_tree(*waterside(u,-2.462),.666,uniform(1.82,3.402),1.293,well=True)
+        city_tree(*waterside(u,-2.304),.661,uniform(1.82,3.402),1.293,well=True)
     if i%8==3:
         for a in range(3):
             stonework.block(u,-.562-.071*a,.863,.836,.064,.041,'timber')
             stonework.block(u,-.768,.924+a*.052,.849,.045,.049,'timber')
         for t in [-1,1]:
-            stonework.block(u+.322*t,-.687,.772,.041,.216,.177,'iron')
+            stonework.block(u+.322*t,-.687,.761,.041,.216,.2,'iron')
             stonework.block(u+.322*t,-.778,.889,.041,.042,.275,'iron')
 kerb.block(0,-4.677,.672,86,3.565,.017,'7b7274')
 kerb.block(0,-2.714,.695,86,.218,.063,honey)
@@ -794,16 +882,14 @@ for k in range(61):
 stonework.draw('La Consigne • bancs',*waterside(0,0),0,quay_turn)
 kerb.draw('Ground cover • chaussée',*waterside(0,0),0,quay_turn)
 strollers('Pêcheurs • le quai',1873,
-          [(*waterside(uniform(-28.08,25.607),uniform(-1.886,-1.012)),.673,choice([1,2,3]))
-           for _ in range(47)],['a13a39','3c6a76','d8ccae','364e56','f1c585','5a783b'],scale=.362)
+          promenade(waterside,47,-28.08,25.607,-1.843,-1.101,.661,.362,Plots(),(1,2,3)),
+          ['a13a39','3c6a76','d8ccae','364e56','f1c585','5a783b'],scale=.362)
 for j in range(13):
     x,d = waterside(-31.23+4.608*j,.899+uniform(.106,.349))
     u,v = x*quay_c+(d+6.373)*quay_s,(d+6.373)*quay_c-x*quay_s
+    post = -43.364+2.334*round((43.364-32.13+4.608*j)/2.334)
     voilier(u,v,uniform(1.75,2.963),quay_turn-heading+uniform(-.234,.23),
-            fishing=j%3!=1,detail=True)
-    line = city_parts()
-    line.tube((x,d,.297),(*waterside(-32.13+4.608*j,-.016),.759),.012,'linen',n=5)
-    line.draw('Amarre',0,0,0)
+            fishing=j%3!=1,detail=True,mooring=(*waterside(post,-.037),.816))
 
 for x,d,size,rot in [(15.426,-61.312,2.132,-1.937),(12.023,-74.264,3.178,-.446),
                        (1.646,-82.077,2.41,1.971),(-7.616,-71.668,2.286,-.307),
@@ -818,8 +904,8 @@ for i in range(16):
     x = (i-7.81)*3.44
     colour = choice(['1d6973','c04b30','efb451','e4dbc7','3b778c'])
     for t in [-1,1]:
-        vendors.vertical(x+t*1.181,-7.928,.666,1.741,.032,'timber',n=5)
-    vendors.block(x,-7.722,.922,2.374,.442,.436,choice(['f3e0ba','4e7773','586884']))
+        vendors.vertical(x+t*1.181,-7.928,.661,1.761,.032,'timber',n=5)
+    vendors.block(x,-7.722,.901,2.374,.442,.48,choice(['f3e0ba','4e7773','586884']))
     vendors.block(x,-7.737,1.147,2.512,.569,.079,'linen')
     for j in range(6):
         u = x+(j-2.5)*.403
@@ -839,14 +925,15 @@ for i in range(11):
     y = -5.428 if i%3 else -3.913
     if i%4==0:
         continue
-    saloon('Promenade • voitures',*waterside(x,y),.681,uniform(1.143,1.412),
+    length = uniform(1.143,1.412)
+    saloon('Promenade • voitures',*waterside(x,y),.6805-tyre_offset(length),length,
            quay_turn+(pi if i%3 else 0),choice(['b44437','ebb34d','34607c','f5eada','437a68']))
 panier = District('Panier • les toits',647,0.)
 for i in range(8):
     x = (i-3.52)*7.052
     panier.house(*waterside(x,-12.679),.622,6.876,6.377,uniform(2.81,4.172),4,
             choice(tints),choice(copings),quay_turn+pi,style='hip',rise=.812,bays=7,
-            chimneys=summer.randint(1,4))
+            chimneys=summer.randint(1,4),roof_detail=True,skylights=True)
 for x,d in [(-9.827,-7.081),(-1.636,-9.85),(4.446,-8.213),(11.342,-9.146)]:
     lamp('Port de plaisance',xyz(*wharf(x,d),2.524),2.173,1.044,'ffe1a1',xyz(*wharf(x,d),.168))
 

@@ -59,7 +59,7 @@ def pipe(points,r,mat='Steel tube'):
     tube(start,points[-1],r,mat,16)
 
 
-def digester(x,d,r,wall,cap,label):
+def digester(x,d,r,wall,cap,label,access=False):
     # Round shoulders with a continuous tangent across the membrane seams.
     # The shell is split into connected strips for the mobile projector.
     rim=yard+wall
@@ -75,36 +75,45 @@ def digester(x,d,r,wall,cap,label):
         return xyz(x,d,rim+cap-sphere)+normal(a,t)*(sphere+wave)
 
     group('09  •  '+label)
+    rows=16
     for k in range(12):
         def angle(i):
             return pi*(k+i/12)/6
         grid_mesh('Tank wall',12,1,
                   lambda i,j: at(angle(i),r-.044,yard-.092+j*(wall+.097)),'Silo panels')
-        cap_strip=grid_mesh('Fitted membrane',12,10,
-                           lambda i,j:dome(angle(i),j/10),'Membrane')
+        cap_strip=grid_mesh('Fitted membrane',12,rows,
+                           lambda i,j:dome(angle(i),j/rows),'Membrane')
         cap_strip.data.normals_split_custom_set_from_vertices(
-            [normal(angle(i),j/10) for i in range(13) for j in range(11)])
+            [normal(angle(i),j/rows) for i in range(13) for j in range(rows+1)])
     tube(xyz(x,d,rim-.22),xyz(x,d,rim-.103),r+.233,'Zinc',72)
 
     group('10  •  '+label+' fittings')
-    def bead(rad,h,thickness,mat):
+    def bead(rad,h,thickness,mat,opening=0):
         def vertex(i,j):
-            a,b=i*pi/72,j*pi/4
+            a,b=-pi/2+opening+i*(2*pi-2*opening)/144,j*pi/4
             return at(a,rad+thickness*cos(b),h+thickness*sin(b))
         grid_mesh('Rolled band',144,8,vertex,mat)
 
     for i in range(24):
         a=pi*i/12
-        grid_mesh('Tarpaulin seam',1,22,
-                  lambda j,k:dome(a+(j-.5)*.0046,k/22)+normal(a,k/22)*.006,'Weld')
+        grid_mesh('Tarpaulin seam',1,rows,
+                  lambda j,k:dome(a+(j-.5)*.0046,k/rows)+normal(a,k/rows)*.006,'Weld')
     for i in range(40):
         a=pi*i/20
         tube(at(a,r-.044,yard),at(a,r-.044,rim-.16),.014,'Rebate',6)
-        tube(at(a,r+.184,rim-.19),at(a,r+.184,rim+.495),.021,'Steel tube',8)
+        if not access or i!=30:
+            tube(at(a,r+.184,rim-.19),at(a,r+.184,rim+.495),.021,'Steel tube',8)
         if i%2==0:
             tube(at(a,r-.043,rim-.5),at(a,r+.182,rim-.19),.032,'Zinc',8)
     for f in [.27,.52,.77]: bead(r-.041,yard+f*wall,.012,'Rebate')
-    for z in [rim+.149,rim+.492]: bead(r+.184,z,.023,'Steel tube')
+    # Leave an opening in both rails where the top flight meets the walk.
+    gap=pi/48 if access else 0
+    for z in [rim+.149,rim+.492]: bead(r+.184,z,.023,'Steel tube',gap)
+    if access:
+        for a in [-pi/2-gap,-pi/2+gap]:
+            tube(at(a,r+.184,rim-.19),at(a,r+.184,rim+.495),.021,'Steel tube',8)
+        for z in [rim+.149,rim+.492]:
+            tube(at(-pi/2+gap,r+.184,z),xyz(x+.362,-7.937,z),.023)
     bead(r+.235,rim-.209,.039,'Zinc')
     bead(r-.034,yard+.092,.068,'Concrete')
     bead(r,rim,.041,'Black enamel')
@@ -123,7 +132,7 @@ def digester(x,d,r,wall,cap,label):
         lamp('Inspection light',p-up*.12,8,.267,'ffc984',at(a,r+.347,rim-2.14))
 
 
-digester(-3.68,-1.64,5.57,4.36,3.067,'West digester')
+digester(-3.68,-1.64,5.57,4.36,3.067,'West digester',access=True)
 digester(4.42,5.97,4.49,4.53,2.47,'East digester')
 
 # Two flights and a service landing tangent to the near tank.
@@ -146,12 +155,15 @@ def flight(a,b,width,steps):
 
 
 flight(xyz(-8.4,-6.57,yard+.07),xyz(-5.87,-7.59,1.39),.721,17)
-flight(xyz(-5.07,-7.53,1.39),xyz(-4.09,-7.58,2.54),.71,7)
+walk=yard+4.36-.103
+flight(xyz(-5.07,-7.53,1.39),xyz(-4.09,-7.714,walk),.71,7)
 slab(-8.542,-6.566,yard+.014,1.046,.937,.133,'Concrete')
-for x,z in [(-5.45,1.39),(-3.68,2.54)]:
-    slab(x,-7.556,z-.044,.903,.956,.097,'Zinc')
+for x,z,d,length in [(-5.45,1.39,-7.556,.956),(-3.68,walk,-7.714,.702)]:
+    slab(x,d,z-.054,.903,length,.097,'Zinc')
     for offset in [-.362,.362]:
+        slab(x+offset,-7.937,yard-.038,.234,.251,.211,'Concrete')
         tube(xyz(x+offset,-7.937,yard),xyz(x+offset,-7.937,z+.621),.032,'Zinc')
+        tube(xyz(x+offset,-7.937,z-.83),xyz(x+offset,d+.24,z-.074),.032,'Zinc',8)
     for h in [.313,.621]:
         tube(xyz(x-.362,-7.937,z+h),xyz(x+.362,-7.937,z+h),.023)
     slab(x,-8.049,z-.086,.247,.062,.087,'Amber')
@@ -163,7 +175,7 @@ for x,d in [(-.148,-7.36),(3.16,1.13)]:
     tube(xyz(x,d,yard),xyz(x,d,3.29),.104)
     tube(xyz(x,d,3.29),xyz(x,d,3.42),.133,'Zinc')
     rod(xyz(x,d,3.42),xyz(x,d,3.51),.167,'Steel tube',.041,16)
-slab(-.993,-7.669,yard+.031,2.102,1.88,.246,'Concrete')
+slab(-1.229,-7.669,yard+.031,2.574,1.88,.246,'Concrete')
 slab(-1.116,-7.672,yard+.583,1.452,.533,1.023,'Black enamel')
 group('10  •  Valves')
 pipe([xyz(-2.18,-7.729,yard),xyz(-2.18,-7.729,1.021),xyz(-.631,-7.729,1.021),
@@ -172,19 +184,21 @@ for h in [-1.217,.471]:
     tube(xyz(-2.18,-7.729,h),xyz(-2.18,-7.729,h+.082),.202,'Chestnut')
 for x in [-1.657,-.978]:
     tube(xyz(x,-7.729,1.021),xyz(x+.079,-7.729,1.021),.207,'Gas orange')
-pipe([xyz(-2.333,-8.346,yard+.168),xyz(-2.333,-8.346,-.81),
+pipe([xyz(-2.333,-8.346,yard+.128),xyz(-2.333,-8.346,-.81),
       xyz(-1.539,-8.346,-.81),xyz(-1.539,-8.346,.085),
-      xyz(-.321,-8.346,.085),xyz(-.321,-7.921,.085)],.059)
+      xyz(-.321,-8.346,.085),xyz(-.321,-7.729,.085)],.059)
+# A common header takes all three short valve branches up to the orange main.
+tube(xyz(-1.741,-7.729,.085),xyz(-.304,-7.729,.085),.075)
+tube(xyz(-1.086,-7.729,.085),xyz(-1.086,-7.729,1.021),.079)
 for u in [-1.704,-1.083,-.532]:
     tube(xyz(u,-8.024,yard+.173),xyz(u,-8.024,-.546),.146,'Steel tube',16)
     for h in [yard+.292,-.662]:
         tube(xyz(u,-8.024,h),xyz(u,-8.024,h+.071),.167,'Zinc')
-    pipe([xyz(u,-8.024,-.538),xyz(u,-8.024,.079),xyz(u,-7.077,.079)],.069)
+    pipe([xyz(u,-8.024,-.56),xyz(u,-8.024,.085),xyz(u,-7.729,.085)],.069)
     tube(xyz(u,-8.106,-.792),xyz(u,-8.29,-.792),.046,'Zinc')
     tube(xyz(u,-8.29,-.792),xyz(u,-8.361,-.792),.091,'Gas orange')
     tube(xyz(u,-8.024,-.339),xyz(u,-8.11,-.339),.079,'Black enamel')
     tube(xyz(u,-8.11,-.339),xyz(u,-8.133,-.339),.062,'Chalk plaster')
-pipe([xyz(-1.086,-8.026,.08),xyz(-1.086,-7.729,.08),xyz(-1.086,-7.729,1.021)],.066)
 lamp('Manifold',xyz(-1.094,-8.78,.23),7,.337,'ffba74',xyz(-1.09,-7.673,-.795))
 for x in [-2.67,.3]:
     slab(x,-7.91,yard-.018,.614,.596,.124,'Concrete')
@@ -278,6 +292,7 @@ def farmhouse(x,d,z,theta,w,length,wall,rise,engine=False,barn=False):
         block(.492,length*.73,peak+.624,.462,.476,.126,'Zinc')
         block(.492,length*.73,peak+.758,.273,.281,.148,'Slate')
         block(-1.231,-.443,.016,1.503,.899,.178,'Concrete',.022)
+        block(half+.31,length-.613,.001,.671,1.102,.157,'Concrete',.014)
     else:
         block(0,length*.68,peak+.105,.224,.21,.396,'Clinker')
         block(0,length*.68,peak+.31,.282,.264,.067,'Slate')
@@ -543,7 +558,7 @@ def lane_distance(x,d):
 
 def footpath_x(d):
     # Follow the diagonal from the engine-room threshold to the gravel verge.
-    return 1.62+(d+9.304)*.245/.356
+    return 1.62+(d+9.304)*sin(.614)/cos(.614)
 
 
 lane_samples=[lane(i/24) for i in range((len(knots)-3)*24+1)]
@@ -554,17 +569,18 @@ for j in range(7):
         for h in [.361,.847]:
             tube(last+up*h,p+up*h,.018,'Zinc',6)
     last=p
-for j in range(4):
+for j in range(1,4):
     p=field(-3.817+.116*j,-20.55+1.626*j,-.056)
     box(p+up*.571,(.121,.113,1.142),'Larch',.016,-yaw+.17*sin(j))
-    if j:
-        for h in [.354,.841]:
-            tube(last+up*h,p+up*h,.018,'Zinc',6)
+    for h in [.361,.847]:
+        tube(last+up*h,p+up*h,.018,'Zinc',6)
     last=p
 for i in range(8):
     d=-9.304-i*.356
-    box(field(footpath_x(d),d,.016),(1.217,.397,.178),'Concrete',.017,-yaw-.603)
-for x,d in [(1.754,-10.89),(-8.153,-7.94)]:
+    box(field(footpath_x(d),d,.016),(1.217,.422,.178),'Concrete',.017,-yaw-.614)
+for j in range(3):
+    slab(-8.58,-7.206-.342*j,yard-.039,.867,.329,.174,'Concrete',.016)
+for x,d in [(1.754,-10.89),(-7.93,-7.94)]:
     p=field(x,d)
     tube(p,p+up*.617,.064,'Black enamel')
     tube(p+up*.617,p+up*.741,.063,'Amber')
@@ -718,10 +734,10 @@ def thicket(x,d,size,flower=False):
             crown(q+xyz(.31*w,-w*.684,w*.581),.428*w,.471*w,4)
 
 
-for x,d,h,f in [(-10.41,-8.21,1.113,0),(-9.36,-8.784,1.348,0),
-                (-8.741,-8.718,1.068,0),(-3.616,-8.315,.476,0),
-                (3.69,-10.133,.795,0),(4.38,-10.443,.923,0),(5.481,-10.779,1.302,1),
-                (6.593,-10.034,.904,0),(8.541,-8.648,.773,0),(11.4,-6.212,1.367,1),
+for x,d,h,f in [(-10.16,-4.57,1.113,0),(-9.91,-5.27,1.08,0),
+                (-9.49,-5.91,.824,0),(-3.616,-8.315,.476,0),
+                (3.44,-10.51,.795,0),(4.13,-10.82,.923,0),(5.313,-11.72,1.302,1),
+                (6.803,-10.408,.904,0),(8.541,-8.648,.773,0),(11.4,-6.212,1.367,1),
                 (12.46,-5.931,.902,0),(13.041,-5.589,.792,0),(-15.74,-6.33,1.113,0)]:
     thicket(x,d,h,f)
 foliage_mesh=woods.flush('Orchard canopies')

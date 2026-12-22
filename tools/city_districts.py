@@ -4,16 +4,17 @@ These houses keep solid volumes, roof pitches, dormers and chimney stacks.
 The more distant windows are a single pane each. A little aerial perspective
 is baked into the materials to separate successive blocks at phone scale.
 """
-from math import cos, sin, pi
+from math import cos, hypot, sin, pi
 from random import Random
 
-from city_kit import city_material, city_parts
+from city_kit import city_bond, city_material, city_parts, roof_light, roof_trim
 from hillside import color, grid_mesh, key, moments, surface, xyz
 
 
 class District:
-    def __init__(self, name, seed, haze, *, spaced_dormers=False):
+    def __init__(self, name, seed, haze, *, spaced_dormers=False, roof_course=None):
         self.spaced_dormers = spaced_dormers
+        self.roof_course = roof_course
         self.name = name
         self.rng = Random(seed)
         self.haze = haze
@@ -29,6 +30,8 @@ class District:
         if name in self.mats:
             return self.mats[name]
         mat = city_material(name).copy()
+        if self.roof_course and name in ('tile','redtile','slate'):
+            city_bond(mat,course=self.roof_course)
         mat.name = self.name + ' • ' + mat.name.removeprefix('Town • ')
         nt = mat.node_tree
         out = nt.nodes['Material Output'].inputs['Surface']
@@ -46,7 +49,8 @@ class District:
         return mat
 
     def house(self, x, d, z, w, depth, h, floors, wall, roof, rot=0, *,
-              style='gable', rise=None, bays=None, dormers=False, chimneys=1, trim='joinery'):
+              style='gable', rise=None, bays=None, dormers=False, chimneys=1, trim='joinery',
+              roof_detail=False, standing_seams=False, skylights=False):
         """Build a compact block. h is to the cornice, z is the street."""
         p = city_parts()
         r = self.rng
@@ -97,7 +101,17 @@ class District:
             p.block(0,-b,e+.29*rafter,.34*s,.055*s,.365*rafter,r.choice(panes))
         elif style == 'flat':
             p.block(0,0,e+.036*s,w,depth,.072*s,roof)
-            p.block(-.22*a,.28*b,e+.135*s,.65*a,.61*b,.254*s,'zinc')
+            if roof_detail:
+                # Raised roof light, with a folded zinc curb and three glazed bays.
+                u, v = -.175*a, .28*b
+                p.block(u,v,e+.125*s,.621*a,.61*b,.185*s,'zinc')
+                for j in (-1,0,1):
+                    p.block(u+j*.191*a,v,e+.218*s,.168*a,.515*b,.014*s,'cool')
+                for side in (-1,1):
+                    p.block(0,side*(b-.04*s),e+.116*s,w,.08*s,.102*s,'stone')
+                    p.block(side*(a-.04*s),0,e+.116*s,.08*s,depth-.16*s,.102*s,'stone')
+            else:
+                p.block(-.22*a,.28*b,e+.135*s,.65*a,.61*b,.254*s,'zinc')
             ridge = e+.082*s
         else:
             # Gables and hips share the two broad planes. The short ends
@@ -109,6 +123,9 @@ class District:
                        (-end,0,ridge),(end,0,ridge)]
             p.add(corners, [(0,1,5,4),(5,2,3,4)], roof)
             p.add(corners, [(1,2,5),(3,0,4)], roof if style == 'hip' else wall)
+            if roof_detail:
+                roof_trim(p,((e,2*ax,2*bx),(ridge,2*end,0.)),s,roof,
+                          metal=standing_seams or roof in ('zinc','copper'))
             if dormers:
                 n = max(1, round(bays*.66))
                 room = 2*end if style == 'hip' else w
@@ -127,12 +144,29 @@ class District:
                     p.block(u,-.46*b,k-.17*rafter,width,.57*b,.38*rafter,trim)
                     p.block(u,-.76*b,k-.16*rafter,.72*width,.05*b,.26*rafter,glass[j])
                     p.block(u,-.46*b,k+.024*rafter,width*1.17,.68*b,.056*s,'slate')
+            elif skylights:
+                # The outer edge of the sash must clear the hip at its
+                # upper corners. Keep narrow roof planes to one opening.
+                inside = ax-(ax-end)*(.46+.32*s/hypot(bx,rafter))-.28*s
+                if inside>0:
+                    for u in ((-.51*s,.51*s) if inside>.51*s else (0.,)):
+                        roof_light(p,u,(-bx,e),(0,ridge),s)
         for i in range(chimneys):
             u = .54*a*(1 if i%2 else -1)
             v = r.uniform(-.27,.28)*b
             top = ridge+r.uniform(.10,.36)*s
+            if roof_detail:
+                # Keep the flues clear of dormers, skylights and one another.
+                if chimneys>3:
+                    u = 1.45*a*(i/(chimneys-1)-.5)
+                elif i>=2:
+                    u = -.76*a
+                v = abs(v)+.08*b
+                top = max(top,ridge+.32*s)
             p.block(u,v,(h+top)/2,.22*s,.255*s,top-h,'brick')
             p.block(u,v,top,.278*s,.303*s,.064*s,'stone')
+            if roof_detail:
+                p.block(u,v,top+.077*s,.165*s,.188*s,.101*s,'iron')
         self.finish(p,x,d,z,rot)
 
     def lantern(self, x, d, z, height, width, body, metal='copper', *, dome=False, rot=0):

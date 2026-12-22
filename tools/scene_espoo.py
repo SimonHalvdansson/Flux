@@ -8,6 +8,7 @@ from math import atan2, hypot, radians
 from random import Random
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
 from city_districts import District, ridge
+from city_plots import Plots
 from hillside import aim_camera, foliage, key, moments
 
 pitch = 13.817
@@ -152,15 +153,17 @@ def landscape():
     nt.nodes['Bump'].inputs['Distance'].default_value = .019
     nt.nodes['Principled BSDF'].inputs['Roughness'].default_value = .146
     grid_mesh('Inlet',382,648,wave,'Fjord')
-    coast = District('Lehtisaari',514,.641)
+    coast = District('Lehtisaari',514,.461)
+    bank = surface('Rantakallio','6b784e',.86,texture=('494d43',(.86,1.64,4.14),.036))
     def far_shore(i,j):
         x = (i-140)*.43
         d = opposite(x)+.241*j
-        h = sea-.381+ease(j*.247)*(.646+.096*cos(.613*x)+.074*sin(.417*d))
+        shelf = .566+.076*cos(.613*x)+.064*sin(.417*d)+.057*sin(2.61*x+.31*d)
+        h = sea-.381+ease(j*.247)*shelf
         return xyz(x,d,h)
-    grid_mesh('Shore turf',280,16,far_shore,coast.tone('687b61'))
+    grid_mesh('Shore turf',280,24,far_shore,coast.tone(bank))
     ridge('Munkkiniemi',721,81.076,-1.414,.767,.72,('435c66','586977'),trees=141)
-    ridge('Kaskisaari',513,73.671,-.344,.39,.433,('2b4e49','406355'),trees=289)
+    ridge('Kaskisaari',513,72.516,-.163,.42,.437,('2b4e49','406355'),trees=289)
 
 
 def ray(r,a,z):
@@ -477,7 +480,11 @@ midbay = District('Lehtisaari',719,.169)
 offshore = District('Seurasaari',671,.277)
 
 
-def boulder(b,x,d,z,w,h,paint,r,n=8):
+gneiss = 'Silokallio • Juovat'
+surface(gneiss,'c1aaa0',.781,texture=('51464b',(3.74,2.679,7.26),.031))
+
+
+def boulder(b,x,d,z,w,h,paint,r,n=8,*,worn=False):
     """Low, glacially rounded shelves. The rings share a common shear."""
     rows = []
     along = r.uniform(.657,1.146)
@@ -491,6 +498,22 @@ def boulder(b,x,d,z,w,h,paint,r,n=8):
             u = radius*cos(a)+shear*v
             row.append((x+w*u,d+along*w*v,z+h*(t+r.uniform(-.091,.113)+.2*shear*u)))
         rows.append(row)
+    if worn:
+        # Keep the broad sloping crown but soften the jagged shoulders of
+        # the outcrops in the foreground. Preserve the shoreline scatter.
+        edge = []
+        for row in rows:
+            rim = [Vector(p) for p in row]
+            edge.append([p.lerp(rim[(i+side)%n],.217) for i,p in enumerate(rim) for side in (-1,1)])
+        rows = [edge[0]]
+        for j in (1,2):
+            for side in (-1,1):
+                rows.append([p.lerp(q,.197) for p,q in zip(edge[j],edge[j+side])])
+        rows.append([p.lerp(q,.259) for p,q in zip(edge[-1],edge[-2])])
+        centre = sum(edge[-1],Vector())/(2*n)
+        rows.append([p.lerp(centre,.23) for p in edge[-1]])
+        if paint==stone:
+            paint = gneiss
     rings(b,rows,paint)
 
 
@@ -775,8 +798,13 @@ def catkins(b,p,h,palette,r):
             panel(b,[v,v+.38*axis+l,v+axis,v+.38*axis-l],palette[dark+r.randrange(3)])
 
 
+trunks = Plots()
+
+
 def grove(x,d,h,kind='birch',detail=1):
     """Tapered birches, flattopped pines and mountain ash at lawn scale."""
+    if not trunks.reserve(x,d,.461,.461):
+        return
     r = Random(round(x*719+d*211+h*349))
     z = grade(x,d)
     b,c = city_parts(),city_parts()
@@ -838,20 +866,20 @@ def gardens():
         (-14.724,-10.89,3.791,'aspen'),(-13.417,-18.736,6.317,'birch'),
         (-12.157,-19.771,6.893,'birch'),(-11.13,-20.96,4.917,'birch'),
         (9.314,-23.471,7.581,'birch'),(10.731,-24.27,6.613,'birch'),
-        (12.013,-24.86,4.737,'gold'),(14.367,-19.381,5.613,'rowan'),
+        (12.013,-24.86,4.737,'gold'),(15.746,-17.832,5.613,'rowan'),
         (18.614,-13.183,5.671,'aspen'),(24.818,-11.177,6.119,'birch'),
         (25.34,-13.43,5.471,'birch'),(27.97,-17.13,6.316,'pine'),
         (26.734,-20.42,3.719,'aspen'),(30.318,-21.27,7.391,'pine'),
         (-12.47,-38.61,5.491,'gold'),(-9.81,-37.49,7.717,'birch'),
         (-8.13,-38.83,6.653,'birch'),(-7.46,-41.173,4.657,'aspen'),
-        (-22.73,-33.43,6.513,'aspen'),(-19.11,-35.71,5.887,'rowan'),
-        (-17.714,-36.81,7.143,'pine'),(14.986,-36.373,6.131,'pine'),
+        (-22.391,-33.43,6.513,'aspen'),(-19.11,-35.71,5.887,'rowan'),
+        (-17.137,-35.13,7.143,'pine'),(15.184,-37.677,6.131,'pine'),
         (12.341,-37.874,5.311,'aspen'),(18.671,-34.817,5.734,'aspen'),
         (21.71,-30.49,5.173,'rowan'),(23.13,-31.003,6.343,'birch'),
-        (-4.611,-59.316,4.717,'rowan'),(-1.969,-61.761,5.461,'aspen'),
+        (-4.611,-58.793,4.717,'rowan'),(-1.969,-61.761,5.461,'aspen'),
         (11.89,-61.77,6.361,'birch'),(13.174,-59.91,5.777,'birch'),
-        (4.13,-74.441,5.973,'gold'),(6.147,-76.311,6.618,'pine'),
-        (-11.42,-70.378,7.671,'pine'),(-8.113,-69.731,5.917,'aspen'),
+        (4.13,-74.441,5.973,'gold'),(6.127,-75.395,6.618,'pine'),
+        (-11.73,-70.911,7.671,'pine'),(-7.879,-70.563,5.917,'aspen'),
     )
     for x,d,h,species in formal:
         grove(x,d,h,species,2 if abs(x)<16. else 1)
@@ -882,6 +910,9 @@ def gardens():
         for i in range(19):
             x = s*r.uniform(24.,37.4)
             d = r.uniform(-39.,-32.61)
+            # Leave soil between the outer trees and the two granite shelves.
+            if abs(x)<27.5:
+                d = min(d,-34.947)
             grove(x,d,r.uniform(3.417,6.771),r.choice(species),0)
         for i in range(29):
             x = s*r.uniform(15.679,31.)
@@ -949,9 +980,9 @@ def student_life():
                 (3.931,-62.594),(-5.825,-78.19),(5.781,-67.728),
                 (13.877,-68.116)):
         pole(x,d,1.833 if d>-29.31 else 1.733)
-    for item in ((-7.848,-25.978,.04),(.391,-24.476,.363),(5.203,-21.185,.938),
-                 (7.346,-65.198,-2.222),(-19.178,-24.017,2.198+pi),
-                 (19.062,-22.779,-.271),(14.078,-71.063,.068+pi)):
+    for item in ((-7.848,-25.978,.052),(.391,-24.476,.381),(5.203,-21.185,.974),
+                 (7.436,-64.898,-2.219),(-19.178,-24.017,2.184),
+                 (19.062,-22.779,-.271),(15.168,-71.163,-3.056)):
         bench(*item)
     b = city_parts()
     for u in (-5.917,-5.359,-4.801,-4.243,10.417,10.975,11.533,12.091):
@@ -963,14 +994,17 @@ def student_life():
                       (10.876,'8d2618',1.531),(12.011,'377974',1.396)):
         bicycle(u,.197,a,color)
     small = [(*world(x,d),z,n) for x,d,z,n in
-             ((1.157,.021,ground+.017,2),(-7.716,1.817,ground+.017,1),
-              (11.124,1.131,ground+.017,2),(-1.181,6.46,terrace+.036,1),
-              (5.763,5.76,terrace+.023,2))]
-    for x,d,n in ((-5.131,-18.317,2),(-3.17,-31.741,1),(-17.71,-23.513,2),
-                  (5.113,-23.611,1),(14.746,-22.873,2),(5.496,-63.993,2)):
-        small.append((x,d,grade(x,d)+.029,n))
+             ((1.157,.021,ground+.013,2),(-7.716,1.817,ground+.013,1),
+              (11.124,1.131,ground+.013,2),(-1.181,6.46,terrace+.032,1),
+              (5.763,5.76,terrace+.025,2))]
+    # Take each student's height from the appropriate path surface.
+    for x,d,level,n in ((-5.131,-18.317,.026,2),(-3.17,-31.741,.026,1),
+                        (-17.71,-23.513,.037,2),(5.113,-23.611,.046,1),
+                        (14.746,-22.873,.031,2),(5.496,-63.993,.031,2)):
+        small.append((x,d,ground+level,n))
     strollers('Opiskelijat',519,small,
-              ('345365','c94b2c','346970','ecc038','f3d7b9','a63628','335051'),.873)
+              ('345365','c94b2c','346970','ecc038','f3d7b9','a63628','335051'),.873,
+              ground=lambda x,d,z: z+grade(x,d)-ground)
 
 
 sedge = [foliage('Kaisla • '+h,h) for h in
@@ -1052,13 +1086,15 @@ def riparian():
             t = i/6.-.5
             u,v = x+1.516*w*t,d+r.uniform(-.47,.377)
             k = 1.-abs(t)*1.24
-            boulder(rocks,u,v,grade(u,v)-.121,w*.593*k,h*k,r.choice((stone,granite,stone)),r)
+            boulder(rocks,u,v,grade(u,v)-.121,w*.593*k,h*k,r.choice((stone,granite,stone)),r,worn=True)
         for j in range(107):
             a = r.uniform(0.,2*pi)
             u = x+w*cos(a)*r.uniform(.846,1.357)
             v = d+w*sin(a)*r.uniform(.49,.876)
             rush(bank,u,v,r.uniform(.234,.576),r,j%3==0)
-        rocks.draw('Silokallio',.0,.0,.0)
+        slab = rocks.draw('Silokallio',.0,.0,.0)
+        for face in slab.data.polygons:
+            face.use_smooth = True
         ob = bank.draw('Linden canopy • Horsmat',.0,.0,.0)
         ob['breeze'] = .31
 

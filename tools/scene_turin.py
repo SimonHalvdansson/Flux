@@ -8,7 +8,9 @@ from math import radians
 from random import Random
 from mathutils.noise import noise
 from city_districts import District
+from city_plots import fit_plot
 from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers, tricolour
+from city_kit import roof_light
 from hillside import aim_camera, color, foliage, key, moments
 
 incline=7.47
@@ -416,12 +418,17 @@ surface('Lead roof','616470',.483,.351,('383945',(1,2,2),.015))
 surface('Ridge cap','da7b54',.731,texture=('954625',(6,7,4),.013))
 surface('Roof shadow','853821',.772,texture=('58201b',(5,5,4),.011))
 walls=['Butter','Rose stucco','Cream stucco','Piedmont','Dove stucco','Ochre stucco','cream']
-tiles=['Venetian red','Sienna','Weathered tiles','Sienna','tile','Venetian red','Pan tiles']
+# Let the laps follow the roof pitch. Thin horizontal planes above
+# the tiles broke up into dots on the shallow view along Via Po.
+tiles=['Venetian red','Sienna','Weathered tiles','Sienna',city_material('tile'),
+       'Venetian red','Pan tiles']
+for tile in dict.fromkeys(tiles+['Slate tiles']):
+    city_bond(city_material(tile),course=.078)
 town=Random(147)
 outer=District('Turin • western streets',123,.415)
-station=District('Turin • copper roofs',3214,.234)
-avenues=District('Turin • townhouses',1278,.073)
-courts=District('Turin • courtyards',433,.026)
+station=District('Turin • copper roofs',3214,.234,spaced_dormers=True)
+avenues=District('Turin • townhouses',1278,.073,spaced_dormers=True)
+courts=District('Turin • courtyards',433,.026,spaced_dormers=True)
 
 
 def streetwall(section,lo,hi,d,span,width,length,height,variation):
@@ -433,18 +440,20 @@ def streetwall(section,lo,hi,d,span,width,length,height,variation):
         if town.random()<.057:
             roof='Slate tiles'
         h=height+town.uniform(-variation,variation)
-        rot=town.uniform(-.23,.194)
+        rot=town.uniform(-.168,.167)
         x0=x+w/2
-        section.house(x0,d+town.uniform(-span,span),-.032,w,length,h,3 if h<2.061 else 4,
+        front,depth=fit_plot(w,length,rot)
+        section.house(x0,d+town.uniform(-span,span),-.032,front,depth,h,3 if h<2.061 else 4,
                       wall,roof,rot,style='hip' if town.random()<.634 else 'gable',
-                      rise=length*town.uniform(.127,.227),bays=5,
+                      rise=depth*town.uniform(.127,.227),bays=5,
                       dormers=d<30.78 or town.random()<.373,chimneys=town.randint(1,2))
         x+=w+town.uniform(.126,.451)
 
 
-for row in (37.656,34.581,31.467,28.234,24.762):
-    streetwall(outer if row>30 else station,-49,49,row,.137,3.794 if row>30 else 4.27,
-               2.412 if row>30 else 2.857,1.427 if row>30 else 1.794,.546)
+# The rotated grid of Via Po reaches 25.7 m at its northern corner.
+for row in (40.369,37.416,34.426,31.23,27.856):
+    streetwall(outer if row>33 else station,-49,49,row,.137,3.794 if row>33 else 4.27,
+               2.412 if row>33 else 2.857,1.427 if row>33 else 1.794,.546)
 for x,d,h,w in [(-37.94,30.14,3.447,1.21),(-30.92,34.729,3.863,1.278),
                 (-24.38,26.419,3.821,1.513),(-18.14,31.918,4.173,.763),
                 (-12.67,30.64,3.448,1.235),(-6.701,28.914,3.321,.753),
@@ -589,29 +598,34 @@ def rooftops(p,w,L,e,rise,m,detail):
     p.block(0,0,e-.023,a*2,b*2,.044,'Roof shadow')
     for i,j in [(0,4),(1,5),(2,5),(3,4),(4,5)]:
         p.tube(corners[i],corners[j],.039,'Ridge cap',n=6)
-    if detail:
-        for y in (-1,1):
-            for j in range(1,9):
-                t=j/9
-                z=e+t*rise
-                p.block(0,y*b*(1-t),z,2*(a+t*(ridge-a)),.031,.021,'Roof shadow')
-            for j in range(-36,37):
-                x=j*w/74
-                q=min(1,(a-abs(x))/(a-ridge))
-                p.tube((x,b*y,e),(x,b*y*(1-q),e+rise*q),.011,'Ridge cap',n=4)
+    obstacles=[]
     for s in (-1,1):
+        if detail:
+            p.tube((-a,b*s,e),(a,b*s,e),.031,'Copper gutter',n=6)
         n=2 if w>7 else 1
         for j in range(n):
             x=(j-(n-1)*.5)*ridge*1.451+s*estate.uniform(-.24,.014)
-            y=s*b*.661
-            z=e+.516*rise
-            p.block(x,y,z-.146,.411,.465,.283,'Travertine')
-            p.block(x,y+.237*s,z-.133,.317,.034,.221,estate.choice(['smoke','amber','cool']))
-            p.block(x,y,z+.026,.516,.513,.068,'Lead roof')
+            # Sink each cheek into the pitched roof. The cap meets
+            # the tile at its uphill end and sheds water past the sill.
+            y=s*b*.741
+            z=e+.259*rise
+            h=.317*rise
+            p.block(x,s*b*.56,z+h*.5-.027,.47,.362*b,h+.054,'Travertine')
+            p.block(x,y+.014*s,z+h*.5,.356,.034,.76*h,estate.choice(['smoke','amber','cool']))
+            p.block(x,s*b*.56,z+h+.023,.566,.405*b,.049,'Lead roof')
+            if detail:
+                p.block(x,y+.037*s,z+h*.5,.026,.023,.82*h,'Travertine')
+                p.block(x,y+.024*s,z+.021,.473,.116,.031,'Bianco')
+            obstacles.append((x,s*b*.56,.518,.207*b+.213))
     for i in range(estate.randint(2,4)):
         x=estate.uniform(-.61,.61)*a
         y=estate.uniform(-.627,.638)*b
-        top=e+rise*(1-abs(y/b)*.692)+estate.uniform(.137,.461)
+        height=estate.uniform(.137,.461)
+        x=min((k for k in (x, *[j*.45 for j in range(-9,10)])
+               if all(abs(k-u)>=dx or abs(y-v)>=dy for u,v,dx,dy in obstacles)),
+              key=lambda k:abs(k-x))
+        obstacles.append((x,y,.443,.411))
+        top=e+rise*(1-abs(y/b)*.692)+height
         p.block(x,y,(e+top)*.5,.27,.241,top-e,'Rosso')
         p.block(x,y,top,.348,.328,.069,'Travertine')
         for j in (-1,1):
@@ -659,33 +673,14 @@ def skyline(section,x,d,z,w,L,h,s,a,rise,shed):
     ridge=u-min(.86*v,.82*u) if shed=='hip' else u
     e=h+.008*s
     top=e+rise
-    p.tube((-ridge,0,top),(ridge,0,top),.044,'Ridge cap',n=5)
     for side in (-1,1):
         p.tube((-u,v*side,e),(u,v*side,e),.028,'Copper gutter',n=4)
-        for j in (-1,1):
-            p.tube((u*side,v*j,e),(ridge*side,0,top),.039,'Ridge cap',n=5)
-    if d< -33 or 15<abs(x)<33 and d<3:
-        # Narrow laps break up the near roofs without piling terracotta
-        # tubes over the distant blocks. The strips follow the hip angle.
-        steps=round(v/.213)
-        for j in range(1,steps):
-            t=j/steps
-            k=u-t*(u-ridge)
-            for sign in (-1,1):
-                p.add([(i*k,sign*(v*(1-t)+dy),e+rise*t+.009) for i,dy in
-                       [(-1,-.014*sign),(1,-.014*sign),(1,.014*sign),(-1,.014*sign)]],
-                      [(0,1,2,3)],'Roof shadow')
     if aerials.random()<.417:
-        # A few slim chimney pots and a cap with overhanging corners.
+        # A small roof light on the pitch opposite the dormers.
         i=aerials.choice([1,-1])
-        r=-.186*u
-        y=v*i*.246
-        p.block(r,y,top-.026,.276,.284,.621,'Rosso')
-        p.block(r,y,top+.273,.334,.337,.057,'Grigio')
-        for j in (-1,1):
-            p.block(r+.077*j,y,top+.352,.122,.166,.132,'Roof shadow')
+        roof_light(p,0,(v,e),(0,top),s,'Lead roof','cool' if i>0 else 'smoke')
     if aerials.random()<.247:
-        r=.472*ridge
+        r=.424*ridge
         mast=top+aerials.uniform(.484,.87)
         p.vertical(r,0,top-.138,mast,.017,'Charcoal',n=5)
         for y0 in (-.143,0,.143):
@@ -738,7 +733,7 @@ for k in range(-8,9):
             x,d,z=road(u+blocks.uniform(-.188,.177),v0,-.023)
             level=h+blocks.uniform(-.521,.493)
             section=station if d>14 else avenues if d> -21 else courts
-            w=f-blocks.uniform(.061,.213)
+            w=f-blocks.uniform(.164,.276)
             roof=blocks.choice(tiles)
             if blocks.random()<.071:
                 roof='Slate tiles'
@@ -749,12 +744,13 @@ for k in range(-8,9):
             tint=blocks.choice(walls)
             rise=depth*blocks.uniform(.126,.198)
             floors=3 if level<2.727 else 4
+            near=-132<d<14 and abs(x)<36
             section.house(x,d,z,front,depth,level,floors,tint,roof,rotation,style=shed,
                           rise=rise,bays=max(3,round(front/.862)),dormers=blocks.random()<.694,
-                          chimneys=2 if n>1 else 4,trim='Travertine')
-            if -132<d<14 and abs(x)<36:
+                          chimneys=2 if n>1 else 4,trim='Travertine',roof_detail=near)
+            if near:
                 skyline(section,x,d,z,front,depth,level,level/floors,rotation,rise,shed)
-for row in (-132.029,-137.252,-142.477):
+for row in (-135.929,-140.738,-145.477):
     streetwall(courts,-22,22,row,.17,4.138,4.317,2.932,.371)
 
 group('15  •  A Baroque square')
@@ -963,7 +959,9 @@ def tram(u,v,rotation):
         p.block(0,y+s*1.007,.753,.104,.019,.057,'Gaslight')
         p.block(0,y+s*.972,.341,.129,.019,.061,'Gilding')
     for y in (-1.691,-1.333,-.157,.157,1.333,1.691):
-        p.tube((-.276,y,.116),(.276,y,.116),.118,'Charcoal',n=12)
+        p.tube((-.207,y,.117),(.207,y,.117),.044,'Charcoal',n=8)
+        for side in (-1,1):
+            p.tube((.113*side,y,.117),(.181*side,y,.117),.116,'Charcoal',n=12)
     for s in (-1,1):
         p.vertical(.152*s,-.394,.849,.966,.029,'Insulator',n=6)
         for j in (-1,1):

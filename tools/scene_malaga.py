@@ -1,5 +1,5 @@
 """Málaga. The rising tiers of La Malagueta, with La Farola and the bay beyond."""
-from math import atan2, cos, exp, hypot, pi, radians, sin, sqrt
+from math import atan2, cos, exp, hypot, pi, radians, sin, sqrt, tan
 from random import Random
 
 from mathutils import noise
@@ -1197,7 +1197,7 @@ def districts():
                                 bays=max(3,round(w/.514)),chimneys=rng.randint(0,2))
                 if abs(u)<22.317 and v<12.:
                     q = city.child(u,v,plaza,turn_out,name='Barrio • azoteas')
-                    roof_detail(q,w,b,h,rise,style,clays)
+                    roof_detail(q,w,b,h,h/floors,rise,style,clays)
                 if rng.random()<.549:
                     a = u+rng.uniform(-w*.421,w*.411)
                     d0 = v-b*.5-.419
@@ -1210,8 +1210,8 @@ def districts():
                         for k in range(6):
                             theta = 2.397*k
                             r = rng.uniform(.213,.446)
-                            t.lump(.376*cos(theta),.314*sin(theta),.243-.079*k,r,r,r*.973,
-                                   'Pine leaf %d'%rng.randint(1,5),rng,n=5)
+                            t.spray(.376*cos(theta),.314*sin(theta),.243-.079*k,r,r,r*.973,
+                                    'Pine leaf %d'%rng.randint(1,5),rng,n=5)
 
 
 villas = (
@@ -1415,7 +1415,9 @@ def orange(f,h,rng,kind='Orange',lush=True):
             q.tube((.0,.0,-.191*h),p,h*.024,'Walnut',.019,n=5)
         mat = family+' leaf %d'%rng.randint(1,4)
         petals = rng.choice(('Lilac bloom','Violet','Lilac')) if bloom else mat
-        q.lump(*p,b,b,b*rng.uniform(.741,1.262),petals,rng,n=6)
+        height = b*rng.uniform(.741,1.262)
+        q.spray(*p,b,b,height,petals,rng,close=lush,
+                shades=('Violet','Lilac bloom','Lilac') if bloom else None)
         if not lush:
             continue
         for _ in range(8):
@@ -1598,7 +1600,13 @@ def curtain_wall():
             profile(f.child(x,d),((1.139,.581),(crest+.043,.581)),
                     'Fortress wall',8,closed=True)
             continue
-        q = f.child(x,d,crest+1.149,rng.uniform(-13.,21.))
+        # Bisect the two adjoining stretches of wall. On a tight bend
+        # the walk meets the side of the tower well away from its centre.
+        a,b = rampart[i]
+        u,v = rampart[i+2]
+        before,after = atan2(d-b,x-a),atan2(v-d,u-x)
+        heading = .5*(before+after)
+        q = f.child(x,d,crest+1.149,heading*180./pi)
         w = 2.317
         q.box(.0,.0,-1.974,w,w,3.931,'Fortress wall')
         q.box(.0,.0,-.011,w+.106,w+.106,.073,'Limestone')
@@ -1608,7 +1616,8 @@ def curtain_wall():
             s.box(.0,.0,.094,w,.207,.224,'Fortress wall')
             merlons(s.child(z=.194),w,rng)
             if j%2:
-                arch(s.child(d=-.114,z=-1.204),.341,.476,.171,.071,
+                offset = .5*w*tan((after if j==1 else before)-heading)
+                arch(s.child(offset,-.098,-1.114),.371,.476,.171,.071,
                      'Gate stone','Arch shade',pointed=True,n=7)
             else:
                 for a in (-.441,.441):
@@ -1656,7 +1665,7 @@ def hill():
                 edge = b*(.271+k*.084)
                 x0,d0,z0 = edge*cos(theta),edge*sin(theta),b*(.517-k*.091)
                 shade = rng.randint(1,5)
-                q.lump(x0,d0,z0,r,r,r*.846,'Pine leaf %d'%shade,rng,n=5)
+                q.spray(x0,d0,z0,r,r,r*.846,'Pine leaf %d'%shade,rng,n=5)
                 for _ in range(5):
                     t = theta+twigs.uniform(-1.921,1.893)
                     p = (x0+.803*r*cos(t),d0+.797*r*sin(t),z0+r*twigs.uniform(-.23,.61))
@@ -1669,7 +1678,7 @@ def hill():
                rng.choice(('Orange','Orange','Pine','Jacaranda')),False)
 
 
-def roof_detail(f,w,b,h,rise,style,rng):
+def roof_detail(f,w,b,h,step,rise,style,rng):
     """The low blocks behind the square have the same roof scale as the villas."""
     if style=='flat':
         for s in (-1,1):
@@ -1681,17 +1690,19 @@ def roof_detail(f,w,b,h,rise,style,rng):
             z = h*(j+1)*.194
             f.box(.0,-.519*b,z,w*.879,.097,.033,'Pale courses')
     else:
-        a = w*.5
-        e = a-min(.86*b*.5,.82*a)
-        f.tube((-e,.0,h+rise+.031),(e,.0,h+rise+.031),.044,'Tile edge',n=5)
+        # Match the projecting eaves on the underlying District.house.
+        a,t = w*.5+.04*step,b*.5+.044*step
+        e = a-min(.86*t,.82*a)
+        z = h-.011+.008*step
+        f.tube((-e,.0,z+rise+.026),(e,.0,z+rise+.026),.044,'Tile edge',n=5)
         for s in (-1,1):
             for k in (-1,1):
-                f.tube((a*s,.5*b*k,h+.026),(e*s,.0,h+rise+.029),.039,'Cotto',n=5)
+                f.tube((a*s,t*k,z+.024),(e*s,.0,z+rise+.024),.039,'Cotto',n=5)
         n = round(w/.143)
         for j in range(n):
-            x = ((j+.5)/n-.5)*w
-            t = min(1.,(a-abs(x))/(a-e))
-            f.tube((x,-.501*b,h+.047),(x,.5*b*(t-1.),h+t*rise+.033),
+            x = ((j+.5)/n-.5)*2*a
+            u = min(1.,(a-abs(x))/(a-e))
+            f.tube((x,-t,z+.016),(x,t*(u-1.),z+u*rise+.016),
                    .033,rng.choice(('Terracotta','Dusty tile','Sun-baked clay')),n=4)
     f.box(.0,-.5*b,h-.073,.986*w,.137,.039,'Cream paint')
 

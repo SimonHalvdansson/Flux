@@ -309,7 +309,7 @@ def duct(path,r,mat=silver,fillet=.24):
 # little mossy ground still visible beyond the far side of the first bend.
 waypoints = [
     (-112,17.6,-.23),(-40,1.1,-.21),(-23,-1.61,0),
-    (-12,4.8,.94),(-7.43,7.1,0),(-.25,3.28,0),(4,4.68,.09)
+    (-12,4.8,.94),(-7.43,7.1,0),(-.25,3.28,0)
 ]
 
 
@@ -318,11 +318,12 @@ def route(d):
         if d<=b:
             f = (d-a)/(b-a)
             return u+(v-u)*fade(f)+(b-a)*f*(1-f)*(s*(1-f)-t*f)
-    return waypoints[-1][1]+(d-4)*waypoints[-1][2]
+    return waypoints[-1][1]
 
 
 jacket = .244
 offset = 1.34*jacket+.093
+separators = (4.72,7.32)
 
 
 def tangent(d):
@@ -330,8 +331,15 @@ def tangent(d):
 
 
 def trace(d,sign):
+    # Fan out after the final bend. Enter each separator square to
+    # the platform and pass above its front edge, below the outlets.
+    fork,center,_ = waypoints[-1]
+    if d>fork:
+        start = center+sign*offset
+        x = separators[0 if sign<0 else 1]
+        return xyz(start+(x-start)*fade((d-fork)/3.96),d,grade(d)+.328)
     side = xyz(1,-tangent(d),0).normalized()
-    return xyz(route(d),d,grade(d)) + side*(sign*offset)
+    return xyz(route(d),d,grade(d)+.328*fade((d+6)/5.75)) + side*(sign*offset)
 
 
 def ring(d,sign):
@@ -356,7 +364,7 @@ def main_pipe(start,end,sign,steps,sides):
 
 group('10  •  Cross-country pipeline')
 for sign in (-1,1):
-    main_pipe(-106,-26,sign,158,40)
+    main_pipe(-106,-26,sign,158,32)
     d, k = -105,0
     while d<3.83:
         p,t,u,v,r = ring(d,sign)
@@ -385,12 +393,18 @@ for sign in (-1,1):
 group('09  •  Station inlet')
 for sign in (-1,1):
     for i in range(20):
-        main_pipe(-26+i*1.5,-24.5+i*1.5,sign,5,24)
+        main_pipe(-26+i*1.5,-24.5+i*1.5,sign,7,32)
 
 group('09  •  Powerhouse')
-# Slightly oblique frontage so the two glazed gables and the return wall read together.
+# Turn the whole hall, including the generator beds, about its front
+# corner. Each bay is square to the gable and shares the same eaves.
+heading = radians(27)
+front = xyz(cos(heading),sin(heading),0)
+backward = xyz(-sin(heading),cos(heading),0)
+
+
 def hall(u,v,h):
-    return xyz(-4.86+u-.716*v,3.42+.254*u+v,deck+h)
+    return xyz(-5.32,2.27,deck+h)+u*front+v*backward
 
 
 def beam(a,b,width,m):
@@ -401,8 +415,7 @@ def panel(title,points,m):
     return mesh(title,[hall(*v) for v in points],[tuple(range(len(points)))],m)
 
 
-panel('Footing',[(0,0,-.38),(7,0,-.38),(7,0,.036),(0,0,.036)],'Plinth')
-panel('Footing',[(0,0,-.38),(0,0,.036),(0,6.1,.036),(0,6.1,-.38)],'Plinth')
+box(hall(3.5,3.05,-.216),(7.13,6.21,.476),'Plinth',.024,heading-yaw)
 panel('Gable end',[(0,0,0),(0,0,2.53),(0,6.1,2.53),(0,6.1,0)],'Charcoal larch')
 panel('East end',[(7,0,0),(7,6.1,0),(7,6.1,2.53),(7,0,2.53)],'Charcoal larch')
 panel('Larch floor',[(0,0,0),(7,0,0),(7,6.1,0),(0,6.1,0)],'Floor')
@@ -421,14 +434,19 @@ for i in range(2):
     for z in (.12,.83,1.79,2.43):
         beam((root,-.036,z),(root+3.5,-.036,z),.037,trim)
     for sign in (-1,1):
-        a,b = root+1.75, root+1.75+sign*1.88
-        roof = [(a,-.29,top+.12),(b,-.29,2.46),(b,6.19,2.46),(a,6.19,top+.12)]
-        panel('Standing seam',roof,'Roof zinc')
+        # Stop both inner falls at the same valley gutter.
+        inner = (sign>0) == (i==0)
+        a = root+1.75
+        b = a+sign*(1.75 if inner else 1.88)
+        eave = top+.12-(top+.12-2.46)*abs(a-b)/1.88
+        roof = [(a,-.29,top+.12),(b,-.29,eave),(b,6.19,eave),(a,6.19,top+.12)]
+        panel('Standing seam',roof if sign>0 else roof[::-1],'Roof zinc')
         beam(roof[0],roof[1],.103,'Timber')
-        beam(roof[1],roof[2],.063,steel)
+        if not inner or i==0:
+            beam(roof[1],roof[2],.063,steel)
         for j in range(18):
             d = -.24+j*.37
-            beam((a,d,top+.14),(b,d,2.48),.017,steel)
+            beam((a,d,top+.14),(b,d,eave+.02),.017,steel)
     beam((root+1.75,-.32,top+.13),(root+1.75,6.25,top+.13),.058,steel)
     panel('High window',[(root,5.94,2.41),(root+1.75,5.94,3.48),(root+3.5,5.94,2.41)],'Hall glow')
     beam((root+.16,2.13,2.13),(root+3.34,2.13,2.13),.052,'Lamp glass')
@@ -450,7 +468,7 @@ for i in range(2):
         beam((u,1.11,.02),(u,1.11,.42),.017,'Safety ochre')
     for j in range(2):
         u = root+.7+1.87*j
-        box(hall(u,1.81,.22),(.52,1.11,.49),'Plate',.023,-yaw+.24)
+        box(hall(u,1.81,.22),(.52,1.11,.49),'Plate',.023,heading-yaw)
     for t in (.41,1.22,2.81):
         u = root+t
         beam((u,2.08,.19),(u,2.08,1.43),.064,steel)
@@ -474,7 +492,7 @@ for j in range(8):
 for z in (.61,1.94):
     beam((6.87,.39,z),(6.87,5.68,z),.091,'Generator')
 for j in (0,1):
-    box(hall(6.36,2.99+.84*j,.62),(.61,.77,1.2),'Generator',.021,-yaw+.24)
+    box(hall(6.36,2.99+.84*j,.62),(.61,.77,1.2),'Generator',.021,heading-yaw)
     ball(hall(6.36,2.99+.84*j,1.27),(.27,.31,.19),'Aluminium')
 for j in range(44):
     d = .14*j
@@ -491,12 +509,16 @@ def shed(x,d,w,h,depth):
         return xyz(x+u,d+v,deck+z)
     wall = [(-w,0,0),(w,0,0),(w,0,h),(0,0,h+.64),(-w,0,h)]
     mesh('Service wing',[point(*p) for p in wall],[tuple(range(5))],'Charcoal larch')
+    mesh('Workshop rear',[point(u,depth,z) for u,_,z in wall[::-1]],
+         [tuple(range(5))],'Charcoal larch')
+    slab(x,d+depth*.5,deck-.231,2*w+.167,depth+.092,.47,'Plinth')
+    slab(x,d-.31,deck-.127,1.16,.646,.211,'Plinth')
     for side in (-1,1):
         slab(x+side*w,d+.5*depth,deck+h*.5,.11,depth,h,'Charcoal larch')
         a = point(0,-.16,h+.69)
         b = point(side*(w+.11),-.16,h)
         roof = [a,b,b+xyz(0,depth+.28,0),a+xyz(0,depth+.28,0)]
-        mesh('Workshop roof',roof,[(0,1,2,3)],'Roof zinc')
+        mesh('Workshop roof',roof,[(0,1,2,3) if side>0 else (3,2,1,0)],'Roof zinc')
         rod(a,b,.073,'Timber')
         rod(b,roof[2],.04,steel)
         for j in range(12):
@@ -511,17 +533,18 @@ def shed(x,d,w,h,depth):
 
 
 shed(-9.11,8.08,.89,1.87,4.39)
-shed(-6.49,11.56,1.68,2.13,4.18)
+shed(-6.14,11.56,1.68,2.13,4.18)
 
 group('09  •  Steam separation')
-slab(3.88,10.47,2.01,8.52,4.18,2.95,'Charcoal larch')
-slab(3.88,10.47,3.52,8.73,4.39,.23,'Roof zinc')
+slab(4.29,10.47,2.01,7.70,4.18,2.95,'Charcoal larch')
+slab(4.29,10.47,3.52,7.91,4.39,.23,'Roof zinc')
+slab(4.29,10.47,.471,7.88,4.31,.378,'Plinth')
 slab(5.94,5.92,.53,6.93,5.86,.26,'Plinth')
-slab(5.95,5.88,1.48,6.66,3.94,.23,'Plate')
+slab(5.95,6.055,1.48,6.66,4.29,.23,'Plate')
 for x in (3.02,4.62,7.17,8.88):
     for d in (4.31,7.42):
         slab(x,d,1.07,.18,.19,.82,'Plate')
-for x in (4.72,7.32):
+for x in separators:
     d = 5.17
     a = xyz(x,d,1.58)
     rod(a,xyz(x,d,5.47),.754,silver,n=64)
@@ -533,7 +556,9 @@ for x in (4.72,7.32):
     duct([(x,d,5.79),(x,d,7),(x-1.34,d+.28,7),(x-1.34,d+.28,3.34),
           (x-1.34,8.58,3.34)],.226,fillet=.43)
     duct([(x,d,2.48),(x,4.15,2.48),(x+1.21,4.15,2.48),
-          (x+1.21,4.15,.95)],.165,fillet=.35)
+          (x+1.21,4.15,.69)],.165,fillet=.35)
+    rod(xyz(x+1.21,4.15,.653),xyz(x+1.21,4.15,.754),.235,steel,n=24)
+    rod(xyz(x+1.21,4.15,1.571),xyz(x+1.21,4.15,1.643),.213,steel,n=24)
     group('09  •  Steam separation')
 
 group('10  •  Pipework and gantries')
@@ -550,23 +575,31 @@ def rail(a,b,h=.57):
 
 
 for a,b in [((2.78,3.94,1.59),(4.09,3.94,1.59)),((5.46,3.94,1.59),(6.53,3.94,1.59)),
-            ((8.03,3.94,1.59),(9.22,3.94,1.59)),((2.77,3.94,1.59),(2.77,7.83,1.59)),
-            ((9.22,3.94,1.59),(9.22,7.83,1.59)),((2.24,8.34,3.64),(8.17,8.34,3.64)),
+            ((8.03,3.94,1.59),(9.22,3.94,1.59)),((2.77,3.94,1.59),(2.77,6.03,1.59)),
+            ((2.77,6.81,1.59),(2.77,8.14,1.59)),((9.22,3.94,1.59),(9.22,8.14,1.59)),
+            ((.45,8.34,3.64),(4.89,8.34,3.64)),((5.54,8.34,3.64),(8.17,8.34,3.64)),
             ((8.17,8.34,3.64),(8.17,12.6,3.64))]:
     rail(a,b)
+# The stair faces the aisle between the hall and the separator deck.
+slab(1.998,6.42,.482,1.731,1.084,.358,'Plinth')
+for i in range(1,6):
+    slab(1.39+i*.223,6.42,.632+i*.156,.239,.79,.055,steel)
+for d in (6.03,6.81):
+    rod(xyz(1.392,d,.64),xyz(2.731,d,1.578),.058,'Plate',n=6)
+    rail((1.392,d,.66),(2.73,d,1.595))
 for x in (1.34,2.05,7.45):
     slab(x,10.81,3.86,.51,1.26,.44,'Plate')
     for k in range(5):
         slab(x,10.17,3.69+.071*k,.46,.045,.029,steel)
     slab(x,10.81,4.12,.56,1.34,.079,steel)
-for j in range(41):
-    x = -.16+.202*j
+for j in range(38):
+    x = .504+.204*j
     slab(x,8.33,2.07,.052,.091,2.83,'Charcoal larch',0)
 for a in (2.51,4.29,6.61,7.74):
     slab(a,8.19,2.58,.91,.18,.68,'Blue steel')
     for j in (-1,0,1):
         slab(a+j*.274,8.07,2.58,.238,.061,.51,'Strip')
-for x in (4.72,7.32):
+for x in separators:
     for j in range(9):
         a = pi+pi*(j+.5)/9
         p = xyz(x+.753*cos(a),5.17+.753*sin(a),1.91)
@@ -581,18 +614,27 @@ for x in (4.72,7.32):
     for j in range(6):
         q = p+up*(j*.49-1.37)
         rod(q,q+xyz(.22,.55,0),.019,steel,n=8)
-for a in (8.29,8.71):
-    rod(xyz(a,4.82,.71),xyz(a,4.82,3.57),.035,steel)
-for j in range(15):
-    z = .81+j*.18
-    rod(xyz(8.29,4.82,z),xyz(8.71,4.82,z),.023,steel,n=10)
-for sign in (-1,1):
+# Route the ladder from the working platform up to the roof opening.
+for a,x in ((4.988,4.89),(5.448,5.54)):
+    rod(xyz(a,8.082,1.58),xyz(a,8.082,4.21),.035,steel)
+    for z in (1.71,2.52,3.48):
+        rod(xyz(a,8.082,z),xyz(a,8.41,z),.026,'Plate')
+    rod(xyz(a,8.082,4.21),xyz(x,8.34,4.21),.028,'Safety ochre')
+for j in range(11):
+    z = 1.76+j*.181
+    rod(xyz(4.988,8.082,z),xyz(5.448,8.082,z),.023,steel,n=10)
+for sign,x in zip((-1,1),separators):
     first = trace(4,sign)
-    a,d = first.x*C-first.y*S,first.x*S+first.y*C
-    x = 4.72 if sign<0 else 7.32
-    duct([(a,d,first.z),(a,d+.63,first.z),(x,d+.63,first.z),(x,5.11,2.06)],jacket)
-duct([(7.3,5.68,3.04),(7.3,3.74,3.04),(9.67,3.74,3.04),(9.67,3.74,.91),(9.67,8.17,.91)],
+    rod(first,xyz(x,5.11,first.z),jacket,silver,n=32)
+    for d in (4.041,4.12):
+        rod(xyz(x,d,first.z),xyz(x,d+.054,first.z),.285,steel,n=32)
+    rod(xyz(x,4.093,first.z),xyz(x,4.123,first.z),.266,gasket,n=32)
+duct([(7.3,5.68,3.04),(7.3,3.74,3.04),(9.67,3.74,3.04),(9.67,3.74,.91),
+      (9.67,9.21,.91),(8.04,9.21,.91)],
      .176,fillet=.37)
+for d in (4.73,6.63,8.53):
+    slab(9.67,d,.53,.46,.32,.412,'Plinth')
+    slab(9.67,d,.737,.401,.286,.043,'Plate')
 for j in range(5):
     x = 7.61+.39*j
     rod(xyz(x,3.74,3.04),xyz(x+.025,3.74,3.04),.19,steel,n=24)
@@ -605,16 +647,16 @@ for a in (3.17,5.91,8.68):
     q = xyz(a,3.86,2.14)
     ball(q,(.071,.071,.049),'Lamp glass')
     lamp('Platform light',q,.68,.14,'ffb465')
-for a in (4.72,7.32):
+for a in separators:
     q = xyz(a-.68,4.04,1.94)
     lamp('Jacket wash',q,24,.71,'ffd39b',xyz(a,4.79,4.37))
     lamp('Inspection light',xyz(a-.86,2.27,2.61),11,1.44,'ffbf86',xyz(a,4.71,4.61))
-for a in (-4.69,-1.36,2.08):
-    q = hall(a+4.86,-.17,2.04)
+for u in (.14,3.5,6.86):
+    q = hall(u,-.17,2.04)
     ball(q,(.051,.051,.081),'Lamp glass')
     lamp('Exterior light',q,5.2,.22,'ffad67')
-for x in (-3.21,.29):
-    lamp('Window spill',xyz(x,2.86,1.61),6.74,.68,'ffb250',xyz(x,1.34,.44))
+for u in (1.75,5.25):
+    lamp('Window spill',hall(u,-.61,.95),6.74,.68,'ffb250',hall(u,-2.14,-.22))
 for x in (3.4,5.93):
     lamp('High bay',xyz(x-.41,5.03,4.11),16,.47,'ffad64',xyz(x,5.61,6.78))
     rod(xyz(x,8.02,3.46),xyz(x,8.02,4.74),.031,steel,n=10)
@@ -752,10 +794,11 @@ def fumarole(start,height,spread,drift,seed):
         attr.data.foreach_set('value',[min(1,t*.91)]*len(puff.data.vertices))
 
 
-slab(.17,9.26,3.76,.78,.78,.31,'Plate')
-rod(xyz(.17,9.26,3.72),xyz(.17,9.26,4.28),.236,silver,n=36)
+vent = (.94,9.26)
+slab(*vent,3.76,.78,.78,.31,'Plate')
+rod(xyz(*vent,3.72),xyz(*vent,4.28),.236,silver,n=36)
 rng.seed(9214)
-fumarole(xyz(.17,9.26,4.12),9.38,2.17,8.36,.4)
+fumarole(xyz(*vent,4.12),9.38,2.17,8.36,.4)
 for x,d,h in [(-9.49,21,3.02),(8.72,19.9,3.72)]:
     footing=field(x,d)[0]
     p = xyz(x,d,max(1.68,footing+.53))

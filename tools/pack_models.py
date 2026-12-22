@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 import model_layers as layers
+import surface_samples
 from scene_cache import source_blend
 from city_skies import SKIES
 
@@ -25,11 +26,124 @@ MAX_HEIGHT = 3584
 CARDS = ('leaves', 'flowers', 'steam')
 
 
-def soften_noise(model, label):
-    """Filter the darkest bakes without leaking across the 2 px gutters."""
-    if label not in ('night', 'dusk', 'dawn'):
+# Target texels per projected metre before fitting the shelves. Keep
+# narrow, detailed materials sharp at the expense of larger, softer ones.
+DENSITY = dict(sky=27, water=39, land=45, panels=56, rapids=55, leaves=42,
+               flowers=49, steam=39, paving=44)
+SCENE_DENSITY = {
+    # Give the Grassmarket cobbles and the narrow shale shelves more room.
+    'edinburgh': dict(paving=72),
+    # St Mark's two shields have only three or four texels per tile.
+    'zagreb': dict(paving=84),
+    'genoa': dict(land=60, water=43),
+    'nice': dict(land=60, water=42, leaves=70, flowers=70),
+    # Preserve the reflections below the quays and shaded gardens.
+    'vienna': dict(water=44),
+    'hanover': dict(water=38),
+    'berlin': dict(water=38, leaves=70, flowers=70),
+    'bratislava': dict(water=40, leaves=62, flowers=62),
+    'marseille': dict(water=43, sky=26, leaves=58, flowers=58),
+    'prague': dict(water=41, land=38),
+    'bilbao': dict(water=43),
+    'espoo': dict(water=38),
+    'oslo': dict(land=82, water=52),
+    'barcelona': dict(water=31),
+    'varna': dict(water=41),
+}
+
+
+# Vertical cut in projected metres from the image centre, then two bands.
+# Each band lists horizontal cuts, target pixels per metre between the
+# cuts, and the optional tile with fine joints to sharpen before reduction.
+GROUND_BANDS = {
+    # Keep the cycle lane, crossing and adjacent meadow in the 44 px/m bake.
+    'city': (7.5, ((-8.81,8.48), (37,62,37), 1), ((-7.49,7.56), (35,61,35), 1)),
+    # Give the winding tramway the detail otherwise spent under houses.
+    'lisbon': (-3.4, ((), (53,), None), ((-10.5,5.25), (26,62,26), 1)),
+    # The theatre and the cobbled lane leading up to Hisar Kapia.
+    'plovdiv': (6.78, ((-14.7,14.), (25,70,25), None), ((-3.35,4.55), (25,74,25), 1)),
+    # The parterre occupies a third of the width of the ground pass.
+    'vienna': (14.9, ((-10.75,14.45), (37,64,37), 1), ((), (35,), None)),
+    # Keep Castle Rock as sharp as the battlements above it.
+    'edinburgh': (7.92, ((-12.7,12.7), (39,70,39), 1), ((), (33,), None)),
+    # Follow the fork outside Metrópolis and the bend of the boulevard.
+    'madrid': (4.52, ((-12.1,13.6), (31,61,31), 1), ((-14.5,5.5), (31,62,31), 1)),
+    # Below the return wall the lower right corner is all open water.
+    'berlin': (13.66, ((), (49,), 0), ((2.8,), (49,8), None)),
+    # Keep the checkerboard of the Plaza de España above the park.
+    'seville': (10.5, ((-13.6,14.), (32,64,32), 1), ((), (30,), None)),
+    # The circular garden and the narrower tree-lined street below it.
+    'brno': (9.5, ((-10.9,11.55), (36,67,36), 1), ((-3.5,6.6), (32,65,32), 1)),
+    # The museum forecourt, promenade and reflecting pools.
+    'aarhus': (10.85, ((-12.65,14.4), (36,64,36), 1), ((), (34,), None)),
+    # The Athenaeum forecourt and the serpentine flower beds across the street.
+    'bucharest': (6.6, ((-10.5,10.5), (36,64,36), 1), ((-8.3,8.3), (32,62,32), 1)),
+    # The paths around the Maschteich are all above the southern lawn.
+    'hanover': (15.4, ((-21.25,21.25), (29,48,29), 1), ((), (27,), None)),
+    # Below Rive Neuve only the near quay enters the lower-left corner.
+    'marseille': (6.4, ((), (42,), 0), ((-1.6,10.6), (40,34,10), 0)),
+    # Keep the tram lines continuous from the station to the avenue.
+    'antwerp': (8.95, ((-10.8,8.25), (29,62,29), 1), ((), (32,), None)),
+    # The crossings and pink setts lead to the narrower line of fountains.
+    'lublin': (8.82, ((-11.9,10.8), (31,66,31), 1), ((-5.8,3.8), (28,55,28), 1)),
+    # Exposed slopes beneath the terraces, then the path to the pavilion.
+    'sintra': (6.4, ((-15.,15.), (30,61,30), 1), ((-6.,6.), (17,47,17), 1)),
+    # Kalemegdan and the near bank, followed by the winding path.
+    'belgrade': (12.8, ((-14.9,14.4), (28,49,28), 1), ((-8.3,9.3), (25,46,25), 1)),
+    # Keep both embankments and the winding path across the south lawn.
+    'frankfurt': (11.4, ((-16.,17.), (29,48,29), 1), ((-8.2,9.1), (23,46,23), 1)),
+    # Tramway and inlaid square, followed by the narrower Böttcherstraße.
+    'bremen': (10.4, ((-14.4,14.4), (30,69,30), 1), ((-7.5,7.5), (24,59,24), 1)),
+    # Most of the upper band is under the museum, river and stone terraces.
+    'bilbao': (12.8, ((), (31,), None), ((-10.,10.), (25,53,25), 1)),
+    # Coursed marble across St Mark's Square ends at the upper station.
+    'zagreb': (8.6, ((-10.3,10.3), (33,68,33), 1), ((), (29,), None)),
+    # Keep Castle Square and the narrower café terrace sharp between the roofs.
+    'warsaw': (6.3, ((-12.,12.), (27,65,27), 1), ((-8.6,8.6), (26,60,26), 1)),
+    # The upper court, then the path from the river to the bastion.
+    'novisad': (5.2, ((-14.4,18.), (30,53,30), 1), ((-5.7,13.2), (15,52,36), 1)),
+    # Campus steps and granite, then the narrow bridge and winding paths.
+    'espoo': (11.2, ((-12.4,11.3), (30,58,30), 1), ((-7.96,12.1), (30,79,30), 1)),
+    # Keep the parterre and paving around the Sagrada Família sharp.
+    'barcelona': (9.4, ((-12.7,14.4), (23,52,23), 1), ((), (29,), None)),
+    # Crossings and jet nozzles fall between the cathedral and the park.
+    'varna': (12.36, ((-11.72,11.86), (28,76,28), 1), ((-5.1,5.1), (26,43,26), 1)),
+}
+
+# Centre of the garden in each framing. The bounds below are the
+# right/left margin, lower margin and rear depth (relative to pivot).
+# The last pair gives pixels per metre outside and inside this region.
+GARDEN_TREES = {
+    'seville': (21.5, 15., 1.031, 31, 58),
+    'brno': (23.36, 19.2, 1.038, 39, 54),
+    'aarhus': (21.5, 18.18, 1.031, 35, 54),
+    'bucharest': (23.36, 19.2, 1.038, 35, 58),
+    'prague': (21.5, 17.1, 1.031, 38, 62),
+    'hanover': (21.5, 14.1, 1.031, 33, 62),
+    'antwerp': (21.5, 16.4, 1.039, 34, 57),
+    'lublin': (21., 19.2, 1.041, 34, 58),
+    'sintra': (21.5, 19.2, 1.065, 31, 52),
+    'belgrade': (21.5, 19.2, 1.071, 35, 60),
+    'frankfurt': (21.5, 18.3, 1.055, 33, 56),
+    'bremen': (20.1, 19.3, 1.039, 34, 57),
+    'bilbao': (21.5, 20.5, 1.044, 33, 56),
+    'zagreb': (21.5, 20., 1.047, 38, 62),
+    'espoo': (21.75, 22.5, 1.045, 27, 51),
+    'barcelona': (20., 19.2, 1.042, 32, 58),
+    'varna': (21., 16., 1.021, 32, 53),
+}
+
+
+def soften_noise(model, label, *, city=False):
+    """Reduce sample noise within the 2 px gutters of each chart."""
+    if label in ('night','dusk','dawn'):
+        sigma = 34 if label == 'night' else 25
+    elif city:
+        # The daylight architecture pass in a city gets 64 samples.
+        # Smooth only very similar neighbours, preserving fine joinery.
+        sigma = 12
+    else:
         return model
-    sigma = 34 if label == 'night' else 25
     padded = np.pad(model.astype(np.float32), ((1,1),(1,1),(0,0)), mode='edge')
     center = padded[1:-1,1:-1]
     total = center.copy()
@@ -299,17 +413,40 @@ class Patch:
         self.distance = distance
         self.crown = None
         self.repair = None
+        self.clip = None
         self.resolution = view['resolution']
         # Maximum projected travel of a point at unit depth for this lens.
         self.travel = view['pivot'] * min(.10*view['focal'], 15.)
         self.left = self.top = self.width = self.height = 0
-        self.density = dict(sky=27, water=39, land=45, panels=56, rapids=55, leaves=42,
-                            flowers=49, steam=39, paving=44)[layers.family(layer)]
-        # The close through the Grassmarket fills a narrow part of the atlas.
-        # Preserve the alternating rows of cobbles when its neighbours shrink.
-        self.setts = layer == 'paving' and view['site'] == 'edinburgh'
-        if self.setts:
-            self.density = 82
+        site = view['site']
+        family = layers.family(layer)
+        target = 43 if site in layers.PARKS and layer=='water' else DENSITY[family]
+        self.density = SCENE_DENSITY.get(site, {}).get(family,target)
+        self.sharpen = (layer=='paving' and site in ('edinburgh','zagreb') or
+                        layer=='land' and site in ('genoa','nice'))
+        self.park_tree = site in layers.PARKS and family=='leaves'
+        if site in GARDEN_TREES and family in ('leaves','flowers'):
+            # Favour the gardens. The last park rows appear only at
+            # the limits of travel, and the rear row is behind roofs.
+            x,y,r,_ = np.array(box)/self.resolution
+            side = max(view['extent']/2-r, x-view['extent']/2)
+            down = y-view['rise']/2
+            span,limit,depth,outer,inner = GARDEN_TREES[site]
+            edge = down>limit or side>span
+            self.density = outer if edge or distance>depth*view['pivot'] else inner
+        elif site in GARDEN_TREES and layer=='sky':
+            self.density = 26
+        elif self.park_tree:
+            # Use the same lighting pass on the whole crown. Favour the
+            # nearest trees, except those wholly outside both base crops.
+            x,y,r,b = np.array(box)/self.resolution
+            dx = max(view['extent']*.5-r,x-view['extent']*.5)
+            dy = max(view['rise']*.5-b,y-view['rise']*.5)
+            depth = distance/view['pivot']
+            if (dx>22 or dy>16) and (dx>10.5 or dy>23):
+                self.density = 27
+            else:
+                self.density = 54 if depth<.94 else 46 if depth<1.045 else 34
 
     def size(self, scale):
         pixels = self.density*scale/self.resolution
@@ -418,7 +555,7 @@ class Patch:
             original = data[y,x,:3]
             data[y,x,:3] = np.rint(.38*original + .62*data[b,a,:3]).astype(np.uint8)
             part = Image.fromarray(data)
-        if self.setts:
+        if self.sharpen:
             coverage = part.getchannel('A')
             part = part.convert('RGB').filter(ImageFilter.UnsharpMask(1,85,3))
             part.putalpha(coverage)
@@ -468,6 +605,10 @@ class Patch:
                 take = ~valid & (count>0)
                 color[take] = total[take]//count[take,None]
                 valid[take] = True
+        if self.park_tree:
+            # Recover fine fronds lost to resampling followed by GL_LINEAR.
+            # Filter after colour dilation, keeping the shared alpha intact.
+            color = np.asarray(Image.fromarray(color).filter(ImageFilter.UnsharpMask(1,35,4)))
         y,x,h,w = self.top,self.left,self.height,self.width
         atlas[y-4:y+h+4,x-4:x+w+4] = np.pad(color, ((4,4),(4,4),(0,0)), mode='edge')
         if self.mask or self.layer == 'paving':
@@ -603,10 +744,13 @@ class Pack:
         self.start = start = int(data['start'])
         face, flags, uv = data['face'], data['flags'], data['uv']
         is_quad = data['is_quad']
-        # Read small face colours about the centroid (a triangle may not
-        # cover the centre of its own bounding rectangle).
-        center = (uv[:,:3].sum(axis=1)+uv[:,3]*is_quad[:,None])/(3+is_quad[:,None])
-        self.pixels = np.rint(center[~mapped]).astype(int).T
+        # Use the visible sample chosen by the unwrapping pass. Older
+        # caches sampled every small face at the polygon centroid.
+        if 'samples' in data:
+            self.pixels = data['samples'].T
+        else:
+            center = (uv[:,:3].sum(axis=1)+uv[:,3]*is_quad[:,None])/(3+is_quad[:,None])
+            self.pixels = np.rint(center[~mapped]).astype(int).T
         count = self.pixels.shape[1]
         tile = np.arange(count) if self.proof or count < 1024 else detail_tiles(self.source, self.pixels)
         self.u, self.v = 2*(tile%(WIDTH//2)), start+2*(tile//(WIDTH//2))
@@ -614,16 +758,41 @@ class Pack:
         uv[~mapped,:,0] = self.u[:,None]+1
         uv[~mapped,:,1] = self.v[:,None]+1
         origin, span = data['origins'][mapped], data['span'][mapped]
-        uv[mapped] = np.clip(uv[mapped],origin[:,None]+.5,origin[:,None]+span[:,None]-.5)
+        pad = surface_samples.inset(span,is_quad[mapped])[:,None,None]
+        uv[mapped] = np.clip(uv[mapped],origin[:,None]+pad,origin[:,None]+span[:,None]-pad)
         glass = flags[:,0] == layers.GLAZING
         geometry = np.concatenate((face,flags[:,:,None],uv),axis=2)
         self.solid.append(corners(geometry[~glass],is_quad[~glass]))
         if glass.any():
             self.alpha.append(corners(geometry[glass],is_quad[glass]))
 
+    def ground_regions(self, box):
+        """Share the capture across the real ground, split at the same camera planes."""
+        layout = GROUND_BANDS.get(self.view['site'])
+        if layout is None:
+            return [Patch(self.view,'land',box)]
+        w,h = (2*self.center).astype(int)
+        split, upper, lower = layout
+        edge = round(self.center[1]+split*self.res)
+        patches = []
+        for y,t,band in ((0,edge,upper),(edge,h,lower)):
+            cuts, densities, sharpen = band
+            edges = [0, *(round(self.center[0]+u*self.res) for u in cuts), w]
+            for i,(x,r,density) in enumerate(zip(edges,edges[1:],densities)):
+                # Include a few extra source pixels for filtering along a cut.
+                rect = max(x-4,box[0]),max(y-4,box[1]),min(r+4,box[2]),min(t+4,box[3])
+                if rect[2]<=rect[0] or rect[3]<=rect[1]:
+                    continue
+                patch = Patch(self.view,'land',rect)
+                patch.clip = x,y,r,t
+                patch.density = density
+                patch.sharpen = i==sharpen
+                patches.append(patch)
+        return patches
+
     def regions(self):
         canopy = None
-        ground = None
+        ground = []
         for name in self.view['layers']:
             with Image.open(self.source/(name+'_evening.png')) as image:
                 matte = image.getchannel('A')
@@ -642,10 +811,11 @@ class Pack:
                 print('Empty layer',name)
                 continue
             if layers.family(name) not in CARDS:
-                patch = Patch(self.view,name,box)
-                self.patches.append(patch)
                 if name == 'land':
-                    ground = patch
+                    ground = self.ground_regions(box)
+                    self.patches.extend(ground)
+                else:
+                    self.patches.append(Patch(self.view,name,box))
                 continue
             points = np.load(self.source/(name+'.npy'))
             pos = points[:,:2]*[self.res,-self.res] + self.center
@@ -668,10 +838,11 @@ class Pack:
                     patch.distance -= .095
                     patch.bend(pos[idx],points[idx,2])
                 self.patches.append(patch)
-        if ground is not None and canopy is not None:
+        if ground and canopy is not None:
             with Image.open(self.source/'land_day.png') as image:
-                ground.repair = shaded_ground(image.crop(ground.box),
-                                              canopy[ground.box[1]:ground.box[3],ground.box[0]:ground.box[2]])
+                for patch in ground:
+                    x,y,u,v = patch.box
+                    patch.repair = shaded_ground(image.crop(patch.box),canopy[y:v,x:u])
 
     def arrange(self):
         # Sintra has over twenty overlapping rows of tree canopies. If
@@ -696,29 +867,56 @@ class Pack:
             for patch in sorted(self.patches,key=lambda p:(ocean and p.layer=='sky', -size(p)[1])):
                 w,h = size(patch)
                 if ocean and patch.layer=='sky':
-                    h = max(h, 752)
-                for shelf in rows:
-                    if shelf[0]+w <= WIDTH:
-                        x,y = shelf
-                        break
-                else:
+                    # Reserve the complete bottom row including the
+                    # 600×744 reflection and its four-pixel border.
+                    patch.width = min(patch.width, WIDTH-608-8)
+                    w,h = WIDTH,max(h,752)
+                # Stack small crowns in the free space below shorter
+                # neighbours. Keep the wide rows available for paving,
+                # water and long tree lines, including their gutters.
+                shelf = min((row for row in rows
+                             if row[2]-row[0] >= w and row[3] >= h),
+                            key=lambda row: (row[3],row[2]-row[0]), default=None)
+                if shelf is None:
                     x,y = 0,height
-                    shelf = [0,y]
+                    shelf = [0,y,WIDTH,h]
                     height += h
                     rows.append(shelf)
+                else:
+                    x,y = shelf[:2]
+                    if shelf[3]-h >= 16:
+                        rows.append([x,y+h,x+w,shelf[3]-h])
                 patch.left,patch.top = x+4,y+4
                 shelf[0] += w
             if height <= MAX_HEIGHT:
                 break
         if height > MAX_HEIGHT:
             raise ValueError(f"{self.view['site']} needs {height} atlas rows, limit {MAX_HEIGHT}")
-        for _,row in rows:
-            patches = sorted((p for p in self.patches if p.top==row+4),key=lambda p:p.left)
-            # Preserve horizontal detail where the empty end of the shelf
-            # would otherwise go unused, especially for wide harbour shots.
-            last = patches[-1]
-            if last.width > WIDTH//3:
-                last.width = min(WIDTH-last.left-4,round(last.width/scale))
+        # Use the empty end of a row for horizontal detail, without
+        # extending into a neighbouring stack or the reflected sun strip.
+        for patch in self.patches:
+            if patch.width <= WIDTH//3 and not patch.mask:
+                continue
+            limit = WIDTH-608 if ocean and patch.top+patch.height+4 > height-752 else WIDTH
+            for other in self.patches:
+                if (other.left > patch.left and other.top < patch.top+patch.height+8
+                        and other.top+other.height+8 > patch.top):
+                    limit = min(limit,other.left-4)
+            factor = min(1.24, 1./scale) if patch.mask else 1./scale
+            patch.width = max(patch.width,min(limit-patch.left-4,round(patch.width*factor)))
+        # Two long strips sometimes only fit by sharing a row, leaving
+        # several hundred unused scanlines. Scale the boundaries together
+        # so the gutters cannot overlap, even in a stack of small crowns.
+        base = (self.offset+7)&~7
+        if height > base and scale < 1 and MAX_HEIGHT-height > 64:
+            stretch = min((MAX_HEIGHT-base)/(height-base), 1.24, 1./scale)
+            def boundary(y):
+                return base + round((y-base)*stretch/2)*2
+            for patch in self.patches:
+                top = boundary(patch.top-4)+4
+                patch.height = boundary(patch.top+patch.height+4)-4-top
+                patch.top = top
+            height = boundary(height)
         self.height = (height+15)&~15
         self.alpha_top = min((p.top-4 for p in self.patches if p.mask or p.layer=='paving'),default=self.height)
         print('Charts:',self.offset,'total height',self.height,'sample scale',round(scale,2),
@@ -736,7 +934,7 @@ class Pack:
         depth = (d-self.eye[1])*self.c-(z-self.eye[2])*self.s
         site = self.view['site']
         travel = 1-depth/pivot
-        if site in ('hydro', 'beacon', 'nuclear', 'polder', 'wave', 'hydrogen'):
+        if site in ('hydro', 'beacon', 'nuclear', 'polder', 'wave', 'hydrogen', 'vienna'):
             # Most of the channel is beside a stone bank, the wall of
             # the dam or a mooring. Pin the reflections and contact
             # shadows to their actual position on the water.
@@ -757,16 +955,23 @@ class Pack:
             outward = np.array([math.sin(angle), -math.cos(angle)])
             edge = outward @ anchor + reach
             travel = (x*outward[0] + d*outward[1] - edge)/(self.eye[:2] @ outward - edge)
+            if site == 'zurich':
+                # Both quays angle away from the bridge. Allow a grid
+                # cell for interpolation across the waterline, including
+                # the gunwale of the launch moored at the left wall.
+                for x0,d0,nx,nd,margin in ((-3.488,-35.817,35.756,-40.512,3.54),
+                                           (12.89,-30.672,-40.542,-31.11,2.38)):
+                    edge = nx*x0 + nd*d0 + margin*math.hypot(nx,nd)
+                    across = nx*x + nd*d - edge
+                    travel = np.minimum(travel,across/(nx*self.eye[0]+nd*self.eye[1]-edge))
         elif site == 'hanover':
-            # Reflect the Rathaus about the opposite bank of the Maschteich.
-            # Taper to still water by the islands and under the pair of swans
-            # so the reflected birds stay in contact with their bodies.
-            travel = (d+6.89)/(self.eye[1]+6.89)
-            travel = np.minimum(travel, .026*(9.37-np.abs(x)))
-            travel = np.minimum(travel, .004*(d+58))
-            local = (.0027*np.maximum(0.,np.abs(d+34)-3.)
-                     +.027*np.maximum(0.,np.abs(x+2.64)-1.95))
-            travel = np.minimum(travel, local)
+            # Ease the Rathaus reflection into the shore on both sides
+            # and finish the transition before the swans. An abrupt change
+            # of slope bends the reflected masonry at full parallax.
+            travel = (d+7.61)/(self.eye[1]+7.61)
+            along = np.clip((d+30.75)/19.,0,1)
+            across = np.clip((9.37-np.abs(x))/6.73,0,1)
+            travel *= along**2*(3-2*along)*across**2*(3-2*across)
         elif site == 'marseille':
             # Beyond the last swinging mooring the water reflects open
             # sky. Let this strip follow the eye to cover the lower right
@@ -866,7 +1071,7 @@ class Pack:
                     mesh[:,3] = layers.PAVING
             apron = (layer == 'land' and self.view['site'] in ('valencia', 'zaragoza', 'hanover')
                      or layer == 'water' and self.view['site'] in ('hanover', 'bratislava'))
-            mesh = self.trim(mesh, patch.box if layer == 'paving' else None, apron=apron)
+            mesh = self.trim(mesh, patch.box if layer == 'paving' else patch.clip, apron=apron)
             if layer == 'water':
                 self.water(mesh)
             group = self.alpha if layer=='paving' else self.solid
@@ -1003,7 +1208,8 @@ class Pack:
             raise ValueError('Empty Cycles surface bake: '+str(self.source)+' '+label)
         atlas = np.zeros((self.height,WIDTH,3),np.uint8)
         alpha = np.zeros((self.height,WIDTH),np.uint8)
-        atlas[:self.start] = soften_noise(model[:self.start],label)
+        city = SITES[self.view['site']].get('collection') == 'Cities'
+        atlas[:self.start] = soften_noise(model[:self.start],label,city=city)
         pixels = detail_colors(model, *self.pixels)
         for dx in range(2):
             for dy in range(2):
@@ -1024,7 +1230,7 @@ class Pack:
         dest = self.target/(label+'.avif')
         # Keep the full atlas dimensions at every exposure. Give the
         # two brightest bakes extra precision for fine sunlit detail.
-        quality = 66 if label in ('day','evening') else 64
+        quality = (68 if city else 66) if label in ('day','evening') else 64
         Image.fromarray(atlas).save(dest,quality=quality,speed=7 if self.proof else 2,
                                     max_threads=4,subsampling='4:2:0')
         print(dest.name,dest.stat().st_size,'bytes',flush=True)
@@ -1063,10 +1269,26 @@ def check_source(site, wide, work, proof, destination=ROOT):
 
 def build(site, wide, args):
     use_wide = site in layers.WIDE_SET or wide
+    base = args.destination/'app/src/main/assets/hillside'/('' if site=='alpine' else site)
+    dest = base/('wide' if wide else '')/'live'
+    reference = base/('wide' if use_wide else '')
+    city = SITES[site].get('collection') == 'Cities'
+    if args.recover_samples or args.recover_foliage:
+        # A matched pair of published bakes contains everything required
+        # for this pass. Leave the geometry and all five atlases intact.
+        data, count = surface_samples.recover(dest, reference, city,
+                                              legacy=args.recover_samples, foliage=args.recover_foliage)
+        if count:
+            with TemporaryDirectory(dir=dest.parent) as temp:
+                updated = Path(temp)/'mesh.bin'
+                updated.write_bytes(data)
+                updated.replace(dest/'mesh.bin')
+        print(dest, count, 'cleared foliage texels' if args.recover_foliage else
+              'realigned charts and recovered colour samples')
+        return
     blend = source_blend(site, use_wide)
     cache = args.work/'proofs' if args.proof else args.work
     work = cache/(site+('-wide' if wide else ''))
-    dest = args.destination/'app/src/main/assets/hillside'/('' if site=='alpine' else site)/('wide' if wide else '')/'live'
     if args.proof:
         dest = work/'live'
     if args.bake:
@@ -1091,6 +1313,13 @@ def build(site, wide, args):
     stage.mkdir(exist_ok=True, parents=True)
     with TemporaryDirectory(dir=stage, prefix='model-'+site+'-') as temp:
         Pack(work,Path(temp),False,wide).encode()
+        # Use the matching lightweight renders in this staging directory
+        # only. A standalone model export can precede their publication.
+        if (reference/'villa.mesh').is_file() and all((reference/(l+'.avif')).is_file() for l in LIGHTS):
+            data, count = surface_samples.recover(Path(temp), reference, city)
+            if count:
+                (Path(temp)/'mesh.bin').write_bytes(data)
+            print(count, 'recovered colour samples')
         dest.mkdir(exist_ok=True, parents=True)
         for name in [*(label+'.avif' for label in LIGHTS), 'mesh.bin']:
             (Path(temp)/name).replace(dest/name)
@@ -1101,11 +1330,18 @@ if __name__ == '__main__':
     parser.add_argument('sites',nargs='+',choices=[*SITES,'all'])
     parser.add_argument('--bake',action='store_true',help='Recompute lighting in Blender before packing')
     parser.add_argument('--proof',action='store_true',help='Evening only, keep the test model off the APK')
+    repair = parser.add_mutually_exclusive_group()
+    repair.add_argument('--recover-samples',action='store_true',
+                        help='Align charts and repair hidden samples in a matching pair without rebaking')
+    repair.add_argument('--recover-foliage',action='store_true',
+                        help='Clear unlit foliage against a matching daylight reference without rebaking')
     parser.add_argument('--work',type=Path,default=ROOT/'build/models')
     parser.add_argument('--destination',type=Path,default=ROOT)
     parser.add_argument('--blender',default='blender')
     parser.add_argument('--camera',choices=['both','portrait','wide'],default='both')
     args = parser.parse_args()
+    if (args.recover_samples or args.recover_foliage) and (args.bake or args.proof):
+        parser.error('Recovery requires existing production bakes')
     for site in SITES if 'all' in args.sites else args.sites:
         if args.camera != 'wide' or site not in layers.TWO_SETS:
             build(site,False,args)

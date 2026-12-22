@@ -566,7 +566,7 @@ def pavers(name,tone,shade,size):
     nt.links.new(damp.outputs['Fac'],mottle.inputs[2])
     nt.links.new(mottle.outputs[0],bs.inputs['Base Color'])
 
-pavers('Setts','b19a87','726157',.325)
+pavers('Setts','99594a','603e39',.29)
 pavers('Cobblestones','bfa895','775e52',.392)
 Q = Plot(0,-8,.825,.19)
 Q.box(0,21,-1.55,96,42,3.017,'Wharf')
@@ -606,7 +606,8 @@ for sign in (-1,1):
             a = xyz((px+x)/2,(py+d)/2,(pz+h)/2)
             cap = box(a,(.52,1.006,.174),'Capping',.015,-yaw+atan2(x-px,1))
             cap.rotation_euler.x = atan2(pz-h,1)
-    quay = mesh('Promenade',vs,faces,['Wharf','Cobblestones'],indices=[0,1,0]*bank_segments)
+    # Keep one continuous ground chart across the long strips of setts.
+    quay = mesh('Towpath',vs,faces,['Wharf','Cobblestones'],indices=[0,1,0]*bank_segments)
     quay.rotation_euler.z = -yaw
 
 def post(p,h,fat=.052):
@@ -633,7 +634,10 @@ for d,height in ((.64,1.34),(3.78,1.21)):
                 line(v+up*height*.19,v+up*height*.926,.018,iron,n=6)
         prev = p
 
-# Both banks use the same ironwork, with one post doubling as a mooring.
+# Extend mooring eyes over the coping so the lines clear the lip of the
+# quay. Keep the two lines outboard of the cabin, even at the steep rise.
+launch_posts = []
+barge_eyes = []
 for sign in (-1,1):
     for i in range(41):
         d = bridge_d-1.28-3.41*i
@@ -641,16 +645,15 @@ for sign in (-1,1):
         h = 1.172
         p = xyz(x,d,bank_h(d)+.093)
         post(p,h,.061)
-        if sign==1 and i==4:
-            # Extend the eye over the coping. The short line clears the
-            # lip of the quay, even at the steep rise beside the bridge.
+        if sign == 1 and i in (2,5,15,17):
             root = p+up*h*.423
             eye = root+xyz(-.426,0,0)
             line(root,eye,.051,iron,n=9)
             ring = eye-up*.128
             pipe([ring+xyz(.036*cos(t*pi/9),.128*cos(t*pi/9),.128*sin(t*pi/9))
                   for t in range(19)],.028,gold,7)
-            mooring = ring-up*.123
+            eyes = barge_eyes if i <= 5 else launch_posts
+            eyes.append(ring-up*.123)
         finial(p+up*h*1.031,.073*h,iron)
         if i:
             for k,r in ((.331,.032),(.935,.038)):
@@ -746,7 +749,8 @@ for bike in [(-6.32,.218,1.154,-1,iron,True),(-.57,.228,1.204,1,'British green',
 # A converted tjalk. The ends pull up and round inwards, leaving a narrow
 # walk along either side of the teak deck. The cabin roof is cambered too.
 group('10  •  Woonboot')
-H = Plot(6.117,-29.06,level,-.937,.511)
+# Lie along the quay with a little room for the fenders.
+H = Plot(7.99,-29.06,level,-1.445,.511)
 stations = [(-7.95,.06,.617),(-7.88,.428,.59),(-7.57,.962,.467),(-7.09,1.464,.314),
             (-6.37,1.784,.176),(-5.16,1.96,.068),(-3.42,2.018,.021),(-1,2.028,0),
             (2.4,2.023,.019),(4.58,1.979,.081),(5.58,1.862,.141),(6.22,1.611,.206),
@@ -779,8 +783,9 @@ for x in (-5.74,-1.54,3.84,5.31):
     line(H(x,-1.838,1.36),H(x,-2.113,1.012),.024*H.scale,'Quay')
     line(H(x,-2.113,1.012),H(x+.043,-2.247,.226),.165*H.scale,'Quay' if x==-1.54 else iron,.128*H.scale,14)
     line(H(x,-2.113,1.012),H(x-.019,-2.086,1.09),.166*H.scale,'Dock',.056*H.scale,10)
-rope = [H(6.33,0,2.073).lerp(mooring,t/16)-up*.266*sin(t*pi/16) for t in range(17)]
-pipe(rope,.036,'Quarter sawn oak')
+for cleat,anchor in zip((-7.36,6.33),barge_eyes):
+    rope = [H(cleat,0,2.073).lerp(anchor,t/16)-up*.266*sin(t*pi/16) for t in range(17)]
+    pipe(rope,.036,'Quarter sawn oak')
 
 H.box(-.19,0,2.344,10.32,2.93,2.16,'Barge enamel',.041)
 for i in range(17):
@@ -861,6 +866,37 @@ for side in (-1,1):
     R.bar(1.487,side*.481,.482,.577,.137,.062,'Quarter sawn oak')
 pipe([R(-2.31,0,.666).lerp(bow_ring,t/12)-up*.447*sin(t*pi/12)
       for t in range(13)],.023,'Quarter sawn oak')
+
+# A low open launch tied fore and aft along the market quay. A raised
+# ridgepole under the striped canvas keeps rain off the after seats.
+launch = Plot(bank_x(1,-71.18)-1.77,-71.18,level,-1.553)
+for side in (-1,1):
+    for j in range(25):
+        u = j/12-1
+        x = 3.18*u
+        beam = side*(1.027-.376*u*u-.625*max(0,u)**3)
+        gunwale = .621+.216*u*u
+        rib = [launch(x,beam*k,z) for k,z in
+               ((0,-.34),(.83,-.081),(1,gunwale-.165),(1,gunwale),(.91,gunwale),(.69,.17),(0,.17))]
+        if j:
+            for i,mat in enumerate((iron,'Deep sapphire',ivory,'Leather','Quarter sawn oak','Dock')):
+                piece(mat,[prev[i],rib[i],rib[i+1],prev[i+1]],
+                      [(0,1,2,3) if side < 0 else (3,2,1,0)])
+            line(prev[3],rib[3],.043,'Quarter sawn oak',n=5)
+        if j <= 10:
+            ridge = launch(x,0,1.076-.084*u*u)
+            if j:
+                piece('Deep sapphire' if j%5 else ivory,[prev[3],rib[3],ridge,last_ridge],[(0,1,2,3)])
+            last_ridge = ridge
+        if j in (0,24):
+            piece('Deep sapphire',[rib[k] for k in (0,1,2,3)]+[launch(x,0,gunwale)],[(0,1,2,3,4)])
+        prev = rib
+for x,w in ((.21,1.81),(1.72,1.46)):
+    launch.bar(x,0,.532,.39,w,.087,'Quarter sawn oak')
+for side,anchor in zip((-1,1),launch_posts):
+    cleat = launch(side*2.83,.68 if side < 0 else .28,.843)
+    line(cleat-up*.129,cleat+up*.057,.058,gold)
+    pipe([cleat.lerp(anchor,j/12)-up*.245*sin(pi*j/12) for j in range(13)],.029,'Dock')
 
 # Corner houses stand back from the canal walk. Their lower roofs let
 # the sun reach the underside of the bridge between the trees.
@@ -1258,11 +1294,13 @@ for x,d,h in [(29.96,-60.45,7.22),(31.72,-69.64,5.97),(-29.83,-66.12,6.74)]:
 group('11  •  Canal walk')
 for side in (-1,1):
     vs,fs = [],[]
-    for i in range(72):
+    for i in range(103):
         d = -52-i
         # A darker strip of setts and two narrow kerbstones. The service
         # lane turns out toward the cross street beside the corner shops.
-        a,b = 3.95,32.42 if i<=4 else 7.42
+        a = 3.95
+        # A flush crossing into the lane between the market and the café.
+        b = 32.42 if i<=4 or 31<=i<=36 else 7.42
         for u in (a-.15,a,b,b+.15):
             vs.append((bank_x(side,d)+side*u,d,bank_h(d)+.024))
         if i:
@@ -1270,7 +1308,7 @@ for side in (-1,1):
                 k = (i-1)*4+j
                 quad = (k,k+4,k+5,k+1)
                 fs.append(quad if side>0 else tuple(reversed(quad)))
-    lane = mesh('Service lane',vs,fs,['Quay','Setts'],indices=[0,1,0]*71)
+    lane = mesh('Towpath',vs,fs,['Capping','Setts'],indices=[0,1,0]*(len(fs)//3))
     lane.rotation_euler.z = -yaw
 
 for x,d,h,w in [(-23.74,-28.81,10.91,1.31),(26.11,-32.18,9.76,1.14),
@@ -1304,12 +1342,25 @@ flush()
 # Continue the cross streets at the outer edges of the pulled-back view.
 # The short lower terraces sit well behind the trees on the canal walk.
 group('11  •  Flower market')
+# Carry the terraces through the lower edge of the wide camera. Stagger
+# the ridges on opposite banks and leave a lane behind each frontage.
 terrace(-1,-17.26,-92.86,1.494,[
     (4.94,5.23,1.91,'Coffee','neck'),(5.16,5.64,1.77,'Ginger','peak'),
-    (4.84,5.77,1.92,'Charcoal','step')],corner=True)
-terrace(1,21.31,-94.45,1.513,[
+    (4.84,5.77,1.92,'Charcoal','step'),(4.42,6.53,2.16,'Merchant','bell'),
+    (5.02,6.18,1.86,'Oxblood','neck'),(4.65,5.31,1.94,'Ginger','step'),
+    (5.12,5.81,2.03,'Charcoal','peak'),(4.28,6.35,1.76,'Coffee','neck')],corner=True)
+terrace(1,21.31,-94.45,1.605,[
     (5.18,5.01,2.28,'Oxblood','step'),(4.84,5.79,1.71,'Merchant','peak'),
-    (5.41,5.51,1.86,'Ginger','bell')],corner=True)
+    (5.41,5.51,1.86,'Ginger','bell'),(4.31,5.13,1.92,'Coffee','neck'),
+    (4.94,6.43,2.13,'Charcoal','step'),(4.45,6.21,1.94,'Merchant','peak'),
+    (5.13,5.26,1.76,'Coffee','bell'),(4.73,6.04,2.01,'Oxblood','neck')],corner=True)
+for side,x in ((-1,-33.16),(1,39.23)):
+    for j in range(10):
+        d = -79.45-j*5.1
+        city_house(x,d,bank_h(d),5.08,6.9,6.7+.66*sin(2.4*j+side),
+                   wall=('rose','brick','timber','redbrick')[j%4],
+                   roof=('step','dutch','front')[j%3],rot=-side*pi/2,
+                   floors=3,bays=3,detail=1,roof_mat='slate')
 
 # A small handcart, turned slightly towards the water. The flower trays
 # lift out of the slatted bed and the red valance catches the late sun.

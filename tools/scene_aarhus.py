@@ -9,8 +9,9 @@ from random import Random
 from colorsys import hsv_to_rgb
 
 from city_districts import District,ridge
-from city_kit import _bond
-from civic import arch,archivolt,lathe,frieze,rings,strollers,saloon
+from city_kit import city_bond, city_paving
+from city_plots import Plots,fit_plot
+from civic import arch,archivolt,lathe,frieze,rings,strollers,saloon,tyre_offset
 from hillside import aim_camera,color
 
 distance,pitch,focus=241.663,11.317,2.793
@@ -36,6 +37,34 @@ def museum(x,y):
 
 def place(b,name,x=0.,y=0.,z=0.,a=0.):
     return b.draw(name,*museum(x,y),z,angle+a)
+
+
+road_angle=.167
+road_origin=(0,-26.711)
+plots=Plots()
+planting=[]
+
+
+def along(x,d=0):
+    return local(*road_origin,road_angle,x,d)
+
+
+def close_street(v,u=0.):
+    return local(-4.116,-68.417,.343,u,v)
+
+
+def plant(x,d,z,h,spread,*,well=False):
+    planting.append((x,d,z,h,spread,well))
+
+
+def roofing(tones,course):
+    materials=[]
+    for tone in tones:
+        name='Tagsten • '+tone
+        shade='313242' if tone.startswith('4') else '75342b'
+        city_bond(surface(name,tone,.71,texture=(shade,(3.7,4.6,2.4),.012)),course=course)
+        materials.append(name)
+    return materials
 
 
 group('11  •  Murværk, stål og glas')
@@ -65,7 +94,7 @@ for m,h,l,r,k,g in [
         ('Lysstofrør','ffedbf','eba051',.293,.126,1.856)]:
     finish=surface(m,h,r,k,(l,(3.721,4.7,6.745),.021 if r>.62 else .002),g)
     if m in ('Murstensvæg','Teglsten'):
-        _bond(finish,False)
+        city_bond(finish)
 brick,red,seam,sill,base='Murstensvæg','Teglsten','Fuge','Murkrone','Sokkel'
 clay,stone,white,smoke,steel,rim='Ydermur','Kløvet granit','Hvid beton','Askegrå','Stål','Zinkkant'
 slate,iron,copper,turq,oak='Skifter','Jern','Tag','Ir','Eg'
@@ -127,15 +156,22 @@ for i in range(4):
         u=(k-5.5)*.428
         b.block(u,-.109,z+.371,.407,.097,1.127,pick([glass,sky,light,ember,amber]))
         b.block(u,-.221,z+.878,.257,.038,.043,pick([glow,bulb,light]))
-for j in range(63):
-    t=j/62
-    a=pi*1.06+5.8*t
-    x=.927*cos(a)-.1
-    y=-.749+.641*sin(a)
-    z=1.163+t*4.736
-    b.block(x,y,z,.477,.461,.146,white)
-    b.block(x,y,z+.252,.224,.093,.38,steel)
-    b.block(x,y,z+.445,.218,.115,.079,white)
+# Wedge-shaped treads turn around the well. Carry both rails on
+# the edges of the flight so they never run through its centre.
+def stair(r,a,h):
+    return -.1+r*cos(a),-.801+.508*r*sin(a),h
+
+
+for j in range(64):
+    a=1.043*pi+j*pi/32
+    c=a+pi/32
+    h=1.164+j*.074
+    rings(b,[[stair(r,t,z) for r,t in ((.491,a),(1.262,a),(1.262,c),(.491,c))]
+             for z in (h-.108,h)],white)
+    for r in (.517,1.237):
+        if j%2==0:
+            b.tube(stair(r,a,h-.042),stair(r,a,h+.332),.016,steel,n=5)
+        b.tube(stair(r,a,h+.332),stair(r,c,h+.406),.027,white,n=6)
 place(b,'Galleriet',opening_x,-half+2.01)
 b=city_parts()
 # Pale gold and steel mullions. Layers of floor lighting lead back to
@@ -278,7 +314,7 @@ for s in [-1,1]:
     b.block(s*6.641,0,roof+.305,.019,side,.033,rim)
 place(b,'Tagterrasse')
 coats=['211d28','274869','fc5019','c7c1b0','e4e5bc','266372','891d18','514952']
-strollers('Terrasse',2004,[(*museum(x,d),roof+.021,n) for x,d,n in
+strollers('Terrasse',2004,[(*museum(x,d),roof+.007,n) for x,d,n in
           [(-5.849,-5.719,2),(-4.346,-6.186,1),(-2.833,-2.416,2),
            (5.783,-4.217,3),(1.831,-4.029,2),(2.347,-5.833,1),
            (-6.047,2.179,2),(-5.551,4.469,1)]],coats,.431)
@@ -319,7 +355,7 @@ def walk(u,v):
 
 
 def grade(v):
-    return landing-max(0.,min(1.,(v-2.31)/(run-2.31)))*1.536
+    return landing-max(0.,min(1.,(v-2.31)/(run-2.31)))*(landing-.016)
 
 
 def ramp_box(b,w,v1,v2,h,m,shift=0.,bias=0.):
@@ -329,51 +365,71 @@ def ramp_box(b,w,v1,v2,h,m,shift=0.,bias=0.):
 
 
 b=city_parts()
-b.block(0,0,landing/2,4.507,3.917,landing-.045,base)
-b.block(0,0,landing-.021,4.636,4.064,.041,stone)
-place(b,'Indgang',opening_x,-half-.979)
+# Notch the landing along the skew of the ramp. The west side meets
+# the last step, while the east edge returns to the front of the foyer.
+corners=[(-3.087,-2.945),(-2.976,-2.945),local(0,-.09,skew,-1.6765,-2.31),
+         local(0,-.09,skew,1.6765,-2.31),(2.286,-2.872),(2.286,.124),(-3.087,.124)]
+for lo,high,finish in [(-.041,landing-.043,base),(landing-.043,landing+.018,stone)]:
+    rings(b,[[(x,y,h) for x,y in corners] for h in (lo,high)],finish)
+for i in (0,1,3,4):
+    a,c=corners[i],corners[(i+1)%len(corners)]
+    n=max(1,round(hypot(a[0]-c[0],a[1]-c[1])/.431))
+    for j in range(n+1):
+        x,y=(u+(v-u)*j/n for u,v in zip(a,c))
+        b.vertical(x,y,landing,landing+.341,.016,iron,n=5)
+    for h in (.202,.341):
+        b.tube((*a,landing+h),(*c,landing+h),.019,steel,n=5)
+b.block(-3.037,-.183,landing+.157,.102,.611,.331,stone)
+place(b,'Indgang',opening_x,-half)
+pavers=surface('Rampefliser','e3c9b8',.819,texture=('a78e82',(4.3,4.6,2.1),.012))
+city_paving(pavers,.831,.537,angle+skew)
 b=city_parts()
-ramp_box(b,3.353,2.303,run,.221,smoke)
-ramp_box(b,3.324,.337,2.31,.027,stone,bias=.018)
-ramp_box(b,3.324,2.31,run,.027,stone,bias=.018)
-for j in range(28):
-    v=.227+.491*j
-    ramp_box(b,3.18,v,v+.025,.035,base,bias=.025)
+ramp_box(b,3.353,2.31,run,.221,smoke)
+ramp_box(b,3.324,2.31,run,.027,pavers,bias=.018)
 for j in range(6):
     v=3.127+j*1.413
     h=grade(v)-.117
-    b.block(*walk(0,v),h*.461,.917,.656,h+.021,base)
+    rings(b,[[(*walk(x,v+t),z) for x,t in
+              [(-.458,.328),(.458,.328),(.458,-.328),(-.458,-.328)]]
+             for z in (0,h+.075)],base)
 for s in [-1,1]:
-    ramp_box(b,.105,.537,run,.153,steel,s*1.632,.073)
-    for j in range(27):
+    ramp_box(b,.105,2.31,run,.153,steel,s*1.632,.073)
+    for j in range(24):
         u=s*1.627
-        v=.697+j*(run-.701)/26
+        v=2.31+j*(run-2.31)/23
         x,y=walk(u,v)
         h=grade(v)
         b.vertical(x,y,h+.023,h+.347,.017,iron,n=4)
-    for v1,v2 in [(.696,2.309),(2.309,run)]:
-        for h in [.203,.341]:
-            b.tube((*walk(s*1.627,v1),grade(v1)+h),(*walk(s*1.627,v2),grade(v2)+h),
-                   .021 if h>.3 else .009,steel,n=6)
+    for h in [.203,.341]:
+        b.tube((*walk(s*1.627,2.31),landing+h),(*walk(s*1.627,run),grade(run)+h),
+               .021 if h>.3 else .009,steel,n=6)
 b.draw('Kunstrampen',0,0,0)
 b=city_parts()
 for j in range(16):
-    x=-4.885+j*.159
+    x=-5.547+j*.159
     h=(j+1)*.101
-    b.block(x,0,h*.489,.163,2.383,h,base)
+    b.block(x,0,(h-.039)/2,.163,2.383,h+.039,base)
     b.block(x,0,h,.171,2.404,.029,white)
     for s in [-1,1]:
         b.block(x,s*1.238,h*.5+.159,.167,.124,h+.31,stone)
 place(b,'Trappe',opening_x,-half-1.721)
-strollers('På vej ind',1971,[(*walk(u,v),grade(v)+.025,n) for u,v,n in
+
+
+def ramp_level(x,d,z):
+    x0,d0=walk(0,0)
+    v=(x-x0)*sin(angle+skew)-(d-d0)*cos(angle+skew)
+    return grade(v)+.018
+
+
+strollers('På vej ind',1971,[(*walk(u,v),grade(v)+.018,n) for u,v,n in
           [(.217,.917,2),(-.476,2.69,1),(.618,3.892,2),(-.468,5.263,3),
-           (-.427,8.694,2),(.715,9.776,1),(-.619,11.626,2),(.496,12.871,2)]],coats,.461)
-for j in range(12):
+           (-.427,8.694,2),(.715,9.776,1),(-.619,11.626,2),(.496,12.871,2)]],coats,.461,ground=ramp_level)
+for j in range(1,12):
     v=1.147+j*1.163
     for s in [-1,1]:
         b=city_parts()
         m=glow if j%2==0 else white
-        b.block(0,0,.137,.056,.226,.047,m)
+        b.block(0,0,.076,.056,.226,.047,m)
         b.draw('Kantlys',*walk(s*1.624,v),grade(v),angle+skew)
     if j%3==1:
         lamp('Rampe',xyz(*walk(-1.611,v),grade(v)+.345),.727,.235,'ffd385')
@@ -415,6 +471,8 @@ def water(i,j):
 
 grid_mesh('Aarhus Havn',233,58,water,'Fjord')
 b=city_parts()
+# Bridge the last terrain row and the quay wall under the cranes.
+b.block(0,30.331,-.231,127.297,3.535,.426,smoke)
 b.block(0,32.217,-.276,127.297,.487,.574,'88837c')
 b.block(0,32.217,.012,127.311,.518,.083,stone)
 b.block(0,53.729,-.221,143.784,.932,.672,'98998f')
@@ -425,6 +483,7 @@ facades=['c8a479','d4ad76','f0ddbd','f3dfb9','d7b683','b16246','e59f59','e0cc92'
          '9e4938','a45332','a05838','c67642','e5cbac','e5cebd','d2d1c3']
 tiles=['ac3f1d','993b1b','ce4b21','dd5723','a03018','b24320','cc4a1d','a83422',
        'ac3814','464643','474b50','763732']
+tiles=roofing(tiles,.079)
 far=District('Højbjerg',1850,.54)
 u=-62.767
 while u<57:
@@ -433,8 +492,13 @@ while u<57:
     u+=w+real(.026,1.237)
     if (x<-7.376 and x>-21.145) or rand()<.29:
         continue
-    far.house(x,54.733+rand()*1.931,-.132,w,real(.84,1.412),real(.57,1.492),
-              2,pick(facades),pick(tiles),real(-.566,.416),bays=3,chimneys=0)
+    y=54.733+rand()*1.931
+    length=real(.84,1.412)
+    height=real(.57,1.492)
+    tone,tile=pick(facades),pick(tiles)
+    turn=real(-.144,.156)
+    width,depth=fit_plot(w,length,turn,.057)
+    far.house(x,y,-.132,width,depth,height,2,tone,tile,turn,bays=3,chimneys=0)
 
 # Low-slung red freighters, with white superstructures above the hatches.
 def coaster(x,d,k,tint,angle):
@@ -463,9 +527,11 @@ for args in [(11.213,41.031,1.176,'393845',.124),(-20.755,39.919,.942,'315664',-
     coaster(*args)
 
 harbour=District('Containerhavn',1977,.263)
-for x,d,k,a in [(14.681,31.683,1.031,.221),(19.522,32.017,.827,.083),
-                 (-22.181,31.411,1.016,-.454),(-25.637,30.83,.854,-.091),
-                 (31.651,30.179,.994,-.451),(-34.333,30.477,.929,.291)]:
+for x,k,a in [(14.681,1.031,1.013),(19.522,.827,1.868),(-22.181,1.016,1.993),
+              (-25.637,.854,.883),(31.651,.994,1.929),(-34.333,.929,.961)]:
+    # Keep every corner of both rails behind the raised quay edge.
+    d=31.861-k*(1.015*abs(sin(a))+.887*abs(cos(a)))
+    plots.reserve(x,d,5.566*k,1.787*k,a,fixed=True)
     b=city_parts()
     paint='b34522'
     for s in [-1,1]:
@@ -480,15 +546,36 @@ for x,d,k,a in [(14.681,31.683,1.031,.221),(19.522,32.017,.827,.083),
     b.block(1.617,0,3.773,.459,1.187,.427,white)
     b.block(1.617,0,3.836,.517,1.224,.181,sky)
     b.block(-1.717,0,4.337,1.173,1.639,.523,paint)
-    ob=harbour.finish(b,x,d,.026,a)
+    # Two rails carry four portal feet. The hoist hangs vertically
+    # beneath its trolley even when the crane turns towards a ship.
+    for sign in (-1,1):
+        b.block(sign*.907,0,-.013,.216,1.774,.078,iron)
+        b.tube((sign*.907,-.693,.373),(sign*.907,.693,.373),.055,paint,n=4)
+        b.tube((2.374,sign*.479,3.862),(2.374,sign*.479,1.298),.014,iron,n=4)
+    b.block(2.374,0,3.927,.461,1.415,.14,iron)
+    b.block(2.374,0,1.298,.327,1.366,.152,'eb9d36')
+    b.block(2.106,0,6.102,.15,1.312,.137,paint)
+    ob=harbour.finish(b,x,d,-.018+.052*k,a)
     ob.scale=(k,k,k)
 
 # Districts recede in scale toward the harbour. Keep openings onto the
 # ships rather than a continuous band of rooflines.
 group('17  •  Indre by')
+clock=(11.259,4.118)
+az=-.382
+halls=[(17.973,6.158,11.417,2.853,3.116),(12.963,.278,5.722,3.476,2.313)]
+tower=(-11.717,16.206)
+nave=(-12.163,19.271)
+axis=atan2(tower[0]-nave[0],nave[1]-tower[1])
+plots.reserve(*centre,side+.174,side+.174,angle,fixed=True)
+plots.reserve(*tower,2.547,2.692,axis,fixed=True)
+plots.reserve(*nave,3.014,6.385,axis,fixed=True)
+plots.reserve(*clock,1.908,1.911,az,fixed=True)
+for x,d,w,L,h in halls:
+    plots.reserve(x,d,w+.265,L+.214,az,fixed=True)
 for j,(d,haze) in enumerate([(-2.279,.032),(4.728,.056),(11.637,.096),(16.824,.132),
                              (22.134,.177),(26.666,.223),(30.125,.263)]):
-    row=District('Latinerkvarteret',1753+j,haze)
+    row=District('Latinerkvarteret',1753+j,haze,spaced_dormers=True)
     u=-48.271
     k=1.-j*.074
     while u<45.717:
@@ -507,11 +594,16 @@ for j,(d,haze) in enumerate([(-2.279,.032),(4.728,.056),(11.637,.096),(16.824,.1
         if j==2 and abs(x)<8.6:
             h*=.864
         y=d+.493*sin(x*.151+j)
-        row.house(x,y,-.083,w,L,h,n,pick(facades),pick(tiles),real(-.387,.368),
-                  style=pick(['gable','gable','hip','front','hip']),
-                  bays=pick([4,4,5]),dormers=j<3,chimneys=j<5)
+        wall,tile=pick(facades),pick(tiles)
+        turn=real(-.173,.184)
+        style=pick(['gable','gable','hip','front','hip'])
+        bays=pick([4,4,5])
+        width,depth=fit_plot(w,L,turn,.067)
+        if plots.reserve(x,y,width+.119,depth+.119,turn):
+            row.house(x,y,-.083,width,depth,h,n,wall,tile,turn,style=style,
+                      bays=bays,dormers=j<3,chimneys=j<5,roof_detail=j<3)
         if j<4 and rand()<.388:
-            city_tree(x-.332*w,y-L*.54,-.034,real(1.869,4.977)*k,1.376,twigs=False)
+            plant(x-.332*w,y-L*.54,-.034,real(1.869,4.977)*k,1.376)
 
 # Aarhus Cathedral. The outline of the brick front, paired pinnacles,
 # louvred stages and needle are visible left of the museum.
@@ -530,8 +622,8 @@ for h,w,m in [(4.071,2.063,clay),(5.062,2.094,stone),(6.022,2.11,stone),(6.162,2
 frieze(b,0,0,[(6.188,2.346,2.392),(6.67,1.294,1.317)],turq)
 lathe(b,0,0,[(6.539,.749),(6.883,.724),(6.981,.612),(8.987,.052)],copper,8,pi/8)
 b.vertical(0,0,8.887,9.403,.037,'e3a32a',.016,n=6)
-church.finish(b,-11.717,16.206,.006,-.243)
-church.house(-12.163,19.271,-.15,2.819,6.173,3.171,3,'ae5227',turq,.115,
+church.finish(b,*tower,-.028,axis)
+church.house(*nave,-.15,2.819,6.173,3.171,3,'ae5227',turq,axis,
              style='front',rise=1.382,bays=4,chimneys=0)
 
 
@@ -541,16 +633,14 @@ group('18  •  Rådhuset')
 stonework=District('Rådhusparken',1941,.066)
 surface('Porsgrunn','b2bfb5',.551,.063,('748c86',(2.6,2.3,6.66),.02))
 marble='Porsgrunn'
-clock=(11.259,4.118)
-az=-.382
 b=city_parts()
 b.block(0,0,4.376,1.261,1.264,8.791,marble)
 for x in [-.745,.745]:
     for y in [-.745,.745]:
         b.block(x,y,5.026,.093,.093,10.219,white)
-        for u in [-.256,.253]:
-            b.block(u,y,5.026,.047,.086,10.219,stone)
-            b.block(x,u,5.026,.086,.046,10.219,white)
+    for u in [-.256,.253]:
+        b.block(u,x,5.026,.047,.086,10.219,stone)
+        b.block(x,u,5.026,.086,.046,10.219,white)
 for j in range(14):
     z=j*.718+.707
     b.block(0,0,z,1.557,1.558,.087,stone)
@@ -561,18 +651,22 @@ b.block(0,0,8.994,1.517,1.519,.172,base)
 b.vertical(0,0,8.972,9.874,.193,iron,n=8)
 b.block(0,0,10.173,1.641,1.633,.118,white)
 stonework.finish(b,*clock,0,az).scale=(1,1,.862)
+# Only shorten the shaft. Both dials are circular and stand proud
+# of the ribs with their hands attached to a central spindle.
+dial=7.431*.862
 for a in [0,pi/2]:
     b=city_parts()
-    b.tube((0,-.769,7.431),(0,-.815,7.431),.605,iron,n=36)
-    b.tube((0,-.816,7.431),(0,-.833,7.431),.544,white,n=36)
+    b.tube((0,-.779,dial),(0,-.813,dial),.605,iron,n=36)
+    b.tube((0,-.812,dial),(0,-.838,dial),.544,white,n=36)
     for j in range(12):
         u=cos(tau*j/12)
         v=sin(tau*j/12)
-        b.tube((u*.437,-.841,7.431+v*.437),(u*.52,-.841,7.431+v*.52),.021,iron,n=4)
+        b.tube((u*.437,-.842,dial+v*.437),(u*.52,-.842,dial+v*.52),.021,iron,n=4)
     for u,v in [(.372,.251),(-.229,.179)]:
-        b.tube((0,-.864,7.431),(u,-.864,7.431+v),.032,iron,n=5)
-    stonework.finish(b,*clock,0,az+a).scale=(1,1,.862)
-for cx,d,w,L,h in [(17.973,6.158,11.417,2.853,3.116),(13.146,1.013,5.722,3.476,2.313)]:
+        b.tube((0,-.861,dial),(u,-.861,dial+v),.032,iron,n=5)
+    b.tube((0,-.831,dial),(0,-.905,dial),.053,iron,n=10)
+    stonework.finish(b,*clock,0,az+a)
+for cx,d,w,L,h in halls:
     b=city_parts()
     b.block(0,0,h*.481,w,L,h+.14,marble)
     b.block(0,0,h+.045,w+.237,L+.137,.146,base)
@@ -596,7 +690,7 @@ for name,hi,lo in [('Park','91ad55','476633'),('Hæk','7a8d35','364d1f'),
                    ('Sti','b96334','814122'),('Rabat','ccb385','807166')]:
     surface(name,hi,.851,texture=(lo,(3.971,3.261,1.768),.024))
 grass,hedge,gravel,street,cycle,curb='Park','Hæk','Havegrus','Gade','Sti','Rabat'
-tiles2=['96513b','c74f1d','c24019','bd4019','935041','442e26','454750','a83d21']
+tiles2=roofing(['96513b','c74f1d','c24019','bd4019','935041','442e26','454750','a83d21'],.092)
 mortar=['f4ca94','e1dbbc','fbddab','e29236','efe2bd','dc9a78','e6dccd','c76c34',
         'a94421','76331b','ad5036','e3ae5b','c56038']
 
@@ -634,7 +728,13 @@ def byhus(x,y,w,L,n,h,rot,roof_kind=0,tile=None):
                 b.block(side*u,-.222*L+j*.437*L,z,.071,.374,.487,pick([sky,glass,glass,ember]))
     rise=min(L*.477,1.657)
     if roof_kind==1:
-        frieze(b,0,0,[(h,w+.21,L+.17),(h+rise*.861,max(.161,w-L*.683),.153)],var)
+        crest=max(.161,w-L*.683)
+        frieze(b,0,0,[(h,w+.21,L+.17),(h+rise*.861,crest,.153)],var)
+        b.block(0,0,h+rise*.861,crest+.077,.174,.071,var)
+        for j in (-1,1):
+            for k in (-1,1):
+                b.tube((j*(u+.092),k*(t+.078),h),(j*crest*.5,k*.077,h+rise*.861),
+                       .038,var,n=6)
     else:
         b.add([(dx,dy,z) for dx in [-u,u] for dy,z in [(-t,h),(t,h),(0,h+rise)]],
               [(0,2,1),(3,4,5)],wall)
@@ -657,8 +757,13 @@ def byhus(x,y,w,L,n,h,rot,roof_kind=0,tile=None):
             b.block(px,-t*.46-.581,h+.678*rise,.031,.039,.473,white)
             b.block(px,-t*.461,h+.617*rise+.412,.811,1.144,.087,slate)
     for s in [-1,1]:
-        b.block(s*(u-.259),.317,h+rise*.759,.281,.331,rise*.782,brick)
-        b.block(s*(u-.259),.317,h+rise*1.16,.353,.437,.073,clay)
+        # Extend the flue below the steeper face of the hip at each end.
+        px=s*(u*.531 if roof_kind else u-.369)
+        crown=h+rise*(.933 if roof_kind else 1.117)
+        b.block(px,.317,(h+crown)/2,.281,.331,crown-h,brick)
+        b.block(px,.317,crown,.353,.437,.073,clay)
+        b.block(px,.317,crown+.063,.206,.246,.077,iron)
+    plots.reserve(x,y,w+.301,L+.23,rot,fixed=True)
     b.draw('Byhus',x,y,0,rot)
 
 
@@ -670,13 +775,13 @@ for side in [-1,1]:
         n=3+(i%4==3)
         byhus(x,y,3.871,real(2.861,3.719),n,n*real(.857,1.17),.243,0 if i%3 else 1)
 for i in range(5):
-    x=-16.531-i*4.856
+    x=-16.531-i*4.993
     y=-8.167+sin(i*.75)
     byhus(x,y,4.476,3.19,4,real(3.493,4.531),-.126,0)
 for x,d,h in [(-10.467,-3.614,4.673),(-10.713,-5.473,3.712),(-8.728,-7.627,3.716),
              (-7.447,-9.224,4.383),(9.784,-3.312,4.441),(10.05,-5.41,3.481),
              (8.437,-6.116,3.355),(-7.258,7.391,3.415),(-5.181,8.593,4.318)]:
-    city_tree(x,d,-.061,h,real(1.227,1.539),twigs=False)
+    plant(x,d,-.061,h,real(1.227,1.539))
 
 
 # Urban grove around the church and a line of plane trees framing the
@@ -688,7 +793,7 @@ for j in range(62):
     d=real(-5.781,15.718)
     if (-12.613<x<-10.236 or 10.513<x<12.183) and d>1.123:
         continue
-    city_tree(x,d,-.085,real(2.167,5.081),real(1.14,1.66),twigs=False)
+    plant(x,d,-.085,real(2.167,5.081),real(1.14,1.66))
 for x,d,z,h in [(-10.81,-1.741,-.021,3.614),(-11.421,-2.114,-.04,4.156),
                 (-9.313,-3.316,-.02,4.109),(-8.026,-5.363,-.02,5.131),
                 (-7.443,-8.237,-.01,4.972),(-6.231,-9.974,-.015,3.996),
@@ -697,20 +802,26 @@ for x,d,z,h in [(-10.81,-1.741,-.021,3.614),(-11.421,-2.114,-.04,4.156),
                 (9.522,-5.691,-.02,3.617),(9.557,-7.287,0,3.421),
                 (7.719,-9.653,-.03,3.679),(7.878,-10.933,-.033,4.123),
                 (-11.832,4.611,0,4.389),(-13.601,12.146,-.016,5.991)]:
-    city_tree(x,d,z,h,1.284,twigs=False)
+    plant(x,d,z,h,1.284)
 
 # Paving slabs frame the way to the entrance. The round basin has
 # an inlaid edge interrupted by little black and gold seats.
 b=city_parts()
-b.block(-1.37,-14.213,-.044,14.728,13.411,.11,stone)
+b.block(.179,-14.213,-.044,17.826,13.411,.11,stone)
+for j in range(21):
+    b.block(-8.373+.851*j,-14.197,.009,.019,13.391,.006,base)
 for j in range(17):
-    b.block(-8.373+.851*j,-14.197,.014,.019,13.391,.016,base)
-    b.block(-1.358,-20.732+.805*j,.019,14.711,.023,.013,base)
+    b.block(.179,-20.732+.805*j,.009,17.801,.023,.007,base)
 for j in range(5):
     u=-6.947+1.238*j
     b.block(u,-12.014,.093,1.239,.83,.184,white)
     b.block(u,-12.014,.21,1.204,.827,.076,hedge)
 b.draw('Ground cover • sten',0,0,0)
+b=city_parts()
+b.block(2.351,5.183,-.007,12.137,2.411,.081,stone)
+for j in range(12):
+    b.block(-3.282+1.021*j,5.183,.033,.016,2.374,.007,base)
+b.draw('Ground cover • forplads',*road_origin,0,road_angle)
 b=city_parts()
 lathe(b,0,0,[(-.028,2.571),(.063,2.571),(.092,2.432),(.204,2.263)],stone,48)
 lathe(b,0,0,[(.194,2.296),(.217,2.255)],iron,48)
@@ -755,52 +866,47 @@ lathe(b,0,0,[(.236,.373),(.373,.373)],iron,12)
 b.draw('Rød linje',-2.216,-16.39,0,.397)
 lamp('Vandur',xyz(-1.813,-17.238,.496),1.941,.391,'ffe1af')
 for j in range(8):
-    x,y=walk(-2.732,4.631+1.317*j)
-    city_planter(x,y,.023,1.211,.512,.198,'stone',angle+skew+pi*.5)
+    x,y=walk(-2.732,5.543+1.197*j)
+    city_planter(x,y,.011,1.132,.512,.198,'stone',angle+skew+pi*.5)
 for x,d in [(-7.282,-13.331),(-6.817,-17.877),(-6.152,-20.719),
-            (.413,-18.618),(2.318,-9.326),(6.213,-8.182),(6.447,-13.768),
+            (.413,-18.618),(1.727,-10.029),(6.213,-8.182),(6.447,-13.768),
             (-3.816,-19.687),(-2.378,-13.082),(-7.276,-8.729),(9.487,-15.327)]:
-    city_lamp(x,d,.034,1.163,'modern',power=.969)
-strollers('Åbent hus',1937,[(x,d,.028,n) for x,d,n in [
+    city_lamp(x,d,.011 if x<9 else -.028,1.163,'modern',power=.969)
+strollers('Åbent hus',1937,[(x,d,.011,n) for x,d,n in [
     (-6.211,-15.631,1),(-4.506,-18.627,3),(-3.365,-13.582,2),(-.19,-18.493,2),
-    (2.813,-18.098,2),(2.161,-20.11,3),(6.866,-19.357,2),(8.031,-16.638,2),
+    (2.938,-17.817,2),(1.173,-19.79,3),(6.874,-18.512,2),(8.031,-16.638,2),
     (-6.616,-19.214,2),(-7.067,-9.971,3),(-4.091,-11.068,1),(-.51,-12.751,3)]],coats,.456)
 
 # Boulevard, cycle tracks and a zebra crossing at the foot of the ramp.
-road_angle=.167
-road_origin=(0,-26.711)
-
-
-def along(x,d=0):
-    return local(*road_origin,road_angle,x,d)
-
-
 b=city_parts()
 b.block(0,0,.009,118.411,8.348,.069,stone)
 b.block(0,0,.019,118.417,4.506,.087,street)
 for side in [-1,1]:
     b.block(0,side*2.43,.046,118.416,.817,.043,cycle)
     b.block(0,side*1.968,.061,118.415,.053,.046,white)
-    b.block(0,side*2.881,.078,118.418,.11,.081,curb)
+    # Dropped kerbs leave the full width of the park walk open.
+    for sign in (-1,1):
+        b.block(sign*30.239,side*2.881,.078,57.94,.11,.081,curb)
 for i in range(-29,30):
-    if 0<=i<=3:
+    if abs(i)<=1:
         continue
     b.block(1.741*i,0,.077,.809,.064,.019,white)
 for i in range(15):
-    b.block(1.622,-2.412+i*.344,.089,1.826,.186,.019,white)
+    b.block(0,-2.408+i*.344,.069,2.337,.186,.01,white)
 b.draw('Ground cover • boulevard',*road_origin,0,road_angle)
 for j in range(-9,10):
     for s in [-1,1]:
         if (j in (0,1) and s>0) or (j in (-1,0,1) and s<0):
             continue
         u=j*3.571+real(-.53,.324)
-        city_tree(*along(u,s*3.631),.012,real(2.276,4.116),real(1.036,1.563),well=True,twigs=False)
+        plant(*along(u,s*3.631),.012,real(2.276,4.116),real(1.036,1.563),well=True)
         if j%3==2:
-            city_lamp(*along(u-1.574,s*3.136),.012,1.937,'modern',power=1.307)
+            city_lamp(*along(u-1.574,s*3.136),.0435,1.937,'modern',power=1.307)
 for x,s,tint in [(-28.261,1,'19343c'),(-18.911,-1,'dd3e23'),(-16.831,-1,'fff1cb'),(-10.191,1,'407993'),
-                 (-5.331,-1,'35516d'),(-1.617,1,'e7af21'),(6.613,1,'456157'),(9.982,-1,'eccbaf'),
+                 (-5.331,-1,'35516d'),(-2.154,1,'e7af21'),(6.613,1,'456157'),(9.982,-1,'eccbaf'),
                  (18.817,-1,'544456'),(23.121,1,'a92c1c'),(29.871,-1,'d19c69')]:
-    saloon('Frederiks Allé',*along(x,.937*s),.051,real(1.11,1.475),
+    length=real(1.11,1.475)
+    saloon('Frederiks Allé',*along(x,.937*s),.0625-tyre_offset(length),length,
            road_angle+(pi if s>0 else 0),tint)
 
 
@@ -811,16 +917,21 @@ group('21  •  Cykelstien')
 def bike(x,d,z,rot,m,rider=False):
     b=city_parts()
     for s in [-1,1]:
-        for j in range(14):
-            a=j*tau/14
-            c=(j+1)*tau/14
-            rimpts=[(.157*s+r*cos(u),0,.105+r*sin(u))
-                    for r,u in [(.104,a),(.104,c),(.084,c),(.084,a)]]
-            b.add(rimpts,[(0,1,2,3)],iron)
+        hub=.157*s
+        rimpts=[(hub+r*cos(tau*j/16),v,.105+r*sin(tau*j/16)) for j in range(16)
+                for r,v in ((.105,-.008),(.105,.008),(.092,.008),(.092,-.008))]
+        b.add(rimpts,[(4*i+j,4*i+k,4*((i+1)%16)+k,4*((i+1)%16)+j)
+                      for i in range(16) for j in range(4) for k in [(j+1)%4]],iron)
+        for j in range(4):
+            a=pi*j/4
+            b.tube((hub+.097*cos(a),0,.105+.097*sin(a)),
+                   (hub-.097*cos(a),0,.105-.097*sin(a)),.0029,steel,n=3)
         b.tube((s*.157,0,.106),(s*.094,0,.259),.012,m,n=4)
         b.tube((s*.157,0,.106),(0,0,.093),.009,m,n=4)
         b.tube((s*.094,0,.259),(0,0,.093),.012,m,n=4)
     b.block(0,0,.229,.211,.019,.017,m)
+    b.tube((.094,0,.244),(.108,0,.303),.009,steel,n=5)
+    b.tube((-.094,0,.244),(-.087,0,.281),.009,steel,n=5)
     b.block(.108,0,.303,.021,.151,.022,iron)
     b.block(-.087,0,.281,.099,.044,.031,iron)
     if rider:
@@ -834,14 +945,22 @@ def bike(x,d,z,rot,m,rider=False):
     b.draw('Cykel',x,d,z,rot)
 
 
+b=city_parts()
 for j in range(10):
-    bike(7.315+.07*j,-18.81+j*.419,.027,.47,pick([iron,steel,brick,copper]))
+    x,d=7.315+.07*j,-18.81+j*.419
+    bike(x,d,.011,.47,pick([iron,steel,brick,copper]))
+    u,v=local(x,d,.47,.121,.046)
+    for sign in (-1,1):
+        b.vertical(u+sign*.095,v,.01,.191,.011,steel,n=5)
+    b.tube((u-.095,v,.191),(u+.095,v,.191),.011,steel,n=5)
+b.draw('Cykelstativer',0,0,0)
 for i,(x,s) in enumerate([(-24.,-1),(-13.631,1),(-2.319,-1),(-1.446,-1),
                           (3.717,1),(5.184,1),(15.6,-1),(24.359,-1)]):
-    bike(*along(x,2.411*s),.058,road_angle+(pi if s>0 else 0),coats[(3*i+1)%len(coats)],True)
-strollers('Hovedgade',1916,[(*along(x,d),.056,n) for x,d,n in
-          [(2.103,-3.677,3),(-17.126,3.65,1),(-5.184,3.347,2),(17.191,3.468,2),
-           (8.074,-3.227,3),(9.462,3.334,1),(1.591,-1.352,2)]],coats,.461)
+    bike(*along(x,2.411*s),.0675,road_angle+(pi if s>0 else 0),coats[(3*i+1)%len(coats)],True)
+strollers('Hovedgade',1916,[(*along(x,d),z,n) for x,d,z,n in
+          [(.794,-3.677,.1345,3),(-17.126,3.65,.0435,1),(-5.184,3.347,.0435,2),
+           (17.191,3.468,.0435,2),(8.074,-3.227,.0435,3),(9.462,3.334,.0435,1),
+           (.067,-1.376,.074,2)]],coats,.461)
 
 # Trees, hedges and a long shallow reflecting pool in the concert hall
 # garden. Three pale bridges cross the cuts in the lawn.
@@ -851,11 +970,14 @@ b.block(0,-35.894,-.056,111.71,62.511,.166,grass)
 b.block(-1.991,-15.814,.034,27.91,20.661,.163,gravel)
 b.block(-1.991,-15.814,.063,24.31,17.061,.129,grass)
 b.block(0,-15.813,.093,2.541,25.227,.083,gravel)
+rings(b,[[(x,d,z+bias) for x,d,z in [(-1.27,-3.202,.1345),(1.27,-3.202,.1345),
+                                       (1.27,-2.829,.0675),(-1.27,-2.829,.0675)]]
+         for bias in (-.091,0)],gravel)
 for u in [0,1]:
     for v in [0,1]:
-        x=3.736 if u else -6.293
+        x=3.906 if u else -6.293
         d=-11.602 if v else -19.879
-        w=4.271 if u else 8.356
+        w=3.884 if u else 8.356
         b.block(x,d,.116,w,7.197,.086,hedge)
         b.block(x,d,.149,w-.626,6.411,.047,grass)
         b.block(x,d,.171,w-1.793,5.513,.038,hedge)
@@ -877,9 +999,14 @@ for j in range(3):
     y=-8.737-7.637*j
     b=city_parts()
     b.block(0,0,.304,8.513,1.274,.174,oak)
+    for sign in (-1,1):
+        b.block(sign*4.019,0,.153,.477,1.239,.193,stone)
+        for step in range(3):
+            h=.31-step*.067
+            b.block(sign*(4.372+.202*step),0,(h+.026)/2,.21,1.294,h-.026,stone)
     for i in range(44):
         x=-4.219+i*.196
-        b.block(x,0,.403,.04,1.284,.034,clay)
+        b.block(x,0,.39,.033,1.274,.012,clay)
     for s in [-1,1]:
         b.block(0,s*.604,.688,8.724,.074,.057,steel)
         for i in range(14):
@@ -898,22 +1025,23 @@ for side in [-1,1]:
             if u>8: u=7.092
             v=-7.621-j*2.003
             if j not in (3,4,5):
-                city_planter(*along(u,v),.153,1.861,.517,.227,curb,road_angle+pi/2)
+                city_planter(*along(u,v),.1155,1.861,.517,.227,curb,road_angle+pi/2)
         if j%2==0:
-            city_lamp(*along(side*1.356,v),.131,1.537,'globe',power=1.356)
+            level=.1865 if j==4 else .1275
+            city_lamp(*along(side*1.356,v),level,1.537,'globe',power=1.356)
 for i in range(50):
     x=pick([-1,1])*real(13.773,21.071)
     if x>0:
         x=max(16.374,x)
     y=real(-27.32,-5.474)
-    city_tree(*along(x,y),.042,real(2.384,5.633),real(1.133,1.74),twigs=False)
+    plant(*along(x,y),.042,real(2.384,5.633),real(1.133,1.74))
 for x,d in [(-7.321,-12.762),(-6.977,-11.238),(-5.981,-10.133),(-5.687,-19.317),
             (-7.821,-20.173),(3.948,-10.683),(3.712,-19.143),(3.949,-21.616)]:
-    city_tree(*along(x,d),.102,real(1.489,2.681),1.416,twigs=False)
+    plant(*along(x,d),.102,real(1.489,2.681),1.416)
 strollers('Parken',1928,[(*along(u,v),z,n) for u,v,n,z in
-          [(.441,-7.173,3,.135),(.361,-18.67,2,.136),(-2.674,-15.661,1,.215),
-           (7.776,-10.211,2,.133),(13.77,-16.347,3,.432),(9.922,-23.988,1,.441),
-           (-11.117,-22.448,2,.131),(-8.674,-6.318,2,.177),(1.147,-25.621,3,.128)]],coats,.462)
+          [(.441,-7.173,3,.1345),(.361,-18.67,2,.1345),(-2.674,-15.661,1,.1865),
+           (7.997,-10.211,2,.1925),(13.77,-16.347,3,.391),(9.922,-24.142,1,.391),
+           (-11.117,-22.448,2,.1275),(-8.674,-6.318,2,.1155),(.88,-25.621,3,.1345)]],coats,.462)
 
 # Three layers of glazed bays at the concert hall overlook the garden.
 group('23  •  Musikhuset')
@@ -931,11 +1059,41 @@ for j in range(3):
         b.block(x+.349,y-.093,z+.287,.04,.177,1.024,steel)
     b.block(0,-.118,.102+j*.954,18.817,.127,.069,white)
 b.block(0,-.246,1.023,7.711,1.711,.164,white)
-b.draw('Glassal',*along(-19.511,-13.717),.028,road_angle+pi/2)
+# Continue the foyer glazing around the ends. High windows light the
+# auditorium block and slender zinc ribs separate the roof lanterns.
+for s in (-1,1):
+    b.block(s*9.462,2.016,1.431,.079,4.072,2.823,iron)
+    b.block(s*4.453,3.33,4.084,.065,3.519,.646,iron)
+    for j in range(6):
+        y=.361+.633*j
+        for k in range(3):
+            tone=(glass,sky,light,glass,ember,sky,glass)[(j+4*k)%7]
+            b.block(s*9.512,y,.55+.917*k,.06,.579,.841,tone)
+        b.block(s*9.557,y-.31,1.449,.073,.04,2.796,steel)
+        b.block(s*4.493,1.884+.572*j,4.097,.047,.516,.493,sky if j%3 else glass)
+    b.block(s*4.509,3.33,3.787,.117,3.56,.082,stone)
+    for k in range(4):
+        b.block(s*9.528,2.016,.126+.915*k,.211,4.105,.068,white)
+    for j in range(12):
+        b.block(s*(4.611+.426*j),2.827,3.116,.026,5.411,.047,smoke)
+    b.block(s*7.107,2.763,3.163,2.049,3.244,.143,iron)
+    for j in range(6):
+        for k in (-1,1):
+            b.block(s*7.107+k*.486,1.477+.517*j,3.241,.913,.462,.03,sky)
+for j in range(21):
+    b.block((j-10)*.428,3.316,4.701,.029,4.143,.047,steel)
+for j in range(3):
+    x=(j-1)*2.571
+    frieze(b,x,3.316,[(4.704,2.192,2.421),(4.906,2.094,2.284)],steel)
+    for k in range(4):
+        b.block(x+(k-1.5)*.49,3.316,4.919,.437,2.136,.032,sky if k%2 else glass)
+b.draw('Glassal',*along(-19.511,-14.198),.028,road_angle+pi/2)
+plots.reserve(*along(-22.112,-14.198),19.192,6.177,road_angle+pi/2,fixed=True)
+plots.reserve(*along(11.51,-16.637),9.846,23.648,road_angle,fixed=True)
 for s in [-1,1]:
     for i in range(2):
         for j in range(5):
-            u=s*(22.638+j*4.386)
+            u=s*((23.227 if s<0 else 22.638)+j*4.571)
             if s<0 and j==0:
                 continue
             v=-8.36-i*6.917
@@ -943,7 +1101,8 @@ for s in [-1,1]:
 
 # The street nearest the viewer cuts obliquely back into the housing.
 group('24  •  Frederiksbjerg')
-near=District('Frederiksbjerg',1933,.013)
+near=District('Frederiksbjerg',1933,.013,spaced_dormers=True)
+plots.reserve(*close_street(-15.112),7.913,57.988,.343,fixed=True)
 for j in range(8):
     y=-57.798-j*6.88
     x=-43.616
@@ -961,29 +1120,51 @@ for j in range(8):
         rot=.246+real(-.101,.127)
         n=pick([3,3,4,4,5])
         h=real(.863,.989)*n
+        # Set the street corner back from the kerb, then trim the
+        # frontage where the rotated eaves approach the next house.
+        if abs(u-street_x)<w*.5+5.046:
+            u+=.398 if u>street_x else -.398
+            w-=.796
+        while w>=3.797 and not plots.fits(u,d,w+.325,L+.253,rot):
+            w-=.187
+        if w<3.797:
+            continue
         if (j==0 or j==1) and abs(u)<20.:
             byhus(u,d,w,L,n,h,rot,0 if rand()<.61 else 1)
         else:
+            plots.reserve(u,d,w+.173,L+.165,rot)
             near.house(u,d,.016,w,L,h,n,pick(mortar),pick(tiles2),rot,style=pick(['hip','gable']),
-                       rise=real(.921,1.873),bays=5,dormers=j<6,chimneys=2)
-        city_tree(u-w*.427,d-L*.566,.07,real(3.113,5.833),1.324,twigs=False)
-def close_street(v,u=0.):
-    return local(-4.116,-68.417,.343,u,v)
-
+                       rise=real(.921,1.873),bays=5,dormers=j<5 and (j+round(u))%4!=3,
+                       roof_detail=j<6,skylights=j<6,chimneys=2)
+        plant(*local(u,d,rot,-w*.366,-L*.5-.524),.019,real(3.113,5.833),1.324)
 
 b=city_parts()
-b.block(0,0,.081,7.716,61.53,.098,stone)
-b.block(0,0,.112,4.915,61.54,.076,street)
-for j in range(32):
+b.block(0,-1.771,.081,7.716,57.988,.098,stone)
+b.block(0,-2.318,.112,4.915,56.894,.076,street)
+b.block(0,26.649,.153,5.125,.104,.09,curb)
+for j in range(-3,4):
+    b.vertical(.731*j,26.985,.126,.408,.041,iron,n=8)
+    b.vertical(.731*j,26.985,.323,.361,.043,white,n=8)
+for j in range(34):
     b.block(0,-29.+1.601*j,.147,.089,.846,.022,white)
 b.draw('Ground cover • nærgade',*close_street(-13.341),0,.343)
 for s in [-1,1]:
     for j in range(15):
-        v=15.371-j*4.164
-        city_tree(*close_street(v,s*3.14),.132,real(3.156,5.487),real(1.121,1.676),twigs=False)
+        v=11.542-j*3.791
+        city_tree(*close_street(v,s*3.14),.128,real(3.156,5.487),real(1.121,1.676),twigs=False)
         if j%2==0:
-            city_lamp(*close_street(v-1.21,s*2.697),.118,1.886,'modern',power=1.616)
+            city_lamp(*close_street(v-1.21,s*2.697),.13,1.886,'modern',power=1.616)
         if rand()<.37:
-            saloon('Allé',*close_street(v,s*1.288),.161,real(1.189,1.356),
+            length=real(1.189,1.356)
+            saloon('Allé',*close_street(v,s*1.288),.15-tyre_offset(length),length,
                    .343+s*pi/2,pick(['b34424','ece4da','3b4471','c27c3a','3f5127']))
 
+
+# Size each tree well against the finished street blocks, including
+# the rotated gardens on the near side of the boulevard.
+group('25  •  Lindetræer')
+trunks = Plots()
+for x,d,z,h,spread,well in planting:
+    size=max(.332,.11*h)
+    if plots.fits(x,d,size,size) and trunks.reserve(x,d,size,size):
+        city_tree(x,d,z,h,spread,well=well,twigs=False,blocks=plots)

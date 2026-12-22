@@ -2,6 +2,8 @@
 from math import acos
 from random import Random
 from hillside import aim_camera, bevel, color, foliage, key, moments
+from city_kit import city_bond, city_material, city_paving
+from city_plots import Plots, fit_plot
 
 # Sight down the six vaults from above the west bank. The long lens keeps
 # the near landing in proportion to the Old Town tower across the river.
@@ -39,6 +41,9 @@ surface('Tiled roof','bd5834',.59,texture=('8a3525',(4,6,10),.009))
 surface('Dressed limestone','ebd2ad',.7,texture=('b29372',(3,3,4),.011))
 for mat in ('Vltava ashlar','Old Town stone','Mortared stone'):
     city_bond(material(mat),True)
+for mat in ('tile','redtile','Tiled roof'):
+    city_bond(city_material(mat),course=.094)
+city_bond(material('Storm slate'),course=.146)
 bridge_blocks=['Ashlar '+str(i) for i in range(6)]
 for mat,tone in zip(bridge_blocks,['9e846d','b19579','a88b73','826d5c','b29880','b39b85']):
     surface(mat,tone,.72,texture=('665342',(3.2,3.4,6.4),.012))
@@ -485,7 +490,7 @@ orn.flush('Gate • arcade, shields and tracery')
 
 # Flared dark roof, high ridge and four octagonal corner turrets.
 group('09  •  Tower canopy')
-block(gate,0,0,7.995,4.315,3.165,.438,slate,(3.411,2.62))
+block(gate,0,0,7.978,4.315,3.165,.472,slate,(3.411,2.62))
 block(gate,0,0,9.766,3.412,2.623,3.124,slate,(1.037,.086))
 orn.flush('Tower • roof')
 group('10  •  Tower lanterns')
@@ -515,6 +520,7 @@ orn.flush('Gate • pinnacles')
 group('12  •  Prague terraces')
 surface('Castle hill','8a8e57',.81,texture=('3e4b35',(.93,.84,2),.025))
 surface('Golden lane','c9aa87',.79,texture=('776657',(8,6,4),.014))
+city_paving(material('Golden lane'),.493,.281,angle-yaw)
 # Allow a full tree crown between the parapet and the first façade.
 # The bridge abutment and gateway stay anchored to the same landing.
 def bank_d(x):
@@ -527,14 +533,14 @@ def hill(x,d):
     return .441+q*(2.703*shoulder+.18*sin(.87*x+.23*d)+.086*sin(x*2.4-d*.42))-max(0,d-24)*.41
 
 def city_ground(i,j):
-    x=.5*i-56
+    x=.5*i-57
     start=bank_d(x)
     d=start+(38-start)*j/76
     return xyz(x,d,hill(x,d))
-grid_mesh('Castle hill',210,76,city_ground,'Castle hill')
-for x0,x1,landing_x in [(-56,3.28,-9.21),(3.28,49,13.168)]:
+grid_mesh('Castle hill',212,76,city_ground,'Castle hill')
+for x0,x1,landing_x in [(-57,3.28,-9.21),(3.28,49,13.168)]:
     d0,d1=bank_d(x0),bank_d(x1)
-    city_quay(x0,d0,x1,d1,.545,2.44,.52,'sandstone')
+    city_quay(x0,d0,x1,d1,.545,2.44,.52,'sandstone',solid_wall=True)
     quay_angle=atan2(d1-d0,x1-x0)
     gap=.543*cos(quay_angle)
     start,stop=landing_x-gap,landing_x+gap
@@ -562,13 +568,22 @@ for x0,x1,landing_x in [(-56,3.28,-9.21),(3.28,49,13.168)]:
         if abs(x-tx)>2.26 and abs(x-landing_x)>.63:
             lantern(xyz,x,d,.44,1.523,9 if x<1 or x>9 else 0)
 
-# Bridge landing and ramp disappearing into the streets behind the passage.
-solid(gate,0,2.14,-1.31,4.45,2.89,2.57,'Vltava ashlar')
+# Continue the landing through the arch. The flights descend to the
+# terrace, with a solid cheek wall below each tread, even in side views.
+solid(gate,0,2.14,-1.29,4.45,2.89,2.59,'Vltava ashlar')
+drop=(deck-hill(tx,td))/.836
 for i in range(18):
-    block(gate,0,3.54+.25*i,-.09-.116*i,3.68,.254,.18,rim)
+    tread=3.705+.25*i
+    z=-drop*(i+1)/18
+    block(gate,0,tread,(z-drop-.106)/2,3.68,.251,drop+.106+z,'Vltava ashlar')
+    block(gate,0,tread,z+.009,3.74,.256,.052,rim)
 for side in (-1,1):
     block(gate,side*2.04,2.36,.156,.18,2.22,.47,'Vltava ashlar')
     lantern(gate,side*1.91,3.34,.383,1.36,7)
+    for i in (0,5,11,17):
+        x,d,z=side*1.722,3.705+.25*i,-drop*(i+1)/18
+        tube(gate(x,d,z),gate(x,d,z+.638),.029,iron)
+    tube(gate(x,3.705,.638-drop/18),gate(x,d,z+.638),.036,iron)
 orn.flush('Vltava • gaslights and landing')
 
 # The round drum of St Nicholas and its neighbouring belfry.
@@ -582,12 +597,14 @@ def dome(at,radius,spring,height,metal,ribs=12):
     for k in range(13):
         t=k*pi/25
         rings.append((spring+height*sin(t),radius*cos(t)))
-    turned(at,0,0,rings,metal,36)
+    skin=Ornaments()
+    skin.turned(at,0,0,rings,metal,3*ribs)
+    skin.flush('St Nicholas • copper shell',True)
     for j in range(ribs):
         a=j*pi*2/ribs
         prev=None
         for z,r in rings:
-            p=at(r*cos(a),r*sin(a),z)
+            p=at(r*1.006*cos(a),r*1.006*sin(a),z+.006*radius)
             if prev is not None:
                 tube(prev,p,.018*radius,'Aged copper',n=6)
             prev=p
@@ -867,23 +884,36 @@ def chimney(at,x,d,top,width):
 group('09  •  Malá Strana')
 houses=Random(1743)
 plaster=['cream','cream','white','f1c58c','efc6aa','e0a57c','f0d4a3','rose','e8b184']
+lots=Plots()
+# Keep the tower, its stairs, St Nicholas and the four smaller spires
+# clear. The axes of the two quays meet at a very different angle to
+# the bridge, so the first house on the east bank steps back from it.
+lots.reserve(tx,td,4.55*.892,3.51,angle-pi/2)
+lots.reserve(tx+4.82*cos(angle),td+4.82*sin(angle),6.87,3.89,angle,fixed=True)
+lots.reserve(-5.236+.927*cos(.12),7.52-.927*sin(.12),7.24,2.695,-.12)
+spires=[(-13.8,5.41,.411,1.224,5.371),(2.4,4.617,.421,.65,4.756),
+        (11.2,8.483,.535,.96,4.671),(16.39,14.84,1.217,.725,3.932)]
+for x,d,z,w,h in spires:
+    lots.reserve(x,d+max(0,5.87-d*.488),w*1.14,w*1.14,.17)
+
 for i,(x,d,w,l,h,a,roof,wall,rise) in enumerate([
-        (-17.31,-14.28,4.61,2.89,3.822,.216,'hip','cream',1.18),
-        (-12.93,-13.81,3.56,2.658,4.18,-.163,'gable','f2cc98',1.065),
-        (-9.121,-13.38,3.696,2.516,3.293,.252,'hip','white',1.139),
-        (-5.385,-12.63,3.887,2.782,3.175,.182,'hip','edc299',1.239),
-        (-1.803,-12.12,3.116,2.367,3.403,-.134,'gable','e5ac7a',1.262),
-        (1.004,-11.92,2.526,2.317,3.546,.071,'mansard','cream',1.154),
-        (3.456,-11.72,2.252,2.478,3.779,.111,'hip','white',1.171),
-        (10.071,-17.16,3.14,2.59,4.82,-.634,'gable','white',1.171),
-        (12.76,-19.25,3.324,2.8,4.175,-.66,'hip','cream',1.358),
-        (15.478,-21.41,3.456,2.674,4.718,-.649,'mansard','rose',1.316),
-        (18.302,-23.62,3.524,2.813,4.44,-.617,'hip','edce8a',1.29),
-        (21.031,-25.846,3.413,2.644,4.74,-.661,'gable','f6e1bc',1.31),
-        (-21.533,-14.719,3.853,2.704,4.522,-.082,'mansard','edb190',1.144)]):
+        (-17.31,-14.28,4.26,2.89,3.822,.142,'hip','cream',1.18),
+        (-12.93,-13.81,3.465,2.658,4.18,.013,'gable','f2cc98',1.065),
+        (-9.121,-13.38,3.435,2.516,3.293,.169,'hip','white',1.139),
+        (-5.385,-12.63,3.65,2.782,3.175,.182,'hip','edc299',1.239),
+        (-1.803,-12.12,2.884,2.367,3.403,.02,'gable','e5ac7a',1.262),
+        (1.004,-11.92,2.302,2.317,3.546,.071,'mansard','cream',1.154),
+        (3.456,-11.72,2.155,2.478,3.779,.111,'hip','white',1.171),
+        (10.82,-18.68,3.01,2.59,4.82,-.674,'gable','white',1.171),
+        (13.34,-20.71,3.03,2.8,4.175,-.66,'hip','cream',1.358),
+        (15.934,-22.79,3.23,2.674,4.718,-.649,'mansard','rose',1.316),
+        (18.585,-24.94,3.132,2.813,4.44,-.693,'hip','edce8a',1.29),
+        (21.244,-27.13,3.36,2.644,4.74,-.681,'gable','f6e1bc',1.31),
+        (-21.533,-14.719,3.641,2.704,4.522,.049,'mansard','edb190',1.144)]):
     d+=quay_offset+(.76 if x>5 else .49)
     h*=.89
-    city_house(x,d,.383,w,l,h,wall,roof,a,floors=4 if h>3.95 else 3,
+    lots.reserve(x,d,w+.135,l+.18,a,fixed=True)
+    city_house(x,d,.383,w,l,h,wall,roof,a,floors=4 if h>3.95 else 3,slate_dormers=True,
                bays=round(w/.627),roof_mat='redtile' if i in (0,3,5,8,10) else 'tile',
                roof_h=rise,dormers=[1,3,0,2,1,1,2,2,1,3,0,2,3][i],chimney=2,detail=2 if 2<=i<=6 else 1,
                balconies=i in (1,5,9),seed=130+i)
@@ -896,23 +926,44 @@ for i,(x,d,w,l,h,a,roof,wall,rise) in enumerate([
 
 # Follow the bends in the quay to both ends of the landscape crop.
 for i,(x,d,a) in enumerate([(-25.62,-5.148,.08),(-29.12,-5.48,.08),
-                             (23.82,-17.99,-.661),(26.59,-20.322,-.661)]):
-    city_house(x,d+.49,.383,3.52,2.68,3.86+.26*(i%3),('white','cream','rose','e0a57c')[i],
+                             (23.99,-19.06,-.693),(26.74,-21.398,-.697)]):
+    lots.reserve(x,d+.49,3.496,2.89,a,fixed=True)
+    city_house(x,d+.49,.383,3.326,2.68,3.86+.26*(i%3),('white','cream','rose','e0a57c')[i],
                'hip' if i%2 else 'gable',a,floors=3,bays=5,roof_mat='tile',
-               roof_h=1.13,dormers=2,detail=1,seed=210+i)
+               roof_h=1.13,dormers=2,slate_dormers=True,detail=1,seed=210+i)
 
 # Continue the same waterside blocks beyond the wide camera. The eastern
 # frontage also turns away from the bridge as the river bends upstream.
-for side,start,a in [(-1,29.12,.083),(1,26.59,-.708)]:
+for side,start,a in [(-1,29.12,.083),(1,26.74,-.708)]:
     for i in range(7):
         x=side*(start+(i+1)*3.672*cos(a))
         d=bank_d(x)+3.86/cos(a)
-        city_house(x,d,.383,3.661,2.68,3.607+.362*cos(i*1.831),plaster[(3*i+side)%9],
+        lots.reserve(x,d,3.661,2.89,a,fixed=True)
+        city_house(x,d,.383,3.485,2.68,3.607+.362*cos(i*1.831),plaster[(3*i+side)%9],
                    ('hip','gable','mansard')[i%3],a,floors=3,bays=5,
                    roof_mat='tile' if i%3 else 'redtile',roof_h=1.108,
-                   dormers=1+(i%3),detail=1,seed=431+i*side)
+                   dormers=1+(i%3),slate_dormers=True,detail=1,seed=431+i*side)
 
 group('10  •  Rooftops')
+def townhouse(x,d,base,w,b,h,wall,roof,rot,**details):
+    # Keep a continuous eaves line on each street but leave space for
+    # the corners where two streets meet. Narrow only the end houses.
+    while w>1.02 and b>1.04:
+        if lots.reserve(x,d,w+.17,b+.215,rot):
+            break
+        w-=.08
+        b-=.036
+    else:
+        return
+    # On a hillside measure the whole footprint. Run the stone plinth
+    # down to the low corner without moving the windows or the roof.
+    if d>9:
+        low=min(hill(x+u*cos(rot)-v*sin(rot),d+v*cos(rot)+u*sin(rot))
+                for u in (-w/2,0,w/2) for v in (-b/2,0,b/2))-.139
+        if low<base:
+            block(frame(x,d,base,rot),0,0,(low-base)/2,w+.064,b+.064,base-low+.02,limestone)
+    city_house(x,d,base,w,b,h,wall,roof,rot,slate_dormers=True,**details)
+
 def street(left,right,d,h,spread,detail,depth=2.11):
     x=left
     while right-x>1.12:
@@ -920,23 +971,35 @@ def street(left,right,d,h,spread,detail,depth=2.11):
         if right-x-w<1.21:w=right-x
         offset=houses.uniform(-.52,.52)
         u=x+w/2
-        v=d+offset*.523+.347*sin(.867*u+d*.266)
+        v=d+offset*.301+.243*sin(.867*u+d*.266)
         v+=max(0,min(quay_offset,5.87-d*.488))
         rise=h+houses.uniform(-spread,spread)+.34*sin(.678*u+.52*d)
         if d<0:rise-=.47*exp(-((u+4.9)/3.67)**2)
         base=hill(u,v)-(.117 if v<10 else .241)
         roof=houses.choice(['hip','gable','gable','hip','mansard','front','hip'])
-        rot=houses.uniform(-.247,.279)+.145*cos(u+d)
+        rot=houses.uniform(-.116,.132)+.077*cos(u+d)
         crown=houses.uniform(.631,1.06) if d<5 else houses.uniform(.423,.821)
-        city_house(u,v,base,w*.938,depth*houses.uniform(.781,1.018),rise,houses.choice(plaster),
-                   roof,rot,floors=max(2,round(rise/1.054)),bays=round(w/.578),
-                   roof_mat=houses.choice(['tile','redtile','tile','redtile','Tiled roof']),
-                   roof_h=crown,detail=detail,dormers=houses.choice([0,0,1,1,2]),door=d<4,
-                   chimney=houses.choice([1,1,2]),seed=round((u+47)*83+d*94))
+        width,b=fit_plot(w,depth*houses.uniform(.934,1.072),rot,.102)
+        townhouse(u,v,base,width,b,rise,houses.choice(plaster),roof,rot,
+                  floors=max(2,round(rise/1.054)),bays=round(width/.578),
+                  roof_mat=houses.choice(['tile','redtile','tile','redtile','Tiled roof']),
+                  roof_h=crown,detail=detail,dormers=houses.choice([0,0,1,1,2]),door=d<4,
+                  chimney=houses.choice([1,1,2]),seed=round((u+47)*83+d*94))
         x+=w
 
+# Start at the corners, keeping the return façades on the outer lanes.
+for side in (-1,1):
+    for i,(d,h,w) in enumerate([(1.3,4.12,3.82),(4.07,4.58,3.54),
+                                (7.35,3.81,3.42),(10.59,3.34,3.956),(13.61,3.65,4.331)]):
+        x=side*(21.76+.179*sin(i))
+        v=d-(9.64 if side>0 and i==0 else 5.67 if side>0 and i==1 else 0)
+        townhouse(x,v,hill(x,v)-.153,w,2.504,h,plaster[i*2],
+                  ['hip','gable','hip','front','gable'][i],.16*side,
+                  floors=3,bays=6,roof_mat='tile' if i%2 else 'redtile',roof_h=1.024,
+                  dormers=i%3,detail=0,seed=52+i)
+
 street(-20.22,5.08,-7.771,3.988,.51,1,2.137)
-street(9.37,20.45,-12.532,4.432,.58,1,2.221)
+street(11.62,20.03,-12.532,4.432,.58,1,2.221)
 street(-20.0,19.987,-3.541,3.443,.541,1)
 street(-20.1,-8.614,1.552,3.645,.631,1)
 street(-.893,19.979,1.541,3.362,.376,1)
@@ -946,18 +1009,8 @@ street(-19.944,-9.454,15.71,1.829,.313,0,1.435)
 street(7.338,20.134,15.695,1.98,.412,0,1.373)
 for x,d,w,l,h in [(-2.863,14.252,2.153,1.246,1.533),(3.336,13.117,2.649,1.317,1.943),
                   (6.094,14.892,1.624,1.478,1.576),(-6.27,15.179,2.012,1.42,1.615)]:
-    city_house(x,d,hill(x,d)-.284,w,l,h,'cream','hip',rot=.13,floors=2,bays=5,
-               roof_mat='redtile',roof_h=.656,detail=0)
-# Follow the outer bends of the quay beyond the end of the central streets.
-for side in (-1,1):
-    for i,(d,h,w) in enumerate([(1.3,4.12,3.82),(4.07,4.58,3.54),
-                                (7.35,3.81,3.42),(10.59,3.34,3.956),(13.61,3.65,4.331)]):
-        x=side*(21.424+.179*sin(i))
-        v=d-(9.64 if side>0 and i==0 else 5.67 if side>0 and i==1 else 0)
-        city_house(x,v,hill(x,v)-.153,w,2.504,h,plaster[i*2],
-                   ['hip','gable','hip','front','gable'][i],.16*side,
-                   floors=3,bays=6,roof_mat='tile' if i%2 else 'redtile',roof_h=1.024,
-                   dormers=i%3,detail=0,seed=52+i)
+    townhouse(x,d,hill(x,d)-.284,w,l,h,'cream','hip',.13,floors=2,bays=5,
+              roof_mat='redtile',roof_h=.656,detail=0)
 # Additional streets beyond the riverside row cover the wide view.
 for left,right in [(-51.337,-23.61),(23.83,42.117)]:
     for d,h in [(-6.717,3.612),(.823,3.968),(7.764,3.328),(13.91,3.11)]:
@@ -965,8 +1018,7 @@ for left,right in [(-51.337,-23.61),(23.83,42.117)]:
 street(23.62,40.111,-16.02,4.292,.427,0,3.168)
 street(26.74,40.416,-23.11,3.762,.616,0,3.274)
 # Smaller spires and onion lanterns punctuate the distant side streets.
-for x,d,z,w,h in [(-13.8,5.41,.411,1.224,5.371),(2.4,4.617,.421,.65,4.756),
-                  (11.2,8.483,.535,.96,4.671),(16.39,14.84,1.217,.725,3.932)]:
+for x,d,z,w,h in spires:
     b=frame(x,d+max(0,5.87-d*.488),z,.17)
     block(b,0,0,h*.5,w,w,h,limestone)
     block(b,0,0,h,w*1.127,w*1.127,.112,rim)
@@ -1025,7 +1077,7 @@ def landing(chain,outer,z,width,openings=()):
             if start and any(abs(j-i)<=1 for i in openings): continue
             path=[a+edge[j]*start,b+edge[j+1]*start,b+edge[j+1]*end,a+edge[j]*end]
             orn.prism([p-up*.035 for p in path],[p+up*h for p in path],mat)
-        city_quay(x,d,u,v,z+.049,z-level+.45,.461,'stone')
+        city_quay(x,d,u,v,z+.049,z-level+.45,.461,'stone',solid_wall=True)
         if j not in openings:
             city_rail(x,d,u,v,z+.049,.548)
 
@@ -1126,11 +1178,15 @@ for i in range(123):
     x=plants.uniform(-17.91,17.91)
     d=plants.uniform(11.71,18.831)
     h=plants.uniform(.715,1.726)+.177*sin(3.1*x)
-    linden(x,d,hill(x,d)-.089,h,plants.uniform(.877,1.414))
+    spread=plants.uniform(.877,1.414)
+    if lots.fits(x,d,.36*h,.36*h):
+        linden(x,d,hill(x,d)-.089,h,spread)
 for i in range(43):
     x=plants.uniform(-9.861,9.751)
     d=plants.uniform(15.41,18.447)
-    linden(x,d,hill(x,d)-.16,plants.uniform(1.37,2.326),plants.uniform(.97,1.32))
+    h,spread=plants.uniform(1.37,2.326),plants.uniform(.97,1.32)
+    if lots.fits(x,d,.36*h,.36*h):
+        linden(x,d,hill(x,d)-.16,h,spread)
 # Keep the large lindens on the open river walk, clear of the houses.
 for x,h in [(-20.423,3.378),(-17.64,4.13),(-14.23,3.22),(-10.93,4.93),(-8.112,3.47),(-3.649,2.98),
             (.581,3.29),(3.731,3.55),(8.883,4.56),(12.321,3.796),(14.134,2.781),(17.3,5.252),
@@ -1144,8 +1200,8 @@ crowns.flush('Prague • orchard shade',True)['breeze'] = .16
 
 # Keep the nearest vault clear. The large trees cluster around the
 # garden and the outside bend, away from the reflections in the river.
-for x,d,h in [(-35.42,-39.95,4.872),(-32.182,-37.97,4.618),(-29.832,-42.682,4.938),
-              (-27.232,-40.879,3.974),(-23.158,-43.771,4.069),(-21.332,-46.423,3.498),
+for x,d,h in [(-35.42,-39.95,4.872),(-33.582,-38.92,4.618),(-29.832,-42.682,4.938),
+              (-27.832,-41.479,3.974),(-23.158,-43.771,4.069),(-21.332,-46.423,3.498),
               (-20.614,-52.792,3.417),(-23.091,-57.741,4.585),(-23.663,-54.441,4.021),
               (-25.71,-61.414,4.821),(-27.821,-58.54,3.381),(-20.18,-66.941,3.862),
               (-19.43,-73.629,3.58),(-22.193,-77.482,4.628),(-19.514,-84.543,3.765),
@@ -1308,7 +1364,10 @@ for x0 in (-52,-46,-41,-33,-29,-24,-17,-11,6,12,18,23,32,41,48):
         w = prng.uniform(.64,1.53)
         x += w+prng.uniform(.01,.23)
         d = prng.uniform(37.4,42.3)
-        lane.house(x,d,praha(x,d)-.37,w,.87,prng.uniform(.9,1.39),3,
-                   prng.choice(('stone','cream','white','sandstone','ochre')),
-                   prng.choice(('redtile','slate','tile','tile')),
-                   prng.uniform(-.49,.45),style='hip',rise=.226,bays=3,chimneys=0)
+        h=prng.uniform(.9,1.39)
+        wall=prng.choice(('stone','cream','white','sandstone','ochre'))
+        roof=prng.choice(('redtile','slate','tile','tile'))
+        rot=prng.uniform(-.49,.45)
+        if lots.reserve(x,d,w+.059,.93,rot):
+            lane.house(x,d,praha(x,d)-.37,w,.87,h,3,wall,roof,rot,
+                       style='hip',rise=.226,bays=3,chimneys=0)

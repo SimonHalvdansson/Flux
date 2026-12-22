@@ -89,6 +89,8 @@ def marble(corners,cols,rows,thickness,edge=True):
 
 def curtain(bl,br,tr,tl,bays,levels=2,posts=.052):
     mesh('Fjord glazing',[bl,br,tr,tl],[(0,1,2,3)],glazing)
+    # Return the glass fins into the gallery, normal to each frontage.
+    offset = up.cross(br-bl).normalized()*.173
     for i in range(bays+1):
         u = i/bays
         a,b = bl.lerp(br,u),tl.lerp(tr,u)
@@ -98,7 +100,6 @@ def curtain(bl,br,tr,tl,bays,levels=2,posts=.052):
         beam(a,b,width,'Patinated frame',h=width*1.28)
         if i%3==0 and b.z-a.z>2:
             # The curtain is stiffened by deep glass fins.
-            offset = xyz(0,.173,0)
             mesh('Glass fin',[a,b,b+offset,a+offset],[(0,1,2,3)],glazing)
     for j in range(levels+1):
         t = j/levels
@@ -136,6 +137,8 @@ plate('Opera quay',[v-up*.14 for v in quay]+[xyz(14.7,11,-.14),xyz(-10.12,11,-.1
 plate('Promenade',quay+[xyz(14.7,10.97,0),xyz(-10.12,10.97,0)],.16,'Pearl marble')
 group('10  •  Harbour promenade')
 # The granite beds follow the quay, with staggered joints.
+beds.face([corner(x,j)-up*.005 for x,j in
+           ((-10.11,0),(14.69,0),(14.69,6),(-10.11,6))],0)
 piazza = Batch(['Pearl marble','Museum limestone','Cloud marble'])
 for j in range(6):
     for i in range(34):
@@ -162,14 +165,24 @@ nt.links.new(taper.outputs[0],mix.inputs[0])
 nt.links.new(nt.nodes.new('ShaderNodeBsdfTransparent').outputs[0],mix.inputs[1])
 nt.links.new(nt.nodes['Principled BSDF'].outputs[0],mix.inputs[2])
 nt.links.new(mix.outputs[0],nt.nodes['Material Output'].inputs[0])
+
+# Measure coping and masonry along the diagonal. Stagger the joints by
+# half a stone, cutting both ends back to the corners of the quay.
+def course(n, stagger=False):
+    for i in range(n+int(stagger)):
+        u = i-.5*stagger
+        a = -10.12+24.82*max(u,0)/n
+        b = -10.12+24.82*min(u+1,n)/n
+        yield (a+b)*.5, (b-a)*sqrt(1+.49**2)-.012
+
 for j in range(2):
-    for i in range(36):
-        x = -9.78+i*.696 + .27*j
-        box(xyz(x,edge_d(x)-.07,-.402-j*.286),(.753,.122,.272),
-            choose(['Slate paver','Interlock','Interlock','Interlock']),.008,-yaw-atan2(.49,1))
-for i in range(30):
-    x = -9.72+i*.835
-    box(xyz(x,edge_d(x),-.103),(.92,.39,.211),'Museum limestone',.013,-yaw-atan2(.49,1))
+    stones = [choose(['Slate paver','Interlock','Interlock','Interlock']) for _ in range(36)]
+    for i,(x,length) in enumerate(course(36,j==1)):
+        box(xyz(x,edge_d(x)-.07,-.369-j*.306),(length,.122,.294),
+            stones[i%36],.008,-yaw-atan2(.49,1),'Quay blocks')
+for x,length in course(30):
+    box(xyz(x,edge_d(x),-.103),(length,.39,.211),'Museum limestone',.013,
+        -yaw-atan2(.49,1),'Quay blocks')
 for i in range(15):
     x = -9.62 + i*1.695
     p = xyz(x,edge_d(x)+.37,.008)
@@ -204,9 +217,15 @@ plate('East slope',[C,T,G],.254,'Pearl marble')
 plate('Return slope',[T,V,G],.254,'Pearl marble')
 marble((H,I,K,L),12,8,.59)
 plate('East canopy',[I,J,K],.59,'Pearl marble')
-plate('West terraces',[A,D,L,xyz(-9.3,4.76,4.32)],.38,'Bianco Carrara')
+# A single plane for the west return. The end of the upper fold at L
+# sets the fall of the whole terrace, including the outer glazing.
+W = on_plane(A,D,L,xyz(-9.3,4.76,0))
+plate('West terraces',[A,D,L,W],.38,'Bianco Carrara')
 M,N = xyz(13.96,-4.31,.06),xyz(13.46,8.86,1.82)
-plate('East return',[V,M,N,G],.29,'Bianco Carrara')
+# The east ramp is a fold, with a deliberate crease running from the
+# end of the clerestory down to the corner of the rehearsal wing.
+plate('East return',[V,M,N],.29,'Bianco Carrara')
+plate('East return',[V,N,G],.29,'Bianco Carrara')
 plate('Low wing',[E,M,F],.29,'Pearl marble')
 # Glazing extends right down to the points where the two roofs meet.
 base_a = A-up*A.z
@@ -214,7 +233,7 @@ tip = A.lerp(B,.915)
 curtain(base_a,tip-up*tip.z,tip-up*.433,A-up*.433,12,3,.064)
 curtain(D,C,I-up*.579,H-up*.579,13,3,.063)
 curtain(C,G,J-up*.579,I-up*.579,9,3,.063)
-curtain(xyz(-9.3,4.76,0),base_a,A-up*.43,xyz(-9.3,4.76,3.94),8,3)
+curtain(W-up*W.z,base_a,A-up*.38,W-up*.38,8,3)
 curtain(G,N,xyz(13.46,8.86,3.13),J-up*.58,4,2)
 curtain(M-up*M.z,N-up*N.z,N,M,9,1)
 stop = T.lerp(V,.239)
@@ -236,7 +255,7 @@ fly_angle = -yaw-atan2(.419,.908)
 box(stage(0,0,3.992),(5.56,5.02,7.99),'Dark sheet metal',.025,fly_angle)
 group('10  •  Fly tower cladding')
 # Close the backstage volume to the stepped soffits at the rear.
-backstage = [xyz(-9.3,4.76,4.32), L, K, xyz(13.46,8.86,3.72)]
+backstage = [W, L, K, xyz(13.46,8.86,3.72)]
 for a,b in zip(backstage,backstage[1:]):
     base,end = a-up*a.z,b-up*b.z
     mesh('Rehearsal wing',[base,end,b,a],[(0,1,2,3)],'Museum limestone')
@@ -549,20 +568,20 @@ def office(x,d,w,l,h,turn,floors,bays,finish,style):
 
 # Offset spines of white concrete, tinted glazing and recessed timber fins.
 for specs in [
-    (-18.27,17.84,3.6,3.43,4.6,-.36,10,9,'Sand white','stack'),
-    (-14.75,20.18,2.25,2.44,5.04,-.41,11,7,'Umber','wood'),
-    (-11.79,21.4,3.06,2.82,3.72,-.27,8,8,'Ocean','glass'),
-    (-7.92,21.8,2.53,2.32,5.04,-.39,10,9,'Mill aluminium','marble'),
-    (-5.22,21.24,1.53,2.18,3.74,-.47,8,5,'Umber','stack'),
-    (-2.64,21.65,2.59,2.12,4.81,-.39,10,8,'Champagne','wood'),
-    (.37,21.77,2.25,2.64,3.97,-.46,9,7,'Sand white','marble'),
-    (3.73,21.75,3.18,2.92,3.33,-.44,8,9,'Ceramic','stack'),
-    (7.29,20.96,2.71,2.43,3.62,-.31,9,7,'Mill aluminium','glass'),
-    (10.39,21.52,2.64,3.28,3.13,-.18,8,8,'Champagne','marble'),
-    (14.67,22.1,3.56,3.14,4.57,-.36,10,9,'Ocean','stack'),
+    (-18.42,17.85,3.6,3.43,4.6,-.36,10,9,'Sand white','stack'),
+    (-15.0,20.27,2.25,2.44,5.04,-.41,11,7,'Umber','wood'),
+    (-11.53,21.33,3.06,2.82,3.72,-.27,8,8,'Ocean','glass'),
+    (-8.02,21.84,2.53,2.32,5.04,-.39,10,9,'Mill aluminium','marble'),
+    (-5.51,21.3,1.53,2.18,3.74,-.47,8,5,'Umber','stack'),
+    (-2.6,21.69,2.59,2.12,4.81,-.39,10,8,'Champagne','wood'),
+    (.44,21.71,2.25,2.64,3.97,-.46,9,7,'Sand white','marble'),
+    (3.95,21.68,3.18,2.92,3.33,-.44,8,9,'Ceramic','stack'),
+    (7.27,20.96,2.71,2.43,3.62,-.31,9,7,'Mill aluminium','glass'),
+    (10.47,21.51,2.64,3.28,3.13,-.18,8,8,'Champagne','marble'),
+    (14.64,21.7,3.56,3.14,4.57,-.36,10,9,'Ocean','stack'),
     (18.23,20.8,2.17,3.18,4.29,-.47,9,5,'Ceramic','glass'),
-    (-15.4,14.68,4.17,3.52,2.96,-.34,8,10,'Sand white','glass'),
-    (-10.89,14.72,3.94,3.45,3.81,-.23,9,9,'Umber','wood'),
+    (-14.98,14.46,4.17,3.52,2.96,-.34,8,10,'Sand white','glass'),
+    (-10.31,14.58,3.94,3.45,3.81,-.23,9,9,'Umber','wood'),
     (-5.11,16.87,2.87,2.71,4.32,-.4,10,8,'Ceramic','glass'),
     (-.46,16.76,2.36,2.53,4.04,-.48,9,7,'Titanium','glass'),
     (4.52,16.32,3.26,2.91,3.84,-.33,8,8,'Champagne','marble'),
@@ -575,27 +594,27 @@ for specs in [
 # Continue the street beyond both panoramic edges without changing the
 # placement of the portrait trees and hillside cottages.
 street_state = rng.getstate()
-office(-21.71,21.28,3.16,2.92,3.72,-.27,8,8,'Ocean','glass')
-office(-20.17,13.78,3.85,2.58,2.68,-.28,6,9,'Umber','wood')
-office(21.81,20.52,3.33,2.84,4.63,-.38,10,9,'Mill aluminium','marble')
-office(21.94,15.26,3.18,2.72,2.84,-.28,6,8,'Ocean','glass')
-office(25.42,20.31,3.06,2.87,3.84,-.32,8,8,'Champagne','wood')
-office(-25.39,20.65,3.45,2.83,4.41,-.37,10,9,'Mill aluminium','marble')
-office(25.28,15.13,2.98,2.85,3.21,-.28,7,7,'Umber','wood')
-office(-23.98,14.27,3.18,3.02,3.82,-.28,8,6,'Ceramic','stack')
-office(-27.49,14.59,3.06,2.87,2.96,-.29,7,8,'Ocean','glass')
+office(-21.41,21.28,3.16,2.92,3.72,-.27,8,8,'Ocean','glass')
+office(-19.93,13.73,3.85,2.58,2.68,-.28,6,9,'Umber','wood')
+office(21.59,20.59,3.33,2.84,4.63,-.38,10,9,'Mill aluminium','marble')
+office(21.89,15.28,3.18,2.72,2.84,-.28,6,8,'Ocean','glass')
+office(25.25,20.28,3.06,2.87,3.84,-.32,8,8,'Champagne','wood')
+office(-25.38,20.67,3.45,2.83,4.41,-.37,10,9,'Mill aluminium','marble')
+office(25.33,15.11,2.98,2.85,3.21,-.28,7,7,'Umber','wood')
+office(-24.02,14.27,3.18,3.02,3.82,-.28,8,6,'Ceramic','stack')
+office(-27.69,14.65,3.06,2.87,2.96,-.29,7,8,'Ocean','glass')
 for specs in [
-    (-29.37,20.78,3.72,3.25,4.73,-.25,10,8,'Umber','wood'),
-    (-33.55,21.32,3.42,3.81,3.18,-.28,7,8,'Sand white','stack'),
-    (-37.91,20.66,4.19,2.78,4.41,-.21,9,9,'Ocean','glass'),
-    (-42.21,19.8,3.67,3.22,3.52,-.18,8,8,'Champagne','wood'),
-    (-46.44,19.23,3.91,2.68,3.65,-.23,8,9,'Ceramic','glass'),
+    (-29.52,20.82,3.72,3.25,4.73,-.25,10,8,'Umber','wood'),
+    (-33.62,21.41,3.42,3.81,3.18,-.28,7,8,'Sand white','stack'),
+    (-38.09,20.69,4.19,2.78,4.41,-.21,9,9,'Ocean','glass'),
+    (-42.56,19.86,3.67,3.22,3.52,-.18,8,8,'Champagne','wood'),
+    (-46.86,19.31,3.91,2.68,3.65,-.23,8,9,'Ceramic','glass'),
     (-32.41,15.12,4.24,3.82,2.38,-.19,5,9,'Mill aluminium','marble'),
     (-37.89,14.55,4.86,3.09,3.03,-.23,7,10,'Umber','wood'),
     (-43.12,14.67,4.13,2.92,2.74,-.06,6,9,'Titanium','glass'),
-    (29.28,21.77,3.53,3.12,4.07,-.25,9,8,'Sand white','stack'),
-    (33.14,21.08,3.1,3.53,3.57,-.25,8,7,'Ocean','glass'),
-    (37.06,21.33,3.82,3.12,4.49,-.21,10,8,'Umber','wood'),
+    (29.47,21.78,3.53,3.12,4.07,-.25,9,8,'Sand white','stack'),
+    (33.22,21.05,3.1,3.53,3.57,-.25,8,7,'Ocean','glass'),
+    (37.17,21.31,3.82,3.12,4.49,-.21,10,8,'Umber','wood'),
     (41.94,21.17,4.64,3.04,3.88,-.25,8,9,'Mill aluminium','marble'),
     (46.83,20.04,3.48,2.94,3.62,-.14,8,8,'Champagne','glass'),
     (30.35,15.16,4.68,3.35,2.91,-.17,6,10,'Ceramic','glass'),
@@ -926,7 +945,7 @@ for edge in (left,right):
 # a human scale. Place their shoes directly on the promenade stones.
 group('10  •  On the marble steps')
 def visitor_on_quay(x,inset,angle,h,coat,scarf,skin,stride=0):
-    origin = xyz(x,edge_d(x)+inset,.011)
+    origin = xyz(x,edge_d(x)+inset,.008)
     front = xyz(cos(angle),sin(angle),0)
     side = up.cross(front)
     def point(u,v,z):
@@ -1089,10 +1108,10 @@ for z,w,l,h,m in ((7.835,1.69,2.03,.28,'Office blue'),(8.017,1.77,2.14,.092,'Mil
     box(xyz(-7.22,25.04,z),(w,l,h),m,.007,-.43-yaw)
 for x in (-7.436,-7.214):
     rod(xyz(x,25.11,8.19),xyz(x,25.11,8.661),.018,'Titanium',.009,n=5)
-office(-9.61,24.96,2.18,2.14,5.34,-.37,15,7,'Mill aluminium','marble')
-office(13.47,25.16,2.18,2.49,5.58,-.312,15,6,'Ocean','stack')
-office(16.2,25.81,2.13,2.48,6.25,-.329,18,7,'Champagne','wood')
-office(-26.25,25.33,2.94,2.48,5.48,-.32,14,6,'Ceramic','marble')
+office(-9.76,25.02,2.18,2.14,5.34,-.37,15,7,'Mill aluminium','marble')
+office(13.4,25.57,2.18,2.49,5.58,-.312,15,6,'Ocean','stack')
+office(16.3,25.8,2.13,2.48,6.25,-.329,18,7,'Champagne','wood')
+office(-26.38,25.32,2.94,2.48,5.48,-.32,14,6,'Ceramic','marble')
 office(30.92,25.53,2.24,2.03,5.665,-.238,16,6,'Ocean','glass')
 for i,(d,haze) in enumerate(((26.27,.083),(29.65,.141),(32.42,.229))):
     lane = District('Oslo • Grønlikaia',1848+i,haze)
@@ -1111,10 +1130,16 @@ for i,(d,haze) in enumerate(((26.27,.083),(29.65,.141),(32.42,.229))):
         base = .15 if i==0 else elevation(mid,s)-.59
         floors = pick.choice((6,7,8,9)) if i==0 else pick.choice((4,5,6))
         tall = .49*floors if i==0 else .55+floors*(.45-.065*i)
-        lane.house(mid,s,base,w,1.56-.17*i,tall,floors,
+        # Fit the rotated footprint, including eaves, between its two
+        # neighbours. Keep the existing rhythm of windows and dormers.
+        angle = .151*sin(mid*.463)-.055
+        depth = 1.56-.17*i
+        fit = (w-.054)/(w*cos(angle)+depth*abs(sin(angle)))
+        bays = max(2,round(w*floors/(tall*.82)))
+        lane.house(mid,s,base,w*fit,depth*fit,tall,floors,
                    pick.choice(('redbrick','brick','rose','cream','white','ochre','sage','stone')),
                    pick.choice(('zinc','copper','slate','redtile','tile','slate')),
-                   .151*sin(mid*.463)-.055,
+                   angle,bays=bays,
                    style=pick.choice(('hip','gable','hip','flat')), dormers=(i==0))
     if i==1:
         lane.lantern(9.13,d,elevation(9.13,d)-.49,4.652,1.286,'redbrick',rot=.14)

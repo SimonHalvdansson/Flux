@@ -344,6 +344,15 @@ def deck(x):
     return high+max(.0,.947*(1.-r*r))
 
 
+def lane(x,d,wheelbase):
+    """Pitch the wheelbase to the actual gradient of the Pont Neuf."""
+    a,b = deck(x-.5*wheelbase),deck(x+.5*wheelbase)
+    f = bridge.child(x,d,.5*(a+b)+.021)
+    f.x = (bridge.x*wheelbase+bridge.z*(b-a)).normalized()
+    f.z = f.x.cross(f.d)
+    return f
+
+
 def block(f,x0,x1,d,b,z0,z1,h,mat):
     slope = [(x0,z0-h),(x1,z1-h),(x1,z1),(x0,z0)]
     f.prism(slope,d-.5*b,b,mat)
@@ -554,10 +563,17 @@ def chapel():
 def quays():
     # The riverbank joins the distant slope at a fixed world depth.
     rear = [(x,(26.137-origin[1]-x*sn)/cs,high) for x in (56.,-56.)]
-    road = city.child(name='Road bed • Saint-Cyprien')
+    # Bake the fountain paving onto its ground, including the circular
+    # inlays that would obscure a separate chart of the bare pavement.
+    road = city.child(name='Road bed')
     road.face([(-56.,.0,high),(56.,.0,high)]+rear,'Pavement')
-    road.box(.0,.031,.559,112.,.26,1.661,'Quay wall')
     road.box(.0,-.026,1.357,112.,.254,.084,'Limestone')
+    # Short bays retain the bond in the stonework along the waterline.
+    wall = city.child(name='Quai • Saint-Cyprien')
+    for i in range(16):
+        x = (i-7.5)*7.
+        wall.box(x,.031,.534,7.,.26,1.611,'Quay wall')
+        wall.box(x,-.103,.123,7.,.033,.293,'Soubassement')
 
 
 def eaves(f,w,b,rise,tone,rng,n=1):
@@ -744,7 +760,7 @@ def plane(f,h,r,rng,close=False):
                 crown.tube(elbow,(x+.061,d-.247,z-.141),.011*h,bark,.006*h,n=4)
         tone = min(6,golden+int(2.641*t)+rng.randint(0,2))
         mat = 'Plane leaf %d'%tone
-        crown.lump(x,d,z,spread,1.119*spread,1.081*spread,mat,rng,n=7)
+        crown.spray(x,d,z,spread,1.119*spread,1.081*spread,mat,rng,n=7,close=close)
         if close or not i%2:
             for j in range(13 if close else 4):
                 q = a+j*2.411
@@ -784,7 +800,7 @@ def poplar(f,h,r,rng):
             crown.tube((u*t,v*t,z-.167*h),(x,d,z),.013*h,'Plane tree',.004*h,n=4)
         tone = min(6,high+int(3.536*t)+rng.randint(0,2))
         mat = 'Poplar leaf %d'%tone
-        crown.lump(x,d,z,w*.939,w*.87,h*(.116+.061*s),mat,rng,n=6)
+        crown.spray(x,d,z,w*.939,w*.87,h*(.116+.061*s),mat,rng)
 
 
 def cours():
@@ -1189,7 +1205,7 @@ def walk(d):
 def wheels(f,w,r,h):
     for s in (-1,1):
         u = f.child(d=.5*s*w)
-        u.tube((.0,-.024,h),(.0,.024,h),r,'Black paint',n=9)
+        u.tube((.0,-.024,h),(.0,.024,h),r,'Black paint',n=12)
         u.tube((.0,-.028,h),(.0,.028,h),r*.617,'Tin',n=8)
         u.tube((.0,-.031,h),(.0,.031,h),r*.297,'Lapis',n=8)
 
@@ -1211,7 +1227,7 @@ def minibus(f):
         panel(end,.0,-.004,.357,.211,.043,'Amber')
         for u in (-1,1):
             panel(end,.106*u,-.011,.131,.069,.047,'Lamp glass' if s<0 else 'Scarlet')
-        wheels(f.child(.366*s),.307,.076,.073)
+        wheels(f.child(.366*s),.307,.076,.076)
 
 
 def bicycle(f,rng):
@@ -1256,9 +1272,9 @@ def bridgeheads():
         tone = rng.choice(('Hôtel-Dieu','Rose','Ochre wash','Butter'))
         maison(bridge.child(u,v,high,name='Quai des arts'),3.157,2.837,
                rng.uniform(2.19,2.99),3,tone,rng.choice(('Clay','Maroon')),rng,False)
-    minibus(bridge.child(-5.936,.291,deck(-5.936)+.021))
+    minibus(lane(-5.936,.291,.732))
     for u,v in ((1.73,-.503),(2.176,-.551),(9.324,.571),(-13.782,-.529)):
-        bicycle(bridge.child(u,v,deck(u)+.023,turn=0. if v<0. else 180.),rng)
+        bicycle(lane(u,v,.198).child(turn=0. if v<0. else 180.),rng)
     # Round paved square at the western foot and the waterworks tower beyond.
     f = city.child(-24.39,1.877,high,name='Marble tiles • Saint-Cyprien')
     for z,r,mat in ((.009,1.734,'Mica'),(.041,1.674,'Pale courses'),

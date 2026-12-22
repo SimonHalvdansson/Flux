@@ -103,6 +103,16 @@ class ModelRendererTest {
     private fun ModelData.point(v: Int, axis: Int) = origin[axis] + size[axis] * (word(v, axis) / 65535f)
     private fun ModelData.vertex(i: Int) = buffer.getInt(vertexBytes + 4 * i)
 
+    @Test
+    fun spillwayMotionStartsAtTheLipAndReachesThePool() {
+        val mesh = assets.resolve(Scene.HYDRO.modelPath(false) + "mesh.bin")
+        val data = mesh.inputStream().use(::ModelData)
+        val water = (0 until data.vertices).filter { data.word(it, 5) == 260 }
+        assertEquals(SPILLWAY_LIP, water.maxOf { data.point(it, 2) }, .002f)
+        // The lowest row of the mesh includes a few centimetres of spray.
+        assertEquals(SPILLWAY_LIP - SPILLWAY_DROP, water.minOf { data.point(it, 2) }, .05f)
+    }
+
     // Intersect the opaque triangles with three lines just inside the frame.
     // Looking down on the first tab used to expose sky *below* the Vltava.
     // Check the uncropped camera so zoom and the bottom card cannot hide it.

@@ -63,19 +63,67 @@ def frieze(b, x, y, rows, finish):
               for z,w,d in rows],finish)
 
 
-def strollers(label, seed, paths, palette, scale=.38):
+def ribbed_roof(b, x, y, eave, ridge, seams, finish, trim, width=.034):
+    """Pitch two slopes between (z, length, depth) courses.
+
+    The ribs share their edges with the roof. Keeping their undersides
+    out of the texture bake avoids dark flecks on the narrow seams.
+    """
+    z,w,d = eave
+    h,W,D = ridge
+    sections = [(x-w/2,x-W/2,0.)]
+    for u in seams:
+        sections.extend([(u-width/2,u-width/2,0.),(u,u,width*.85),
+                         (u+width/2,u+width/2,0.)])
+    sections.append((x+w/2,x+W/2,0.))
+    for s in (-1,1):
+        face = (0,1,2,3) if s<0 else (3,2,1,0)
+        for (u,U,a),(v,V,c) in zip(sections,sections[1:]):
+            b.add([(u,y+s*d/2,z+a),(v,y+s*d/2,z+c),
+                   (V,y+s*D/2,h+c),(U,y+s*D/2,h+a)],
+                  [face], trim if a or c else finish)
+        for u,_,lift in sections:
+            if lift:
+                for v,Z,sign in ((s*d/2,z,s),(s*D/2,h,-s)):
+                    b.add([(u-width/2,y+v,Z),(u+width/2,y+v,Z),(u,y+v,Z+lift)],
+                          [(0,1,2) if sign<0 else (2,1,0)],trim)
+    ends = [[(x+s*length/2,y+t*depth/2,level)
+             for s,t in ((-1,-1),(1,-1),(1,1),(-1,1))]
+            for level,length,depth in (eave,ridge)]
+    b.add(ends[0]+ends[1],[(0,3,2,1),(4,5,6,7),(1,2,6,5),(3,0,4,7)],finish)
+
+
+def palm_stem(palms, root, tilt, r):
+    """Taper a feather palm, with a slight flare at each leaf scar."""
+    def bark(t,w):
+        x,d,z=root+tilt*t
+        return [(x+w*r*cos(j*pi/4),d+w*r*sin(j*pi/4),z) for j in range(8)]
+    base=bark(0,1.08)
+    for i in range(11):
+        t=.024+i*.063
+        neck=bark(t,.979-.021*i)
+        lip=bark(t+.019,1.103-.02*i)
+        rings(palms,[base,neck],'Date palm',False)
+        rings(palms,[neck,lip],'Dry frond',False)
+        base=lip
+    rings(palms,[base,bark(.726,.724)],'Date palm',False)
+
+
+def strollers(label, seed, paths, palette, scale=.38, *, ground=None):
     """Pairs and small groups, clustered on the walk rather than the road.
 
     Paths supply the ground under each group centre in camera coordinates.
+    For sloping paths, ground(x, d, z) can adjust it at each pair of feet.
     Body height varies relative to scale (the typical adult height).
     """
     b = city_parts()
     rng = Random(seed)
-    for x,d,z,count in paths:
+    for x,d,level,count in paths:
         a = rng.uniform(0,2*pi)
         for j in range(count):
             k = (j-(count-1)/2)*scale*.4
             u, v = x+k*cos(a), d+k*sin(a)
+            z = level if ground is None else ground(u, v, level)
             h = scale*rng.uniform(.88,1.12)
             if j>=2: h *= rng.uniform(.64,1.)
             clothes = rng.choice(palette)
@@ -88,6 +136,11 @@ def strollers(label, seed, paths, palette, scale=.38):
             b.vertical(u,v,z+h*.81,z+h*.96,h*.061,skin,h*.085,n=6)
             b.vertical(u,v,z+h*.92,z+h,h*.095,rng.choice(['49342a','322a23','c9a279']),h*.067,n=6)
     return b.draw(label,0,0,0)
+
+
+def tyre_offset(length):
+    """Height of the bottom of the ten-sided tread above the car origin."""
+    return (.369-.357*cos(pi/20))*length/4.54
 
 
 def saloon(label, x, d, z, length, rotation, paint, *, taxi=False):

@@ -5,9 +5,10 @@ its own axes. Keep objects grouped by the surface they belong to so the same
 geometry works in Blender, the studio and the two mobile renderers.
 """
 from math import atan2, cos, exp, floor, pi, radians, sin, sqrt
+from random import Random
 from mathutils import Vector
 from hillside import (aim_camera, color, foliage, focus, grid_mesh, group, key,
-                      lamp, material, mesh, moments, sc, surface, xyz)
+                      lamp, material, mesh, moments, sc, surface, TreeSpan, xyz)
 
 
 def camera(distance, angle, target, center=0.):
@@ -120,6 +121,7 @@ class Parts:
     def __init__(self):
         self.points, self.faces, self.slots = [], [], []
         self.materials = {}
+        self.crown_faces = []
 
     def add(self, points, faces, mat):
         start = len(self.points)
@@ -145,6 +147,7 @@ def finish():
             continue
         smooth = name.startswith(('Crown clusters', 'Valley • orchards'))
         ob = mesh(name, part.points, part.faces, list(part.materials), smooth, part.slots)
+        TreeSpan.save(ob, part.crown_faces)
         # The mobile fallback uses a motion mask. Keep the custom crowns
         # at the same amplitude as the trees in the city kit.
         if sc.get('city_view') and name.startswith('Crown clusters'):
@@ -188,6 +191,10 @@ class Frame:
 
     def face(self, points, mat):
         self.parts.face((self.p(*p) for p in points), mat)
+
+    def finish_crown(self, first):
+        """Group the faces of one whole tree when splitting a shared mesh into rows."""
+        self.parts.crown_faces.append((first, len(self.parts.faces), self.origin))
 
     def shape(self, points, faces, mat):
         self.parts.add((self.p(*v) for v in points), faces, mat)
@@ -236,6 +243,35 @@ class Frame:
         verts.append((x, d, z+rz))
         faces += [(end-n+i, end-n+(i+1)%n, end) for i in range(n)]
         self.shape(verts, faces, mat)
+
+    def spray(self, x, d, z, rx, rd, rz, mat, rng, n=6, *, close=False, shades=None):
+        """Break up a broadleaf crown with sprays growing out of a shaded core."""
+        if shades is None:
+            family, tone = mat.rsplit(' ', 1)
+            tone = int(tone)
+            shades = [f'{family} {i}' for i in range(7)]
+        else:
+            tone = shades.index(mat)
+        # Keep the original number of random draws for the scaffold so
+        # subsequent trees, pedestrians and lights stay where they were.
+        self.lump(x,d,z,.76*rx,.76*rd,.73*rz,shades[max(0,tone-1)],rng,n=n)
+        detail = Random(round(7907*x+3823*d+9973*z+6551*rx))
+        start = detail.uniform(0, 2*pi)
+        count = 38 if close else 17
+        for i in range(count):
+            a = start + i*2.39996
+            v = 2*(i+detail.uniform(.1,.9))/count-1
+            r = detail.uniform(.60,.88)
+            u = r*sqrt(1-v*v)
+            base = x+rx*u*cos(a), d+rd*u*sin(a), z+rz*v*r
+            # Loose fans of tilted leaves. The palest new growth sits
+            # on top, with gaps through to the darker inner branches.
+            hue = tone + round(1.42*v) + detail.choice((-1,0,0,1))
+            for j in (-1,0,1):
+                length = rx*detail.uniform(.22,.44)
+                rise = rz*(v*.31+detail.uniform(-.24,.19))
+                shade = max(0,min(len(shades)-1,hue+int(j==0)))
+                leaf(self,base,length,.44*length,a+j*.95,rise,shades[shade])
 
     def prism(self, outline, d, depth, mat):
         """Extrude an anticlockwise outline in the local wall plane."""
@@ -508,6 +544,38 @@ def leafy_crown(f, center, w, h, rng, kind, count):
             shade = min(4, max(0, int(1.6 + 1.25*v + rng.uniform(-1., 2.))))
             leaf(a, (x, d, z), size, size*(.23 if kind=='Olive' else .521),
                  theta+rng.uniform(-1.46, 1.46), size*rng.uniform(-1.17, 1.04), shades[shade])
+
+
+def street_linden(f, h, r, rng, close=False, *, name):
+    """Multi-stemmed street trees, the high edge catching the last of the light."""
+    crown = f.child(name='Crown clusters • '+name)
+    birch = rng.random()<.29
+    bark = 'Zinc' if birch else 'Oak'
+    lean = (rng.uniform(-.149,.172),rng.uniform(-.142,.186),h*.612)
+    fork = (lean[0]*.746,lean[1]*.746,h*.409)
+    f.tube((.0,.0,-.117),fork,h*.037,bark,h*.024,n=6)
+    crown.tube(fork,lean,h*.024,bark,h*.016,n=6)
+    count = 15 if close else 9
+    summer = rng.choice((0,0,1,1,2))
+    start = rng.random()*2.*pi
+    for i in range(count):
+        t = (i+.5)/count
+        a = start+i*2.399
+        radius = rng.uniform(.474,.841)*r*(1.-.617*t)
+        x = lean[0]+radius*cos(a)
+        d = lean[1]+radius*sin(a)
+        z = h*(.504+.413*t)+rng.uniform(-.053,.054)
+        size = rng.uniform(.431,.761)*r*(1.-.293*t)
+        if t<.497:
+            crown.tube(fork,(x,d,z),.021*h,bark,.008*h,n=5)
+        tone = min(6,summer+int(2.841*t)+rng.randint(0,2))
+        mat = ('Birch' if birch else 'Lime')+' leaf %d'%tone
+        crown.spray(x,d,z,size,.869*size,1.049*size,mat,rng,close=close)
+        if close:
+            for j in range(10):
+                q = a+j*2.393
+                p = (x+size*.761*cos(q),d+size*.713*sin(q),z+rng.uniform(-.141,.127))
+                leaf(crown,p,rng.uniform(.107,.174),.049,q,rng.uniform(-.173,.096),mat)
 
 
 def broadleaf(root, height, rng, kind='Lime', spread=1., bloom=None, detailed=True):

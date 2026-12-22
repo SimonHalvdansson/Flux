@@ -1130,7 +1130,7 @@ def linden(f,h,r,rng,close=False):
             crown.tube(elbow,(x,d,z),.021*h,bark,.008*h,n=5)
         tone = min(6,summer+int(2.841*t)+rng.randint(0,2))
         mat = ('Birch' if birch else 'Lime')+' leaf %d'%tone
-        crown.lump(x,d,z,.917*size,.836*size,.971*size,mat,rng,n=6)
+        crown.spray(x,d,z,.917*size,.836*size,.971*size,mat,rng,close=close)
         if close:
             for j in range(13):
                 q = a+j*2.393
@@ -1788,11 +1788,13 @@ def arch_span(g,width,rng):
                  ring(i+1,d*1.017,.129),ring(i,d*1.017,.129)]
             g.face(q if s<0 else q[::-1],tone)
     g.box(.0,.0,1.431,width,2.163,.103,'Moulding')
+    # Leave the ends open to the two circular lamp bays at each pier.
+    run = width-2*.371
     for s in (-1,1):
-        g.box(.0,1.003*s,1.521,width,.121,.073,'Old stone')
-        g.box(.0,1.003*s,1.633,width,.129,.071,'Pillnitz stone')
-        for j in range(ceil(width*5.737)):
-            u = ((j+.5)/ceil(width*5.737)-.5)*width
+        g.box(.0,1.003*s,1.521,run,.121,.073,'Old stone')
+        g.box(.0,1.003*s,1.633,run,.129,.071,'Pillnitz stone')
+        for j in range(ceil(run*5.737)):
+            u = ((j+.5)/ceil(run*5.737)-.5)*run
             g.box(u,1.003*s,1.587,.094,.077,.087,'Fortress wall')
         if s<0:
             g.light('Brückenbogen',(.0,-1.627,.537),3.416,.493,'ffb86c',(.0,-.96,1.237))
@@ -1807,11 +1809,13 @@ def arch_pier(g):
                 'Quay wall',12,closed=True)
         profile(p,((.267,.414),(.321,.396)),'Buff',12)
         profile(p,((1.411,.481),(1.481,.481)),'Moulding',12,closed=True)
-        for k in range(8):
-            x,d,z = radial(.371,k*pi/8.,1.521)
-            p.box(x,-s*d,z,.107,.131,.173,'Pillnitz stone')
-            x1,d1,z1 = radial(.371,(k+1)*pi/8.,1.654)
-            p.tube((x,-s*d,1.654),(x1,-s*d1,z1),.051,'Carved stone',n=5)
+        # Sweep the outer half of each roundel, facing out over the Elbe.
+        arc = []
+        for k in range(-4,5):
+            x,d,_ = radial(.371,k*pi/8.)
+            p.box(x,-s*d,1.554,.107,.131,.173,'Pillnitz stone')
+            arc.append((x,-s*d,1.633))
+        p.line(arc,.051,'Carved stone',n=5)
         lamp(p.child(d=.239*s,z=1.479),.838,False,s<0)
 
 
@@ -1827,7 +1831,7 @@ def crossing():
     arch_pier(f.child(t))
     f.box(length+2.21,.0,.417,5.003,2.074,2.084,'Fortress wall')
     # The surface, kerbs, rails and overhead wires all follow the same alignment.
-    g = f.child(name='Road bed • Albertplatz')
+    g = f.child(name='Road bed')
     for i in range(-3,172):
         a,b = .69*i,.69*(i+1)
         for u,v,z,tone in (
@@ -1885,7 +1889,7 @@ def streetcar():
                 else:
                     panel(g,x,-.011,.306,width-.031,.151,tone)
             for x in (-.346*w,.346*w):
-                g.tube((x,.117,.077),(x,.03,.077),.069,'Cast iron',n=9)
+                g.tube((x,.145,.075),(x,.055,.075),.069,'Cast iron',n=12)
         if k:
             body.box(-w*.5-.059,.0,.281,.13,.379,.337,'Cast iron')
             for j in range(3):
@@ -1930,7 +1934,7 @@ def near_bank():
         d = shore(x)-.569*(156-j)
         return city.p(x,d,bank_level(x,d))
     grid_mesh('Field',224,156,turf,'Elbwiesen')
-    p = f.child(name='Road bed • Königsufer')
+    p = f.child(name='Road bed')
     promenade = f.child(name='Marble tiles • Königsufer')
     for j in range(224):
         xa,xb = (j-112)*.526,(j-111)*.526
@@ -1950,7 +1954,8 @@ def near_bank():
         d = shore(x)
         if abs(course(x,d-.6)[1])<1.737:
             continue
-        q = f.child(x,d-.331,.543,turn=180.)
+        heading = atan2(shore(x+.31)-shore(x-.31),.62)
+        q = f.child(x,d-.349,.543,turn=180.+heading*180./pi)
         bench(q)
         if not j%3:
             visitor(q.child(z=.073),rng,.203,True)

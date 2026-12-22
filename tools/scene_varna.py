@@ -8,6 +8,7 @@ from math import cos, sin, atan2, radians, pi, tau, sqrt, exp, hypot
 from random import Random
 
 from city_districts import District, ridge
+from city_plots import fit_plot
 from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers, tricolour
 from hillside import aim_camera, color, material
 from country_homes import haze
@@ -72,7 +73,9 @@ for name,hi,lo,rough,metal,power in [
         ('Роза','e2906d','b25941',.843,.033,.016),
         ('Лимон','f9cc75','cb7d43',.878,.012,.014),
         ('Мента','a4c7b8','659782',.861,.03,.017)]:
-    surface(name,hi,rough,metal,(lo,(6.31,5.12,4.47),.023),power)
+    finish=surface(name,hi,rough,metal,(lo,(6.31,5.12,4.47),.023),power)
+    if name in ('Кехлибар','Злато','Лист'):
+        finish['bake_density']=2.45
 stone,ochre,sand,ivory,alabaster,shade='Варовик','Охра','Пясък','Крем','Мрамор','Сянка'
 plinth,slate,metal,tin='Портик','Шисти','Покрив','Ламарина'
 amber,gold,leaf,seam,copper='Кехлибар','Злато','Лист','Ребро','Мед'
@@ -108,6 +111,7 @@ def cap(x,y,z,r,h,cross,n,round_top=False):
     # Continuous dome and individual raised gores. Meridians rise from
     # the base roll, while horizontal seams follow their decreasing girth.
     p=city_parts()
+    panels=[]
     if round_top:
         path=[(sin(t*pi/20),max(.036,cos(t*pi/20))) for t in range(11)]
     else:
@@ -131,9 +135,19 @@ def cap(x,y,z,r,h,cross,n,round_top=False):
             if round_top and j in [2,5,8]:
                 p.tube(vs[-3],vs[-2],.014,amber,n=4)
                 p.tube(vs[-2],vs[-1],.014,amber,n=4)
+        panels.extend(range(len(p.fs),len(p.fs)+len(fs)))
         p.add(vs,fs,pick([gold,gold,leaf,gold,amber,leaf]))
+    # Cap the open crown where the standing seams meet the finial.
+    collar=max(r*path[-1][1]+.037,cross*.084)
+    lathe(p,0,0,[(h-.091,collar*1.17),(h-.013,collar),(h+.033,collar*.86)],
+          seam,16)
+    lathe(p,0,0,[(h+.016,collar),(h+.053,collar*.96)],gold,16)
     orthodox_cross(p,0,0,h-.034,cross)
-    place(p,'Златен купол',x,y,z,.752)
+    dome=place(p,'Златен купол',x,y,z,.752)
+    # Keep a rolling gold highlight within each gore and a crisp
+    # boundary between successive strips of gilded sheet.
+    for i in panels:
+        dome.data.polygons[i].use_smooth=True
 
 
 def niche(p,x,y,z,w,h,finish,*,rich=False):
@@ -402,11 +416,18 @@ tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.189
 tree.nodes['Principled BSDF'].inputs['Metallic'].default_value=.234
 haze(['Fjord'],52.,95.,.429)
 shore=District('Бряг',1915,.444)
+# Three staggered terraces on the cape. Set the foundations below the
+# lowest corner of each house instead of balancing it on the centre ray.
 for i in range(46):
-    x=rnd(-43,-11)
-    d=rnd(69.314,77.656)
-    shore.house(x,d,sea+cape(x,d)-.312,rnd(1.127,2.164),1.449,rnd(.66,1.718),2,
-                pick(walls),pick(roofs),rnd(-.681,.421),style='hip',rise=.31,bays=2,chimneys=0)
+    row,col=divmod(i,16)
+    x=-43+2.087*col+.684*(row%2)+rnd(-.086,.086)
+    d=69.821+3.174*row+.368*sin(.307*x)+rnd(-.198,.219)
+    lot,height=rnd(1.137,1.911),rnd(.66,1.718)
+    wall,roof,turn=pick(walls),pick(roofs),rnd(-.274,.183)
+    w,depth=fit_plot(lot,1.627,turn)
+    base=min(cape(x+dx,d+dy) for dx in (-lot*.5,0,lot*.5) for dy in (-.81,0,.81))-.096
+    shore.house(x,d,sea+base,w,depth,height+cape(x,d)-base-.312,2,
+                wall,roof,turn,style='hip',rise=.31,bays=2,chimneys=0)
 # The breakwater recedes into the bay and swings behind the red beacon.
 harbour=District('Вълнолом',1991,.257)
 b=city_parts()
@@ -514,8 +535,8 @@ station(19.651,30.587)
 group('15  •  Старият град')
 # Blocks fall in shallow steps towards the port. Pale stucco walls in the
 # back rows turn bluer where the streets catch the light off the sea.
-for j,(d,fog) in enumerate([(11.883,.119),(16.018,.154),(20.733,.19),
-                             (24.943,.236),(29.313,.269),(34.613,.311)]):
+old_town=[(11.883,.119),(16.018,.154),(20.733,.19),(24.943,.236),(29.313,.269),(34.613,.311)]
+for j,(d,fog) in enumerate(old_town):
     block=District('Стар град',1883+j,fog)
     x=-48.719
     while x<49:
@@ -525,27 +546,31 @@ for j,(d,fog) in enumerate([(11.883,.119),(16.018,.154),(20.733,.19),
         if (j>=4 and abs(u-19.651)<9.22 or abs(u+.678*d+2.149)<1.974
                 or j<2 and abs(u)<5.016 or j==0 and abs(u)<12.113):
             continue
-        v=d+rnd(-.286,.335)+.447*sin(.267*u+.519*j)
+        v=d+rnd(-.172,.163)+.149*sin(.267*u+.519*j)
         n=pick([2,3,3,3,4,4,5])
         rise=n*rnd(.788,.924)
         if 9.<u<19.337 or j==5:
             rise*=.721
-        depth=rnd(2.373,3.581)
-        block.house(u,v,street(v-.971)-.282,w,depth,rise,n,pick(walls),pick(roofs),
-                    rnd(-.166,.231),style=pick(['hip','hip','gable']),
+        # Leave space for the lindens between the backs of adjacent rows.
+        depth=rnd(2.264,2.731)
+        wall,roof,turn=pick(walls),pick(roofs),rnd(-.139,.182)
+        width,depth=fit_plot(w,depth,turn,overhang=.071)
+        block.house(u,v,street(v-.971)-.282,width,depth,rise,n,wall,roof,
+                    turn,style=pick(['hip','hip','gable']),
                     rise=rnd(.374,.836),dormers=j<=1,bays=4,chimneys=int(roll()>.239))
+        if j<4:
+            lane=(d+old_town[j+1][0])*.5
         if j<4 and roll()<.723:
-            city_tree(u-.537*w,v-.434*depth,street(v)-.097,rnd(1.831,3.267),1.226,twigs=False)
+            city_tree(u-.318*w,lane,street(lane),rnd(1.831,3.267),.945,twigs=False)
         if j<=1 and roll()<.571:
-            city_tree(u+.329*w,v-.584*depth,street(v)-.002,rnd(1.664,2.926),1.337,twigs=False)
+            city_tree(u+.329*w,lane,street(lane),rnd(1.664,2.926),1.016,twigs=False)
 for i in range(40):
     x=i*2.16-42.312
-    z=street(12.393)
     if abs(x)<5.736:
         continue
     city_tree(x,9.174,.005,rnd(2.441,4.723),rnd(.941,1.324),twigs=False)
     if x<10.242 or x>24.316:
-        city_tree(x+.692,35.532,street(35.533),rnd(2.115,3.023),1.193,twigs=False)
+        city_tree(x+.692,37.161,street(37.161),rnd(2.115,3.023),1.193,twigs=False)
 # Light and dark buildings are broken up by corner turrets, bays,
 # cast iron balconies, shop signs and cafe awnings.
 def villa(x,d,z,w,L,a,n,m,roof,corner=False,bays=5):
@@ -634,37 +659,41 @@ for j in range(25):
         if abs(u)<5.314 and abs(v-.06)<6.28:
             continue
         z=.026
-        p.add([(u+dx,v+dy,z) for dx,dy in [(-.413,-.419),(.413,-.419),(.413,.419),(-.413,.419)]],
+        p.add([(u+dx,v+dy,z) for dx,dy in [(-.411,-.417),(.411,-.417),(.411,.417),(-.411,.417)]],
               [(0,1,2,3)],granite if (i+j)%2 else ivory)
 p.block(0,-10.227,.036,25.561,.126,.041,slate)
 p.block(0,-10.402,.037,25.534,.189,.048,granite)
 place(p,'Плочник',0,0)
 
-# A shallow semicircle of stairs brings the south porch down to the plaza.
+# Splayed steps bring the south porch down to the plaza.
 p=city_parts()
 for i in range(5):
     h=.126+.104*i
-    p.block(0,-.801+.172*i,.5*h,3.968-.171*i,.373,h,ivory if i%2 else granite)
+    step_width=3.968-.171*i
+    p.block(0,-.801+.172*i,.5*h,step_width,.373,h,ivory if i%2 else granite)
     for s in [-1,1]:
-        p.block(s*(1.771-i*.047),-.801+.172*i,.5*h+.117,.249,.269,h+.238,stone)
+        p.block(s*(step_width*.5-.103),-.801+.172*i,.5*h+.117,.249,.269,h+.238,stone)
 p.block(0,.215,.326,3.138,.817,.589,granite)
 place(p,'Стълбище',7.487,nave,0,pi/2)
 for u,v in [(-3.684,-7.921),(3.384,-7.968),(6.564,4.417),(6.466,-1.631)]:
-    city_lamp(*church(u,v),.061,1.661,'classic',power=2.741,rot=angle+.736)
+    city_lamp(*church(u,v),.026,1.661,'classic',power=2.741,rot=angle+.736)
 paths=[]
 for i in range(31):
+    j=i//2
     if i%2:
-        x,d=church(rnd(8.411,10.214),rnd(-6.577,6.168))
+        x,d=church(rnd(8.944,10.214),-6.577+.907*j+rnd(-.164,.164))
     else:
-        x,d=church(rnd(-3.814,5.779),rnd(-10.114,-9.793))
-    paths.append((x,d,.056,pick([1,1,2,3])))
+        # Leave the full width of the splayed west steps for the doorway.
+        u=(2.41+.63*(j%8)+rnd(-.058,.083))*(-1 if j<8 else 1)
+        x,d=church(u,rnd(-9.813,-9.296))
+    paths.append((x,d,.026,pick([1,1,2,3])))
 palette=['9f3829','ad4e74','25434d','d17f32','3e6291','b7c5c7','f7ecce','88231b']
 strollers('Среща',1926,paths,palette,.446)
 for s in [-1,1]:
     for i in range(14):
         x=s*(10.37+2.824*(i%2)+rnd(-.381,.411))
         y=-7.898+i*1.196+rnd(-.449,.416)
-        if -10.<y<-3.731 and i%2==0:
+        if (-10.<y<-3.731 or s<0 and y>0) and i%2==0:
             x+=s*1.073
         h=rnd(3.482,6.019) if y>-5.7 else rnd(2.594,4.311)
         city_tree(x,y,.001,h,rnd(1.113,1.476),twigs=False)
@@ -712,6 +741,9 @@ def strip(label,start,step,n,follow,width,z,m):
 
 strip('Вл. Варненчик',-59,1,131,lambda x:avenue(x)-3.079,6.158,.046,road)
 for s in [-1,1]:
+    # Both pavements bear the lamp bases and the root flares, including
+    # along the bend where the tree is offset from the neighbouring lamp.
+    strip('Тротоар',-59,1,131,lambda x:avenue(x)+3.742*s-.61,1.22,.086,paving)
     for k,z,w,m in [(3.144,.105,.224,ivory),(2.911,.067,.049,white),(.033,.081,.059,white)]:
         strip('Маркировка',-59,1,131,lambda x:avenue(x)+k*s-w*.5,w,z,m)
 for i in range(48):
@@ -724,28 +756,44 @@ for i in range(48):
         p.block(0,0,.069,.761,.046,.024,white)
         p.draw('Боя',x,avenue(x)+1.541*s,0,theta)
 for x in [4.556,-13.396,26.668]:
+    heading=atan2(avenue(x+.1)-avenue(x-.1),.2)
+    p=city_parts()
     for i in range(17):
-        p=city_parts()
-        p.block(0,0,.081,2.373,.19,.046,ivory)
-        p.draw('Пешеходна пътека',x,avenue(x)-2.823+.347*i,0,atan2(avenue(x+.1)-avenue(x),.1))
+        p.block(0,(i-8)*.347,.058,2.373,.19,.018,ivory)
+    p.draw('Пешеходна пътека',x,avenue(x),0,heading)
 for s in [-1,1]:
     for j in range(16):
         x=-23.117+3.942*j+rnd(-.637,.791)
         y=avenue(x)+s*pick([.836,2.182])
         if abs(x-4.577)<2.381 or abs(x+13.619)<2.361 or abs(x+1.041)<3.276:
             continue
-        saloon('Такси' if j==5 else 'Кола',x,y,.069,rnd(1.224,1.592),
+        saloon('Такси' if j==5 else 'Кола',x,y,.041,rnd(1.224,1.592),
                atan2(avenue(x+.1)-avenue(x),.1)+pi*.5*(s+1),
                'eaba2b' if j==5 else pick([white,slate,teal,red,metal,blue]),taxi=j==5)
     for j in range(15):
         x=-29.377+4.196*j
+        if s<0 and j==7:
+            x=-2.776
         d=avenue(x)+s*3.56
         city_lamp(x,d,.086,1.923,'modern',power=2.834,rot=-s*pi*.5)
         if abs(x)>5.683 or (s<0 and j%2):
-            city_tree(x+.911,d+.318*s,.073,rnd(2.858,4.177),rnd(1.21,1.487),twigs=False)
+            tx=2.814 if s<0 and j==7 else x+.911
+            city_tree(tx,avenue(tx)+3.878*s,.073,rnd(2.858,4.177),rnd(1.21,1.487),twigs=False)
 
 # A blue and white trolleybus with separate poles, wheel wells and a
 # little destination blind. The two thin copper wires follow the bend.
+bus_x=-.317
+bus_y=avenue(bus_x)-1.176
+bus_z=.046-(.254-.236)
+bus_angle=atan2(avenue(bus_x+1.362)-avenue(bus_x-1.332),2.694)
+contact=bus_x-2.333*cos(bus_angle)
+wire_z=2.245
+
+
+def contact_wire(x,s):
+    return x,avenue(x)-1.176+.266*s,wire_z
+
+
 p=city_parts()
 p.block(0,0,.666,4.217,1.017,.966,white)
 p.block(0,0,.429,4.246,1.039,.324,'2f7095')
@@ -759,23 +807,30 @@ for s in [-1,1]:
         p.block(x,.532*s,.882,.398,.047,.423,pick([teal,glass,warm,teal]))
         p.block(x,.564*s,.94,.393,.026,.044,iron)
     for x in [-1.332,1.362]:
-        p.tube((x,s*.434,.254),(x,s*.573,.254),.236,iron,n=10)
+        p.tube((x,s*.434,.254),(x,s*.573,.254),.236,iron,n=16)
         p.tube((x,s*.572,.254),(x,s*.584,.254),.133,granite,n=10)
     p.block(2.134,.361*s,.386,.044,.134,.098,bulb)
-    p.tube((.163,s*.237,1.277),(-2.333,s*.252,2.167),.024,iron,n=5)
+    u,v,z=contact_wire(contact,s)
+    q=plane(0,0,-bus_angle,u-bus_x,v-bus_y)
+    p.tube((.163,s*.237,1.277),(*q,z-bus_z-.031),.024,iron,n=5)
+    p.vertical(*q,z-bus_z-.063,z-bus_z,.044,copper,n=6)
 p.block(2.173,0,1.038,.034,.614,.097,glow)
-p.draw('Тролейбус',-.317,avenue(-.317)-1.176,.079,.055)
+p.draw('Тролейбус',bus_x,bus_y,bus_z,bus_angle)
 p=city_parts()
+supports=[-27.121+6.635*j for j in range(10)]
+wire_x=sorted([contact]+supports+[-33.167+1.372*j for j in range(52)])
 for s in [-1,1]:
-    for j in range(51):
-        u=-33.167+1.372*j
-        p.tube((u,avenue(u)-1.176+.266*s,2.245),
-               (u+1.372,avenue(u+1.372)-1.176+.266*s,2.245),.013,copper,n=4)
-for j in range(10):
-    x=-27.121+6.635*j
+    for u,v in zip(wire_x,wire_x[1:]):
+        p.tube(contact_wire(u,s),contact_wire(v,s),.013,copper,n=4)
+for x in supports:
     d=avenue(x)-3.373
     p.vertical(x,d,.01,2.596,.033,slate,n=6)
-    p.tube((x,d,2.519),(x,d+2.831,2.271),.031,iron,n=4)
+    p.tube((x,d,2.441),(x,d+2.731,2.441),.031,iron,n=4)
+    p.tube((x,d,1.817),(x,d+1.213,2.441),.024,iron,n=4)
+    for s in [-1,1]:
+        _,v,z=contact_wire(x,s)
+        p.vertical(x,v,z,2.441,.022,iron,n=5)
+        p.vertical(x,v,z+.046,z+.118,.053,ivory,n=6)
 p.draw('Контактна мрежа',0,0,0)
 
 
@@ -818,6 +873,7 @@ def clock(x,d,theta):
 
 clock(-8.663,-43.113,-.184)
 # Union Hall and an arcaded return towards the garden.
+hall_x,hall_y,hall_angle=-16.751,-39.514,-.182
 p=city_parts()
 p.block(0,0,2.054,11.768,5.136,4.032,rose)
 frieze(p,0,0,[(4.037,12.143,5.517),(5.331,8.658,.214)],tile)
@@ -840,7 +896,7 @@ polygon(p,[(-3.191,4.231),(3.191,4.231),(0,5.42)],-3.093,.084,rose)
 p.block(0,-2.826,3.974,7.719,.819,.257,alabaster)
 for j in range(4):
     p.block(0,-3.126-j*.173,.344-j*.087,7.321+j*.173,1.63,.169,ivory)
-p.draw('Градина • концертна зала',-15.231,-39.514,.031,-.182)
+p.draw('Градина • концертна зала',hall_x,hall_y,.031,hall_angle)
 # Gravel walks dividing broad beds planted in nested arcs.
 p=city_parts()
 for side in [-1,1]:
@@ -853,6 +909,8 @@ p.block(0,-34.631,.115,63.311,3.738,.119,granite)
 for r,h,m in [(8.331,.178,paving),(7.618,.189,granite),(7.437,.196,ivory),(7.331,.208,paving),
               (4.161,.231,granite),(3.95,.286,ivory),(3.362,.388,slate),(3.166,.434,blue)]:
     p.vertical(0,-34.637,h-.331,h,r,m,n=52)
+p.draw('Градина • алеи',0,0,.002)
+p=city_parts()
 for i in range(28):
     t=i*tau/28
     u,v=2.987*cos(t),-34.637+2.987*sin(t)
@@ -876,7 +934,9 @@ for side in [-1,1]:
             for r,tint in [(1.07,'46722c'),(1.,pick(['d63231','f0b839','ec8729'])),(.92,'67903d')]:
                 b.vertical(u*r,v*r,.074,.352,.243,tint,n=6)
         b.draw('Розариум',x-side*1.056,y-k*1.511,0)
-        city_tree(x+2.016*side,y+2.763*k,.054,rnd(3.019,4.177),1.351,twigs=False)
+        # Leave the clock tower's plinth and the path in front of it clear.
+        tx,ty=(-5.414,-44.376) if side==k==-1 else (x+2.016*side,y+2.763*k)
+        city_tree(tx,ty,.054,rnd(3.019,4.177),1.351,twigs=False)
 for s in [-1,1]:
     for j in range(7):
         x=2.333*s
@@ -890,7 +950,9 @@ for j in range(21):
     x=rnd(-16.316,18.157)
     y=rnd(-35.936,-33.114)
     if abs(x)>3.866:
-        paths=[(x,y,.21,pick([1,2,3]))]
+        r=hypot(x,y+34.637)
+        z=.21 if r<7.331 else .1765
+        paths=[(x,y,z,pick([1,2,3]))]
         strollers('Музика',1951+j,paths,palette,.403)
 for i in range(82):
     x=rnd(-36,39)
@@ -903,13 +965,30 @@ for i in range(82):
 
 group('19  •  Покриви и липи')
 # Red ridges peek through the nearest lime trees in the collapsed view.
-near=District('Градина',1937,.026)
+near=District('Градина',1937,.026,spaced_dormers=True)
+streets=[]
+
+
+def walk(v):
+    # Leave the garden on its centre line and ease into the diagonal
+    # between the three blocks of houses.
+    return .00612*max(0.,-v-46.16)**2
+
+
 for j in range(5):
     v=-55.724-j*11.284
+    y=v+5.324
+    streets.append(y)
     p=city_parts()
-    p.block(0,v+4.978,.037,164.719,3.217,.104,road)
+    p.block(0,y,.037,164.719,3.217,.104,road)
     for s in [-1,1]:
-        p.block(0,v+4.978+s*1.561,.108,164.723,.046,.041,white)
+        edge=y+s*1.561
+        if j<3:
+            for side in (-1,1):
+                a,b=walk(edge)+side*2.35,side*82.36
+                p.block((a+b)*.5,edge,.091,abs(b-a),.046,.009,white)
+        else:
+            p.block(0,edge,.091,164.723,.046,.009,white)
     p.draw('Улица',0,0,0)
     x=-47.136
     while x<44.916:
@@ -919,33 +998,52 @@ for j in range(5):
         if abs(u+1.211-j*3.172)<5.111 and j<3:
             continue
         n=pick([2,2,3,3,4])
-        near.house(u,v+rnd(-.321,.444),.003,w,rnd(4.716,5.743),n*rnd(.967,1.086),
+        # Recess the façades behind the tree line. The boughs used to
+        # disappear into the upper storeys even when the trunks were clear.
+        near.house(u,v+rnd(-.81,-.54),.003,w-.134,rnd(4.385,5.123),n*rnd(.967,1.086),
                    n,pick(walls),pick(roofs),rnd(-.066,.051),style=pick(['hip','gable','hip']),
-                   rise=rnd(.973,1.672),bays=5,dormers=j<3)
+                   rise=rnd(.973,1.672),bays=5,dormers=j<3,roof_detail=j<3)
     for i in range(27):
         u=-40.971+i*3.012+rnd(-.52,.371)
         h=rnd(3.663,6.741)
+        if j<3 and abs(u-walk(v+3.49))<2.8:
+            continue
         if j<2 and abs(u)<4.659:
             h*=.427
-        city_tree(u,v+3.132,.028,h,1.527,twigs=False)
+        city_tree(u,v+3.49,-.006,h,1.28,twigs=False)
         if j<2 and i%3==1:
-            city_lamp(u+.629,v+3.214,.084,1.941,'classic',power=2.936)
+            city_lamp(u+.629,v+3.49,0,1.941,'classic',power=2.936)
     if j<3:
         for s in [-1,1]:
             for i in range(10):
                 u=-18.926+i*4.017+rnd(-.911,.967)
-                saloon('Градина • коли',u,v+4.978+.797*s,.114,rnd(1.173,1.684),
-                       pi*.5*(s+1),pick([slate,plinth,teal,red,blue,ivory,mint]))
+                length=rnd(1.173,1.684)
+                finish=pick([slate,plinth,teal,red,blue,ivory,mint])
+                if abs(u-walk(y+.797*s))>2.66+length*.5:
+                    saloon('Градина • коли',u,y+.797*s,.084,length,pi*.5*(s+1),finish)
 p=city_parts()
-for i in range(27):
-    v=-48.861-i
-    u=-2.481+.237*i
-    p.block(u,v,.209,4.616,1.063,.22,granite)
-    for s in [-1,1]:
-        u0=u+s*2.211
-        p.block(u0,v,.328,.263,1.081,.334,alabaster)
-        if i%3==1:
-            city_tree(u0+s*1.279,v,.059,rnd(2.998,4.691),1.29,twigs=False)
+for i in range(30):
+    v=-46.16-i
+    u=walk(v)
+    if i:
+        # Share the end of each kerb with the start of the next. Drop
+        # both to the paving at the crossings and keep the lane clear.
+        for offset,width,m in [(0,2.112,granite),(-2.218,.106,alabaster),(2.218,.106,alabaster)]:
+            rows=[]
+            for k in (0,1):
+                ring=[]
+                for d,s in [(v,-1),(v,1),(v+1,1),(v+1,-1)]:
+                    h=.103
+                    if offset:
+                        h+=.119*max(0.,min(1.,min(abs(d-t) for t in streets)-1.731))
+                    ring.append((walk(d)+offset+s*width,d,h if k else -.019))
+                rows.append(ring)
+            rings(p,rows,m)
+    if i%3==1:
+        for s in (-1,1):
+            height=rnd(2.998,4.691)
+            if min(abs(v-t) for t in streets)>2.43:
+                city_tree(u+s*3.347,v,-.006,height,1.29,twigs=False)
 p.draw('Алея',0,0,0)
 
 group('20  •  Вечерни светлини')
@@ -971,8 +1069,8 @@ for u in [-4.091,4.091]:
              xyz(*church(u,v),8.426))
 for s in [-1,1]:
     lamp('Фонтан',xyz(s*1.823,-34.638,.68),4.053,.367,'89c8fe')
-    lamp('Зала',xyz(-15.876+s*1.96,-44.683,.594),15.177,1.433,'ffcc83',
-         xyz(-15.714+s*2.244,-42.611,3.825))
+    lamp('Зала',xyz(*plane(hall_x,hall_y,hall_angle,s*1.96,-5.17),.594),
+         15.177,1.433,'ffcc83',xyz(*plane(hall_x,hall_y,hall_angle,s*2.244,-3.097),3.825))
 
 
 for u,v in [(0,tower),(0,nave)]:
@@ -982,5 +1080,5 @@ for u,v in [(0,tower),(0,nave)]:
 for i in range(9):
     lamp('Площад • алея',xyz(-3.451+.816*i,-11.777,.391),.577,.178,'ffcf85')
 lamp('Гара',xyz(19.026,27.793,3.244),6.783,.777,'ffddb7',xyz(19.657,30.438,3.116))
-lamp('Тролейбус',xyz(-.132,-18.459,.863),.923,.344,'ffc479')
+lamp('Тролейбус',xyz(*plane(bus_x,bus_y,bus_angle,.15,-.631),bus_z+.802),.923,.344,'ffc479')
 

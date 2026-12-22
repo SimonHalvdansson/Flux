@@ -85,6 +85,11 @@ if wind:
 # static geometry stays behind separate leaves and atmospheric effects.
 water = entry.get('water',False)
 hydro = variant == 'hydro'
+if hydro:
+    # All three spillways share the dam's transform. Undo its move and
+    # scale about the waterline before measuring the fall in model space.
+    falls = next(o for o in objects if o.name == 'Falls')
+    to_falls = (to_camera @ falls.matrix_world).inverted()
 water_materials = {'Fjord':255,'Whitewater':255,'Seine':255,'Tagus':255,'Spillway':108,'Foam':54}
 vs, fs, response = [], [], []
 for ob in objects:
@@ -178,7 +183,7 @@ if water or city_view:
             elif hydro and wet == 108:
                 # Gravity accelerates each sheet. Recover its normalized flight
                 # time from the 7.16 m fall, reserving 255 for the impact pool.
-                height = (camera.matrix_world @ hit).z
+                height = (to_falls @ hit).z
                 mask[row,col,1] = round(1+253*min(1.,max(0.,(5.26-height)/7.16)**.5))
             elif hydro and wet == 54:
                 mask[row,col,1] = 255

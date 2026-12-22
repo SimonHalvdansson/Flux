@@ -358,7 +358,8 @@ def footway(x,y,n,m,w=.83,d=.68,corner=0):
         for j in range(m):
             if corner and j==0 and i==(0 if corner>0 else n-1): continue
             box((x+w*(i+.5),y+d*(j+.5),-.044),(w,d,.158),
-                choose(['Pale flagstone','Pale flagstone','Sand cast stone','Sandstone']),.008)
+                choose(['Pale flagstone','Pale flagstone','Sand cast stone','Sandstone']),.011,
+                name='Footway slab')
     if corner:
         # The last flagstone and the adjoining granite kerb share a quarter ellipse.
         a=x+w if corner>0 else x+w*(n-1)
@@ -409,7 +410,8 @@ def block_paving(x, y, top, w, length, depth, mat):
     n=len(border)
     verts=[(u,v,z) for z in (top-depth,top) for u,v in border]
     sides=[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
-    mesh(mat,verts,sides+[tuple(reversed(range(n))),tuple(range(n,2*n))],mat)
+    mesh('Road bed' if mat=='Asphalt' else mat,verts,
+         sides+[tuple(reversed(range(n))),tuple(range(n,2*n))],mat)
 
 
 def crossing_walk():
@@ -737,11 +739,19 @@ def footpath_gap(x,d):
     return abs(x-footpath_x(d)) if spur_start-.7<d<spur_end+.7 else 20
 
 
-def walking_route(i,j):
+def walking_route(i,j,edge=0):
     d=spur_start+(spur_end-spur_start)*j/98
     s=(footpath_x(d+.01)-footpath_x(d-.01))*50
-    t=(i-.5)*1.26/sqrt(1+s*s)
-    return xyz(footpath_x(d)+t,d-s*t,.039)
+    # Flare into the bench turnout on the left and meet the width of
+    # the tactile paving at the crossing. Carry the edging round both.
+    left = -.63-.324*max(0.,1-j/13)**2
+    flare = .368*max(0.,(j-86)/12)**2
+    right = edge > 0 if edge else i == 1
+    offset = .63+flare if right else left-flare
+    if edge:
+        offset += edge*.083*i
+    t=offset/sqrt(1+s*s)
+    return xyz(footpath_x(d)+t,d-s*t,.046 if edge else .039)
 
 
 def meadow(x,d):
@@ -784,6 +794,8 @@ def promenade():
         return meadow(x,-121+((park_y+S*x)/C+121)*j/424)
     grid_mesh('Continuous park',200,424,lawn,'Park lawn')
     grid_mesh('Footpath to crossing',1,98,walking_route,'Self-binding gravel')
+    for side in (-1,1):
+        grid_mesh('Gravel edging',1,98,lambda i,j:walking_route(i,j,side),'Curb edging')
     def ribbon(name,left,right,height,mat,start=-119,end=end_d,count=520):
         grid_mesh(name,1,count,lambda i,j:path_point(start+(end-start)*j/count,
             right if i else left,height),mat)

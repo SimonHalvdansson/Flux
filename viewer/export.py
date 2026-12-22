@@ -23,7 +23,9 @@ sys.path.insert(0, str(root/'tools'))
 from scene_cache import CACHE as cache
 cache.mkdir(exist_ok=True, parents=True)
 target = cache / (site + ('-wide' if wide else '') + '.glb.gz')
-scene.frame_set(211)
+evening = 211
+frames = (1,61,79,151,evening,235,253,289)
+scene.frame_set(evening)
 deps = bpy.context.evaluated_depsgraph_get()
 # Right-handed Y up. Keep world distances in metres.
 def world(p):
@@ -46,25 +48,56 @@ if 'actor_seconds' in scene:
     info['vehicle'] = dict(path=[world(scene['actor_'+k]) for k in ('start','center','end')],
                            seconds=scene['actor_seconds'])
 sun = next(o for o in scene.objects if o.type=='LIGHT' and o.data.type=='SUN')
+# The solar disc sits below the horizon outside dawn and evening. Its mesh
+# is batched at the evening position, so export motion relative to that pose.
+disc = scene.objects.get('Afterglow')
+if disc:
+    sunset = disc.matrix_world.translation.copy()
 # Retain the animated emission gradients when orbiting outside the projector.
 atmosphere = {}
+airlight = {}
+emitters = {}
+lamps = [(ob,[]) for ob in scene.objects
+         if ob.type=='LIGHT' and ob!=sun and not ob.get('actor')]
 for mat in bpy.data.materials:
+    if mat.node_tree and (bs:=mat.node_tree.nodes.get('Principled BSDF')):
+        emitters[mat.name] = (bs.inputs['Emission Color'],bs.inputs['Emission Strength'],[])
     if mat.name == 'Sky gradient' or mat.name.startswith('Range '):
-        ramp = mat.node_tree.nodes.get('Color Ramp')
-        if ramp:
+        nodes = mat.node_tree.nodes
+        ramp = nodes.get('Color Ramp')
+        # A rock's noise ramp supplies albedo, not an emissive sky gradient.
+        if ramp and any(link.from_socket.name=='Z' for link in ramp.inputs[0].links):
             atmosphere[mat.name] = (ramp.color_ramp.elements, [])
-for frame in (1,61,79,151,211,235,253,289):
+        else:
+            mix = nodes.get('Mix Shader')
+            if mix and mix.inputs[2].is_linked:
+                light = mix.inputs[2].links[0].from_node
+                if light.type=='EMISSION':
+                    airlight[mat.name] = (light.inputs[0], mix.inputs[0].default_value, [])
+for frame in frames:
     scene.frame_set(frame)
+    # Rooms, navigation lights and the solar receiver have different daily
+    # curves. Some switch off exactly at the export frame.
+    for lamp, powers in lamps:
+        powers.append(lamp.data.energy * 2**lamp.data.exposure)
+    for color, strength, values in emitters.values():
+        tint = color.default_value
+        if color.is_linked and color.links[0].from_node.type=='VALTORGB':
+            tint = color.links[0].from_node.color_ramp.evaluate(.5)
+        values.append([v*strength.default_value for v in tint[:3]])
     for elements, colors in atmosphere.values():
         colors.append([list(stop.color)[:3] for stop in elements])
+    for socket, _, colors in airlight.values():
+        colors.append(list(socket.default_value)[:3])
     direction = sun.matrix_world.to_quaternion() @ Vector((0,0,1))
     sky = scene.world.node_tree.nodes.get('Background')
     info['timeline'].append(dict(hour=(frame-1)/12, sun=world(direction), color=list(sun.data.color),
         power=sun.data.energy, sky=list(sky.inputs[0].default_value)[:3], gain=sky.inputs[1].default_value))
-scene.frame_set(211)
-for lamp in scene.objects:
-    if lamp.type=='LIGHT' and lamp!=sun and not lamp.get('actor'):
-        info['lights'].append([world(lamp.location),list(lamp.data.color),lamp.data.energy * 2**lamp.data.exposure])
+    if disc:
+        info['timeline'][-1]['discOffset'] = world(disc.matrix_world.translation - sunset)
+scene.frame_set(evening)
+for lamp, powers in lamps:
+    info['lights'].append([world(lamp.location),list(lamp.data.color),max(powers),powers])
 hubs=[]
 if site in ('alpine','wind','offshore'):
     folder = root/'app/src/main/assets/hillside'/('' if site=='alpine' else site)
@@ -123,20 +156,28 @@ def material(m):
     nt=m.node_tree
     bs=nt.nodes.get('Principled BSDF')
     base=list(bs.inputs['Base Color'].default_value)
-    extra={'glow':bs.inputs['Emission Strength'].default_value}
+    extra={}
+    emission=emitters[m.name][2]
     ramp=next((n for n in nt.nodes if n.type=='VALTORGB'),None)
     scale=next((n for n in nt.nodes if n.type=='VECT_MATH' and n.operation=='MULTIPLY'),None)
     if m.name in atmosphere:
         elements,colors=atmosphere[m.name]
         extra['gradient']=dict(stops=[e.position for e in elements],colors=colors)
-    if ramp:
+    if m.name in airlight:
+        _,amount,colors=airlight[m.name]
+        extra['airlight']=dict(amount=amount,colors=colors)
+    # At a window the warm ramp can drive only the light behind dark
+    # glass. Applying it to the base colour leaves the room lit at noon.
+    if ramp and bs.inputs['Base Color'].is_linked:
         extra['dark']=list(ramp.color_ramp.elements[0].color)[:3]
         base=list(ramp.color_ramp.elements[-1].color)
     if scale: extra['grain']=list(scale.inputs[1].default_value)
     props=dict(baseColorFactor=[min(1,max(0,f)) for f in base],
         metallicFactor=bs.inputs['Metallic'].default_value, roughnessFactor=bs.inputs['Roughness'].default_value)
     item=dict(name=m.name, pbrMetallicRoughness=props,doubleSided=True, extras=extra)
-    if extra['glow']: item['emissiveFactor']=props['baseColorFactor'][:3]
+    if any(max(value)>0 for value in emission):
+        extra['emission']=emission
+        item['emissiveFactor']=[min(1,v) for v in emission[frames.index(evening)]]
     if 'Low iron' in m.name or m.name.startswith('Vapour'):
         props['baseColorFactor'][3]=.17 if m.name.startswith('Vapour') else .19
         item['alphaMode']='BLEND'

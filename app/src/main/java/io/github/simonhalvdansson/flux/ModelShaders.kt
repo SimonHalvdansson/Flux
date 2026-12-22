@@ -81,6 +81,10 @@ void main() {
 }
 """
 
+// The dam in scene_hydro.py is scaled about the river at -1.62 m.
+internal const val SPILLWAY_LIP = -1.62f + (5.26f + 1.62f) * .715f
+internal const val SPILLWAY_DROP = 7.16f * .715f
+
 internal const val MODEL_FRAGMENT = """
 uniform sampler2D nightMap;
 uniform sampler2D duskMap;
@@ -170,7 +174,7 @@ void main() {
         }
         shine = (.017*wave+.037*smoothstep(.55,.98,wave))*(1.-.72*dark);
     } else if (tag==260 || tag==261) {
-        float fall = sqrt(clamp((5.26-world.z)/7.16,0.,1.));
+        float fall = sqrt(clamp(($SPILLWAY_LIP-world.z)/$SPILLWAY_DROP,0.,1.));
         vec2 stream = vec2(world.x*10.4,(fall-.78*t)*8.);
         float streak = eddy(stream);
         float air = eddy(stream*vec2(2.1,2.9)+streak*1.63);

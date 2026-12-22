@@ -8,8 +8,9 @@ from math import atan2, hypot, radians
 from mathutils.noise import noise
 from random import Random
 from city_districts import District, ridge
+from city_plots import Plots, fit_plot
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers, tricolour
-from hillside import aim_camera, color, foliage, key, lighting, moments
+from hillside import TreeSpan, aim_camera, color, foliage, key, lighting, moments
 
 incline=10.373
 distance=260.117
@@ -19,6 +20,9 @@ palace=(.111,4.773)
 axis=radians(19.817)
 scale=.304
 rock_level=.817
+# In palace coordinates this is just below the deepest part of the Serra.
+# Carry the masonry through both the sculpted and the coarser mobile hill.
+foot=-36.
 kitchens=(-25.613,3.417)
 clock=(16.648,6.816)
 old=radians(-31.617)
@@ -40,11 +44,18 @@ def court(x,d):
 def draw(p,label,x=0,y=0,z=0,a=0):
     ob=p.draw(label,*site(x,y,z),axis+a)
     ob.scale=(scale,)*3
+    for i in getattr(p,'domes',()):
+        ob.data.polygons[i].use_smooth=True
     return ob
 
 
 def panel(p,x,y,z,w,L,h,m):
     p.block(x,y,z+h*.5,w,L,h,m)
+
+
+def retaining_wall(p,x,y,z,w,L,h,m):
+    panel(p,x,y,z,w,L,h,m)
+    panel(p,x,y,foot,w+.11,L+.11,z-foot+.073,'Bedrock')
 
 
 def rail(p,x,y,z,X,Y,Z,r,m,n=5):
@@ -146,12 +157,17 @@ def crown(p,x,y,z,r,n,h,m,stone='Pale stone',corbel=True):
 
 def dome(p,x,y,z,r,h,m,rib,count=16,cap='Leaf gold'):
     profile=[(z+h*sin(j*pi/17),r*cos(j*pi/17)) for j in range(9)]
+    first=len(p.fs)
     lathe(p,x,y,profile,m,count*2)
+    if not hasattr(p,'domes'):
+        p.domes=[]
+    p.domes.extend(range(first,len(p.fs)-2))
     lathe(p,x,y,[(z-.04*h,1.013*r),(z+.053*h,1.037*r)],rib,count*2)
     for j in range(count):
         a=j*2*pi/count
         for (Z,R),(H,Q) in zip(profile,profile[1:]):
-            rail(p,x+R*cos(a),y+R*sin(a),Z,x+Q*cos(a),y+Q*sin(a),H,.016*r,rib,4)
+            rail(p,x+(R+.009*r)*cos(a),y+(R+.009*r)*sin(a),Z,
+                 x+(Q+.009*r)*cos(a),y+(Q+.009*r)*sin(a),H,.016*r,rib,5)
     p.vertical(x,y,z+h*.973,z+h*1.041,r*.143,cap,n=8)
     p.vertical(x,y,z+h*1.01,z+h*1.311,r*.043,cap,r*.019,n=6)
     oval(p,x,y,z+h*1.186,r*.091,r*.091,h*.084,cap,7)
@@ -239,7 +255,7 @@ def terrace(p,x,y,z,w,L,m='Pale stone',fence=True):
 group('09  •  Palácio Novo')
 # The kitchen tower and the circular end of the great hall.
 p=city_parts()
-lathe(p,0,0,[(-11.781,10.927),(-4.317,10.481),(-2.236,10.083)],'Buttress',36)
+lathe(p,0,0,[(foot,10.927),(-11.781,10.927),(-4.317,10.481),(-2.236,10.083)],'Buttress',36)
 lathe(p,0,0,[(-2.411,10.173),(3.121,9.891),(21.417,9.891)],'Saffron',48)
 for z,r,h,m in [(-.214,10.064,.391,'Carved stone'),(5.146,10.061,.183,'Pale stone'),
                 (11.074,10.134,.186,'Pale stone'),(16.661,10.091,.231,'Pale stone'),
@@ -277,7 +293,7 @@ for j in range(-5,4):
 # Flat-roofed return around the service court. The smaller projecting
 # drums have their own corbel rings and stair entrances.
 p=city_parts()
-panel(p,-29.681,12.983,-7.713,18.997,23.371,20.918,'Yellow ochre')
+retaining_wall(p,-29.681,12.983,-7.713,18.997,23.371,20.918,'Yellow ochre')
 panel(p,-31.611,17.614,13.074,14.992,14.117,3.683,'Saffron')
 for s in (-1,1):
     battlements(p,-29.641+s*9.417,12.847,13.231,23.333,.873,'Pale stone',pi/2)
@@ -377,7 +393,7 @@ def azulejos():
 azulejos()
 hall=(-6.717,4.713)
 p=city_parts()
-panel(p,0,0,-6.681,24.861,19.117,27.517,'Azulejos')
+retaining_wall(p,0,0,-6.681,24.861,19.117,27.517,'Azulejos')
 panel(p,.341,6.711,8.641,21.341,9.771,10.741,'Saffron')
 for z,h,m in [(.174,.613,'Carved stone'),(6.317,.271,'Pale stone'),
               (10.313,.317,'Lime'),(12.116,.315,'Pale stone'),
@@ -447,7 +463,7 @@ for x,y,w,L,H,m in [(-8.411,6.741,5.331,20.671,18.191,'Lake'),
                      (4.341,14.714,20.334,5.471,16.516,'Vermilion'),
                      (12.477,5.837,6.721,14.213,17.346,'Lake'),
                      (4.483,-.471,19.774,5.713,16.481,'Vermilion')]:
-    panel(p,x,y,-5.316,w,L,H+5.361,m)
+    retaining_wall(p,x,y,-5.316,w,L,H+5.361,m)
     panel(p,x,y,H-.216,w+.337,L+.441,.357,'Pale stone')
     for s in (-1,1):
         battlements(p,x,y+s*L*.48,H+.11,w,.887,'Rose pink')
@@ -468,7 +484,7 @@ former(p,'Mosteiro • convent')
 
 # A wing of yellow loggias below the red clock.
 p=city_parts()
-panel(p,0,0,-7.441,25.473,7.817,20.271,'Yellow ochre')
+retaining_wall(p,0,0,-7.441,25.473,7.817,20.271,'Yellow ochre')
 for z in (3.717,7.166,12.716):
     panel(p,0,0,z,25.816,8.157,.217,'Pale stone')
 for j in range(8):
@@ -486,7 +502,7 @@ for s in (-1,1):
 former(p,'Terraço da Rainha • loggia',3.171,-7.241)
 
 p=city_parts()
-panel(p,0,0,-8.,8.317,12.141,19.414,'Vermilion')
+retaining_wall(p,0,0,-8.,8.317,12.141,19.414,'Vermilion')
 battlements(p,0,-5.977,11.431,8.431,.937,'Pale stone')
 for s in (-1,1):
     battlements(p,s*4.136,0,11.431,11.917,.974,'Pale stone',pi/2)
@@ -583,7 +599,7 @@ def vault(p,x,y,z,rx,rz,w,ceiling,length,m,n=12):
 # The upper court projects from the tiled façade, leaving an
 # uninterrupted vaulted gallery along the old pilgrim path.
 p=city_parts()
-panel(p,-4.68,-10.343,-6.513,25.214,10.831,12.677,'Lias')
+retaining_wall(p,-4.68,-10.343,-6.513,25.214,10.831,12.677,'Lias')
 panel(p,-4.68,-10.341,6.139,25.728,11.336,.334,'Paving')
 for z in (1.411,6.141):
     panel(p,-4.63,-15.641,z,25.621,.661,.217,'Pale stone')
@@ -603,7 +619,8 @@ for x in (-16.717,7.47):
     turret(p,x,-15.831,7.713,.884,3.731,'Lias','Glazed yellow',False)
 battlements(p,-4.684,-15.714,10.683,24.727,.916,'Pale stone')
 # The covered walk above the long yellow retaining wall.
-panel(p,-9.474,-15.813,-10.76,32.413,8.117,12.217,'Yellow ochre')
+retaining_wall(p,-9.474,-15.813,-10.76,32.413,8.117,12.217,'Yellow ochre')
+panel(p,-9.474,-15.813,-10.841,32.87,8.531,.536,'Carved stone')
 panel(p,-9.474,-15.813,1.411,32.417,8.317,.326,'Paving')
 panel(p,-9.371,-19.714,1.621,32.913,.661,.451,'Pale stone')
 battlements(p,-9.447,-19.773,2.131,32.737,.913,'Pale stone')
@@ -618,7 +635,7 @@ p=city_parts()
 # Yellow bastion with a round tile-roofed shelter on the upper walk.
 lathe(p,0,0,[(-18.711,6.944),(-6.41,6.437),(-4.311,6.267),
               (7.917,6.267)],'Saffron',28)
-p.vertical(0,0,-16.341,-5.217,6.711,'Bedrock',n=28)
+p.vertical(0,0,foot,-5.217,6.711,'Bedrock',n=28)
 p.vertical(0,0,1.661,1.863,6.337,'Pale stone',n=28)
 crown(p,0,0,8.073,6.433,29,.981,'Pale stone','Carved stone')
 p.vertical(0,1.771,7.611,11.417,3.431,'Yellow ochre',n=20)
@@ -639,7 +656,7 @@ for j in range(-3,3):
     window(p,0,0,8.911,.817,1.716,detail=False)
     draw(p,'Bastion • lantern',*move(-24.511,-14.89,a,0,-3.43),0,a)
 p=city_parts()
-panel(p,-24.73,-8.671,-10.611,14.773,10.383,16.917,'Yellow ochre')
+retaining_wall(p,-24.73,-8.671,-10.611,14.773,10.383,16.917,'Yellow ochre')
 panel(p,-30.717,-8.216,6.217,4.373,12.113,.417,'Paving')
 battlements(p,-32.193,-8.241,6.631,12.373,.847,'Pale stone',pi/2)
 draw(p,'Bastion • return')
@@ -654,26 +671,26 @@ for i in range(3):
     archivolt(p,x,-20.463,.174,3.271,4.411,.476,.573,'Lias',12)
     for s in (-1,1):
         u=x+3.716*s
-        panel(p,u,-18.027,-19.681,.917,4.387,19.938,'Buttress')
+        retaining_wall(p,u,-18.027,-19.681,.917,4.387,19.938,'Buttress')
         panel(p,u,-18.031,-.167,1.076,4.947,.449,'Carved stone')
-        panel(p,u,-20.317,-15.683,.433,.727,15.897,'Rough stone')
-panel(p,17.437,-15.227,-9.411,23.631,2.217,14.974,'Bedrock')
+        panel(p,u,-20.317,foot,.433,.727,.214-foot,'Rough stone')
+panel(p,17.437,-15.227,foot,23.631,2.217,5.563-foot,'Bedrock')
 panel(p,17.437,-13.219,5.471,25.497,14.817,.437,'Paving')
 panel(p,17.437,-20.023,5.577,25.623,.941,.351,'Pale stone')
 battlements(p,17.417,-20.171,5.973,25.61,1.176,'Pale stone')
 for x in (5.217,13.491,21.834,30.171):
-    panel(p,x,-20.316,-13.713,.747,.716,19.677,'Buttress')
+    panel(p,x,-20.316,foot,.747,.716,5.964-foot,'Buttress')
     turret(p,x,-20.291,4.471,.726,3.213,'Carved stone','Old copper',False)
-panel(p,32.319,-14.421,-13.617,5.411,12.017,19.477,'Vermilion')
+retaining_wall(p,32.319,-14.421,-13.617,5.411,12.017,19.477,'Vermilion')
 battlements(p,32.417,-20.261,5.913,5.511,1.007,'Pale stone')
-panel(p,35.411,-8.716,-12.711,3.747,12.136,19.137,'Lake')
+retaining_wall(p,35.411,-8.716,-12.711,3.747,12.136,19.137,'Lake')
 battlements(p,36.917,-8.716,6.431,12.173,.917,'Pale stone',pi*.5)
 turret(p,34.897,-20.167,3.871,1.187,4.117,'Vermilion','Lead')
 draw(p,'Entrada • arches and ramparts')
 
 p=city_parts()
 # A small conical lookout in alternating azulejos.
-lathe(p,0,0,[(-7.671,2.361),(.817,2.147),(8.171,2.147)],'Lias',16)
+lathe(p,0,0,[(foot,2.361),(-7.671,2.361),(.817,2.147),(8.171,2.147)],'Lias',16)
 crown(p,0,0,8.211,2.337,14,.671,'Pale stone')
 p.vertical(0,0,8.177,11.77,1.621,'Carved stone',n=14)
 p.vertical(0,0,11.417,11.817,2.173,'Pale stone',n=16)
@@ -784,7 +801,8 @@ for j in range(73):
     r=quarry.uniform(.283,1.313)
     granite(p,x,d,z-.286*r,r,r*quarry.uniform(.681,.991),
             r*quarry.uniform(.774,1.771),quarry.uniform(.434,1.176))
-p.draw('Serra • weathered granite',0,0,0)
+for face in p.draw('Serra • weathered granite',0,0,0).data.polygons:
+    face.use_smooth=True
 
 group('18  •  Castelo dos Mouros')
 bond('Castle ashlar','b69976','81684e',.571,.227)
@@ -901,20 +919,27 @@ for s in (-1,1):
     for j in (-1,1):
         arch(p,s*3.716+j*.417,-3.497,1.273,.31,.741,.163,'Gallery glass',5)
 plaza.finish(p,*chimneys,zv,.178)
+lots=Plots()
+lots.reserve(*move(*chimneys,.178,0,-1.013),9.83,6.36,.178)
 for i in range(11):
     for j in range(21):
-        x=-51.914+j*2.193+town.uniform(-.393,.411)
-        d=8.717+i*2.912+town.uniform(-.507,.593)
+        x=-51.914+j*2.193+town.uniform(-.125,.125)
+        d=8.717+i*2.912+town.uniform(-.34,.34)
         if x> -16.17 and d<19: continue
         if abs(x-chimneys[0])<6.044 and abs(d-chimneys[1]+1.7)<5.517: continue
         if town.random()<.317: continue
         w=town.uniform(1.411,2.324)
         L=town.uniform(1.217,1.924)
         h=town.uniform(1.214,1.977)
-        z=terrain(x,d)-.641
+        wall,roof=town.choice(walls),town.choice(roofs)
+        a=town.uniform(-.141,.163)
+        w,L=fit_plot(min(w,2.079),L,a)
+        if not lots.reserve(x,d,w+.096,L+.096,a): continue
+        # A lower floor on the downhill side keeps the ridges level.
+        z=terrain(x,d)-1.21
         (village if d<21 else inland).house(
-            x,d,z,w,L,h+.573,3,town.choice(walls),town.choice(roofs),
-            town.uniform(-.416,.481),style='hip',rise=L*.285,bays=3,chimneys=int(i%3==0))
+            x,d,z,w,L,h+1.142,4,wall,roof,a,style='hip',rise=L*.285,
+            bays=3,chimneys=int(i%3==0),roof_detail=d<21)
 
 group('21  •  The park')
 woods=Random(37814)
@@ -972,6 +997,7 @@ def crownlet(c,r,h,shade,detail):
 
 
 def tree(x,d,z,h,spread=1,pine=False,tone=None,fine=False):
+    span = TreeSpan(x, d, z, leaves, branches)
     base=Vector((x,d,z-.121))
     fork=base+Vector((woods.uniform(-.037,.049),-.017,.507 if pine else .29))*h
     branches.tube(base,fork,.042*h,'Bark',.023*h,n=5)
@@ -990,12 +1016,14 @@ def tree(x,d,z,h,spread=1,pine=False,tone=None,fine=False):
             branches.tube(joint,tip,h*.009,'Bark',h*.004,n=4)
         r=h*woods.uniform(.173,.249)
         crownlet(xyz(*tip),r*spread,(.519 if pine else .967)*r,shade,fine)
+    span.finish()
 
 
 shade_pine=(0,6,2)
 
 
 def cypress(x,d,z,h,spread=1):
+    span = TreeSpan(x, d, z, leaves, branches)
     shade=woods.choice([(0,1,4),(0,2,4),(1,4,5),(0,1,8),(1,7,8)])
     r=woods.uniform(.066,.104)*h*spread
     branches.vertical(x,d,z-.127,z+.824*h,.214*r,'Bark',.071*r,n=5)
@@ -1018,6 +1046,7 @@ def cypress(x,d,z,h,spread=1):
             edge=v*.49
             leaves.face([core,core+edge+up*h*.047,tip,core-edge+up*h*.047],
                         woods.choice((tone,tone,shade[2])))
+    span.finish()
 
 
 
@@ -1044,6 +1073,12 @@ for i in range(13):
             H*=.613+.387*ease((abs(x+23.714)-3.711)*.184)
         if abs(x)<12.871 and d<5:
             H=min(H,-1.616-z+max(0.,abs(x)-6.517)*.337)
+        if not lots.fits(x,d,.34,.34): continue
+        limit=ramp_height(x,d,1.173)
+        if limit is not None: continue
+        limit=ramp_height(x,d,2.571)
+        if limit is not None:
+            H=min(H,(limit-z-.173)*.72)
         if H<.941: continue
         if (j+2*i)%9==1:
             cypress(x,d,z,H*1.347,1.431)
@@ -1125,7 +1160,9 @@ for z,r,h,m in [(5.463,4.683,.237,'Pale stone'),(5.659,4.717,.316,'Roseira tile'
 # A shallow stone dome, weathered at its thick equatorial band.
 profile=[(6.216,4.337),(6.486,4.341),(7.113,4.191),(7.416,4.076),
          (8.117,3.784),(8.647,3.281),(9.213,2.381),(9.641,1.237),(9.816,.147)]
+first=len(p.fs)
 lathe(p,0,0,profile,'Weathered dome',32)
+dome_faces=range(first,len(p.fs)-2)
 lathe(p,0,0,[(6.717,4.337),(7.311,4.217)],'Pavilion band',32)
 for z,r in [(6.636,4.369),(7.286,4.316)]:
     lathe(p,0,0,[(z,r),(z+.11,r-.043)],'Carved stone',32)
@@ -1142,7 +1179,9 @@ lathe(p,0,0,[(.411,.971),(.741,1.136),(1.183,1.241),(1.316,1.441),
 p.vertical(0,0,1.083,1.139,1.197,'Fountain pool',n=16)
 p.vertical(0,0,1.11,1.621,.217,'Old copper',.119,n=7)
 p.vertical(0,0,1.611,2.077,.047,'Fountain jet',.031,n=5)
-set_stone(p,'Fonte dos Passarinhos • dome and bowl')
+pavilion=set_stone(p,'Fonte dos Passarinhos • dome and bowl')
+for i in dome_faces:
+    pavilion.data.polygons[i].use_smooth=True
 
 for j in range(-3,5):
     a=j*pi/4
@@ -1211,10 +1250,12 @@ p.draw('Marble tiles • path edge',0,0,0)
 group('24  •  The Pilgrims’ Way')
 # A run of shallow steps, a flat landing under the gateway, then
 # a second climb turning up the side of the red wing.
+flights=[]
 for i,((x,y,z),(u,v,h)) in enumerate(zip(ramp,ramp[1:])):
     L=hypot(u-x,v-y)
     a=atan2(v-y,u-x)
     n=max(1,round((h-z)/.157))
+    flights.append((x,y,z,h,a,L,n))
     p=city_parts()
     for j in range(n):
         q=(j+.5)*L/n
@@ -1223,7 +1264,7 @@ for i,((x,y,z),(u,v,h)) in enumerate(zip(ramp,ramp[1:])):
         panel(p,q,0,H-.167,L/n+.087,4.747,.184,'Paving')
     # Retaining spandrels and handrails follow the incline, including
     # the underside seen through the arches.
-    polygon(p,[(0,z-14.117),(L,h-14.117),(L,h-.663),(0,z-.663)],
+    polygon(p,[(0,foot),(L,foot),(L,h-.663),(0,z-.663)],
             -2.114,4.227,'Buttress')
     for s in (-1,1):
         y0=s*2.191
@@ -1240,7 +1281,7 @@ for i,((x,y,z),(u,v,h)) in enumerate(zip(ramp,ramp[1:])):
                 oval(p,X,y0,H+1.443,.194,.193,.231,'Pale stone')
     draw(p,'Pena • rising stair',x,y,0,a)
     p=city_parts()
-    p.vertical(0,0,h-8.347,h,3.113,'Lias',n=12)
+    p.vertical(0,0,foot,h,3.113,'Lias',n=12)
     draw(p,'Pena • landing',u,v)
 
 p=city_parts()
@@ -1335,14 +1376,35 @@ for i,a in enumerate((.51,.17,.53,.438,.34)):
     x,y,z=ramp[i]
     u,v,h=ramp[i+1]
     walk.append((*site(x+(u-x)*a,y+(v-y)*a,z+(h-z)*a+.071),2 if i%2 else 1))
-strollers('Pena • on the terraces',3846,walk,coats,.524)
+
+
+def footing(x,d,level):
+    # Locate the actual tread under each visitor on the rising path.
+    u,v=court(x,d)
+    for X,Y,z,h,a,L,n in flights:
+        along,across=move(0,0,-a,u-X,v-Y)
+        if 0<along<L and abs(across)<1.9:
+            j=min(n,1+int((along+.0435)*n/L))
+            return rock_level+scale*(z+(h-z)*j/n+.017)
+    return level
+
+
+strollers('Pena • on the terraces',3846,walk,coats,.524,ground=footing)
 walk=[(*spring(x,y,.127),n) for x,y,n in [(-3.416,-5.416,2),(.831,-6.343,1),
                                          (5.773,-2.617,2),(-6.344,-1.77,1)]]
 for j,d in enumerate((-104.37,-87.31,-72.24,-67.14,-64.81,-52.74,-48.18,-42.11,
                       -34.413,-31.874,-24.717,-17.31)):
     x=path(d)+.29*sin(j*3.117+.314)
     walk.append((x,d,terrain(x,d)+.093,2 if j%3 else 1))
-strollers('Fonte dos Passarinhos • visitors',1671,walk,coats,.63)
+
+
+def path_level(x,d,level):
+    if hypot(x-fountain[0],d-fountain[1])<8.846*shrine:
+        return basin+.091*shrine
+    return terrain(x,d)+.071
+
+
+strollers('Fonte dos Passarinhos • visitors',1671,walk,coats,.63,ground=path_level)
 
 
 def lantern(x,d,z,h=.817,a=0):
@@ -1547,7 +1609,8 @@ for j in range(49):
     z=terrain(x,d)
     w=quarry.uniform(.431,.871)
     granite(p,x,d,z-.246,w,.826*w,quarry.uniform(.673,1.31)*w,quarry.uniform(.217,.843))
-p.draw('Serra • split granite',0,0,0)
+for face in p.draw('Serra • split granite',0,0,0).data.polygons:
+    face.use_smooth=True
 for j in range(34):
     u=quarry.uniform(-29.117,29.117)
     v=quarry.uniform(-31.813,-23.314)

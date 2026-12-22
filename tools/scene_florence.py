@@ -5,6 +5,7 @@ from random import Random
 from mathutils import noise
 
 from city_districts import District
+from city_plots import fit_plot
 from country_homes import Frame, finish, haze, leaf
 from hillside import aim_camera, color, focus, foliage, key, moments
 
@@ -195,6 +196,7 @@ haze(['Pietra forte','Pietra serena','Terracotta chiara','Terracotta scura',
 def cotto():
     """Cylindrical bond follows each sail. Meridional joints narrow towards the lantern."""
     tile = surface('Impruneta','cc5d29',.751,texture=('862519',(11.,13.,23.),.021))
+    tile['bake_density'] = 2.45
     nt = tile.node_tree
     new,link = nt.nodes.new,nt.links.new
     def math_op(op,a,b):
@@ -427,11 +429,18 @@ def fillet(f, r, depth, thickness, mat, sides=24):
 def campana(f,r):
     """A cast bell, with a pronounced lip, stock and hanging clapper."""
     f.box(.0,.0,.471*r,2.49*r,.431*r,.31*r,'Walnut')
-    profile(f,[(-.891*r,.931*r),(-.827*r,.991*r),(-.706*r,.967*r),
+    # Return the lip up the inside of the casting. The clapper hangs
+    # from the crown and two iron straps wrap over the timber headstock.
+    profile(f,[(.146*r,.261*r),(-.026*r,.418*r),(-.647*r,.723*r),
+               (-.891*r,.841*r),(-.891*r,.931*r),(-.827*r,.991*r),(-.706*r,.967*r),
                (-.546*r,.776*r),(.057*r,.537*r),(.224*r,.439*r),(.26*r,.314*r)],
-            'Bronze',12,closed=True)
-    profile(f,[(-.779*r,r),(-.673*r,r*.981)],'Cast brass',12)
-    f.tube((.0,.0,-.847*r),(.0,.0,-1.139*r),.083*r,'Pitch',n=6)
+            'Bronze',16,closed=True)
+    profile(f,[(-.779*r,r),(-.691*r,r*.981)],'Cast brass',16)
+    profile(f,[(.158*r,.498*r),(.212*r,.472*r)],'Cast brass',16)
+    f.tube((.0,.0,.211*r),(.0,.0,.397*r),.194*r,'Bronze',n=8)
+    for s in (-1,1):
+        f.box(.222*s*r,.0,.413*r,.086*r,.479*r,.491*r,'Cast iron')
+    f.tube((.0,.0,.199*r),(.0,.0,-1.139*r),.083*r,'Pitch',n=6)
     f.lump(.0,.0,-1.083*r,.176*r,.176*r,.198*r,'Cast brass',n=6)
 
 
@@ -691,13 +700,24 @@ def giotto_loggia(f,h,upper):
                 fillet(g.child(z=head+.193),.077,-.037,.024,'Moulding',10)
         if i in (0,1):
             face.light('Loggia',(.336,-1.547,.336),10.373,.779,'ffce97',(.0,.0,1.261))
-    f.box(.0,.0,h*.689,1.347,.091,.107,'Walnut')
+    # Bring the bells below the window heads. Their axles sit in
+    # bearings on braced oak frames, clear of the stone tracery.
+    axle = h*.553
+    frames = (-.559,.559) if upper else (-.56,.0,.56)
+    for x in frames:
+        f.box(x,.0,(axle+.167)*.5,.093,.122,axle-.071,'Walnut')
+        f.box(x,.0,.237,.141,1.171,.119,'Walnut')
+        f.box(x,.0,axle,.139,.177,.159,'Cast iron')
+        for s in (-1,1):
+            f.tube((x,s*.541,.253),(x,.0,axle-.143),.044,'Walnut',n=6)
+    f.tube((-.634,.0,axle),(.634,.0,axle),.043,'Cast iron',n=8)
+    f.box(.0,.0,.238,1.409,.119,.133,'Walnut')
     if upper:
-        campana(f.child(z=.651*h),.371)
-        f.light('Campana',(.0,-.043,.59),2.917,.437,'ffad56')
+        campana(f.child(z=axle-.471*.403),.403)
+        f.light('Campana',(.179,-.523,.571),2.917,.437,'ffad56')
     else:
         for s in (-1,1):
-            campana(f.child(.327*s,z=.651*h),.164)
+            campana(f.child(.287*s,z=axle-.471*.181),.181)
 
 
 def campanile():
@@ -1039,15 +1059,20 @@ def hills():
             continue
         block = District('Valley • Ville %d'%i,937+i,.319+i*.141)
         trees = Frame('Valley • filari')
+        villas = []
         for j in range(131):
             u = rng.uniform(-29.,29.)
             t = rng.uniform(.0,.49)
             scale = rng.uniform(.674,1.021)
             if j%4==0:
                 x,d,z = slope(u,t,i)
-                block.house(x,d,z-.479,.917*scale,1.091*scale,rng.uniform(.796,1.091),
-                            2,rng.choice(('ochre','white','cream')),'tile',
-                            rng.uniform(-.614,.691),style='hip',rise=.211,bays=3,chimneys=0)
+                h = rng.uniform(.796,1.091)
+                finish = rng.choice(('ochre','white','cream'))
+                turn = rng.uniform(-.614,.691)
+                if all((x-X)**2+(d-D)**2>1.561**2 for X,D in villas):
+                    villas.append((x,d))
+                    block.house(x,d,z-.479,.917*scale,1.091*scale,h,2,finish,'tile',
+                                turn,style='hip',rise=.211,bays=3,chimneys=0)
             for k in range(6):
                 x,d,z = slope(u+.191*k,t+.011*k,i)
                 p = trees.child(x,d,z-.093)
@@ -1078,7 +1103,9 @@ def rooftops():
             h = rng.uniform(1.939,3.217)-.081*j
             wall = rng.choice(('cream','rose','ochre','stone','white','ochre'))
             roof = rng.choice(('tile','tile','redtile','redtile','tile'))
-            street.house(u,d,z,w,b,h,3,wall,roof,rng.uniform(-.381,.287),
+            turn = rng.uniform(-.196,.177)
+            width,depth = fit_plot(w,b,turn)
+            street.house(u,d,z,width,depth,h,3,wall,roof,turn,
                          style='hip' if rng.random()<.69 else 'gable',
                          rise=rng.uniform(.267,.477),bays=max(3,round(w*1.693)),
                          dormers=False,chimneys=rng.randint(0,1))
@@ -1107,18 +1134,19 @@ def persiane(f,w,b,h,rise,floors,bays,style,seed,fine=True):
     """Shutter leaves, eaves and the windowsill pots above the shops."""
     rng = Random(seed)
     green = rng.choice(('Green shutters','Old copper','Green shutters','Walnut','Verde antico'))
+    step = h/floors
+    half,depth = w*.5+.04*step,b*.5+.044*step
+    eave = h+.008*step
     if style=='hip':
-        half = w*.5+.038
-        end = half-min(.86*(b*.5+.036),.82*half)
+        end = half-min(.86*depth,.82*half)
         for s in (-1,1):
             for t in (-1,1):
-                f.tube((s*half,t*(b*.5+.037),h+.029),(s*end,.0,h+rise+.021),
+                f.tube((s*half,t*depth,eave+.011),(s*end,.0,eave+rise+.011),
                        .031,'Terracotta chiara',n=5)
     else:
-        end = w*.5+.079
-    f.tube((-end,.0,h+rise+.027),(end,.0,h+rise+.027),.049,'Terracotta scura',n=6)
+        end = half
+    f.tube((-end,.0,eave+rise+.019),(end,.0,eave+rise+.019),.049,'Terracotta scura',n=6)
     f.box(.0,.0,h-.069,w+.141,b+.137,.051,'Pale courses')
-    step = h/floors
     coppi(f,w,b,h,rise,step,style,Random(seed+311))
     for side in (False,True):
         count = max(2,round(b*bays/w)) if side else bays
@@ -1148,12 +1176,17 @@ def persiane(f,w,b,h,rise,floors,bays,style,seed,fine=True):
                         (.466*pitch,.0,.879*step),(-.466*pitch,.0,.879*step)],mat)
                 panel(g,.0,-.28,.731*step-.037,.931*pitch,.087,mat)
     if fine:
-        g = f.child(.317*w,.131*b,h+.041)
-        g.box(.0,.0,.231,.209,.184,.571,'Pietra forte')
-        g.box(.0,.0,.521,.254,.261,.079,'Terracotta')
-        g.box(.0,.0,.691,.237,.243,.057,'Dark tile')
+        # A ventilated chimney cap clears the actual hip at this pitch.
+        pitch = 1.-.131*b/depth
+        if style=='hip':
+            pitch = min(pitch,(half-.317*w)/(half-end))
+        top = rise*pitch+.287
+        g = f.child(.317*w,.131*b,eave)
+        g.box(.0,.0,top*.5-.041,.209,.184,top+.082,'Pietra forte')
+        g.box(.0,.0,top,.254,.261,.079,'Terracotta')
+        g.box(.0,.0,top+.17,.237,.243,.057,'Dark tile')
         for i in range(2):
-            g.tube((-.046+i*.093,.0,.547),(-.046+i*.093,.0,.687),.027,'Walnut',n=5)
+            g.tube((-.046+i*.093,.0,top+.026),(-.046+i*.093,.0,top+.166),.027,'Walnut',n=5)
 
 
 def house(town,x,d,w,b,h,seed,fine=False,face=True,top=None):
@@ -1192,8 +1225,9 @@ def reserved(x,d,w,b):
 def centro():
     """Turned blocks, with a view through the lower eastern roofs to the apse."""
     rng = Random(1486)
-    streets = [District('San Giovanni',735,.013),District('San Marco',741,.091),
-               District('San Lorenzo',781,.17)]
+    streets = [District('San Giovanni',735,.013,roof_course=.073),
+               District('San Marco',741,.091,roof_course=.073),
+               District('San Lorenzo',781,.17,roof_course=.073)]
     for j in range(-19,18):
         x = -47.013+rng.uniform(-.981,.769)
         d0 = -9.981+3.781*j
@@ -1220,7 +1254,7 @@ def centro():
 
 def corona():
     """The street walls round the piazza step down at the near end."""
-    row = District('Via dei Calzaiuoli',392,.021)
+    row = District('Via dei Calzaiuoli',392,.021,roof_course=.073)
     rng = Random(145)
     for start,end,d,h in ((-20.939,10.931,6.561,2.691),(-21.427,-14.331,3.733,2.537),
                           (-21.416,-14.717,-5.749,2.493),(-16.817,15.646,-9.981,2.314)):
@@ -1257,22 +1291,26 @@ def coppi(f,w,b,h,rise,step,style,rng):
     """Rows of overlapping clay barrel tile on the sunnier pitches."""
     a,depth = w*.5+.04*step,b*.5+.044*step
     inset = min(.86*depth,.82*a) if style=='hip' else .0
-    e = h+.008*step+.016
+    e = h+.008*step+.007
     for side,count in ((False,round(w*9.7)),(True,round(b*9.7) if inset else 0)):
         span = depth if side else a
+        # Terminate both edges of each cover tile on the raking hip.
+        def pitch(u):
+            if side:
+                extent = 1.-abs(u)/depth
+                return (a,u,e),(a-inset*extent,u,e+extent*rise)
+            extent = min(1.,(a-abs(u))/max(.001,inset))
+            return (u,-depth,e),(u,-depth*(1.-extent),e+extent*rise)
         for i in range(count):
             u = 2.*((i+.5)/count-.5)*span
-            extent = 1.-abs(u)/depth if side else min(1.,(a-abs(u))/max(.001,inset))
-            p = (a,u,e) if side else (u,-depth,e)
-            q = (a-inset*extent,u,e+extent*rise) if side else (u,-depth*(1.-extent),e+extent*rise)
-            dx,dy = (.0,.024) if side else (.024,.0)
-            shade = rng.choice(('Terracotta scura','Russet tile','Dark tile',
-                                'Terracotta chiara','Terracotta','Fresh tile'))
-            f.face([(p[0]-dx,p[1]-dy,p[2]),(p[0]+dx,p[1]+dy,p[2]),
-                    (q[0]+dx,q[1]+dy,q[2]),(q[0]-dx,q[1]-dy,q[2])],shade)
+            p,q = pitch(u-.024)
+            v,y = pitch(u+.024)
+            shade = rng.choice(('Terracotta scura','Russet tile','Terracotta',
+                                'Terracotta chiara','Terracotta','Russet tile'))
+            f.face([p,v,y,q],shade)
     if rng.random()<.227 and w>2.433:
         q = f.child(-.147*w,.0,h+rise-.081)
-        q.box(.0,.0,.0,.69,.699,.213,'Ochre wash')
+        q.box(.0,.0,-.074,.69,.699,.361,'Ochre wash')
         for s in (-1,1):
             for t in (-1,1):
                 q.box(.287*s,.267*t,.301,.067,.067,.463,'Cedar')
@@ -1301,7 +1339,7 @@ def pino(f,h,rng,lush=False):
         q = rng.uniform(.311,.611)*width
         f.tube(trunk,(x,d,z),h*.011,'Trunk',h*.006,n=4)
         k = max(1,min(5,round(5.4-3.1*t+rng.uniform(-1.7,1.5))))
-        crown.lump(x,d,z,q,.946*q,.973*q,'Mulberry leaf %d'%k,rng,n=6)
+        crown.spray(x,d,z,q,.946*q,.973*q,'Mulberry leaf %d'%k,rng,n=6,close=lush)
         if lush or i%2==0:
             for j in range(5 if lush else 3):
                 source = rng if lush else detail
@@ -1334,7 +1372,8 @@ def cypress(f,h,rng,lush=False):
     for i in range(6):
         z = h*(.328+.113*i)
         w = h*(.079+.023*sin(i*.793)-i*.007)
-        q.lump(rng.uniform(-.044,.039),.0,z,w,w,h*.154,'Citrus leaf %d'%(i//2),rng,n=6)
+        q.spray(rng.uniform(-.044,.039),.0,z,w,w,h*.154,'Citrus leaf %d'%(i//2),rng,n=6,
+                close=lush)
     for j in range(41 if lush else 9):
         t = rng.uniform(.321,.967)
         w = h*(.071+.027*sin(t*5.731))

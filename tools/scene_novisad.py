@@ -8,13 +8,15 @@ from math import atan2, cos, exp, hypot, pi, radians, sin, sqrt, tau
 from random import Random
 
 from city_districts import District, ridge
-from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers
+from city_plots import Plots
+from civic import arch, archivolt, frieze, lathe, polygon, ribbed_roof, rings, saloon, strollers, tyre_offset
 from hillside import aim_camera
 
 distance, pitch, focus = 231.14, 8.613, 4.443
 aim_camera(xyz(0,-distance*cos(radians(pitch)),focus+distance*sin(radians(pitch))),
            pitch,327.7)
 sc['orbit_target']=tuple(xyz(0,0,focus))
+blocks=Plots()
 g=Random(1748)
 pick,rnd,roll=g.choice,g.uniform,g.random
 
@@ -245,14 +247,16 @@ def city_edge(y):
     return -15.63+.236*y+.00044*y*y
 
 
-grid_mesh('Inlet',129,104,lambda i,j:xyz((i-63)*1.864,-169+j*2.377,0),'Fjord')
-grid_mesh('Road bed',72,96,lambda i,j:xyz(city_edge(-137+j*2.222)-1.517*(72-i),-137+j*2.222,.371),'Pod')
+# Terminate both riverbanks and the water inside the near wooded ridge.
+# The far edge of an unrestricted water plane cuts through the sky on tilt.
+grid_mesh('Inlet',129,98,lambda i,j:xyz((i-63)*1.864,-169+j*2.377,0),'Fjord')
+grid_mesh('Road bed',72,90,lambda i,j:xyz(city_edge(-137+j*2.222)-1.517*(72-i),-137+j*2.222,.371),'Pod')
 
 
 def bluff(u,y):
     h=.1 if u<.2 else .597
     k=min(1,max(0,(u-1.193)/3.741))
-    crown=min(1,max(0,(18.-y)/6.981))
+    crown=min(1,max(0,(13.626-y)/4.927))
     if y<-13:
         crown*=max(.088,min(1,(y+49)/36.))
     return h+k*crown*(2.357+.314*sin(.426*y+.193*u)+.221*sin(.949*u+.263*y))
@@ -264,7 +268,32 @@ def stonebank(i,j):
     return xyz(bank(y)+u,y,-.043 if not i else bluff(u,y))
 
 
-grid_mesh('Sunlit hillside',82,109,stonebank,'Zelen')
+grid_mesh('Sunlit hillside',82,102,stonebank,'Zelen')
+
+
+def hillside_z(x,d):
+    # Interpolate the actual terrain grid under a root or a lamp foot.
+    t=(d+133)/1.926
+    j=int(t)
+    y=-133+j*1.926
+    q=t-j
+    u=x-bank(y)*(1-q)-bank(y+1.926)*q
+    i=int((u+.217)/1.119)
+    r=(u+.217)/1.119-i
+    return ((1-r)*((1-q)*stonebank(i,j).z+q*stonebank(i,j+1).z)
+            +r*((1-q)*stonebank(i+1,j).z+q*stonebank(i+1,j+1).z))
+
+
+def outside(x,d,margin):
+    # The outer walks and the trees below them have different foundations.
+    inside=False
+    for (a,b),(u,v) in zip(lower,lower[1:]+lower[:1]):
+        t=max(0,min(1,((x-a)*(u-a)+(d-b)*(v-b))/((u-a)**2+(v-b)**2)))
+        if hypot(x-a-t*(u-a),d-b-t*(v-b))<margin:
+            return False
+        if (b>d)!=(v>d) and x<a+(u-a)*(d-b)/(v-b):
+            inside=not inside
+    return not inside
 
 
 group('15  •  Varadinski i Žeželjev most')
@@ -334,29 +363,107 @@ def crossing(a,b,y,z,t,arch_spans):
         for lane in [-1,1]:
             for j in range(3):
                 i=1.587+j*6.364+(lane==1)*2.851
-                saloon('Most • automobil',*move(a,y,t,i,.26*lane),z+.014,.743,
+                saloon('Most • automobil',*move(a,y,t,i,.26*lane),z+.0085-tyre_offset(.743),.743,
                        t+(pi if lane>0 else 0),pick(['df613e','996548','e7d6af','f3e7dc','424e77']))
     p.draw('Žeželj' if arch_spans else 'Varadin',a,y,z,t)
 
 
-crossing(-13.772,20.069,14.85,1.522,-.237,False)
-crossing(-8.226,22.511,38.614,1.44,-.234,True)
+def sweep(b,path,offset,width,top,bottom,mat):
+    # Sweep from one cross-section to the next. The embankment continues
+    # below grade, and the surface and its edges meet the bridge deck.
+    sections=[]
+    for x,d,a,z in path:
+        sections.append([(*move(x,d,a,0,offset+s*width/2),z+v if v is not None else -.117)
+                         for s,v in ((-1,bottom),(1,bottom),(1,top),(-1,top))])
+    rings(b,sections,mat)
+
+
+def approach(label,route,base_width):
+    p=city_parts()
+    sweep(p,route,0,base_width,-.056,None,marl)
+    sweep(p,route,0,1.264,0,-.071,'Put')
+    for s in (-1,1):
+        sweep(p,route,s*.632,.166,.083,-.126,stone)
+        sweep(p,route,s*.451,.032,.006,-.007,ivory)
+    p.draw(label,0,0,0)
+
+
+def street_bridge(x,length,y,z,angle):
+    crossing(x,length,y,z,angle,False)
+    # The riverside street curves onto Varadin. Its grade eases to
+    # horizontal at the start of the steel span.
+    level=z+.0085
+    u,v=move(x,y,angle,-1.219,0)
+    cx,cy=move(u,v,angle,0,-1.912)
+    route=[]
+    for i in range(13):
+        a=1.647+(angle-1.647)*i/12
+        q,r=move(cx,cy,a,0,1.912)
+        route.append((q,r,a,level))
+    px,pd=city_edge(5.68)-2.441,5.68
+    q,r=route[0][:2]
+    for i in range(7,-1,-1):
+        k=i/8
+        h=.4035+(level-.4035)*k*k*(3-2*k)
+        route.insert(0,(px+(q-px)*k,pd+(r-pd)*k,1.647,h))
+    approach('Varadin • prilaz',route,1.265)
+
+    # The eastern abutment meets a vaulted entrance cut into the
+    # sloping bastion. Place the portal on the wall's own bearing.
+    x0,y0=move(x,y,angle,length+1.219,0)
+    x1,y1=move(x,y,angle,length+2.661,0)
+    route=[(x0,y0,angle,level),(x1,y1,angle,level)]
+    approach('Varadin • obala',route,1.268)
+    a=frame(lower[8],lower[9])[2]
+    p=city_parts()
+    arch(p,0,-.407,0,1.814,1.423,.593,shadow,18)
+    archivolt(p,0,-.54,.83,.907,.593,.157,.571,stone,18)
+    for s in (-1,1):
+        p.block(.985*s,-.271,.421,.16,.542,.842,stone)
+        p.block(.985*s,-.289,.84,.259,.573,.082,ivory)
+    p.draw('Tunel • kapija',*move(x,y,angle,length+2.421,0),level,a+pi)
+
+
+def rail_bridge(x,length,y,z,angle):
+    crossing(x,length,y,z,angle,True)
+    p=city_parts()
+    for start,sgn,distance,height in ((-1.219,-1,8.168,.371),(length+1.219,1,8.61,.597)):
+        route=[]
+        for i in range(11):
+            t=i/10
+            a,b=move(x,y,angle,start+sgn*t*distance,0)
+            h=z+.0085+(height-z+.024)*t*t*(3-2*t)
+            route.append((a,b,angle,h))
+        if sgn<0:
+            route.reverse()
+        sweep(p,route,0,.817,0,None,marl)
+        for s in (-1,1):
+            sweep(p,route,s*.171,.038,.049,0,iron)
+            sweep(p,route,s*.275,.051,.061,0,iron)
+    p.draw('Žeželj • nasip',0,0,0)
+
+
+street_bridge(-13.772,20.069,14.85,1.522,-.237)
+rail_bridge(-8.226,22.511,38.614,1.44,-.234)
 ridge('Bačka',1791,79.268,2.656,1.526,.583,('8d845f','53583c','939866'),trees=233)
-ridge('Salaši',1841,64.531,1.533,.967,.404,('969756','45583c','738441'),trees=238)
+ridge('Salaši',1841,65.48,2.035,.836,.404,('969756','45583c','738441'),trees=238)
 
 # Downriver, keep both banks of willows visible between the cables.
-for i,(dep,veil) in enumerate([(57.6,.549),(48.43,.482),(42.6,.37),(33.75,.31),
-                               (25.71,.254),(19.72,.186),(14.82,.146),(8.283,.103)]):
+for i,(dep,veil) in enumerate([(57.6,.549),(48.43,.482),(43.987,.37),(33.75,.31),
+                               (25.71,.254),(19.72,.186),(15.772,.146),(8.283,.103)]):
     side=District('Grad • '+str(i),1526+11*i,veil)
     for s in [-1,1]:
         if s>0 and dep<14.:
             continue
-        rim=(city_edge(dep)-2.12 if s<0 else bank(dep)+2.414)
+        setback=6.9 if i==6 else 5.725 if i==7 else 2.793
+        rim=city_edge(dep)-setback if s<0 else bank(dep)+2.735
         for j in range(12):
             w=rnd(2.359,4.913)
             x=rim+s*w*.5
             rim+=s*(w+rnd(.196,.914))
-            d=dep+rnd(-.441,.306)
+            d=dep+rnd(-.322,.306)
+            if i==3 and s>0 and j<3:
+                d+=2.612-.771*j
             h0=.371 if s<0 else .589
             n=pick([2,2,3,3,4,5])
             if s>0:
@@ -368,13 +475,21 @@ for i,(dep,veil) in enumerate([(57.6,.549),(48.43,.482),(42.6,.37),(33.75,.31),
                 n+=5
                 h=.569*n
                 roof_style='hip'
-            side.house(x,d,h0,w,rnd(2.338,3.316),h,n,pick([peach,buff,ochre,stone,snow,ivory]),
-                       pick([tile,roof,roof,tile,aged,brick]),rnd(-.13,.16),style=roof_style,
+            depth=rnd(2.338,3.316)
+            wall=pick([peach,buff,ochre,stone,snow,ivory])
+            cover=pick([tile,roof,roof,tile,aged,brick])
+            turn=rnd(-.13,.16)
+            blocks.reserve(x,d,w,depth+.08,turn,fixed=True)
+            side.house(x,d,h0,w-.102,depth,h,n,wall,cover,turn,style=roof_style,
                        bays=4,rise=rnd(.45,.986) if n<7 else .112,
                        chimneys=1 if n<6 else 0,dormers=j%3==1 and i>2)
     if dep<23.:
         for k in range(3):
-            city_tree(city_edge(dep)-1.569,dep+k*1.414,.372,rnd(1.531,2.456),1.311,twigs=False)
+            y=dep+k*1.414
+            h=rnd(1.531,2.456)
+            if 12.6<y<16.845:
+                continue
+            city_tree(city_edge(y)-1.402,y,.371,h,1.172,twigs=False,blocks=blocks)
 
 # The quay returns around a curve. A pale string course just above the
 # water follows it, including the portion visible from beneath the deck.
@@ -390,7 +505,7 @@ for i in range(25):
     if 10.21<y<17.85:
         continue
     if -29<y<27:
-        city_tree(a[0]-.65,y,.374,rnd(1.922,2.414),1.118,twigs=False)
+        city_tree(a[0]-.65,y,.371,rnd(1.922,2.414),1.118,twigs=False,blocks=blocks)
 for i in range(9):
     y=12.258+1.934*i
     if 30<y<36.45:
@@ -411,6 +526,7 @@ def casement(p,u,v,h,w,k,lit=True):
 
 
 def quarters(x,d,a,z,L,W,H,count,shade,front=False):
+    blocks.reserve(x,d,L+.52,W+.52,a,fixed=True)
     p=city_parts()
     p.block(0,0,H*.5,L,W,H,shade)
     for k,m,w,t in [(.137,stone,.19,.274),(.309,ivory,.114,.087),(.5*H,ivory,.156,.148),
@@ -422,17 +538,18 @@ def quarters(x,d,a,z,L,W,H,count,shade,front=False):
             for j in range(1,8):
                 p.block(s*(.5*L-.142),q*(.5*W-.142),.259+.321*j,.363,.363,.26,snow)
     rise=W*.29
-    frieze(p,0,0,[(H,L+.367,W+.367),(H+rise,L-.737*W,.079)],roof)
+    ridge_length=L-.737*W
+    seams=round((ridge_length-.31)/.272)
+    ribbed_roof(p,0,0,(H,L+.367,W+.367),(H+rise,ridge_length,.079),
+                [.272*(i-(seams-1)/2) for i in range(seams)],roof,tile,.029)
     p.block(0,0,H+rise,L-.723*W,.096,.089,top)
     for s in [-1,1]:
         for q in [-1,1]:
             p.tube((s*(L+.39)*.5,q*(W+.39)*.5,H),(s*(L-.737*W)*.5,0,H+rise),.067,top,n=7)
-    # Tiles, chimney caps and attic vents sit on opposing pitches.
-    for j in range(33):
-        u=L*(.5-j/32)*.796
-        p.tube((u,-(W+.376)*.5,H+.007),(u,-.027,H+rise),.017,tile,n=5)
-    for j in range(4):
-        u=L*(j-1.5)*.221
+    # Set the stacks on the ridge, clear of the two triangular hips.
+    stacks=4 if ridge_length>5 else 2
+    for j in range(stacks):
+        u=(ridge_length-.753)*(j/(stacks-1)-.5)
         p.block(u,0,H+rise+.213,.274,.289,.566,buff)
         p.block(u,0,H+rise+.474,.367,.39,.063,ivory)
         p.block(u,0,H+rise+.516,.411,.443,.041,roof)
@@ -467,16 +584,19 @@ def quarters(x,d,a,z,L,W,H,count,shade,front=False):
         p.draw('Konak',x,d,z,a+k*pi/2)
 
 
-quarters(13.678,2.239,-.341,court,12.49,4.161,2.869,12,ochre,True)
-quarters(18.751,-4.701,1.217,court,7.233,3.865,2.954,7,peach)
-quarters(22.342,.37,-.289,court,5.051,3.814,2.436,4,buff)
+# Both courts follow the south curtain wall. The arcade returns at a
+# right angle, with a footpath between the two sets of eaves.
+axis=frame(rampart[0],rampart[1])[2]-pi
+quarters(14.06,2.526,axis,court,11.38,4.161,2.869,12,ochre,True)
+quarters(18.537,-6.432,axis+pi/2,court,7.233,3.865,2.954,7,peach)
+quarters(23.73,1.533,axis,court,5.051,3.814,2.436,4,buff)
 
 # Small café on the belvedere.
 people=['e7ca87','f4efe6','596eab','4b3d32','62342a','3482a3','d1483a','74374e']
 b=city_parts()
 guests=[]
 for i in range(4):
-    x,d=move(8.388,-.133,-.343,i*1.313,0)
+    x,d=move(8.388,-.133,axis,i*1.313,0)
     z=court
     b.vertical(x,d,z,z+.868,.023,iron,n=6)
     b.vertical(x,d,z+.219,z+.258,.226,stone,n=12)
@@ -488,7 +608,17 @@ for i in range(4):
         b.block(tx,td,z+.143,.147,.173,.039,door)
         b.block(tx,td,z+.068,.055,.052,.137,aged)
         if roll()<.57:
-            guests.append((tx,td,z,1))
+            # A seated diner faces the table, with a lap above the seat
+            # and both shoes on the flagstones.
+            b.vertical(tx,td,z+.159,z+.321,.047,people[i],tip=.054,n=6)
+            b.vertical(tx,td,z+.308,z+.372,.028,'c58e73',tip=.033,n=6)
+            b.vertical(tx,td,z+.359,z+.391,.037,'49342a',tip=.024,n=6)
+            for s in (-1,1):
+                u,v=move(tx,td,a,0,.026*s)
+                q,r=move(tx,td,a,-.093,.026*s)
+                b.tube((u,v,z+.182),(q,r,z+.163),.021,'354363',n=5)
+                b.tube((q,r,z+.164),(q,r,z+.012),.019,'354363',n=5)
+                b.vertical(q,r,z,z+.023,.022,iron,n=5)
 for i in range(5):
     x,d=move(7.241,-1.939,-.121,i*.466,0.)
     lathe(b,x,d,[(court,.076),(court+.169,.141),(court+.206,.15)],tile,9)
@@ -497,26 +627,34 @@ b.draw('Kafana',0,0,0)
 for i in [2,3,4,5]:
     u,v,a,w=frame(rampart[i],rampart[i+1])
     for j in range(round(w/2.42)):
-        city_lamp(*move(u,v,a,-.5*w+.592+j*2.42,-.199),court,.853,'classic',power=1.517)
+        city_lamp(*move(u,v,a,-.5*w+.592+j*2.42,-.199),court+.0655,.853,'classic',power=1.517)
     for j in range(1,round(w)):
         if roll()<.68:
-            guests.append((*move(u,v,a,-.5*w+j,-rnd(.321,.637)),court,pick([1,2,2,3])))
-guests.extend([(6.363,-.879,court,3),(6.588,.853,court,2),(3.719,1.439,court,1)])
+            setback=rnd(.546,.667)
+            count=pick([1,2,2,3])
+            if i==4 and j==3:
+                guests.append((6.956,-2.631,court,count))
+            else:
+                guests.append((*move(u,v,a,-.5*w+j,-setback),court,count))
+guests.extend([(6.862,-.868,court,3),(6.588,.853,court,2),(3.719,1.439,court,1)])
 strollers('Platforma',1899,guests,people,.387)
 
 # The walls sit above trails and the sunken tunnel road, softened by
 # small groups of deciduous trees. Leave the clock point open.
-for u,v,h,r in [(2.693,2.015,1.953,.82),(5.573,4.605,2.159,.961),
-                (6.791,2.748,2.757,1.072),(11.93,-5.926,2.867,1.121),
+for u,v,h,r in [(3.002,2.177,1.953,.82),(5.573,4.605,2.159,.961),
+                (6.557,2.974,2.757,1.072),(11.93,-5.926,2.867,1.121),
                 (12.639,-8.933,2.287,.945),(14.197,-7.117,3.131,1.097)]:
-    city_tree(u,v,court,h,r,twigs=False)
+    city_tree(u,v,court,h,r,twigs=False,blocks=blocks)
 for i in [0,1,2,3,4,5,6]:
     x,d,t,w=frame(lower[i],lower[i+1])
     for j in range(round(w/1.387)):
         u,v=move(x,d,t,-.5*w+.666+j*1.387,-rnd(.437,.926))
         if i==3 and j>1:
             continue
-        city_tree(u,v,edge_z,rnd(1.217,2.414),rnd(.894,1.414),twigs=False)
+        h,spread=rnd(1.217,2.414),rnd(.894,1.414)
+        if i==5 and j==3:
+            continue
+        city_tree(u,v,edge_z,h,spread,twigs=False)
 
 
 # A second line of plane trees between the avenues and the old river port.
@@ -526,27 +664,36 @@ for i in range(9):
     if 12<y<18:
         continue
     x=city_edge(y)
-    city_tree(x-rnd(1.59,3.455),y,.371,rnd(1.791,3.073),rnd(1.141,1.511),twigs=False)
+    u=x-rnd(.727,1.12)
+    city_tree(u,y,.371,rnd(1.791,3.073),rnd(1.141,1.511),twigs=False,blocks=blocks)
 
 p=city_parts()
 for i in range(3):
     x,d=city_edge(5.68-17*i),5.68-17*i
     span(p,(x-2.441,d),(city_edge(d-17)-2.441,d-17),.374,1.91,.059,'Put')
 p.draw('Kej • ulica',0,0,0)
+street_trees=[]
 for j in range(8):
     near=District('Bulevar • '+str(j),1342-j,.059)
     y=2.481-j*5.867
-    x=city_edge(y)-4.744
+    x=city_edge(y)-5.693
     for i in range(6):
         w=rnd(3.541,5.463)
         n=pick([2,3,3,3,4])
-        near.house(x-w*.5,y,.382,w,3.919,n*rnd(.773,1.097),n,
+        blocks.reserve(x-w*.5,y,w+.12,4.05,.133,fixed=True)
+        near.house(x-w*.5,y,.371,w,3.919,n*rnd(.773,1.097),n,
                    pick([ivory,ochre,stone,peach,snow]),pick([roof,brown,tile]),.133,
                    style='hip',rise=rnd(.763,1.466),bays=5,dormers=True,chimneys=2)
-        city_tree(x-w*.419,y-2.47,.38,rnd(2.,3.739),1.33,twigs=False)
+        street_trees.append((x-w*.493,y-2.901,.371,rnd(2.,3.739),1.217))
         x-=w+.341
     city_lamp(city_edge(y)-1.171,y+.871,.371,.971,'modern',power=1.263)
-    saloon('Bulevar',city_edge(y)-2.733,y,.428,.886,1.311,pick(['ac6441','47487c','653e3c','e4cf92']))
+    dep=5.68+17*int((y-5.68)//17)
+    lane=atan2(17,city_edge(dep+17)-city_edge(dep))
+    x=city_edge(dep)+(y-dep)*cos(lane)/sin(lane)-2.733
+    saloon('Bulevar',x,y,.4035-tyre_offset(.886),.886,lane,pick(['ac6441','47487c','653e3c','e4cf92']))
+
+for tree in street_trees:
+    city_tree(*tree,twigs=False,blocks=blocks)
 
 # Walking the waterfront, up to the tunnel gate and through the woods.
 group('18  •  Šetalište')
@@ -568,10 +715,10 @@ for i in range(67):
     span(p,(a-.189,y),(c-.189,y+1.973),.632,.153,.143,stone)
     span(p,(a+.926,y),(c+.926,y+1.973),.664,.768,.057,'a37455')
     p.block(a-.227,y,.323,.302,.257,.81,flag)
-    if i%2:
-        city_lamp(a+.395,y,.65,1.371,'modern',power=1.864)
+    if i%2 and outside(a+.395,y,.673):
+        city_lamp(a+.395,y,.636,1.371,'modern',power=1.864)
     if -43<y<-5:
-        span(p,(a-1.079,y),(c-1.079,y+1.973),.043,.959,.127,marl)
+        span(p,(a-.541,y),(c-.541,y+1.973),.043,.658,.127,marl)
 p.draw('Kej • obala',0,0,0)
 strollers('Staza',1955,[(bank(v)+.173,v,.636,pick([1,2])) for v in
                        [-8.111,-10.8,-12.5,-18.,-23.9,-25.1,-39.3,-52.3,-74.6]],people,.313)
@@ -582,10 +729,19 @@ def path(y):
     return 7.926+2.717*sin(y*.172)+2.041*cos(.21*y+.61)
 
 
+def fork(y):
+    # Both ends of the orchard walk meet the lower path before the wall.
+    q=min(1,max(0,min((y+54.837)/9.841,(-24.6-y)/8.661)))
+    blend=q*q*(3-2*q)
+    curve=13.323+4.716*sin((y+32.493)*.141)+.174*(y+41.79)
+    return curve*blend+(1-blend)*path(y)
+
+
 def trail(i,j):
     y=-122.696+.558*j
     v=path(y)+.764*(i/4-.5)
-    return xyz(bank(y)+v,y,bluff(v,y)+.064)
+    x=bank(y)+v
+    return xyz(x,y,hillside_z(x,y)+.048)
 
 
 grid_mesh('Wheel path',4,176,trail,'Pod')
@@ -617,20 +773,28 @@ for j in range(72):
         if y<-47 and roll()<.237:
             continue
         h=rnd(1.729,3.886) if y<-27 else rnd(1.861,3.051)
-        city_tree(x,d,bluff(u,d)-.07,h,rnd(1.53,2.075),twigs=False)
+        spread=rnd(1.53,2.075)
+        if outside(x,d,.672) and not (-55<d<-24 and abs(u-fork(d))<1.135):
+            city_tree(x,d,hillside_z(x,d)-.086,h,spread,twigs=False)
 for j in range(32):
     x,d=move(5.188,-9.118,-.379,.863*j,rnd(-2.291,1.214))
-    u=x-bank(d)
-    city_tree(x,d,bluff(u,d)-.11,rnd(1.951,3.253),rnd(1.089,1.674),twigs=False)
+    h,spread=rnd(1.951,3.253),rnd(1.089,1.674)
+    if outside(x,d,.86):
+        city_tree(x,d,hillside_z(x,d)-.091,h,spread,twigs=False)
+for j in range(13):
+    # A line of trees planted on the lower terrace, above the bluff.
+    x,d=move(10.084,-11.888,axis,j*1.481,-.221*sin(2.404*j))
+    city_tree(x,d,edge_z,2.52+.58*cos(j*2.7),1.258,twigs=False)
 
 # Complete the far end of the upper court with officers' buildings
 # and the avenues leading away over the rampart to the southern terraces.
-quarters(27.341,-1.573,.471,court,7.117,3.751,2.278,7,peach)
-for y in [-8.931,-6.46,-3.872]:
-    for x in [21.681,24.733,27.844]:
-        city_tree(x,y,court,rnd(2.519,3.414),rnd(1.044,1.412),twigs=False)
-for j in range(5):
-    city_tree(18.17+1.436*j,-9.769+.357*j,court,rnd(2.11,3.471),1.312,twigs=False)
+quarters(29.275,-2.16,axis+pi/2,court,7.117,3.751,2.278,7,peach)
+for y in [-11.431,-8.712,-5.993]:
+    for x in [22.513,24.733,27.189]:
+        city_tree(x,y,court,rnd(2.519,3.414),rnd(1.044,1.412),twigs=False,blocks=blocks)
+for j in range(3):
+    x,d=move(22.773,-4.126,axis+pi/2,j*1.207,-.557)
+    city_tree(x,d,court,rnd(2.11,3.471),1.312,twigs=False,blocks=blocks)
 
 
 # A mahogany river launch below the fortress. A tiny open cockpit,
@@ -684,19 +848,30 @@ launch(-5.625,25.487,1.464,.621,False,'7e1b12')
 # Small club pontoon and shed appear around the bend with the card down.
 def pier(d):
     p=city_parts()
-    p.block(-2.281,0,.137,5.349,1.038,.223,aged)
+    # The hinged gangway rises from the pontoon to the top of the quay.
+    def ramp(x):
+        return .352+(x+4.31)*(.636-.352)/4.389
+    rings(p,[[(x,v,ramp(x)+z) for v,z in
+              [(-.519,-.225),(.519,-.225),(.519,-.045),(-.519,-.045)]]
+             for x in (-4.31,.079)],aged)
+    for s in (-1,1):
+        for i in range(7):
+            x=-4.31+4.389*i/6
+            p.vertical(x,s*.506,ramp(x)-.096,ramp(x)+.231,.013,door,n=5)
+        p.tube((-4.31,s*.506,.583),(.079,s*.506,.867),.016,door,n=6)
     p.block(-4.69,1.827,.118,.863,7.611,.268,iron)
     p.block(-4.69,1.827,.278,.931,7.611,.067,door)
     for i in range(44):
         p.block(-4.69,-1.976+i*.173,.329,.941,.154,.046,'c99e79')
     for i in range(29):
-        p.block(-4.307+i*.151,0,.278,.137,1.081,.058,'cbac8c')
+        x=-4.307+(i+.5)*.151
+        p.block(x,0,ramp(x)-.029,.137,1.081,.058,'cbac8c')
     for i in range(7):
         p.vertical(-5.112,-1.861+i*1.228,-.14,.592,.059,door,n=7)
         p.vertical(-5.112,-1.861+i*1.228,.573,.649,.062,ivory,n=7)
-    p.block(-4.718,4.693,.698,.982,1.594,.727,'b4492b')
-    p.block(-4.718,3.851,.649,.464,.084,.638,ivory)
-    p.block(-4.718,3.821,.643,.354,.105,.616,sky)
+    p.block(-4.718,4.693,.713,.982,1.594,.727,'b4492b')
+    p.block(-4.718,3.851,.671,.464,.084,.638,ivory)
+    p.block(-4.718,3.821,.665,.354,.105,.616,sky)
     for s in [-1,1]:
         for j in [0,1]:
             p.block(-4.718+.502*s,4.391+j*.614,.808,.07,.498,.337,ivory)
@@ -706,8 +881,8 @@ def pier(d):
 
 
 pier(-46.988)
-launch(bank(-46.988)-5.669,-46.72,1.552,.985,True,'973129')
-launch(bank(-46.988)-5.539,-43.164,-1.419,.844,False,'40587e')
+launch(bank(-46.988)-5.771,-46.72,1.552,.985,True,'973129')
+launch(bank(-46.988)-5.716,-43.164,-1.563,.844,False,'40587e')
 
 
 # Distant trees recede with the blocks on the other side of the bridge.
@@ -762,7 +937,7 @@ for k in range(3):
 # Shaded arcades and kiosks close the near bank at the sides of a wide view.
 for j in range(4):
     y=-3.476-5.881*j
-    x=city_edge(y)-4.847
+    x=city_edge(y)-4.193
     p=city_parts()
     p.block(0,0,.053,3.547,1.121,.127,stone)
     for i in range(3):
@@ -771,7 +946,7 @@ for j in range(4):
         lathe(p,u,0,[(.738,.598),(.796,.611),(.938,.053)],ivory if j%2 else tile,8)
         for t in [-1,1]:
             p.block(u+.262*t,0,.171,.136,.164,.219,door)
-    p.draw('Kafe',x,y,.39,-1.371)
+    p.draw('Kafe',x,y,.3815,atan2(1.,.236+.00088*y))
 p=city_parts()
 for i in range(118):
     a=rnd(-11.438,-5.41)
@@ -811,33 +986,35 @@ lamp('Pristanište • brod',xyz(bank(-46.988)-4.718,-43.618,.721),1.171,.251,'f
 
 # Beyond the bend a second path sweeps round an orchard under the
 # southern wall and joins the first at the foot of the hill.
-def fork(y):
-    ratio=min(1,max(0,(y+54.837)/9.841))
-    curve=13.323+4.716*sin((y+32.493)*.141)+.174*(y+41.79)
-    return curve*ratio+(1-ratio)*path(y)
-
-
 def avenue(i,j):
     y=-54.837+.402*j
     v=fork(y)+1.094*(i/4-.5)
-    return xyz(bank(y)+v,y,bluff(v,y)+.074)
+    x=bank(y)+v
+    return xyz(x,y,hillside_z(x,y)+.052)
 
 
-grid_mesh('Access track edge',4,95,avenue,'Pod')
+grid_mesh('Access track edge',4,75,avenue,'Pod')
 for j in range(51):
     y=-52.116+j*.758
     u=fork(y)
-    if j%5==2 and abs(path(y)-u)>1.117:
-        city_lamp(bank(y)+u+.654,y,bluff(u,y),1.285,'classic',power=1.4)
+    if j%5==2 and y<-24.62 and abs(path(y)-u)>1.117:
+        x=bank(y)+u+.694
+        if outside(x,y,.944):
+            city_lamp(x,y,hillside_z(x,y)-.024,1.285,'classic',power=1.4)
+    if y>-24.621:
+        break
     t=rnd(1.512,4.811)
     for s in [1,-1]:
         v=u+s*t
         if v<12.516 or abs(v-path(y))<1.131:
             continue
-        city_tree(bank(y)+v,y,bluff(v,y)-.094,rnd(2.421,4.527),rnd(1.184,1.708),twigs=False)
+        h,spread=rnd(2.421,4.527),rnd(1.184,1.708)
+        x=bank(y)+v
+        if outside(x,y,.95):
+            city_tree(x,y,hillside_z(x,y)-.091,h,spread,twigs=False)
 for j in range(24):
     y=-21.371-rnd(2.264,32.243)
     v=rnd(15.991,28.834)
-    if abs(v-fork(y))>1.669:
+    if abs(v-fork(y))>1.669 and outside(bank(y)+v,y,1.235):
         city_tree(bank(y)+v,y,bluff(v,y)-.127,rnd(2.363,3.817),1.138,twigs=False)
 

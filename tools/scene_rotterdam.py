@@ -8,6 +8,7 @@ and passing river traffic forward into the composition.
 from math import atan2, radians, tau, hypot
 from random import Random
 from city_districts import District
+from city_kit import city_bond
 from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers, tricolour
 from hillside import aim_camera
 
@@ -116,27 +117,43 @@ swan.vertical(1.339,0,13.55,13.846,.024,steel,n=6)
 span(swan,'De Zwaan • pylonen')
 
 # Two planes of sixteen fan cables and four return cables on each side.
-# Long circular sections need a narrow highlight on both edges.
+def anchorage(z,side,back=False):
+    """Seat the anchor just inside the flat of the tapered blade."""
+    for lower,higher in zip(upper,upper[1:]):
+        if lower[0]<=z<=higher[0]:
+            t = (z-lower[0])/(higher[0]-lower[0])
+            _,x,_,w,d = [(1-t)*a+t*b for a,b in zip(lower,higher)]
+            return x+(.5*w-.024)*(1 if back else -1),.243*d*side,z
+    raise ValueError('Anchor outside the pylon')
+
+
+def ferrule(start,end,t,r,m):
+    # Follow the cable in all three axes as the angle of the fan changes.
+    tip = tuple((1-t)*a+t*b for a,b in zip(start,end))
+    stay.tube(start,tip,r,m,.71*r,6)
+
+
 stay = city_parts()
 for u in [-1,1]:
     for j in range(16):
         t = j/15
         y0 = 1.594*u
         x0 = -2.661-t*25.317
-        x1 = 1.731-.764*t
-        y1 = (.327-.164*t)*u
-        z1 = 7.914+5.061*t
-        stay.tube((x0,y0,deck-.021),(x1,y1,z1),.022,cable,n=6)
-        stay.tube((x0,y0,deck-.021),(x0+(x1-x0)*.054,
-                  y0+(y1-y0)*.054,deck+(z1-deck)*.054),.061,steel,.039,6)
+        start = x0,y0,deck-.021
+        end = anchorage(7.914+5.061*t,u)
+        stay.tube(start,end,.022,cable,n=6)
+        ferrule(start,end,.054,.061,steel)
+        ferrule(end,start,.018,.042,steel)
         stay.block(x0,y0,deck+.022,.211,.152,.204,shadow)
     for j in range(4):
         v = j/3
         x1 = 7.65-.717*v
         y = 1.697*u
-        stay.tube((x1,y,deck),(1.747+.152*v,(.145+.114*v)*u,13.208-1.069*v),
-                  .061,steel,n=7)
-        stay.tube((x1,y,deck),(x1-.611,y-.146*u,deck+1.163),.112,white,.091,7)
+        start = x1,y,deck
+        end = anchorage(13.208-1.069*v,u,True)
+        stay.tube(start,end,.061,steel,n=7)
+        ferrule(start,end,.104,.112,white)
+        ferrule(end,start,.035,.094,steel)
         stay.block(x1,y,deck+.119,.291,.264,.241,white)
 span(stay,'Veertig tuien')
 
@@ -163,10 +180,11 @@ for i in range(19):
     lane.vertical(x,0,deck,deck+.971,.031,steel,.018,5)
     lane.block(x,0,deck+.726,.032,.768,.031,white)
     for u in [-1,1]:
+        lane.vertical(x,.2465*u,deck+.737,deck+.762,.012,bronze,n=4)
         lane.tube((x,0,deck+.693),(x,.721*u,deck+1.16),.024,steel,.019,5)
         lane.block(x,u*.721,deck+1.143,.091,.208,.046,'opal')
 for u in [-1,1]:
-    lane.block(mid,.219*u,deck+.757,length,.015,.014,bronze)
+    lane.block(mid,.2465*u,deck+.757,length,.015,.014,bronze)
 span(lane,'Trambaan')
 for u in [-1,1]:
     for x in range(-25,23,4):
@@ -174,7 +192,7 @@ for u in [-1,1]:
              xyz(*crossing(x+.367,.891*u,deck)))
 for x in [-26.823,-16.143,-11.343,-3.824,-1.36,4.294,6.432,9.128,11.834,15.931]:
     y = choice([-1,1])*choice([.627,.934])
-    saloon('De oversteek',*crossing(x,y,deck+.031),.541,axis+(0 if y<0 else pi),
+    saloon('De oversteek',*crossing(x,y,deck+.009),.541,axis+(0 if y<0 else pi),
            choice(['234870','a93825','edf0ea','78959f','492d27']))
 for x,d,z,dx,dy,dz,power in [
         (1.632,-2.687,.76,.961,-1.941,3.31,8.711),
@@ -222,8 +240,10 @@ def glass_wall(b,w,d,low,high,floors,cols,*,back=False,strip=False,shade=None):
                     glazing.append(pane if summer.random()<.937 else choice(['Aqua','Morgen']))
             for j in range(number):
                 x = span*(j/number-.5)
-                left,right = x+.004,x+span/number-.004
-                bottom,top = h+.017,h+step-.011
+                # Run the glazing into the reveals. Even a narrow gap
+                # above the sill exposes the unlit core at a grazing angle.
+                left,right = x+.001,x+span/number-.001
+                bottom,top = h+.006,h+step-.006
                 bright = (abs(j-luminous)<=1 and .42<summer.random()<.566) or summer.random()<.009
                 m = choice(neon) if bright else glazing[j]
                 if not bright and summer.random()<.056:
@@ -242,16 +262,20 @@ def glass_wall(b,w,d,low,high,floors,cols,*,back=False,strip=False,shade=None):
         edge = .094 if strip or i==0 else .057
         b.block(0,0,h,w+edge,d+edge,.037 if strip or i==0 else .024,shadow if strip else steel)
     if strip:
-        for j in range(cols):
-            x = (j+.5)*w/cols-w*.5
-            b.block(x,-.507*d,(low+high)*.5,.041,.114,high-low,shadow)
+        # The projecting aluminium fins cap the joints between windows.
+        # A fin through the centre of a pane bakes its glass almost black.
+        for j in range(cols+1):
+            x = (j/cols-.5)*w
+            b.block(x,-.5*d-.052,(low+high)*.5,.041,.095,high-low,shadow)
 
 
 # Six-storey podium, lift cores and three doubly offset stacks on the
 # Wilhelminakade. The corners overhang the recessed intermediate levels.
-cluster = (4.277,17.529)
+cluster = (3.937,17.989)
 alignment = -.314
 base = city_parts()
+for i in range(3):
+    base.block(0,-.183,.661+.051*i,9.831-.18*i,4.658-.14*i,.061,concrete)
 glass_wall(base,9.267,3.681,.786,2.274,6,31,back=True,shade='Langs de Maas')
 for u in range(-15,16,2):
     base.block(u*.289,-1.94,1.543,.147,.402,1.52,shadow)
@@ -475,17 +499,18 @@ group('17  •  Over de Maas')
 
 
 def causeway(u,v):
-    top = quay_level+.038
+    top = quay_level+.021
     run = city_parts()
     rings(run,[[(x,y,z) for y,z in [(-1.777,.382),(1.777,.382),
-                                   (1.777,h-.062),(-1.777,h-.062)]]
-               for x,h in [(u,deck),(v,top)]],concrete)
-    for y,l,h,m in [(0,3.476,0,asphalt),(.31,.032,.013,steel),(.171,.026,.011,steel),
-                    (.617,.038,.011,tufa),(1.361,.724,.021,concrete),(1.693,.083,.079,white)]:
+                                   (1.777,h),(-1.777,h)]]
+               for x,h in sorted([(u,deck+.01),(v,top-.002)])],concrete)
+    for y,l,h,m in [(0,3.476,0,asphalt),(.326,.029,.013,steel),(.167,.029,.013,steel),
+                    (.45,.028,.011,tufa),(.79,.028,.011,tufa),(1.141,.028,.011,tufa),
+                    (1.347,.319,.035,walk),(1.532,.079,.079,white)]:
         for sign in ([-1,1] if y else [1]):
             k = sign*y
-            run.add([(u,k-l*.5,deck+h),(v,k-l*.5,top+h),(v,k+l*.5,top+h),
-                     (u,k+l*.5,deck+h)],[(0,1,2,3)] if v>u else [(3,2,1,0)],m)
+            run.add([(u,k-l*.5,deck+.012+h),(v,k-l*.5,top+h),(v,k+l*.5,top+h),
+                     (u,k+l*.5,deck+.012+h)],[(0,1,2,3)] if v>u else [(3,2,1,0)],m)
     for i in range(21):
         for sign in [-1,1]:
             run.vertical(u+(v-u)*i/20,1.693*sign,.629,deck+.21+(top-deck)*i/20,.024,steel,n=4)
@@ -501,26 +526,31 @@ blue = '23649d'
 for i in range(-2,3):
     x = i*.798
     for u in [-1,1]:
-        tram.block(x+u*.183,-.238,.071,.153,.234,.113,bronze)
-        y = -.238+u*.141
+        # Bogies sit on the two rails. The underframe clears the tarmac.
+        tram.block(x+u*.183,0,.089,.153,.196,.064,bronze)
+        for side in (-1,1):
+            tram.tube((x+u*.183,side*.064,.051),(x+u*.183,side*.095,.051),
+                      .049,bronze,n=8)
+        y = u*.141
         for j in [-1,0,1]:
             tram.block(x+.228*j,y,.279,.187,.014,.158,choice(['honey',glass,glass,'amber']))
         tram.block(x-.313,y,.224,.109,.024,.279,blue)
         tram.block(x+.093,y,.169,.507,.036,.041,blue)
-    tram.block(x,-.238,.211,.787,.286,.249,white)
-    tram.block(x,-.238,.279,.791,.287,.148,glass)
-    tram.block(x,-.238,.383,.779,.311,.078,white)
-    tram.block(x,-.238,.433,.518,.198,.051,shadow)
+    tram.block(x,0,.211,.787,.286,.249,white)
+    tram.block(x,0,.279,.791,.287,.148,glass)
+    tram.block(x,0,.383,.779,.311,.078,white)
+    tram.block(x,0,.433,.518,.198,.051,shadow)
 for u in [-1,1]:
     x = 1.994*u
-    tram.block(x,-.238,.263,.129,.286,.291,white)
-    tram.block(x+u*.071,-.238,.277,.033,.285,.188,bronze)
-    tram.block(x+u*.092,-.238,.337,.026,.141,.039,'Lux')
+    tram.block(x,0,.263,.129,.286,.291,white)
+    tram.block(x+u*.071,0,.277,.033,.285,.188,bronze)
+    tram.block(x+u*.092,0,.337,.026,.141,.039,'Lux')
     for v in [-1,1]:
-        tram.block(x+u*.079,-.238+.092*v,.158,.017,.06,.033,'opal')
-    tram.tube((.824*u,-.238,.431),(1.024*u,-.238,.614),.016,bronze,n=4)
-    tram.tube((1.024*u,-.238,.614),(.816*u,-.238,.751),.016,bronze,n=4)
-tram.draw('Lijn 25',*crossing(-6.568,0,deck+.021),axis)
+        tram.block(x+u*.079,.092*v,.158,.017,.06,.033,'opal')
+    tram.tube((.824*u,0,.431),(1.024*u,0,.614),.016,bronze,n=4)
+    tram.tube((1.024*u,0,.614),(.816*u,0,.717),.016,bronze,n=4)
+    tram.block(.816*u,0,.722,.047,.209,.015,bronze)
+tram.draw('Lijn 25',*crossing(-6.568,-.2465,deck+.0235),axis)
 
 
 group('18  •  Noordereiland en de havens')
@@ -560,6 +590,9 @@ def skyline(label,x,d,base,w,t,h,stacks,angle,haze,style,offset=0):
     sky.finish(block,x,d,base,angle)
 
 
+# Keep the tower footprints clear. Fit the low offices between them,
+# accounting for the projection of each rotated corner onto the street.
+offices = []
 for i,(d,fade) in enumerate([(57.291,.53),(50.633,.374),(39.714,.263),(32.334,.151)]):
     row = District(f'Rotterdam Zuid • kade {i+1}',408+i,fade)
     x = -58.+i*1.562
@@ -571,11 +604,14 @@ for i,(d,fade) in enumerate([(57.291,.53),(50.633,.374),(39.714,.263),(32.334,.1
             top *= 1.184
         if abs(x+4)<17:
             top *= .832
-        rot = uniform(-.319,.24)
-        row.house(x+w*.5,d+uniform(-1.62,1.941),.573,w,uniform(3.127,5.81),
-                  top,min(6,floors),choice(terrace),choice(zincs),rot,style='flat',
-                  bays=summer.randint(3,7),chimneys=0)
+        rot = uniform(-.121,.103)
+        v = d+uniform(-.443,.463)
+        depth = uniform(3.127,4.866)
+        width = (w-depth*abs(sin(rot))-.057)/cos(rot)
+        offices.append((row,x,v,w,width,depth,top,min(6,floors),
+                        choice(terrace),choice(zincs),rot,summer.randint(3,7)))
         x += w+.086
+towers = []
 for i,(x,d,w,t,z,stories) in enumerate([
         (-52.,55.,4.,6.,11.,17),(-43.,38.,7.,5.,6.32,14),(-35.,47.,4.,4.,8.16,20),
         (-27.,34.,4.,3.,7.136,18),(-23.,56.,3.,3.,8.216,17),(-17.,73.,3.,4.,8.07,19),
@@ -589,7 +625,17 @@ for i,(x,d,w,t,z,stories) in enumerate([
         z *= .779 if x< -9.96 else .592
         d = min(d,47.)
         stories = round(.728*stories)
-    skyline('Zuid • kantoren',x,d,.589,w,t,z,stories,uniform(-.463,.441),d*.0066+.067,style,i%4)
+    a = uniform(-.463,.441)
+    skyline('Zuid • kantoren',x,d,.589,w,t,z,stories,a,d*.0066+.067,style,i%4)
+    right = .5*(w*cos(a)+t*abs(sin(a)))+.17
+    far = .5*(t*cos(a)+w*abs(sin(a)))+.17
+    towers.append((x-right,x+right,d-far,d+far))
+for row,x,d,lot,w,t,h,levels,wall,roof,a,bays in offices:
+    reach = .5*(t*cos(a)+w*abs(sin(a)))
+    if any(x<right and x+lot>left and d-reach<far and d+reach>near
+           for left,right,near,far in towers):
+        continue
+    row.house(x+lot*.5,d,.573,w,t,h,levels,wall,roof,a,style='flat',bays=bays,chimneys=0)
 
 # Low brick apartments across the channel and the port elevators.
 island = District('Noordereiland',341,.118)
@@ -597,12 +643,14 @@ for i in range(31):
     w = 1.625
     x = -.94-i*w
     h = uniform(1.873,3.492)
-    island.house(x,22.637+uniform(-.238,.842),.621,w,3.17,h,round(h/.506),
-                 choice(terrace),choice(zincs),-.131,style=choice(['front','flat','flat','gable']),
+    # A small inset in the terrace leaves a forecourt at the bridge.
+    line = 25.795 if i in (2,3,4) else 24.618
+    island.house(x,line+uniform(-.238,.842),.621,w-.151,3.17,h,round(h/.506),
+                 choice(terrace),choice(zincs),-.059,style=choice(['front','flat','flat','gable']),
                  bays=3,chimneys=1)
 for i in range(13):
     x = 17.927+i*3.04
-    island.house(x,8.482+uniform(-.121,.224),.623,2.992,3.826,uniform(3.267,5.791),7,
+    island.house(x,8.957+uniform(-.121,.224),.623,2.879,3.826,uniform(3.267,5.791),7,
                  choice(terrace),choice(zincs),.117,style='flat',bays=5,chimneys=0)
 
 
@@ -624,10 +672,10 @@ for u in [-1,1]:
     kpn.tube((u*1.461,-1.415,.027),(u*1.461,-2.169,5.34),.078,steel,n=5)
 kpn.tube((0,-4.291,0),(0,-2.056,3.853),.146,steel,.102,n=7)
 kpn.block(0,-.74,5.368,3.12,2.94,.178,shadow)
-kpn.draw('KPN • Kop van Zuid',8.326,11.465,quay_level,-.312)
+kpn.draw('KPN • Kop van Zuid',10.877,8.265,quay_level,-.312)
 skyline('New Orleans',15.619,3.417,.622,3.378,4.29,9.638,31,.167,.039,('b8a993','Aqua'),3)
 skyline('Montevideo',19.371,-.661,.634,4.614,5.026,10.936,31,.319,.038,(brick,'Aqua'),2)
-skyline('Montevideo',22.684,-.416,.658,3.161,4.121,5.317,15,.319,.038,(steel,'Haven'),3)
+skyline('Montevideo',23.814,.347,.638,3.161,4.121,5.317,15,.319,.038,(steel,'Haven'),3)
 m = city_parts()
 m.vertical(0,0,11.481,12.287,.057,steel,n=6)
 for sign in [-1,1]:
@@ -638,10 +686,19 @@ m.draw('Montevideo • M',19.371,-.661,0,.319)
 # The red double portal comes over Noordereiland to the left. Small
 # fragments of trusswork remain visible between the white stays.
 verm = 'cc3219'
+red_origin = -32.826,6.392
+red_axis = .508
 willem = city_parts()
-willem.block(0,0,1.688,39.31,2.07,.328,verm)
+willem.block(0,0,1.688,45.21,2.467,.328,verm)
+willem.block(0,0,1.852,45.21,1.867,.026,asphalt)
+for y in (-1.166,1.166):
+    willem.block(0,y,1.912,45.21,.076,.157,verm)
+    for sign in (-1,1):
+        for i in range(5):
+            u = sign*(12.329+9.76-.934*i)
+            willem.block(u,y,1.918,.153,.149,.174,verm)
 for x in [-12.329,12.329]:
-    willem.block(x,0,.634,1.823,2.662,1.738,concrete)
+    willem.block(x,0,.669,1.823,2.662,1.762,concrete)
     for z in [5.162,5.589,5.997]:
         willem.block(x,0,z,.496,2.913,.322,verm)
     for y in [-1.166,1.166]:
@@ -651,33 +708,74 @@ for x in [-12.329,12.329]:
                 willem.tube((x,y,5.928-i*.197),(x+u*(9.76-.934*i),y,1.804),.038,verm,n=4)
         for z in [5.162,5.589]:
             willem.tube((x,y,z),(x,-y,z+.428),.065,verm,n=4)
-willem.draw('Willemsbrug',-31.781,11.144,0,.134)
+# The outer stays land on the edge girders, before either descent.
+for start,stop in [(-22.605,-46.3),(22.605,32.04)]:
+    levels = [(start,1.865),(stop,.659)]
+    rings(willem,[[(x,y,h-z) for y,z in [(-1.233,.301),(1.233,.301),
+                    (1.233,.014),(-1.233,.014)]] for x,h in sorted(levels)],verm)
+    willem.add([(x,y,h) for x,h in levels for y in (-.934,.934)],
+               [(0,2,3,1) if start>0 else (1,3,2,0)],asphalt)
+    for t in ((0,.34,.68,1.) if start<0 else (0,.5,1.)):
+        x = start+t*(stop-start)
+        h = 1.865-1.206*t
+        willem.block(x,0,(h-.474)/2,.614,2.173,h-.084,concrete)
+    for y in (-1.166,1.166):
+        willem.tube((start,y,1.931),(stop,y,.725),.073,verm,n=5)
+willem.draw('Willemsbrug',*red_origin,0,red_axis)
+
+
+def on_approach(x,d):
+    # Reserve both bridge openings in the lines of street trees.
+    return any(abs((d-v)*cos(a)-(x-u)*sin(a)) < width
+               for (u,v),a,width in [(toe,axis,2.28),(red_origin,red_axis,1.92)])
+
+
 for i in range(32):
     x = -49.148+i*2.273
     if x< -9.64 or x> -2.687:
-        city_tree(x,19.423,.661,uniform(1.372,2.124),1.49)
+        h = uniform(1.372,2.124)
+        if not on_approach(x,21.894):
+            city_tree(x,21.894,quay_level,h,1.49)
 for i in range(14):
     x = 11.417+i*1.859
     if i%4!=2:
-        city_tree(x,7.269,.633,uniform(1.547,2.611),1.247)
+        h = uniform(1.547,2.611)
+        if x>18.3:
+            city_tree(x,5.827,quay_level,h,1.247)
 
 group('19  •  De Boompjes')
 front = [(72.,-24.56),(43.,-23.414),(31.733,-19.413),(20.481,-18.476),
          (13.415,-20.317),(-.133,-23.817),(-11.419,-24.486),(-23.411,-23.993),
-         (-33.831,-20.712),(-38.569,-16.628),(-43.218,-14.317),(-71.411,-14.669)]
-precinct = front+[(-73.,-156.),(76.,-156.)]
+         (-33.831,-20.712),(-38.569,-16.628),(-43.218,-14.317),(-81.411,-14.669)]
+precinct = front+[(-83.,-156.),(76.,-156.)]
 shoreline = city_parts()
 shoreline.add([(x,d,quay_level) for x,d in precinct],[tuple(range(len(precinct)))],concrete)
 shoreline.draw('Road bed',0,0,0)
 facings = city_parts()
 rings(facings,[[(x,d,z) for x,d in precinct] for z in [-.69,quay_level]],'stone',caps=False)
 facings.draw('Boompjes • kademuur',0,0,0)
-for a,b in zip(front,front[1:]):
+def miter(i):
+    """Horizontal section of the quay, cut on the bisector of each bend."""
+    if i==0 or i==len(front)-1:
+        return 0.
+    p,q,r = front[i-1:i+2]
+    turn = atan2(r[1]-q[1],r[0]-q[0])-atan2(q[1]-p[1],q[0]-p[0])
+    return sin(turn)/(1+cos(turn))
+
+
+for edge,(a,b) in enumerate(zip(front,front[1:])):
     angle = atan2(b[1]-a[1],b[0]-a[0])
     length = hypot(b[0]-a[0],b[1]-a[1])
     line = city_parts()
-    line.block(length*.5,.106,.666,length,.433,.127,tufa)
-    line.block(length*.5,2.492,.669,length,4.227,.067,walk)
+    paving = city_parts()
+    for low,high,level,finish in [(-.11,.322,.729,tufa),(.322,2.966,.702,walk)]:
+        # Use the same joint at both ends of a slab. The brick walk is
+        # continuous around the bends, without dark overlapping triangles.
+        left,right = miter(edge),miter(edge+1)
+        rings(paving,[[(left*low,low,h),(length-right*low,low,h),
+                       (length-right*high,high,h),(left*high,high,h)]
+                      for h in (.633,level)],finish)
+    paving.draw('Boompjes • walk',*a,0,angle)
     line.block(length*.5,.206,.884,length,.041,.046,bronze)
     for i in range(round(length/.372)):
         u = (i+.5)*length/round(length/.372)
@@ -685,9 +783,14 @@ for a,b in zip(front,front[1:]):
     for i in range(round(length/2.016)):
         u = (i+.5)*length/round(length/2.016)
         if -37<a[0]-u<40 and (i+2)%5:
-            city_tree(*rotate(*a,angle,u,3.667+uniform(-.178,.143)),.693,uniform(1.649,3.411),1.36,well=True)
+            x,d = rotate(*a,angle,u,2.277+uniform(-.178,.143))
+            h = uniform(1.649,3.411)
+            if not on_approach(x,d):
+                city_tree(x,d,.7,h,1.36,well=True)
         elif i%2==0:
-            city_lamp(*rotate(*a,angle,u,1.611),.712,1.209,'modern',power=1.677)
+            x,d = rotate(*a,angle,u,1.611)
+            if not on_approach(x,d):
+                city_lamp(x,d,.701,1.209,'modern',power=1.677)
     line.draw('Boompjes • promenade',*a,0,angle)
 
 
@@ -697,20 +800,20 @@ guests = []
 for j in range(7):
     u,v = rotate(*hotel,facade,-2.134+j*.744,-2.872)
     if j in (1,3,6):
-        city_planter(u,v,.652,.588,.201,.153,'timber',facade)
+        city_planter(u,v,quay_level,.588,.201,.153,'timber',facade)
     else:
-        guests.append((u,v,.654,choice([1,2])))
+        guests.append((u,v,quay_level,choice([1,2])))
 for x,y in [(2.458,-1.043),(2.772,1.421),(3.668,5.366),(5.351,2.717),
-            (10.614,-3.113),(12.687,-2.671),(15.914,-3.971),(22.416,-2.286)]:
+            (10.614,-3.113),(12.687,-2.671),(15.914,-3.971),(22.416,-3.483)]:
     city_tree(x,y,quay_level,uniform(1.41,2.239),1.512,well=True)
-    guests.append((x+.386,y-.157,.661,2))
+    guests.append((x+.407,y-.157,quay_level,2))
 for x,y in [(2.981,-2.888),(1.959,-.077),(3.281,3.751),
             (6.147,-3.737),(9.924,-4.197),(13.644,-4.649),(16.531,-4.933),
             (.68,16.094),(-4.571,18.41),(-11.838,19.844)]:
-    city_lamp(x,y,.655,.987,'modern',power=1.56)
+    city_lamp(x,y,quay_level,.987,'modern',power=1.56)
 for x,y in [(5.566,-3.337),(7.451,-3.233),(9.621,-3.684),
             (13.761,-3.155),(3.327,-1.528),(3.312,1.559)]:
-    guests.append((x+.243,y-.157,.684,2))
+    guests.append((x+.365,y-.154,quay_level,2))
     table = city_parts()
     table.vertical(0,0,0,.679,.017,bronze,n=5)
     table.vertical(0,0,.121,.152,.211,'timber',n=8)
@@ -722,10 +825,10 @@ for x,y in [(5.566,-3.337),(7.451,-3.233),(9.621,-3.684),
             table.add([*low,*reversed(high)],[(0,1,2,3)],tufa if i%2 else 'b62d24')
         if i%3==0:
             table.block(.265*cos(a),.265*sin(a),.061,.129,.129,.123,'timber')
-    table.draw('Hotel New York • parasol',x,y,.679,.09)
+    table.draw('Hotel New York • parasol',x,y,quay_level,.09)
 for j in range(21):
     x = -21.91+j*1.691
-    guests.append((*crossing(x,-1.317,deck+.053),choice([1,2])))
+    guests.append((*crossing(x,-1.317,deck+.0475),choice([1,2])))
 strollers('Op de kade',2253,guests,clothing,.241)
 
 station = city_parts()
@@ -783,7 +886,7 @@ for j in range(-14,15):
         continue
     x = 2.93*j
     u,v = rotate(*origin,bearing,x,0)
-    city_tree(u,v,.742,uniform(1.291,2.111),1.34,well=True)
+    city_tree(u,v,.771,uniform(1.291,2.111),1.34,well=True)
     if j%2:
         city_lamp(*rotate(*origin,bearing,x+1.369,.311),.776,1.461,'modern',
                   power=2.411 if abs(x)<25 else 0)
@@ -797,20 +900,66 @@ for j in range(-14,15):
 walkers = []
 for j in range(-23,24):
     x = j*1.558
-    v = 5.11+uniform(-.189,.388)
+    v = 5.66+uniform(-.158,.23)
     u,d = rotate(*origin,bearing,x,v)
     if j%2 and -31.71<u<26.41:
-        walkers.append((u,d,.645,choice([1,2,2,3])))
-    if j%3==0:
-        city_planter(u,d-1.672,.733,.941,.421,.316,brick,bearing)
+        if x<0 or j%4==1:
+            # Follow the river on the raised, mitred paving. Leave room
+            # between the handrail and both rows of lights and trees.
+            a,b = next((a,b) for a,b in zip(front,front[1:]) if b[0]<=x<=a[0])
+            angle = atan2(b[1]-a[1],b[0]-a[0])
+            u,d = rotate(*a,angle,(x-a[0])/cos(angle),.98+.49*(v-5.66))
+            z = .702
+        else:
+            z = quay_level
+        walkers.append((u,d,z,choice([1,2,2,3])))
+    if j%3==0 and j%15:
+        city_planter(*rotate(*origin,bearing,x,4.857),quay_level,.941,.421,.316,brick,bearing)
+
+# The quay fans out to the east. A series of low gardens fills the
+# widening strip, with a clear path from each crossing to the river.
+grove = Random(541)
+for j,(v,half,length) in enumerate([(7.44,.691,6.879),(9.038,1.467,8.231),(9.823,1.702,8.221)]):
+    u = (j+.5)*11.714
+    bed = city_parts()
+    bed.block(0,0,.057,length,2*half,.139,concrete)
+    bed.block(0,0,.122,length-.216,2*half-.219,.061,'Lawn')
+    for sign in (-1,1):
+        bed.block(.5*sign*(length-.101),0,.136,.101,2*half,.052,tufa)
+        bed.block(0,sign*(half-.048),.136,length-.2,.096,.052,tufa)
+        # Slatted seats on the two sides facing the water and the lamps.
+        for side in (-1,1):
+            x = side*length*.266
+            for dx in (-.41,.41):
+                bed.block(x+dx,sign*(half+.13),.061,.066,.213,.129,bronze)
+            for k in range(3):
+                bed.block(x,sign*(half+.053+.08*k),.137,1.117,.067,.036,'timber')
+    bed.draw('Boompjes • plantsoen',*rotate(*origin,bearing,u,v),quay_level,bearing)
+    for i in (-1,0,1):
+        x = u+i*length*.312
+        y = v+half*grove.uniform(-.34,.34)
+        city_tree(*rotate(*origin,bearing,x,y),quay_level+.149,grove.uniform(1.562,2.619),1.299)
+    for side in (-1,1):
+        walkers.append((*rotate(*origin,bearing,u+side*1.847,v+half+.937),quay_level,2))
+    walkers.append((*rotate(*origin,bearing,u-5.857,v-.211),quay_level,3))
 strollers('Wandelaars',1413,walkers,clothing,.313)
 
 # Port warehouses converted to apartments. Raised skylights, stepped end
 # parapets, a rooftop water tank and iron hoisting beams above each lane.
+clay = []
+for tone,shade in [('b45b3e','893529'),('b77857','9f5238'),('994432','7c3428'),
+                   ('aa6754','8b4e3f'),('edd4af','ceaf8c'),('9a483e','742827'),('aa705a','864231')]:
+    name = 'Waalsteen '+tone
+    wall = city_bond(surface(name,tone,.72,texture=(shade,(1.273,2.46,3.184),.006)))
+    brickwork = next(n for n in wall.node_tree.nodes if n.type=='TEX_BRICK')
+    brickwork.inputs['Brick Width'].default_value = .203
+    brickwork.inputs['Row Height'].default_value = .084
+    brickwork.inputs['Mortar Size'].default_value = .003
+    clay.append(name)
 for j in range(6):
     depth = -20.217-j*12.418
     h = 5.324 if j else 3.683
-    wh = District('Wijnhaven',418+j,0)
+    wh = District('Wijnhaven',418+j,0,roof_course=.098)
     for i in range(-12,13):
         x = 3.318*i+[0.,1.349,-1.732][j%3]
         if (i+2)%6==0 or (-6.<x<8.5 and j==0):
@@ -823,33 +972,41 @@ for j in range(6):
         face = bearing
         gable = (i+2*j)%7 in (0,1,3,4)
         rise = uniform(.832,1.263)
-        stone = choice([brick,'brick','8d4536','986053','e0d1c2','823c2d','9f6255'])
-        wh.house(ux,vy,.64,3.279,6.541,height,levels,stone,
+        stone = choice(clay)
+        wh.house(ux,vy,quay_level,3.216,6.541,height,levels,stone,
                  choice(['zinc','tile','slate','redtile','6e727a']),face,
                  style='front' if gable else 'flat',bays=4,
-                 rise=rise,chimneys=1+(i+j)%3)
+                 rise=rise,chimneys=1+(i+j)%3,roof_detail=True)
         b = city_parts()
         if gable:
             for s in [-1,1]:
-                b.tube((s*1.659,-3.319,height),(0,-3.319,height+rise+.038),.044,tufa,n=4)
+                b.tube((s*1.601,-3.301,height),(0,-3.301,height+rise+.038),.043,tufa,n=4)
                 for level in range(1,levels):
                     b.block(s*1.561,-3.316,height*level/levels,.166,.132,.17,tufa)
             b.block(0,-3.447,height+.704,.081,.692,.096,'iron')
             b.block(0,-3.458,height+.771,.247,.792,.077,'zinc')
             b.vertical(0,-3.697,height+.327,height+.687,.017,'iron',n=4)
+            # Set the roof lights flush with the actual rafters. The
+            # chimney stacks occupy the clear strip behind the middle bay.
+            s = height/levels
+            eave = 1.608+.047*s
+            b.block(0,0,height+rise+.017,.085,6.648,.074,'zinc')
             for side in [-1,1]:
-                for k in [-1,0,1]:
-                    y = k*1.71
-                    b.tube((side*.434,y,height+.751*rise),
-                           (side*1.379,y,height+.228*rise),.07,'506682',n=4)
+                for y in (-2.141,-.601,2.035):
+                    corners = [(side*x,y+v,height+.008*s+(1-x/eave)*rise+.019)
+                               for x,v in [(.53,-.216),(1.24,-.216),(1.24,.216),(.53,.216)]]
+                    b.add(corners,[(0,1,2,3) if side>0 else (3,2,1,0)],'506682')
+                    for a,c in zip(corners,corners[1:]+corners[:1]):
+                        b.tube(a,c,.024,'zinc',n=4)
         else:
             for level in range(levels):
                 b.block(0,-3.344,height*(level+.03)/levels,3.251,.121,.081,tufa)
-            b.block(.642,1.301,height+.198,.932,1.344,.342,steel)
-            b.block(.642,1.301,height+.389,.736,1.09,.079,glass)
-            b.vertical(-.632,-1.711,height+.021,height+.629,.173,'timber',n=7)
-            b.vertical(-.632,-1.711,height+.613,height+.714,.184,'zinc',.036,n=7)
-        b.draw('Spanten • Wijnhaven',ux,vy,.64,face)
+            b.block(-.632,-1.711,height+.077,.426,.436,.089,'zinc')
+            b.vertical(-.632,-1.711,height+.099,height+.629,.173,'timber',n=9)
+            for z in (.19,.547):
+                b.vertical(-.632,-1.711,height+z,height+z+.033,.18,'iron',n=9)
+            b.vertical(-.632,-1.711,height+.613,height+.714,.184,'zinc',.036,n=9)
+        b.draw('Spanten • Wijnhaven',ux,vy,quay_level,face)
     walkways = city_parts()
     vx,vy = rotate(*origin,bearing,0,depth-5.944)
     walkways.block(0,0,.661,89.,4.436,.032,walk)
@@ -858,7 +1015,7 @@ for j in range(6):
     for i in range(-9,10):
         if j and i%3==0:
             continue
-        city_tree(*rotate(vx,vy,bearing,3.772*i,1.794),.694,uniform(2.21,4.219),1.249)
+        city_tree(*rotate(vx,vy,bearing,3.772*i,1.546),.675,uniform(2.21,4.219),1.249)
 square = city_parts()
 square.block(1.297,-19.678,.667,11.412,10.628,.034,'Lawn')
 square.block(1.31,-19.678,.703,1.326,11.481,.036,walk)
@@ -913,14 +1070,19 @@ for j in range(11):
     x = 15.94+j*2.049
     city_lamp(x,-4.773+(x-17.141)*.169,.681,1.239,'modern',power=1.41)
     if j%3:
-        city_tree(x,-3.686+(x-17.141)*.17,.669,uniform(1.611,2.641),1.429,well=True)
-        city_planter(x-.574,-4.194+(x-17.141)*.192,.68,.697,.275,.177,brick,.19)
+        y = -3.686+(x-17.141)*.17
+        h = uniform(1.611,2.641)
+        if j>2:
+            city_tree(x,y,quay_level,h,1.429,well=True)
+        city_planter(x-.574,y-.811,quay_level,.697,.275,.177,brick,.19)
 for j in range(26):
-    x,y = rotate(*origin,bearing,-39.71+3.12*j,-10.227)
+    u = -39.71+3.12*j
+    v = -13.678 if -31.5<u< -15. else -10.227
+    x,y = rotate(*origin,bearing,u,v)
     if j%6:
-        city_tree(x,y,.667,uniform(2.634,4.451),1.321,well=True)
+        city_tree(x,y,quay_level,uniform(2.634,4.451),1.321,well=True)
     if j%3==1:
-        city_lamp(x-1.714,y,.651,1.46,'modern',power=1.471)
+        city_lamp(*rotate(*origin,bearing,u-1.714,v),quay_level,1.46,'modern',power=1.471)
 for i in range(3):
     skyline('Wijnhaven • pakhuis',-28.782+i*4.18,-40.392,.628,3.512,4.782,4.7+i*.518,
             8,-.131,.022,('ce815e','Langs de Maas'),1)

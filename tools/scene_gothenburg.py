@@ -5,7 +5,8 @@ from random import Random
 from mathutils import noise
 
 from city_districts import District
-from country_homes import Frame, finish, haze, leaf
+from city_plots import tramway
+from country_homes import Frame, finish, haze, street_linden
 from hillside import aim_camera, color, foliage, key, moments
 
 
@@ -223,6 +224,7 @@ def hip(f, width, depth, rise, mat, inset=None):
     u = a-min(a*.856, b*.76) if inset is None else a-inset
     f.shape([(-a,-b,0.), (a,-b,0.), (a,b,0.), (-a,b,0.), (-u,0.,rise), (u,0.,rise)],
             [(0,1,5,4), (1,2,5), (2,3,4,5), (3,0,4)], mat)
+    return u
 
 
 
@@ -329,34 +331,7 @@ def rail(f,w,h,n,mat='White paint',wood=False):
 
 
 def linden(f,h,r,rng,close=False):
-    """Multi-stemmed street trees, the high edge catching the last of the light."""
-    crown = f.child(name='Crown clusters • Göteborg')
-    birch = rng.random()<.29
-    bark = 'Zinc' if birch else 'Oak'
-    lean = (rng.uniform(-.149,.172),rng.uniform(-.142,.186),h*.612)
-    f.tube((.0,.0,-.117),lean,h*.037,bark,h*.019,n=6)
-    count = 15 if close else 9
-    summer = rng.choice((0,0,1,1,2))
-    start = rng.random()*2.*pi
-    for i in range(count):
-        t = (i+.5)/count
-        a = start+i*2.399
-        radius = rng.uniform(.474,.841)*r*(1.-.617*t)
-        x = lean[0]+radius*cos(a)
-        d = lean[1]+radius*sin(a)
-        z = h*(.504+.413*t)+rng.uniform(-.053,.054)
-        size = rng.uniform(.431,.761)*r*(1.-.293*t)
-        if t<.497:
-            elbow = (lean[0]*.746,lean[1]*.746,h*.409)
-            f.tube(elbow,(x,d,z),.024*h,bark,.008*h,n=5)
-        tone = min(6,summer+int(2.841*t)+rng.randint(0,2))
-        mat = ('Birch' if birch else 'Lime')+' leaf %d'%tone
-        crown.lump(x,d,z,size,.869*size,1.049*size,mat,rng,n=6)
-        if close:
-            for j in range(10):
-                q = a+j*2.393
-                p = (x+size*.761*cos(q),d+size*.713*sin(q),z+rng.uniform(-.141,.127))
-                leaf(crown,p,rng.uniform(.107,.174),.049,q,rng.uniform(-.173,.096),mat)
+    street_linden(f,h,r,rng,close,name='Göteborg')
 
 
 def harbour():
@@ -974,7 +949,8 @@ def granite(path,side,facing):
         heading = atan2(t-d,a-x)*180./pi
         p = f.child(.5*(x+a),.5*(d+t),.0,heading)
         p.box(.0,.041*side,.027,w+.073,.129,.59,'Granite embankment')
-        p.box(.0,.013*side,quay-.011,w+.017,.169,.051,'Pale courses')
+        # Carry the joints and paver colour in the cap's continuous land map.
+        p.child(name='Quay coping').box(.0,.013*side,quay-.011,w+.017,.169,.051,'Pale courses')
         n = max(2,round(w/.441))
         for k in range(n):
             q = (k+.5)/n-.5
@@ -1747,19 +1723,29 @@ def trolley():
             (19.149,-22.717),(23.473,-22.714),(30.913,-23.311),(42.813,-28.437)]
     street = city.child(z=quay+.017,name='Marble tiles • spårvägen')
     wire = city.child(z=quay,name='Spårvägen • trådar')
+    # Ease the alignment into each curve, retaining the straight platform.
+    route = [path[0]]
+    for (u,v),(x,d),(a,b) in zip(path,path[1:],path[2:]):
+        r = min(1.47,.36*hypot(u-x,v-d),.36*hypot(a-x,b-d))
+        start = r/hypot(u-x,v-d)
+        end = r/hypot(a-x,b-d)
+        for j in range(5):
+            s,t = start*(1-j/4.)**2,end*(j/4.)**2
+            route.append((x+(u-x)*s+(a-x)*t,d+(v-d)*s+(b-d)*t))
+    route.append(path[-1])
+    bands = [(.0,.0,1.511,'Cobble II')]
+    for s in (-1,1):
+        bands.append((.769*s,.003,.073,'Pale courses'))
+        for k in (-1,1):
+            y = .291*s+k*.097
+            bands.extend(((y,.009,.041,'Basalt'),(y,.014,.026,'Tin')))
+    tramway(street,wire,route,bands,(-.291,.291),.727)
     rng = Random(1943)
     for i,((x,d),(a,b)) in enumerate(zip(path,path[1:])):
         heading = atan2(b-d,a-x)*180./pi
         w = hypot(a-x,b-d)
         p = street.child(.5*(x+a),.5*(d+b),.0,heading)
         q = wire.child(.5*(x+a),.5*(d+b),.0,heading)
-        paver(p,.0,.0,.0,w+.131,1.511,'Cobble II')
-        for s in (-1,1):
-            paver(p,.0,.769*s,.003,w+.146,.073,'Pale courses')
-            for k in (-1,1):
-                paver(p,.0,.291*s+k*.097,.009,w+.093,.041,'Basalt')
-                paver(p,.0,.291*s+k*.097,.014,w+.099,.026,'Tin')
-            q.tube((-w*.5-.031,.291*s,.727),(w*.5+.031,.291*s,.727),.006,'Cast iron',n=4)
         count = max(1,round(w/3.931))
         for j in range(count):
             pole = q.child(((j+.513)/count-.5)*w,.861)
@@ -1775,7 +1761,7 @@ def trolley():
                 v = rng.choice((-1.,1.))*rng.uniform(.936,1.493)
                 visitor(q.child(u,v,.0,rng.uniform(-171.,171.)),rng)
         if i==7:
-            car = q.child(-.348,-.291,.034,name='Spårvägen • Göteborgsblå')
+            car = q.child(-.348,-.291,.020,name='Spårvägen • Göteborgsblå')
             tramcar(car.child(-.781),True,rng)
             tramcar(car.child(.781),False,rng)
             car.box(.0,.0,.077,.133,.069,.033,'Tar')
@@ -1865,11 +1851,21 @@ def block(f,w,b,h,wall,roof,rng,corner=False):
         for s in (-1,1):
             p.box(s*(span*.5-.047),-.019,.5*(step+h),.074,.046,h-step,'White lime')
     rise = rng.uniform(.417,.656)
-    hip(f.child(z=h+.029),w+.167,b+.173,rise,roof)
-    for k in range(9):
-        x = .504*w*(k/8.-.5)
-        f.tube((x,-b*.5-.079,h+.031),(x,.0,h+rise+.036),.009,
-               'Roof ribs' if roof=='Copper roof' else 'Zinc',n=4)
+    g = f.child(z=h+.029)
+    a,t = .5*(w+.167),.5*(b+.173)
+    end = hip(g,2*a,2*t,rise,roof)
+    # On a short ridge, the outside seams stop at the diagonal hip.
+    metal = 'Roof ribs' if roof=='Copper roof' else 'Zinc'
+    g.tube((-end,.0,rise),(end,.0,rise),.026,metal,n=6)
+    for s in (-1,1):
+        for side in (-1,1):
+            g.tube((side*a,s*t,.0),(side*end,.0,rise),.019,metal,n=5)
+        if roof!='Clay':
+            n = round(a/.217)
+            for k in range(1-n,n):
+                x = a*k/n
+                u = min(1.,(a-abs(x))/(a-end))
+                g.tube((x,s*t,.003),(x,s*t*(1.-u),u*rise+.003),.011,metal,n=4)
     for s in (-1,1):
         x = s*w*.289
         q = f.child(x,.131,h)
@@ -1925,7 +1921,7 @@ def city_front():
 def streets():
     """Workshops past the theatre and increasingly fine-grained blocks inland."""
     rng = Random(1898)
-    area = District('Stadskärnan',1878,.033)
+    area = District('Stadskärnan',1878,.033,spaced_dormers=True,roof_course=.109)
     walls = ('sandstone','cream','ochre','stone','white','rose','redbrick','sage','cream')
     roofs = ('redtile','slate','zinc','tile','copper','slate','tile')
     def row(left,right,d):
@@ -1939,7 +1935,8 @@ def streets():
             area.house(u,v,quay-.017,w,b,h,5 if tall else 4,rng.choice(walls),
                        rng.choice(roofs),radians(turn),style=rng.choice(('hip','hip','gable','flat')),
                        rise=rng.uniform(.346,.616),bays=round(w/.461),
-                       dormers=rng.random()<.641,chimneys=rng.randint(1,3))
+                       dormers=rng.random()<.641,chimneys=rng.randint(1,3),
+                       roof_detail=d>-45. and abs(u)<27.)
             x += w+rng.uniform(.174,.374)
     row(-41.87,-27.36,2.316)
     row(-41.87,-25.319,-1.213)

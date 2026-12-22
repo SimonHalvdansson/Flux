@@ -5,7 +5,7 @@ from random import Random
 from mathutils import noise
 
 from city_districts import District
-from country_homes import Frame, finish, haze, leaf
+from country_homes import Frame, finish, haze, leaf, street_linden
 from hillside import aim_camera, color, foliage, key, moments
 
 
@@ -1254,37 +1254,8 @@ def parasol(f,cloth,r,rng,lit=False):
         f.light('Dziedziniec',(.011,-.067,.31),.707,.124,'ffd883')
 
 
-
 def linden(f,h,r,rng,close=False):
-    """Multi-stemmed street trees, the high edge catching the last of the light."""
-    crown = f.child(name='Crown clusters • Łódź')
-    birch = rng.random()<.29
-    bark = 'Zinc' if birch else 'Oak'
-    lean = (rng.uniform(-.149,.172),rng.uniform(-.142,.186),h*.612)
-    f.tube((.0,.0,-.117),lean,h*.037,bark,h*.019,n=6)
-    count = 15 if close else 9
-    summer = rng.choice((0,0,1,1,2))
-    start = rng.random()*2.*pi
-    for i in range(count):
-        t = (i+.5)/count
-        a = start+i*2.399
-        radius = rng.uniform(.474,.841)*r*(1.-.617*t)
-        x = lean[0]+radius*cos(a)
-        d = lean[1]+radius*sin(a)
-        z = h*(.504+.413*t)+rng.uniform(-.053,.054)
-        size = rng.uniform(.431,.761)*r*(1.-.293*t)
-        if t<.497:
-            elbow = (lean[0]*.746,lean[1]*.746,h*.409)
-            f.tube(elbow,(x,d,z),.024*h,bark,.008*h,n=5)
-        tone = min(6,summer+int(2.841*t)+rng.randint(0,2))
-        mat = ('Birch' if birch else 'Lime')+' leaf %d'%tone
-        crown.lump(x,d,z,size,.869*size,1.049*size,mat,rng,n=6)
-        if close:
-            for j in range(10):
-                q = a+j*2.393
-                p = (x+size*.761*cos(q),d+size*.713*sin(q),z+rng.uniform(-.141,.127))
-                leaf(crown,p,rng.uniform(.107,.174),.049,q,rng.uniform(-.173,.096),mat)
-
+    street_linden(f,h,r,rng,close,name='Łódź')
 
 
 def grille_run(f,width,count):

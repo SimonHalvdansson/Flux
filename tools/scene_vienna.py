@@ -7,7 +7,8 @@ from random import Random
 from math import hypot, atan, tau
 from hillside import aim_camera
 from city_districts import District, ridge
-from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
+from city_kit import roof_light
+from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers
 
 setback = 293.
 slope = 10.55*pi/180.
@@ -40,6 +41,7 @@ wall, trim, stonework = 'Vienna limestone','Sculpted cornice','Vienna plinth'
 metal, rib, gold, cast = 'Hofkupfer','Folded copper','Filigree','Ivory statuary'
 dark = 'Vienna iron'
 glasses = ['cool','smoke','curtain','honey','smoke','amber','cool']
+material(metal)['bake_density'] = 1.347
 
 
 def window(p, x, y, foot, w, h, glass, *, curve=0, crown=False, tall=False):
@@ -82,15 +84,24 @@ def finial(p, x, y, z, size=1):
 
 
 def roof(p, x, y, z, w, d, rise, *, dormers=0):
+    # The short links between the galleries and the octagonal towers
+    # terminate at a narrow ridge. Never let their two hips cross.
     profile = [(z,w+.235,d+.25),(z+rise*.61,w-.44,d-.54),
-               (z+rise*.68,w-.56,d-.6),(z+rise,w-2.05,max(.125,d-3.74))]
+               (z+rise*.68,w-.56,d-.6),(z+rise,max(.177,w-2.05),max(.125,d-3.74))]
     frieze(p,x,y,profile,metal)
+    seams = max(6,round(w/.367))
     for j in range(2):
         sign = 2*j-1
         p.block(x,y+sign*(d-.54)/2,z+rise*.62,w-.391,.072,.057,rib)
-        for i in range(15):
-            u = i/14-.5
+        p.block(x+sign*(w-.44)/2,y,z+rise*.62,.072,d-.49,.057,rib)
+        for i in range(seams+1):
+            u = i/seams-.5
             pts = [(x+u*width,y+sign*(depth*.5+.009),v) for v,width,depth in profile]
+            for a,b in zip(pts,pts[1:]):
+                p.tube(a,b,.012,rib,n=4)
+        for i in range(1,8):
+            u = i/8-.5
+            pts = [(x+sign*(width*.5+.009),y+u*depth,v) for v,width,depth in profile]
             for a,b in zip(pts,pts[1:]):
                 p.tube(a,b,.012,rib,n=4)
     p.block(x,y,profile[-1][0],profile[-1][1]+.075,profile[-1][2]+.062,.047,rib)
@@ -137,7 +148,7 @@ def pavilion(x, width, depth, bays, eaves, height, middle=False):
             for j in range(1,5):
                 p.block(u-j*spacing/5,y-.064,eaves+.18,.05,.079,.287,cast)
     p.block(0,y-.067,eaves+.326,width+.08,.115,.063,trim)
-    roof(p,0,0,eaves+.095,width-.09,depth-.21,height,dormers=bays if not middle else 3)
+    roof(p,0,0,eaves+.047,width-.09,depth-.21,height+.048,dormers=bays if not middle else 3)
     for side in [-1,1]:
         p.block(side*(width/2-.65),.82,eaves+height-.11,.228,.312,.95,wall)
         p.block(side*(width/2-.65),.82,eaves+height+.353,.29,.364,.079,trim)
@@ -160,10 +171,10 @@ for sign in [-1,1]:
                    (4.138,1.294),(4.299,1.22),(4.36,1.246)]
         lathe(p,0,0,profile,wall,8,pi/8)
         for z in [1.478,3.89,4.145,4.327]:
-            p.vertical(0,0,z,z+.087,1.304,trim,n=8)
+            lathe(p,0,0,[(z,1.304),(z+.087,1.304)],trim,8,pi/8)
         dome = [(4.38,1.37),(4.478,1.251),(4.886,1.19),(5.338,.991),
                 (5.667,.743),(5.888,.385),(6.028,.164),(6.205,.148)]
-        lathe(p,0,0,dome,metal,16,pi/8)
+        lathe(p,0,0,dome,metal,32,pi/8)
         for i in range(8):
             a = tau*i/8+pi/8
             p.vertical(1.16*cos(a),1.16*sin(a),.248,4.094,.073,trim,n=6)
@@ -258,8 +269,8 @@ surface('Water veil','dbedf0',.19,.26,('6c99ab',(2.5,3.3,16),.013),glow=.155)
 surface('Marble basin','eadac0',.5,texture=('c4af9a',(9,7,5),.013))
 for i,(a,b) in enumerate([('d34050','832935'),('ffead3','ffbb79'),('ff7759','c12c27')]):
     surface('Floribunda '+str(i),a,.61,texture=(b,(25,23,15),.006))
-# The small coloured gravel and the blooms belong to the garden floor.
-# Tall plumes, hedges and the ornamental fountain keep separate geometry.
+# The garden floor carries the gravel and the bands of roses. The box
+# borders retain their profile right down to the inside of each scroll.
 # The gravel ends under the third block. Extending it under the painted
 # Wienerwald would place it in front of the hills on the live depth pass.
 grid_mesh('Road bed',26,32,lambda i,j:xyz(-72+5.6*i,-185+7*j,-.036),'Schönbrunn gravel')
@@ -301,7 +312,7 @@ def scroll(sx, sy, start, end):
     stretch = end-start
     u0 = 2.338
     sd = 1 if sy==1 else -1
-    lawn.block(sx*mid,v,.009,9.562,stretch,.041,'Mown velvet')
+    lawn.block(sx*mid,v,-.009,9.562,stretch,.077,'Mown velvet')
     for u in [u0,11.96]:
         border.block(sx*u,v,.121,.217,stretch+.19,.271,'Box')
     for u in [u0+.11,11.82]:
@@ -317,17 +328,21 @@ def scroll(sx, sy, start, end):
                 x = 2.219+r*cos(a-.5*pi)
                 y = .257*stretch+(stretch/16.6)*r*sin(a-.5*pi)
                 return (sx*(mid+corner*x),v+sd*side*y)
-            path = [pos(j*2.63*pi/31) for j in range(32)]
+            path = [pos(j*2.63*pi/46) for j in range(47)]
             ribbon(border,path,.22,-.067,.32,'Box')
             ribbon(lawn,path,.856,.031,.067,'Broderie')
             for k in range(79):
-                a = randf(.02,2.62*pi)
+                # Space the roses by distance along the spiral. A uniform
+                # angle crowds the centre and leaves the outer arc bare.
+                t = (k+randf(.18,.82))/79
+                a = 10-sqrt(100-t*(100-(10-2.62*pi)**2))
                 x,y = pos(a)
-                x += (.254+randf(-.059,.059))*cos(a-.5*pi)*sx*corner
-                y += (.254+randf(-.065,.065))*sin(a-.5*pi)*side*sd
-                r = randf(.066,.126)
-                tone = str((int(1.42*a)+corner)%3)
-                blooms.vertical(x,y,.052,randf(.187,.276),r,'Floribunda '+tone,r*.79,n=4)
+                x += (.285+randf(-.053,.053))*cos(a-.5*pi)*sx*corner
+                y += (.285+randf(-.052,.052))*sin(a-.5*pi)*side*sd
+                r = randf(.092,.149)
+                tone = str((int(8*t)+corner)%3)
+                lathe(blooms,x,y,[(.052,.74*r),(.195,r),(randf(.22,.319),.68*r)],
+                      'Floribunda '+tone,6)
     lathe(clipped,sx*mid,v,[(0,.088),(.344,.153),(.627,.671),(.83,.822),
                             (1.08,.678),(1.296,.204)],'Box',11)
     for scale,finish,e in [(1.52,'Broderie',.06),(1.126,'Mown velvet',.074)]:
@@ -340,11 +355,11 @@ for s in [-1,1]:
     scroll(s,1,-22.183,-6.927)
     scroll(s,-1,-46.547,-33.73)
     scroll(s,1,-66.44,-49.806)
-    for d in (-27.98,-75.672):
+    for d in (-27.98,-73.72):
         for a in range(2):
             x = s*(7.86+3.03*a)
-            lathe(clipped,x,d,[(.068,.852),(.467,1.08),(.864,.823),(1.085,.244)],'Box',13)
-            lawn.vertical(x,d,.028,.057,1.515,'Broderie',n=24)
+            lathe(clipped,x,d,[(.04,.852),(.467,1.08),(.864,.823),(1.085,.244)],'Box',19)
+            lawn.vertical(x,d,-.043,.057,1.515,'Broderie',n=32)
         for u in range(66):
             theta = tau*u/66
             x = s*(7.86+1.419*cos(theta))
@@ -354,25 +369,27 @@ for s in [-1,1]:
 # Two scrolls enclose a long scalloped bed of flowers. A break in the
 # axial planting opens onto the lower pool between the two terrace walls.
 for side in (-1,1):
-    lawn.block(side*10.71,-82.6,.002,9.71,21,.048,'Mown velvet')
-    lawn.block(side*10.71,-120,.001,13.76,40,.052,'Mown velvet')
+    lawn.block(side*10.71,-82.6,-.012,9.71,21,.076,'Mown velvet')
+    lawn.block(side*10.71,-120,-.011,13.76,40,.076,'Mown velvet')
     for j in range(5):
         fountainside(side*6.153,-74.4-4.31*j,2.26)
         fountainside(side*14.749,-74.4-4.31*j,2.93)
-    for y in (-79.3,-88.21,-116.5,-131.3):
+    for y in (-79.78,-88.21,-116.5,-131.3):
         for k in range(2):
+            def petal(a):
+                return (1-.46*k)*(2.778+.582*cos(4*a)+.154*cos(8*a))
             points = []
-            for j in range(81):
-                a = j*tau/80
-                r = (1-.46*k)*(3.043+.69*cos(4*a)+.195*cos(8*a))
+            for j in range(97):
+                a = j*tau/96
+                r = petal(a)
                 points.append((side*(10.29+r*cos(a)),y+r*sin(a)))
             ribbon(border,points,.312,-.025,.46-.16*k,'Box')
             ribbon(lawn,points,1.34-.462*k,.036,.109-.022*k,'Broderie')
             for j in range(128):
-                a = randf(0,tau)
-                r = (1-.46*k)*(3.043+.69*cos(4*a)+.195*cos(8*a))+randf(.165,.482)
+                a = (j+randf(.13,.87))*tau/128
+                r = petal(a)+randf(.243,.443-.106*k)
                 blooms.vertical(side*(10.29+r*cos(a)),y+r*sin(a),.085,
-                                randf(.23,.38),.178,'Floribunda '+str(k+int(y)%2),.155,5)
+                                randf(.267,.414),.158-.041*k,'Floribunda '+str(k+int(y)%2),.132-.03*k,6)
         fountainside(side*10.29,y,1.98)
 
 build(lawn,'Ground cover • parterre')
@@ -478,13 +495,20 @@ for s in (-1,1):
         city_lamp(*garden(s*12.79,d),.012,1.745,power=2.64,rot=turn)
     for d in [-6.788,-22.21,-34.53,-46.49]:
         city_lamp(*garden(1.634*s,d),.028,1.171,power=.86,rot=turn)
-walks = [(*garden(randf(-12.5,12.5),randf(-6.3,-4.788)),.02,dice.randint(1,3)) for _ in range(14)]
-for y in (-9.2,-12.4,-17.7,-18.4,-21.2,-36.5,-44.7,-49.1,-68.4,-78.4):
-    walks.append((*garden(randf(-1.1,1.1),y),.01,dice.randint(1,3)))
+walks = []
+for j in range(14):
+    x=(j-6.5)*1.78+randf(-.37,.37)
+    y=randf(-6.37,-4.903)
+    if abs(abs(x)-2.46)<.83: y=-6.243
+    on_path = abs(x)<1.5
+    if on_path: y=-6.386
+    walks.append((*garden(x,y),.002 if on_path else -.036,dice.randint(1,3)))
+for y in (-9.2,-12.4,-17.7,-18.4,-21.2,-36.5,-44.7,-49.1,-68.4,-73.8):
+    walks.append((*garden(randf(-1.1,1.1),y),.002,dice.randint(1,3)))
 for s in [-1,1]:
     for q in [-1,1]:
         for i in [5.41,9.15]:
-            walks.append((*garden(i*s,pool+q*4.3),.015,dice.randint(1,3)))
+            walks.append((*garden(i*s,pool+q*4.3),-.036,dice.randint(1,3)))
 strollers('Sunday visitors',783,walks,['733933','258088','686061','344252','e9c05e','fff1de'],.388)
 
 group('14  •  Kastanienallee')
@@ -499,15 +523,12 @@ for sign in [-1,1]:
         avenue.vertical(x,y,-.076,1.13,.116,'timber',.086,7)
         lathe(avenue,x,y,[(.743*k,.474),(.899*k,1.075),(1.567*k,1.243),
                            (2.42*k,1.229),(3.184*k,.92),(3.512*k,.276)],'Box',11)
-    for i in range(11):
-        city_tree(*garden(sign*randf(17.25,19.96),2.8-7.36*i),0,randf(4.9,6.365),1.09)
-    for i in range(7):
-        city_tree(*garden(sign*randf(19.624,28.14),randf(-20.86,7.121)),0,randf(5.95,8.916),1.233)
-    for j in range(8):
-        city_tree(*garden(sign*randf(11.27,15.92),-72.1-j*4.63),0,randf(5.82,7.94),1.328)
-    for d in (-15,-56,-103):
-        for i in range(4):
-            city_tree(*garden(sign*randf(22,32),randf(d-12,d+8)),0,randf(5.,7.74),1.18)
+    # Keep the chestnuts along the edge of the path. The lower parterre
+    # and the street beyond the hedge both need an unobstructed view.
+    for j in range(25):
+        x=sign*randf(17.979,18.869)
+        y=1.28-j*4.416+randf(-.312,.312)
+        city_tree(*garden(x,y),-.016,randf(4.76,7.06),1.116)
     avenue.block(sign*16.775,-82,.215,.47,168,.61,'Tejo')
     avenue.block(sign*20.016,-77,.666,.681,164,1.421,'Box')
     avenue.block(sign*19.907,-73,.032,3.074,160,.048,'Raked paths')
@@ -523,82 +544,122 @@ for sign in [-1,1]:
 build(avenue,'Belvedere • clipped lime avenue')
 
 group('15  •  Wien')
-# Streets of the Gürtel. Pull the warm red and slate roofs up into the haze
-# behind the palace. The intersecting blocks break the long cornice lines.
+# Streets of the Gürtel. Leave a strip for the belfries in each street
+# behind the palace as the warm red and slate roofs fade into the haze.
 walls = ['ochre','cream','rose','stone','sandstone','white','cream','white']
 roofs = ['redtile','tile','slate','tile','zinc','redtile','slate']
-for i,(y,base,count,haze) in enumerate([(12.,-.16,4,.175),(24.,.038,5,.272),
-                                      (37.5,-.263,5,.345),(53.,-.891,4,.499)]):
-    row = District('Landstraße • block '+str(i),1882+i,haze)
+for i,(y,base,count,haze) in enumerate([(13.3,-.16,4,.175),(26.8,-.036,5,.272),
+                                      (40.5,-.263,5,.345),(54.1,-.891,4,.499)]):
+    row = District('Landstraße • block '+str(i),1882+i,haze,spaced_dormers=True)
     u = -62
     while u < 62:
         w = randf(4.267,8.423)
-        d = y+randf(-2.077,1.125)+1.45*sin(.26*u)
+        d = y+randf(-.775,.81)+.463*sin(.26*u)
         h = (count+randf(-1.8,.487))*(1.173 if i==0 else 1.09)
-        row.house(u+w*.5,d,base,w-.132,randf(3.37,5.43),h,count,pick(walls),
-                  pick(roofs),.244*sin(.136*u+i)+randf(-.102,.085),
+        depth = randf(3.37,5.43)
+        bearing = .144*sin(.136*u+i)+randf(-.072,.061)
+        width = (w-.149-depth*abs(sin(bearing)))/cos(bearing)
+        row.house(u+w*.5,d,base,width,depth,h,count,pick(walls),pick(roofs),bearing,
                   style='hip',rise=randf(.76,1.457),bays=dice.randrange(5,9),
-                  dormers=i<2 and dice.random()<.56,chimneys=dice.randrange(1,4))
+                  dormers=i<2 and dice.random()<.56,chimneys=dice.randrange(1,3))
         u += w+randf(.101,1.4)
     # Parish spires, a distant green cupola and fragments of two finials.
     for x,ht,w in [[(-23,8,1.4),(36,9,1.7)],[(9.5,10.53,3.95),(-19.12,9.,1.39)],
-                   [(-8.844,11.37,1.686),(-6.933,11.37,1.686),(25.,9.2,2.992)],
+                   [(-9.201,11.37,1.686),(-6.563,11.37,1.686),(25.,9.2,2.992)],
                    [(-31.,9.94,2.831),(18.4,9.721,1.463)]][i]:
-        row.lantern(x,y-3.481,base,ht,w,'cream','copper' if w>1.68 else 'slate',dome=w>2.4)
+        row.lantern(x,y-6.74,base,ht,w,'cream','copper' if w>1.68 else 'slate',dome=w>2.4)
     if i==0:
-        for j in range(20):
-            city_tree(-36+3.83*j,randf(4.653,6.726),-.091,randf(2.82,6.33),1.311)
+        for j in range(9):
+            city_tree(*garden(-15.32+3.83*j,randf(4.16,5.831)),-.091,randf(2.82,6.33),1.311)
 # Beyond the garden wall the rows turn towards the tramway. Build blocks
 # all the way down the side streets so an oblique view has a proper edge.
 streets, corners = city_parts(),city_parts()
 surface('Vienna streets','786e6b',.61,texture=('464149',(8,7,13),.009))
+
+
+def villa_attic(x,y,side,w,depth,h,rise,gable,bay):
+    p = city_parts()
+    step = h/4
+    eave = .062+h+.008*step
+    half = .5*depth+.044*step
+    if gable:
+        # A pair of round-headed lights on the exposed end of the row.
+        front = y-w*.5-.04*step
+        for s in (-1,1):
+            window(p,x+s*depth*.11,front,eave+.09*rise,.537,.486*rise,'smoke',curve=.25)
+        p.block(x,front-.033,eave-.034,depth+.193,.093,.083,trim)
+        build(p,'Wieden • attic windows')
+        p = city_parts()
+    # Infill alternates a pair of roof windows and a shallow copper dormer.
+    # The cheeks end inside the roof and the glazing faces the street.
+    if bay==1:
+        front = -.783*half
+        z = eave+.217*rise
+        p.block(0,front+.24*half,z+.148*rise,.937,.48*half,.346*rise,wall)
+        p.block(0,front+.237*half,z+.331*rise,1.083,.551*half,.058,rib)
+        for u in (-.211,.211):
+            pane_h = .244*rise
+            p.block(u,front-.019,z+.169*rise,.325,.048,pane_h,'cool')
+            p.block(u,front-.052,z+.169*rise,.027,.029,pane_h,trim)
+        p.block(0,front-.034,z+.04*rise,.923,.113,.039,trim)
+    else:
+        for u in (-.133*w,.133*w):
+            roof_light(p,u,(-half,eave),(0,eave+rise),1.241,'zinc','smoke')
+    build(p,'Wieden • roof lights',x,y,0,-side*pi/2)
+
+
 for i in [-1,1]:
-    row = District('Wieden • villas',468+i,.072)
+    row = District('Wieden • villas',468+i,.072,spaced_dormers=True,roof_course=.104)
     streets.block(i*39.64,-75,-.009,36,168,.081,'Vienna streets')
     streets.block(i*22.293,-75,.023,1.302,168,.09,stonework)
     for k in [-1,1]:
         streets.block(i*(24.14+.179*k),-75,.039,.025,168,.014,'zinc')
     for j in range(6):
         d = -125.457+23.14*j
+        # Stop one bay short where the street meets the transverse rows.
+        count,span = (2,11.86) if j==5 else (3,20.262)
         for centre in [28.656,37.7,46.843,56.13]:
             u = d
-            for bay in range(3):
-                w = randf(5.052,7.41) if bay<2 else 20.262-(u-d)
+            for bay in range(count):
+                w = randf(5.052,7.41) if bay<count-1 else span-(u-d)
                 h = randf(4.87,7.21)
                 depth = .14*randf(-1,1)+5.71
                 x = i*(centre+.5*(depth-5.71))
-                row.house(*garden(x,u+w/2),.062,w-.062,depth,h,4,pick(walls),pick(roofs),
-                          turn-i*pi/2,style='hip',rise=randf(1.028,1.66),
-                          bays=round(w),dormers=centre<39 and j>=2)
+                finish,cover,rise = pick(walls),pick(roofs),randf(1.028,1.66)
+                gable = bay==0 and (j+round(centre))%3!=0
+                stacks = 1+int(bay==1 and j%2==0)-int(bay==2 and j%2==1)
+                row.house(*garden(x,u+w/2),.062,w-.263,depth,h,4,finish,cover,
+                          turn-i*pi/2,style='gable' if gable else 'hip',rise=rise,
+                          bays=round(w),chimneys=stacks,roof_detail=centre<48)
+                if centre<39 and j>=2:
+                    villa_attic(x,u+w/2,i,w-.263,depth,h,rise,gable,bay)
                 if centre<39:
-                    corners.block(x,u+w/2,.686,depth+.179,w-.025,1.253,'stone')
+                    corners.block(x,u+w/2,.686,depth+.179,w-.183,1.253,'stone')
                     for q in [-1,1]:
                         for t in range(3):
-                            corners.block(x+q*(depth/2+.063),u+w*(.22+.28*t),.742,.067,w*.192,
+                            corners.block(x+q*(depth/2+.107),u+w*(.22+.28*t),.742,.067,w*.192,
                                           .871,pick(['cool','curtain','smoke','honey']))
-                        corners.block(x+q*(depth/2+.172),u+w/2,1.144,.447,w*.773,.087,
-                                      pick(['bottle','linen','aa5441','blue']))
+                        # The canopy falls away from the lintel towards the street.
+                        strip = [(x+q*(depth/2+r),u+w*f,z) for f in (.114,.886)
+                                 for r,z in [(.084,1.224),(.468,1.119),(.468,1.035)]]
+                        faces = [(0,1,4,3),(1,2,5,4)]
+                        corners.add(strip,faces if q>0 else [f[::-1] for f in faces],
+                                    pick(['bottle','linen','aa5441','blue']))
                 u += w
-            streets.block(centre*i,d+10.142,.04,7.273,21.692,.119,'stone')
+            streets.block(centre*i,d+span*.5,.04,7.273,span+1.43,.119,'stone')
             for j0 in range(4):
-                if centre < 39 and j>=2 and j0%2 == 0:
-                    city_tree(*garden(i*(centre+3.766),d+2.12+j0*5.12),.04,randf(3.39,5.88),1.217)
+                if 2.71+j0*4.945>span: continue
+                if centre<48 and j>=2 and j0%2==0:
+                    city_tree(*garden(i*(centre+4.477),d+2.12+j0*5.12),.026,randf(3.39,5.28),.874)
                 if centre<30 and j>=2:
-                    city_tree(*garden(i*21.578,d+2.71+j0*4.945),.037,randf(3.65,5.13),1.016)
-                    city_lamp(*garden(i*22.891,d+1.872+j0*4.98),.057,1.441,power=1.547)
+                    city_tree(*garden(i*21.578,d+2.71+j0*4.945),-.041,randf(3.65,5.13),1.016)
+                    city_lamp(*garden(i*22.684,d+1.872+j0*4.98),.068,1.441,power=1.547)
     for j in range(74):
-        x,y = (23.218 if j%2 else 24.729)*i,-129+1.754*j+randf(-.88,.91)
+        x,y = (23.411 if j%2 else 24.683)*i,-129+1.754*j+randf(-.88,.91)
         if (y+125.457)%23.14>19.72 or dice.random()<.43:
             continue
-        corners.block(x,y,.232,.426,1.038,.237,pick(['753d36','404e6a','90724d','white','iron']))
-        corners.block(x,y+.054,.388,.421,.61,.123,'cool')
-        corners.block(x,y+.022,.491,.426,.518,.078,pick(['stone','linen','slate']))
-        for s in (-1,1):
-            for t in (-1,1):
-                corners.tube((x+s*.172,y+t*.317,.152),(x+s*.239,y+t*.317,.152),.094,'iron',n=6)
-    for j in range(12):
-        city_tree(*garden(i*randf(17.46,18.142),-81.653+7.01*j),.013,
-                  randf(3.72,6.324),1.254)
+        saloon('Wieden • cars',*garden(x,y),.027,1.032,turn+(-1 if j%2 else 1)*i*pi/2,
+               pick(['753d36','404e6a','90724d','white','iron']))
 build(streets,'Ground cover • tram lines')
 build(corners,'Garden • promenade')
 ridge('Wienerwald',2462,71.,3.37,1.047,.587,('576e5c','375357'),trees=188)

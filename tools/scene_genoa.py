@@ -7,8 +7,9 @@ Shingle, foam and the little wooden boats share a shoreline profile.
 from math import atan2, hypot, radians
 from random import Random
 from city_districts import District
+from city_plots import fit_plot
 from civic import arch, archivolt, frieze, lathe, polygon, strollers
-from hillside import aim_camera, color, foliage, key, lighting, moments
+from hillside import TreeSpan, aim_camera, color, foliage, key, lighting, moments
 
 incline=10.25
 distance=249.
@@ -193,8 +194,8 @@ def tide():
                               (19.61,-26.241,2.19,5.37)]:
                 u=(x-ax+.314*sin(2.31*d+.41*x))/w
                 v=(d-ad+.517*sin(.61*d+.941*x))/L
-                r=u*u+v*v
-                wash+=.42*ease(1.337-1.873*abs(1.-r))*swell
+                r=u*u+v*v+.138*sin(1.873*x+1.317*d)+.084*cos(2.871*x-1.881*d)
+                wash+=.57*ease(1.273-1.817*abs(1.-r))*swell
         bubbles.append(min(1.,wash*swell))
         shallows.append((.384+.516*swell)*ease(1-A*.073))
         return xyz(x,d,sea(x,d)+.023*wash)
@@ -256,7 +257,7 @@ def embankment(name,front,z,h,m,back):
     p.draw(name,0,0,0)
 
 
-belvedere=[(-48,-4.386),(-30,-3.867),(-24,-3.917),(-18,-2.417),
+belvedere=[(-52,-4.386),(-30,-3.867),(-24,-3.917),(-18,-2.417),
            (-13,-3.974),(-9.181,-3.047),(-6.283,-1.614),(-4.502,.139),
            (-4.116,3.016),(-4.116,7.994)]
 embankment('Belvedere • Firpo',belvedere,-.812,terrace,'Sea wall',17.197)
@@ -282,7 +283,12 @@ def coast_floor(x,d):
     height=(1-edge)*lip+edge*(-.617+land*(cliff+.318))
     old=ease((d-11.173)*.061)
     bank=2.144+.622*cos(.341*x)+.617*sin(.193*x-.288*d)
-    return height*(1-old)+old*bank
+    height=height*(1-old)+old*bank
+    # Tuck the natural rock under the walk without flattening the cape.
+    if 14<x<31:
+        edge=line(salita[3:],x)
+        height-=ease((d-edge+1.042)*.913)*max(0,height-3.355)
+    return height
 
 
 def bank(i,j):
@@ -448,17 +454,17 @@ facades=['Peach','Mimosa','Custard','Shrimp','Saffron','Butter white',
          'Watermelon','Brick rose','Coral','Pistachio','Pink salt']
 # The creuze or stepped lanes fit through the gaps between the rows.
 quayside=[
-    (-2.16,6.543,piazza,2.681,3.943,5.317,.083,'Peach','Ligurian slate',4,3),
-    (1.309,6.154,piazza,3.552,4.136,6.681,-.024,'Mimosa','Mineral grey',4,3),
-    (5.164,5.79,piazza,3.692,4.351,7.531,-.139,'Watermelon','Ligurian slate',5,3),
-    (9.172,4.39,1.264,3.681,3.937,6.376,-.328,'Saffron','Ligurian slate',4,3),
-    (10.154,.229,1.264,3.317,3.476,6.813,-1.149,'Peach','Painted tiles',5,3),
-    (11.657,-3.132,1.264,3.973,3.477,5.813,-1.149,'Coral','Mineral grey',4,4),
-    (-2.976,11.532,.919,3.317,4.711,6.131,.051,'Pink salt','Painted tiles',4,4),
-    (.691,11.409,1.183,3.596,4.361,7.216,-.027,'Coral','Ligurian slate',5,3),
-    (4.116,11.371,1.313,3.107,4.197,6.633,.071,'Pistachio','Ligurian slate',4,3),
-    (8.109,10.739,1.322,3.883,4.637,7.312,-.214,'Cantaloupe','Slate ridge',5,4),
-    (12.026,8.827,1.347,3.511,3.989,5.814,-.143,'Butter white','Terracotta',4,3),
+    (-2.286,6.543,piazza,2.681,3.943,5.317,.083,'Peach','Ligurian slate',4,3),
+    (1.257,6.154,piazza,3.436,4.136,6.681,-.024,'Mimosa','Mineral grey',4,3),
+    (5.20,5.814,piazza,3.534,4.351,7.531,-.139,'Watermelon','Ligurian slate',5,3),
+    (9.30,4.615,1.264,3.568,3.937,6.376,-.328,'Saffron','Ligurian slate',4,3),
+    (10.184,.125,1.264,3.098,3.476,6.813,-1.149,'Peach','Painted tiles',5,3),
+    (11.75,-3.339,1.264,3.829,3.477,5.813,-1.149,'Coral','Mineral grey',4,4),
+    (-3.118,11.532,.919,3.217,4.711,6.131,.051,'Pink salt','Painted tiles',4,4),
+    (.609,11.409,1.183,3.333,4.361,7.216,-.027,'Coral','Ligurian slate',5,3),
+    (4.191,11.371,1.313,2.869,4.197,6.633,.071,'Pistachio','Ligurian slate',4,3),
+    (8.247,10.703,1.322,3.716,4.637,7.312,-.214,'Cantaloupe','Slate ridge',5,4),
+    (12.176,8.827,1.347,3.411,3.989,5.814,-.143,'Butter white','Terracotta',4,3),
 ]
 
 surface('Bottle green','255449',.616,texture=('123b32',(1.337,1.716,4.214),.018))
@@ -511,8 +517,8 @@ def shutter(p,x,z,w,h,paint,shut,detail):
 
 def roof(p,w,L,h,peak,tile,hip):
     # Thin, overhanging planes with a ridge parallel to the long wall.
-    U=w*.5+.145
-    V=L*.5+.149
+    U=w*.5+.109
+    V=L*.5+.109
     r=U*(1-hip)
     points=[(-U,-V,h),(U,-V,h),(U,V,h),(-U,V,h),(-r,0,peak),(r,0,peak)]
     p.add(points,[(0,1,5,4),(1,2,5),(2,3,4,5),(3,0,4)],tile)
@@ -523,10 +529,13 @@ def roof(p,w,L,h,peak,tile,hip):
         rail(p,*A,*points[4 if i in (0,3) else 5],.043,'Slate ridge')
     rail(p,*points[4],*points[5],.056,'Slate ridge')
     panel(p,0,0,h-.114,U*2-.21,V*2-.197,.121,'Pale stone')
-    for i in range(homes.randrange(1,3)):
+    count=homes.randrange(1,3)
+    for i in range(count):
         x=homes.uniform(-.428,.428)*w if i==0 else .322*w
+        if count==2 and i==0:
+            x=min(-.076*w,x)
         y=homes.uniform(.087,.24)*L
-        top=peak+homes.uniform(-.118,.416)
+        top=peak+homes.uniform(.034,.416)
         panel(p,x,y,h-.076,.301,.271,top-h+.086,'Warm lintel')
         panel(p,x,y,top-.122,.332,.29,.126,'Pale stone')
         for s in (-1,1):
@@ -669,8 +678,14 @@ def gozzo(x,d,a,length,paint,trim,ashore=False,awning=False):
     else:
         slope=0
         z=0
+    pitch=k/hypot(1.,slope)
     def point(u,v,h):
-        return k*(u-slope*h),k*v,k*(h+slope*u)
+        return pitch*(u-slope*h),k*v,pitch*(h+slope*u)
+    def plank(u,h,width,span,thickness,m):
+        # A seat or launching timber pitches with the rest of the boat.
+        p.add([point(u+i*width*.5,j*span*.5,h+t*thickness*.5)
+               for t in (-1,1) for j in (-1,1) for i in (-1,1)],
+              [(0,2,3,1),(4,5,7,6),(0,1,5,4),(1,3,7,5),(3,2,6,7),(2,0,4,6)],m)
     def keel(t,i,s):
         b=(1-t*t)**.693*(1-.051*t)*.834
         h,w,u=[(-.314,0,.827),(-.17,.618,.888),(.081,.916,.947),(.237,.979,.978),
@@ -700,7 +715,7 @@ def gozzo(x,d,a,length,paint,trim,ashore=False,awning=False):
             p.add([keel(u,6,-1),keel(u,6,1),keel(U,6,1),keel(U,6,-1)],
                   [(0,1,2,3) if s<0 else (3,2,1,0)],'Pine deck')
     for u in (-1.031,0,1.031):
-        p.block(*point(u,0,.319),.293*k,(1.541-.129*abs(u))*k,.077*k,'Pine deck')
+        plank(u,.319,.293,1.541-.129*abs(u),.077,'Pine deck')
     for s in (-1,1):
         a0=point(-1.339,.336*s,.41)
         a1=point(.961,.596*s,.552)
@@ -708,13 +723,18 @@ def gozzo(x,d,a,length,paint,trim,ashore=False,awning=False):
         p.tube(a0,a1,.033*k,'Teak',n=5)
         p.tube(a1,a2,.079*k,'Marine gold',.086*k,n=5)
     if awning:
-        for v in (-.677,.677):
+        def canvas(u,v):
+            return point(u,v,1.478-.247*v*v)
+        for s in (-1,1):
+            v=.612*s
             for u in (-1.342,.211):
-                p.tube(point(u,v,.281),point(u,v,1.322),.032*k,'Cast iron',n=5)
+                base=keel(u/(2.329*.985),6,s)
+                p.tube(base,canvas(u,v),.032*k,'Cast iron',n=5)
+            p.tube(canvas(-1.41,v),canvas(.329,v),.026*k,'Cast iron',n=5)
         for i in range(10):
             v=.153*(i-5)
             V=v+.153
-            p.add([point(u,y,1.478-.247*y*y) for u in (-1.41,.329) for y in (v,V)],
+            p.add([canvas(u,y) for u in (-1.41,.329) for y in (v,V)],
                   [(0,2,3,1)],'Linen' if i%2==0 else trim)
         for s in (-1,1):
             for i in (-1,0,1):
@@ -724,7 +744,7 @@ def gozzo(x,d,a,length,paint,trim,ashore=False,awning=False):
     if ashore:
         for s in (-1,1):
             u=s*.211*4.66
-            p.block(*point(u,0,-.324),.157*k,2.147*k,.161*k,'Gate')
+            plank(u,-.361,.157,2.147,.235,'Gate')
             for j in (-1,1):
                 p.tube(point(u,j*.417,-.319),point(u,j*.542,-.067),.106*k,'Teak',n=4)
             p.tube(point(u,0,-.271),point(u,0,-.101),.096*k,'Teak',n=5)
@@ -815,44 +835,84 @@ for j in range(5):
 p.draw('Crêuza • landings',0,0,0)
 
 group('15  •  Split beds of slate')
-surface('Punta • wet','595259',.433,.261,('332f37',(3.111,1.138,2.132),.037))
-surface('Punta • ochre','95745c',.729,texture=('594237',(2.124,1.233,3.128),.041))
-surface('Punta • rose','876e65',.786,texture=('4d4044',(1.671,.327,2.886),.037))
-surface('Punta • iron','6d6970',.786,texture=('413a3e',(2.471,.381,1.632),.034))
-surface('Punta • tufa','ac9a83',.756,texture=('6e675c',(1.742,.367,2.711),.023))
-surface('Punta • limestone','d7bca1',.772,texture=('887668',(1.72,1.267,3.781),.022))
+def bedding(name,light,dark,rough,bump,metal=0.):
+    # All outcrops share a tilted bedding plane. Let the fine grain
+    # run across the exposed face and the shoulder of a ledge.
+    m=surface('Punta • '+name,light,rough,metal,(dark,(.943,.716,6.17),bump))
+    tree=m.node_tree
+    grain=next(n for n in tree.nodes if n.type=='VECT_MATH')
+    tilt=tree.nodes.new('ShaderNodeVectorRotate')
+    tilt.rotation_type='X_AXIS'
+    tilt.inputs['Angle'].default_value=-.186
+    tree.links.new(grain.inputs[0].links[0].from_socket,tilt.inputs['Vector'])
+    tree.links.new(tilt.outputs[0],grain.inputs[0])
+
+
+bedding('wet','695952','302e34',.354,.025,.167)
+bedding('ochre','a77e63','624c43',.729,.028)
+bedding('rose','a68673','614d4a',.786,.031)
+bedding('iron','817b7a','51474a',.786,.024)
+bedding('tufa','b0997e','716353',.756,.022)
+bedding('limestone','c1ab90','80695b',.772,.024)
 surface('Punta • quartz','ded4c6',.637,texture=('ad9f8f',(1.316,.738,4.186),.024))
-stones=['Punta • rose','Punta • rose','Punta • iron','Punta • ochre','Punta • tufa']
+stones=['Punta • rose','Punta • iron','Punta • iron','Punta • ochre','Punta • tufa']
 quarry=Random(57128)
 
 
 def crag(p,x,d,w,L,h,a,z=-.11):
-    # Fissures flow in the same direction from the ridge to the water.
-    # Break each long face into leaning, differently weathered strata.
-    count=quarry.choice((6,7,8))
-    strata=quarry.choice(stones)
-    tilt=quarry.uniform(.08,.342)
-    rim=[(cos(i*pi*2/count)*w*quarry.uniform(.839,1.177),
-          sin(i*pi*2/count)*L*quarry.uniform(.791,1.196)) for i in range(count)]
+    # Broad, jointed ledges with a chipped edge and a wet foot. Keep
+    # bedding continuous from one face to the next around each stone.
+    count=quarry.choice((7,8,9))
+    bed=round(.32*x+.14*d+.633*sin(.74*x)+quarry.uniform(-.42,.42))
+    strata=stones[bed%len(stones)]
+    cap='Punta • limestone' if quarry.random()<.231 else strata
+    fissure=Random(round(7539*x+1861*d+317*h))
+    across=fissure.uniform(-.18,.104)
+    inland=fissure.uniform(.044,.358)
+    narrow=fissure.uniform(.674,1.076)
+    tilt=quarry.uniform(.068,.231)
+    rim=[]
+    for i in range(count):
+        t=(i+quarry.uniform(-.103,.103))*2*pi/count
+        scale=quarry.uniform(.84,1.121)/(abs(cos(t))**3+abs(sin(t))**3)**(1/3)
+        rim.append((w*scale*cos(t),L*narrow*scale*sin(t)))
+    tide=z<.142
+    ledge=quarry.uniform(.519,.737)
+    section=[(-.736,.911),(.221,1.),(ledge,.913)]
+    if h>.84:
+        section.extend([(ledge+.067,.85),(.91,.827)])
+    section.append((1.,quarry.uniform(.377,.81)))
+    if h>.84 and fissure.random()<.426:
+        # A long sheared face beside a shorter, stepped neighbour.
+        section[2:5]=[(.436,1.023),(.594,.876),(.782,.741)]
     rows=[]
-    high=quarry.uniform(.448,.729)
-    for f,k in [(-.883,.938),(.091,1.061),(high,.846),(1,.538)]:
+    for j,(f,k) in enumerate(section):
         row=[]
         for u,v in rim:
-            amount=quarry.uniform(.868,1.113)*k
-            X,D=move(x,d,a,u*amount+tilt*f*w,v*amount+f*.168*L)
-            Z=z+h*(f+.156*v/L+.081*u/w+quarry.uniform(-.131,.124))
+            amount=quarry.uniform(.967,1.033)*k
+            X,D=move(x,d,a,u*amount+tilt*f*w,v*amount+f*.103*L)
+            slope=inland*(D-d)+across*(X-x)
+            Z=z+h*f+max(-h*.21,min(h*.21,slope))
+            if j==1 and tide:
+                Z=min(z+h*.321,.078+.031*sin(3.127*X+.881*D))
+            elif f<1.:
+                Z+=h*quarry.uniform(-.017,.017)
+            else:
+                Z+=h*fissure.uniform(-.043,.056)
+            if j:
+                Z=max(Z,rows[-1][len(row)][2]+.019*h)
             row.append((X,D,Z))
         rows.append(row)
-    p.add(rows[-1],[tuple(range(count))],quarry.choice([strata,'Punta • tufa',strata]))
-    for j in range(3):
+    p.add(rows[0],[tuple(reversed(range(count)))],strata)
+    p.add(rows[-1],[tuple(range(count))],cap)
+    for j in range(len(rows)-1):
+        tone='Punta • wet' if j==0 and tide else strata
+        if j==len(rows)-2:
+            tone=cap
         for i in range(count):
             U=(i+1)%count
             A,B,C,D=rows[j][i],rows[j][U],rows[j+1][U],rows[j+1][i]
-            tone=quarry.choice([strata,strata,strata,'Punta • iron'])
-            if j==0 and z<.142: tone='Punta • wet'
-            if j==2 and quarry.random()<.138: tone='Punta • limestone'
-            p.add([A,B,C,D],[(0,1,2),(2,3,0)],tone)
+            p.add([A,B,C,D],[(0,1,2,3)],tone)
 
 
 for s in (-1,1):
@@ -927,18 +987,21 @@ hills=Random(6113)
 
 def summit(x,k):
     valley=exp(-((x+13.7)/7.872)**2)
-    return ((3.927 if k==0 else 3.341)+.891*sin(.191*x+1.997*k)+.691*cos(.271*x+.723*k)
+    return ((3.764 if k==0 else 3.873)+.891*sin(.191*x+1.997*k)+.691*cos(.271*x+.723*k)
             +.327*sin(.574*x+1.217*k)+.131*sin(1.191*x+2.037*k)-valley*1.603)
 
 
-for k,(D,m) in enumerate([(64.687,haze('486279',.562)),(57.417,haze('4a6357',.334))]):
+for k,(D,m) in enumerate([(64.687,haze('486279',.643)),(57.417,haze('4a6357',.385))]):
     rough=[hills.uniform(-.078,.091) for i in range(701)]
     def mountain(i,j):
         x=(i-350)*.234
         b=(j-23)*.591
         X=x+.237*b*cos(.213*x+.379*j)
         d=D+b+.681*sin(.371*x)
-        h=summit(X,k)-.069*b*b+.119*sin(.917*X+.123*b)+rough[i]
+        # Sweep the spurs down to the valley instead of extruding the
+        # skyline vertically. The two ranges meet at a shallow saddle.
+        across=X-.43*b*cos(.11*X+1.37*k)
+        h=summit(across,k)-.043*b*b+.119*sin(.917*X+.123*b)+rough[i]
         h+=.061*b*sin(.236*x+.31*b)+.18*cos(.61*x+.763*b)*cos(.411*b)
         h+=.121*sin(1.871*x+.273*b)+.046*cos(3.711*x+.347*b)+hills.uniform(-.068,.091)
         return xyz(x,d,h)
@@ -971,9 +1034,13 @@ def roofs_between(A,B,d,w,h,level,style):
     a=A
     while a<B-1.731:
         W=min(B-a,hills.uniform(.771,1.241)*w)
-        L=hills.uniform(.614,.891)*w
+        L=hills.uniform(.599,.708)*w
         X=a+.5*W
-        D=d+hills.uniform(-.429,.376)
+        D=d+hills.uniform(-.183,.173)
+        if d<3 and X>29:
+            # The eastern wall turns inland. Shorten this block and move
+            # it back onto the stone platform before the end of the bay.
+            D,L=3.063+.49*(D-d),2.201
         H=h*hills.uniform(.731,1.116)
         if level is None:
             Z=coast_floor(X,D)-.386
@@ -985,8 +1052,9 @@ def roofs_between(A,B,d,w,h,level,style):
             H*=1-.241*dip
             if D>36: Z=min(Z-1.573*dip,upland(X,D)-.313)
         paint=hills.choice(distant if d>24 else facades)
-        turn=hills.uniform(-.367,.381)
-        style.house(X,D,Z,W,L,H,hills.choice((3,4)),paint,hills.choice(roofs),turn,
+        turn=hills.uniform(-.179,.192)
+        width,depth=fit_plot(W+.119,L,turn,overhang=.092)
+        style.house(X,D,Z,width,depth,H,hills.choice((3,4)),paint,hills.choice(roofs),turn,
                     style=hills.choice(['gable','hip','hip','hip','flat']),rise=L*.222,
                     bays=3,chimneys=1 if d<25 else hills.randrange(2))
         a+=W+hills.uniform(.297,w*.216+.327)
@@ -1004,7 +1072,7 @@ for x,d,z,w,L,h,a,m,tile in [
         (-12.977,10.473,terrace,3.287,4.184,4.333,.216,'Brick rose','Painted tiles'),
         (-7.913,11.873,terrace,4.716,3.822,3.746,-.077,'Custard','Dusk tiles'),
         (-14.231,3.921,terrace,3.521,4.112,4.164,.178,'Peach','Mineral grey'),
-        (-19.961,-.237,terrace,3.588,3.041,3.157,.167,'Custard','Ligurian slate')]:
+        (-20.561,.538,terrace,3.142,3.041,3.157,.071,'Custard','Ligurian slate')]:
     city_house(x,d,z,w,L,h,m,'hip',a,floors=3,bays=4,roof_mat=tile,
                shutters=True,detail=1,dormers=False,roof_h=.861)
 
@@ -1069,8 +1137,8 @@ slab(p,[(-4.333,-3.817),(1.918,-3.615),(2.863,-2.819),(2.863,-1.307),
         (-4.143,-1.269)],-.065,1.503,'Fortification')
 fence(p,-4.172,-3.717,1.503,1.877,-3.541,1.503,.466,'Cast iron',True)
 p.draw('Türcke • sea terrace',*castle,3.485,gate)
-for x,d,w,L,h,a,m,tile in [(17.897,3.942,4.443,5.318,5.313,.137,'Custard','Painted tiles'),
-                           (22.341,5.113,3.811,4.341,5.946,-.253,'Peach','Mineral grey')]:
+for x,d,w,L,h,a,m,tile in [(17.741,3.942,4.231,5.318,5.313,.137,'Custard','Painted tiles'),
+                           (22.474,5.113,3.611,4.341,5.946,-.161,'Peach','Mineral grey')]:
     city_house(x,d,3.485,w,L,h,m,'hip',a,floors=4,bays=4,shutters=True,balconies=True,
                roof_mat=tile,roof_h=.892,detail=1,dormers=0)
 
@@ -1087,9 +1155,10 @@ for j in range(2546):
 forest=District('Wooded ridge • scattered pine',931,.144)
 forest.finish(hill_crowns,0,0,0)
 for j in range(47):
-    x=hills.uniform(-34.,31.)
+    row,col=divmod(j,24)
+    x=-33.54+2.748*col+1.193*row+hills.uniform(-.591,.514)
     if -16.<x< -7.126: continue
-    d=hills.uniform(43.217,51.413)
+    d=51.969+1.536*row+hills.uniform(-.093,.116)
     z=upland(x,d)-.321
     w=hills.uniform(.574,1.11)
     far.house(x,d,z,w,.973*w,hills.uniform(.863,1.717),3,
@@ -1135,6 +1204,7 @@ def spray(bud,r,h,shade,detail):
 
 
 def olive(x,d,z,h,spread=1,detail=False):
+    span = TreeSpan(x, d, z, crowns, branches)
     r=h*.053
     base=Vector((x,d,z-.111))
     fork=base+Vector((wood.uniform(-.09,.078),-.03,.314))*h
@@ -1151,9 +1221,11 @@ def olive(x,d,z,h,spread=1,detail=False):
         branches.tube(joint,end,r*.251,'Tarred pine',r*.093,n=4)
         rr=wood.uniform(.141,.216)*h
         spray(xyz(*end),rr*spread,.711*rr,shade,detail)
+    span.finish()
 
 
 def cypress(x,d,z,h,spread=1):
+    span = TreeSpan(x, d, z, crowns, branches)
     shade=wood.choice([(0,1,4),(0,2,4),(1,4,5),(0,1,8),(1,3,13)])
     r=wood.uniform(.066,.104)*h*spread
     branches.vertical(x,d,z-.127,z+.824*h,.214*r,'Tarred pine',.071*r,n=5)
@@ -1176,9 +1248,11 @@ def cypress(x,d,z,h,spread=1):
             edge=v*.49
             crowns.face([core,core+edge+up*h*.047,tip,core-edge+up*h*.047],
                         wood.choice((tone,tone,shade[2])))
+    span.finish()
 
 
 def pine(x,d,z,h,spread=1):
+    span = TreeSpan(x, d, z, crowns, branches)
     # A bare leaning trunk opens into a broad, flat-topped crown.
     base=Vector((x,d,z-.121))
     fork=base+Vector((wood.uniform(-.103,.091),-.022,.492))*h
@@ -1201,6 +1275,7 @@ def pine(x,d,z,h,spread=1):
             t=a+j*2.139
             v=end+Vector((cos(t),sin(t),.377))*delta
             spray(xyz(*v),.719*k*spread,.547*k,shade,False)
+    span.finish()
 
 
 pine(-13.63,-.774,terrace,4.74,1.113)
@@ -1210,28 +1285,35 @@ pine(-5.334,9.287,terrace,6.472,1.141)
 pine(1.647,14.267,.961,9.127,1.047)
 pine(13.617,4.319,1.317,7.216,1.172)
 olive(12.596,-6.471,1.264,2.147,1.161,True)
-for x,d,z,h in [(-16.941,1.633,terrace,4.616),(-15.741,-.416,terrace,4.981),
+for x,d,z,h in [(-16.941,1.633,terrace,4.616),(-15.621,.314,terrace,4.981),
                 (-4.622,6.221,terrace,5.544),(-4.143,8.327,terrace,6.276),
-                (-3.882,13.821,.726,8.919),(-3.183,14.181,.753,9.747),
-                (6.176,13.887,1.337,8.629),(11.449,7.133,1.264,6.486),
+                (-6.991,14.281,terrace,6.319),(-2.721,14.548,piazza,9.747),
+                (6.176,13.887,1.337,8.629),(12.147,5.698,1.264,6.486),
                 (13.187,3.111,1.264,7.428),(14.791,1.619,3.485,5.761),
                 (14.964,.719,3.485,5.181),(15.263,-4.444,3.485,3.417)]:
     cypress(x,d,z,h,.821)
 flush_grove()
+# Plant the lanes between the terraces. Leave the stone pines in front
+# of the villas and the narrower cypresses among the upper roofs.
 for i in range(23):
-    x=wood.uniform(-41,-17.527)
-    d=wood.uniform(-2.617,10.716)
+    row,col=divmod(i,8)
+    x=-40.651+2.947*col+wood.uniform(-.593,.521)
+    d=(3.841,9.027,13.802)[row]+wood.uniform(-.087,.093)
     z=terrace
     if i%7==0: pine(x,d,z,wood.uniform(4.454,6.921))
     elif i%2==0: cypress(x,d,z,wood.uniform(3.117,6.872))
     else: olive(x,d,z,wood.uniform(4.617,6.183),1.113)
-for x,d,h in [(15.193,-7.071,3.784),(21.796,-8.163,4.731),(23.876,-4.863,5.743),
+for x,d,h in [(15.193,-7.071,3.784),(21.796,-8.163,4.731),(24.839,-4.863,5.743),
               (26.717,-4.441,4.227),(28.411,-2.614,5.411),
-              (-16.867,-1.661,3.296),(-21.863,-1.787,4.426)]:
-    pine(x,d,3.485,h)
+              (-16.959,-.035,3.296),(-22.961,-.431,4.426)]:
+    pine(x,d,terrace if x<0 else 3.485,h)
 for j in range(31):
-    x=wood.uniform(24,39.411)
-    d=wood.uniform(.066,15.834)
+    row,col=divmod(j,8)
+    x=25.433+col*1.912+wood.uniform(-.387,.422)
+    d=(4.522,9.027,13.802,0)[row]+wood.uniform(-.058,.061)
+    if row==3:
+        x=26.611+col*1.214
+        d=-3.647+.724*col
     if j%4==0: olive(x,d,3.485,wood.uniform(3.117,5.741))
     else: cypress(x,d,3.485,wood.uniform(3.136,6.931))
 flush_grove()
@@ -1499,9 +1581,9 @@ def umbrella(p,x,y,z,r,m):
 
 
 for x,d,z,a,cloth in [
-        (-15.982,-1.226,terrace,.126,'Burgundy cloth'),(-18.11,-1.233,terrace,.12,'Linen'),
+        (-15.693,-1.226,terrace,.126,'Burgundy cloth'),(-17.828,-1.233,terrace,.12,'Linen'),
         (-22.877,-2.491,terrace,.041,'Linen'),(-25.037,-2.635,terrace,.041,'Rosemary green'),
-        (24.471,-2.119,3.485,.147,'Linen'),(26.917,-1.81,3.485,.177,'Linen')]:
+        (25.069,-1.519,3.485,.147,'Linen'),(27.231,-1.81,3.485,.177,'Linen')]:
     p=city_parts()
     for i in (-1,1):
         cafe_table(p,0,.594*i,'Teak',True)
@@ -1531,16 +1613,16 @@ for x,d,n in [(-2.872,2.427,1),(-.364,2.991,2),(4.256,2.633,2),
               (-.743,-1.141,2),(-.243,1.181,1),(-2.931,-.566,1)]:
     outings.append((x,d,beach(x,d)+.011,n))
 for x,d,n in [(-6.582,-.861,2),(-7.183,-1.864,1),(-5.437,.141,2),(-8.331,-2.632,2),
-              (-10.822,-.412,1),(-12.621,-2.772,3),(-15.351,-2.391,2),
-              (-17.427,-.966,1),(-19.317,-1.543,2),(-23.617,-.937,1),
-              (-26.336,-3.117,2),(-27.361,-.751,3),(-31.512,-1.911,2)]:
-    outings.append((x,d,terrace+.017,n))
+              (-10.822,-.412,1),(-12.621,-2.772,3),(-15.524,-2.596,2),
+              (-16.952,-1.994,1),(-19.621,-1.698,2),(-23.617,-.937,1),
+              (-26.336,-3.117,2),(-27.361,-1.808,3),(-31.512,-1.911,2)]:
+    outings.append((x,d,terrace,n))
 for x,d,n in [(7.323,-.361,2),(8.912,-3.342,1),(10.341,-5.712,2),(11.839,-6.386,1)]:
-    outings.append((x,d,1.277,n))
-for x,d,n in [(15.32,-2.513,2),(15.611,-6.914,1),(16.317,-8.241,1),
-              (18.172,-9.739,2),(20.344,-9.718,2),(21.78,-8.066,3),
-              (24.717,-5.574,2),(26.917,-3.627,1),(29.311,-2.101,2)]:
-    outings.append((x,d,3.496,n))
+    outings.append((x,d,1.264,n))
+for x,d,n in [(15.32,-2.513,2),(16.039,-7.414,1),(16.317,-8.241,1),
+              (18.172,-9.739,2),(19.341,-9.641,2),(20.691,-8.553,3),
+              (24.717,-5.574,2),(26.917,-3.627,1),(29.47,-1.55,2)]:
+    outings.append((x,d,3.485,n))
 for i in (3,9):
     s=(i+.492)/12
     outings.append((-7.437+3.025*s,-2.614-.133*s,terrace-1.61*i/12+.021,1))

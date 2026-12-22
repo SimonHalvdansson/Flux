@@ -7,8 +7,9 @@ tramway. The long view follows the railway round the foot of the hill.
 from math import atan2, cos, exp, hypot, pi, radians, sin, sqrt, tau
 from random import Random
 
-from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers
+from civic import arch, archivolt, frieze, lathe, polygon, ribbed_roof, rings, saloon, strollers, tyre_offset
 from city_districts import District, ridge
+from city_plots import Plots, fit_plot
 from hillside import aim_camera
 
 distance,pitch,focus=248.313,9.187,4.832
@@ -72,6 +73,25 @@ slate,teal,copper,trim,iron,gold='Břidlice','Krytina','Měď','Šev','Kování'
 blue,shade,rose,ochre,amber,opal='Odraz','Stín','Růže','Kůr','Varhany','Okno'
 white,yellow,plaster,tile,ridgecap,brick='Baroko','Štít','Maltová omítka','Tašky','Hřeben','Cihla'
 glass=[blue,blue,shade,shade,shade,ochre,rose,amber]
+city_bond(city_material(umber),True)
+city_bond(city_material(tile),course=.091)
+city_bond(city_material(brick))
+
+# Keep the old town, the curved street and the separate garden grid
+# clear of one another, including the overhanging hips and cornices.
+plots=Plots()
+walks=Plots()
+planting=[]
+
+
+def plant(x,d,z,h,spread):
+    planting.append((x,d,z,h,spread))
+
+
+def building(district,x,d,z,w,L,h,floors,wall,roof,angle,**options):
+    if walks.fits(x,d,w+.139,L+.139,angle) and plots.reserve(x,d,w+.139,L+.139,angle):
+        district.house(x,d,z,w,L,h,floors,wall,roof,angle,**options)
+
 
 # Components of the stone screens. All normals face down the local y
 # axis, with glass behind the reveals and a separate tracery layer.
@@ -162,14 +182,12 @@ box_at(b,x0,0,-.14,5.69,3.841,3.454,umber)
 for z,h,f,m in [(.129,.215,.132,tan),(.873,.06,.096,sand),
                 (2.734,.041,.113,tan),(3.221,.09,.123,sand),(3.292,.041,.161,carve)]:
     b.block(x0,0,z,5.69+f,3.841+f,h,m)
-frieze(b,x0,0,[(3.313,5.948,4.061),(3.427,5.878,4.036),
-               (5.762,5.73,.136)],copper)
+frieze(b,x0,0,[(3.313,5.948,4.061),(3.427,5.878,4.036)],copper)
+ribbed_roof(b,x0,0,(3.427,5.878,4.036),(5.762,5.73,.136),
+            [-5.293+i*.261 for i in range(22)],copper,teal,.027)
 b.block(x0,0,5.783,5.872,.152,.114,trim)
 for s in [-1,1]:
     b.block(x0,2.019*s,3.352,5.934,.09,.093,iron)
-    for i in range(22):
-        x=-5.293+i*.261
-        b.tube((x,2.009*s,3.424),(x,.058*s,5.795),.011,teal,n=4)
     for i in range(4):
         x=-4.721+1.277*i
         b.block(x,s*1.496,3.918,.274,.45,.386,slate)
@@ -235,12 +253,9 @@ for j,(p,q) in enumerate(zip(aps,aps[1:])):
     if 2<=j<len(aps)-3:
         b.add([(x,d,3.027),(u,v,3.027),(2.548,0,4.741)],[(0,1,2)],copper)
         b.tube((x,d,3.027),(2.548,0,4.741),.026,trim,n=4)
-frieze(b,1.199,0,[(3.008,2.713,3.002),(4.742,2.712,.061)],copper)
+ribbed_roof(b,1.199,0,(3.008,2.713,3.002),(4.742,2.712,.061),
+            [1.067+j*.265 for j in range(6)],copper,teal)
 b.block(1.264,0,4.749,2.767,.098,.077,trim)
-for s in [-1,1]:
-    for j in range(6):
-        u=1.067+j*.265
-        b.tube((u,s*1.504,3.014),(u,0,4.738),.018,teal,n=4)
 gold_cross(b,2.548,0,4.743,.738)
 place(b,'Presbytář')
 
@@ -301,6 +316,18 @@ group('13  •  Petrovské návrší')
 surface('Výšina','9d9f54',.847,texture=('5d6f33',(.872,.544,1.119),.063))
 surface('Písek','dcb783',.851,texture=('a87c55',(4.522,3.221,1.465),.007))
 
+def route(u,v=0):
+    # Slight bend of the main track, tightening where it disappears
+    # behind the tree groups at the end of the street.
+    d=-13.212+.104*u+.0021*u*u-.032*max(0.,-u-5.252)**2
+    return move(u,d,tangent(u),0,v)
+
+
+def tangent(u):
+    # Normal offsets preserve the track gauge around the western bend.
+    return atan2(.104+.0042*u+.064*max(0.,-u-5.252),1)
+
+
 # Ledge of rock and the narrow court around the cathedral.
 def slope(x,d):
     u,v=move(0,0,-heading,x-centre[0],d-centre[1])
@@ -308,7 +335,8 @@ def slope(x,d):
     noise=.217*cos(x*.616+d*.812)+.171*sin(x*1.421+d*.425)
     flank=min(1,max(0,(-x-6)*.27))
     # Meet the trackside paving and return to street level at the free ends.
-    verge=min(1.,max(0.,min((d+11.946)*.47,(15.63-x)*.26,(d*-1+18.838)*.34,(x+24.69)*.32)))
+    clear=(d-route(x)[1])*cos(tangent(x))
+    verge=min(1.,max(0.,min((clear-3.557)*.59,(15.63-x)*.26,(d*-1+18.838)*.34,(x+24.69)*.32)))
     return -.279+verge*max(0.,court+.157-.651*q+.171*sin(x*.31)*min(1,q)
                +min(1,q)*noise+flank*min(1,max(0,(x+25)*.147))*1.46*exp(-.034*(d-3.691)**2))
 
@@ -354,11 +382,19 @@ b.add([(x,d,3.536) for x,d in profile]+[(.195,7.227,3.536)],
 b.draw('Petrov • hradba',0,0,0)
 for u,v in [(-3.87,4.348),(-1.569,4.326),(.472,4.328),(3.817,2.611),(4.126,-2.057),
             (-3.84,-3.848),(-.991,-3.835),(-5.939,-3.711)]:
-    city_tree(*petrov(u,v),court+.012,real(1.086,1.638),1.037,twigs=False)
+    plant(*petrov(u,v),court+.012,real(1.086,1.638),1.037)
 
 hues=['daac79','dcb984','f1bf7a','f8e5bf','e9dabc','dea592',
       'e8bf83','fdd787','e2d4bd','e0bc9a','f3d79f','ebd7ac']
-tints=['b43926','c35426','aa4121','db6138','b14421','8e3322','9c4331',tile,'454a52']
+tints=[]
+for colour in ('b43926','c35426','aa4121','db6138','b14421','8e3322','9c4331',tile,'454a52'):
+    if colour==tile:
+        tints.append(tile)
+        continue
+    name='Střecha • '+colour
+    shadow='303443' if colour=='454a52' else '76352b'
+    city_bond(surface(name,colour,.712,texture=(shadow,(3.4,6.1,2.4),.012)),course=.088)
+    tints.append(name)
 
 
 def manse(centre_x,d,z,w,L,h,m,a):
@@ -400,18 +436,19 @@ def manse(centre_x,d,z,w,L,h,m,a):
         for side in [-1,1]:
             if j==n//2:
                 b.block(side*w*.49,0,h*.621,.081,.273,.383,pick(glass))
+    plots.reserve(centre_x,d,w+.231,L+.191,a,fixed=True)
     b.draw('Petrov • kanovnický dům',centre_x,d,z,a)
 
 
 for u,v,w,L,h,m,a in [(-2.733,-4.018,4.011,1.702,1.57,white,.016),
-                       (-5.589,-3.399,2.813,1.748,1.829,yellow,-.467),
+                       (-6.081,-3.159,2.813,1.748,1.829,yellow,-.467),
                        (-5.417,3.557,3.578,2.09,1.724,plaster,.076),
                        (1.687,4.312,2.95,1.621,1.654,white,.101)]:
     manse(*petrov(u,v),court+.016,w,L,h,m,heading+a)
 manse(5.181,-3.475,court-.108,2.693,1.467,1.571,plaster,.826)
 
 group('15  •  Denisovy sady')
-terrace=2.493
+terrace=2.487
 # The obelisk commemorating the peace of 1815 stands west of the church.
 # A long colonnade faces the walk. The prospect opens above the rampart.
 b=city_parts()
@@ -480,18 +517,6 @@ surface('Reflektor','ffe6a3',.203,.175,glow=2.763)
 surface('Koncové světlo','ff4923',.213,.12,glow=1.735)
 
 
-def route(u,v=0):
-    # Slight bend of the main track, tightening where it disappears
-    # behind the tree groups at the end of the street.
-    x=u
-    d=-13.212+.104*x+.0021*x*x-.032*max(0.,-x-5.252)**2
-    return x,d+v
-
-
-def tangent(u):
-    return atan2(route(u+.02)[1]-route(u-.02)[1],.04)
-
-
 def strip(b,a,c,v,width,z,h,m):
     steps=max(1,round((c-a)*1.351))
     vs=[(*route(a+(c-a)*i/steps,v+du),t) for i in range(steps+1)
@@ -512,6 +537,8 @@ for s in [-1,1]:
     for j in range(-34,35):
         strip(b,j*1.311,j*1.311+.632,s*1.135,.042,.004,.023,white)
 b.draw('Ground cover • ulice',0,0,0)
+for u in range(-46,47):
+    plots.reserve(*route(u),1.33/max(.25,cos(tangent(u))),8.793,tangent(u),fixed=True)
 
 # Classic red and cream Tatra set. Flat central saloon, slender rounded
 # ends, a broad split windscreen and a pantograph folded toward the rear.
@@ -529,7 +556,7 @@ def tatra(x,cab):
     for side in (-1,1):
         for u in [-1,1]:
             w=.951*side+.231*u
-            b.tube((w,-.269,.139),(w,.269,.139),.107,iron,n=9)
+            b.tube((w,-.269,.139),(w,.269,.139),.107,iron,n=16)
     body([(.129,.289,1.774),(.235,.329,1.835),(.462,.331,1.838)],scarlet)
     body([(.459,.332,1.839),(.534,.341,1.84)],ivory)
     body([(.532,.334,1.84),(.795,.307,1.819)],shade)
@@ -561,8 +588,8 @@ def tatra(x,cab):
     for s in [-.14,.14]:
         b.tube((-.457,s,.91),(-1.058,s,1.165),.022,iron,n=4)
         b.tube((-1.058,s,1.165),(-.494,s,1.434),.017,iron,n=4)
-    b.block(-.494,0,1.442,.067,.596,.032,iron)
-    b.draw('Šalina T3',*route(x,.496),.009,tangent(x))
+    b.block(-.494,0,1.434,.067,.596,.032,iron)
+    b.draw('Šalina T3',*route(x,.496),.001,tangent(x))
 
 
 tatra(1.178,True)
@@ -579,32 +606,36 @@ for j in range(-6,7):
             continue
         b.tube((x,d,1.797),(*route(u,s*2.073),1.826),.018,iron,n=4)
         b.block(*route(u,s*2.073),1.804,.286,.126,.069,opal)
-    b.tube((*route(u,-2.962),1.864),(*route(u,0),1.466),.01,iron,n=3)
-    b.tube((*route(u,0),1.466),(*route(u,2.962),1.864),.01,iron,n=3)
     for s in [-1,1]:
-        for i in range(3):
-            t=u+i*2.028
-            b.tube((*route(t,s*.496),1.463),(*route(t+2.028,s*.496),1.463),.012,iron,n=3)
+        b.tube((*route(u,0),1.527),(*route(u,s*2.962),1.864),.01,iron,n=4)
+        b.vertical(*route(u,s*.496),1.463,1.584,.014,iron,n=5)
+# Continuous wire with the lowest point of each ring exactly on the
+# pantograph contact strip, even as the track changes direction.
+for s in [-1,1]:
+    wire=[(*route(i,s*.496+.012*cos(j*pi/4)),1.463+.012*sin(j*pi/4))
+          for i in range(-46,47) for j in range(8)]
+    b.add(wire,[(i+j,i+k,i+k+8,i+j+8) for i in range(0,len(wire)-8,8)
+                for j in range(8) for k in [(j+1)%8]],iron)
 b.draw('Trolej',0,0,0)
 coats=['295163','344a70','c63a26','ffb525','edcca8','eeefd5','962b4b','609583']
-strollers('Zastávka',1901,[(*route(x,y),.067,n) for x,y,n in
+strollers('Zastávka',1901,[(*route(x,y),.057,n) for x,y,n in
            [(-7.8,3.439,2),(-5.9,3.115,2),(-3.51,3.217,3),(-1.554,3.291,1),
             (3.659,3.343,2),(7.321,-3.021,1),(11.12,-3.276,3),(-13.286,3.463,2)]],coats,.416)
 for x,s in [(7.983,1),(-9.442,-1),(-14.693,1),(15.491,-1),(-18.654,-1),(24.014,1),
             (28.385,-1),(-27.41,1)]:
-    saloon('Nádražní',*route(x,s*1.87),0,real(1.046,1.304),tangent(x)+(pi if s==1 else 0.),
+    length=real(1.046,1.304)
+    saloon('Nádražní',*route(x,s*1.87),-.004-tyre_offset(length),length,tangent(x)+(pi if s==1 else 0.),
            pick([yellow,'327587','e8e1db','9b4936','ed7032','1f3852']))
 
 
 group('17  •  Stromy v zahradách')
-for i,(x,d) in enumerate([(-9.824,-8.868),(-14.681,-9.006),(-5.539,-8.532),
-                           (-4.363,-6.455),(1.024,-8.086),(3.487,-6.775),
-                           (5.417,-4.316),(8.631,-1.294)]):
-    if i<3:
-        city_lamp(x,d+.362,terrace,.995,'classic',power=.973)
-    else:
-        city_lamp(x,d+.918,3.615,.954,'globe',power=1.127)
+for x,d in [(-9.824,-8.506),(-14.681,-8.644),(-5.539,-8.17)]:
+    city_lamp(x,d,terrace,.995,'classic',power=.973)
+for x,d,z in [(-4.501,-4.654,3.536),(1.024,-7.168,court+.0255),(3.487,-5.857,court+.0255),
+              (6.894,-2.807,3.536),(8.631,-.376,3.536)]:
+    city_lamp(x,d,z,.954,'globe',power=1.127)
 for x in [-14.36,-13.188,-10.991,-9.744,-7.439,-5.174]:
+    plots.reserve(x,-7.994+(x+10.173)*.079,.921,.363,.079,fixed=True)
     city_planter(x,-7.994+(x+10.173)*.079,terrace,.879,.321,.187,'stone',.079)
 for x,d in [(-13.85,-7.317),(-11.16,-7.166),(-10.26,-6.981),(-6.896,-6.726)]:
     b=city_parts()
@@ -614,7 +645,7 @@ for x,d in [(-13.85,-7.317),(-11.16,-7.166),(-10.26,-6.981),(-6.896,-6.726)]:
     b.block(0,.098,.19,.591,.034,.167,'a96033')
     b.draw('Lavička',x,d,terrace,.079)
 strollers('Denisovy sady',1888,[(x,d,terrace,n) for x,d,n in
-            [(-14.317,-7.932,2),(-12.577,-6.126,2),(-9.972,-7.675,1),(-7.314,-7.554,3),
+            [(-14.317,-7.932,2),(-12.577,-6.126,2),(-9.972,-7.675,1),(-7.417,-7.213,3),
              (-6.467,-6.326,1),(-8.971,-5.489,1)]],coats,.328)
 # A few openings through the crowns reveal the steep walls beneath.
 for i in range(62):
@@ -629,25 +660,31 @@ for i in range(62):
     base=max(.019,slope(x,d)-.221)
     if d<route(x,3.681)[1] or abs(x-.476)<.752:
         continue
-    city_tree(x,d,base,h,real(1.166,1.732),twigs=False)
+    plant(x,d,base,h,real(1.166,1.732))
 for x,d,z,h in [(-5.754,-4.227,court,2.418),(-6.779,-3.925,court,2.933),
                 (-7.872,-3.956,3.39,2.496),(-12.914,-3.437,terrace,3.829),
-                (-14.681,-3.818,terrace,3.714),(-15.672,-5.716,terrace,3.561),
+                (-15.114,-5.411,terrace,3.714),(-15.672,-5.716,terrace,3.561),
                 (-4.107,-4.722,court,1.262),(3.467,-5.998,court,1.881),
                 (7.687,-2.238,court,2.478),(7.886,-.571,court,3.731),
                 (8.396,2.876,court,3.491),(-2.313,-4.722,court,1.837)]:
-    city_tree(x,d,z-.101,h,1.216,twigs=False)
+    plant(x,d,z-.101,h,1.216)
 for i in range(72):
     x=pick([-1,1])*real(11.26,26.617)
     d=real(-3.715,9.215)
-    city_tree(x,d,max(-.061,slope(x,d)-.161),real(2.231,5.596),real(1.137,1.549),twigs=False)
+    plant(x,d,max(-.061,slope(x,d)-.161),real(2.231,5.596),real(1.137,1.549))
 
 group('18  •  Brněnská kotlina')
 ridge('Lesná',1803,58.71,-1.057,1.369,.684,('597044','3e473e'),trees=118)
 ridge('Moravský kras',1773,78.17,-.655,1.783,.818,('466345','3d5433'),trees=126)
+# Leave the towers and the fortified hillside visible between the houses.
+keep=(-16.386,19.824)
+ka=-.327
+plots.reserve(*keep,16.854,10.188,ka,fixed=True)
+for x,d in [(10.774,15.328),(17.412,26.773),(29.131,24.343),(31.173,24.343)]:
+    plots.reserve(x,d,2.16,2.16,fixed=True)
 for j,(d,haze) in enumerate([(-1.973,.021),(4.371,.057),(10.216,.077),(16.367,.128),
                              (22.538,.156),(28.573,.245),(35.381,.319),(42.674,.456)]):
-    layer=District('Staré Brno',1817+j,haze)
+    layer=District('Staré Brno',1817+j,haze,spaced_dormers=True)
     x=-56.643
     while x<53.675:
         k=1.-.36*min(1.,j/6.)
@@ -660,17 +697,18 @@ for j,(d,haze) in enumerate([(-1.973,.021),(4.371,.057),(10.216,.077),(16.367,.1
         if ((j==0 and -25.<u<14.79) or (j==1 and -25.<u<12.224) or
                 (j==2 and -10.321<u<9.778) or (2<=j<6 and -25.138<u<-8.613)):
             continue
-        rot=real(-.413,.363)
+        rot=real(-.158,.183)
         if 2<=j<=4 and -12.<u<12.:
             h*=.804
         if j<2 and u>0.:
             h+=.723
         y=d+.819*sin(u*.173+j*.628)
-        layer.house(u,y,-.239-.079*max(0,y-31),w,s,h+.224,floors,pick(hues),pick(tints),rot,
-                    style=pick(['hip','gable','hip','hip','gable','front']),
-                    dormers=(j<3 and rand()<.473),bays=pick([4,5,6]),chimneys=j<6)
+        width,depth=fit_plot(w,s,rot,.079)
+        building(layer,u,y,ground(u,y)-.246,width,depth,h+.205,floors,
+                 pick(hues),pick(tints),rot,style=pick(['hip','gable','hip','hip','gable','front']),
+                 dormers=(j<3 and rand()<.473),bays=pick([4,5,6]),chimneys=j<6,roof_detail=j<3)
         if j<6 and rand()<.327:
-            city_tree(u-.451*w,y-.448*s,-.122,real(2.512,4.714),1.231,twigs=False)
+            plant(u-.291*w,y-.5*s-.437,ground(u,y)-.111,real(2.512,4.714),1.231)
 # Green lanterns crown Old Town Hall; a single very steep spire stands
 # farther up the valley at St James.
 radnice=District('Stará radnice',1410,.112)
@@ -708,8 +746,6 @@ far.lantern(31.173,24.343,-.142,6.841,1.519,white,copper,dome=True)
 group('19  •  Špilberk')
 # Planted escarpment below the fortress. The open southward face of
 # the fort is seen across the gap above the little colonnade.
-keep=(-16.386,19.824)
-ka=-.327
 hilltop=4.437
 
 
@@ -733,10 +769,10 @@ rings(b,[[(x*k,y*k,z) for x,y in outline] for z,k in [(1.392,1.187),(4.477,1.015
 rings(b,[[(x*k,y*k,z) for x,y in outline] for z,k in [(4.456,1.023),(4.559,1.024)]],tan)
 rings(b,[[(x*.967,y*.967,z) for x,y in outline] for z in [4.543,4.68]],'84954a')
 barok.finish(b,*keep,0,ka)
-for x,d,w,L,z,rot in [(0,-1.214,9.347,1.561,1.841,0),(0,1.329,9.347,1.474,1.764,0),
-                       (-4.236,.131,3.94,1.671,2.184,-pi/2),(4.237,0,3.964,1.478,1.862,pi/2)]:
+for x,d,w,L,z,rot in [(0,-1.214,6.614,1.561,1.841,0),(0,1.329,6.614,1.474,1.764,0),
+                       (-4.236,.037,4.059,1.658,2.184,-pi/2),(4.237,.037,4.059,1.613,1.862,pi/2)]:
     barok.house(*move(*keep,ka,x,d),4.579,w,L,z,3,plaster,tile,ka+rot,
-                bays=round(w*1.881),rise=.511,style='hip',chimneys=3)
+                bays=round(w*1.881),rise=.511,style='hip',chimneys=3,roof_detail=True)
 b=city_parts()
 lathe(b,0,0,[(4.479,.606),(6.747,.561),(6.899,.599)],plaster,14)
 for j in range(8):
@@ -758,7 +794,7 @@ for i in range(74):
     u,v=move(0,0,-ka,x-keep[0],d-keep[1])
     if abs(u)<6.484 and abs(v)<4.627:
         continue
-    city_tree(x,d,max(-.083,park(x,d)-.138),real(1.37,2.747),real(1.157,1.676),twigs=False)
+    plant(x,d,max(-.083,park(x,d)-.138),real(1.37,2.747),real(1.157,1.676))
 
 # Vine leaves and low copses break up the eastern escarpment. A pair
 # of clipped rows picks out the paths behind the obelisk.
@@ -770,12 +806,12 @@ for i in range(54):
     z=slope(x,d)
     if z>2.604 and d>-5.271:
         continue
-    city_tree(x,d,max(.009,z-.119),real(.811,2.347),real(1.193,1.781),twigs=False)
+    plant(x,d,max(.009,z-.119),real(.811,2.347),real(1.193,1.781))
 for j in range(6):
     for side in [-1,1]:
         x=-16.18+.714*j
         d=-7.615+.294*side
-        city_tree(x,d,terrace-.143,real(1.115,1.721),1.256,twigs=False)
+        plant(x,d,terrace-.143,real(1.115,1.721),1.256)
 # Stone flights descend from the western promenades.
 for j in range(2):
     b=city_parts()
@@ -825,7 +861,7 @@ b.block(0,0,.037,17.653,23.414,.019,moss)
 b.block(0,0,.047,17.113,22.887,.037,lawn)
 for j in range(8):
     a=j*pi/4
-    dist=14.291 if j%4==2 else 10.571 if j%4==0 else 12.881
+    dist={0:10.571,2:14.291,4:10.571,6:13.164}.get(j,12.881)
     ribbon(b,[(r*cos(a),r*sin(a),a) for r in (0,dist)],-.631,.631,.086,path)
     for s in [-1,1]:
         p=move(0,0,a,4.491,.83*s)
@@ -850,21 +886,22 @@ for j in range(8):
         city_planter(*garden_world(u*cos(a),u*sin(a)),.123,1.341+.671*k,.749,.183,'stone',a+pi/2+.0845)
     city_lamp(*garden_world(4.25*cos(j*pi/4+.21),4.25*sin(j*pi/4+.21)),.062,
               1.247,'globe',power=.772)
-    city_tree(*garden_world(9.21*cos(a),9.21*sin(a)),.02,real(1.977,3.61),1.227,twigs=False)
+    plant(*garden_world(9.21*cos(a),9.21*sin(a)),.02,real(1.977,3.61),1.227)
 for j in range(-4,5):
     for s in (-1,1):
         u=s*10.922
         v=j*3.067
-        city_tree(*garden_world(u,v),0,real(2.649,4.439),real(1.19,1.67),twigs=False)
+        plant(*garden_world(u,v),0,real(2.649,4.439),real(1.19,1.67))
         if j%2==1:
             city_lamp(*garden_world(9.69*s,v+1.517),.033,1.603,'classic',power=1.125)
 for u in [-8.13,-6.489,6.489,8.13]:
-    city_tree(*garden_world(u,13.316),-.012,real(1.394,2.185),1.314,twigs=False)
+    plant(*garden_world(u,13.316),-.012,real(1.394,2.185),1.314)
 for j in range(7):
     b=city_parts()
     b.block(.0,.0,.011,.215,1.355,.031,plaster)
-    b.draw('Přechod',*route(-7.971+.39*j,1.851),0,.083)
-    b.draw('Přechod',*route(-7.971+.39*j,-1.851),0,.083)
+    x=-7.971+.39*j
+    for side in (-1,1):
+        b.draw('Přechod',*route(x,1.851*side),0,tangent(x))
 # Eight-sided lantern roof, gilded crest and curved wrought-iron brackets
 # above a low balustrade.
 b=city_parts()
@@ -892,13 +929,17 @@ lathe(b,0,0,[(3.725,.053),(3.81,.091),(3.886,.035)],gold,8)
 lathe(b,0,0,[(1.801,.147),(1.907,.19),(2.03,.123)],opal,8)
 b.draw('Hudební altán',*garden,0,.0845)
 lamp('Altán',xyz(*garden,1.774),7.141,.539,'ffce7f')
-strollers('Pěší',1568,[(*garden_world(u,v),.09,n) for u,v,n in [
-    (-.152,11.237,2),(.472,8.01,1),(.063,5.116,2),(2.196,2.674,3),(-3.276,.151,2),
-    (-9.713,6.43,1),(9.623,-1.442,3),(-5.763,-5.384,2),(.233,-10.481,1)]],coats,.407)
+strollers('Pěší',1568,[(*garden_world(u,v),z,n) for u,v,z,n in [
+    (-.152,11.237,.086,2),(.472,8.01,.092,1),(.063,5.116,.086,2),(2.196,2.674,.083,3),
+    (-3.276,.151,.086,2),(-9.713,6.43,.021,1),(9.623,-1.442,.021,3),
+    (-5.763,-5.384,.092,2),(.233,-10.481,.086,1)]],coats,.407)
 
 # Mixed heights and setbacks behind the garden. Lower neighbours stand
 # between it and the tram, keeping the roof of the tram in clear view.
-blocks=District('Zahrady',1929,.016)
+blocks=District('Zahrady',1929,.016,spaced_dormers=True)
+walks.reserve(*garden,22.418,28.277,.0845,fixed=True)
+walks.reserve(.212,-99.646,8.207,104.487,-.041,fixed=True)
+walks.reserve(0,-71.713,117.624,6.397,.095,fixed=True)
 for side in [-1,1]:
     for i in range(3):
         x=13.839+7.407*i
@@ -907,59 +948,95 @@ for side in [-1,1]:
             v=11.532-5.531*j
             ox,od=garden_world(u,v)
             n=pick([2,3,3,4]) if i==0 else pick([3,4,4,5])
-            if od>route(ox,-6.765)[1]:
+            if od>route(ox,-6.765)[1] or j==5:
                 continue
             w=real(3.74,5.113)
             h=n*real(.859,1.012)
-            blocks.house(ox,od,-.234,w,real(3.61,4.997),h+.31,n,pick(hues),pick(tints),
-                         .0845+pi/2,style=pick(['hip','gable']),bays=5,dormers=True,chimneys=2)
-            city_tree(*garden_world(u+side*2.849,v+.142),-.124,real(2.217,4.619),1.284,twigs=False)
+            building(blocks,ox,od,-.234,w,real(3.61,4.997),h+.31,n,pick(hues),pick(tints),
+                         .0845+pi/2,style=pick(['hip','gable']),bays=5,dormers=True,chimneys=2,roof_detail=True)
+            plant(*garden_world(u+side*2.849,v+.142),-.124,real(2.217,4.619),1.284)
 for j in range(3):
     for u in [-21.472,-16.915,-12.15,-8.03,7.616,12.131,16.736,21.811,26.391]:
-        d=-51.416-7.244*j+.117*u
+        d=-51.496-6.833*j+.097*u
         n=pick([3,3,4,5])
-        blocks.house(u,d,-.079,3.87,real(3.765,5.651),n*real(.817,1.221),n,
+        building(blocks,u,d,-.079,3.87,real(3.765,5.651),n*real(.817,1.221),n,
                      pick(hues),pick(tints),.097,style=pick(['gable','hip']),bays=4,
-                     dormers=j<2,chimneys=2)
+                     dormers=j<2 and (round(u/4)+j)%3!=0,skylights=True,chimneys=2,roof_detail=True)
         for side in [-1,1]:
-            city_tree(u+side*2.163,d+real(2.641,3.13),-.03,real(2.363,5.981),1.196,twigs=False)
+            plant(u+side*2.163,d+real(2.641,3.13),-.03,real(2.363,5.981),1.196)
 
 
-# The last visible street continues under a long double line of limes.
+# A turning circle below the garden gates. Join the straight kerbs
+# to the arc at the mouth, with an opening at the cross street.
 b=city_parts()
 b.block(0,0,-.026,55.784,48.441,.1,lawn)
 b.block(0,0,.01,7.637,104.487,.046,plaster)
-b.block(0,0,.034,5.401,104.487,.034,'Asfalt')
-for s in [-1,1]:
-    b.block(s*2.741,0,.064,.193,104.487,.071,sand)
-for j in range(40):
-    b.block(0,50.491-j*2.47,.054,.087,1.121,.029,'f9e8cd')
+turn=48.338
+radius=3.325
+half=2.70
+neck=sqrt(radius**2-half**2)
+angle=atan2(neck,half)
+junction=(27.933*cos(.095)+.212*sin(.095))/cos(.136)
+for s in (-1,1):
+    u=s*(half+.068)
+    centre_v=junction+u*sin(.136)/cos(.136)
+    gap=1.932/cos(.136)
+    for low,high in [(-52.244,centre_v-gap),(centre_v+gap,turn-neck)]:
+        b.block(u,(low+high)*.5,.064,.151,high-low,.071,sand)
+b.block(0,-2.671,.034,2*half,99.146,.034,'Asfalt')
+# Continue the carriageway through the two pavements at the junction.
+b.block(0,junction,.052,2*half,7.697,.022,'Asfalt')
+lathe(b,0,turn,[(.017,radius),(.054,radius)],'Asfalt',72)
+arc=[-angle+(pi+2*angle)*i/56 for i in range(57)]
+kerb=[(r*cos(t),turn+r*sin(t),z) for t in arc
+      for r,z in [(radius-.01,.033),(radius-.01,.103),(radius+.145,.103),(radius+.145,.033)]]
+b.add(kerb,[(i,i+1,i+5,i+4) for i in range(len(kerb)-4) if i%4!=3],sand)
+lathe(b,0,turn,[(.053,.941),(.117,.941),(.147,.904)],carve,36)
+lathe(b,0,turn,[(.143,.781),(.253,.763),(.29,.689)],moss,32)
+lathe(b,0,turn,[(.283,.624),(.347,.457),(.373,.173)],'Hortenzie',24)
+for j in range(38):
+    v=42.792-j*2.47
+    if abs(v-junction)>3.211:
+        b.block(0,v,.053,.087,1.121,.008,white)
+for i in range(8):
+    b.block((i-3.5)*.645,44.862,.055,.327,1.24,.006,white)
 b.draw('Ground cover • třída',.212,-99.646,0,-.041)
 for j in range(17):
     for s in [-1,1]:
         d=-49.632-3.775*j
         x=.212+.041*(d+99.646)+s*3.361
-        city_tree(x,d,-.025,real(3.133,5.461),1.201,twigs=False)
+        height=real(3.133,5.461)
+        if abs(d+71.713-.095*x)>2.32:
+            plant(x,d,-.025,height,1.201)
         if j%3==1:
             city_lamp(x,d+.923,.04,1.976,'globe',power=1.69)
-        if j in ((0,4,7,11) if s==1 else (1,2,6,8,12)):
+        if j in ((2,4,7,11) if s==1 else (1,2,5,8,12)):
             jitter=real(-.883,1.147)
-            saloon('Třída',x-s*2.027+.041*jitter,d+jitter,.052,real(1.336,1.516),s*pi/2-.041,
-                   pick(['26567a','e3d0a1','92582e','ab5439','b9d1cc']))
+            length=real(1.336,1.516)
+            paint=pick(['26567a','e3d0a1','92582e','ab5439','b9d1cc'])
+            if j==1:
+                # The leading car follows the circular lane past the flowerbed.
+                a=2.368
+                pos=move(.212,-99.646,-.041,2.13*cos(a),turn+2.13*sin(a))
+                saloon('Třída',*pos,.054-tyre_offset(length),length,a+pi/2-.041,paint)
+            else:
+                v=min(42.444,d+99.646+jitter)
+                pos=move(.212,-99.646,-.041,s*1.334,v)
+                saloon('Třída',*pos,.051-tyre_offset(length),length,s*pi/2-.041,paint)
         if j>=10:
             for step in range(4):
-                city_tree(x+s*(step+1)*3.531,d+real(-1.338,1.346),-.038,real(3.051,6.876),
-                          real(1.138,1.647),twigs=False)
+                plant(x+s*(step+1)*3.531,d+real(-1.338,1.346),-.038,real(3.051,6.876),
+                          real(1.138,1.647))
 for u in [-39.626,-34.595,-29.377,-25.014,-20.711]:
-    d=route(u,9.021)[1]
+    x,d=route(u,6.674)
     w=real(3.644,4.431)
-    blocks.house(u,d,-.121,w,3.134,real(2.868,3.743),4,pick(hues),pick(tints),
+    building(blocks,x,d,-.121,w,3.134,real(2.868,3.743),4,pick(hues),pick(tints),
                  tangent(u),style='hip',dormers=True)
-    city_tree(u+1.713,d-2.369,0,real(3.374,4.486),1.536,twigs=False)
+    plant(*route(u,4.871),0,real(3.374,4.486),1.536)
 for i in range(32):
     u=real(-38.926,-19.743)
     d=real(route(u,11.632)[1],-5.733)
-    city_tree(u,d,-.071,real(2.797,5.287),1.311,twigs=False)
+    plant(u,d,-.071,real(2.797,5.287),1.311)
 
 group('21  •  Osvětlení')
 for s in [-1,1]:
@@ -992,37 +1069,38 @@ b=city_parts()
 b.block(0,0,.019,117.624,6.391,.071,plaster)
 b.block(0,0,.043,117.624,3.814,.059,'Asfalt')
 for j in range(-25,26):
-    if abs(j)>1:
-        b.block(1.937*j,0,.087,.744,.067,.024,light)
+    if abs(1.937*j-1.37)>3.1:
+        b.block(1.937*j,0,.075,.744,.067,.008,light)
 b.draw('Ground cover • křižovatka',0,-71.713,0,.095)
 for s in [-1,1]:
     for i in range(4):
-        x=s*(6.637+i*5.588)
+        x=s*(7.687+i*5.588)
         d=-78.604+.101*x
-        blocks.house(x,d,-.166,4.891,5.993,real(2.814,5.681),4,pick(hues),pick(tints),
-                     .097,style='hip',bays=5,dormers=True,chimneys=2)
+        building(blocks,x,d,-.166,4.891,5.993,real(2.814,5.681),4,pick(hues),pick(tints),
+                     .097,style='hip',bays=5,dormers=i%2==0,skylights=True,chimneys=2,roof_detail=True)
     for i in range(3):
         for j in range(5):
-            x=s*real(29.316,30.637)+s*j*5.321
+            x=s*real(30.791,31.182)+s*j*5.892
             d=-62.331+i*8.389+real(-.894,.897)
-            blocks.house(x,d,-.164,real(4.113,5.036),real(4.373,5.735),
+            building(blocks,x,d,-.164,real(4.113,5.036),real(4.373,5.735),
                          real(2.915,5.764),4,pick(hues),pick(tints),.138,
                          style=pick(['hip','gable']),bays=4)
     for i in range(12):
         x=s*(5.319+i*3.336)
         d=-71.713+.095*x
         if i%3==1:
-            saloon('Křižovatka',x,d+s*.796,.082,real(1.052,1.36),
+            length=real(1.052,1.36)
+            saloon('Křižovatka',x,d+s*.796,.0725-tyre_offset(length),length,
                    .095+(pi if s>0 else 0),pick(['941726','1c3763','ffaf21','dedcdf']))
         for side in [-1,1]:
-            city_tree(x,d+side*2.67,.026,real(2.773,5.42),real(1.329,1.748),twigs=False)
+            plant(x,d+side*2.67,.026,real(2.773,5.42),real(1.329,1.748))
         if i%2==0:
             city_lamp(x+1.135,d-2.281,.033,1.733,'globe',power=1.286)
     for j in range(13):
         x=s*real(23.337,34.413)
         d=real(-36.371,-11.133)
         if abs(route(x)[1]-d)>4.52:
-            city_tree(x,d,.01,real(2.277,4.711),1.454,twigs=False)
+            plant(x,d,.01,real(2.277,4.711),1.454)
 b=city_parts()
 b.block(0,0,-.04,20.772,3.384,.089,lawn)
 b.block(0,0,-.01,15.563,1.682,.074,path)
@@ -1038,7 +1116,7 @@ for j in range(5):
     x,d=u,-9.901+.113*u
     z=slope(x,d)
     if z>-.04:
-        city_tree(x,d,z-.104,real(.716,1.173),1.614,twigs=False)
+        plant(x,d,z-.104,real(.716,1.173),1.614)
 
 
 for u in [-8.46,8.46]:
@@ -1053,3 +1131,13 @@ for u in [-11.561,11.436]:
     lamp('Terasové zahrady',xyz(*garden_world(u,2.414),1.243),12.24,.929,'ffb265',
          xyz(*garden_world(u*1.317,3.428),1.516))
 
+
+
+# Test the whole street plan, including the houses placed after the
+# park. Tree roots need room at the kerb, even where crowns can touch.
+group('23  •  Aleje')
+trunks = Plots()
+for x,d,z,h,spread in planting:
+    size=max(.331,.109*h)
+    if plots.fits(x,d,size,size) and trunks.reserve(x,d,size,size):
+        city_tree(x,d,z,h,spread,twigs=False,blocks=plots)

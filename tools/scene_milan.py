@@ -6,7 +6,8 @@ come on below it. The two arms of the arcade share a continuous vault.
 from math import radians, tau, atan2, hypot
 from random import Random
 from city_districts import District, ridge
-from city_kit import city_bond
+from city_plots import fit_plot
+from city_kit import city_bond, roof_light, roof_trim
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers, tricolour
 from hillside import aim_camera, color
 
@@ -478,13 +479,35 @@ def block(label,u,d,bearing,bays,pitch,depth,top,ornate=False):
                 if k==0:
                     p.block(x,wall+.117,z+.074*top,1.018,.534,.117,
                             '8b3432' if j%6<3 else 'cream')
-    frieze(p,0,depth/2,[(top+.072,w+.257,depth+.334),
-                         (top+.681,w-1.043,depth-2.04)],pick(tiles))
-    for j in range(max(2,bays//3)):
-        x = ((j+.5)*3-bays*.47)*pitch*.91
-        p.block(x,depth*.6,top+.613,.269,.416,.634,marble)
-        p.block(x,depth*.6,top+.951,.325,.481,.102,'brick')
     set_down(p,label,u,d,0,bearing)
+
+    # A continuous pitched roof over each arcade. Treat the long returns
+    # as a single building rather than capping the individual shop bays.
+    p = city_parts()
+    eave = top+.064
+    ridge = eave+depth*(.19 if ornate else .161)
+    span = w-min(.58*w,.654*depth)
+    rows = [(eave,w+.32,depth+.559),(ridge,span,.086)]
+    finish = pick(tiles)
+    frieze(p,0,0,rows,finish)
+    roof_trim(p,rows,1.21,finish)
+    for side in (-1,1):
+        y = side*rows[0][2]*.5
+        p.tube((-w*.5,y,eave),(w*.5,y,eave),.046,bronze,n=6)
+        n = max(1,round(span/2.75))
+        for i in range(n):
+            x = ((i+.5)/n-.5)*span
+            roof_light(p,x,(y,eave),(side*.043,ridge),1.275,bronze,'cool')
+        # Two short flues pass through a shared cap just below the ridge.
+        x = side*span*.394
+        y = side*depth*.096
+        z = ridge+(.19 if side>0 else .094)
+        p.block(x,y,z-.336,.385,.339,.672,'brick')
+        p.block(x,y,z,.462,.421,.074,marble)
+        for dx in (-.089,.089):
+            p.vertical(x+dx,y,z,z+.147,.076,finish,n=7)
+            p.vertical(x+dx,y,z+.145,z+.18,.088,bronze,n=7)
+    set_down(p,label+' • coppi',u-sin(bearing)*depth/2,d+cos(bearing)*depth/2,0,bearing)
 
 
 arch_x, arch_y, arch_a = -6.9,-9.677,1.372
@@ -678,11 +701,17 @@ for s in [-1,1]:
              22.16,1.546,'ffcc83',xyz(*plan(9.94*s,y),2.451))
 
 garments = ['9b3525','cb7842','376392','f6dfab','35333c','dab58c','377273','7785a0']
+palms = (-3.82,1.52,4.19,6.86)
 paths = []
 for j in range(101):
     x,y = uniform(-5.99,7.801),uniform(-26.657,-7.814)
     if hypot(x-.641,y+19.113)>2.285 and abs(abs(x)-5.528)>.533:
-        paths.append((*plan(x,y),-.024,pick([1,1,2,2,3])))
+        count = pick([1,1,2,2,3])
+        if y< -25.84 and any(abs(x-u)<.88 for u in palms):
+            y += 1.1
+        X,D = plan(x,y)
+        if all(hypot(X-u,D-v)>.36 for u,v,_,_ in paths):
+            paths.append((X,D,-.015,count))
 strollers('Piazza • passanti',2812,paths,garments,scale=.336)
 pigeons = city_parts()
 for x,y in [(-1.638,-9.157),(2.461,-13.631),(4.13,-21.173),(-2.734,-14.327)]:
@@ -696,35 +725,49 @@ group('14  •  Dai tetti alle Alpi')
 walls = ['f6d18b','e19b6c','d9a470','f0d6aa','ced0a5','eec18b','e2aa82',
          'e1b7a8','cb9382','bc8b69','cream','ochre']
 roofing = ['ba6247','bd5e3b','d8734e','9d5338','bf7b5c','8f4935','895447','slate']
-for i,(d,alpha) in enumerate([(15.316,.077),(20.836,.167),(26.099,.24),(31.734,.346),
-                              (37.686,.431),(43.834,.476)]):
+for i,(d,alpha) in enumerate([(16.16,.077),(20.98,.167),(27.87,.24),(33.29,.346),
+                              (38.61,.431),(44.03,.476)]):
     b = District('Logge • cortili',3282+i,alpha)
     scale = 1.-i*.073
     x = -52.31+uniform(0,2.41)
     while x<53:
         w = uniform(3.864,6.972)*scale
         left,x = x,x+w+uniform(.042,.774)
-        y = d+uniform(-.979,.879)+.932*sin(.482*x+.932*i)
+        y = d+uniform(-.214,.196)+.163*sin(.482*x+.932*i)
+        if i==0 and left< -34:
+            y += .55
         top = uniform(3.363,5.324)
         storeys = round(top/1.064)
         top *= scale
         if 1<=i<=2 and (left< -6.98 and x>-14.911 or left<11.575 and x>8.785):
             top,storeys = 2.21,2
-        b.house(left+.5*w,y,-.071,w,uniform(3.162,4.577)*scale,top,storeys,
-                pick(walls),pick(roofing),uniform(-.442,.362),
-                style='hip' if draw.random()<.92 else 'flat',rise=uniform(.547,.931)*scale,
-                bays=round(w*1.03/scale),chimneys=draw.randint(1,3))
+        depth = uniform(2.932,3.546)*scale
+        wall,cover,turn = pick(walls),pick(roofing),uniform(-.169,.151)
+        width,depth = fit_plot(w,depth,turn,overhang=.087)
+        style = 'hip' if draw.random()<.92 else 'flat'
+        rise,stacks = uniform(.547,.931)*scale,draw.randint(1,3)
+        # The two larger domes have their own parcels within the blocks.
+        if (i==0 and left<16.82 and left+w>12.62 or
+                i==3 and left<26.91 and left+w>22.49):
+            continue
+        b.house(left+.5*w,y,-.071,width,depth,top,storeys,
+                wall,cover,turn,style=style,rise=rise,
+                bays=round(w*1.03/scale),chimneys=stacks)
     if i<=2:
         for k in range(14):
-            city_tree(-34.15+5.182*k+uniform(-1.153,.453),d-2.688,-.091,uniform(2.84,4.71),
-                      spread=uniform(.853,1.349))
-    for u,w,h,z in [
-            [(-17.58,1.085,8.316,0),(-5.48,2.512,7.033,.02),(28.538,1.675,7.944,0)],
-            [(14.721,3.564,8.141,.033),(-23.223,1.278,8.153,.04)],
-            [(5.945,1.306,7.154,.133),(-34.331,2.944,8.336,.069)],
-            [(-15.775,1.693,7.473,.26),(24.698,3.866,7.48,.201)],[],[]][i]:
-        b.lantern(u,d-3.174,z,h,w,'f1d9b6','copper' if w>2 else 'brick',
-                  dome=w>2,rot=uniform(-.36,.446))
+            u = -34.15+5.182*k+uniform(-1.153,.453)
+            height,spread = uniform(2.84,4.71),uniform(.853,1.349)
+            if (i==0 and abs(u-28.54)<1.76 or i==2 and
+                    (-15<u<-7 or 4.7<u<13 or abs(u+34.33)<2)):
+                continue
+            city_tree(u,(13.28,18.64,24.35)[i],-.091,height,spread=spread)
+    for u,v,w,h in [
+            [(-17.58,12.48,1.085,8.316),(-5.48,12.7,2.353,7.033),(28.538,12.48,1.675,7.944)],
+            [(14.721,16.16,3.564,8.141),(-23.223,18.54,1.07,8.153)],
+            [(5.945,24.25,1.306,7.154),(-34.331,24.25,2.944,8.336)],
+            [(-15.775,30.54,1.693,7.473),(24.698,33.29,3.866,7.48)],[],[]][i]:
+        b.lantern(u,v,-.071,h,w,'f1d9b6','copper' if w>2 else 'brick',
+                  dome=w>2,rot=uniform(-.065,.079))
 
 # A compressed Milan skyline: curtain wall, the curved profile of
 # Porta Nuova, and the bracketed top storeys of Torre Velasca.
@@ -747,21 +790,37 @@ pirelli.block(0,0,7.973,2.524,.867,.112,'white')
 skyline.finish(pirelli,-13.031,24.572,-.069,-.428)
 
 nuova = city_parts()
+# Close the curved tower around its inner court. Each change of height
+# exposes a return wall and a short terrace at the top of the lower bay.
+levels = [min(28,int(28-max(0,j-3)*.618)+1) for j in range(12)]
+
+
+def arc_point(j,r,z):
+    a = -pi*.81+pi*.055*j
+    return 1.464*r*cos(a),2.324*r*sin(a),z
+
+
 for k in range(28):
     z = k*.29
-    for j in range(12):
-        ang = -pi*.81+pi*.055*j
-        length = 28-max(0,j-3)*.618
-        if k>length:
+    for j,count in enumerate(levels):
+        if k>=count:
             continue
         for m,lo,hi in [(pick(['426381','366c82','6497a9',mirror]),0,.243),(steel,.243,.291)]:
-            nuova.add([(1.464*cos(t),2.324*sin(t),z+v) for t,v in
-                       [(ang,lo),(ang+pi*.055,lo),(ang+pi*.055,hi),(ang,hi)]],
+            nuova.add([arc_point(t,1,z+v) for t,v in [(j,lo),(j+1,lo),(j+1,hi),(j,hi)]],
                       [(0,1,2,3)],m)
-        if k+1>length:
-            nuova.add([(1.464*cos(t),r*2.324*sin(t),z+.292)
-                       for t,r in [(ang,1),(ang+pi*.055,1),(ang+pi*.055,.31),(ang,.31)]],
-                      [(0,1,2,3)],steel)
+for j,count in enumerate(levels):
+    height = count*.29
+    nuova.add([arc_point(i,r,z) for z in (0,height)
+               for i,r in [(j,1),(j+1,1),(j+1,.31),(j,.31)]],
+              [(4,5,6,7),(2,3,7,6)],steel)
+    if j==0:
+        nuova.add([arc_point(0,r,z) for r,z in [(.31,0),(1,0),(1,height),(.31,height)]],
+                  [(0,1,2,3)],mirror)
+    next_height = levels[j+1]*.29 if j+1<len(levels) else 0
+    if height>next_height:
+        nuova.add([arc_point(j+1,r,z) for r,z in
+                   [(1,next_height),(.31,next_height),(.31,height),(1,height)]],
+                  [(0,1,2,3)],mirror)
 lathe(nuova,-.763,-1.443,[(7.647,.427),(8.241,.428),(8.635,.24),(9.927,.04),
                            (10.35,.009)],steel,10)
 for k in range(24):
@@ -802,16 +861,24 @@ ridge('Alpi',1182,88.,.842,2.654,.789,('a2aac5','5e799a'))
 group('15  •  Via Torino')
 # The streets meet at an angle behind the Galleria and straighten into
 # three avenues at the far side of the piazza.
-wing = District('Brera • cortili',2738,.038)
+wing = District('Brera • cortili',2738,.038,spaced_dormers=True)
 road,shops = city_parts(),city_parts()
 surface('Basalto','776f68',.661,texture=('37383d',(9.49,8.13,3.21),.017))
 basalt = 'Basalto'
 
 
 def city_block(x,d,rotation,w,depth,h,ornate=False):
+    wall,finish,rise = pick(walls),pick(tiles),uniform(.838,1.221)
+    near = d>-86 and abs(plan(x,d)[0])<36
     wing.house(*plan(x,d),-.086,w-.072,depth,h,round(h/1.128),
-               pick(walls),pick(tiles),axis+rotation,style='hip',rise=uniform(.674,1.064),
-               bays=round(w*1.066),chimneys=draw.randrange(1,4))
+               wall,finish,axis+rotation,style='hip',rise=rise,
+               bays=round(w*1.066),chimneys=draw.randrange(1,4),
+               roof_detail=near,dormers=near and w>6.33)
+    if near and w<=6.33:
+        eave = h+.008*h/round(h/1.128)
+        attic = city_parts()
+        roof_light(attic,0,(-.5*depth-.044,eave),(0,eave+rise),1.24,bronze,'cool')
+        wing.finish(attic,*plan(x,d),-.086,axis+rotation)
     # From across the street we also see the back windows. Dress this
     # elevation without repeating the shopfront on both sides.
     if rotation<-.75 and d>-89 and x<36:
@@ -876,7 +943,7 @@ for x,d,rot,w,depth,h in [(-11.476,1.114,-.278,9.642,4.318,4.522),
     city_block(x,d,rot,w,depth,h,True)
 # A small green court on the Via San Raffaele bend.
 for j in range(7):
-    city_tree(*plan(-13.423+j*.871,4.615+.471*sin(j*2.07)),-.062,uniform(2.601,4.301),1.334)
+    city_tree(*plan(-15.347+j*.706,5.49+.286*sin(j*2.07)),-.062,uniform(2.601,4.301),1.334)
 
 # Overhead-fed Ventotto with clerestory, wooden drop windows, door
 # pockets, bogies, handrails and a single wire contact shoe.
@@ -893,6 +960,8 @@ for j in range(10):
     pole.vertical(u,-32.593,-.057,1.843,.043,bronze,.028,7)
     pole.tube((u,-32.593,1.769),(u,-29.82,1.769),.024,bronze,n=4)
     pole.tube((u,-32.593,1.158),(u,-30.768,1.769),.019,bronze,n=4)
+    for s in (-1,1):
+        pole.vertical(u,-30.73+s*.651,1.722,1.813,.041,'iron',n=6)
     set_down(pole,'Linea aerea')
 for s in [-1,1]:
     shops.tube((-48,-30.73+s*.651,1.729),(46,-30.73+s*.651,1.729),.011,'iron',n=4)
@@ -927,14 +996,14 @@ for s in (-1,1):
     body.tube((s*1.564,0,.336),(s*1.631,0,.336),.069,'honey')
     body.block(s*1.601,0,.181,.086,.431,.074,'iron')
     for x in [-.946,-.639,.639,.946]:
-        body.tube((x,s*.146,.086),(x,s*.239,.086),.095,'iron',n=9)
+        body.tube((x,s*.146,.1035),(x,s*.239,.1035),.095,'iron',n=12)
     body.tube((-.272,.106*s,.911),(.167,.106*s,1.298),.018,'iron',n=5)
-    body.tube((.167,.106*s,1.298),(-.214,.155*s,1.729),.017,'iron',n=5)
-body.tube((-.214,-.268,1.729),(-.214,.268,1.729),.017,bronze,n=5)
+    body.tube((.167,.106*s,1.298),(-.214,.155*s,1.71),.017,'iron',n=5)
+body.tube((-.214,-.268,1.71),(-.214,.268,1.71),.017,bronze,n=5)
 set_down(body,'Carrelli • Ventotto',11.942,-30.079,-.009)
 
 # Lone palm crowns between the tramway and the lighter granite paving.
-for j in [-2,0,1,2]:
+for x0 in palms:
     palm = city_parts()
     height = uniform(1.874,2.431)
     palm.block(0,0,.101,1.147,1.111,.267,step)
@@ -954,8 +1023,8 @@ for j in [-2,0,1,2]:
             pts.extend([(x-s*span,y+c*span,z-.031),(x,y,z),(x+s*span,y-c*span,z-.041)])
         palm.add(pts,[(v,v+1,v+4,v+3) for m in range(6) for v in [3*m,3*m+1]],
                  pick(['445d22','608236','364e1e','98a64a','536f29']))
-    set_down(palm,'Palme',1.52+2.67*j,-26.763)
-for x in [-21.,-15.4,-9.622,-6.853,14.344,19.713,23.986,26.67,30.852]:
+    set_down(palm,'Palme',x0,-26.763)
+for x in [-21.,-14.94,-9.622,-6.853,14.344,19.713,22.94,26.67,30.852]:
     city_tree(*plan(x,-28.567),-.024,uniform(2.336,3.641),1.066,well=True)
 
 # The street emerging from behind the two rooflines stays open across
@@ -977,7 +1046,7 @@ for side in [-1,1]:
         if abs(x-9.745)>8:
             city_block(x,-39.251,-.076,7.692,6.184,uniform(3.5,5.072),True)
     for j in range(6):
-        x = 14.112+side*3.249
+        x = 14.112+side*2.844
         d = -36.341-j*3.586
         city_tree(*plan(x,d),-.026,uniform(2.813,3.426),1.483,well=True)
         if j%2==0:
@@ -1000,8 +1069,12 @@ set_down(shops,'Automobili')
 paths = []
 for j in range(104):
     x = uniform(-28.641,32.367)
-    y = pick([-28.247,-33.426])+uniform(-.362,.372)
-    paths.append((*plan(x,y),-.013,pick([1,1,2,3])))
+    side = pick([1,-1])
+    y = (-27.784 if side>0 else -33.33)+uniform(-1,1)*(.064 if side>0 else .282)
+    count = pick([1,1,2,3])
+    X,D = plan(x,y)
+    if all(hypot(X-u,D-v)>.39 for u,v,_,_ in paths):
+        paths.append((X,D,-.015 if side>0 else -.017,count))
 strollers('Via Torino • tram',763,paths,garments,scale=.351)
 for x in (-3.38,0.,3.52):
     lamp('Duomo • sagrato',xyz(*plan(x,-7.668),.827),

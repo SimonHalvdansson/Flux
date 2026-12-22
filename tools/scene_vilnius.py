@@ -8,6 +8,8 @@ from math import atan2, hypot, radians
 from mathutils.noise import noise
 from random import Random
 from city_districts import District, ridge
+from city_plots import fit_plot
+from city_kit import roof_light, roof_trim
 from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers, tricolour
 from hillside import aim_camera, color, foliage, key, moments
 
@@ -743,6 +745,8 @@ surface('Honey','f9d592',.774,texture=('c28a50',(2,3,1),.026))
 surface('Pastel blue','b3ccd2',.731,texture=('788c9c',(2,3,1),.018))
 surface('Mint','c1d4ae',.733,texture=('819779',(2,3,1),.021))
 surface('Clay pantiles','d66c3f',.739,texture=('923826',(4.612,5.928,5.528),.024))
+for cover in ('Rose tile','Orange tile','Clay pantiles','tile','redtile'):
+    city_bond(city_material(cover),course=.136)
 murals=['Limewash','Ducal white','Honey','Old rose','Pale peach','Lithuanian plaster',
         'Limewash','Honey','Limewash','Mint','Pastel blue']
 pitches=['Rose tile','Orange tile','Clay pantiles','tile','redtile','Orange tile','Weathered lead']
@@ -751,8 +755,8 @@ oldtown=District('Old Town • beyond the square',6231,.159)
 square_side=District('Old Town • parish',6143,.084)
 
 
-def townhouses(a,b,d,s,h,city):
-    x=a
+def townhouses(lo,b,d,s,h,city):
+    x=lo
     while x<b-s*.473:
         w=min(b-x,s*view.uniform(.826,1.19))
         L=s*view.uniform(.613,.829)
@@ -760,14 +764,16 @@ def townhouses(a,b,d,s,h,city):
         y=d+view.uniform(-.193,.229)
         wall=view.choice(murals)
         cover=view.choice(pitches)
-        a=view.uniform(-.291,.216)
+        # A slight variation in frontage, within each lot's side clearance.
+        a=view.uniform(-.171,.167)*(.36 if d<14. else 1)
+        width,L=fit_plot(w,L,a,overhang=.087 if d<3 else .038)
         roof=view.choice(['hip','hip','gable'])
         if d<3 and abs(x+.5*w)<42:
-            city_house(x+w*.5,y,square,w,L,H,wall,roof,a,floors=max(2,round(H/1.526)),
+            city_house(x+w*.5,y,square,width,L,H,wall,roof,a,floors=max(2,round(H/1.526)),
                        bays=4,roof_mat=cover,roof_h=.282*L,dormers=2,detail=1,
                        balconies=d< -16 and x>0,trim_mat='Ducal white')
         else:
-            city.house(x+w*.5,y,.019,w,L,H,max(2,round(H/(.259*s))),wall,cover,a,style=roof,
+            city.house(x+w*.5,y,.019,width,L,H,max(2,round(H/(.259*s))),wall,cover,a,style=roof,
                        rise=.276*L,bays=max(3,round(w/(.263*s))),chimneys=int(round(d))%2)
         x+=w+view.uniform(.114,.533)
 
@@ -917,7 +923,7 @@ visitors=[(*site(x,y,.093),n) for x,y,n in [
     (-41,-43,2),(-28,-37,1),(-23,-51,2),(-16,-62,2),(-7,-43,1),(-2,-50,3),
     (3,-45,2),(8,-63,2),(13,-55,1),(17,-45,2),(17,-71,1),(24,-54,2),
     (32,-62,3),(36,-57,1),(39,-41,2),(51,-42,1),(47,-8,2),(58,-16,3),
-    (-38,-21,2),(-52,-36,2),(-34,-7,2),(-46,5,3),(-7,-73,1),(-38,-61,1)]]
+    (-38,-21,2),(-52,-36,2),(-34,-7,2),(-27,5,3),(-7,-73,1),(-38,-61,1)]]
 strollers('Cathedral Square • visitors',4117,visitors,coats,.402)
 
 group('20  •  Chestnuts and lindens')
@@ -1144,12 +1150,13 @@ for i in range(8):
         for v in (-1,1):
             y=1.246*s+.161*v
             rail(p,u,y,1.884,u,y,2.216,.012,'Dark iron',4)
-            rail(p,u,y,1.884,u+13.271,y,1.884,.012,'Dark iron',4)
+            if i<7:
+                rail(p,u,y,1.884,u+13.271,y,1.884,.012,'Dark iron',4)
 p.draw('Arkikatedra • copper conductors',*ave(0,0,.011),avenue)
 for u,v,paint,taxi in [(-19.621,-1.294,'6b8a93',False),(-10.141,-1.231,'efd06f',True),
                        (13.163,1.241,'315067',False),(24.367,-1.214,'eadcbc',False),
                        (31.186,1.244,'b44831',False),(-28.678,1.247,'f1e6c4',False)]:
-    saloon('Arkikatedra • cars',*ave(u,v,.014),1.337,avenue+(pi if v>0 else 0),
+    saloon('Arkikatedra • cars',*ave(u,v,.009),1.337,avenue+(pi if v>0 else 0),
            paint,taxi=taxi)
 
 group('23  •  Gediminas Avenue')
@@ -1250,19 +1257,38 @@ def avenue_house(s,v,w,L,h,levels,material,index):
     m=fronts.choice(pitches)
     cap=fronts.uniform(1.12,1.757)
     if index in (0,4,6,10):
-        frieze(p,0,0,[(h+.035,w+.416,L+.447),(h+.871,w-.812,L-.763),
-                      (h+cap,w-2.184,L-2.146)],'Sheet zinc')
+        roof=[(h+.035,w+.416,L+.447),(h+.871,w-.812,L-.763),
+              (h+cap,w-2.184,L-2.146)]
+        frieze(p,0,0,roof,'Sheet zinc')
+        roof_trim(p,roof,k,'Weathered lead',metal=True)
+        # The flat crown carries a low glazed light over the stairwell.
+        n=round((w-2.184)/(.464*k))
+        for i in range(1,n):
+            seam=(i/n-.5)*(w-2.184)
+            panel(p,seam,0,h+cap-.009,.048,L-2.146,.047,'Weathered lead')
+        side=1 if index in (0,6) else -1
+        x=side*.128*w
+        panel(p,x,-.189,h+cap,1.379,1.121,.154,'Weathered lead')
+        for i in (-1,0,1):
+            panel(p,x+i*.427,-.189,h+cap+.148,.379,.939,.027,'cool')
         for j in range(4):
             x=(j-1.5)*w*.237
             panel(p,x,-L*.5+.096,h+.099,.653,.624,.642,'Ducal trim')
             panel(p,x,-L*.5-.243,h+.179,.402,.067,.397,fronts.choice(palace_glass))
             panel(p,x,-L*.5+.063,h+.741,.783,.803,.101,'Weathered lead')
     else:
-        frieze(p,0,0,[(h+.023,w+.352,L+.396),(h+cap,w-3.951,.328)],m)
-        rail(p,-w*.5+1.93,0,h+cap,w*.5-1.93,0,h+cap,.067,'Rose tile',6)
+        roof=[(h+.023,w+.352,L+.396),(h+cap,w-3.951,.328)]
+        frieze(p,0,0,roof,m)
+        roof_trim(p,roof,k,m,metal=m=='Weathered lead')
+        if (index+s)%3:
+            for side in (-1,1):
+                roof_light(p,side*w*.172,(-.5*roof[0][2],h+.023),(-.164,h+cap),k,
+                           'Weathered lead','smoke' if index%2 else 'cool')
     for j in (-1,1):
         panel(p,j*w*.283,.413,h+.411,.392,.327,cap,'Ducal trim')
         panel(p,j*w*.283,.413,h+.361+cap,.516,.447,.113,'Rose tile')
+        for t in (-1,1):
+            p.vertical(j*w*.283+t*.099,.413,h+cap+.46,h+cap+.616,.077,'Dark iron',n=6)
     if (s<0 and index in (1,7)) or (s>0 and index==5):
         turret(p,-s*(w*.5-.092),-L*.5+.123,h,.872)
     p.draw('Gedimino pr. • eaves',*ave(u,v),yaw0)
@@ -1287,8 +1313,9 @@ for s in (-1,1):
         h=fronts.uniform(1.433,1.693)*storeys
         if j==0: h=4.318
         avenue_house(s,v-L*.5,w,L,h,storeys,fronts.choice(finishes),j)
-        v-=L+(.137 if j%3 else 2.716)
-terraces=District('Old Town • red roofs',171,.034)
+        # Clear the projecting dormers and zinc flashing of the next house.
+        v-=L+(.613 if j%3 else 1.764)
+terraces=District('Old Town • red roofs',171,.034,spaced_dormers=True,roof_course=.136)
 for j in range(15):
     v=-11.281-j*7.531
     for side in (-1,1):
@@ -1301,13 +1328,18 @@ for j in range(15):
             l=fronts.uniform(4.362,5.951)
             h=fronts.uniform(4.786,6.916)
             X,D,Z=ave(side*(u+w*.5),v)
-            a=fronts.uniform(-.134,.138)+avenue
+            offset=fronts.uniform(-.134,.138)
+            a=offset+avenue
+            width,l=fit_plot(w+.375,l+.253,offset,overhang=.179 if j<4 else .086)
+            width=min(w,width)
             if j<4:
-                city_house(X,D,Z,w,l,h,fronts.choice(finishes),'hip',a,floors=3,bays=4,
+                city_house(X,D,Z,width,l,h,fronts.choice(finishes),'hip',a,floors=3,bays=4,
                            roof_mat=fronts.choice(pitches),roof_h=.346*l,detail=1,dormers=3)
             else:
-                terraces.house(X,D,Z,w,l,h,4,fronts.choice(finishes),fronts.choice(pitches),a,
-                               style='hip',rise=.352*l,bays=4)
+                finish,roof=fronts.choice(finishes),fronts.choice(pitches)
+                terraces.house(X,D,Z,width,l,h,4,finish,roof,a,style='hip',rise=.352*l,bays=4,
+                               roof_detail=True,standing_seams=roof=='Weathered lead',
+                               dormers=(j+round(u))%3==0)
             u+=w+fronts.uniform(.493,1.799)
 
 group('24  •  The avenue gardens')
@@ -1438,12 +1470,16 @@ for s in (-1,1):
             bench(p,s*4.021,v+.681,.036,s)
         if j>2 and j%3!=1:
             lamp('Shopfront • warm wash',xyz(*ave(4.687*s,v,1.319)),9,.556,'ffbf65')
-        for i in range(3):
-            b=v+walks.uniform(-3.417,3.667)
-            u=walks.uniform(2.573,3.016) if i%2 else walks.uniform(3.942,4.334)
+        # Alternate groups between the shop fronts and the kerb. Leave
+        # the bench bay free and pass the tree grates on the open side.
+        for i in (-1,0,1):
+            b=v+i*2.761+walks.uniform(-.571,.471)
+            u=walks.uniform(4.327,4.681) if i else walks.uniform(2.723,2.961)
+            if not i and any(abs(b+9.174+k*6.089)<1.17 for k in range(17)):
+                b-=1.354
             crowd.append((*ave(s*u,b,.036),walks.choice([1,1,2,2,3])))
     for j in range(13):
-        u=walks.uniform(-27.421,24.319)
+        u=-25.5+3.983*j+walks.uniform(-1.063,1.132)
         crowd.append((*ave(u,s*3.316,.031),walks.choice([1,2])))
 p.draw('Avenue • street benches',*ave(0,0),avenue)
 for u,v,n in [(3.646,.063,2),(-3.328,-1.173,1),(1.213,-4.17,2),
@@ -1458,4 +1494,4 @@ for v,u,m,taxi in [(-10.317,-1.221,'b2ccd6',False),(-17.871,1.348,'b63e32',False
                    (-63.179,-1.109,'f3d37c',True),(-73.354,-1.212,'a63332',False),
                    (-76.431,1.146,'d9cdc3',False),(-84.853,1.169,'406655',False),
                    (-90.417,-1.211,'b9babc',False),(-98.763,1.263,'da982c',True)]:
-    saloon('Avenue • cars',*ave(u,v,.019),1.472,avenue+pi*.5*(1 if u>0 else -1),m,taxi=taxi)
+    saloon('Avenue • cars',*ave(u,v,.006),1.472,avenue+pi*.5*(1 if u>0 else -1),m,taxi=taxi)

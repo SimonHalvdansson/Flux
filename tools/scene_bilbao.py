@@ -8,7 +8,9 @@ from math import cos, sin, pi, radians, sqrt, hypot, atan2, exp, tau
 from random import Random
 
 from city_districts import District, ridge
-from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers
+from city_kit import city_bond, city_material, city_paving, roof_trim
+from city_plots import Plots, fit_plot
+from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers, tyre_offset
 from hillside import aim_camera, color
 
 distance, pitch, focus=238.515,9.511,3.881
@@ -71,12 +73,15 @@ gold,warm,dim,white='Argia','Leihoa','Arratsa','Zuria'
 girder,truss,red,carmine,bulb='Berdea','Beruna','Gorria','Karmesina','Tximista'
 road,paving,ochre,ivory,brick,rust,lead,tile,roof='Galtzada','Pasealekua','Okrea','Krema','Kanela','Bizkotxoa','Giltza','Teilak','Teilatu'
 surface('Belarra','abb462',.869,texture=('5a7437',(.827,.372,.767),.061))
+for cover in (tile,roof):
+    city_bond(city_material(cover),course=.087)
 
 
 def sheet(name,hi,lo,tilt,rough,metal):
     # Project the lapped sheets in the same coordinate system before and
     # after baking. One set of seams crosses many separate mesh faces.
     mat=surface(name,hi,rough,metal,None,.034)
+    mat['bake_density']=1.54
     tree=mat.node_tree
     node,link=tree.nodes.new,tree.links.new
     pos=node('ShaderNodeNewGeometry').outputs['Position']
@@ -92,7 +97,7 @@ def sheet(name,hi,lo,tilt,rough,metal):
     tile.offset=.239
     tile.offset_frequency=2
     for key,value in [('Scale',1),('Brick Width',.347),('Row Height',.223),
-                      ('Mortar Size',.005),('Mortar Smooth',.647),('Bias',.013)]:
+                      ('Mortar Size',.007),('Mortar Smooth',.647),('Bias',.013)]:
         tile.inputs[key].default_value=value
     for key,tint in [('Color1',hi),('Color2',lo),('Mortar','697480')]:
         tile.inputs[key].default_value=color(tint)
@@ -161,7 +166,12 @@ def shell(label,keys,finish,depth,*,nx=14,nz=9,fold=0.,eave=flashing):
             p.add(vs,[(0,1,2,3) if j else (0,3,2,1)],matt)
             if j:
                 p.tube(a,b,.033,eave,n=5)
-    return place(p,label)
+    # Each skin shares the full Bézier grid. Keep the returns, bottom
+    # and folded lip sharp without faceting the reflected sky.
+    ob=place(p,label)
+    faces=ob.data.polygons
+    faces.foreach_set('use_smooth',[i<2*nx*nz for i in range(len(faces))])
+    return ob
 
 
 # Sail over the central atrium, deep slit and sharp-edged inner leaf.
@@ -263,7 +273,9 @@ b.block(2.538,2.528,3.138,12.371,5.026,5.597,glass)
 b.block(5.375,1.376,1.027,11.741,7.116,.764,buff)
 place(b,'Galeria')
 grid_mesh('Inlet',149,93,lambda i,j:xyz(*site(-178+i*2.421,-191+2.094*j),0),'Fjord')
-grid_mesh('Road bed',137,74,lambda i,j:xyz(*site(-152+i*2.277,-4.664+1.031*j),.43),paving)
+# End the paving under the Abando terrace. Carrying it across the valley
+# occludes the wooded skyline at the steepest viewing angle.
+grid_mesh('Road bed',137,39,lambda i,j:xyz(*site(-152+i*2.277,-4.664+1.031*j),.43),paving)
 
 
 # The green truss crosses over gallery 104. Its red half-elliptic portals
@@ -273,36 +285,52 @@ bank=-8.623
 deck=4.453
 bridge=-10.483
 centre_y=-2.037
+# Distances along the bridge centreline, measured from the red portal.
+# The two approaches meet the crossing streets at different levels.
+first,last=-30.951,14.745
+near_end,far_end=-57.9975-centre_y,31.54-centre_y
+high=2.463
+near_road,far_road=high+.2205,2.749
 
 
 def on_bridge(x,y):
     return site(bridge+x,centre_y+y)
 
 
+def grade(y):
+    if y<first:
+        return deck+(near_road-deck)*(y-first)/(near_end-first)
+    if y>last:
+        return deck+(far_road-deck)*(y-last)/(far_end-last)
+    return deck
+
+
 b=city_parts()
-b.block(0,1.631,deck-.059,3.826,65.162,.119,road)
-b.block(0,1.631,deck-.338,3.516,65.171,.472,girder)
-b.block(0,1.631,deck-.548,3.731,65.173,.089,girder)
+mid=(first+last)/2
+span=last-first
+b.block(0,mid,deck-.06,3.826,span,.12,road)
+b.block(0,mid,deck-.338,3.516,span,.472,girder)
+b.block(0,mid,deck-.548,3.731,span,.089,girder)
 for s in [-1,1]:
-    b.block(s*1.782,1.631,deck-.176,.179,65.196,.297,girder)
-    b.block(s*1.916,1.631,deck-.035,.113,65.207,.136,truss)
-    b.block(s*1.741,1.631,deck+.051,.357,65.214,.094,slate)
-    b.block(s*1.413,1.631,deck+.019,.041,65.159,.034,white)
-    b.block(s*1.819,1.631,deck+.203,.027,65.164,.19,aluminium)
-    b.block(s*1.824,1.631,deck+.329,.059,65.169,.047,rail)
-for i in range(89):
-    y=-29.944+.713*i
+    b.block(s*1.782,mid,deck-.176,.179,span,.297,girder)
+    b.block(s*1.916,mid,deck-.035,.113,span,.136,truss)
+    b.block(s*1.741,mid,deck+.047,.357,span,.102,slate)
+    b.block(s*1.413,mid,deck+.006,.041,span,.016,white)
+    b.block(s*1.819,mid,deck+.192,.027,span,.214,aluminium)
+    b.block(s*1.824,mid,deck+.329,.059,span,.047,rail)
+for i in range(64):
+    y=first+(i+.5)*span/64
     for s in [-1,1]:
         b.block(s*1.731,y,deck-.379,.156,.067,.294,truss)
         b.block(s*1.831,y,deck+.187,.033,.037,.258,rail)
-        b.block(s*.676,y,deck+.019,.033,.391,.023,ivory)
+        b.block(s*.676,y,deck+.006,.033,.391,.016,ivory)
     if i%9==0 and abs(y)>1.697:
         b.vertical(0,y,deck,deck+1.263,.026,aluminium,n=6)
         for s in [-1,1]:
             b.tube((0,y,deck+1.137),(.336*s,y,deck+1.414),.023,matt,n=5)
             b.block(s*.353,y,deck+1.401,.173,.047,.049,bulb)
-b.block(0,1.659,deck+.049,.126,65.064,.086,stone)
-for y in [-25.441,-15.426,6.374,15.875,25.318]:
+b.block(0,mid,deck+.044,.126,span,.096,stone)
+for y in [-25.441,-15.426,6.374,last-.524]:
     for s in [-1,1]:
         x=s*1.025
         b.block(x,y,1.213,.476,.713,2.696,slate)
@@ -319,6 +347,7 @@ for s in [-1,1]:
             # Two receding fans on each side of the deck.
             low=sign*(4.147+3.281*k)
             h=deck+3.362+.581*k
+            b.block(s*1.877,low,deck+.036,.177,.235,.31,girder)
             b.tube((s*2.079,.367*sign,h),(s*1.877,low,deck+.164),.032,rail,n=6)
             b.tube((s*1.877,low,deck+.164),(s*1.882,low-.307*sign,deck+.498),.067,truss,n=6)
 for v in [-.513,.513]:
@@ -530,50 +559,90 @@ for i in range(32):
 place(b,'Koloreak')
 paints=['9f271e','293954','cf786b','38685e','f0d195','f8e3c2','ebe4d9','472734']
 paths=[]
+walk=Plots()
+
+
+def group_on_quay(u,v,z,n):
+    # Reserve room for a group to turn, and pass the adjacent group
+    # on either side along the walk.
+    size=n*.107+.008
+    for offset in (0,-.35,.35,-.71,.71):
+        if walk.reserve(u+offset,v,size,size):
+            paths.append((*site(u+offset,v),z,n))
+            return
+
+
 for j in range(58):
     x=rnd(-22.,25.)
-    y=rnd(-8.146,-6.907)
+    y=rnd(-7.988,-7.233)
     if abs(x-bridge)<2.33 and roll()<.63:
         continue
-    paths.append((*site(x,y),.583,pick([1,2,2,3])))
+    group_on_quay(x,y,.5795,pick([1,2,2,3]))
 for j in range(17):
     x=rnd(13.45,19.91)
-    v=rnd(-6.36,-3.677)
-    paths.append((*site(x,v),.575,pick([1,2,2])))
+    v=rnd(-5.621,-4.32)
+    group_on_quay(x,v,.5725,pick([1,2,2]))
 strollers('Paseoa',2016,paths,paints,.264)
 for j in range(21):
     x=j*3.057-31.621
     if abs(x-bridge)<1.992:
         continue
-    city_lamp(*site(x,-8.204),.587,.906,'modern',power=.723,rot=angle)
+    city_lamp(*site(x,-8.204),.5795,.906,'modern',power=.723,rot=angle)
     b=city_parts()
     for k in range(3):
         b.block(0,.081*k,.119,.677,.073,.037,'b1794a')
     b.block(0,.241,.217,.694,.044,.182,'996037')
     for k in [-1,1]:
         b.block(.244*k,.064,.065,.062,.261,.129,rail)
-    place(b,'Aulkia',x+.799,-6.964,.582)
+    place(b,'Aulkia',x+.799,-6.964,.5795)
 for s in [-1,1]:
     for j in range(14):
         x=s*(12.394+2.241*j)
         if x<0 and x>-19.13:
             continue
-        city_tree(*site(x,-5.918),.561,rnd(1.613,2.568),1.431,twigs=False)
+        city_tree(*site(x,-5.918),.5725,rnd(1.613,2.568),1.431,twigs=False)
         if j%2==1 and x>0:
-            city_tree(*site(x+.827,-3.663),.439,rnd(1.783,2.76),1.316,twigs=False)
+            city_tree(*site(x+.827,-3.663),.43,rnd(1.783,2.76),1.316,twigs=False)
     for j in range(8):
         y=-26.26+6.37*j+rnd(-.617,.763)
         if abs(y)<1.263:
             y+=3.434
-        saloon('La Salve • autoa',*on_bridge(s*pick([.317,.976]),y),deck+.027,.797,
-               angle+pi*.5*s,pick(['e3d9cd','c66f4f','373e4b','822834','7487a7']))
+        length=.797
+        axle=1.411*length/4.54
+        z0,z1=grade(y-axle),grade(y+axle)
+        slope=atan2(z1-z0,2*axle)
+        z=(z0+z1)/2-tyre_offset(length)/cos(slope)
+        ob=saloon('La Salve • autoa',*on_bridge(s*pick([.317,.976]),y),z,length,
+                  angle+pi*.5*s,pick(['e3d9cd','c66f4f','373e4b','822834','7487a7']))
+        ob.rotation_euler.y=-s*slope
 
-# No empty bank behind the bridge. A steep stone plinth carries the
-# boulevard through to Abando while a gallery passes underneath.
-p=city_parts()
-p.block(0,17.619,1.373,3.989,18.749,3.231,slate)
-p.block(0,20.073,3.381,3.764,13.927,1.5,buff)
-place(p,'Horma',bridge,centre_y)
+
+def approach(label,y0,y1,base):
+    p=city_parts()
+    def strip(x,w,lo,hi,mat,a=y0,c=y1):
+        vs=[]
+        for offset in (lo,hi):
+            for y in (a,c):
+                z=grade(y)+offset if offset is not None else base
+                vs.extend([(x-w/2,y,z),(x+w/2,y,z)])
+        p.add(vs,[(0,2,3,1),(4,5,7,6),(0,1,5,4),(1,3,7,5),(3,2,6,7),(2,0,4,6)],mat)
+    strip(0,3.733,None,-.096,buff)
+    strip(0,3.826,-.124,0,road)
+    strip(0,.126,-.006,.092,stone)
+    count=round((y1-y0)/.713)
+    for sign in (-1,1):
+        strip(sign*1.741,.357,-.142,.098,slate)
+        strip(sign*1.413,.041,-.002,.014,white)
+        strip(sign*1.824,.059,.3055,.3525,rail)
+        for j in range(count):
+            y=y0+(j+.5)*(y1-y0)/count
+            p.vertical(sign*1.824,y,grade(y)+.091,grade(y)+.333,.023,rail,n=5)
+            strip(sign*.676,.033,-.002,.014,ivory,y-.195,y+.195)
+    place(p,label,bridge,centre_y)
+
+
+approach('Horma',last,far_end,2.644)
+approach('Bideko sarbidea',near_end,first,high-.053)
 
 
 # The Abando blocks sit on the level of the upper entrances. The long
@@ -583,6 +652,7 @@ skyline=District('Abando',1881,.163)
 b=city_parts()
 b.block(0,22.323,1.154,141.539,26.374,2.997,slate)
 b.block(0,22.223,2.628,141.449,26.162,.21,paving)
+b.block(0,centre_y+far_end+1.792,far_road-.011,141.39,3.584,.022,road)
 for i in range(2):
     x=38.746*(-1 if i else 1)
     b.block(x,4.213,1.024,42.818,10.132,2.411,slate)
@@ -598,12 +668,15 @@ for i in range(18):
     u=-29.463+i*3.31
     if -19.427<u<-6.519:
         continue
-    city_tree(*site(u,9.991),2.713,rnd(2.664,4.136),rnd(1.111,1.317),twigs=False)
+    city_tree(*site(u,9.991),2.733,rnd(2.664,4.136),rnd(1.111,1.317),twigs=False)
 
 
 def bilbaino(x,d,h,w,L,n,a,wall,mirador):
     # White or dark framed projecting windows span several storeys.
     p=city_parts()
+    count=max(3,round(w/.881))
+    a*=.54
+    w,L=fit_plot(w+.09,L+.34,a,overhang=.155)
     step=h/n
     p.block(0,0,h/2,w,L,h,wall)
     p.block(0,0,.52*step,w+.029,L+.04,1.06*step,buff)
@@ -611,10 +684,12 @@ def bilbaino(x,d,h,w,L,n,a,wall,mirador):
     p.block(0,0,h-.051,w+.15,L+.15,.146,stone)
     p.block(0,0,h+.057,w+.246,L+.246,.09,lead)
     H=rnd(.641,1.086)
-    frieze(p,0,0,[(h+.081,w+.231,L+.231),(h+H,w*.5,.176)],pick([tile,roof,roof]))
+    courses=[(h+.081,w+.231,L+.231),(h+H,w*.5,.176)]
+    finish=pick([tile,roof,roof])
+    frieze(p,0,0,courses,finish)
+    roof_trim(p,courses,step,finish)
     p.block(w*.266,.289,h+H*.861,.193,.389,.651,buff)
     p.block(w*.266,.289,h+H*.861+.348,.219,.411,.054,lead)
-    count=max(3,round(w/.881))
     for side in [-1,0,1]:
         stations=count if side==0 else 3
         W=w if side==0 else L
@@ -637,7 +712,7 @@ def bilbaino(x,d,h,w,L,n,a,wall,mirador):
                     p.block(u,-L*.5-.047,z-hh*.5-.043,w1+.106,.162,.061,ivory)
                     if j>0 and roll()<.41:
                         p.block(u,-L*.5-.119,z-hh*.5+.103,w1+.116,.095,.18,rail)
-    return skyline.finish(p,*site(x,d),2.697,angle+a)
+    return skyline.finish(p,*site(x,d),2.733,angle+a)
 
 
 walls=[rust,ivory,ochre,brick,buff,white,'rose','sandstone']
@@ -653,11 +728,11 @@ for side in [-1,1]:
         x+=side*(w+rnd(.099,.426))
     # Rows flank the two approach roads without closing off the river.
     for j in range(4):
-        x=side*(21.316+j*4.824)
-        p=District('Itsasadarra',1983+j,.068)
-        p.house(*site(x,3.111),2.359,4.539,4.143,rnd(3.739,5.213),5,
-                [ivory,ochre,rust,white,brick,buff][int((j+2*s)%6)],pick([tile,roof]),angle+.056,
-                style='hip',dormers=j in [1,3],bays=5)
+        x=side*(22.132+j*4.824)
+        p=District('Itsasadarra',1983+j,.068,spaced_dormers=True)
+        p.house(*site(x,3.111),2.379,4.539,4.143,rnd(3.739,5.213),5,
+                [ivory,ochre,rust,white,brick,buff][(j+2*side)%6],pick([tile,roof]),angle+.056,
+                style='hip',dormers=j in [1,3],bays=5,roof_detail=True)
 for j in range(2):
     houses=District('Atzeko kalea',2011+j,.253+j*.054)
     x=-54.636
@@ -668,9 +743,12 @@ for j in range(2):
         if abs(u-bridge)<4.611:
             continue
         h=pick([4,4,5,5,6,7])
-        houses.house(*site(u,18.922+6.416*j+rnd(-.272,.382)),2.721,w,3.43,
-                     rnd(.723,.896)*h,h,pick(walls),pick([roof,roof,tile,lead]),
-                     angle+rnd(-.131,.183),style='hip',rise=rnd(.44,.914),bays=5)
+        v=18.922+6.416*j+rnd(-.272,.382)
+        H,wall,cover=rnd(.723,.896)*h,pick(walls),pick([roof,roof,tile,lead])
+        a=rnd(-.131,.183)*.53
+        width,L=fit_plot(w+.13,3.654,a)
+        houses.house(*site(u,v),2.733,width,L,H,h,wall,cover,angle+a,
+                     style='hip',rise=rnd(.44,.914),bays=5)
 
 # A slender curved office tower, in blue-green solar glass. Keep this
 # shape beyond the central portrait frame, over the park to the west.
@@ -716,11 +794,15 @@ for j in range(2):
         x+=width+rnd(.221,2.81)
         n=pick([2,2,3,4])
         h=n*rnd(.439,.571)
-        beyond.house(u,y,max(.417,hill(u,y)-.634),width,rnd(1.41,2.326),h,n,
-                     pick(walls),pick([tile,roof,lead]),rnd(-.471,.531),
+        # Clear the diagonal edge of the Abando terrace on the east.
+        y=max(y,centre[1]+(42.4-4.577*j+(u-centre[0])*sin(angle))/cos(angle))
+        L,wall,cover=rnd(1.41,2.326),pick(walls),pick([tile,roof,lead])
+        a=rnd(-.471,.531)*.57
+        width,L=fit_plot(width+.148,L+.29,a)
+        beyond.house(u,y,max(.417,hill(u,y)-.634),width,L,h,n,wall,cover,a,
                      style='hip',bays=3,rise=.329,chimneys=0)
 p=city_parts()
-p.block(0,48.538,.142,142.971,32.517,.591,'Belarra')
+p.block(0,37.42,.152,142.971,32.517,.53,'Belarra')
 p.draw('Harana',0,0,0)
 
 
@@ -794,12 +876,12 @@ for x,y,a,paint in [(14.332,-11.375,-.34,'e36228'),(16.397,-12.139,-.28,'ffbc27'
 group('19  •  Campo Volantín')
 near=-30.193
 low=.533
-high=2.463
 lawn='Belarra'
-grid_mesh('Road bed',108,95,lambda i,j:xyz(*site(-117+i*2.684,near-164.613+1.731*j),low),paving)
+grid_mesh('Road bed',108,95,lambda i,j:xyz(*site(-117+i*2.684,near-162.714+1.731*j),low),paving)
 grid_mesh('Road bed',117,88,lambda i,j:xyz(*site(-112+i*2.561,near-166.208+1.842*j),high),lawn)
 # Two broad flights on either side of the square.
 p=city_parts()
+p.block(bridge,centre_y+first-.129,1.947,3.749,.723,3.891,slate)
 for start,end in [(-114,-.857),(3.613,23.154),(27.625,117)]:
     x=(start+end)*.5
     w=end-start
@@ -834,56 +916,43 @@ for j in range(69):
     p.block(-29.862+1.254*j,near-6.782,high+.126,.751,.043,.03,ivory)
 place(p,'Harrizko ibaiertza')
 
-# La Salve continues up the valley on a low causeway. The trees in front
-# of it are set back, so the approach reads even from the side.
-p=city_parts()
-start=centre_y-30.941
-p.block(bridge,start-.956,2.046,3.581,1.981,4.045,slate)
-for j in range(10):
-    u=bridge
-    v0=start-3.943*j
-    v1=v0-3.943
-    z0=deck-.197*j
-    z1=z0-.197
-    for x,w,r,s,m in [(0,3.836,-.359,0,road),(-1.712,.461,-.401,.069,slate),
-                      (1.712,.461,-.401,.069,slate),(-1.873,.114,.071,.387,rail),
-                      (1.873,.114,.071,.387,rail),(.001,.081,.001,.031,white)]:
-        p.add([(u+x+dx,y,z+dz) for dz in [r,s] for dx,y,z in
-               [(-w/2,v1,z1),(w/2,v1,z1),(w/2,v0,z0),(-w/2,v0,z0)]],
-              [(3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],m)
-    p.block(u,v1+.529,3.014-j*.09,3.571,3.967,1.984-.187*j,buff)
-place(p,'Bideko sarbidea')
-
 paths=[]
 for j in range(39):
     u=rnd(-19,39)
     if abs(u-bridge)>2.193:
-        paths.append((*site(u,near-rnd(.536,1.966)),low+.016,pick([1,2,2,3])))
-        paths.append((*site(u-.637,near-rnd(4.726,5.696)),high+.113,pick([1,2,2])))
+        paths.append((*site(u,near-rnd(.536,1.966)),low,pick([1,2,2,3])))
+        # Leave room to hire a bicycle at the racks.
+        walk_y=rnd(5.461,5.822) if 10.317<u<14.836 else rnd(4.726,5.696)
+        paths.append((*site(u-.637,near-walk_y),high+.099,pick([1,2,2])))
 strollers('Ibiltariak',2001,paths,paints,.293)
 for j in range(18):
     u=-17.766+3.274*j
     if abs(u-bridge)<2.427 or min(abs(u-1.38),abs(u-25.39))<2.221:
         continue
-    city_lamp(*site(u,near-3.497),high+.026,1.179,'modern',power=1.216,rot=angle+pi)
+    city_lamp(*site(u,near-3.497),2.5005,1.179,'modern',power=1.216,rot=angle+pi)
     b=city_parts()
     for i in range(4):
         b.block(.072,.076*i,.138,.891,.069,.041,'ae7547')
     b.block(.067,-.031,.239,.894,.061,.193,'995527')
     for s in [-1,1]:
         b.block(.071+.336*s,.113,.074,.071,.311,.147,rail)
-    place(b,'Jarlekua',u+.674,near-3.816,high+.039)
+    # Turn the last bench back along the wall at each stair opening.
+    dx=-.818 if any(0<stair-u<3.51 for stair in (1.378,25.39)) else .674
+    place(b,'Jarlekua',u+dx,near-3.539,2.5005)
 # Broad canopies at both ends, then a gap above the little boat.
 for j in range(24):
     x=-18.925+2.832*j
     if abs(x-bridge)<2.554 or 4.682<x<22.136:
         continue
-    y=near-3.917
-    city_tree(*site(x,y),high+.044,rnd(2.953,4.616),rnd(1.267,1.544),twigs=False)
+    for stair in (1.378,25.39):
+        if abs(x-stair)<2.417:
+            x=stair+(-2.688 if x<stair else 2.688)
+    y=near-3.982
+    city_tree(*site(x,y),2.5005,rnd(2.953,4.616),rnd(1.267,1.544),twigs=False)
 for j in range(5):
     u=9.203+j*2.251
-    v=near-8.784
-    city_tree(*site(u,v),high+.042,rnd(1.288,1.675),1.441,twigs=False)
+    v=near-7.926
+    city_tree(*site(u,v),high,rnd(1.288,1.675),1.441,twigs=False)
 
 
 p=city_parts()
@@ -921,7 +990,7 @@ for i in range(73):
         p.block(x,-44.444+1.141*s,high+.133,.498,.042,.018,white)
 for x in [3.142,24.683,41.478]:
     for j in range(13):
-        p.block(x,-46.277+.304*j,high+.132,1.562,.158,.014,white)
+        p.block(x,-46.277+.304*j,high+.122,1.562,.158,.012,white)
 place(p,'Zuhaitz kalea')
 for s in [-1,1]:
     for i in range(19):
@@ -932,10 +1001,12 @@ for s in [-1,1]:
             height*=.364
         city_tree(*site(u,v),high+.102,height,rnd(1.026,1.298),twigs=False)
         if i%2:
-            city_lamp(*site(u+.497,v-.324*s),high+.114,1.639,'modern',power=1.382,rot=angle)
+            city_lamp(*site(u+.497,v-.324*s),high+.1025,1.639,'modern',power=1.382,rot=angle)
     for i in range(16):
         u=-5.577+i*3.718+rnd(-.879,.947)
-        saloon('Autoa',*site(u,-44.43+s*pick([.714,1.61])),high+.129,rnd(.898,1.041),
+        lane=s*pick([.714,1.61])
+        length=rnd(.898,1.041)
+        saloon('Autoa',*site(u,-44.43+lane),high+.1235-tyre_offset(length),length,
                angle+pi*.5*(s+1),pick(paints))
 for j in range(4):
     for s in [-1,1]:
@@ -960,19 +1031,32 @@ for j in range(2):
             for i in range(3):
                 u=x+i*1.738
                 if abs(u-(24.51+j*7.31))>4.656:
-                    city_tree(*site(u,v+rnd(-3.634,1.183)),high,rnd(2.647,4.23),1.236,twigs=False)
+                    u,d=u+.376,v+rnd(-3.634,1.183)
+                    if j==0 and 17.64<u<31.23:
+                        u,d=(17.263,-50.614) if u<24.417 else (31.473,-51.381)
+                    if j==1 and u<26:
+                        # The three lindens follow the south edge of the
+                        # round planting bed, clear of the west gable.
+                        u,d=22.566+i*1.451,-71.293
+                    city_tree(*site(u,d),high,rnd(2.647,4.23),1.236,twigs=False)
         elif abs(x-bridge)>3.991:
             n=pick([3,4]) if not j else pick([3,4,5])
             height=n*rnd(.78,.952)
-            city_house(*site(x+w/2,v),high,w,5.413,height,pick(walls),'hip',angle,
+            city_house(*site(x+w/2,v),high,w-.134,5.413,height,pick(walls),'hip',angle,
                        floors=n,bays=5,roof_mat=pick([tile,roof,roof,lead]),roof_h=rnd(.666,1.231),
-                       trim_mat=pick([stone,ivory,white]),balconies=True,dormers=True,detail=1)
+                       trim_mat=pick([stone,ivory,white]),balconies=True,dormers=True,detail=1,
+                       slate_dormers=True)
         x+=w+rnd(.009,.371)
     p=city_parts()
     p.block(32,v-7.474,.095,131,6.391,.192,paving)
     p.block(32,v-7.413,.186,131,4.171,.069,road)
+    crossing=36.68 if j else 24.417
     for i in range(69):
-        p.block(-2+i*1.35,v-7.316,.227,.756,.038,.026,white)
+        x=-2+i*1.35
+        if abs(x-crossing)>1.437:
+            p.block(x,v-7.316,.227,.756,.038,.026,white)
+    for i in range(12):
+        p.block(crossing,v-9.228+i*.33,.227,1.986,.172,.026,white)
     place(p,'Etxartea',0,0,high)
 for i in range(151):
     u=rnd(3.72,79.64)
@@ -985,7 +1069,7 @@ for i in range(151):
 group('20  •  Kaleak eta lorategiak')
 for s in [-1,1]:
     for j in range(4):
-        x=s*(21.316+j*4.824)
+        x=s*(22.132+j*4.824)
         b=city_parts()
         for k in [-1,0,1]:
             u=k*1.363
@@ -1003,11 +1087,11 @@ for s in [-1,1]:
             b.block(0,-.227,h+.224,3.768,.039,.041,rail)
             for q in range(16):
                 b.block(-1.857+q*.247,-.221,h+.114,.031,.031,.217,rail)
-        place(b,'Begiratokiak',x+.116,1.043,2.361,.056)
-        city_tree(*site(x+1.874,-.461),2.344,rnd(2.543,3.316),1.351,twigs=False)
+        place(b,'Begiratokiak',x+.116,1.043,2.379,.056)
+        city_tree(*site(x+1.874,-.461),2.379,rnd(2.543,3.316),1.351,twigs=False)
         if j==2 or j==0 and s<0:
-            city_tree(*site(x-.647,-.297),2.344,rnd(3.183,3.46),1.37,twigs=False)
-        city_tree(*site(x+1.41,7.511),2.337,rnd(3.681,4.717),1.447,twigs=False)
+            city_tree(*site(x-.647,-.297),2.379,rnd(3.183,3.46),1.37,twigs=False)
+        city_tree(*site(x+1.41,7.511),2.379,rnd(3.681,4.717),1.447,twigs=False)
         if j%2:
             for k in range(4):
                 b=city_parts()
@@ -1015,13 +1099,55 @@ for s in [-1,1]:
                 b.vertical(0,0,.193,.237,.18,buff,n=9)
                 lathe(b,0,0,[(.605,.413),(.716,.416),(.867,.081)],
                       ivory if k%2 else rust,9)
-                place(b,'Itzalkina',x-1.669+k*1.011,.192,2.376)
+                place(b,'Itzalkina',x-1.669+k*1.011,.192,2.379)
+
+# Keep the small planting irregular in silhouette, right down to the
+# foot of the portrait crop. The hedges follow the borders of the beds.
+garden=Random(1934)
+flags=city_paving(city_material(paving).copy(),.451,.264)
+flags.name='Baldosak'
+
+
+def flowers(b,u,v,z,r,tone):
+    a=garden.random()*tau
+    for i in range(5):
+        t=a+i*tau/5
+        h=r*garden.uniform(.44,1.08)
+        leaf=[(u+cos(t+da)*w*r,v+sin(t+da)*w*r,z+dz*h)
+              for da,w,dz in [(0,0,-.17),(-.49,.674,.51),(0,1.21,1),(.49,.674,.51)]]
+        b.add(leaf,[(0,1,2),(0,2,3)],'799348' if i%2 else '4e6a34')
+    for i in range(3):
+        t=a+i*tau/3
+        x,y=u+r*.463*cos(t),v+r*.463*sin(t)
+        h=z+r*garden.uniform(.81,1.39)
+        bud=[(x,y,h+r*.316),(x,y,z)]
+        for j in range(4):
+            angle=t+j*pi*.5
+            bud.append((x+r*.537*cos(angle),y+r*.537*sin(angle),h))
+        b.add(bud,[(0,2+j,2+(j+1)%4) for j in range(4)]
+              +[(1,2+(j+1)%4,2+j) for j in range(4)],tone)
+
+
+def shrub(b,u,v,z,r,tone):
+    # Rounded, slightly off-centre crowns above a narrower base.
+    a=garden.random()*tau
+    rows=[]
+    for w,h in ((.481,-.042),(1.,.312),(.83,.71),(.296,.961)):
+        row=[]
+        for i in range(7):
+            t=a+i*tau/7
+            size=w*r*garden.uniform(.82,1.12)
+            row.append((u+size*cos(t)+.112*h*r,v+size*sin(t),
+                        z+r*(h+garden.uniform(-.041,.039))))
+        rows.append(row)
+    rings(b,rows,tone)
+
 
 # The tree-lined square in the lower view holds a shallow fountain,
 # raked sand paths and summer cafe tables.
 square=(24.417,-52.813)
 p=city_parts()
-p.block(0,0,.05,13.179,9.811,.113,paving)
+p.block(0,0,.05,13.179,9.811,.113,flags)
 for r,z,finish in [(4.223,.119,stone),(4.089,.136,lead),(3.882,.151,buff),
                    (3.596,.158,paving),(2.341,.177,slate),(2.263,.198,stone),
                    (1.922,.231,lead),(1.741,.324,ivory),(1.605,.336,blue)]:
@@ -1042,56 +1168,92 @@ for u in [-5.491,5.491]:
         p.block(u,v,.224,1.074,2.222,.292,buff)
         p.block(u,v,.468,.927,2.017,.288,'466527')
         for k in range(16):
-            p.vertical(u+rnd(-.419,.417),v+rnd(-.916,.913),.578,rnd(.656,.763),.107,
-                       pick(['f6b861','a84041','fbd197','81a12e']),n=5)
+            flowers(p,u+rnd(-.419,.417),v+rnd(-.916,.913),.612,rnd(.088,.143),
+                    pick(['f6b861','a84041','fbd197','81a12e']))
 place(p,'Iturria',*square,high)
 for i in range(9):
     t=2*pi*i/9+.217
-    city_lamp(*site(square[0]+4.586*cos(t),square[1]+4.686*sin(t)),high+.106,
+    u,v=square[0]+4.586*cos(t),square[1]+4.686*sin(t)
+    level=.191 if v< -56.95 else .1065
+    city_lamp(*site(u,v),high+level,
               1.121,'classic',power=1.211,rot=angle)
-strollers('Plaza',1996,[(*site(square[0]+rnd(2.731,4.53)*cos(t),
-                          square[1]+rnd(2.677,4.394)*sin(t)),high+.167,pick([1,2,2,3]))
+strollers('Plaza',1996,[(*site(square[0]+rnd(2.683,3.363)*cos(t),
+                          square[1]+rnd(2.693,3.394)*sin(t)),high+.158,pick([1,2,2,3]))
                         for t in range(22)],paints,.327)
 # The paths at the foot of the screen continue the diagonal of the Ría.
 p=city_parts()
-p.block(32.413,-68.317,.039,8.961,12.974,.097,paving)
+p.block(32.413,-68.317,.039,8.961,12.974,.097,flags)
 p.block(34.091,-68.318,.125,3.466,11.927,.143,slate)
 p.block(34.091,-68.318,.268,3.159,11.714,.147,'617e39')
 for i in range(4):
     u=28.879
     v=-64.419-2.713*i
-    p.vertical(u,v,.085,.307,.235,white,n=8)
-    p.vertical(u,v,.293,.832,.026,lead,n=5)
-    lathe(p,u,v,[(.756,.673),(.836,.687),(1.093,.059)],ivory if i%2 else carmine,12)
-    for x in [-1,1]:
-        p.block(u+x*.366,v,.186,.164,.291,.199,'ac7644')
-        p.block(u+x*.46,v,.296,.061,.281,.23,'936135')
+    p.vertical(u,v,.087,.771,.021,lead,n=6)
+    p.vertical(u,v,.217,.254,.19,ivory,n=10)
+    for j in range(12):
+        a=j*tau/12
+        t=(j+1)*tau/12
+        lip=[(u+.586*cos(b),v+.586*sin(b),.551) for b in (a,t)]
+        p.add([(u,v,.742),*lip],[(0,1,2)],
+              (ivory if j%2 else white) if i%2 else (carmine if j%2 else rust))
+        p.add(lip+[(x,y,h-.024) for x,y,h in lip],[(0,2,3,1)],ivory)
+    for x in (-1,1):
+        for y in (-1,1):
+            U,V=u+x*.259,v+y*.098
+            p.block(U,V,.186,.137,.146,.026,'ac7644')
+            p.block(U+x*.062,V,.233,.021,.146,.113,'936135')
+            for leg in (-1,1):
+                p.block(U+leg*.051,V,.133,.019,.113,.091,lead)
 for j in range(7):
     city_tree(*site(27.351,-63.312-1.831*j),high,rnd(1.478,2.693),1.139,twigs=False)
+shrubs=len(p.fs)
 for r in (1.068,1.711,2.064):
     for i in range(18):
         a=tau*i/18
-        p.vertical(24.017+r*cos(a),-68.44+r*sin(a),.031,.333 if r>1.5 else .48,.393,
-                   pick(['75963a','92392e','c68231']) if r<2 else '4e6a34',n=5)
+        shrub(p,24.017+r*cos(a),-68.44+r*sin(a),0,.362 if r>1.5 else .451,
+              pick(['75963a','92392e','c68231']) if r<2 else '4e6a34')
 for i in range(15):
     u=34.071+rnd(-1.244,1.244)
     v=-73.291+.72*i
-    p.vertical(u,v,.256,.43,rnd(.34,.641),pick(['618842','859949','aa4545']),n=8)
+    shrub(p,u,v,.3415,rnd(.34,.641),pick(['618842','859949','85424b']))
+last_shrub=len(p.fs)
+
+
+def path_point(v,offset):
+    # Cut the beds along the normal to the winding path. Adjacent runs
+    # share the same end section, even on the outside of a tight bend.
+    t=.267*(v+82.36)
+    u=36.68+.376*(-v-80)+1.391*sin(t)
+    slope=(-.376+1.391*.267*cos(t))*min(1.,(-79.69-v)*.5)
+    step=offset/hypot(1.,slope)
+    return u+step,v-step*slope
+
+
+def verge(v0,v1,lo,hi,z,mat):
+    vs=[]
+    for h in (-.021,z):
+        for v in (v1,v0):
+            for dx in (lo,hi):
+                vs.append((*path_point(v,dx),h))
+    p.add(vs,[(0,2,3,1),(4,5,7,6),(0,1,5,4),(1,3,7,5),(2,0,4,6),(3,2,6,7)],mat)
+
+
 for i in range(97):
-    v=-76.094-i*.381
-    u=36.68+.376*(-v-80)+1.391*sin(.267*(v+82.36))
-    p.block(u,v,.038,2.278,.463,.102,paving)
+    v=-79.69-i*.381
+    verge(v,v-.381,-1.091,1.091,.089,flags)
     for s in [-1,1]:
-        p.block(u+1.196*s,v,.088,.195,.451,.184,buff)
-        p.block(u+1.814*s,v,.132,1.057,.466,.333,pick(['516624','667132','496328']))
-        p.vertical(u+(1.743+rnd(-.31,.41))*s,v+rnd(-.172,.144),.304,rnd(.36,.529),.127,
-                   pick(['f7db75','c64a41','e39335','8c9533','61773a']),n=5)
-place(p,'Lorategiko bidea',0,0,high)
+        verge(v,v-.381,1.217*s-.126,1.217*s+.126,.18,buff)
+        verge(v,v-.381,1.841*s-.498,1.841*s+.498,.298,pick(['516624','667132','496328']))
+        offset=(1.743+rnd(-.25,.41))*s
+        flowers(p,*path_point(v+rnd(-.36,-.046),offset),.298,rnd(.119,.186),
+                pick(['f7db75','c64a41','e39335','8c9533','61773a']))
+park=place(p,'Lorategiko bidea',0,0,high)
+for i in range(shrubs,last_shrub):
+    park.data.polygons[i].use_smooth=True
 for j in range(9):
-    v=-77.725-j*3.68
-    u=36.68+.376*(-v-80)+1.391*sin(.267*(v+82.36))
-    city_lamp(*site(u+1.162*(-1)**j,v),high+.123,1.731,'classic',power=1.683)
-    strollers('Parkea',113+j,[(*site(u-.219,v),high+.09,pick([1,2,3]))],paints,.322)
+    v=-80.712-j*3.68
+    city_lamp(*site(*path_point(v,1.217*(-1)**j)),high+.18,1.731,'classic',power=1.683)
+    strollers('Parkea',113+j,[(*site(*path_point(v,-.219)),high+.089,pick([1,2,3]))],paints,.322)
 
 # Reflected light along the underside of the petals, and a line of warm
 # light on the bronze red portals.
@@ -1129,8 +1291,8 @@ for u in [-.836,1.831,5.427,9.444]:
 outside=District('Moyua',1932,.172)
 for s in [-1,1]:
     for j in range(4):
-        x=s*(40.617+j*4.823)
-        outside.house(*site(x,3.133),2.361,4.618,4.031,rnd(3.636,5.697),5,pick(walls),
-                      pick([roof,tile,lead]),angle+.047,style='hip',bays=5)
-        city_tree(*site(x-1.106,-.371),2.371,rnd(2.111,3.127),1.288,twigs=False)
+        x=s*(41.428+j*4.824)
+        outside.house(*site(x,3.133),2.379,4.618,4.031,rnd(3.636,5.697),5,pick(walls),
+                      pick([roof,tile,lead]),angle+.047,style='hip',bays=5,roof_detail=True)
+        city_tree(*site(x-1.106,-.371),2.379,rnd(2.111,3.127),1.288,twigs=False)
 

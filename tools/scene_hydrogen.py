@@ -84,10 +84,10 @@ for node in material('Fjord').node_tree.nodes:
 def swell(i,j):
     x, d = i*.2-41, 11+j*.14
     ripple = .016*sin(.83*x+2.37*d+.88*cos(.79*x-d))+.011*sin(.31*x-6.2*d)
-    return xyz(x,d,-1.07+ripple*ease((49.5-d)*.3))
+    return xyz(x,d,-1.07+ripple*ease((52.3-d)*.3))
 
 
-grid_mesh('Strait', 410, 275, swell, 'Fjord')
+grid_mesh('Strait', 410, 295, swell, 'Fjord')
 
 
 def mouth(x):
@@ -294,13 +294,13 @@ for i in range(1,6):
 def sphere(index, x, y):
     # Turn a single continuous shell through the weld bands and the green
     # enamel stripe. Each edge ring has the same number of meridians.
-    h, r, n = 3.29, 2.55, 48
+    h, r, n = 3.29, 2.55, 72
     def ray(a):
         return along*cos(a)+across*sin(a)
     def radial(a,d,z):
         return yard(x,y,z)+ray(a)*d
     vs, fs, ids = [], [], []
-    levels = [pi*(i/26-.5) for i in range(1,26)]
+    levels = [pi*(i/32-.5) for i in range(1,32)]
     levels.extend([-.037,.037])
     for lat in (-.93, -.44, .44, .93):
         levels.extend([lat-.0037, lat+.0037])
@@ -323,8 +323,8 @@ def sphere(index, x, y):
     for i in range(12):
         a = (i+.5)*pi/6
         for sign in (-1,1):
-            tube([radial(a,r*cos(t),h+r*sin(t)) for t in levels if .037<=sign*t<1.1],
-                 .006,'Panel joint',4)
+            tube([radial(a,(r+.003)*cos(t),h+(r+.003)*sin(t))
+                  for t in levels if .037<=sign*t<1.1],.008,'Panel joint',4)
 
     # Anchor shoes, haunches and crossed tension rods between the uprights.
     for i in range(8):
@@ -349,6 +349,9 @@ def sphere(index, x, y):
     z = h+r+.038
     shaft(x,y,z-.118,1.386,.116,'Galvanised steel',sides=40)
     shaft(x,y,z-.053,1.403,.053,'Brushed steel',sides=40)
+    for i in range(8):
+        foot = radial(i*pi/4,1.19,h+sqrt(r*r-1.19**2))
+        rod(foot-up*.036,foot+up*(z-.083-foot.z),.052,'Fitting',n=8)
     shaft(x,y,z,.29,.108,'Fitting',sides=20)
     shaft(x,y,z+.107,.325,.037,'Brushed steel',sides=20)
     shaft(x,y,z+.144,.121,.445,'Resin')
@@ -372,20 +375,29 @@ def sphere(index, x, y):
         tube([radial(a+.173+(2*pi-.346)*i/48,1.34,z+dz) for i in range(49)],.018)
     p, q = radial(a,1.32,z), radial(a,2.86,z-1.73)
     for i in range(11):
-        box(p.lerp(q,(i+.5)/11)-up*.017,(.163,.47,.04),'Galvanised steel',0,angle+a-yaw)
+        step = p.lerp(q,(i+1)/12)
+        box(step-up*.017,(.144,.47,.04),'Galvanised steel',0,angle+a-yaw)
     for s in (-1,1):
         edge = side*(.232*s)
         tube([p+edge-up*.037,q+edge-up*.037],.044,'Fitting')
+        # Triangular brackets tie the landing to the vessel. Leave
+        # the risers and both sides of the ladder clear of the shell.
+        joint = radial(a,2.50,h+.09)+edge
+        tube([joint,q+edge+.409*outward-up*.041],.036,'Fitting')
+        tube([radial(a,2.398,q.z-.05)+edge,q+edge-up*.047],.033,'Fitting')
         for j in range(4):
             u = p.lerp(q,j/3)+edge
             tube([u,u+up*.383],.015)
         for dz in (.18,.383):
-            tube([p+edge+up*dz,q+edge+up*dz,q+edge+up*dz+.48*outward],.017)
+            tube([p+edge+up*dz,q+edge+up*dz,q+edge+up*dz+.48*outward],.017,
+                 'Access orange' if dz>.3 else 'Brushed steel')
     box(q+outward*.24-up*.02,(.55,.57,.062),'Brushed steel',.006,angle+a-yaw)
     ladder = q+.48*outward
     for s in (-1,1):
         u = ladder+side*(.215*s)
-        tube([u-up*3.91,u+up*.388],.024)
+        foot = u-up*(u.z-.117)
+        tube([foot,u+up*.388],.024)
+        box(foot,(.169,.126,.041),'Fitting',.005,angle+a-yaw)
     for i in range(23):
         u = ladder-up*(.065+.169*i)
         tube([u-side*.215,u+side*.215],.013,'Galvanised steel')
@@ -521,7 +533,7 @@ finish_metal('Electrolyser pipework')
 
 group('09  •  Control building and switching yard')
 # A glazed control room overlooking the aisle and a solid utility closet.
-u,v = 8.18,-.51
+u,v = 7.886,-.51
 block(u,v,.186,3.87,3.55,.181,'Concrete',.015)
 block(u,v+1.61,1.041,3.73,.184,1.66,'Resin',.021)
 block(u-1.786,v,1.041,.16,3.346,1.66,'Resin',.02)
@@ -553,7 +565,9 @@ for dx in (-1.871,1.871):
 for dz in range(2):
     y = v+.405+.67*dz
     block(u+1.874,y,.89,.061,.641,1.263,'Panel joint')
-    block(u+1.978,y-.114,.824,.077,.037,.19,'Graphite')
+    block(u+1.932,y-.114,.824,.077,.037,.19,'Graphite')
+block(u+2.031,v+.74,.149,.38,1.472,.102,'Concrete',.012)
+block(u+2.181,v+.74,.204,.048,1.462,.011,'Access orange')
 block(u+1.869,v-.797,.822,.059,.583,.692,'Intake')
 for j in range(9):
     block(u+1.91,v-.795,.537+.069*j,.053,.589,.023,'Heat exchanger')

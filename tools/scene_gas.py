@@ -26,7 +26,31 @@ surface('Stone pine', '757b3a', texture=('2e421d', (5,7,7), .089))
 surface('Olive bark', '7b6546', texture=('372e28', (13,11,2.05), .05))
 surface('Coast guardrail', 'dcdbca', .44, .26, ('93938e',(7,7,7), .005))
 surface('Blue agave', '598f86', texture=('275050', (3,4,6), .02))
-surface('Paving', 'b4aeaa', texture=('868782', (4,4,1), .018))
+# Cast the apron in bays. Both the fine aggregate and the saw cuts are
+# in metres, so they continue across the two ends of the cooling bank.
+def apron():
+    paving=surface('Paving','b7b2aa',texture=('827e78',(3.7,3.7,1),.012))
+    graph=paving.node_tree
+    bs=graph.nodes['Principled BSDF']
+    aggregate=bs.inputs['Base Color'].links[0].from_socket
+    coord=next(n for n in graph.nodes if n.type=='TEX_COORD')
+    bays=graph.nodes.new('ShaderNodeTexBrick')
+    bays.offset=0
+    graph.links.new(coord.outputs['Object'],bays.inputs['Vector'])
+    for key,value in [('Scale',1.),('Mortar Size',.018),('Mortar Smooth',.68),
+                      ('Brick Width',2.93),('Row Height',2.61)]:
+        bays.inputs[key].default_value=value
+    for key,tone in [('Color1','fffcf6'),('Color2','dddedf'),('Mortar','8d8a87')]:
+        bays.inputs[key].default_value=color(tone)
+    mix=graph.nodes.new('ShaderNodeMixRGB')
+    mix.blend_type='MULTIPLY'
+    mix.inputs[0].default_value=.82
+    graph.links.new(aggregate,mix.inputs[1])
+    graph.links.new(bays.outputs['Color'],mix.inputs[2])
+    graph.links.new(mix.outputs[0],bs.inputs['Base Color'])
+
+
+apron()
 surface('Asphalt', '6d6a6c', texture=('4b484d', (5,5,1), .016))
 surface('Turbine steel', 'eaeaea', .246, .65, ('dbdfe6', (1.4,1.4,3.6), .0009))
 surface('Coastal blue', '1d737e', .42, .18, ('1a6373',(4,5,5), .001))
@@ -145,7 +169,11 @@ def casita(x,d):
     p=xyz(x,d,bluff(x,d)+h)
     def local(u,v,z):
         return p+xyz(u*cos(angle)-v*sin(angle),u*sin(angle)+v*cos(angle),z)
-    box(p-up*(.13+.5*h),(w,l,h+.26),'Limewashed',0,angle-yaw)
+    # Carry the seaward corners down into the undulating rock.
+    foot=min(bluff(x+u*cos(angle)-v*sin(angle),d+u*sin(angle)+v*cos(angle))
+             for u in (-w/2,w/2) for v in (-l/2,l/2))
+    depth=max(h+.26,p.z-foot+.14)
+    box(p-up*(depth*.5),(w,l,depth),'Limewashed',0,angle-yaw)
     if rand(0,1)>.32:
         # Low, hipped roofs. The fascia sits just outside the stucco walls.
         a,b=w*.56,l*.54
@@ -285,17 +313,20 @@ def pipe(points,r,metal='Turbine steel'):
         start=b+v*curve
     cylinder(start,path[-1],r,metal,18)
 
-def railings(x,d,z,w,l):
-    for side in [-1,1]:
-        for n in range(8):
-            a,b=x+w*(n/7-.5),d+side*l/2
-            block(a,b,z+.154,.024,.024,.308,'Safety yellow',0)
-        for n in range(1,6):
-            a,b=x+side*w/2,d+l*(n/6-.5)
-            block(a,b,z+.154,.024,.024,.308,'Safety yellow',0)
-        for h in [.15,.3]:
-            block(x,d+l*side/2,z+h,w,.025,.023,'Safety yellow',0)
-            block(x+w*side/2,d,z+h,.025,l,.023,'Safety yellow',0)
+def railings(x,d,z,w,l,ladder):
+    # Leave openings opposite the stair landing and the service ladder.
+    def span(a,b):
+        u,v=site(x+a[0],d+a[1],z),site(x+b[0],d+b[1],z)
+        count=round((v-u).length/.61)
+        for j in range(count+1):
+            box(u.lerp(v,j/count)+up*.151,(.024,.024,.313),'Safety yellow',0,angle-yaw)
+        for h in (.15,.3):
+            rod(u+up*h,v+up*h,.014,'Safety yellow',n=6)
+    span((-w/2,l/2),(w/2,l/2))
+    span((-w/2,-l/2),(-w/2,l/2))
+    span((w/2,-1.18),(w/2,l/2))
+    span((-ladder*w/2,-l/2),(ladder*1.18,-l/2))
+
 
 def grille(x,d,z,w,h,n,blade='Silencer blade'):
     # Sloped sill on each intake blade. Leave room below for the dark return.
@@ -382,7 +413,8 @@ for x in [-4,-1,2]:
     lamp('Hall wash',site(x,-3.753,2.186),19,.633,'ffb55e',site(x,-3.58,1.146))
     lamp('Canopy light',site(x,-3.911,.511),4,.413,'ffcb9c',site(x,-4.42,.043))
 
-for i,x in enumerate([-.55,5.64]):
+trains=[(-.55,-1),(5.64,1)]
+for i,(x,ladder) in enumerate(trains):
     d=6.6
     top=10.43+i*1.22
     group('09  •  Heat recovery train '+str(i+1))
@@ -392,7 +424,7 @@ for i,x in enumerate([-.55,5.64]):
     rod(site(x,d,8.19),site(x,d,8.285),.98,'Slate',n=48)
     rod(site(x,d,top),site(x,d,top+.105),.692,'Slate',n=48)
     group('10  •  Economiser and service stairs '+str(i+1))
-    railings(x,d,7.65,3.93,3.69)
+    railings(x,d,7.65,3.93,3.69,ladder)
     block(x,d-1.907,7.267,3.84,.171,.202,'Coastal blue')
     for side in [-1,1]:
         for f in [-1,0,1]:
@@ -450,7 +482,12 @@ for i,x in enumerate([-.55,5.64]):
         key(reflection.data,'energy',{'dawn':38,'evening':76,'dusk':9}.get(phase,0),frame)
     block(x-.993,d-2.152,7.369,.374,.213,.088,'Amber')
     lamp('Ladder flood',site(x-.931,d-2.44,7.272),37,.74,'ffc583',site(x-.61,d-1.991,5.45))
-    pipe([(x,d-1.72,4.92),(x,4.25,4.92),(x,4.25,3.23),(3.74,4.25,3.23),(3.74,2.6,3.23)],.22)
+    # One return per recovery train. The common run used to double back
+    # through itself and exit at the corner of the hall.
+    inlet=1.84+i*1.35
+    pipe([(x,d-1.72,4.92),(x,4.25,4.92),(x,4.25,3.23),
+          (inlet,4.25,3.23),(inlet,2.96,3.23)],.22)
+    cylinder(site(inlet,3.14,3.23),site(inlet,3.32,3.23),.296,'Enclosure',24)
     for h in [3.79,4.419]:
         rod(site(x,4.25,h),site(x,4.25,h+.071),.247,'Enclosure',n=20)
 
@@ -470,11 +507,17 @@ for x in [5.8,7.9]:
     lamp('Pipe rack',site(x,.621,1.167),7,.22,'ffb272')
 for i in range(3):
     z=1.29+i*.47
-    pipe([(3.82,-1.5,z),(5,-1.5,z),(5,1,z),(9.16,1,z),(9.16,6,z)],.146)
+    pipe([(3.82,-1.5,z),(5,-1.5,z),(5,1,z),(9.16,1,z),(9.16,5.73,z)],.146)
     for x in [5.73,7.83]:
         rod(site(x,1,z),site(x+.14,1,z),.174,'Enclosure',n=18)
     for d in [-.66,.37]:
         rod(site(5,d,z),site(5,d+.09,z),.17,'Enclosure',n=18)
+# Collect the three pipes in a header on the side of the first cooler.
+block(9.16,5.73,.12,.48,.54,.24,'Concrete')
+cylinder(site(9.16,5.73,.22),site(9.16,5.73,2.49),.204,'Enclosure',24)
+cylinder(site(9.16,5.73,2.23),site(9.6,5.73,2.23),.184,'Turbine steel',24)
+for z in [.28,1.02,2.46]:
+    cylinder(site(9.16,5.73,z),site(9.16,5.73,z+.056),.235,'Silencer blade',24)
 
 for x in [6.61,9.1]:
     for j in range(10):
@@ -511,18 +554,30 @@ for x in coolers:
         rod(site(x+side*1.35,d-1.87,.042),site(x,d-1.87,1.68),.048,'Silencer blade',n=6)
         block(x+side*1.35,d-1.899,.203,.398,.422,.405,'Concrete')
     for d in [cooler_depth-1.079,cooler_depth+1.06]:
-        rod(site(x,d,3.62),site(x,d,3.724),.947,'Enclosure',n=24)
-        rod(site(x,d,3.725),site(x,d,3.746),.842,'Slate',n=24)
+        rod(site(x,d,3.62),site(x,d,3.724),.947,'Enclosure',n=40)
+        rod(site(x,d,3.725),site(x,d,3.746),.842,'Intake lining',n=40)
         rod(site(x,d,3.747),site(x,d,3.821),.22,'Enclosure')
+        # Swept impeller blades sit just below the protective star.
+        for k in range(7):
+            a=k*2*pi/7+x*.72+d
+            blade=[site(x+r*cos(a+t),d+r*sin(a+t),z) for r,t,z in
+                   [(.18,0,3.751),(.78,.28,3.751),(.81,.59,3.769),(.21,.56,3.769)]]
+            mesh('Axial fan',blade,[(0,1,2,3)],'Silencer blade')
         for k in range(4):
-            block(x,d,3.759,1.682,.038,.041,'Enclosure',0).rotation_euler.z+=k*pi*.25
+            block(x,d,3.792,1.73,.038,.031,'Enclosure',0).rotation_euler.z+=k*pi*.25
 
 # Vertical access ladders and red mast lights.
-for x in [-.55,5.64]:
-    for offset in [1.41,1.7]:
-        block(x+offset,4.27,4.67,.031,.033,5.83,'Safety yellow',0)
-    for j in range(32):
-        block(x+1.555,4.27,1.76+j*.185,.32,.035,.026,'Safety yellow',0)
+for x,ladder in trains:
+    # Keep the entire climb outside the inlet elbows and extend the
+    # handholds over the parapet into the gap in the top railing.
+    block(x+ladder*1.555,4.52,7.597,.63,.424,.095,'Slate')
+    for offset in [ladder*1.7,ladder*1.41]:
+        block(x+offset,4.27,3.98,.031,.033,7.935,'Safety yellow',0)
+        for j in range(7):
+            block(x+offset,4.54,.29+1.18*j,.033,.55,.033,'Enclosure',0)
+        block(x+offset,4.517,7.94,.031,.51,.033,'Safety yellow',0)
+    for j in range(41):
+        block(x+ladder*1.555,4.27,.166+j*.185,.32,.035,.026,'Safety yellow',0)
     rod(site(x+1.64,5.23,7.61),site(x+1.64,5.23,8.36),.031,'Turbine steel')
     rod(site(x+1.64,5.23,8.36),site(x+1.64,5.23,8.49),.056,'Beacon cap')
     lamp('Beacon',site(x+1.64,5.23,8.49),2,.12,'ff622e')
@@ -537,8 +592,9 @@ block(-3.59,-6.197,.45,1.16,.032,.141,'Coastal blue')
 block(-2.406,-5.84,.304,.075,.682,.111,'Slate')
 block(-2.384,-6.061,.428,.071,.12,.078,'Amber')
 for x in [-3.89,-2.733]:
-    rod(site(x,-6.229,.174),site(x,-5.448,.174),.163,'19232a',n=16)
-    rod(site(x,-6.246,.174),site(x,-6.229,.174),.083,'Aluminium')
+    for side in (-1,1):
+        rod(site(x,-5.84+side*.228,.168),site(x,-5.84+side*.389,.168),.163,'19232a',n=20)
+        rod(site(x,-5.84+side*.389,.168),site(x,-5.84+side*.406,.168),.083,'Aluminium')
 for d in [-5.21,-6.469]:
     block(-3.398,d,.014,2.467,.047,.011,'Limestone',0)
 for x in [5.44,7.873,10.316]:
@@ -573,13 +629,15 @@ road_start=-89
 
 
 def road(d):
-    return 5.37*sin((d+9)*.145)+1.18
+    # Ease the last bend perpendicular to the zebra crossing and gate.
+    t=min(1,max(0,(-9-d)/5.5))
+    return 5.37*sin((d+9)*.145)*t*(2-t)+1.18
 
 
 def cross_section(d):
     # A strip cut across the bend must be slightly wider where the road
     # runs diagonally, to keep the lanes and shoulders at the same gauge.
-    return .94*sqrt(1+(5.37*.145*cos((d+9)*.145))**2)
+    return .94*sqrt(1+((road(d+.001)-road(d-.001))/.002)**2)
 
 
 def clearance(x,d):

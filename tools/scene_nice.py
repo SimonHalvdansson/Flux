@@ -3,12 +3,13 @@
 The two wings of the palace are laid out from its southeast rotunda.
 Local u runs east along the sea, v is inland along the rue de Rivoli.
 """
-from math import radians
+from math import hypot, radians
 from mathutils.noise import noise
 from random import Random
 from city_districts import District, ridge
-from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers, tricolour
-from hillside import aim_camera, color, foliage, key, lighting, moments
+from city_plots import fit_plot
+from civic import arch, archivolt, frieze, lathe, palm_stem, polygon, rings, saloon, strollers, tricolour
+from hillside import TreeSpan, aim_camera, color, foliage, key, lighting, moments
 
 incline=11.931
 distance=232.217
@@ -107,6 +108,7 @@ surface('Rose tiles','ffa6ab',.511,.163,('be5166',(.651,.713,.511),.024))
 surface('Rose rib','ffbbc1',.438,.237,('ea7a83',(1.224,1.811,3.441),.009))
 surface('Deep rose','df7487',.641,.171,('903e58',(1.244,1.131,.774),.024))
 surface('Roman tile','db734a',.723,texture=('a33d2a',(1.326,3.434,6.146),.028))
+city_bond(city_material('Roman tile'),course=.081)
 surface('Ridge tile','ef936d',.671,texture=('c14428',(.846,3.317,7.421),.013))
 surface('Glazing','40536b',.284,.373,('183247',(1.418,4.341,2.311),.006))
 surface('Blue chair','378ee1',.484,.264,('1544ae',(1.437,1.798,2.721),.011))
@@ -194,7 +196,7 @@ def beach(i,j):
 
 def pavement(i,j):
     u=-75.41+i*.937
-    back=41.124+25.764*ease((-u-31)/24)
+    back=53.124+13.764*ease((-u-31)/24)
     end=(back-site(u,0)[1])/cos(axis)
     x,d,z=site(u,seawall+(end-seawall)*j/81)
     return xyz(x,d,z-.132*max(0,d-back+10)**1.691)
@@ -211,12 +213,15 @@ def waves(i,j):
     z+=.008*sin(3.486*u+5.146*v+.717*sin(1.263*u))+.004*sin(8.113*v-2.14*u)
     distance_out=shore(u)-v
     swell=.733+.317*cos(1.341*u+.877*v)
-    q=distance_out+.214*sin(1.417*u)+.117*cos(.954*u+1.914*v)
-    wash=ease(1.817-4.031*abs(q-.654))
-    wash+=.354*ease(1.836-4.731*abs(q-2.043+.214*sin(u*.614)))*swell*swell
-    wash+=.167*ease(1.667-3.816*abs(q-3.914+.273*sin(u*.531)))*swell*swell
+    q=distance_out+.119*sin(1.417*u)+.107*cos(.954*u+1.914*v)
+    # A scalloped swash followed by interrupted crests. The outer
+    # breakers move independently of the shape of the pebble beach.
+    wash=ease(1.681-3.347*abs(q-.658))*(.817+.207*sin(3.47*u+.71*v))
+    crest=distance_out+.394*sin(.728*u)+.156*cos(1.173*u+.43*v)
+    wash+=.487*ease(1.866-4.101*abs(crest-2.078))*swell*swell
+    wash+=.227*ease(1.631-3.616*abs(crest-4.113+.471*sin(u*.493)))*swell*swell
     bubbles.append(min(1.,wash*1.26))
-    z*=.433+.733*ease((-v-14.461)/8.237)
+    z*=.241+.817*ease((distance_out-.414)/6.814)
     return xyz(x,d,z+.018*wash)
 
 
@@ -464,13 +469,30 @@ profile=[(.12,2.216),(.24,2.164),(.763,2.121)]
 for j in range(1,13):
     phi=1.481*j/12
     profile.append((.763+2.121*sin(phi),2.121*cos(phi)))
-lathe(p,0,0,profile,'Rose tiles',60)
-for i in range(30):
-    a=i*pi/15
-    for (z,r),(Z,R) in zip(profile,profile[1:]):
-        rail(p,r*cos(a),r*sin(a),z,R*cos(a),R*sin(a),Z,.016,'Rose rib',4)
-for j,(z,r) in enumerate(profile[2:-2]):
-    p.vertical(0,0,z-.009,z+.017,r+.004,'Deep rose',r-.007,n=60)
+
+
+def dome_ring(z,r):
+    # Keep the raised ribs and tile laps on a single skin. Slender
+    # tubes clipping the dome baked the inside of the ribs in shadow.
+    arc=min(.041,.019/r)
+    points=[]
+    for j in range(30):
+        a=j*pi/15
+        for offset,lift in ((-arc,0),(0,.018),(arc,0),(pi/30,0)):
+            points.append(((r+lift)*cos(a+offset),(r+lift)*sin(a+offset),z))
+    return points
+
+
+for (z,r),(Z,R) in zip(profile,profile[1:]):
+    lip=(z+.039*(Z-z),r+.039*(R-r))
+    lo,mid,hi=dome_ring(z,r),dome_ring(*lip),dome_ring(Z,R)
+    for i in range(len(lo)):
+        j=(i+1)%len(lo)
+        if i%4<2:
+            p.add([lo[i],lo[j],hi[j],hi[i]],[(0,1,2,3)],'Rose rib')
+        else:
+            p.add([lo[i],lo[j],mid[j],mid[i]],[(0,1,2,3)],'Deep rose')
+            p.add([mid[i],mid[j],hi[j],hi[i]],[(0,1,2,3)],'Rose tiles')
 lathe(p,0,0,[(2.771,.491),(2.819,.617),(2.913,.621),(2.991,.486)],'Verdigris',24)
 p.vertical(0,0,2.981,3.341,.431,'Glazing',n=14)
 for j in range(14):
@@ -690,13 +712,17 @@ belt=District('Far mansards • Fabron',3813,.387)
 terracotta=['Ivory','Moulding','Ochre','Lemon','Salmon','Limestone','Biscuit','Rose']
 terrace_rng=Random(5129)
 for i in range(128):
-    x=terrace_rng.uniform(-28,49)
-    d=terrace_rng.uniform(52.543,58.653)
+    row,col=divmod(i,32)
+    x=-27.571+col*2.412+row*.337+terrace_rng.uniform(-.214,.214)
+    d=53.016+row*1.723+terrace_rng.uniform(-.157,.157)
     z=hill(x,d)
     w=terrace_rng.uniform(.81,1.962)
     h=terrace_rng.uniform(.467,1.073)
-    belt.house(x,d,z-.723,w,1.123,h+.723,3,terrace_rng.choice(terracotta),'Roman tile',
-               terrace_rng.uniform(-.341,.196),style='hip',rise=.184,bays=3,chimneys=0)
+    paint=terrace_rng.choice(terracotta)
+    turn=terrace_rng.uniform(-.191,.191)
+    width,depth=fit_plot(w+.089,1.344,turn)
+    belt.house(x,d,z-.723,width,depth,h+.723,3,paint,'Roman tile',
+               turn,style='hip',rise=.184,bays=3,chimneys=0)
 
 
 def avenues(x0,x1,d,s,band):
@@ -709,22 +735,26 @@ def avenues(x0,x1,d,s,band):
         else:
             h=terrace_rng.uniform(2.67,4.117)
         roof=terrace_rng.choice(['flat','hip','hip','hip'])
-        band.house(x+w*.5,d,-.147,w,L,h,4,terrace_rng.choice(terracotta),
-                   'Paving' if roof=='flat' else 'Roman tile',terrace_rng.uniform(-.058,.073),
+        paint=terrace_rng.choice(terracotta)
+        turn=terrace_rng.uniform(-.058,.073)
+        width,depth=fit_plot(w,L,turn)
+        band.house(x+w*.5,d,-.147,width,depth,h,4,paint,
+                   'Paving' if roof=='flat' else 'Roman tile',turn,
                    style=roof,bays=4,chimneys=0,rise=.341)
         x+=w+terrace_rng.uniform(.091,.747)
 
 
 mist=District('Far mansards • Baumettes',5821,.294)
 for j in range(3):
-    avenues(-51,51,32.613+j*2.949,2.646,mist)
+    avenues(-51,51,35.727+j*3.047,2.646,mist)
 
 
 group('15  •  La Buffa')
 distant=District('Rues de France • toitures',7123,.182)
-near=District('Rues de France • façades',7145,.083)
+near=District('Rues de France • façades',7145,.083,spaced_dormers=True)
 city=Random(3682)
 church=(21.173,25.461)
+church_u,church_v=street(*church)
 ochres=terracotta+['Mandarin','Ivory','Limestone','Sea green','Blue wash']
 
 
@@ -740,12 +770,14 @@ def block_row(u0,u1,v,L):
         h=floors*city.uniform(.737,.913)
         zone=distant if d>18.141 else near
         roof=city.choice(['flat','hip','hip','hip','hip'])
-        if abs(x-church[0])<3.497 and abs(d-church[1])<3.617:
+        # Leave the cypress ring around Saint-Nicolas clear of the eaves.
+        a,b=street(x,d)
+        if hypot(max(0,abs(a-church_u)-w/2),max(0,abs(b-church_v)-L/2))<3.61:
             continue
         zone.house(x,d,level-.263,w,L-.154,h+.263,floors,city.choice(ochres),
                    'Paving' if roof=='flat' else 'Roman tile',axis,
                    style=roof,rise=.11*w,bays=round(w/.693),chimneys=2 if roof=='hip' else 0,
-                   dormers=d<16 and city.random()<.511,trim='Ivory')
+                   dormers=d<16 and city.random()<.511,trim='Ivory',roof_detail=d<18)
 
 
 for j in range(10):
@@ -821,6 +853,8 @@ def facade(p,w,H,n,floors,style):
 
 
 def palais(u,v,w,L,H,floors,m,style,east_side=False):
+    # Allow for the projecting cornices within each seafront plot.
+    w-=.16
     p=city_parts()
     panel(p,0,L*.5,0,w,L,1.136,'Carved stone')
     panel(p,0,L*.5,1.134,w,L,H-1.171,m)
@@ -962,10 +996,7 @@ def palm(x,d,z,h):
     root=Vector((x,d,z-.044))
     tilt=Vector((grove.uniform(-.083,.091),grove.uniform(-.064,.036),1))*h
     trunk=root+tilt*.817
-    palms.tube(root,trunk,r,'Date palm',r*.724,n=8)
-    for i in range(12):
-        a=root+tilt*(.024+i*.063)
-        palms.tube(a,a+tilt*.019,r*(.979-.021*i),'Dry frond',r*(1.103-.02*i),n=7)
+    palm_stem(palms,root,tilt,r)
     palms.tube(trunk-tilt*.111,trunk+tilt*.041,r*1.583,'Teak',r*1.977,n=9)
     for j in range(count):
         t=2.399*j+grove.uniform(-.17,.17)
@@ -1000,7 +1031,9 @@ def palm(x,d,z,h):
 
 def flush_palms():
     global palms
-    palms.draw('Promenade leaves • palm trunks',0,0,0)
+    # The long trunks stay rigid, with the moving fronds attached at
+    # the crown. A leaf card blurred and bowed the stems in parallax.
+    palms.draw('Promenade • palm trunks',0,0,0)
     palms=city_parts()
     fronds.flush('Promenade leaves • palm fronds')['breeze']=.447
 
@@ -1140,6 +1173,7 @@ def crownlet(c,r,h,shade,detail):
 
 
 def tree(x,d,z,h,spread=1,pine=False,tone=None,fine=False):
+    span = TreeSpan(x, d, z, leaves, branches)
     base=Vector((x,d,z-.121))
     fork=base+Vector((woods.uniform(-.037,.049),-.017,.507 if pine else .29))*h
     branches.tube(base,fork,.042*h,'Oak',.023*h,n=5)
@@ -1158,12 +1192,14 @@ def tree(x,d,z,h,spread=1,pine=False,tone=None,fine=False):
             branches.tube(joint,tip,h*.009,'Oak',h*.004,n=4)
         r=h*woods.uniform(.173,.249)
         crownlet(xyz(*tip),r*spread,(.519 if pine else .967)*r,shade,fine)
+    span.finish()
 
 
 shade_pine=(0,6,2)
 
 
 def cypress(x,d,z,h,spread=1):
+    span = TreeSpan(x, d, z, leaves, branches)
     shade=woods.choice([(0,1,4),(0,2,4),(1,4,5),(0,1,8),(1,7,8)])
     r=woods.uniform(.066,.104)*h*spread
     branches.vertical(x,d,z-.127,z+.824*h,.214*r,'Oak',.071*r,n=5)
@@ -1186,6 +1222,7 @@ def cypress(x,d,z,h,spread=1):
             edge=v*.49
             leaves.face([core,core+edge+up*h*.047,tip,core-edge+up*h*.047],
                         woods.choice((tone,tone,shade[2])))
+    span.finish()
 
 
 # Maritime pines, cypresses and broad-leaved evergreens in the little
@@ -1202,7 +1239,7 @@ for u,v,h in [(7.417,1.087,2.417),(7.219,.716,2.81),(8.274,3.814,2.614),
     cypress(*site(u,v,.031),h)
 flush()
 parks=Random(3547)
-for U in (-17.384,2.841,17.774,37.79):
+for U in (-17.384,3.151,17.516,37.79):
     for j in range(15):
         u=U+parks.uniform(-.176,.214)
         v=j*2.817+1.016
@@ -1219,7 +1256,7 @@ for U in (-17.384,2.841,17.774,37.79):
 flush()
 for i in range(120):
     # Each line follows a cross street between the apartment blocks.
-    u=parks.uniform(-41,45)
+    u=-37.741+7.13*(i//10)+parks.uniform(-2.87,2.89)
     v=16.171+4.613*(i%10)
     x,d,z=site(u,v,.021)
     if abs(x)>43 or d>31.316 or d<1.171 or abs(u-4.413)<1.233:
@@ -1445,7 +1482,7 @@ for i in range(-11,12):
     u=.141+i*4.931
     if min(abs(u-x) for x in walk)<.441:
         u-=.761
-    garden_lamp(p,u,-9.113,1.447,i%3==0)
+    garden_lamp(p,u,-9.071,1.447,i%3==0)
 for i,u in enumerate((-39.117,-32.441,-26.073,-20.737,-16.116,-11.726,-7.332,
                       -2.816,1.716,5.941,10.314,15.142,18.117,22.742,26.117,
                       31.041,36.621,41.476,46.831)):
@@ -1493,11 +1530,11 @@ walkers=[]
 for i in range(-19,23):
     u=i*2.134+guests.uniform(-.481,.544)
     n=guests.choice((1,2,2,3))
-    walkers.append((*site(u,-9.313,.013),n))
+    walkers.append((*site(u,-9.371,.013),n))
 for u,v,n in [(-23.683,-2.411,3),(-16.316,-2.131,2),(-12.147,-2.514,2),
               (-9.141,-2.873,1),(-6.711,-2.447,2),(-5.443,-3.017,2),
               (-3.314,-2.541,3),(-.617,-2.134,1),(.181,-2.416,2),
-              (1.637,-2.411,2),(2.876,-2.331,1),(3.237,.131,2),(2.334,1.337,2),
+              (1.391,-2.837,2),(2.876,-2.331,1),(3.237,.131,2),(2.334,1.337,2),
               (2.137,3.116,1),(2.776,6.174,2),(5.176,-2.443,2),(7.673,-2.881,2),
               (9.753,-2.637,3),(11.147,-2.317,1),(13.173,-2.81,2),
               (17.429,-2.414,1),(19.117,-3.114,2),(25.763,-2.177,3),(29.617,-2.634,2),
@@ -1508,7 +1545,13 @@ for u,v,n in [(-30.441,-14.313,2),(-22.646,-13.741,1),(-18.317,-14.331,2),
               (4.537,-14.317,2),(7.337,-14.163,1),(10.163,-14.774,2),
               (14.227,-13.481,3),(17.247,-12.674,2),(27.314,-12.217,2)]:
     walkers.append((*site(u,v,shore_height(u,v)-level),n))
-strollers('Promenade • visiteurs',4197,walkers,clothes,.387)
+
+def walkway(x,d,z):
+    u,v=street(x,d)
+    return shore_height(u,v) if v<seawall else z
+
+
+strollers('Promenade • visiteurs',4197,walkers,clothes,.387,ground=walkway)
 
 
 
@@ -1619,7 +1662,7 @@ def bicycle(u,v,jersey,heading):
     p.tube((-.074,0,.241),(.027,0,.354),.049,jersey,n=6)
     p.vertical(.047,0,.363,.434,.041,'c98961',.037,n=6)
     p.vertical(.051,0,.407,.457,.057,'Ivory',.036,n=7)
-    draw(p,'Promenade • cycliste',u,v,.027,heading)
+    draw(p,'Promenade • cycliste',u,v,.019,heading)
 
 
 for u,v,m in [(-16.331,-8.626,'Red cloth'),(-9.178,-8.31,'Lemon'),

@@ -46,7 +46,7 @@ const dashboard = createDashboard();
 let wide=false, wire=false, playing=true, baked=true, token=0, elapsed=0, last=0;
 let lamps=[], spinning=[], movingCasters=[], gradients=[], pair='', mapTicket=0, dirty=true;
 const maps = new Map();
-let homeDir, uniforms, vehicle, activePair='';
+let homeDir, homeEye, uniforms, vehicle, activePair='';
 const vec = arr => new T.Vector3(...arr);
 const rgb = arr => new T.Color(...arr);
 const setStatus = message => $('status').textContent = message;
@@ -144,6 +144,7 @@ function reset(projector=false) {
     controls.update();
     camera.updateMatrixWorld();
     homeDir=camera.getWorldDirection(new T.Vector3());
+    homeEye=camera.position.clone();
     resize();
 }
 
@@ -238,6 +239,7 @@ function prepare() {
     model.traverse(obj=>{if(obj.isMesh)meshes.push(obj);});
     for(const obj of meshes) {
         triangles+=obj.geometry.index.count/3;
+        if(obj.material.name==='Solar limb')obj.userData.sunset=obj.position.clone();
         if(obj.userData.vehicle) {
             // The moving meshes need their own live material, even where
             // their paint is shared with a stationary building or tower.
@@ -255,6 +257,7 @@ function prepare() {
     lamps.forEach((lamp,i)=>{
         const bulb=bulbs[i];
         lamp.userData.energy=bulb?bulb[2]:0;
+        lamp.userData.powers=bulb?.[3];
         if(bulb) {lamp.position.copy(vec(bulb[0]));lamp.color.copy(rgb(bulb[1]));}
     });
     // One projector depth pass prevents the sun-facing material from wrapping
@@ -280,6 +283,7 @@ function prepare() {
         flow:{value:plume?new T.Vector3(...plume):new T.Vector3()},
         vent:{value:plume?new T.Vector2(plume[3],plume[4]??plume[3]):new T.Vector2()},
         crop:{value:wide?0:.22}, frontDepth:{value:depthTarget.depthTexture},
+        travel:{value:new T.Vector2(homeEye.distanceTo(controls.target),0)},
         extent:{value:new T.Vector2(...model.userData.span)},
         cityExtent:{value:new T.Vector2(42.24,44.7).multiplyScalar(model.userData.coverage)},
         optic:{value:project(2.34,.97,7.67)},
@@ -314,9 +318,11 @@ function prepare() {
             if(obj.castShadow)movingCasters.push(obj);
             continue;
         }
+        const airlight=mat.userData.airlight;
+        if(airlight)mat.color.multiplyScalar(1-airlight.amount);
         const grain=mat.userData.grain || [1,1,1];
         const dark=mat.userData.dark || mat.color.toArray();
-        const noise=!!mat.userData.grain && !backdrop;
+        const noise=!!mat.userData.grain && (!backdrop||!!airlight);
         const gradient=mat.userData.gradient;
         let haze;
         if (gradient) {
@@ -330,7 +336,9 @@ function prepare() {
         }
         mat.customProgramCacheKey=()=>[wind,swell,water,noise,gradient?.stops.length,falls,foam,hasCanopy,!!plume,city,sky,glass,beacon,receiver,towerLights].join('-');
         mat.onBeforeCompile=shader=>{
-            Object.assign(shader.uniforms,uniforms,haze,{grain:{value:vec(grain)},shade:{value:rgb(dark)}});
+            const shade=rgb(dark);
+            if(airlight)shade.multiplyScalar(1-airlight.amount);
+            Object.assign(shader.uniforms,uniforms,haze,{grain:{value:vec(grain)},shade:{value:shade}});
             shader.vertexShader='varying vec4 bakeCoord; varying vec3 site; uniform mat4 projector; uniform float clock,projectionWeight;\n'+
                 shader.vertexShader.replace('#include <begin_vertex>', `
                     #include <begin_vertex>
@@ -349,7 +357,7 @@ function prepare() {
             shader.fragmentShader=`
                 varying vec4 bakeCoord;
                 varying vec3 site;
-                uniform vec2 cityExtent, optic, receiverPos;
+                uniform vec2 cityExtent, optic, receiverPos, travel;
                 uniform sampler2D frontDepth,base0,base1,leaf0,leaf1;
                 uniform float blend,projectionWeight,crop,clock;
                 uniform vec3 grain,shade,flow;
@@ -393,8 +401,9 @@ function prepare() {
                 ${gradient?`
                     float elevationFraction=clamp((site.y-elevation.x)/(elevation.y-elevation.x),0.,1.);
                     gl_FragColor.rgb=mix(bands[0],bands[1],smoothstep(0.,stops.x,elevationFraction));
+                    ${gradient.stops.length>=3?`
+                        gl_FragColor.rgb=mix(gl_FragColor.rgb,bands[2],smoothstep(stops.x,stops.y,elevationFraction));`:''}
                     ${gradient.stops.length===4?`
-                        gl_FragColor.rgb=mix(gl_FragColor.rgb,bands[2],smoothstep(stops.x,stops.y,elevationFraction));
                         gl_FragColor.rgb=mix(gl_FragColor.rgb,bands[3],smoothstep(stops.y,1.,elevationFraction));`:''}`:''}
                 #include <tonemapping_fragment>
             `).replace('#include <colorspace_fragment>',`
@@ -405,10 +414,15 @@ function prepare() {
                     gl_FragColor.rgb=mix(gl_FragColor.rgb,air.rgb,.09+.49*fresnel);`:''}
                 vec3 uvw=bakeCoord.xyz/bakeCoord.w*.5+.5;
                 vec2 st=uvw.xy;
-                if(projectionWeight>0. && all(greaterThan(st,vec2(0.))) && all(lessThan(st,vec2(1.)))) {
+                if(projectionWeight>0. && bakeCoord.w>0. && all(greaterThan(st,vec2(0.))) && all(lessThan(st,vec2(1.)))) {
                     float diff=uvw.z-texture2D(frontDepth,st).x;
                     // At the exact camera, multisample edges may straddle a depth jump.
-                    float visibility=1.-smoothstep(.00019,.001,abs(diff))*(1.-smoothstep(.991,1.,projectionWeight));
+                    float visibility=1.-smoothstep(.00019,.001,abs(diff))*smoothstep(0.,.12,travel.y);
+                    // The sky behind a spire separates much faster than the
+                    // street at the pivot. Fade the exposed layers together
+                    // before the depth mask itself becomes a second spire.
+                    float parallax=abs(1.-travel.x/bakeCoord.w)*travel.y;
+                    visibility*=1.-smoothstep(.04,.55,parallax);
                     // Feather the edge of the projector. A hard rectangle on
                     // the water is particularly visible when orbiting the rig.
                     vec2 margin=min(st,1.-st);
@@ -625,9 +639,26 @@ function updateTime() {
     ambient.color.copy(rgb(a.sky).lerp(rgb(b.sky),t));
     ambient.intensity=2.25*T.MathUtils.lerp(a.gain,b.gain,t)+.42;
     scene.background=ambient.color.clone().multiplyScalar(.75);
+    // Older review caches only store an evening value.
     const dim=1.18-Math.min(1,light.intensity/7);
-    lamps.forEach(lamp=>lamp.intensity=lamp.userData.energy*.16*dim);
-    model.traverse(o=>{if(o.isMesh)o.material.emissiveIntensity=(o.material.userData.glow||0)*dim;});
+    lamps.forEach(lamp=>{
+        const {powers,energy}=lamp.userData;
+        lamp.intensity=.16*(powers?T.MathUtils.lerp(powers[i],powers[j],t):energy*dim);
+    });
+    model.traverse(o=>{
+        if(!o.isMesh)return;
+        if(o.userData.sunset&&a.discOffset){
+            o.position.fromArray(a.discOffset).lerp(vec(b.discOffset),t).add(o.userData.sunset);
+        }
+        const mat=o.material, {airlight:mist,emission}=mat.userData;
+        if(mist){
+            mat.emissive.fromArray(mist.colors[i]).lerp(rgb(mist.colors[j]),t);
+            mat.emissiveIntensity=mist.amount;
+        }else if(emission){
+            mat.emissive.fromArray(emission[i]).lerp(rgb(emission[j]),t);
+            mat.emissiveIntensity=1;
+        }else mat.emissiveIntensity=(mat.userData.glow||0)*dim;
+    });
     for (const {gradient,bands} of gradients) {
         for(let k=0;k<gradient.stops.length;k++){
             bands[k].fromArray(gradient.colors[i][k]).lerp(rgb(gradient.colors[j][k]),t);
@@ -664,10 +695,15 @@ function frame(now) {
         pivot.position.lerpVectors(from,to,phase);
     }
     uniforms.clock.value=elapsed;
-    const dot=camera.getWorldDirection(new T.Vector3()).dot(homeDir);
-    // The light maps are valid close to the reference camera. Fade to
-    // the studio materials before the backs of buildings become visible.
-    const alignment=T.MathUtils.smoothstep(dot,.982,.99996);
+    // Measure camera travel on the original sensor plane. A pan or
+    // dolly can uncover geometry even with no change in view direction.
+    const shift=camera.position.clone().sub(homeEye);
+    const forward=shift.dot(homeDir);
+    const lateral=shift.addScaledVector(homeDir,-forward).length();
+    const {focal,span}=model.userData;
+    const travel=uniforms.travel.value;
+    travel.y=(focal*lateral+Math.max(...span)*.5*Math.abs(forward))/travel.x;
+    const alignment=1-T.MathUtils.smoothstep(travel.y,0,12);
     const air=scene.background;
     uniforms.air.value.set(air.r,air.g,air.b,wire?1:alignment);
     uniforms.projectionWeight.value=baked&&!wire&&activePair?alignment:0;

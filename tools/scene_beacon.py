@@ -1,7 +1,7 @@
 """Lighthouse and skerries. Built with the shared helpers in landscapes.py."""
 from math import radians
 from country_homes import Frame, finish
-from hillside import aim_camera, color, key, moments, palettes
+from hillside import aim_camera, bevel, color, key, moments, palettes
 
 # The mastheads, lantern and near end of the wooden landing all sit in
 # the gap between price and chart. Leave space between the tower and sails.
@@ -71,6 +71,8 @@ def cottage(x,y,z,w,l,h):
                 (a,b,.137),'Clinker' if (i+side)%3 else 'Oxide',.006)
     box(flue+up*.876,(.55,.58,.119),'Basalt',.018)
     column(flue.x,flue.y,flue.z+.927,.146,.192,'Clinker',.126)
+    flashing=box(flue-up*(1.4*rise/(l/2)-.103),(.632,.786,.046),'Slate')
+    flashing.rotation_euler.x=-angle
 
     panes=Batch([glazing])
     def wall(cx,cy,rot,width,openings):
@@ -147,10 +149,24 @@ def cottage(x,y,z,w,l,h):
 # The granite outcrop drops away unevenly beneath a thin layer of turf.
 group('09  •  Skerries light')
 water(-1.33, near=-106, far=52, setback=distance-focus+8)
+jetty_angle=-.237
+across=xyz(cos(jetty_angle),sin(jetty_angle),0)
+outward=across.cross(up)
+landing=xyz(1.23,-4.54,0)
+
+
+def jetty(x,d,z):
+    return landing+across*x+outward*d+up*z
+
+
 def turf(x,d):
     edge=sqrt((x/8.53)**2+(d/5.37)**2)
     edge+=.024*sin(x*2.1+d*.43)+.037*sin(d*2.26-x*.7)
-    return .061+.035*sin(x*1.8+d)-.024*sin(d*2.66-x)-24*max(0,edge-.78)**2
+    z=.061+.035*sin(x*1.8+d)-.024*sin(d*2.66-x)-24*max(0,edge-.78)**2
+    # Cut a shallow notch in the turf for the stringers and lowest step.
+    p=xyz(x,d,0)-landing
+    t=max(0,min(1,(1.75-abs(p.dot(across)))/.51))
+    return z+t*t*(3-2*t)*min(0,-.415-.58*p.dot(outward)-z)
 def island(i,j):
     x,d=i*.2-11,j*.18-7.1
     return xyz(x,d,turf(x,d))
@@ -324,15 +340,16 @@ lamp('Doorway',p+xyz(.028,-.176,0),24,.23)
 
 # Plank landing set slightly across the inlet. Bare rock frames the approach.
 group('09  •  Timber landing')
-def jetty(x,d,z):
-    return xyz(1.23+x*.972-d*.235,-4.54-x*.235-d*.972,z)
 for i in range(43):
-    box(jetty(0,i*.225,-.269),(2.06,.217,.142),choose([wood,'Floor',oak]),.015,-yaw-.237)
-for x in [-.83,.83]:
-    box(jetty(x,4.72,-.47),(.19,9.77,.25),wood,.017,-yaw-.237)
-    for i in range(5):
-        p=jetty(x*1.34,i*2.28,-1.67)
+    box(jetty(0,i*.225,-.269),(2.06,.217,.142),choose([wood,'Floor',oak]),.015,jetty_angle-yaw)
+for x in (-.83,.83):
+    box(jetty(x,4.72,-.46),(.19,9.77,.25),wood,.017,jetty_angle-yaw)
+for i in range(5):
+    box(jetty(0,i*2.28,-.664),(2.26,.224,.189),wood,.014,jetty_angle-yaw)
+    for x in (-1.11,1.11):
+        p=jetty(x,i*2.28,-1.67)
         rod(p,p+up*2.1,.114,wood,.108,14)
+        rod(p+up*.936,p+up*1.075,.127,trim,n=14)
 group('10  •  Bollards and hawsers')
 surface('Hemp','d8bb86',texture=('9c7238',(5,7,6),.004))
 for x in [-1.11,1.11]:
@@ -351,10 +368,12 @@ for x in [-1.11,1.11]:
             for j in range(11):
                 rod(rope(j/11),rope((j+1)/11),.028,'Hemp',n=7)
         prev=p
-# A cork life ring hangs on the seaward face of the middle bollard.
-center=jetty(1.274,4.62,.028)
-tangent=xyz(.77,.638,0)
-normal=xyz(.638,-.77,0)
+# Hang the life ring from the outer face of the middle bollard.
+center=jetty(1.308,4.56,.028)
+tangent=-outward
+normal=across
+rod(jetty(1.11,4.56,.235),jetty(1.394,4.56,.235),.029,trim)
+rod(jetty(1.394,4.56,.235),jetty(1.394,4.56,.338),.026,trim)
 vertices,faces,colors=[],[],[]
 for i in range(48):
     radial_axis=tangent*cos(i*pi/24)+up*sin(i*pi/24)
@@ -366,10 +385,35 @@ for i in range(48):
         faces.append((a+j,b+j,b+(j+1)%10,a+(j+1)%10))
         colors.append(int(i%12<3))
 mesh('Life ring',vertices,faces,['Red ochre','Limewash'],True,colors)
-for x,d,z,w,skew in [(1.32,-4.25,-.072,1.94,-.17),(1.39,-3.84,.012,1.91,-.094),
-                   (1.51,-3.39,.045,1.76,.01),(1.75,-2.94,.042,1.57,.06),
-                   (2.04,-2.51,.04,1.51,.104),(2.27,-2.08,.049,1.51,.096)]:
-    box(xyz(x,d,z),(w,.486,.176),'Sandstone',.039,-yaw+skew)
+
+
+def flagstone(outline,top,bed):
+    # Fit the flags edge to edge, with narrow sand joints. The lower
+    # part of the flight bears on rock on both sides of the landing.
+    centre=sum(outline,Vector())/len(outline)
+    rim=[p.lerp(centre,.023) for p in outline]
+    n=len(rim)
+    vertices=[p+up*h for h in (bed,top) for p in rim]
+    faces=[tuple(reversed(range(n))),tuple(range(n,2*n))]
+    for i in range(n):
+        j=(i+1)%n
+        faces.append((i,j,n+j,n+i))
+    bevel(mesh('Landing stone',vertices,faces,'Sandstone'),.021)
+
+
+edges=[]
+for x,d,width,a in [(1.257,-4.43,2.025,jetty_angle),(1.38,-4.03,1.96,-.275),
+                    (1.56,-3.596,1.82,-.327),(1.81,-3.188,1.73,-.365),
+                    (2.07,-2.769,1.625,-.236),(2.267,-2.381,1.587,-.15),
+                    (2.34,-1.955,1.54,0)]:
+    edges.append([xyz(x+s*width*cos(a)/2,d+s*width*sin(a)/2,0) for s in (-1,1)])
+for j,h in enumerate((-.057,.077,.124,.144,.158,.17)):
+    flagstone(edges[j]+edges[j+1][::-1],h,(-.84,-.462,-.194,-.113,-.103,-.101)[j])
+# Short spur from the cottage's oak threshold to the bend in the path.
+def doorstep(v):
+    return [Vector((-1.27+u,-1.7-v,0)) for u in (-.552,.552)]
+flagstone(doorstep(.49)[::-1]+doorstep(.876),.144,-.094)
+flagstone(doorstep(.876)[::-1]+[e[0] for e in edges[2:5]],.131,-.096)
 
 # Two sloops and a single-sailed dinghy crossing the inlet.
 group('10  •  Sailing boats')
@@ -382,7 +426,8 @@ def tender():
     """A clinker-built rowing boat on two short painters."""
     # Point the bow out from the piles. The sheer lifts towards both ends.
     x,v=-2.611,5.853
-    f=Frame('Keeper’s tender',1.23+x*.972-v*.235,-4.54-x*.235-v*.972,-1.333,-124.)
+    p=jetty(x,v,-1.333)
+    f=Frame('Keeper’s tender',p.dot(xyz(1,0,0)),p.dot(xyz(0,1,0)),p.z,-124.)
     surface('Hull • varnished oak','b56428',.396,texture=('773514',(1.6,3.1,9.),.01))
     surface('Hull • honey rail','e9b451',.39,texture=('bf7533',(1.5,3.,11.),.01))
     surface('Hull • claret','a42922',.413,texture=('7b2419',(2.3,2.1,7.),.011))
@@ -552,11 +597,23 @@ for i in range(1580):
     h = rand(.36,1.02)*(.91+.3*sin(.87*x)+.37*sin(.33*x+.43*s))
     if h<.32: continue
     p = coast(x,s)-up*.1
-    for k in range(2):
-        base = [p+up*(.32*k*h)+xyz(cos(j*pi*.4+k),sin(j*pi*.4+k),0)*(.29-.09*k)*h
-                for j in range(5)]
-        for j in range(5):
-            woods.face([base[j-1],base[j],p+up*(.71+.29*k)*h],choose([0,1,1,2]))
+    # Stagger the whorls on the skyline. A shorter upwind side and
+    # irregular tips break up the rows of identical cones in the bay.
+    lean=xyz(.132*sin(3.21*i)+.053,.081*cos(.57*i),0)
+    span=.27+.063*sin(i*.735)
+    for k in range(4):
+        foot=.181*k
+        top=.54+.153*k
+        tip=p+h*(up+lean)*top
+        base=[]
+        for j in range(8):
+            a=j*pi/4+i*1.83+k*.943
+            width=span*(1-.171*k)*(1-.235*(j%2)+.13*sin(3*a+k))
+            z=foot+.093*(j%2)+.04*sin(5*a)
+            base.append(p+h*((up+lean)*z+xyz(width*cos(a),width*sin(a),0)))
+        for j in range(8):
+            shade=(i+j//2+k)%2 + int(k>=2)
+            woods.face([base[j-1],base[j],tip],shade)
 woods.flush('Coastal woodland')
 
 # A soft tidal line breaks up the lip of the far terrain. Nest a lighter

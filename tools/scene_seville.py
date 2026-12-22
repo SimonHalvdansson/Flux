@@ -8,8 +8,9 @@ from math import atan2, hypot, radians, tan
 from mathutils.noise import noise
 from random import Random
 from city_districts import District
-from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers, tricolour
-from hillside import aim_camera, color, foliage, key, moments
+from city_plots import fit_plot
+from civic import arch, archivolt, frieze, lathe, palm_stem, polygon, rings, strollers, tricolour
+from hillside import TreeSpan, aim_camera, color, foliage, key, moments
 
 incline=11.11
 distance=254
@@ -103,7 +104,7 @@ surface('Distant pane','dd8444',.321,.265,('613327',(4.112,1.117,.76),.009),.419
 surface('Beacon','ffbd5c',.271,.278,glow=3.778)
 surface('Warm lantern','ffe7a4',.283,.142,glow=4.781)
 surface('Shade lamp','ffb95d',.298,.142,glow=2.714)
-surface('Tile roof','b87c49',.671,texture=('5a4634',(4.331,2.133,3.41),.021))
+city_bond(surface('Tile roof','b87c49',.671,texture=('5a4634',(4.331,2.133,3.41),.021)),course=.112)
 
 
 def checks(name,step,tint):
@@ -323,21 +324,33 @@ def loggia(p,x,y,z,w,spring,rise,top,detailed,upper=False):
         lattice(p,x,y-.038,z+.044,w-.36,.414,6,'Marble shade','Warm stone',False)
 
 
-def clay_roof(p,w,L,z,rise,detailed):
-    # The shallow hips of the tiled roof. Alternating glazed ribs
-    # follow the slope and stop at a continuous raised ridge.
-    x=w/2
-    u=x+.126
-    v=L*.484
-    p.add([(a,b,h) for a in (-u,u) for b,h in [(-.189,z),(v,z+rise),(L+.137,z)]],
-          [(0,3,4,1),(1,4,5,2),(0,1,2),(3,5,4)],'Tile roof')
-    rod(p,-u,v,z+rise,u,v,z+rise,.063,'Azul',6)
-    n=max(5,round(w/.136))
-    if detailed:
-        for j in range(n):
-            a=(j+.5)*2*u/n-u
-            rod(p,a,-.191,z+.011,a,v,z+rise+.013,.031,
-                'Lake blue' if j%8 in (1,2) else 'Indigo' if j%8==0 else 'Fired clay',4)
+def clay_roof(p,delta,L,z,rise,detailed):
+    # The eaves describe a smaller circle than the ridge. Let the tiles
+    # fan out so neighbouring bays meet along the same radial seam.
+    front,crest,rear=-.189,L*.484,L+.137
+    def span(y):
+        return (radius+y)*tan(delta/2)
+    def strip(a,b,h,k,m):
+        p.add([(u*span(y),y,Z+lift) for u,lift,y,Z in
+               [(a,h,front,z),(b,k,front,z),(b,k,crest,z+rise),(a,h,crest,z+rise)]],
+              [(0,1,2,3)],m)
+
+    p.add([(-span(crest),crest,z+rise),(span(crest),crest,z+rise),
+           (span(rear),rear,z),(-span(rear),rear,z)],[(0,1,2,3)],'Tile roof')
+    rod(p,-span(crest),crest,z+rise,span(crest),crest,z+rise,.063,'Azul',8)
+    if not detailed:
+        strip(-1,1,0,0,'Tile roof')
+        return
+    n=max(5,round(2*span(crest)/.136))
+    for j in range(n):
+        a,b=2*j/n-1,2*(j+1)/n-1
+        mid=(a+b)*.5
+        w=.205*(b-a)
+        glaze='Lake blue' if j%8 in (1,2) else 'Indigo' if j%8==0 else 'Fired clay'
+        strip(a,mid-w,0,0,'Tile roof')
+        strip(mid-w,mid,0,.033,glaze)
+        strip(mid,mid+w,.033,0,glaze)
+        strip(mid+w,b,0,0,'Tile roof')
 
 
 def bench_panel(p,w,i,detailed):
@@ -399,7 +412,7 @@ def wing(a,b,first):
             p.block(u,-.149,3.585,w*.338,.153,.071,'Sill')
             p.block(u,-.158,3.869,.028,.023,.497,'Wood')
         cornice(p,0,1.726,4.171,W+.117,3.921)
-        clay_roof(p,W+.044,3.894,4.386,.862,detailed)
+        clay_roof(p,delta,3.894,4.386,.862,detailed)
         lattice(p,0,-.229,1.133,w-.173,.346,7,'Warm stone','Cobalt',False)
         bench_panel(p,w,i,detailed)
         place(p,'Plaza • gallery and province',t,radius,paving+.024)
@@ -539,9 +552,13 @@ for s in (-1,1):
         for u in (-.117,.117):
             marble(p,s*5.593+u,-.104,z,h,.106,True)
 # Triple stepped plinth and grand stair, with blue handrails.
+def stair(j):
+    return front-.462-.272*j,1.193-(j+1)*.131
+
+
 for j in range(9):
-    h=1.193-(j+1)*.131
-    p.block(0,-.462-.272*j,.5*h-.013,4.19,.298,h+.049,'Marble shade')
+    v,h=stair(j)
+    p.block(0,v-front,.5*h-.013,4.19,.298,h+.049,'Marble shade')
 for s in (-1,1):
     x=s*2.176
     polygon(p,[(x-.139,.091),(x+.139,.091),(x+.139,1.596),(x-.139,1.596)],-.622,.419,'Carmona')
@@ -754,7 +771,15 @@ for j,a in enumerate(bridges):
             v=-v
         footpaths.append((*on_bridge(a,x,v,over(x)+.009),n))
 palette=['57303a','904737','fbdeac','eaa245','417479','c34329','fff1dc','39486c']
-strollers('Bridge walkers',353,footpaths,palette,.486)
+def bridge_surface(x,d,z):
+    # Project each footfall along its bridge. Using the group centre
+    # alone leaves one walker floating on the steep approaches.
+    dx,dy=x-centre[0],d-centre[1]
+    a=min(bridges,key=lambda t:abs(atan2(dx,dy)-azimuth-t))
+    return over(dx*sin(azimuth+a)+dy*cos(azimuth+a)-waterline)
+
+
+strollers('Bridge walkers',353,footpaths,palette,.486,ground=bridge_surface)
 
 group('14  •  North and south towers')
 # The towers mark the ends of the crescent. The upper belfry is
@@ -1084,16 +1109,20 @@ def skyline(X,U,d,h,L,section):
         w=min(town.uniform(1.761,3.183),U-x)
         H=h*town.uniform(.744,1.261)
         q=town.choice(('hip','flat','gable','hip','flat'))
-        section.house(x+w/2,d+town.uniform(-.317,.267),paving,w,L,H,2 if H<2.43 else 3,
-                      town.choice(walls),town.choice(roofs),town.uniform(-.312,.391),style=q,
-                      rise=town.uniform(.334,.611),bays=max(2,round(w/.663)),chimneys=1)
+        depth=d+town.uniform(-.097,.103)
+        wall,roof=town.choice(walls),town.choice(roofs)
+        turn=town.uniform(-.164,.177)
+        width,length=fit_plot(w,L,turn)
+        section.house(x+w/2,depth,paving,width,length,H,2 if H<2.43 else 3,
+                      wall,roof,turn,style=q,rise=town.uniform(.334,.611),
+                      bays=max(2,round(width/.663)),chimneys=1)
         x+=w+town.uniform(.067,.167)
 
 
 for d,h in [(40.136,1.364),(37.127,1.584),(34.137,1.927)]:
     skyline(-58,58,d,h,2.137,far)
-for l,r,d,h in [(-57,1.141,30.734,1.927),(12.127,56,30.734,2.374),(-56,3.146,26.811,2.294),
-                (7.113,58,26.531,2.417),(-56,5.238,22.736,2.899),(-56,-1.337,18.237,2.644),
+for l,r,d,h in [(-57,1.141,30.734,1.927),(12.127,56,30.734,2.374),(-56,.613,26.811,2.294),
+                (7.113,58,26.531,2.417),(-56,5.238,22.736,2.899),(-56,-2.671,18.237,2.644),
                 (-56,-9.742,14.564,2.773),(-56,-16.131,10.763,2.667),(-56,-22.619,6.431,2.996),
                 (-56,-26.631,2.188,2.881),(-56,-30.172,-1.892,3.113),(-56,-31.691,-6.434,3.663),
                 (-56,-31.521,-13.346,3.683),(-56,-32.218,-20.114,4.249),
@@ -1150,6 +1179,7 @@ def spray(bud,r,h,shade,fine):
 
 
 def shade_tree(x,d,z,h,spread=1,yellow=False):
+    span = TreeSpan(x, d, z, crowns, branches)
     base=Vector((x,d,z-.071))
     fork=base+Vector((.021,-.008,.383))*h
     branches.tube(base,fork,.028*h,'Bark',.017*h,n=7)
@@ -1179,6 +1209,7 @@ def shade_tree(x,d,z,h,spread=1,yellow=False):
                 edge=side*r*twigs.uniform(.079,.164)
                 heart=bud.lerp(end,.497)+up*.081*r
                 crowns.face([bud,heart-edge,end,heart+edge],twigs.choice(shade))
+    span.finish()
 
 
 def leaves_flush():
@@ -1197,6 +1228,7 @@ pots=city_parts()
 
 
 def fruit_tree(x,d,z,h,planted=True):
+    span = TreeSpan(x, d, z, crowns, branches)
     # Round, grafted heads on forked trunks. Small clusters of fruit
     # sit just outside the foliage on the underside of each spray.
     k=h/3
@@ -1228,6 +1260,7 @@ def fruit_tree(x,d,z,h,planted=True):
             mat=tree_rng.choice(['Bitter orange','Golden rind','Bitter orange','Blood orange'])
             lathe(oranges,seed.x,seed.y,[(seed.z+b*R,c*R) for b,c in
                                          [(-.917,.449),(-.066,1.),(.889,.514)]],mat,5)
+    span.finish()
 
 
 for j,t in enumerate((-84,-77,-71,-57,-51,-43,-36,-29,-23,-9,-2,5,11,
@@ -1267,10 +1300,7 @@ def palm(x,d,z,h):
     root=Vector((x,d,z-.044))
     tilt=Vector((grove.uniform(-.083,.091),grove.uniform(-.064,.036),1))*h
     trunk=root+tilt*.817
-    palms.tube(root,trunk,r,'Date palm',r*.724,n=8)
-    for i in range(18):
-        a=root+tilt*(.024+i*.041)
-        palms.tube(a,a+tilt*.019,r*(.979-.013*i),'Dry frond',r*(1.081-.011*i),n=7)
+    palm_stem(palms,root,tilt,r)
     palms.tube(trunk-tilt*.111,trunk+tilt*.041,r*1.583,'Wood',r*1.977,n=9)
     for j in range(22):
         t=2.399*j+grove.uniform(-.17,.17)
@@ -1302,37 +1332,48 @@ def palm(x,d,z,h):
                 fronds.face([base,mid-q,end,mid+q],body if k%4 else tip)
 
 
-for x,d,h in [(-26.473,-28.61,7.334),(-31.474,-20.47,6.41),(-32.716,-3.697,6.218),
-              (-31.882,2.078,5.424),(-25.396,7.236,5.133),(-20.439,10.631,5.637),
-              (-13.552,12.447,5.117),(-27.841,-39.361,6.621),(-27.181,-45.941,7.68),
-              (-13.139,-39.483,5.793),(31.471,-12.616,6.211),(34.177,-16.732,6.774)]:
+boulevard=[(-28.473,-28.61,7.334),(-31.474,-19.09,6.41),(-32.716,-3.697,6.218),
+           (-31.882,.172,5.424),(-25.396,8.573,5.133),(-20.439,12.617,5.637),
+           (-13.552,12.447,5.117),(-27.841,-39.361,6.621),(-27.181,-45.941,7.68),
+           (-13.139,-39.483,5.793),(31.471,-12.616,6.211),(32.771,-15.217,6.774)]
+for x,d,h in boulevard:
     palm(x,d,paving,h)
-for u,v,h in [(-41.813,-11.432,6.893),(-28.141,-14.222,5.827),(-17.531,-14.264,5.317),
+for u,v,h in [(-41.813,-11.432,6.893),(-28.141,-14.222,5.827),(-17.531,-13.528,5.317),
               (-9.819,-14.668,5.712),(-3.627,-13.937,5.431),(4.831,-14.017,5.127),
-              (-54.476,-33.927,7.927),(-62.77,-29.134,7.912),(-44.71,-43.298,5.719)]:
+              (-54.476,-31.637,7.927),(-62.77,-29.134,7.912),(-44.71,-43.298,5.719)]:
     palm(*local(u,v,paving),h)
 for t,r,h in [(-73.61,37.21,5.173),(-39.117,36.193,4.311),
               (13.774,36.632,3.797),(24.871,36.616,4.213),(39.3,36.143,3.842)]:
     palm(*radial(radians(t),r,paving),h)
-palms.draw('Laranjeiras • feather palms',0,0,0)
+palms.draw('Plaza • feather palm trunks',0,0,0)
 fronds.flush('Laranjeiras • fronds')['breeze']=.428
 
 # The park has two long walks crossing the avenue under the palms.
 # Trim paving and planting against the frame in camera coordinates.
-for v in (-19.841,-34.017,-56.289,-78.113,-96.971):
+crossings=(-19.841,-34.017,-56.289,-78.113,-96.971)
+avenues=(-92.119,-76.08,-61.81,-46.841,-31.731,-16.433,-1.312)
+hedge_u=(-87.861,-71.819,-57.586,-42.621,-27.511,-12.214)
+hedge_v=(-25.317,-40.139,-50.741,-64.411,-72.413)
+
+
+def planted(u,v):
+    return min(abs(u-x) for x in hedge_u)<1.718 and min(abs(v-y) for y in hedge_v)<3.949
+
+
+for v in crossings:
     rectangle('Road bed',-116,93,v-1.314,v+1.314,paving+.037,'Pale walk')
     rectangle('Road bed',-116,93,v-.138,v+.138,paving+.061,'Rose gravel')
     for s in (-1,1):
         rectangle('Road bed',-116,93,v+s*1.282-.079,v+s*1.282+.079,
                   paving+.057,'Garden kerb')
-for u in (-92.119,-76.08,-61.81,-46.841,-31.731,-16.433,-1.312):
+for u in avenues:
     rectangle('Road bed',u-.961,u+.961,-122,-18.22,paving+.022,'Pale walk')
     for s in (-1,1):
         rectangle('Road bed',u+s*.921-.063,u+s*.921+.063,-122,-18.22,paving+.031,'Garden kerb')
     v=-19.641
     while v> -98:
         v-=grove.uniform(1.733,3.914)
-        if min(abs(v-z) for z in (-19.841,-34.017,-56.289,-78.113,-96.971))<1.746:
+        if min(abs(v-z) for z in crossings)<1.746:
             continue
         for s in (-1,1):
             x,d,h=local(u+s*grove.uniform(1.723,2.163),v,paving)
@@ -1350,8 +1391,7 @@ for row in (-22.971,-31.097,-37.411,-47.712,-53.112,-59.673,-75.111,-81.711,-93.
         u+=grove.uniform(1.584,4.311)
         v=row+grove.uniform(-.513,.523)
         x,d,z=local(u,v,paving)
-        if abs(x)>45+.139*d or d< -123 or min(abs(u-U) for U in
-                    (-92.119,-76.08,-61.81,-46.841,-31.731,-16.433,-1.312))<1.111:
+        if abs(x)>45+.139*d or d< -123 or min(abs(u-U) for U in avenues)<2.727 or planted(u,v):
             continue
         h=grove.uniform(2.827,5.661)
         if row> -37:
@@ -1360,16 +1400,19 @@ for row in (-22.971,-31.097,-37.411,-47.712,-53.112,-59.673,-75.111,-81.711,-93.
 leaves_flush()
 # Foliage between the city blocks, rising here and there to a slim
 # dark cypress behind the bright roofs of the provincial galleries.
-for d0,x0,x1 in [(32.497,-47,48),(23.51,-47,18),(19.212,-45,-1.961),
-                 (12.679,-41,-8.723),(7.617,-41,-18.61),(1.696,-46,-24.371),
-                 (-5.301,-47,-26.639),(-10.63,-45,-29.313),(-18.383,-46,-30.41),
-                 (-26.723,-46,-28.72),(-37.131,-43,-26.827),(-45.473,-42,-22.163),
-                 (-51.171,-41,-22.067)]:
+for d0,x0,x1 in [(32.54,-47,48),(28.78,-47,18),(24.621,-47,18),
+                 (20.513,-47,15),(16.411,-47,2.13),(12.641,-45,-4.617),
+                 (8.573,-41,-13.412),(4.311,-41,-18.61),(.154,-46,-22.813),
+                 (-4.174,-47,-26.639),(-9.619,-45,-27.431),(-16.741,-46,-28.117),
+                 (-23.32,-46,-27.116),(-30.038,-46,-26.71),(-37.131,-43,-26.827),
+                 (-45.473,-42,-23.67),(-51.171,-41,-23.617)]:
     x=x0
     while x<x1:
         x+=grove.uniform(1.293,2.687)
-        d=d0+grove.uniform(-1.214,1.247)
-        if 7.132<x<14.621 and d>23:
+        d=d0+grove.uniform(-.116,.114)
+        if (0<x<12 and 27<d<33) or hypot(x-centre[0],d-centre[1])<49.314:
+            continue
+        if any(hypot(x-u,d-v)<.959 for u,v,h in boulevard):
             continue
         h=grove.uniform(1.473,2.473) if d>21 else grove.uniform(2.941,5.813)
         if d< -35:
@@ -1392,7 +1435,7 @@ tile('Ochre paint','ffd254','b5712e',.468,.132)
 tile('Wine leather','ab2920','721e1a',.512,.177)
 
 
-def carriage(x,d,t,coat):
+def carriage(x,d,t,coat,ground=0):
     p=city_parts()
     p.block(-.297,0,.297,1.294,.481,.127,'Carriage lacquer')
     p.block(-.516,0,.448,.776,.513,.233,'Carriage lacquer')
@@ -1458,47 +1501,70 @@ def carriage(x,d,t,coat):
             hoof=u+.097*side
             p.tube((u,v,.461),(knee,v,.206),.058,coat,.021,n=6)
             p.tube((knee,v,.207),(hoof,v,.054),.024,coat,.019,n=6)
-            p.vertical(hoof,v,.002,.067,.034,'Button',.023,n=6)
+            p.vertical(hoof,v,-.018,.067,.034,'Button',.023,n=6)
     rod(p,.947,-.124,.336,.947,-.126,.542,.017,'Carriage leather')
     rod(p,1.079,-.121,.517,1.221,-.117,.427,.022,'Carriage leather')
-    p.draw('Plaza • calesa',x,d,paving+.031,t)
+    p.draw('Plaza • calesa',x,d,paving+ground+.018,t)
 
 
-carriage(-4.849,-4.986,.471,'Andalusian')
-carriage(22.184,10.366,pi-.22,'Horse chestnut')
-x,d,h=local(-33.86,-14.217,paving)
+# The two carriages on the crescent follow its tangent, in opposite directions.
+for x,d,t,coat in [(-4.849,-4.986,0,'Andalusian'),(22.184,10.366,pi,'Horse chestnut')]:
+    carriage(x,d,t-atan2(x-centre[0],d-centre[1]),coat,.016)
+x,d,h=local(-33.86,-13.791,paving)
 carriage(x,d,-azimuth,'Horse chestnut')
 
 group('22  •  Fountains, lanterns and the evening paseo')
+beds=[(-46.71,-12.766,2.321,2.193),(-41.826,-8.651,2.963,1.919),
+      (-36.555,-9.16,3.759,2.422),(-28.351,-9.131,3.52,1.943),
+      (-21.9,-9.134,4.352,2.336),(-9.161,-9.134,2.171,1.969),
+      (8.268,-9.119,2.292,2.167),(-48.171,-15.472,2.233,2.117),
+      (-39.112,-15.457,4.913,2.943),(-17.681,-15.519,4.626,2.81),
+      (-12.128,-15.872,1.871,1.899),(-6.161,-15.486,2.923,2.811)]
+shrubs=[(-7.784,-30.164,.799,0),(-7.113,-31.073,.714,2),
+        (-8.111,-23.514,.714,0),(-8.341,-23.977,.677,2),
+        (8.874,-22.621,.793,0),(8.223,-22.971,.699,0),
+        (7.846,-23.648,.771,2),(5.889,-25.886,.817,4),
+        (-10.269,-36.084,.994,2),(-9.134,-35.281,.892,0)]
 visitors=Random(3425)
 routes=[]
-for r,theta in [(41.411,4.783),(37.381,3.138),(33.628,4.919),(29.219,5.131),
+for r,theta in [(40.691,4.783),(37.381,3.138),(33.628,4.919),(29.219,5.131),
                 (18.63,6.279),(13.588,8.213)]:
     t=-89
-    while t<88:
+    while t<84:
         t+=visitors.uniform(theta*.814,theta*1.263)
         a=radians(t)
         u=r+visitors.uniform(-.537,.449)
-        x,d,z=radial(a,u,paving+.039)
+        x,d,z=radial(a,u,paving+(.018 if u>outer else .003))
         if abs(x)>37 or min(abs(a-b)*r for b in bridges)<1.747:
             continue
-        if u>39 and abs(t)<13 or u<20 and abs(t)<14:
+        if (u>39 and (abs(t)<13 or abs(t)>84)) or (u<20 and abs(t)<14):
             continue
-        routes.append((x,d,z,visitors.choice((1,1,2,2,2,3,4))))
-for u,z in [(-.917,.921),(-.463,.363),(.791,.611),(1.421,.084)]:
-    routes.append((*local(u,front-2.771+z*2.091,step_level+z),2))
+        if hypot(x-fountain[0],d-fountain[1])<5.68:
+            continue
+        n=visitors.choice((1,1,2,2,2,3,4))
+        if any(hypot(x-X,d-D)<R+.426 for X,D,R,c in shrubs):
+            continue
+        if any(hypot(x-X,d-D)<.814 for X,D,h in boulevard):
+            continue
+        routes.append((x,d,z,n))
+for u,j in [(-.917,1),(-.463,6),(.791,3),(1.421,7)]:
+    v,h=stair(j)
+    routes.append((*local(u,v,step_level+h+.013),2))
 for v in (-9.173,-12.443,-15.281,-20.117,-34.328,-56.557,-78.093):
     for j in range(24):
-        u=3.693-j*visitors.uniform(3.231,3.839)
-        x,d,z=local(u,v+visitors.uniform(-.443,.327),paving+.056)
+        u=3.693-j*3.514+visitors.uniform(-.783,.826)
+        row=v+visitors.uniform(-.443,.327)
+        x,d,z=local(u,row,paving+(.039 if row<-18.347 else .003))
         if abs(x)>35+.136*d or d< -115:
+            continue
+        if any(abs(u-X)<w/2+.431 and abs(row-Y)<L/2+.429 for X,Y,w,L in beds):
             continue
         if d> -64 or j%2==0:
             routes.append((x,d,z,visitors.choice((1,1,2,2,3))))
 for i in range(17):
     a=2*pi*i/17
-    r=visitors.uniform(3.276,5.417)
-    routes.append((*local(r*cos(a),8.142+r*sin(a),paving+.135),visitors.choice((1,2,2,3))))
+    r=visitors.uniform(3.456,3.843)
+    routes.append((*local(r*cos(a),8.142+r*sin(a),paving+.137),visitors.choice((1,2,2,3))))
 strollers('Plaza • evening paseo',4117,routes,palette,.488)
 
 for t in (-85,-78,-71,-58,-51,-39,-32,-25,-10,-5,5,11,22,29,37,51,58,73,81):
@@ -1509,7 +1575,7 @@ for i in range(18):
     u=-49.351+i*3.813
     if abs(u)<3.1:
         continue
-    x,d,z=local(u,-16.884,paving+.021)
+    x,d,z=local(u,-17.941,paving+.021)
     street_lamp(x,d,z,2.114,power=23,rot=-azimuth)
 for i in range(8):
     a=2*pi*i/8+pi/8
@@ -1536,7 +1602,7 @@ for j in range(12):
     u=-47.213+j*4.483
     if abs(u)<3.4:
         continue
-    ceramic_seat(*local(u,-16.19,paving+.017),pi-azimuth)
+    ceramic_seat(*local(u,-17.329,paving+.003),pi-azimuth)
 for a in (-76.133,-47.113,-26.694,9.161,36.123,51.327,72.612):
     t=radians(a)
     ceramic_seat(*radial(t,30.793,paving+.014),-azimuth-t)
@@ -1638,25 +1704,16 @@ for j,(u,v,r) in enumerate([(-46.71,-12.766,1.051),(-42.21,-8.651,.937),(-41.31,
                            (-12.128,-15.872,.863),(-6.161,-15.486,1.373)]):
     x,d,z=local(u,v,paving+.018)
     flowerbed(x,d,z+.163,r,0 if j%3 else 2,1.884)
-for u,v,w,L in [(-46.71,-12.766,2.321,2.193),(-41.826,-8.651,2.963,1.919),
-                (-36.555,-9.16,3.759,2.422),(-28.351,-9.131,3.52,1.943),
-                (-21.9,-9.134,4.352,2.336),(-9.161,-9.134,2.171,1.969),
-                (8.268,-9.119,2.292,2.167),(-48.171,-15.472,2.233,2.117),
-                (-39.112,-15.457,4.913,2.943),(-17.681,-15.519,4.626,2.81),
-                (-12.128,-15.872,1.871,1.899),(-6.161,-15.486,2.923,2.811)]:
+for u,v,w,L in beds:
     p=city_parts()
     p.block(0,0,.091,w,L,.199,'Footing')
     p.block(0,0,.176,w+.071,L+.076,.044,'Marble shade')
     p.block(0,0,.191,w-.117,L-.117,.026,'earth')
     p.draw('Garden bed',*local(u,v,paving),-azimuth)
-for x,d,r,c in [(-7.784,-30.164,.799,0),(-7.113,-31.073,.714,2),
-                (-8.111,-23.514,.714,0),(-8.341,-23.977,.677,2),
-                (8.874,-22.621,.793,0),(8.223,-22.971,.699,0),
-                (7.846,-23.648,.771,2),(5.889,-25.886,.817,4),
-                (-10.269,-36.084,.994,2),(-9.134,-35.281,.892,0)]:
+for x,d,r,c in shrubs:
     flowerbed(x,d,paving+.026,r,c,1.28)
-for u in (-86.226,-72.51,-58.126,-44.933,-28.891,-13.883):
-    for v in (-23.461,-39.711,-52.831,-65.082,-72.417):
+for u in hedge_u:
+    for v in hedge_v:
         x,d,z=local(u,v,paving+.011)
         if d< -122 or abs(x)>45+.127*d:
             continue

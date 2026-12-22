@@ -1,6 +1,7 @@
 """A late-autumn view over the Old Town to Edinburgh Castle."""
 
 from hillside import aim_camera, color, foliage, key, moments, palettes
+from math import atan, hypot, tan
 from random import Random
 
 # Look over the curved shopfronts to the battlements on Castle Rock.
@@ -119,6 +120,7 @@ solids=[]
 surfaces=[]
 class Front:
     """Local x along the wall, positive d into the building."""
+    cuts=(0.,0.)
     def __init__(self,x,d,z,a=0):
         self.o=xyz(x,d,z)
         self.x=xyz(cos(a),sin(a),0)
@@ -126,9 +128,13 @@ class Front:
         self.a=a
 
     def end(self,side,w,length):
-        f=Front(0,0,0,self.a+side*pi/2)
-        f.o=self.p(side*w/2,length/2,0)
+        cut=self.cuts[side>0]
+        f=Front(0,0,0,self.a+side*pi/2-atan(cut))
+        f.o=self.p(side*w/2+cut*length/2,length/2,0)
         return f
+
+    def edge(self,side,w,d,z):
+        return self.p(side*w/2+self.cuts[side>0]*d,d,z)
 
     def p(self,x,d,z):
         return self.o+self.x*x+self.d*d+up*z
@@ -777,7 +783,10 @@ def chimney(f,x,d,z,w,h,n):
 
 
 def roofscape(f,w,l,h,peak,gable,casing,wall):
-    e=w*.524
+    # A skew caps the party wall. Keep the ridge, tail of every slate
+    # course and the back of the roof on that same mitre.
+    def ends_at(t,z):
+        return [f.edge(side,w+.054,t,z) for side in (-1,1)]
     def roof(start,end,third,fourth,rows):
         a,b=Vector(start),Vector(end)
         c,d=Vector(third),Vector(fourth)
@@ -795,14 +804,17 @@ def roofscape(f,w,l,h,peak,gable,casing,wall):
         surfaces.append(('Overlapping slate courses',vs,fs,tiles+[lead],False,ids))
     rows=max(8,round(peak*3.64))
     z=h+peak*.817
-    a,b=f.p(-e,-.186,h),f.p(e,-.186,h)
-    c,d=f.p(-e,l/2,z),f.p(e,l/2,z)
-    y,q=f.p(-e,l,h),f.p(e,l,h)
+    a,b=ends_at(-.186,h)
+    c,d=ends_at(l/2,z)
+    y,q=ends_at(l,h)
     roof(a,b,c,d,rows)
-    ends=[f.p(x,t,v) for x in (-w/2,w/2) for t,v in ((0,h),(l/2,z),(l,h))]
+    ends=[f.edge(side,w,t,v) for side in (-1,1) for t,v in ((0,h),(l/2,z),(l,h))]
     surfaces.append(('Roof and gable ends',ends+[c,d,q,y],[(0,1,2),(3,5,4),(6,7,8,9)],
                      [wall,slate],False,[0,0,1]))
     detail.beam(c,d,w*.011,lead,8)
+    for front,ridge,back in ((a,c,y),(b,d,q)):
+        detail.beam(front,ridge,.068,cap,4)
+        detail.beam(ridge,back,.068,cap,4)
     f.part(0,-.084,h-.107,w*1.041,.316,.156,lead)
     f.part(0,-.047,h-.273,w*1.007,.209,.178,casing)
     for side in (-1,1):
@@ -831,17 +843,23 @@ def roofscape(f,w,l,h,peak,gable,casing,wall):
          f.p(0,l/2,h+peak),rows)
     roof(f.p(width,l/2,h),f.p(width,.34,h),f.p(0,l/2,h+peak),
          f.p(0,.34,h+peak),rows)
+    # The transverse ridge stands higher than the main one.
+    end=width*(1-(z-h)/peak)
+    surfaces.append(('Rear of crowstep',[f.p(-end,l/2,z),f.p(0,l/2,h+peak),
+                                         f.p(end,l/2,z)],[(0,1,2)],lead))
     detail.beam(f.p(0,.395,h+peak),f.p(0,l/2,h+peak),.088,lead,8)
     chimney(f,0,.349,h+peak-.17,w*.274,peak*.277+.28,5 if w>8 else 4)
     chimney(f,-w*.42,l*.366,h+peak*.2,w*.205,peak*.71,3)
     sash_window(f,0,h+peak*.334,w*.141,peak*.458,casing,warm,True)
 
 
-def tenement(a,b,l,h,peak,ground,storeys,bays,wall,gable=True):
+def tenement(a,b,cuts,l,h,peak,ground,storeys,bays,wall,gable=True):
     x,d=(a[0]+b[0])/2,(a[1]+b[1])/2
     w=sqrt((b[0]-a[0])**2+(b[1]-a[1])**2)
     f=Front(x,d,height(max(a[1],b[1]))+.167,atan2(b[1]-a[1],b[0]-a[0]))
-    f.block(0,l/2,(h-2.96)/2,w+.026,l,h+2.96,wall,.031)
+    f.cuts=cuts
+    corners=[f.edge(side,w,t,z) for z in (-2.96,h) for t in (0,l) for side in (-1,1)]
+    surfaces.append(('Sandstone tenement',corners,box_faces,wall))
     casing=choose(sills)
     f.part(0,-.018,-.617,w+.012,.094,1.643,cap)
     f.part(0,-.031,.192,w+.012,.144,.267,casing)
@@ -869,6 +887,7 @@ def tenement(a,b,l,h,peak,ground,storeys,bays,wall,gable=True):
 
 def end_wall(f,w,side,l,h,peak,floors):
     face=f.end(side,w,l)
+    l*=hypot(1.,f.cuts[side>0])
     for i in range(floors):
         for col in (-1,0,1):
             if i or col:
@@ -881,10 +900,19 @@ def end_wall(f,w,side,l,h,peak,floors):
         detail.beam(face.p(sign*l*.51,-.16,h),top,.104,cap,4)
 
 
+def street_plots(path):
+    # Bisect each turn in plan. Neighbours meet all the way from the
+    # shopfront to the back court, even when one building is deeper.
+    bearings=[atan2(b[1]-a[1],b[0]-a[0]) for a,b in zip(path,path[1:])]
+    cuts=[0.]+[tan(.5*(b-a)) for a,b in zip(bearings,bearings[1:])]+[0.]
+    return [(a,b,(cuts[i],-cuts[i+1])) for i,(a,b) in enumerate(zip(path,path[1:]))]
+
+
 def terraces():
     group('11  •  Crow-stepped gables')
     rng.seed(131)
     west_flats=[]
+    plots=street_plots(west)
     for i,(l,h,peak,ground,storeys,bays,color_index,stepped) in enumerate([
         (9.,12.19,3.41,0,3,4,1,False),
         (7.82,9.83,4.83,5.12,1,3,0,True),
@@ -893,15 +921,15 @@ def terraces():
         (5.7,8.54,2.1,2.36,2,2,1,False),
         (4.17,8.94,1.97,0,3,2,0,False),
         (4.,7.84,1.62,0,3,2,2,True)]):
-        west_flats.append(tenement(west[i],west[i+1],l,h,peak,ground,
+        west_flats.append(tenement(*plots[i],l,h,peak,ground,
                                    storeys,bays,freestone[color_index],stepped))
     east_flats=[]
-    plots=[(15.9,-30.4),(11.67,-24.4)]+east[2:]
+    plots=street_plots(east[2:4][::-1]+[(11.67,-24.4),(15.9,-30.4)])[::-1]
     for i,(l,h,peak,ground,storeys,bays,color_index,stepped) in enumerate([
         (8.7,14.13,4.01,0,3,3,0,False),
         (9.2,15.12,5.48,0,4,3,1,True),
         (8.13,11.21,2.49,0,4,2,0,False)]):
-        east_flats.append(tenement(plots[i+1],plots[i],l,h,peak,ground,
+        east_flats.append(tenement(*plots[i],l,h,peak,ground,
                                    storeys,bays,freestone[color_index],stepped))
     end_wall(*west_flats[0],-1,9.,12.19,3.41,3)
     end_wall(*east_flats[0],1,8.7,14.13,4.01,3)
@@ -1350,36 +1378,36 @@ def old_town():
     # castle. Distinct rooflines continue the city into the wide frame.
     pend()
     for x,d,w,l,h,z,roof,angle,storeys,bays in [
-        (6.71,11.78,4.72,2.86,4.19,-4.91,'gable',-.21,4,4),
-        (4.03,12.41,2.11,2.84,4.44,-4.92,'step',-.11,3,2),
-        (9.7,11.71,2.612,2.65,4.81,-4.85,'hip',-.27,4,3),
-        (9.4,3.21,3.42,4.76,8.11,-9.61,'step',.335,4,3),
-        (13.21,.29,5.12,4.74,9.05,-9.9,'gable',.127,4,4),
-        (17.33,2.18,3.704,5.32,9.727,-10.11,'hip',-.187,5,3),
-        (-15.1,-7.44,6.37,4.71,10.382,-11.05,'gable',-.14,4,4),
-        (-10.93,-5.34,3.741,4.478,9.804,-10.71,'step',-.686,4,3)]:
+        (6.83,11.92,4.44,2.84,4.19,-4.91,'gable',-.22,4,4),
+        (3.38,13.88,2.,2.62,4.44,-4.92,'step',-.12,3,2),
+        (10.66,11.52,2.48,2.64,4.81,-4.85,'hip',-.26,4,3),
+        (9.07,4.1,3.42,4.61,8.11,-9.61,'step',.33,4,3),
+        (12.12,-.8,4.9,4.6,9.05,-9.9,'gable',.16,4,4),
+        (17.05,2.74,3.28,5.24,9.727,-10.11,'hip',-.2,5,3),
+        (-15.44,-6.94,5.67,4.12,10.382,-11.05,'gable',-.15,4,4),
+        (-10.56,-3.07,3.56,4.17,9.804,-10.71,'step',-.69,4,3)]:
         city_house(x,d,z,w,l,h,choose([freestone[3],freestone[1],freestone[0]]),roof,
                    angle,floors=storeys,bays=bays,roof_mat='slate',detail=1,
-                   chimney=2 if bays>3 else 1,trim_mat='stone',door=False)
+                   chimney=2 if bays>3 else 1,trim_mat='stone',door=False,slate_dormers=True)
     for x,d,w,l,h,z,roof,angle,wall in [
-        (-20.34,-6.81,4.91,5.17,11.74,-11.17,'gable',.212,1),
-        (-23.88,-5.93,3.86,4.84,12.14,-11.29,'step',-.47,0),
-        (21.14,1.78,4.39,5.03,10.72,-10.23,'gable',-.28,2),
-        (24.37,.39,3.45,4.55,10.31,-10.13,'step',.305,1)]:
+        (-21.36,-8.38,4.21,4.96,11.74,-11.17,'gable',.17,1),
+        (-26.13,-4.88,3.51,4.84,12.14,-11.29,'step',-.47,0),
+        (21.09,1.79,3.9,5.03,10.72,-10.23,'gable',-.23,2),
+        (26.13,.02,3.23,4.43,10.31,-10.13,'step',.28,1)]:
         city_house(x,d,z,w,l,h,freestone[wall],roof,angle,floors=4,bays=4,detail=1,
-                   dormers=3,chimney=2,door=False,trim_mat='stone',roof_mat='slate')
+                   dormers=3,chimney=2,door=False,trim_mat='stone',roof_mat='slate',slate_dormers=True)
 
     # Continue around both corners so a wider lens still looks onto real
     # streets. Leave a narrow lane between the shops and the next terrace.
     for hand in (-1,1):
         for i in range(4):
             d=-27+2.3*i
-            x=hand*(25.4+8.4*i)
+            x=hand*(28.44+8.4*i)
             # Level footings meet the sloping pavement at the street corners.
-            box(xyz(x,d,height(d)-.75),(8.54,7.44,1.55),cap,.026,.19*hand-yaw)
-            city_house(x,d,height(d),8.5,7.4,rand(10.5,13.2),freestone[i%3],
+            box(xyz(x,d,height(d)-.75),(8.04,7.44,1.55),cap,.026,.19*hand-yaw)
+            city_house(x,d,height(d),8.,7.4,rand(10.5,13.2),freestone[i%3],
                        'step' if i%3 else 'gable',.19*hand,floors=4,bays=3,
-                       roof_mat='slate',dormers=2,chimney=2,trim_mat='stone',detail=1)
+                       roof_mat='slate',dormers=2,chimney=2,trim_mat='stone',detail=1,slate_dormers=True)
 
 
 old_town()
@@ -1682,6 +1710,9 @@ town_stone=[keep,cap,lintel,rampart,
 stone_roofs=[slate,lead,'slate',
              surface('Weathered slate','625a58',.51,.11,('333549',(3,3,10),.009)),
              surface('Blue slate','637380',.42,.17,('252e43',(3,3,10),.013))]
+for tile in (slate,*stone_roofs[3:]):
+    city_bond(tile,course=.081)
+    tile['bake_density']=1.19
 sills_far=[lintel,cap,quoin]
 
 
@@ -1694,7 +1725,9 @@ def terrace(a,b,count,floors,depth=2.41,skyline=False):
         p=a.lerp(b,.5*(joints[i]+joints[i+1]))
         x,d=plan(p)
         near=abs(x)<10.1 and -23<d<-7.5
-        w=length*(joints[i+1]-joints[i])
+        # Each pitched eave projects beyond the wall. Leave a narrow
+        # rainwater gap between the skews of neighbouring roof pitches.
+        w=length*(joints[i+1]-joints[i])-.157
         n=choose(floors)
         h=n*rand(.719,.869)
         z=ground(x,d)+.026
@@ -1705,7 +1738,8 @@ def terrace(a,b,count,floors,depth=2.41,skyline=False):
         city_house(x,d,z,w,l,h,wall,roof,angle,floors=n,bays=max(2,round(w/.641)),
                    detail=0 if skyline else 2 if near else 1,door=not skyline,
                    chimney=2 if w>2.71 else 1,trim_mat=choose(sills_far),
-                   roof_mat=choose(stone_roofs),dormers=round(w/.973) if not skyline else 0)
+                   roof_mat=choose(stone_roofs),dormers=round(w/.973) if not skyline else 0,
+                   slate_dormers=True)
 
 
 # The pale Georgian terraces in the distance follow the uneven horizon.
@@ -1728,7 +1762,7 @@ for x,d,end,y,count in [(-30,2.4,-19,2.7,4),(-17.3,3.7,-1.7,3.88,6),
                          (11.664,3.58,18.68,3.53,3),(19.21,3.47,29,2.77,4),
                          (-30,-2.5,-16,-1.1,6),(-15,-1.02,-7.6,-1.87,3),
                          (8.1,-1.46,24.31,-.64,7),
-                         (-28,-6.42,-14.64,-5.38,6),(14.3,-5.41,25,-7,4),
+                         (-28,-6.42,-14.9,-5.38,6),(14.99,-5.41,25,-7,4),
                          (-30,-11,-13,-10.31,7),(-12.5,-10.33,-5.13,-10.71,3),
                          (5.1,-10.9,19,-11.08,6),(20.2,-11.47,27,-10.84,3)]:
     terrace(on_street(x,d),on_street(end,y),count,[3,4,4,5],2.175)
@@ -1751,13 +1785,13 @@ for x,d,end,y,count in [(-23,-15.427,-10.261,-16.168,5),(-9.631,-16.247,-2.857,-
 
 # Short returns close the gable ends round the courtyards, leaving thin
 # lanes through the blocks and windows down their exposed sides.
-for a,b,c in [(-11.342,.171,2.602),(15.114,.714,2.424),
-              (20.482,-4.37,-1.845),(-22.63,-5.315,-2.843),
-              (-17.383,-9.012,-7.01),(19.37,-9.673,-7.274),
+for a,b,c in [(-11.342,.171,2.456),(15.114,.652,2.119),
+              (20.482,-4.37,-2.159),(-22.63,-4.636,-3.18),
+              (-17.383,-9.012,-7.01),(19.37,-9.673,-7.769),
               (-12.037,-14.51,-11.894),(10.832,-14.873,-12.651),
               (-6.542,-19.496,-17.281),(14.41,-19.803,-17.91),
-              (-3.046,-24.876,-22.005),(9.21,-24.02,-21.89),
-              (-3.314,-30.197,-28.035),(15.071,-29.784,-27.98)]:
+              (-3.046,-24.69,-22.367),(9.21,-23.81,-22.19),
+              (-3.314,-30.197,-28.276),(17.064,-29.542,-27.98)]:
     terrace(on_street(a,b),on_street(a+.194,c),1,[2,3,3],1.894)
 # On a tablet the camera can look one more street to either side.
 for a,b,c,d,n in [(25.453,-.524,36.284,-.91,4),(26.173,-7.1,36.62,-6.16,4),

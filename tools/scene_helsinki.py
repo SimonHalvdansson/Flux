@@ -5,7 +5,8 @@ from random import Random
 from mathutils import noise
 
 from city_districts import District
-from country_homes import Frame, finish, haze, leaf
+from city_plots import tramway
+from country_homes import Frame, finish, haze, street_linden
 from hillside import aim_camera, color, foliage, key, moments
 
 
@@ -620,11 +621,16 @@ def harbour():
     grid_mesh('Eteläsatama',342,499,ripple,'Fjord')
 
 
+pilot_quay = ((-25.012,-44.376),(-20.628,-34.782))
+
+
 def shoreline():
     # +x runs along the market. On the west quay it runs inland.
     # Stitch the harbour to a common world-depth line under the upper city.
-    route = [(-51.381,-56.646),(-32.652,-51.571),(-26.09,-43.609),
-             (-21.507,-34.142),(-14.967,-26.927),(-10.852,-24.718),
+    # Leave a pedestrian strip between the curving tramway and the
+    # harbour lamps. The rail bed used to cross the granite coping.
+    route = [(-51.381,-56.646),(-32.169,-52.687),*pilot_quay,
+             (-14.285,-27.51),(-10.852,-24.931),
              (-10.852,edge),(13.683,edge),(13.683,.447),(16.119,.447),
              (16.119,-12.813),(18.054,-14.797),(21.531,-15.544),
              (27.671,-19.715),(33.179,-25.639),(42.954,-28.701)]
@@ -645,6 +651,17 @@ def shoreline():
         if i==6:
             continue
         n = max(2,round(length/1.301))
+        if 1 <= i <= 4:
+            # Two courses of pale setts follow the water, with staggered
+            # joints on the inside course. The end piers cover the joins.
+            band = marks.child(.5*(x+u),.5*(d+v),quay+.004,a)
+            for row in (0,1):
+                step = length/(2*n)
+                for k in range(2*n+row):
+                    left = max(0.,(k-.5*row)*step)
+                    right = min(length,(k+1-.5*row)*step)
+                    paver(band,(left+right-length)*.5,.319+row*.294,.0,
+                          right-left-.016,.278,'Cobble II' if (k+row)%3 else 'Cobble III')
         for j in range(n):
             pos = (j+.5)*length/n-length*.5
             p = face.child(pos,.0)
@@ -1240,6 +1257,18 @@ def marina():
     schooner(g.child(7.843,-11.871,.0,180.),5.786,'Black paint',rng,1.171)
     schooner(g.child(23.936,-18.824,.0,145.61),4.721,'Hull red',rng,1.387)
     fleet = city.child(name='Eteläsatama • fishing boats')
+    # Berth the pilot launch stern-to between two of the quay bollards.
+    (x,d),(u,v) = pilot_quay
+    heading = atan2(v-d,u-x)-pi/2
+    spacing = hypot(u-x,v-d)/round(hypot(u-x,v-d)/1.301)
+    berth = 1.933
+    px = x-3*spacing*sin(heading)+berth*cos(heading)
+    pd = d+3*spacing*cos(heading)+berth*sin(heading)
+    launch = fleet.child(px,pd,.0,heading*180./pi)
+    for side in (-1,1):
+        launch.tube((-1.439,side*.337,.364),(-1.439,side*.337,.424),.021,'Tin',n=6)
+        launch.line([(-1.439,side*.337,.409),(-1.684,side*.437,.487),
+                     (-berth,side*spacing*.5,.763)],.013,'Cord',n=5)
     for x,d,turn,length,tone,cabin in (
             (-8.413,-11.711,8.,2.666,'Teal',True),
             (-5.239,-11.487,-4.,1.626,'Canary',False),
@@ -1248,7 +1277,7 @@ def marina():
             (-8.249,-19.643,-6.,2.564,'White paint',True),
             (-9.958,-22.364,-88.,2.81,'Nordic blue',True),
             (-7.43,-25.916,-21.,2.263,'Orange',True),
-            (-21.437,-40.793,-27.445,3.011,'Emerald',True),
+            (px,pd,heading*180./pi,3.011,'Emerald',True),
             (12.729,-11.883,178.,2.697,'Hull red',True),
             (17.89,-16.343,-13.,1.849,'Orange',False),
             (23.496,-21.618,-48.,1.976,'Emerald',False)):
@@ -1279,34 +1308,7 @@ def marina():
 
 
 def linden(f,h,r,rng,close=False):
-    """Multi-stemmed street trees, the high edge catching the last of the light."""
-    crown = f.child(name='Crown clusters • Helsinki')
-    birch = rng.random()<.29
-    bark = 'Zinc' if birch else 'Oak'
-    lean = (rng.uniform(-.149,.172),rng.uniform(-.142,.186),h*.612)
-    f.tube((.0,.0,-.117),lean,h*.037,bark,h*.019,n=6)
-    count = 15 if close else 9
-    summer = rng.choice((0,0,1,1,2))
-    start = rng.random()*2.*pi
-    for i in range(count):
-        t = (i+.5)/count
-        a = start+i*2.399
-        radius = rng.uniform(.474,.841)*r*(1.-.617*t)
-        x = lean[0]+radius*cos(a)
-        d = lean[1]+radius*sin(a)
-        z = h*(.504+.413*t)+rng.uniform(-.053,.054)
-        size = rng.uniform(.431,.761)*r*(1.-.293*t)
-        if t<.497:
-            elbow = (lean[0]*.746,lean[1]*.746,h*.409)
-            f.tube(elbow,(x,d,z),.024*h,bark,.008*h,n=5)
-        tone = min(6,summer+int(2.841*t)+rng.randint(0,2))
-        mat = ('Birch' if birch else 'Lime')+' leaf %d'%tone
-        crown.lump(x,d,z,size,.869*size,1.049*size,mat,rng,n=6)
-        if close:
-            for j in range(10):
-                q = a+j*2.393
-                p = (x+size*.761*cos(q),d+size*.713*sin(q),z+rng.uniform(-.141,.127))
-                leaf(crown,p,rng.uniform(.107,.174),.049,q,rng.uniform(-.173,.096),mat)
+    street_linden(f,h,r,rng,close,name='Helsinki')
 
 
 def parish():
@@ -1842,28 +1844,47 @@ def tram():
             (-21.617,-33.68),(-21.043,-32.66),(-18.806,-30.191)]
     path.extend((-17.7+2.222*cos(i*.736/6),-25.654-2.222*sin(i*.736/6))
                 for i in range(6,-1,-1))
-    path.extend(((-15.478,-17.247),(-15.478,-11.676)))
-    path.extend((-16.776+1.298*cos(i*pi/20),-11.676+1.298*sin(i*pi/20))
+    path.extend(((-15.478,-17.247),(-15.478,-12.738)))
+    path.extend((-17.838+2.36*cos(i*pi/20),-12.738+2.36*sin(i*pi/20))
                 for i in range(1,11))
     path.extend(((-22.781,-10.378),(-29.339,-10.378),(-48.11,-10.378)))
+    # Ease the straight approaches into the two bends at the pilot quay.
+    # Keep the car on the straight section leading into the market hall.
+    start,end = path[6:8]
+    stations, path = path, []
+    supports = set()
+    for i,(x,d) in enumerate(stations):
+        radius = {1:1.55,2:1.31,4:.39,5:.714}.get(i)
+        if radius:
+            def towards(target):
+                u,v = target
+                k = radius/hypot(u-x,v-d)
+                return (u-x)*k,(v-d)*k
+            a,b = towards(stations[i-1])
+            c,e = towards(stations[i+1])
+            for j in range(7):
+                t = j/6.
+                path.append((x+a*(1-t)**2+c*t*t,d+b*(1-t)**2+e*t*t))
+        else:
+            path.append((x,d))
+        if i in (2,3,5,6,9,13,14,16,24,25,26):
+            supports.add(len(path)-(4 if radius else 1))
     road = city.child(z=quay+.017,name='Marble tiles • tramlines')
     wire = city.child(z=quay,name='HSL • trolley wire')
+    bands = [(.0,.0,.931,'Cobble II')]
+    for s in (-1,1):
+        bands.extend(((s*.139,.006,.047,'Basalt'), (s*.139,.008,.023,'Tin')))
+    tramway(road,wire,path,bands,(.0,),1.354)
     for i,((x,d),(u,v)) in enumerate(zip(path,path[1:])):
-        a = atan2(v-d,u-x)*180./pi
-        p = road.child((x+u)*.5,(d+v)*.5,.0,a)
-        length = hypot(u-x,v-d)
-        paver(p,.0,.0,.0,length,.931,'Cobble II')
-        for s in (-1,1):
-            paver(p,.0,s*.139,.006,length+.032,.047,'Basalt')
-            paver(p,.0,s*.139,.008,length+.033,.023,'Tin')
-        wire.tube((x,d,1.354),(u,v,1.354),.007,'Cast iron',n=4)
-        if i in (2,3,5,6,9,13,14,16,24,25,26):
-            p = wire.child(x,d,.0,a)
+        if i in supports:
+            p = wire.child(x,d,.0,atan2(v-d,u-x)*180./pi)
             p.tube((.0,.583,.0),(.0,.583,1.579),.021,'Cast iron',n=6)
             p.tube((.0,.583,1.581),(.0,-.156,1.354),.014,'Cast iron',n=4)
             p.tube((.0,.583,1.354),(.0,-.156,1.354),.016,'Cast iron',n=4)
             p.lump(.0,-.176,1.349,.039,.039,.046,'Lamp glass',n=5)
-    p = city.child(-17.532,-28.783,quay+.021,47.82,name='HSL • green tram')
+    dx,dd = end[0]-start[0],end[1]-start[1]
+    p = city.child(start[0]+.463*dx,start[1]+.463*dd,quay+.017,
+                   atan2(dd,dx)*180./pi,name='HSL • green tram')
     p.box(.0,.0,.163,2.711,.437,.146,'Cast iron')
     p.box(.0,.0,.336,2.743,.573,.347,'Emerald')
     p.box(.0,.0,.631,2.719,.566,.361,'Butter')

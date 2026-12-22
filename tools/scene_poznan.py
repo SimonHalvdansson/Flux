@@ -10,6 +10,8 @@ from random import Random
 
 from civic import arch, archivolt, frieze, polygon, lathe, strollers, tricolour
 from city_districts import District, ridge
+from city_plots import Plots, fit_plot
+from city_kit import city_bond
 from hillside import aim_camera
 
 distance,pitch,focus = 272.417,9.414,6.354
@@ -303,7 +305,16 @@ for side in [-1,1]:
 
 group('14  •  Domki budnicze')
 brick,clay,deep='b34829','d86531','8f382b'
-tiles=[brick,deep,'b65333','973a24','a94331','ca4f22']
+
+
+def pantiles(tone):
+    name='Dachówka • '+tone
+    city_bond(surface(name,tone,.713,texture=('693933',(4.87,4.91,3.682),.016)),
+              course=.107)
+    return name
+
+
+tiles=[pantiles(tone) for tone in (brick,deep,'b65333','973a24','a94331','ca4f22')]
 plaster=['7bab85','ffe4a6','cb6441','6297ad','ecad4b','ca6a6b',
          'c1c757','467f7c','e28448','e5ca81','ae5754','5f91b1']
 chalk=['f3deba','efc083','ecd69c','a24131','a36750','f5e8cd','768691','5d8582']
@@ -436,6 +447,7 @@ group('15  •  Góra Przemysła')
 hill=District('Góra Przemysła',1295,.192)
 castle=city_parts()
 wall_brick,tiles_dark='b4694a','8f4935'
+castle.block(0,0,.131,19.479,10.172,.442,wall_brick)
 for h,w,d,rise,tint in [(1.103,19.479,10.172,1.603,'667842'),(2.717,16.651,8.146,1.832,'8a9b49'),
                        (3.989,14.613,7.109,1.182,'695f3c')]:
     castle.block(0,0,h,w,d,rise,tint)
@@ -474,43 +486,48 @@ for i in range(17):
     castle.block(x,-2.515,5.608,.317,.044,.046,sand)
 castle.vs=[(x*.875,y*.872,z*.766) for x,y,z in castle.vs]
 hill.finish(castle,-7.526,31.919,0,.137)
-for z in [1.872,3.454]:
+for j in range(2):
     for i in range(11):
-        x=-14.824+i*1.431
-        city_tree(x,26.734+sin(i*1.932)+z*.605,.365,uniform(1.648,3.347),1.265,twigs=False)
+        # Two planted terraces on the actual steps of the castle hill.
+        x=(i-5)*(1.487-.167*j)
+        d=-4.004+.74*j+.122*sin(i*1.932)
+        city_tree(*turn(-7.526,31.919,.137,x,d),(1.437,2.781)[j],
+                  uniform(1.631,2.491)-.727*j,1.343,twigs=False)
 
 porcelain=['dec5ac','dbc28d','d69a7b','b05b42','be7149','d5ab95',
            'd67a58','edcc91','d99281','b8876d','e1bba5','e4b698']
-roofs=[*tiles,'983e29','7d4139','83594a','b85e41',blue,'663a30']
+roofs=[*tiles,*(pantiles(t) for t in ('983e29','7d4139','83594a','b85e41')),blue,pantiles('663a30')]
 group('16  •  Mury obronne')
-for j,(d,haze,factor) in enumerate([(9,.061,.891),(14,.089,.916),(19,.131,.867),
-                                     (24,.169,.814),(33,.244,.837),
-                                     (39,.281,.926),(45,.367,.811)]):
-    row=District('Podgrodzie',1465+j,haze)
+blocks=Plots()
+for j,(d,haze,factor) in enumerate([(10.411,.061,.891),(15.177,.089,.916),(19.95,.131,.867),
+                                     (24.74,.169,.814),(33,.244,.837),
+                                     (40,.281,.926),(46,.367,.811)]):
+    row=District('Podgrodzie',1465+j,haze,spaced_dormers=True)
+    towers={2:[-24.,14.497],4:[-19.97,9.351,23.148,40.]}.get(j,[])
     x=-47.13
     while x<48:
         w=uniform(2.579,4.317)*factor
         x+=uniform(.058,.418)
         u=x+w/2
         x+=w
-        v=d+sin(.147*u+j)*.493
-        if (j==0 and (-22.191<u<12.178)) or (23<v<36 and -16<u<5):
+        v=d+sin(.147*u+j)*.287
+        if (j==0 and -22.191<u<12.178) or (23<v<36 and -18.84<u<5):
             continue
-        if j==1 and (-21.4<u<-10.718):
-            v+=.982
-        if j==0 and u<-16.14:
-            v+=1.697
+        if any(abs(u-X)<w/2+1.423 for X in towers):
+            continue
         n=pick([3,4,4,4,4,5])
         h=uniform(.814,1.238)*factor*n
-        row.house(u,v,-.135,w,3.732,h,n,pick(porcelain),pick(roofs),
-                  uniform(-.157,.197),style=pick(['front','hip','hip','gable']),
+        angle=uniform(-.141,.163)
+        width,depth=fit_plot(w,3.064,angle,overhang=.071)
+        blocks.reserve(u,v,width,depth,angle)
+        row.house(u,v,-.135,width,depth,h,n,pick(porcelain),pick(roofs),
+                  angle,style=pick(['front','hip','hip','gable']),
                   dormers=j<3,bays=3,chimneys=1 if j<4 else 0)
-        if j<4 and random()>.613:
-            city_tree(u-1.317,v-2.487,-.133,uniform(1.861,3.916),1.318,twigs=False)
-    if j in (2,4):
-        for x in ([-24.,14.497] if j==2 else [-19.97,9.351,23.148,40.]):
-            row.lantern(x,d+1.034,.084,uniform(6.571,8.392),uniform(1.421,1.938),
-                        pick([red,cream,sand]),metal,dome=bool(j==2))
+        if j<4 and random()>.613 and (j or u<0 or u>19.5):
+            city_tree(u-.747,d-2.372,-.054,uniform(1.861,3.916),1.147,twigs=False,blocks=blocks)
+    for x in towers:
+        row.lantern(x,d+.143,-.052,uniform(6.571,8.392),uniform(1.421,1.938),
+                    pick([red,cream,sand]),metal,dome=j==2)
 ridge('Wzgórze Świętego Wojciecha',1561,55.3,.786,.473,.613,('657a41','37442b'),trees=167)
 ridge('Poznańskie',1578,76.7,1.431,.79,.765,('49563b','5e6b46'),trees=101)
 
@@ -611,20 +628,26 @@ put(cafe,'Kawiarnie • pod parasolami')
 for x in [-19.706,-13.872,-8.015,-2.929,4.057]:
     city_lamp(*rynek(x,-1.418),.037,1.422,'double',power=1.384,rot=bearing)
     if x<-4:
-        city_planter(*rynek(x,-4.38),.019,1.487,.516,.26,mat=sand,rot=bearing)
+        u=max(x,-17.692)
+        city_planter(*rynek(u,-4.38),.019,1.487,.516,.26,mat=sand,rot=bearing)
 for side in [-1,1]:
-    for j in range(6):
-        u,v=side*15.411-3.664,j*4.476-11.218
+    for j in range(6 if side<0 else 4):
+        u,v=(-20.387 if side<0 else 12.893),j*4.121-11.218
         city_lamp(*rynek(u,v),.019,1.663,'classic',power=1.472,rot=bearing+pi/2)
-        if j%2:
-            city_planter(*rynek(u+.147,v+1.747),.03,2.537,.651,.287,mat=grey,rot=bearing+pi/2)
-            city_tree(*rynek(u+.147,v+1.765),.281,uniform(2.373,2.998),1.34,twigs=False)
-walk=[(*rynek(uniform(-18.822,1.668),uniform(-10.768,-5.157)),.023,pick([1,2,2,3]))
-      for i in range(26)]
+        if j%2 and (side<0 or j<3):
+            garden=rynek(u+.147,v+1.874)
+            city_planter(*garden,.019,2.337,.651,.287,mat=grey,rot=bearing+pi/2)
+            city_tree(*garden,.281,uniform(2.373,2.998),1.34,twigs=False)
+walk=[]
+for i in range(26):
+    lane,slot=divmod(i,9)
+    x=-17.988+slot*2.311+uniform(-.731,.726)
+    d=-10.371+lane*2.183+uniform(-.627,.617)
+    walk.append((*rynek(x,d),.021,pick([1,2,2,3])))
 for x,d,n in [(-1.126,-1.746,2),(.027,-2.348,1),(.836,-2.501,2),(1.347,-1.657,2),
               (.339,-4.15,2),(-3.717,-4.46,1),(3.91,-6.37,3),(4.305,-7.391,2),
               (3.727,-3.443,1),(7.112,-3.199,3),(8.584,-3.211,2),(9.234,-2.848,1),
-              (9.478,-.749,3),(8.266,1.74,2),(6.472,4.021,3),(5.881,4.248,2),
+              (9.478,-.749,3),(8.266,1.74,2),(6.472,1.421,3),(4.781,4.248,2),
               (5.155,5.737,1),(6.144,-8.551,2),(7.741,-9.126,1),(9.146,-8.31,2)]:
     walk.append((*rynek(x,d),.021,n))
 strollers('Spacer • rynek',1986,walk,['c43b32','323f56','e6b022','355047','355073',
@@ -693,10 +716,10 @@ def tenement(x,y,bearing_local,w,h,floors,i,facade):
         for s in [-1,1]:
             for j in range(2):
                 u=w*(j-.5)*.513
-                y=depth*.5+s*1.12
-                b.block(u,y,h+.516,.52,.646,.611,sand)
-                b.block(u,y+s*.315,h+.529,.291,.083,.356,glass)
-                b.block(u,y,h+.865,.67,.864,.111,red)
+                v=depth*.5+s*1.12
+                b.block(u,v,h+.516,.52,.646,.611,sand)
+                b.block(u,v+s*.315,h+.529,.291,.083,.356,glass)
+                b.block(u,v,h+.865,.67,.864,.111,red)
     # Sash windows turn the corner towards the openings between blocks.
     for s in [-1,1]:
         for v in [.691,1.749,2.935]:
@@ -717,18 +740,18 @@ def row_of_houses(u,v,rot,lots):
 
 row_of_houses(5.982,3.057,0,[(3.184,5.421,4,'de8561'),(2.911,4.843,4,'769a88'),
                             (2.413,4.191,3,'e8c691')])
-row_of_houses(14.227,-.174,-pi/2,[(3.243,4.822,4,'d0b49b'),(3.121,4.213,3,'eeaf75'),
+row_of_houses(14.227,2.317,-pi/2,[(3.243,4.822,4,'d0b49b'),(3.121,4.213,3,'eeaf75'),
                                  (2.946,4.931,4,'bf6553'),(3.332,4.194,3,'cab4a1'),
-                                 (3.712,4.73,4,'94a9a2'),(3.413,4.167,3,'de955d')])
+                                 (3.177,4.73,4,'94a9a2'),(2.813,4.167,3,'de955d')])
 row_of_houses(-21.5,-14.337,pi/2,[(3.242,4.172,3,'b17647'),(3.151,4.341,3,'d0ab84'),
                                   (3.256,4.179,3,'dfc4a3'),(3.191,4.842,4,'849d7f'),
                                   (3.39,4.513,4,'b76a4f'),(2.921,4.273,3,'d98664'),
                                   (3.12,4.61,3,'86a7a8')])
-for x,y in [(-19.446,-3.87),(-20.97,.831),(-18.643,5.81),(5.582,3.617),(13.339,2.545)]:
+for x,y in [(-19.337,-4.075),(-19.17,.831),(-18.643,5.81),(5.372,3.617),(13.543,1.177)]:
     city_tree(*rynek(x,y),.007,uniform(3.236,4.713),1.618,twigs=False)
     city_lamp(*rynek(x-.45,y-.734),.002,1.34,'classic',power=1.068,rot=bearing)
 for j in range(6):
-    x,d=rynek(6.398+j*1.262,2.275)
+    x,d=rynek(6.398+j*1.219,2.275)
     city_planter(x,d,.023,.759,.381,.227,mat=grey,rot=bearing)
 
 # The builders' houses have a thin end wall around the last arcade.
@@ -745,25 +768,27 @@ put(sidewall,'Podcienia • ściana boczna',edge+.002,2.191,0,-pi/2)
 group('19  •  Ulice śródmieścia')
 streets=city_parts()
 for sign in [-1,1]:
-    # Blocks around side streets below the market.
+    # End the side streets at the first transverse avenue. The lower
+    # blocks belong to the grid along the diagonal, including its parks.
     for j in range(3):
-        row=District('Ulica Zamkowa',1848+j+5*sign,.048)
-        for k in range(14):
-            x=(-26.392 if sign<0 else 19.021)+sign*(2.471+5.531*j)
-            v=4.854-3.842*k
+        row=District('Ulica Zamkowa',1848+j+5*sign,.048,spaced_dormers=True)
+        x=(-26.392 if sign<0 else 19.021)+sign*(2.471+5.531*j)
+        for k in range(6):
+            v=4.163-3.841*k
             u,d=rynek(x,v)
-            if d>6.261 or abs(u)>43.74:
+            if d>5.387 or abs(u)>43.74:
                 continue
-            row.house(u,d,-.083,3.819,4.415,uniform(3.226,5.743),4,pick(porcelain),
-                      pick(roofs),bearing+sign*pi/2,style=pick(['hip','front','gable']),
-                      rise=uniform(1.111,1.964),bays=3,dormers=(not k%2))
+            blocks.reserve(u,d,3.617,3.376,bearing-sign*pi/2)
+            row.house(u,d,-.083,3.617,3.376,uniform(3.226,5.743),4,pick(porcelain),
+                      pick(roofs),bearing-sign*pi/2,style=pick(['hip','front','gable']),
+                      rise=uniform(1.111,1.964),bays=3,dormers=not k%2,roof_detail=True)
             if k%3==1:
-                city_tree(*rynek(x-sign*2.547,v),-.031,uniform(2.538,4.644),1.346,twigs=False)
-    for j in range(3):
-        x=(-25.216 if sign<0 else 18.728)+sign*(.69+5.53*j)
-        streets.block(x,-17.821,-.021,1.498,48.49,.038,granite)
+                city_tree(*rynek(x-sign*2.242,v),.0375,uniform(2.538,4.644),1.13,
+                          twigs=False,blocks=blocks)
+        x-=sign*2.765
+        streets.block(x,-5.983,-.021,1.498,23.611,.038,granite)
         for i in [-1,1]:
-            streets.block(x+.523*i,-17.821,.014,.374,48.378,.047,grey)
+            streets.block(x+.523*i,-5.983,.014,.374,23.563,.047,grey)
 
 # Open a long diagonal from the tower down between lower ridgelines.
 # Its axis bends to the east after the third cross street.
@@ -782,9 +807,9 @@ for j in range(11):
             else:
                 h=uniform(2.416,3.585)
             if j<9:
-                city_tree(x,y,.03,h,1.261,twigs=False)
+                city_tree(x,y,.267 if k==1 else .043,h,1.261,twigs=False)
             if k==1 and j<9:
-                city_planter(x,y,.03,1.941,.914,.246,mat=grey,rot=bearing+pi/2)
+                city_planter(x,y,.043,1.941,.914,.246,mat=grey,rot=bearing+pi/2)
         streets.block(-17.976,v+4.88+side*1.386,.011,71.738,.714,.048,pink)
         for k in range(4):
             if j>=6 and k>1:
@@ -792,7 +817,7 @@ for j in range(11):
             u=axis+side*(3.75+k*10.418)
             if k:
                 streets.block(u-side*.781,v,-.014,2.238,8.491,.033,granite)
-            area=District('Śródmieście',1868+j+103*side+k,.014+.009*(k>1))
+            area=District('Śródmieście',1868+j+103*side+k,.014+.009*(k>1),spaced_dormers=True)
             park=(j,k,side) in [(1,0,1),(3,0,-1),(4,1,-1),(2,2,-1),(2,0,-1),(3,1,1),(5,0,1),(6,1,-1),(7,0,-1),(8,1,-1)]
             if park:
                 x=u+side*4.301
@@ -823,9 +848,11 @@ for j in range(11):
                     bays=3 if k<2 else 2
                     f=max(2,round(h/1.018))
                     proj=pick(['hip','gable','front','front','gable'])
-                    area.house(x,y,-.081,w-.048,3.184,h,f,t,mat,
-                               bearing+(pi if depth>0 else 0),style=proj,
-                               rise=rise,bays=bays,dormers=not k or j<=2,chimneys=1)
+                    blocks.reserve(x,y,w-.177,3.184,bearing)
+                    area.house(x,y,-.081,w-.177,3.184,h,f,t,mat,
+                               bearing+(-pi if depth>0 else 0),style=proj,
+                               rise=rise,bays=bays,dormers=not k or j<=2,chimneys=1,
+                               roof_detail=k<2 and j<6)
                     if depth>0 or k>1 or j>6:
                         continue
                     # Folded sheet flashing, tiny ridge pots and a dormer
@@ -833,23 +860,20 @@ for j in range(11):
                     b=city_parts()
                     if proj=='front':
                         b.tube((0,-1.688,h+rise-.026),(0,1.674,h+rise-.026),.047,brick,n=6)
-                    else:
-                        a=1.385 if proj=='gable' else .262
-                        b.tube((-a,0,h+rise-.017),(a,0,h+rise-.017),.047,brick,n=6)
                     b.block(.622,.396,h+rise-.357,.383,.362,1.225,red)
                     b.block(.622,.396,h+rise+.296,.448,.465,.124,white)
                     for s in [-1,1]:
                         b.vertical(.62+s*.104,.396,h+rise+.353,h+rise+.515,.083,
                                    pick([cream,red]),.069,n=6)
-                    b.block(0,-1.627,h-.213,w+.024,.089,.052,white)
-                    b.block(0,-1.648,h-.114,w+.024,.118,.051,iron)
+                    b.block(0,-1.627,h-.213,w-.076,.089,.052,white)
+                    b.block(0,-1.648,h-.114,w-.076,.118,.051,iron)
                     for r in range(f):
                         for s in [-1,0,1]:
                             u1=s*w/3
                             z=h*(r+.22)/f-.071
                             b.block(u1,-1.658,z,.658,.184,.075,cream)
                             b.block(u1,-1.645,z+.526*h/f,.618,.121,.052,cream)
-                    b.draw('Dach • kominy',x,y,0,bearing)
+                    b.draw('Dach • kominy',x,y,-.081,bearing)
             if k<2:
                 for i in range(2):
                     x,y=rynek(u-.527*side,v+2.513*(i*2-1))
@@ -859,12 +883,12 @@ for j in range(11):
                     for i in range(3):
                         x,y=rynek(u+side*(i+.481)*2.867,v+4.077)
                         if abs(x)<29 and y>-98:
-                            city_tree(x,y,.048,uniform(2.261,3.582),1.297,twigs=False)
+                            city_tree(x,y,.035,uniform(2.261,3.582),1.297,twigs=False,blocks=blocks)
 for j in range(34):
     x=-25.394+j*1.284
     if -12.887<x<-7.171:
         continue
-    y=-16.982-.679*cos(1.92*x)
+    y=-17.574 if x>13 else -16.982-.679*cos(1.92*x)
     if j%4==0:
         city_lamp(*rynek(x,y),.006,1.309,'double',power=.938,rot=bearing)
     elif x>4 or x<-17.5 or (not j%6):

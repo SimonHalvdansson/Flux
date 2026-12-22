@@ -7,6 +7,8 @@ Blocks outside the market have smaller successive district scales.
 from math import atan2, hypot, radians
 from random import Random
 from city_districts import District, ridge
+from city_plots import fit_plot
+from city_kit import roof_light, roof_trim
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
 from hillside import aim_camera, color, foliage, key, lighting, moments
 
@@ -467,6 +469,10 @@ ridge('Elsteraue',1167,56.477,1.199,.633,.487,
 grid_mesh('Wooded ridge • Leipziger Tieflandsbucht',136,39,
           lambda i,j: xyz(i-68,32+j,.147-.044*max(0,j-22)**2),'Thyme')
 pale=Random(1417)
+steeples=[(-42.126,19.482,6.424,1.31),(-30.993,33.291,6.22,1.036),
+          (-21.186,29.171,6.768,1.551),(-16.471,16.246,5.713,1.027),
+          (1.517,38.842,4.931,.981),(22.241,26.117,6.151,1.165),
+          (25.678,16.213,6.968,1.311),(38.593,31.626,5.684,.838)]
 for j,(d,w,h) in enumerate([(49.227,2.142,1.973),(45.922,2.461,2.215),
                              (42.516,2.714,2.342),(38.916,2.821,2.54),
                              (35.228,3.113,2.819),(31.247,3.536,3.122),
@@ -479,7 +485,7 @@ for j,(d,w,h) in enumerate([(49.227,2.142,1.973),(45.922,2.461,2.215),
         W=w*pale.uniform(.77,1.353)
         l=w*pale.uniform(.559,.794)
         X=x+W*.5
-        y=d+pale.uniform(-.484,.418)
+        y=d+pale.uniform(-.257,.246)
         x+=W+pale.uniform(.241,.694)
         if 21<d<26 and abs(X-10.441)<W*.5+1.551: continue
         if 20<d<32 and abs(X+10.273)<W*.5+2.671: continue
@@ -488,20 +494,28 @@ for j,(d,w,h) in enumerate([(49.227,2.142,1.973),(45.922,2.461,2.215),
         wall=pale.choice(finishes)
         roof=pale.choice(roofs)
         top=pale.choice(['hip','hip','gable','gable','flat'])
-        town.house(X,y,.157,W,l,H,4,wall,roof,pale.uniform(-.338,.354),style=top,
+        # Stagger the façades inside their own parcels. Steeples, including
+        # their square drums, have a break in the street on all four sides.
+        a=pale.uniform(-.159,.162)
+        l=min(l,2.68 if j<=7 else 3.04 if j==8 else 4.12)
+        W,l=fit_plot(W,l,a)
+        if any(abs(X-u)<.5*W+.65*b and abs(y-v)<.5*l+.65*b
+               for u,v,_,b in steeples):
+            continue
+        town.house(X,y,.157,W,l,H,4,wall,roof,a,style=top,
                    rise=pale.uniform(.212,.412)*l,bays=4,chimneys=int(X)%3,
                    dormers=j>=7 and top!='flat' and x%5<2)
+# Two offset rows of taller buildings between the pitched roofs and the
+# wooded ridge. The flat roofs used to cut through the nearer mansards.
 for j in range(44):
-    x=pale.uniform(-54,53)
-    d=pale.uniform(42.347,50.278)
-    h=pale.uniform(2.896,3.686)
-    w=pale.uniform(1.819,4.677)
-    horizon.house(x,d,.01,w,w*.714,h,7,pale.choice(finishes),'Old pewter',
-                  pale.uniform(-.337,.521),style='flat',bays=5)
-for i,(x,d,h,r) in enumerate([(-42.126,19.482,6.424,1.31),(-30.993,33.291,6.22,1.036),
-                               (-21.186,29.171,6.768,1.551),(-16.471,16.246,5.713,1.027),
-                               (1.517,38.842,4.931,.981),(22.241,26.117,6.151,1.165),
-                               (25.678,16.213,6.968,1.311),(38.593,31.626,5.684,.838)]):
+    row,col=divmod(j,22)
+    x=-53.72+col*4.99+row*1.41+pale.uniform(-.25,.25)
+    d=52.02+2.37*row+pale.uniform(-.1,.1)
+    h=pale.uniform(2.753,3.62)
+    a=pale.uniform(-.17,.17)
+    w,l=fit_plot(pale.uniform(1.882,4.48),2.08,a)
+    horizon.house(x,d,.137,w,l,h,7,pale.choice(finishes),'Old pewter',a,style='flat',bays=5)
+for i,(x,d,h,r) in enumerate(steeples):
     city.lantern(x,d,.271,h,r,'Oyster','Sheet copper' if i%3 else 'Old pewter',
                  dome=i in (0,3,6),rot=.131)
 
@@ -911,10 +925,14 @@ for v,n in [(-12.817,8),(-21.616,12),(-27.932,9),(-37.971,7),
             (-81.917,11),(-87.621,6)]:
     for i in range(n):
         a=-45.441 if v> -22 else -48.773
-        b=42.146 if v> -22 else 19.873
+        b=42.146 if v> -22 else 13.2 if v< -80 else 19.873
         x=a+(i+walk.uniform(.122,.932))*(b-a)/n
         y=v+walk.uniform(-.791,1.161)
         if -24<x< -7 and -54<y< -42: continue
+        # Walk on the market side of the tree bed by the south row.
+        X,D,_=site(x,y,0)
+        if hypot(X-12.53,D+19.106)<1.17:
+            y+=2.58
         visitors.append((*site(x,y,.099),walk.choice([1,1,2,2,3])))
 for u,v in [(-38.717,-33.412),(-11.816,-29.418),(-2.734,-33.549),
             (-11.916,-55.481),(-2.818,-50.771),(8.718,-50.399),(-11.916,-75.781)]:
@@ -929,6 +947,8 @@ surface('Sand','eed6ad',.732,texture=('c79d6c',(1.751,.826,1.748),.016))
 surface('Rose','d58874',.744,texture=('b8684a',(.661,1.716,1.152),.021))
 surface('Zinc','788495',.487,.416,('424554',(.829,2.314,.546),.011))
 surface('Fired clay','c66641',.73,texture=('7f362b',(4.927,6.642,2.616),.023))
+for cover in ('Fired clay','School slate','redtile','tile'):
+    city_bond(city_material(cover),course=.119 if cover=='School slate' else .146)
 coats_of_paint=['Saxon cream','Rose','Apricot','Light green','Oyster','Thyme',
                 'Sand','Stair yellow','Smoke blue','Powder','Saxon cream']
 build=Random(51809)
@@ -984,26 +1004,39 @@ def merchant(x,d,a,w,L,h,levels,finish,top,kind=0,detail=False):
         cornice(p,w,L,z,H,t)
     cover=build.choice(['Zinc','Fired clay','Crown tiles','Sheet copper','School slate','redtile'])
     if kind in (1,3):
-        frieze(p,0,0,[(h+.019,w+.336,L+.367),(h+top*.719,w-1.134,L-1.078),
-                      (h+top,w-2.811,.241)],cover)
+        roof=[(h+.019,w+.336,L+.367),(h+top*.719,w-1.134,L-1.078),
+              (h+top,w-2.811,.241)]
+        frieze(p,0,0,roof,cover)
         for j in range(4):
             u=(j-1.5)*w*.211
-            panel(p,u,front+.084,h+.173,.735,.584,.817,'Limestone')
-            panel(p,u,front-.22,h+.253,.492,.077,.542,build.choice(glazing))
-            frieze(p,u,front+.141,[(h+.862,.873,.977),(h+1.118,.072,.476)],cover)
+            panel(p,u,front+.236,h+.027,.735,.781,.865,'Limestone')
+            panel(p,u,front-.166,h+.222,.492,.077,.542,build.choice(glazing))
+            panel(p,u,front-.201,h+.214,.041,.046,.563,'Limestone')
+            frieze(p,u,front+.259,[(h+.872,.873,1.083),(h+1.118,.072,.944)],cover)
     else:
-        frieze(p,0,0,[(h+.016,w+.351,L+.335),(h+top,w-2.627,.181)],cover)
-        rail(p,-w*.5+1.311,0,h+top,w*.5-1.313,0,h+top,.078,'Fired clay',6)
+        roof=[(h+.016,w+.351,L+.335),(h+top,w-2.627,.181)]
+        frieze(p,0,0,roof,cover)
         for i in range(3):
             u=(i-1)*w*.231
             t=front*.733
-            panel(p,u,t,h+.343,.831,.671,.514,finish)
-            panel(p,u,t-.349,h+.417,.541,.077,.347,build.choice(glazing))
-            frieze(p,u,t+.101,[(h+.846,.953,1.184),(h+1.244,.068,.733)],cover)
+            # Set the cheeks into the pitch at the sill, including the
+            # shallower upper floors beside the courtyard entrance.
+            z=h+.016+(top-.016)*(t-.336+.5*roof[0][2])/(.5*roof[0][2]-.0905)
+            panel(p,u,t,z-.062,.831,.671,.714,finish)
+            panel(p,u,t-.349,z+.105,.541,.077,.397,build.choice(glazing))
+            panel(p,u,t-.382,z+.091,.039,.037,.419,'Limestone')
+            frieze(p,u,t+.101,[(z+.641,.953,1.184),(z+1.039,.068,.733)],cover)
+    roof_trim(p,roof,step,cover,metal=cover in ('Zinc','Sheet copper'))
+    if kind in (0,2):
+        # A pair of small windows serve the courtyard side of the attic.
+        for side in (-1,1):
+            roof_light(p,side*w*.154,(.5*roof[0][2],h+.016),(.0905,h+top),step,'Zinc')
     for i in (-1,1):
         u=i*w*.319
         panel(p,u,.399,h+.137,.484,.536,top+.121,'Rose granite')
         panel(p,u,.399,h+top+.186,.609,.681,.17,'Rochlitz')
+        for side in (-1,1):
+            panel(p,u,.399+side*.131,h+top+.324,.189,.173,.206,'Dark oak')
     for j in range(levels):
         for i in range(n):
             u=(i+.5)*w/n-w*.5
@@ -1047,17 +1080,21 @@ def merchant(x,d,a,w,L,h,levels,finish,top,kind=0,detail=False):
     q.draw('Hainstraße • side streets',X,D,square,a+side*pi*.5)
 
 
+# Centre the shops half a block depth behind the street line. Measure
+# their widths along it so the ends of successive cornices stay parallel.
+slope=.194
+length=hypot(1.,slope)
 for s in (-1,1):
     d0=6.292 if s<0 else 7.187
     for j in range(6):
         w=build.uniform(5.642,7.939)
         L=build.uniform(4.261,5.834)
         h=build.uniform(4.383,6.156)
-        d=d0-w*.5
-        a=-s*1.369
-        x=s*(19.393+.194*d+L*.5)
+        d=d0-w*.5/length
+        a=-s*atan2(1.,-slope)
+        x,d=move(s*(19.393+slope*d),d,a,0,L*.5)
         merchant(x,d,a,w,L,h,4,build.choice(coats_of_paint),1.61,j%4,True)
-        d0-=w+.297
+        d0-=(w+.47)/length
 
 group('19  •  Courtyards off the Hainstraße')
 start=(-3.927,-43.017)
@@ -1136,7 +1173,7 @@ for side in (-1,1):
         a=road_angle-side*pi*.5
         merchant(x,d,a,w,L,h,levels,build.choice(coats_of_paint),
                  build.uniform(1.338,1.897)-(.312 if not j and side>0 else 0),(j+side)%4,j%3==0)
-        v-=w+(.231 if j%3 else 2.343)
+        v-=w+(.457 if j%3 else 1.891)
 
 
 # Low blocks at the corners give way to taller gables overlooking
@@ -1152,11 +1189,11 @@ for x,d,w,l,h,levels,roof,a in [
                dormers=3,trim_mat='Limestone',detail=1,balconies=h>5)
 
 
-town=District('Hainstraße • roofs',1761,.046)
+town=District('Hainstraße • roofs',1761,.046,spaced_dormers=True,roof_course=.148)
 for j in range(6):
     d=4.317-7.451*j
     for s in (-1,1):
-        a=26.146+.209*d
+        a=26.994+slope*d
         while a<56:
             w=build.uniform(5.717,8.451)
             l=build.uniform(4.826,6.149)
@@ -1166,12 +1203,12 @@ for j in range(6):
             kind=build.choice(['hip','gable','hip','front'])
             if a<35:
                 city_house(X,d,square,w,l,h,build.choice(coats_of_paint),
-                           build.choice(['mansard','hip','gable','dutch']),build.uniform(-.176,.154),
+                           build.choice(['mansard','hip','gable','dutch']),build.uniform(-.078,.075),
                            floors=4,bays=5,roof_mat=build.choice(roofs),roof_h=Z,
                            dormers=3,detail=1)
             else:
-                town.house(X,d,square,w,l,h,4,build.choice(coats_of_paint),build.choice(roofs),
-                           build.uniform(-.183,.178),style=kind,rise=Z,bays=5)
+                town.house(X,d,square,w-.29,l,h,4,build.choice(coats_of_paint),build.choice(roofs),
+                           build.uniform(-.093,.088),style=kind,rise=Z,bays=5)
             a+=w+build.uniform(.32,.913)
 for j in range(14):
     v=-2.321-j*7.032
@@ -1190,9 +1227,11 @@ for j in range(14):
                            floors=4,bays=4,roof_mat=build.choice(roofs),roof_h=.31*l,
                            dormers=3,detail=1)
             else:
-                town.house(X,D,square,w,l,h,4,build.choice(coats_of_paint),
-                           build.choice(roofs),a,style=build.choice(['hip','hip','gable']),
-                           rise=.365*l,bays=4,chimneys=2)
+                finish,roof=build.choice(coats_of_paint),build.choice(roofs)
+                town.house(X,D,square,w,l,h,4,finish,roof,a,
+                           style=build.choice(['hip','hip','gable']),
+                           rise=.365*l,bays=4,chimneys=2,roof_detail=u<34,
+                           standing_seams=roof=='Old pewter',dormers=u<29 and (j+round(u))%4==0)
             u+=w+build.uniform(.614,1.571)
 
 group('20  •  Shops and walking lanes')

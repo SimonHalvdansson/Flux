@@ -224,20 +224,46 @@ def stage():
     # The modern timber dance floor follows the horseshoe of the orchestra.
     curve = [(edge*sin(j*pi/94),-edge*cos(j*pi/94)) for j in range(-47,48)]
     path = curve+[(edge,4.287),(-edge,4.287)]
-    rings(b,[[(x,d,z) for x,d in path] for z in (-.511,-.048)],base)
+    rings(b,[[(x,d,z) for x,d in path] for z in (-.511,-.006)],base)
+    b.block(0,6.427,apron-.079,17.541,4.731,.137,sand)
+    place(b,'Orchestra • foundation')
+
+    b = city_parts()
     r = Random(511)
-    palette = ('a36d47','9d5d39','ad764f','ad6b41','ae754d','956047')
+    palette = ('a36d47','a16542','ad764f','ad6b41','ae754d','9e6449')
+    # Stagger the joints, and finish the sawn ends against a curved
+    # perimeter board and a narrow strip of darker wood.
     for i in range(73):
         x = edge*(2*i/73-1)
         y = edge*(2*(i+1)/73-1)
         v = -sqrt(max(0.,edge**2-x**2))
         stop = -sqrt(max(0.,edge**2-y**2))
-        ring = [(x+.004,v),(y-.004,stop),(y-.004,4.281),(x+.004,4.281)]
-        rings(b,[[(u,d,z) for u,d in ring] for z in (-.061,.002)],r.choice(palette))
-    b.block(0,6.441,.619,17.296,4.541,1.531,wall)
-    b.block(0,6.427,apron-.079,17.541,4.731,.137,sand)
+        end = max(v,stop)+r.uniform(1.13,3.37)
+        while v<4.281:
+            if end>3.32:
+                end = 4.281
+            ring = [(x+.003,v),(y-.003,stop),(y-.003,end),(x+.003,end)]
+            rings(b,[[(u,d,z) for u,d in ring] for z in (-.061,.002)],r.choice(palette))
+            v = stop = end+.007
+            end += r.uniform(2.23,3.41)
+    for lo,hi,m in ((edge-.381,edge-.334,'65371e'),(edge-.334,edge-.038,'935532')):
+        for j in range(42):
+            ringstone(b,lo,hi,(j/42-.5)*pi,((j+1)/42-.5)*pi,.009,.038,m,.003)
+        for s in (-1,1):
+            b.block(s*(lo+hi)*.5,2.14,-.01,hi-lo,4.28,.038,m)
     for j in range(23):
-        b.block(0,4.137+j*.204,apron-.013,16.923,.199,.051,r.choice(palette))
+        x = -8.4615
+        end = x+r.uniform(1.17,3.55)
+        while x<8.4615:
+            if end>7.47:
+                end = 8.4615
+            b.block((x+end)*.5,4.137+j*.204,apron-.013,end-x-.006,.199,.051,r.choice(palette))
+            x = end
+            end += r.uniform(2.46,3.91)
+    place(b,'Ground cover • Orchestra')
+
+    b = city_parts()
+    b.block(0,6.441,.619,17.296,4.541,1.531,wall)
     for s in (-1,1):
         b.block(7.437*s,1.884,-.263,2.687,4.321,.507,cut)
         b.block(6.014*s,1.913,.093,.397,4.091,.211,sand)
@@ -500,7 +526,7 @@ def wings():
         place(b,'Parodos • Paraskenion')
 
 
-civic = District('Капана',517,.087)
+civic = District('Капана',517,.087,roof_course=.122)
 east = District('Небет тепе',621,.164)
 old = District('Тримонциум',719,.234)
 west = District('Данов хълм',415,.319)
@@ -948,8 +974,8 @@ def revival(x,v,w,d,h,a,paint,mode='street'):
 
 def quarter():
     group('15  •  Българско възраждане')
-    revival(15.771,-29.631,8.749,4.861,5.616,.036,lapis,'museum')
-    revival(.351,-30.516,5.617,4.113,5.179,.051,scarlet,'upper')
+    revival(15.771,-29.154,8.749,4.861,5.616,.036,lapis,'museum')
+    revival(.351,-29.923,5.617,4.113,5.179,.051,scarlet,'upper')
     revival(-6.513,-29.03,5.149,4.371,4.971,.119,azure,'upper')
     revival(-13.96,-27.49,5.484,4.781,4.639,-.196,sun)
     revival(24.761,-4.871,6.477,4.719,4.627,-.613,scarlet,'upper')
@@ -966,11 +992,13 @@ terrace_z = crown-.067
 
 def street(v):
     t = gate_v-v
-    return 7.46+.219*t+1.171*sin(t*.214)-.386*sin(t*.447)
+    # Keep both kerbs parallel between the jambs of Hisar Kapia.
+    offset = .219*t+1.171*sin(t*.214)-.386*sin(t*.447)
+    return 7.46+offset*ease((abs(t)-.9)/3.7)
 
 
 def halfroad(v):
-    return 1.604+.84*ease(abs(v-gate_v)/4.867)
+    return 1.56+.884*ease((abs(v-gate_v)-.9)/4.32)
 
 
 def hisar():
@@ -1064,7 +1092,7 @@ def lanes():
                 w,d = r.uniform(4.113,5.161),r.uniform(3.776,4.611)
                 h = r.uniform(3.941,5.361)
                 civic.house(*world(x,v),terrace_z,w,d,h,3,r.choice(walls),
-                            r.choice(roofs),a+turn,style='hip',rise=1.013,bays=5)
+                            r.choice(roofs),a+turn,style='hip',rise=1.013,bays=5,roof_detail=True)
     for s in (-1,1):
         for v in (-2.741,-9.297,-16.213,-23.409,-30.973):
             for j in range(3):

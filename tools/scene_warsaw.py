@@ -7,8 +7,10 @@ from math import ceil, hypot, radians
 from random import Random
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
 from city_districts import District
-from hillside import aim_camera, foliage, key, moments
+from city_plots import Plots, prune
+from hillside import TreeSpan, aim_camera, foliage, key, moments
 
+blocks = Plots()
 angle = 10.65
 distance = focus*1.05
 sight = radians(angle)
@@ -326,6 +328,8 @@ def castle_front():
         for j in (2,5):
             x = side*(1.043+j*.895)
             b.vertical(x,-depth/2-.041,.137,2.961,.024,'Copper seam',n=6)
+    blocks.reserve(*point(castle_x,castle_d,castle_rot,0,depth/2-.087),
+                   w+.187,depth+.187,castle_rot,fixed=True)
     b.draw('Royal Castle • west wing',*point(castle_x,castle_d,castle_rot,0,depth/2-.087),0,castle_rot)
     for side in (-1,1):
         u = side*w/2
@@ -336,6 +340,7 @@ def castle_front():
         bell_cap(b,0,0,3.466,.51,False)
         for j in range(3):
             sash(b,0,-.469,.284+j*.927,.227,.417,r.choice(glasses))
+        blocks.reserve(*point(castle_x,castle_d,castle_rot,u,.257),1.04,1.04,castle_rot,fixed=True)
         b.draw('Royal Castle • turret',*point(castle_x,castle_d,castle_rot,u,.257),0,
                castle_rot-pi/8)
         fill_light('West wing wash',(*point(castle_x,castle_d,castle_rot,u*.812,-2.462),.861),
@@ -362,6 +367,7 @@ def castle_court():
                 rect(b,cx,1.064,.278+.82*row,.31,.487,r.choice(glasses))
             if k in (1,3,5):
                 chimney(b,cx,.145,3.926,.723)
+        blocks.reserve(*mid,width+.113,2.245,a,fixed=True)
         b.draw('Royal Castle • grand courtyard',*mid,0,a)
 
 
@@ -763,7 +769,9 @@ def townhouse(x,d,w,depth,h,rot,wall,tile,bays,floors,style,seed,adorn=False):
     b, r = city_parts(), Random(seed)
     step, s = w/bays,h/floors
     b.block(0,depth/2,h/2,w,depth,h,wall)
-    b.block(0,depth/2,.091,w+.044,depth+.041,.181,'Dressed pier')
+    # Run the foundation under the paving and into the lower side lanes.
+    blocks.reserve(*point(x,d,rot,0,depth/2-.08),w+.102,depth+.34,rot,fixed=True)
+    b.block(0,depth/2,.056,w+.044,depth+.041,.251,'Dressed pier')
     for z,ht,widen,tone in [(h-.111,.069,.047,'Dressed pier'),(h-.035,.074,.094,stone),
                             (s+.018,.051,.044,stone)]:
         b.block(0,depth/2,z,w+widen,depth+widen,ht,tone)
@@ -836,8 +844,8 @@ def old_town():
             (2.036,2.757,19.2,'Pale malachite','Slate blue',3,3,'baroque')]):
         a = radians(turn)
         mid = point(x,d,a,-width/2,0)
-        townhouse(*mid,width,2.124,eave,a,wall,tile,bays,n,roof,817+i,i not in (0,2,7))
-        x,d = point(x,d,a,-width-.048,0)
+        townhouse(*mid,width-.067,2.124,eave,a,wall,tile,bays,n,roof,817+i,i not in (0,2,7))
+        x,d = point(x,d,a,-width-(.143 if i==3 else .064),0)
 
 
 def cathedral():
@@ -870,12 +878,24 @@ def cathedral():
     b.block(0,-.239,1.316,1.287,.19,.128,stone)
     b.vertical(0,-.144,5.691,6.168,.022,gold,n=5)
     b.tube((-.143,-.144,5.976),(.143,-.144,5.976),.021,gold,n=5)
+    blocks.reserve(*point(x,d,rot,0,3.33),3.73,7.26,rot,fixed=True)
     b.draw('St John’s • brick gable',x,d,0,rot).scale = (1,1,.896)
 
 
 walls = ('Cinnamon','Shell pink','Honey stucco','Buttermilk','Pale malachite',
          'cream','white','rose','Mineral blue','Alabaster','terracotta')
 tiles = ('Mazovian tile','Gable tile','tile','redtile','Slate blue','tile')
+
+
+def infill(row,x,d,z,w,depth,h,floors,wall,roof,rot,**features):
+    # The stone eaves on diverging streets need a little room behind
+    # their neighbours. Keep the centre line and number of window bays.
+    for scale in (1.,.96,.89,.81,.72):
+        if blocks.reserve(x,d,w*scale+.121,depth*scale+.121,rot):
+            half = scale*(abs(w*sin(rot))+abs(depth*cos(rot)))/2
+            floor = min(z,grade(d+half)-.028)
+            row.house(x,d,floor,w*scale,depth*scale,h+z-floor,floors,wall,roof,rot,**features)
+            return
 
 
 def middle_distance():
@@ -901,7 +921,7 @@ def middle_distance():
             # The low roofs between the monument and the financial district
             # leave a clean silhouette for the upraised sword and cross.
             h *= 1-.549*exp(-.274*(mid+6.137)**2)
-            street.house(mid,base,grade(base)-.136,w,r.uniform(1.577,2.294)*size,
+            infill(street,mid,base,grade(base)-.136,w,r.uniform(1.577,2.294)*size,
                          h,floors,r.choice(walls),r.choice(tiles),turn,
                          style=r.choice(('gable','hip','hip','front')),rise=size*r.uniform(.463,.914),
                          chimneys=int(j<6),dormers=j<2 and r.random()<.538,bays=r.randint(2,4))
@@ -1020,6 +1040,8 @@ def st_anne():
         b.block(0,-.464-.106*j,.027*(6-j),4.729+.119*j,.123,.054*(6-j),stone)
     b.vertical(0,-.187,4.819,5.356,.027,gold,n=6)
     b.tube((-.131,-.187,5.178),(.131,-.187,5.178),.023,gold,n=5)
+    blocks.reserve(*point(x,d,a,0,2.49),4.76,5.94,a,fixed=True)
+    blocks.reserve(*point(x,d,a,-4.264,.45),1.96,2.02,a,fixed=True)
     b.draw('St Anne • Corinthian portico',x,d,0,a)
     b = city_parts()
     b.block(0,0,2.417,1.811,1.814,4.834,white)
@@ -1043,16 +1065,16 @@ def side_streets():
     for i in range(4):
         a = radians(55.4)
         w = (2.655,2.901,2.41,2.913)[i]
-        townhouse(*point(x,d,a,-w/2,0),w,2.644,3.21+.35*sin(i),a,
+        townhouse(*point(x,d,a,-w/2,0),w-.069,2.644,3.21+.35*sin(i),a,
                   ('Honey stucco','Shell pink','Buttermilk','Pale malachite')[i],
                   r.choice(tiles),3,4,'ridge' if i!=1 else 'baroque',661+i,True)
         x,d = point(x,d,a,-w-.079,0)
     for side in (-1,1):
-        x = 22.295 if side>0 else -21.016
-        for d in (5.49,-.15,-6.116):
+        x = 22.295 if side>0 else -21.447
+        for d in (5.49,-.944 if side<0 else -.15,-6.116):
             for i in range(4):
                 mid = x+side*(2.285+4.216*i)
-                district.house(mid,d,-.02,3.839,3.03,r.uniform(2.45,3.936),4,r.choice(walls),
+                infill(district,mid,d,-.02,3.839,3.03,r.uniform(2.45,3.936),4,r.choice(walls),
                                r.choice(tiles),r.uniform(-.21,.23),style='hip',bays=5,dormers=True)
         start = 12.528 if side<0 else 13.318
         for i in range(14):
@@ -1066,13 +1088,13 @@ def side_streets():
                 townhouse(cx,-t,width,depth,height,a,r.choice(walls),r.choice(tiles),
                           4,4,'ridge' if i!=2 else 'baroque',8172+side+i,i%2==1)
             else:
-                district.house(cx+side*depth*.5,-t,0,width,depth,height,3,
+                infill(district,cx+side*depth*.5,-t,0,width,depth,height,3,
                                r.choice(walls),r.choice(tiles),a,style=r.choice(('gable','hip')),
                                bays=4,dormers=True,chimneys=2)
             x = side*17.931
             while abs(x) < 34.-.079*t:
                 w = r.uniform(3.332,4.72)
-                district.house(x+side*w*.5,-t+r.uniform(-.133,.133),-.02,w,depth,
+                infill(district,x+side*w*.5,-t+r.uniform(-.133,.133),-.02,w,depth,
                                height*r.uniform(.898,1.372),4,r.choice(walls),r.choice(tiles),
                                r.uniform(-.223,.223),style=r.choice(('hip','gable','front')),
                                bays=r.choice((4,5)),chimneys=r.choice((1,2)),dormers=True)
@@ -1109,6 +1131,16 @@ surface('Candle','ffb34b',.38,glow=4.93)
 surface('Amber lantern','fff2b1',.37,glow=5.52)
 
 
+def paving(x,d):
+    # The radial setts around the column stand above the square. Beyond
+    # its outer edge the cafés and walkers stand on the lower street.
+    if 1.91<hypot(x-column_x,d-column_d)<3.522:
+        return .046
+    if d>=-16:
+        return .016 if abs(x)<14.37 else grade(d)
+    return .028 if abs(x-walk(-d))>6.48 else .016
+
+
 def parasol(x,d,scale,rot,striped=False):
     b = city_parts()
     lathe(b,0,0,[(0,.174),(.042,.165),(.056,.021),(.917,.017)],'Café wood',7)
@@ -1124,7 +1156,7 @@ def parasol(x,d,scale,rot,striped=False):
             panel(b,[u,v,(v[0],v[1],.673),(u[0],u[1],.673)],color)
         b.tube(arc[1],arc[2],.009,'Cut canvas',n=4)
     b.vertical(0,0,.925,.973,.029,edge,n=6)
-    b.draw('Castle Square • parasol',x,d,.028,rot).scale = (scale,)*3
+    b.draw('Castle Square • parasol',x,d,paving(x,d),rot).scale = (scale,)*3
     lamp('Under the parasol',xyz(x+.078*scale,d,.596*scale),1.32*scale**2,
          .161*scale,'ffb065')
 
@@ -1153,7 +1185,7 @@ def bistro(x,d,rot,s,variant,*,shade=False):
                    (x0+q+.11*u,d0+p+.11*v,.341),.011,'Black rail',n=4)
         b.tube((.437*u-.094*v,.437*v+.094*u,.309),(.437*u+.094*v,.437*v-.094*u,.309),
                .034,'Café green' if variant%2 else 'Café wood',n=5)
-    b.draw('Krakowskie • café furniture',x,d,.028,rot).scale = (s,)*3
+    b.draw('Krakowskie • café furniture',x,d,paving(x,d),rot).scale = (s,)*3
     if shade:
         parasol(x,d,s,rot,variant%4==2)
 
@@ -1185,7 +1217,7 @@ def lamp_standard(x,d,h,rot=0,arms=2,power=1.):
                    (u+.078*cos(a),.078*sin(a),.928),.005,iron,n=4)
         lathe(b,u,0,[(.924,.087),(.937,.091),(.959,.052),(.986,.021),(.998,.014)],iron,6)
         b.vertical(u,0,.992,1.024,.011,edge,.004,5)
-    b.draw('Castle Square • gas lamps',x,d,.029,rot).scale = (h,)*3
+    b.draw('Castle Square • gas lamps',x,d,paving(x,d),rot).scale = (h,)*3
     lamp('A pool of warm light',xyz(x,d,.857*h),power*4.01*h*h,.184*h,'ffb564')
 
 
@@ -1210,12 +1242,17 @@ def terraces():
             t += side*.916
             x = side*7.856+.628*sin(.238*t)
             s = 1.446+.0143*t
-            if j not in ((1,4,5) if side<0 else (2,4)):
+            tables = j not in ((1,4,5) if side<0 else (2,4))
+            if tables:
                 for k in range(-1,2):
                     bistro(x+.217*k,-t+k*s*1.473,.836*j+k,s,j+k,
                            shade=k==0 or k==-side and j in (0,3,6))
             if j not in ((0,4) if side<0 else (1,3,6)):
-                lamp_standard(walk(t)+side*(kerb(t)+.82),-t,1.596+t*.023,
+                # Keep lanterns and their arms clear of the canvas.
+                edge = walk(t)*side+kerb(t)+.82
+                if tables:
+                    edge = min(edge,x*side-.927*s)
+                lamp_standard(side*edge,-t,1.596+t*.023,
                               .225*side,2 if j%2 else 1,.794)
 
 
@@ -1249,6 +1286,8 @@ def chestnut(x,d,h,palette=0,spread=1,detail=1,well=False):
     if well:
         b.vertical(0,0,.006,.093,.141*h,'Granite step',n=14)
         b.vertical(0,0,.087,.097,.121*h,'earth',n=14)
+    first_branch = len(b.vs)
+    span = TreeSpan(x,d,grade(d),crown)
     fork = Vector((.021*h,-.012*h,.458*h))
     b.tube((0,0,-.093),fork,.024*h,'Bark',.014*h,7)
     for i in range(7):
@@ -1277,6 +1316,11 @@ def chestnut(x,d,h,palette=0,spread=1,detail=1,well=False):
                 side = Vector((-sin(a),cos(a),r.uniform(-.36,.36)))*length*.432
                 tone = r.choice((0,1,1,2)) if slope<-.244 else r.choice((1,2,2,3,3,4))
                 panel(crown,[start,mid+side,end,mid-side],shades[tone])
+    walls = list(blocks.walls(x,d,h*(.394*spread+.096)))
+    if walls:
+        prune(b.vs,first_branch,0.,0.,walls)
+        prune(crown.vs,0,0.,0.,walls)
+    span.finish()
     b.draw('Warsaw • chestnut boughs',x,d,grade(d))
     if d>11:
         row = tree_haze[min(2,round((d-11)/9))]
@@ -1304,19 +1348,19 @@ def avenues():
                 h *= .67
             chestnut(x,d+r.uniform(-.47,.47),h,r.randrange(3),r.uniform(.94,1.44),0)
     for i,(x,d,h,spread) in enumerate([
-            (-3.136,4.495,3.183,1.028),(-10.681,3.493,3.183,1.05),
-            (-11.923,1.118,2.937,.81),(-9.88,-1.728,3.493,1.111),
+            (-3.537,4.628,3.183,1.028),(-10.681,3.493,3.183,1.05),
+            (-11.923,1.118,2.937,.81),(-9.687,-1.514,3.493,1.111),
             (-9.863,-8.256,3.236,.977),(8.847,-6.443,3.457,1.127),
-            (10.832,-4.427,2.798,1.072),(14.917,-6.571,3.315,.886),
-            (16.274,-2.121,3.834,1.072),(-17.242,-.138,3.827,1.094),
-            (-21.79,-3.986,3.608,.993),(-19.186,7.919,3.365,1.191),
+            (10.832,-4.427,2.798,1.072),(14.716,-6.345,3.315,.886),
+            (15.647,-1.918,3.834,1.072),(-17.242,-.138,3.827,1.094),
+            (-21.26,-3.612,3.608,.993),(-19.186,7.919,3.365,1.191),
             (-9.174,10.092,3.066,1.182),(17.082,6.027,3.699,1.113),
-            (19.416,7.933,4.778,1.081),(20.296,-6.897,4.331,1.162)]):
+            (19.416,7.933,4.778,1.081),(20.186,-8.351,4.331,1.162)]):
         chestnut(x,d,h,i%3,spread,2 if abs(x)<12 else 1,d<0)
     for side in (-1,1):
         for j,t in enumerate((12.882,20.331,28.149,36.821,46.728,56.261,66.023,79.52)):
             t += side*.913+.568*cos(j*3.84)
-            t += (-2.17,.621,0,.0,.744,-1.44,1.341,0)[j]
+            t += (-2.17,.621,.601*side,.0,1.42,-1.44,.647,0)[j]
             x = side*(7.942 if j==0 else 6.931+1.671*sin(1.581*j))
             h = (2.493+.0412*t)*r.uniform(.823,1.216)
             chestnut(x,-t,h,r.randrange(3),r.uniform(.91,1.249),2,True)
@@ -1343,7 +1387,8 @@ def urn(x,d,s,k):
     b.vertical(0,0,.391,.409,.326,'earth',n=12)
     if not k%2:
         b.vertical(0,0,.132,.156,.266,'Drip bronze',n=12)
-    b.draw('Krakowskie • flower pots',x,d,0).scale = (s,)*3
+    z = paving(x,d)-.023*s
+    b.draw('Krakowskie • flower pots',x,d,z).scale = (s,)*3
     petals = city_parts()
     shades = ((0,0,1,2),(0,3,3,4),(2,5,6,6),(2,4,5,7))[k%4]
     for i in range(48):
@@ -1370,7 +1415,7 @@ def urn(x,d,s,k):
                 delta = Vector((-sin(q),cos(q),.162))*radius*.604
                 panel(petals,[center,p-.28*radius*direction+delta,p,p-.28*radius*direction-delta],tone)
             petals.vertical(center.x,center.y,center.z,center.z+.034,.021,'Pelargonium f6c33b',n=5)
-    ob = petals.draw('Terrace flowers • geraniums',x,d,0)
+    ob = petals.draw('Terrace flowers • geraniums',x,d,z)
     ob.scale = (s,)*3
     ob['breeze'] = .322
 
@@ -1442,13 +1487,13 @@ def visitor(x,d,z,a,h,r):
 def passers_by():
     group('10  •  A summer afternoon')
     strollers('Old town • café guests',291,[
-        (-10.087,1.189,.018,2),(-8.757,2.316,.019,3),(-6.377,2.011,.017,2),
-        (-3.171,2.66,.024,2),(-.277,1.453,.021,1),(1.322,.214,.024,2),
-        (4.607,.381,.026,3),(6.868,-.371,.021,1),(7.541,-2.427,.026,2),
-        (11.371,-4.267,.018,2),(13.869,-4.367,.002,3),
-        (-14.693,-.291,.004,3),(-16.361,-3.113,.003,2)],clothes,.431)
+        (-10.087,1.189,.018,2),(-8.757,1.711,.016,3),(-6.377,2.011,.017,2),
+        (-3.171,2.66,.016,2),(-.277,1.453,.016,1),(1.322,.214,.016,2),
+        (4.607,-.108,.016,3),(6.868,-.371,.016,1),(7.541,-2.427,.016,2),
+        (11.741,-4.267,.016,2),(13.869,-4.367,.016,3),
+        (-11.616,-.734,.016,3),(-12.235,-4.388,.016,2)],clothes,.431)
     r = Random(263)
-    for x,d,a,n in [(-7.997,-5.172,1.172,2),(-6.586,-7.421,-.552,2),
+    for x,d,a,n in [(-8.285,-5.172,1.172,2),(-6.586,-7.421,-.552,2),
                     (-3.169,-3.849,.828,1),(-2.17,-1.391,-.729,2),(-.117,-6.339,1.866,2),
                     (2.686,-1.951,.714,3),(3.892,-.347,3.47,1),(5.941,-4.877,-.567,2),
                     (3.614,-7.777,2.186,2),(-6.462,-10.453,.987,2),
@@ -1457,7 +1502,7 @@ def passers_by():
         for i in range(n):
             u = x+(i-(n-1)*.5)*.319
             v = d+.171*cos(i*1.797)
-            visitor(u,v,.021,a+r.uniform(-.414,.441),r.uniform(.513,.614),r)
+            visitor(u,v,paving(u,v),a+r.uniform(-.414,.441),r.uniform(.513,.614),r)
     for t,u,n in [(12.914,-.732,2),(17.393,1.643,1),(18.196,-1.185,2),
                   (23.866,1.336,3),(31.644,-1.719,1),(34.961,-1.052,2),
                   (43.762,1.627,2),(46.256,-.641,3),(57.617,-1.872,2),(67.241,1.875,1)]:
@@ -1467,7 +1512,8 @@ def passers_by():
             h = r.uniform(.53,.641)+.0119*t
             if i==2:
                 h *= .693
-            visitor(x,-t+.467*sin(1.251*t+4.71*i),.018,a+r.uniform(-.617,.561),h,r)
+            d = -t+.467*sin(1.251*t+4.71*i)
+            visitor(x,d,paving(x,d),a+r.uniform(-.617,.561),h,r)
 
 
 def benches():
@@ -1486,7 +1532,7 @@ def benches():
                        'Black rail',n=5)
             b.tube((.537*side,.087,.179),(.537*side,.206,.513),.017,'Black rail',n=5)
             b.block(.537*side,0,.197,.033,.297,.036,'Black rail')
-        b.draw('Krakowskie • benches',x,d,.029,a).scale = (.597-.00992*d,)*3
+        b.draw('Krakowskie • benches',x,d,paving(x,d),a).scale = (.597-.00992*d,)*3
 
 
 pavement_material()

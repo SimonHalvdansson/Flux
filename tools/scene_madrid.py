@@ -63,6 +63,8 @@ surface('Saffron', 'fe9c22')
 surface('Globe lamp', 'ffdd88', .31, glow=8.77)
 surface('Curved tiles', 'cb6343', texture=('9f3e2d', (13., 6., 3.), .024))
 surface('Golden tiles', 'e08d58', texture=('b34e2e', (13., 6., 3.), .024))
+for name in ('Golden tiles', 'Curved tiles', 'Burnt tile', 'Castilian clay', 'Red ochre', 'Pizarra'):
+    city_bond(material(name), course=.086 if name=='Pizarra' else .105)
 surface('Brake lights', 'ff2b0e', .334, glow=3.341)
 surface('Headlamps', 'ffe9b7', .268, glow=4.77)
 surface('Tyre', '17161e', .81)
@@ -464,7 +466,7 @@ def wing(side, rng):
         g = roof.child((2*i-(n-2)/2)*pitch)
         g.box(0, .424, .299, .431, .481, .427, 'Oxidised lead')
         g.box(0, .181, .363, .278, .041, .252, pane(rng))
-        g.box(0, .433, .546, .493, .516, .066, 'Ivory stucco')
+        g.box(0, .368, .563, .493, .433, .108, 'Ivory stucco')
 
 
 def metropolis():
@@ -592,40 +594,46 @@ def rooftops():
     """Short cross streets between the eaves, small bell towers and roof terraces."""
     rng = Random(925)
     for i, (d, average, width, blocks, mist) in enumerate((
-            (15.75, 4.861, 5.763, 15, .046), (23.183, 5.193, 5.414, 16, .083),
+            (23.183, 5.193, 5.414, 16, .083),
             (30.524, 5.481, 5.539, 16, .107), (37.866, 5.114, 5.437, 17, .155),
             (44.873, 4.467, 4.847, 19, .212), (51.554, 4.117, 4.414, 21, .242),
             (58.148, 3.781, 4.297, 23, .258), (64.748, 3.994, 4.126, 24, .274),
             (71.373, 3.615, 4.164, 25, .284), (77.421, 3.823, 3.823, 27, .304),
             (83.737, 3.672, 3.837, 28, .34), (90.611, 3.441, 3.561, 30, .367),
             (97.113, 3.662, 3.563, 32, .389), (103.267, 3.361, 3.122, 36, .412),
-            (109.336, 3.451, 3.12, 38, .421), (115.118, 3.37, 3.674, 35, .449))):
+            (109.336, 3.451, 3.12, 38, .421), (115.118, 3.37, 3.674, 35, .449)), start=1):
         zone = 'Azoteas' if i<10 else 'Valley • outer barrios'
-        dist = District(zone+' %02d' % i, 238+i, mist)
+        dist = District(zone+' %02d' % i, 238+i, mist, spaced_dormers=True)
         x = -.5*width*blocks+rng.uniform(-2., 1.)
         while x<width*blocks*.5:
             w = width*rng.uniform(.665, 1.369)
-            u, v = x+.5*w, d+rng.uniform(-.615, .544)
+            u, v = x+.5*w, d+rng.uniform(-.314, .303)
             x += w+rng.uniform(.19, 1.037)
-            if v<25 and (5.4<abs(u)<24. or abs(u)<5.82 and v<15.5):
+            # Keep the first two streets clear of the upper manzanas,
+            # the portico, campanario and clock building.
+            if i==1 and (u<-37. or abs(u)-w/2<25.65):
                 continue
-            if 24.<v<34. and (4.1<u<14. or -17.74<u<-8.517):
+            if i==2 and (-22.<u+w/2 and u-w/2<-4. or 6.46<u+w/2 and u-w/2<16.57):
                 continue
             style = rng.choice(('hip', 'hip', 'gable', 'flat', 'flat'))
             height = average*rng.uniform(.813, 1.397)
             depth = min(5.121, width*rng.uniform(.724, 1.103))
-            floor = grade(v)-.585+.119*max(0., v-81.)
+            floor = grade(v)-.585
+            height += .119*max(0., v-81.)
             tone = rng.choice(('white', 'rose', 'stone', 'redbrick', 'cream', 'sandstone', 'white'))
             roof = rng.choice(('redtile', 'terracotta', 'tile', 'tile', 'redtile', 'slate'))
-            yaw, rise = radians(rng.uniform(-12., 21.)), rng.uniform(.413, .817)
+            yaw, rise = radians(rng.uniform(-4.3, 5.2)), rng.uniform(.413, .817)
             dormers, stacks = i<8 and rng.random()<.184, rng.randint(0, 2)
+            # Leave both cornices in the plot even on a skewed house.
+            depth = min(depth, 5.38-w*abs(sin(yaw)))
+            w -= .051+depth*abs(sin(yaw))
             if 25.<v<46. and abs(u)<8.:
                 # Narrower roof terraces in the sightline behind the bronze.
                 for side in (-1, 1):
                     x0 = u+side*w*.249
-                    dist.house(x0, v+side*.314, floor, w*.471, depth*.963,
+                    dist.house(x0, v+side*.219, floor, w*.498-.238, depth*.93,
                                height*(.713+.049*side)+.291, 4, 'rose' if side>0 else 'cream',
-                               roof, yaw*.67, style='hip' if side<0 else style, rise=rise, bays=3,
+                               roof, yaw*.11, style='hip' if side<0 else style, rise=rise, bays=3,
                                dormers=dormers, chimneys=min(stacks, 1))
             else:
                 dist.house(u, v, floor, w, depth, height+.585, 5 if i<6 else 4,
@@ -818,38 +826,58 @@ def frontage(f, w, h, floors, bays, wall, rng, detail=1, palace=False):
 
 def tiled_roof(f, w, depth, rise, mat, rng, detail=0):
     a, b = w/2+.06, depth/2+.064
+    if detail>1:
+        rise = max(rise, .378*b)
     ridge = max(.069, a-.681*b)
     r = f.child(d=depth*.5)
     points = [(-a, -b, 0), (a, -b, 0), (a, b, 0), (-a, b, 0),
               (-ridge, 0, rise), (ridge, 0, rise)]
-    r.shape(points, [(0, 1, 5, 4), (1, 2, 5), (2, 3, 4, 5), (3, 0, 4)], mat)
+    if detail and mat!='Pizarra':
+        # A continuous corrugated slope. Each ridge stops on the hip
+        # instead of casting a black line onto a second roof underneath.
+        r.shape(points, [(1, 2, 5), (3, 0, 4)], mat)
+        clay = 'Golden tiles' if mat=='Red ochre' else 'Curved tiles'
+        for start,end in ((-a,-ridge),(-ridge,ridge),(ridge,a)):
+            count = max(1, round((end-start)/.177))
+            for s in (-1, 1):
+                def pair(t, lip):
+                    x = start+(end-start)*t/count
+                    run = min(1., (a-abs(x))/(a-ridge))
+                    return [(x,s*b,lip), (x,(1.-run)*s*b,rise*run+lip)]
+                for k in range(count):
+                    coords = pair(k,0.)+pair(k+.5,.017)+pair(k+1,0.)
+                    left = (0,2,3) if start==-a and k==0 else (0,2,3,1)
+                    right = (2,4,3) if end==a and k==count-1 else (2,4,5,3)
+                    faces = (left,right) if s<0 else (left[::-1],right[::-1])
+                    r.shape(coords, faces, clay if k%4==2 else mat)
+    else:
+        r.shape(points, [(0, 1, 5, 4), (1, 2, 5), (2, 3, 4, 5), (3, 0, 4)], mat)
     if detail:
         for i, j in ((0, 4), (1, 5), (2, 5), (3, 4), (4, 5)):
             r.tube(points[i], points[j], .063, 'Red ochre' if mat!='Pizarra' else 'Oxidised lead', n=5)
-        if mat!='Pizarra':
-            # Half-round tiles run straight up to the sloping hip. Their
-            # narrow crowns catch the light differently on each roof plane.
-            count = round(2*a/.174)
-            clay = 'Golden tiles' if mat=='Red ochre' else 'Curved tiles'
-            for k in range(count):
-                x = a*((k+.5)*2/count-1.)
-                limit = min(1., (a-abs(x))/(a-ridge))
-                if limit<.091:
-                    continue
-                for s in (-1, 1):
-                    top = (1.-limit)*b*s
-                    coords = [(x+j, v, z+dz) for v, z in ((s*b, 0.), (top, limit*rise))
-                              for j, dz in ((-.071, .003), (0., .027), (.071, .003))]
-                    faces = [(0, 1, 4, 3), (1, 2, 5, 4)] if s<0 else [(0, 3, 4, 1), (1, 4, 5, 2)]
-                    r.shape(coords, faces, clay if k%4==2 else mat)
     if detail>1:
-        for i in range(5):
-            x = ridge*(i*.423-.831)
-            r.box(x, -b*.471, rise*.449, .429, .623, .423, 'Ivory stucco')
-            panel(r, x, -b*.471-.319, rise*.464, .286, .291, pane(rng))
-            r.box(x, -b*.471, rise*.445+.223, .543, .767, .073, 'Oxidised lead')
+        # Put the sills on the roof and the tails of the little pitched
+        # caps into the slope. Narrow hips get fewer windows.
+        span = ridge+.19*(a-ridge)
+        colors = [pane(rng) for _ in range(5)]
+        n = max(1,min(5,round(span*2/1.056)))
+        sill,top,peak = .232*rise,.586*rise,.586*rise+.127
+        front = -.768*b
+        for i in range(n):
+            x = span*((i+.5)*2/n-1.)
+            r.prism([(x-.218,sill-.034),(x+.218,sill-.034),(x+.218,top-.011),
+                     (x,peak-.011),(x-.218,top-.011)], front, b*(peak-sill)/rise, 'Ivory stucco')
+            panel(r, x, front-.011, .413*rise, .302, .253*rise, colors[i])
+            panel(r, x, front-.023, .413*rise, .033, .253*rise, 'Pale carving')
+            for side in (-1,1):
+                u,z = x+side*.267,top-.032
+                cap = [(x,front-.047,peak),(u,front-.047,z),
+                       (u,b*(z/rise-1),z),(x,b*(peak/rise-1),peak)]
+                r.face(cap if side>0 else cap[::-1], 'Oxidised lead')
+                r.tube(cap[0],cap[1],.017,'Oxidised lead',n=5)
     for i in range(rng.randint(1, 3)):
-        c = r.child((1 if i%2 else -1)*a*rng.uniform(.352, .769), b*rng.uniform(-.463, .527))
+        c = r.child((1 if i%2 else -1)*a*rng.uniform(.391, .727),
+                    b*rng.uniform(.517, .699) if i==2 else b*rng.uniform(.071, .246))
         h = rise+rng.uniform(.053, .371)
         c.box(0, 0, h*.5, .376, .343, h, rng.choice(('Colmenar stone', 'Rose stucco')))
         c.box(0, 0, h, .483, .436, .078, 'Pale carving')
@@ -910,25 +938,40 @@ def mirador(f, h, glass, mat):
     f.box(0, -.157, h+.081, 1.366, .485, .092, 'Pale carving')
 
 
-def rooftop_garden(roof, w, depth, rng, pergola=None):
-    top = roof.child(name='Azoteas • rooftop gardens')
+def rooftop_garden(roof, w, depth, rng, hand, pergola=None):
+    top = roof.child(z=.076, name='Azoteas • rooftop gardens')
     shade = rng.choice(('Granate', 'Awning green', 'Snow linen'))
+    foliage_tones = ['Madrid leaf %d' % i for i in range(6)]
     for side in (-1, 1):
         g = top.child(side*w*.303, .46)
-        g.box(0, 0, .193, .986, .441, .329, 'Rose stucco')
+        g.box(0, 0, .163, .986, .441, .329, 'Rose stucco')
+        g.box(0, 0, .314, 1.032, .483, .067, 'Burnt tile')
+        bed = g.child(name='Azoteas • flower boxes')
         for j in range(4):
-            g.lump((j-1.5)*.247, 0, .432, .194, .191, rng.uniform(.126, .298),
-                   'Madrid leaf %d' % rng.randint(1, 4), rng, n=5, bands=3)
+            x = (j-1.5)*.247
+            h = rng.uniform(.139, .287)
+            bed.spray(x, 0, .421, .194, .217, h, foliage_tones[rng.randint(1, 4)], rng,
+                      n=5, shades=foliage_tones)
+            for k in range(3):
+                bed.lump(x+.083*(k-1), -.129, .431+.467*h+.045*sin(x*71+k),
+                         .046, .044, .053, 'Summer pink' if side>0 else 'Saffron', n=5, bands=2)
     if depth>3.7 and (rng.random()<.63 if pergola is None else pergola):
-        g = top.child(w*.28, depth*.571)
+        # The stairwell occupies the other half of the terrace.
+        g = top.child(hand*w*.261, depth*.571)
         for x in (-.631, .631):
             for v in (-.811, .811):
-                g.tube((x, v, .054), (x, v, 1.144), .026, 'Dark walnut', n=4)
+                g.tube((x, v, 0), (x, v, 1.041+v*.132), .032, 'Dark walnut', n=5)
+        for v in (-.811, .811):
+            g.box(0, v, 1.035+v*.132, 1.451, .068, .069, 'Dark walnut')
         for i in range(7):
-            slab(g, (i-3)*.21, 0, 1.174, .208, 1.783, shade if i%2 else 'Snow linen')
+            x = (i-3)*.21
+            tone = shade if i%2 else 'Snow linen'
+            g.face([(x+u,v,1.072+v*.132) for u,v in
+                    ((-.105,-.892),(.105,-.892),(.105,.892),(-.105,.892))], tone)
+            panel(g, x, -.892, .914, .21, .082, tone)
     if rng.random()<.716:
-        aerial = top.child(-w*.256, depth*.584)
-        aerial.tube((0, 0, .088), (0, 0, 1.276), .019, 'Oxidised lead', n=4)
+        aerial = top.child(-hand*w*.256, depth*.584)
+        aerial.tube((0, 0, .584), (0, 0, 1.276), .019, 'Oxidised lead', n=4)
         for i in range(3):
             aerial.box(0, 0, 1.043+i*.103, .496-i*.044, .024, .026, 'Casting')
 
@@ -946,6 +989,19 @@ def palace_block(f, side, width, depth, height, plaster, roof, rng, *, detail=1,
     frontage(base, w, h, floors, max(3, round(w/1.051)), plaster, rng, detail, palace)
     g = base.child(side*w*.5, depth*.5, turn=side*90.)
     frontage(g, depth, h, floors, max(3, round(depth/1.041)), plaster, rng, detail, palace)
+    if base.d.dot(xyz(0,1,0))<-.16:
+        # Across both arms of Alcalá the upper storeys of the courtyard
+        # elevation are visible above the neighbours' pitched roofs.
+        court = base.child(d=depth, turn=180.)
+        bays = max(3, round(w/1.232))
+        storey = (h-1.397)/floors
+        for i in range(bays):
+            x = ((i+.5)/bays-.5)*w
+            for j in range(floors):
+                z = 1.397+(j+.53)*storey
+                panel(court, x, -.021, z, .519, storey*.683, 'Colmenar stone')
+                panel(court, x, -.039, z, .427, storey*.581, panes[(i+2*j)%5])
+                panel(court, x, -.052, z, .026, storey*.581, 'Dark walnut')
     top = base.child(z=h+.044)
     if roof:
         tiled_roof(top, w, depth, rng.uniform(.634, 1.134), roof, rng, detail)
@@ -955,6 +1011,8 @@ def palace_block(f, side, width, depth, height, plaster, roof, rng, *, detail=1,
         top.box(side*w*.489, depth*.5, .161, .132, depth, .371, 'Ivory stucco')
         top.box(-side*w*.157, depth*.557, .303, w*.364, depth*.314, .604, 'Colmenar stone')
         top.box(-side*w*.157, depth*.557, .631, w*.383, depth*.326, .094, 'Pizarra')
+        panel(top, -side*w*.242, depth*.4-.012, .322, .279, .492, 'Dark walnut')
+        panel(top, -side*w*.082, depth*.4-.012, .421, .381, .223, 'Apartment 1')
     if turret:
         cupola(top.child(side*(w/2-.937), 1.131), 1.074, turret)
 
@@ -966,14 +1024,15 @@ def streetfronts():
     for side in (-1, 1):
         inner = (('Ochre stucco', 'Burnt tile'), ('Ivory stucco', 'Red ochre'),
                  ('Casa de ladrillo', None), ('Colmenar stone', 'Castilian clay'))
-        q = flank+.057
-        for j, (w, h) in enumerate(((5.461, 4.491), (4.278, 4.763), (5.814, 4.329), (5.011, 4.171))):
+        q = flank+.243
+        # Stop at the portico and Telefónica, which close the two vistas.
+        for j, (w, h) in enumerate(((5.461, 4.491), (4.278, 4.763), (5.814, 4.329))):
             mat, cap = inner[(j+side+1)%4]
             f = street(side, radius, q+w*.5, 'Gran Vía • upper blocks')
             palace_block(f, -side, w, 3.871, h, mat, cap, r, detail=2 if j<2 else 1)
             if j==0 and side>0:
                 colours(f.child(.982, .434, h+.078), 2.567, 1.093)
-            q += w+(.73 if j==1 else .098)
+            q += w+(.73 if j==1 else .356)
 
         districts = (
             (5.94, 4.537, 'Novelda limestone', 'Castilian clay'),
@@ -995,18 +1054,20 @@ def streetfronts():
             dome = 'Cobre verde' if side<0 and j==1 else ('Pizarra' if side>0 and j==2 else False)
             palace_block(f, side, w, r.uniform(4.619, 5.853), h, wall, roof, r,
                          detail=2 if j<4 else 1, palace=j==2, turret=dome)
-            q += w+(1.251 if j==1 else .087)
+            q += w+(1.251 if j==1 else .418)
 
     materials = ('Salmón', 'Ivory stucco', 'Rose stucco', 'Ochre stucco',
                  'Novelda limestone', 'Casa de ladrillo', 'Faded sage')
     roofs = ('Burnt tile', 'Castilian clay', None, 'Red ochre', 'Castilian clay')
     for side in (-1, 1):
         for block,(low,high) in enumerate(walk_blocks):
-            b = min(-9.523, high-.864)
+            # Set back the corner at the fork to clear the back wall
+            # of the last palace on each angled arm of Alcalá.
+            b = min(-11.677, high-.864)
             a = low+.761
             count = round((b-a)/5.741)
             for j in range(count):
-                w = (b-a)/count-.116
+                w = (b-a)/count-.327
                 v = a+(j+.5)*(b-a)/count
                 foot = avenue.child(side*7.311, v, turn=-side*90., name='Alcalá • near terraces')
                 depth,h=r.uniform(3.816,5.041),r.uniform(4.242,5.716)
@@ -1020,13 +1081,13 @@ def streetfronts():
                 palace_block(foot,side,w,depth,h,plaster,None if garden else roof,r,
                              detail=1,turret=turret)
                 if garden:
-                    rooftop_garden(foot.child(z=h+.227),w,depth,Random(1923+j),pergola=block==1)
+                    rooftop_garden(foot.child(z=h+.153),w,depth,Random(1923+j),side,pergola=block==1)
 
 
 def courtyards():
     rng = Random(516)
     extras = Random(1711)
-    f = District('Manzanas • courtyards and terraces', 171, .021)
+    f = District('Manzanas • courtyards and terraces', 171, .021, spaced_dormers=True)
     for side in (-1, 1):
         for low, high in walk_blocks:
             a, b = low+.764, min(high-.591, 17.)
@@ -1034,7 +1095,7 @@ def courtyards():
             depth = (b-a)/rows
             for j in range(rows):
                 v = a+(j+.5)*depth
-                x = max(12.563, (15.072+cs*v)/sn)
+                x = max(12.896, (16.248+cs*(v+.5*depth))/sn)
                 while x<39.36:
                     width = rng.uniform(4.826, 7.161)
                     u = side*(x+width/2.)
@@ -1046,7 +1107,13 @@ def courtyards():
                     h = rng.uniform(4.128, 6.559)
                     if side>0 and 21.<u<27.:
                         h += 1.462
-                    yaw = turn+rng.uniform(-3.1, 5.4)
+                    offset = rng.uniform(-2.3, 2.7)
+                    yaw = turn+offset
+                    # Trim the corners to the lot at this bearing. The
+                    # shops keep their full frontage along the next street.
+                    skew = abs(sin(radians(offset)))
+                    lot = depth-.317-width*skew
+                    width -= .166+depth*skew
                     style = rng.choice(('flat', 'hip', 'hip', 'gable'))
                     rise, dormers, chimneys = rng.uniform(.563, 1.133), rng.random()<.373, rng.randint(0, 3)
                     if abs(horizontal)<31. and d>-52.:
@@ -1056,19 +1123,19 @@ def courtyards():
                         cap = {'terracotta': 'Castilian clay', 'slate': 'Pizarra', 'tile': 'Red ochre',
                                'redtile': 'Burnt tile'}[roof] if style!='flat' else None
                         face = Frame('Manzanas • balconies', horizontal, d, grade(d), yaw).child(
-                            d=-(depth-.276)*.5)
-                        palace_block(face, -side, width, depth-.276, h, plaster, cap, extras,
+                            d=-lot*.5)
+                        palace_block(face, -side, width, lot, h, plaster, cap, extras,
                                      detail=2 if dormers and d>-14. else 1)
                         if cap is None:
-                            rooftop_garden(face.child(z=h+.153), width, depth-.276, extras)
+                            rooftop_garden(face.child(z=h+.153), width, lot, extras, -side)
                         if extras.random()<.36:
                             mirador(face.child(z=1.471), h*.47, pane(extras), 'Colmenar stone')
                     else:
-                        f.house(horizontal, d, grade(d)-.381, width, depth-.276, h+.49,
+                        f.house(horizontal, d, grade(d)-.381, width, lot, h+.49,
                                 max(3, round(h/1.08)), mat, roof, radians(yaw), style=style,
                                 rise=rise, bays=5, dormers=dormers, chimneys=chimneys)
     # A green copper belfry further up the hill, just above the eaves.
-    belfry = Frame('Campanario • stone drum', -8.227, 26.43, grade(26.43), 12.7)
+    belfry = Frame('Campanario • stone drum', -6.781, 28.172, grade(28.172), 12.7)
     belfry.box(0, 0, 3.131, 2.948, 2.834, 6.262, 'Novelda limestone')
     belfry.box(0, 0, 6.143, 3.068, 3.016, .193, 'White marble')
     for i in range(4):
@@ -1082,7 +1149,7 @@ def courtyards():
     cupola(belfry.child(z=6.226), 1.323, 'Cobre verde')
 
     # A small stone portico on the next plaza, beyond the rows of planes.
-    church = Frame('Plaza • baroque portico', -13.589, 27.151, grade(27.151), 10.8)
+    church = Frame('Plaza • baroque portico', -12.338, 27.321, grade(27.321), 10.8)
     church.box(0, 2.936, 1.849, 7.052, 5.872, 5.278, 'Salmón')
     church.box(0, .033, 2.316, 5.278, .562, 4.653, 'Colmenar stone')
     for z in (.257, 2.44, 4.441):
@@ -1368,11 +1435,13 @@ def pedestrians():
         walker(spoke(avenue, rng.uniform(2.852, 3.492), a))
     for side in (-1, 1):
         for i in range(28):
-            q = rng.uniform(.227, 13.472)
-            x = rng.uniform(2.823, 3.147) if i%2 else rng.uniform(9.177, 9.524)
+            # Walk on the house side of the tree pits. Stagger the
+            # groups along each pavement without putting two feet together.
+            q = .629+(i//2)*.951+rng.uniform(-.234, .217)
+            x = rng.uniform(2.831, 2.992) if i%2 else rng.uniform(9.371, 9.568)
             walker(street(side, x, q, 'Paseo • pedestrians'))
         for j in range(14):
-            walker(avenue.child(side*rng.uniform(6.496, 7.149), rng.uniform(-22.361, -10.21)))
+            walker(avenue.child(side*rng.uniform(6.648, 7.041), -22.047+j*.872+rng.uniform(-.25, .234)))
     for i in (-15, -12, -6, -5, 1, 3, 4, 12):
         walker(avenue.child(i*.31, -8.77+rng.uniform(-.341, .236), -.109))
 

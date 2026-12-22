@@ -5,6 +5,8 @@ from random import Random
 from mathutils import noise
 
 from city_districts import District
+from city_plots import fit_plot
+from city_kit import city_bond
 from country_homes import Frame, finish, haze, leaf
 from hillside import aim_camera, color, foliage, key, moments
 
@@ -85,7 +87,9 @@ for name, tone, shade in (
         ('Quarried stone','ccc0b9','a59193'), ('Porphyry','bd887d','8b5e61'),
         ('Vistula granite','b2a5a4','8d7e87'), ('Cool granite','aca4ae','7f727e'),
         ('Ivory flags','f3e5cf','c4b5a5'), ('Violet flags','b8a3a0','7f7178')):
-    surface(name, tone, .701, texture=(shade, (11.,13.,16.), .018))
+    mat = surface(name, tone, .701, texture=(shade, (11.,13.,16.), .018))
+    if name.endswith(' tile') or name in ('Slates','Ash blue'):
+        city_bond(mat,course=.081)
 
 surface('Coppersmith','79ad98',.419,.343,('336552',(7.,8.,9.),.018))
 surface('Patina','4f8b7d',.449,.433,('153c35',(9.,11.,7.),.017))
@@ -1376,10 +1380,31 @@ def volute_gable(f, w, rise, tone):
 
 
 def dormer(f, r, mat, glass):
-    f.box(.0,.146,.138,r*1.676,.331,.277,'Linen')
-    panel(f,.0,-.024,.141,r*1.173,.187,glass)
-    f.prism([(-r,.274),(r,.274),(0.,.416)],-.039,.373,mat)
-    f.box(.0,-.039,.142,.023,.037,.183,'Shutters')
+    # Seat the cheeks below the slope. A solid front behind the glazing
+    # used to bake the colour of the entire reveal from inside the room.
+    u = r*.588
+    f.box(.0,.144,-.011,r*1.676,.331,.119,'Linen')
+    f.box(.0,.144,.257,r*1.676,.331,.049,'Linen')
+    for sign in (-1,1):
+        f.box(sign*r*.712,.144,.14,r*.25,.331,.19,'Linen')
+    panel(f,.0,-.012,.141,2*u,.188,glass)
+    f.box(.0,-.032,.142,.023,.037,.19,'Shutters')
+    f.box(.0,-.028,.039,2*u+.084,.091,.029,'Gable stone')
+    f.prism([(-r,.274),(r,.274),(0.,.416)],-.054,.425,mat)
+
+
+def skylight(f, x, depth, rise, glass):
+    # Recess a glazed pane in a lead casing pitched to the south roof.
+    pitch = rise/(.5*depth+.0685)
+    d = -.289*depth
+    p = f.child(x,d,rise+d*pitch)
+    p.d = (f.d+pitch*f.z).normalized()
+    p.z = p.x.cross(p.d)
+    for s in (-1,1):
+        p.box(s*.114,.0,.011,.036,.451,.059,'Basalt')
+        p.box(.0,s*.207,.011,.193,.037,.059,'Basalt')
+    p.box(.0,.0,.0,.193,.379,.052,glass)
+    p.box(.0,.0,.031,.196,.019,.016,'Basalt')
 
 
 def townhouse(f, w, depth, height, rng, detail, special=0, facing=0, near=False):
@@ -1405,6 +1430,7 @@ def townhouse(f, w, depth, height, rng, detail, special=0, facing=0, near=False)
     roof = f.child(z=height)
     length = min(w,depth)
     rise = min(.971,length*rng.uniform(.223,.379))
+    run = (depth+.137)*.5
     if special in (1,2):
         hip(roof.child(turn=90.),depth+.081,w+.083,rise,roof_mat,.057)
         for s in (-1,1):
@@ -1432,23 +1458,28 @@ def townhouse(f, w, depth, height, rng, detail, special=0, facing=0, near=False)
         hip(roof.child(z=.057),w*.914,depth*.873,rise*.573,roof_mat)
         rise *= .677
     else:
-        hip(roof,w+.14,depth+.137,rise,roof_mat,.314*length)
-        if detail:
-            roof.box(.0,.0,rise,max(.163,w-.564*length),.061,.064,roof_mat)
+        inset = .314*length
+        half = (w+.14)*.5
+        hip(roof,2*half,2*run,rise,roof_mat,inset)
+        if detail or near:
+            roof.box(.0,.0,rise,2*(half-inset),.061,.064,roof_mat)
             for j in (-1,1):
                 for s in (-1,1):
-                    roof.tube(((w*.5+.07)*s,(depth*.5+.069)*j,.0),
-                              (((w+.14)*.5-.314*length)*s,0.,rise),.031,roof_mat,n=5)
-            if rng.random()<.843:
-                for j in (-1,1):
-                    p = roof.child(.0,.359*depth*j,rise*.314,90.+90.*j)
-                    for i in (-1,1):
-                        dormer(p.child(i*w*.197),.218,roof_mat,pane(rng))
+                    roof.tube((half*s,run*j,.0),((half-inset)*s,0.,rise),.027,roof_mat,n=5)
+        if detail and rng.random()<.843:
+            for j in (-1,1):
+                p = roof.child(.0,.359*depth*j,rise*(1-.359*depth/run),90.+90.*j)
+                for i in (-1,1):
+                    dormer(p.child(i*w*.197),.218,roof_mat,pane(rng))
     for side in (-1,1):
         if not detail and side<0:
             continue
         x = (side*.293+rng.uniform(-.061,.031))*w
         d = rng.uniform(-.187,.187)*depth
+        if not special:
+            # Keep the flue and its cap behind the dormer cheeks.
+            clearance = max(0.,.359*depth-.58)
+            d = max(-clearance,min(clearance,d))
         z = rise*rng.uniform(.876,1.213)+.161
         roof.box(x,d,z*.5,.174,.247,z,'Linen' if detail else tone)
         if detail:
@@ -1461,23 +1492,15 @@ def townhouse(f, w, depth, height, rng, detail, special=0, facing=0, near=False)
         if near:
             # From the south the first few streets are seen over their
             # roofs. Mix older hipped attics with glazed and gabled bays.
-            roof.box(0.,0.,rise,max(.16,w-.611*length),.064,.064,roof_mat)
             shape=trim.randrange(7)
             if shape in (1,2,3):
                 n=shape if w>2.55 else min(shape,2)
                 for j in range(n):
-                    attic=roof.child((j-(n-1)*.5)*.213*w,-depth*.363,rise*.276)
+                    attic=roof.child((j-(n-1)*.5)*.213*w,-depth*.363,rise*(1-.363*depth/run))
                     dormer(attic,.206 if n>1 else .272,roof_mat,pane(trim))
             elif shape in (4,5):
-                # Two low skylights follow the slope of the roof.
                 for sign in (-1,1):
-                    for pad,mat in ((.036,'Linen'),(0,pane(trim))):
-                        corners=[]
-                        for du,dv in ((-1,-1),(1,-1),(1,1),(-1,1)):
-                            v=-.289*depth+dv*(.156+pad)
-                            corners.append((sign*w*.183+du*(.097+pad),v,
-                                            rise*(1.+v/(.5*depth+.0685))+.046-.54*pad))
-                        roof.face(corners,mat)
+                    skylight(roof,sign*w*.183,depth,rise,pane(trim))
             elif shape==6:
                 p=roof.child(0.,-.493*depth)
                 p.prism([(-.296*w,-.036),(.296*w,-.036),(0.,rise*.939)],-.081,.269,tone)
@@ -1612,7 +1635,9 @@ def kleparz():
             z = grade(u,v)-.349
             tone = rng.choice(('white','sandstone','cream','white','rose','stone','cream'))
             roof = rng.choice(('redtile','redtile','tile','terracotta','slate','redtile'))
-            district.house(u,v,z,w,depth,h+.349,3,tone,roof,radians(rng.uniform(-19.,11.)),
+            a = radians(rng.uniform(-9.,7.))
+            w,depth = fit_plot(w,depth,a)
+            district.house(u,v,z,w,depth,h+.349,3,tone,roof,a,
                            style=rng.choice(('hip','front','gable','hip','gable')),
                            rise=rng.uniform(.417,.816),bays=4,dormers=i<3 and rng.random()<.341,
                            chimneys=rng.randint(1,2))
@@ -1625,8 +1650,8 @@ def kleparz():
                 for k in range(5):
                     a = k*2.391
                     r = rng.uniform(.284,.482)
-                    p.lump(.391*cos(a),.413*sin(a),.712-.116*k,r,r,.863*r,
-                           'Linden leaf %d'%rng.randint(0,4),rng,n=5)
+                    p.spray(.391*cos(a),.413*sin(a),.712-.116*k,r,r,.863*r,
+                            'Linden leaf %d'%rng.randint(0,4),rng,n=5)
 
 
 def foothills():
@@ -1711,7 +1736,9 @@ def linden(f, h, r, rng, close=False):
     """Split limbs support a loose crown over the paved square."""
     crown = f.child(name='Crown clusters • lindens')
     lean = (rng.uniform(-.173,.176),rng.uniform(-.114,.137),h*.612)
-    f.tube((.0,.0,-.136),lean,h*.034,'Oak',h*.017,n=6)
+    fork = (lean[0]*.811,lean[1]*.811,h*.427)
+    f.tube((.0,.0,-.136),fork,h*.034,'Oak',h*.024,n=6)
+    crown.tube(fork,lean,h*.024,'Oak',h*.017,n=6)
     count = 13 if close else 7
     summer = rng.choice((0,0,1,1,2))
     start = rng.random()*2.*pi
@@ -1724,11 +1751,10 @@ def linden(f, h, r, rng, close=False):
         z = h*(.531+.411*t)+rng.uniform(-.059,.069)
         size = rng.uniform(.427,.717)*r*(1.-.237*t)
         if t<.597:
-            elbow = (lean[0]*.811,lean[1]*.811,h*.427)
-            f.tube(elbow,(x,d,z),.024*h,'Oak',.009*h,n=5)
+            crown.tube(fork,(x,d,z),.021*h,'Oak',.009*h,n=5)
         tone = min(6,summer+int(2.781*t)+rng.randint(0,2))
         mat = 'Linden leaf %d'%tone
-        crown.lump(x,d,z,size,.863*size,1.034*size,mat,rng,n=6)
+        crown.spray(x,d,z,size,.863*size,1.034*size,mat,rng,close=close)
         if close:
             for j in range(10):
                 q = a+j*2.393

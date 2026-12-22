@@ -8,6 +8,7 @@ the clear strip of the roof as the camera passes the leading pylon.
 from math import hypot, tau, radians
 from random import Random
 from city_districts import District, ridge
+from city_plots import fit_plot
 from civic import lathe, rings, frieze, arch, archivolt, strollers, saloon
 from hillside import aim_camera
 
@@ -65,7 +66,7 @@ steel,black,skin = 'Verzinkt','Schwarz','Faszie'
 glass,warm,glow = 'Fenster','Saal','Fanshop'
 windows = [glass,glass,glass,'Rauch',warm,'Rauch',glow,black,glass,glass]
 lawn,pavers = 'Wiese','Platten'
-grid_mesh('Road bed',46,75,lambda i,j:xyz(-87.135+3.795*i,-139.21+2.351*j,-.047),lawn)
+grid_mesh('Road bed',46,78,lambda i,j:xyz(-87.135+3.795*i,-139.21+2.351*j,-.047),lawn)
 podium = city_parts()
 podium.block(0,0,-.053,30.842,26.019,.192,pavers)
 podium.block(0,0,.042,25.833,22.743,.021,concrete)
@@ -211,15 +212,21 @@ group('14  •  Stahlfachwerk')
 # cover the upper slopes, clear of the ribs and perimeter gutter.
 outer = octagon(11.391,9.293,2.515,3.604)
 inner = octagon(6.646,4.788,.794,4.033)
+
+
+def roof_point(j,u,v,h=0):
+    """Interpolate along a stand, then inwards from the gutter to the lip."""
+    nxt = (j+1)%8
+    a = interpolate(outer[j],outer[nxt],u)
+    b = interpolate(inner[j],inner[nxt],u)
+    x,y,z = interpolate(a,b,v)
+    return x,y,z+h+.116*sin(pi*v)
+
+
 roof = city_parts()
 for j in range(8):
-    nxt = (j+1)%8
-
     def plane(u,v,h=0):
-        a = interpolate(outer[j],outer[nxt],u)
-        b = interpolate(inner[j],inner[nxt],u)
-        x,y,z = interpolate(a,b,v)
-        return x,y,z+h+.116*sin(pi*v)
+        return roof_point(j,u,v,h)
 
     steps = [0,.179,.371,.542,.691,.802,.943,1.]
     for lo,hi in zip(steps,steps[1:]):
@@ -245,7 +252,10 @@ for j in range(8):
             for v in [.023,.163,.873]:
                 roof.tube(plane(u,v,-.022),plane(u,v,-.351),.036,steel,n=4)
             roof.tube(plane(u,.026,-.351),plane(u,.92,-.359),.051,steel,n=4)
-        roof.tube(plane(u,.967,-.212),plane((k+.79)/spans,.967,-.212),.047,'Flutlicht',n=5)
+        end = (k+.79)/spans
+        roof.tube(plane(u,.967,-.212),plane(end,.967,-.212),.047,'Flutlicht',n=5)
+        for hanger in (u,end):
+            roof.tube(plane(hanger,.967,-.212),plane(hanger,1.),.018,steel,n=4)
     # A triangulated edge girder joins the radial trusses.
     for h in (0.,.337):
         roof.tube(plane(0,.654,h),plane(1,.654,h),.053,steel,n=5)
@@ -263,6 +273,12 @@ for j in [0,2,4,6]:
     t,w,_ = outer[j+1]
     angle = atan2(w-v,t-u)
     length = hypot(t-u,w-v)
+    def shoe(fraction,run,offset=0):
+        # Express a point on the curved roof in the pylon's local axes.
+        X,Y,Z = roof_point(j,fraction,run,offset)
+        x,y = rotate(0,0,-angle,X-(u+t)*.5,Y-(v+w)*.5)
+        return x,y,Z
+
     pylons = city_parts()
     for sign in [-1,1]:
         x = sign*(length*.5-.483)
@@ -286,14 +302,21 @@ for j in [0,2,4,6]:
             pylons.tube(b,(x,y,z-.118),.135,yellow,n=6)
             pylons.block(a,y+.119,z-.407,.217,.256,.248,foot)
         for along in [.071,.228]:
-            end = sign*length*(.5-along)
-            pylons.tube((x,y,6.363),(end,4.418,4.019),.086,yellow,n=6)
-            pylons.tube((x,y,6.514),(end,4.328,4.178),.026,steel,n=5)
-        pylons.tube((x,y,6.363),(x*.967,1.76,5.319),.118,yellow,.078,n=6)
+            fraction = .5+sign*(.5-along)
+            end = shoe(fraction,1.)
+            pylons.tube((x,y,6.363),end,.086,yellow,n=6)
+            pylons.tube((x,y,6.514),shoe(fraction,1.,.139),.026,steel,n=5)
+            pylons.block(*end,.224,.233,.343,foot)
+        # The short stay lands on the upper chord of the transverse
+        # girder. The lower pair fan inwards as the roof narrows.
+        fraction = .5+x/length
+        head = shoe(fraction,.654,.337)
+        pylons.tube((x,y,6.363),head,.118,yellow,.078,n=6)
+        pylons.block(*head,.221,.214,.188,foot)
         pylons.tube((x,y,3.481),(x,y+.997,3.494),.169,steel,n=5)
         for side in [-1,1]:
             a = x+side*.254
-            pylons.tube((a,y,3.803),(a,y+2.716,3.961),.061,steel,n=5)
+            pylons.tube((a,y,3.803),shoe(.5+a/length,.371),.061,steel,n=5)
         # Aim the amber uplight at the pylon. The fixture is shielded
         # below the first cross-bar.
         a,b = rotate((u+t)*.5,(v+w)*.5,angle,x,y-.82)
@@ -407,38 +430,68 @@ group('16  •  Westfalenpark')
 palette = ['brick','sandstone','white','cream','e1c3aa','874837',
            'aa735c','c6b2a3','ebe3d8','bb9177','ba6437','c1b0a1']
 roofs = ['slate','zinc','5a6170','tile','redtile','slate','ac7156']
-for k,(d,haze) in enumerate([(37.231,.506),(30.721,.321),(23.143,.176)]):
-    row = District('Kreuzviertel • Dachlandschaft',1914-k,haze)
+# The three rows face two taller lines of flats. Reserve the exhibition
+# halls and the landmarks on the same plan before placing smaller houses.
+landmarks = [(-1.262,31.226,1.076),(-6.389,30.496,1.076),
+             (25.287,28.523,1.132),(-13.562,23.861,2.053)]
+
+
+def buildable(x,d,r):
+    u,v = rotate(0,0,-yaw0,x-field[0],d-field[1])
+    if -49.38-r<u<-27.86+r and 2.66-r<v<12.46+r:
+        return False
+    if -13.1-r<u<-.781+r and 12.893-r<v<19.998+r:
+        return False
+    return all(hypot(x-X,d-D)>r+R for X,D,R in landmarks)
+
+
+for k,(d,haze) in enumerate([(39.416,.506),(31.512,.321),(23.143,.176)]):
+    row = District('Kreuzviertel • Dachlandschaft',1914-k,haze,roof_course=.064)
     x = -69.061
     while x<69.:
         u = uniform(1.482,3.168)
-        v = d+uniform(-1.792,1.779)
-        if k==2 and -9<x<6:
-            v += 3.764
+        v = d+uniform(-.771,.787)
         storeys = ruhr.randint(3,6)
         h = storeys*uniform(.382,.596)+(.476 if k==0 else 0.)
-        rot = uniform(-.316,.392)
-        row.house(x+.5*u,v,-.296,u-.037,uniform(1.667,3.772),
-                  h,storeys,pick(palette),pick(roofs),rot,bays=ruhr.randint(3,5),
-                  style=pick(['gable','hip','flat','hip']),rise=uniform(.416,.738),chimneys=1)
+        rot = uniform(-.159,.176)
+        w,L = fit_plot(u,uniform(1.667,3.377),rot)
+        wall,cover,bays = pick(palette),pick(roofs),ruhr.randint(3,5)
+        style,rise = pick(['gable','hip','flat','hip']),uniform(.416,.738)
+        if buildable(x+.5*u,v,hypot(w,L)*.5+.081):
+            row.house(x+.5*u,v,-.096,w,L,h,storeys,wall,cover,rot,bays=bays,
+                      style=style,rise=rise,chimneys=1)
         x += u+uniform(.031,.362)
     if k<2:
         for j in range(5):
             x = -39.388+j*19.34+k*4.417
-            row.house(x,d-1.73,-.117,3.261,2.361,uniform(3.873,5.382),10,
-                      pick(['847471','9da0a9','ac957b']),pick(roofs),.229,bays=6,
-                      style='flat',chimneys=0)
+            height,wall,cover=uniform(3.873,5.382),pick(['847471','9da0a9','ac957b']),pick(roofs)
+            if buildable(x,d-4.016,2.119):
+                row.house(x,d-4.016,-.117,3.261,2.311,height,10,wall,cover,
+                          .187,bays=6,style='flat',chimneys=0)
 
 # The tower of St Reinoldi, the old brewery's illuminated U, and the
 # thin double deck of the Florian punctuate the otherwise low skyline.
 inner = District('Wallring',1012,.311)
-inner.lantern(-1.262,31.226,0,5.844,.947,'b8a891','copper',dome=True)
-inner.lantern(-6.389,30.496,0,4.983,.981,'b19169','slate')
-inner.lantern(25.287,28.523,0,5.713,1.137,'ce9557','slate')
+for i,(x,d,_) in enumerate(landmarks[:3]):
+    church = city_parts()
+    church.block(0,0,.737,1.718,2.369,1.612,('brick','sandstone','brick')[i])
+    frieze(church,0,0,[(1.532,1.82,2.447),(2.351,.128,1.981)],'slate')
+    for sign in (-1,1):
+        arch(church,sign*.494,-1.207,.378,.251,.814,.193,glass,6)
+        for j in range(4):
+            church.block(sign*.866,(j-1.5)*.546,.942,.037,.254,.783,warm if i==j else glass)
+    inner.finish(church,x,d,-.001)
+inner.lantern(-1.262,31.226,-.063,5.907,.947,'b8a891','copper',dome=True)
+inner.lantern(-6.389,30.496,-.063,5.046,.981,'b19169','slate')
+inner.lantern(25.287,28.523,-.063,5.776,1.137,'ce9557','slate')
 brew = city_parts()
-brew.block(0,0,2.137,2.94,1.85,4.33,'brick')
+brew.block(0,0,2.111,2.94,1.85,4.382,'brick')
 for i in range(7):
     brew.block((i-3)*.372,-.936,2.291,.219,.108,3.699,'303144')
+    for side in (-1,1):
+        brew.block(side*1.471,(i-3)*.231,2.291,.043,.144,3.699,glass)
+for j in range(7):
+    brew.block(0,0,.361+.588*j,3.01,1.967,.084,concrete)
 brew.block(0,0,4.424,3.079,1.989,.367,concrete)
 brew.block(0,0,4.849,2.03,1.534,.579,black)
 brew.block(0,0,5.139,2.117,1.723,.101,skin)
@@ -456,7 +509,7 @@ lamp('U • Leuchtfeuer',xyz(-13.106,22.699,5.711),5.172,.573,
      'ffce51',xyz(-13.56,23.579,5.863))
 
 florian = city_parts()
-lathe(florian,0,0,[(.019,.529),(1.233,.467),(6.281,.283),(7.158,.249)],concrete,20)
+lathe(florian,0,0,[(-.059,.529),(1.233,.467),(6.281,.283),(7.158,.249)],concrete,20)
 for z,r in [(6.382,.678),(6.823,.697),(7.174,.597),(7.523,.431)]:
     florian.vertical(0,0,z-.115,z+.052,r,steel,n=20)
     if z<7.174:
@@ -527,7 +580,7 @@ place(oval,'Stadion Rote Erde',*old)
 # on the exhibition site sit beyond the north entrances of the stadium.
 group('18  •  Westfalenhallen')
 hall = city_parts()
-lathe(hall,0,0,[(.021,5.517),(1.613,5.533)],'brick',34,stretch=.779)
+lathe(hall,0,0,[(-.061,5.517),(1.613,5.533)],'brick',34,stretch=.779)
 lathe(hall,0,0,[(1.432,5.493),(2.032,5.531)],'Fenster',34,stretch=.789)
 lathe(hall,0,0,[(1.946,5.589),(2.191,5.032),(2.493,3.789),(2.68,2.314),
                 (2.738,.681)],'zinc',34,stretch=.782)
@@ -539,7 +592,7 @@ for i in range(34):
         hall.tube((x,y,1.989),(.618*x,.618*y,2.59),.039,steel,n=5)
     hall.block(.987*x,.987*y,1.59,.278,.23,.318,pick(panes))
 for sign in [-1,1]:
-    hall.block(4.354*sign,-3.983,.519,1.928,2.221,.992,'brick')
+    hall.block(4.354*sign,-3.983,.461,1.928,2.221,1.108,'brick')
     hall.block(4.354*sign,-3.983,1.083,2.042,2.462,.173,steel)
 place(hall,'Westfalenhalle 1',-22.716,.456)
 for i in range(5):
@@ -554,8 +607,20 @@ for i in range(5):
                for x,y in [(a,-4.881),(a,4.881),(c,4.881),(c,-4.881)]],[(0,1,2,3)],skin)
         for sign in [-1,1]:
             b.add([(2.102*cos(x),sign*4.882,1.606+.793*sin(x)) for x in (a,c)]+
-                  [(0,sign*4.882,1.604)],[(0,1,2)],'brick')
-    place(b,'Messe • Halle',-29.183-i*4.221,7.56)
+                  [(0,sign*4.882,1.604)],[(0,1,2) if sign<0 else (2,1,0)],'brick')
+        # Narrow zinc ribs follow the barrel vault all the way down
+        # to its spring line. Two runs of roof lights sit between ribs.
+        for j in range(7):
+            y=(j-3)*1.579
+            b.tube((2.102*cos(a),y,1.606+.791*sin(a)),
+                   (2.102*cos(c),y,1.606+.791*sin(c)),.029,steel,n=5)
+        if k in (4,5,8,9):
+            for j in range(6):
+                y=(j-2.5)*1.579
+                b.add([(2.102*cos(t),y+offset,1.625+.791*sin(t))
+                       for t,offset in ((a,-.582),(a,.582),(c,.582),(c,-.582))],
+                      [(0,1,2,3)],glass if (i+j)%3 else 'Rauch')
+    place(b,'Messe • Halle',-30.037-i*4.296,7.56)
 gate = city_parts()
 for i in range(-3,4):
     x = i*1.377
@@ -566,16 +631,16 @@ gate.block(0,0,1.332,9.721,1.147,.152,concrete)
 for sign in [-1,1]:
     gate.block(sign*4.583,0,.897,.638,1.163,1.776,'brick')
     gate.block(sign*4.583,0,1.824,.731,1.221,.103,cream)
-place(gate,'Kampfbahn • Tore',-18.471,8.398,rotation=-.371)
+place(gate,'Kampfbahn • Tore',-18.471,8.398,-.053,rotation=-.371)
 
 # Small club buildings and the training ground on the far side. Their
 # pitched roofs are lower than the floodlights around the old stadium.
 for i in range(9):
-    u,v = ground(18.019+i*4.337,2.294+.841*sin(i*1.646))
-    row = District('Am Stadion',1991+i,.011)
+    u,v = ground(21.316+i*4.518,2.294+.841*sin(i*1.646))
+    row = District('Am Stadion',1991+i,.011,roof_course=.073)
     row.house(u,v,.031,4.276,2.531,1.724,3,
               pick(['d89462','white','brick','93614d']),
-              pick(roofs),yaw0,style='hip',bays=6,rise=.687)
+              pick(roofs),yaw0,style='hip',bays=6,rise=.687,roof_detail=True)
     s = city_parts()
     s.block(0,0,.083,4.37,2.881,.268,'brick')
     s.draw('Clubhaus • Sockel',u,v,0,yaw0)
@@ -587,8 +652,15 @@ group('19  •  Anreise')
 route,kerb = city_parts(),city_parts()
 for n,(x,y,dx,dy) in enumerate([(0,-15.446,136,6.526),(0,-24.244,127,4.872),
                   (17.146,-8.142,3.453,35.671),(-16.,-11.291,3.26,31.081),
-                  (0,-19.591,2.282,18.5),(-27.634,-4.028,24.917,3.742)]):
-    route.block(x,y,-.066-.009*n,dx,dy,.182,pavers)
+                  (0,-19.591,2.282,18.5),(-27.634,-5.921,24.917,1.861)]):
+    route.block(x,y,-.066-.001*n,dx,dy,.182,pavers)
+# Continue the entrance walks from the tram stops to the hall doors,
+# and between the forecourt and the allotments on the east side.
+route.block(-22.861,-5.431,-.021,12.611,1.384,.081,pavers)
+route.block(-39.734,-1.461,-.017,1.103,9.428,.069,pavers)
+route.block(-39.016,2.441,-.017,19.914,.615,.062,pavers)
+route.block(32.384,4.799,-.025,29.872,.897,.083,pavers)
+route.block(34.953,-1.231,-.028,32.926,1.033,.085,pavers)
 for y in [-16.372,-24.926]:
     route.block(0,y,.027,146,2.023,.023,'Asphalt')
     for t in (-1,1):
@@ -648,25 +720,30 @@ def coach_stop(x,y,angle,paint):
             coach.block(i,.191*t,.267,.133,.017,.289,black)
             coach.block(i,.205*t,.294,.117,.016,.209,glass)
         for i in [-.501,.487]:
-            coach.tube((i,.126*t,.112),(i,.196*t,.112),.079,'252639',n=9)
+            coach.tube((i,.126*t,.112),(i,.196*t,.112),.079,'252639',n=16)
             coach.tube((i,.194*t,.112),(i,.207*t,.112),.049,steel,n=8)
         coach.block(.795,t*.13,.191,.051,.067,.048,'Flutlicht')
         coach.block(-.796,t*.141,.196,.038,.042,.08,'Warnlicht')
     coach.block(.794,0,.346,.034,.327,.161,'Rauch')
     coach.block(.812,0,.436,.031,.293,.043,black)
     coach.block(.836,0,.439,.028,.156,.033,'Torlicht')
-    place(coach,'Mannschaftsbus',x,y,.054,angle)
+    place(coach,'Mannschaftsbus',x,y,.0385-(.112-.079),angle)
 
 
 for u in [-9.654,-5.729,6.873,11.461]:
     coach_stop(u,-15.899,0,pick([yellow,foot,yellow]))
 coach_stop(3.093,-16.803,pi,'f9f5e7')
+traffic = []
 for i in range(28):
     x,y = uniform(-38.91,32.019),pick([-25.365,-24.469,-16.819])
     if min(abs(x-u) for u in [-16.,0.,3.,17.134])<1.154:
         continue
-    saloon('Auf der B1',*ground(x,y),.041,uniform(.491,.653),yaw0+(pi if y!=-24.469 else 0),
-           pick(['7f2017','40969b','fcf4ee','24303c','4698cb','c1bdbe','093a58']))
+    L = uniform(.491,.653)
+    paint = pick(['7f2017','40969b','fcf4ee','24303c','4698cb','c1bdbe','093a58'])
+    if any(y==d and abs(x-u)<(L+w)*.5+.341 for u,d,w in traffic):
+        continue
+    traffic.append((x,y,L))
+    saloon('Auf der B1',*ground(x,y),.0385,L,yaw0+(pi if y!=-24.469 else 0),paint)
 
 # Lines U45 and U46 • red-and-white articulated cars. The ties and
 # ballast are part of the paving. The contact wire and rails stand proud.
@@ -685,7 +762,7 @@ for i in range(-11,12):
     rail.vertical(u,-22.952,.041,1.162,.024,steel,n=5)
     rail.block(u,-22.954,1.046,.042,.963,.041,black)
     for t in [-1,1]:
-        rail.vertical(u,-22.963+t*.301,.916,1.06,.02,steel,n=4)
+        rail.vertical(u,-22.9615+t*.3005,.956,1.06,.02,steel,n=4)
 place(rail,'Oberleitung')
 for j in range(6):
     tram = city_parts()
@@ -701,24 +778,30 @@ for j in range(6):
     for x in [-.701,.62]:
         tram.block(x,0,.299,.176,.367,.346,'c42528')
         tram.block(x,0,.341,.134,.373,.179,glass)
-        tram.block(x,0,.071,.263,.285,.13,'iron')
+        tram.block(x,0,.081,.263,.281,.077,'iron')
+        for side in (-1,1):
+            tram.tube((x-.093,.099*side,.062),(x+.093,.099*side,.062),.027,steel,n=6)
+            for wheel in (-.086,.086):
+                tram.tube((x+wheel,.079*side,.062),(x+wheel,.126*side,.062),
+                          .062,'iron',n=16)
     if j%2:
-        for u,z,dx,dz in [(-.216,.511,.061,.659),(.061,.659,-.166,.817)]:
+        for u,z,dx,dz in [(-.216,.511,.061,.659),(.061,.659,-.166,.7965)]:
             tram.tube((u,0,z),(dx,0,dz),.013,'iron',n=5)
-        tram.block(-.158,0,.811,.061,.394,.024,'iron')
+        tram.block(-.158,0,.7965,.061,.394,.024,'iron')
     if j<5:
-        tram.block(.958,0,.294,.107,.304,.267,'iron')
+        tram.block(.9695,0,.294,.076,.304,.267,'iron')
     else:
         tram.block(.927,0,.363,.046,.332,.173,glass)
         for t in [-1,1]:
             tram.block(.947,t*.131,.208,.029,.084,.037,'Torlicht')
-    place(tram,'Stadtbahn',-.578+j*1.939,-23.262,.145)
+    place(tram,'Stadtbahn',-.578+j*1.939,-23.262,.144)
 
 # Flags hang from the outer gate poles, with straight hoists and a
 # flutter in the cloth at the free corners. No billboard sprites.
 group('20  •  Schwarzgelb')
 flags = city_parts()
-for x in [-14.521,-12.334,-9.421,-6.96,-3.804,3.804,6.96,9.421,12.334,14.521]:
+flagpoles = [-14.521,-12.334,-9.421,-6.96,-3.804,3.804,6.96,9.421,12.334,14.521]
+for x in flagpoles:
     y = -12.361
     flags.vertical(x,y,.015,1.686,.023,steel,.012,n=5)
     flags.vertical(x,y,.047,.189,.071,black,n=6)
@@ -732,9 +815,10 @@ for x in [-14.521,-12.334,-9.421,-6.96,-3.804,3.804,6.96,9.421,12.334,14.521]:
             flags.add([textile(i,v) for i,v in [(k,j+1),(k+1,j+1),(k+1,j),(k,j)]],
                       [(0,1,2,3)],shade)
 place(flags,'Fahnen')
-for u in (-13.736,-7.57,-4.616,7.516,13.736):
+stalls = (-13.736,-7.57,-4.616,7.516,13.736)
+for u in stalls:
     stand=city_parts()
-    stand.block(0,0,.213,1.049,.489,.306,black)
+    stand.block(0,0,.174,1.049,.489,.384,black)
     stand.block(0,0,.343,1.144,.559,.058,yellow)
     stand.block(0,.161,.494,1.046,.127,.323,'Fanshop')
     for i in range(8):
@@ -752,38 +836,72 @@ for u in (-13.736,-7.57,-4.616,7.516,13.736):
          xyz(*ground(u,-13.661),.262))
 
 fans = []
-for j in range(112):
-    u,v = uniform(-14.557,14.413),uniform(-14.012,-10.31)
-    if (v<-13.05 and min(abs(u-n) for n in [-13.736,-7.57,-4.616,7.516,13.736])<.68) or (
-            v> -11.473 and 8.192<abs(u)<12.557):
+groups = []
+
+
+def supporters(u,v,z,n):
+    # Account for the full group width, including a hand's breadth to
+    # either side. Gate barriers, tree pits and platforms stay clear.
+    r = .04*n
+    if any(hypot(u-x,v-y)<r+radius for x,y,radius in groups):
+        return
+    groups.append((u,v,r))
+    fans.append((*ground(u,v),z,n))
+
+
+for j in range(142):
+    u,v = uniform(-14.557,14.413),uniform(-14.021,-10.912)
+    if v< -13.033 and min(abs(u-n) for n in stalls)<.818:
         continue
-    fans.append((*ground(u,v),.054,ruhr.randint(1,4)))
-for i in range(46):
-    u,v = uniform(-.773,.773),uniform(-22.152,-14.486)
-    fans.append((*ground(u,v),.063,ruhr.randint(1,3)))
-for i in range(56):
-    u,v = uniform(12.664,15.229)*pick([-1,1]),uniform(-10.14,7.711)
-    fans.append((*ground(u,v),.064,ruhr.randint(1,3)))
+    if -13.19<v< -12.834 or (-12.634<v< -12.081 and min(abs(u-n) for n in flagpoles)<.32):
+        continue
+    if v> -11.887 and abs(u)<7.139:
+        continue
+    supporters(u,v,.025 if v< -13 else .043,ruhr.randint(1,4))
+for i in range(57):
+    u,v = uniform(-.773,.773),uniform(-21.527,-14.486)
+    if abs(abs(v+16.372)-1.)<.217:
+        continue
+    z = .049 if abs(v+16.372)<1. else .025 if v> -18.709 else .021
+    supporters(u,v,z,ruhr.randint(1,3))
+for i in range(76):
+    u,v = uniform(13.137,14.72)*pick([-1,1]),uniform(-10.14,7.711)
+    if u<0 and v>5.76:
+        continue
+    supporters(u,v,.043,ruhr.randint(1,3))
 strollers('Auf dem Weg',1909,fans,[yellow,yellow,foot,cream,black,black,'333749','efc21b'],scale=.196)
 
 
 group('21  •  An den Westfalenhallen')
 # Beyond the club grounds the block edges meet the broad horse-
 # chestnut avenues of the park, with gaps for the tower and U.
+groves = []
+
+
+def plant(x,d,z,h,spread,well=False):
+    if any((x-X)**2+(d-D)**2<(.137*(H+h))**2 for X,D,H in groves):
+        return
+    groves.append((x,d,h))
+    city_tree(x,d,z,h,spread,well=well,twigs=False)
+
+
 def chestnut(x,y,height,well=False):
-    city_tree(*ground(x,y),.023 if well else -.059,height,
-              uniform(.963,1.492),well=well,twigs=False)
+    if well:
+        z=.042 if abs(x)<15.4 and y>-12.96 else .022
+    else:
+        z=-.059
+    plant(*ground(x,y),z,height,uniform(.963,1.492),well)
 
 
 for sign in [-1,1]:
     for j in range(7):
-        u,v = sign*(15.123 if sign<0 else 16.114),-12.106+j*1.928
+        u,v = sign*(15.123 if sign<0 else 15.482),-12.106+j*1.928
         chestnut(u,v,uniform(1.31,1.98),well=True)
     for j in range(8):
         u,v=sign*(j*2.032+1.891),-18.254
         if abs(u)<15.02:
             chestnut(u,v,uniform(1.37,2.035),well=True)
-            city_lamp(*ground(u+.594*sign,v),.024,.838,'modern',power=1.78)
+            city_lamp(*ground(u+.638*sign,v),.024,.838,'modern',power=1.78)
 for j in range(39):
     u=-41.618+j*2.261
     if min(abs(u),abs(u-17.4),abs(u+16))<1.541:
@@ -792,21 +910,22 @@ for j in range(39):
     if abs(u)>18.833:
         chestnut(u,-13.827,uniform(1.632,2.683),well=True)
 for j in range(116):
-    x,d=uniform(-39.211,39.01),uniform(18.096,25.36)
+    x,d=uniform(-39.211,39.01),uniform(16.617,20.429)
     u,v = rotate(0,0,-yaw0,x-field[0],d-field[1])
-    if -13.181<u<-.692 and 11.371<v<20.138:
+    if -39.469<u<-29.024 and -3.322<v<2.539:
         continue
-    if -47.716<u<-25.841 and .443<v<16.218:
+    if (-26.37<u<-12.61 and 4.12<v<11.63) or not buildable(x,d,.477):
         continue
-    city_tree(x,d,-.102,uniform(1.548,3.037),uniform(.891,1.341),twigs=False)
+    plant(x,d,-.06,uniform(1.548,3.037),uniform(.891,1.341))
 for j in range(104):
     u,v=uniform(4.851,38.249),uniform(11.861,32.116)
     x,d=ground(u,v)
-    if d>18.391 or min(abs(x-10.083)+abs(d-13.116),abs(x-3.)+abs(d-4.))<1.456:
+    if d>18.391 or hypot(x-10.083,d-13.116)<1.456:
         continue
+    if v<13.22 and u<15.803: continue
     chestnut(u,v,uniform(2.122,3.634))
 for j in range(10):
-    u,v=uniform(-12.5,-1.181),uniform(11.662,12.39)
+    u,v=uniform(-12.5,-1.181),uniform(12.311,12.711)
     chestnut(u,v,uniform(1.044,1.677),True)
 
 
@@ -821,9 +940,10 @@ for sign in [-1,1]:
             x,d=ground(u,y)
             if abs(x)>40 or d>17.91:
                 continue
-            row=District('Strobelallee',1917+j,.037)
-            row.house(x,d,-.13,3.492,2.478,uniform(1.256,2.231),
-                      3,pick(palette),pick(roofs),yaw0,style='hip',bays=6,rise=.782)
+            row=District('Strobelallee',1917+j,.037,roof_course=.073)
+            row.house(x,d,-.063,3.401,2.478,uniform(1.256,2.231),
+                      3,pick(palette),pick(roofs),yaw0,style='hip',bays=6,rise=.782,
+                      roof_detail=True)
             chestnut(u+1.81,y-1.922,uniform(1.301,2.078))
 
 group('22  •  Bolmke')
@@ -837,18 +957,35 @@ def branch(sign,u):
     return 17.09*sign+sin(u*.251)*2.231+u*.185,-25.617-u
 
 
+def side_of_path(x,d,gradient,offset):
+    # Offset perpendicular to the local path instead of narrowing it
+    # where the turns are steepest.
+    r=offset/hypot(1,gradient)
+    return x+r,d-r*gradient
+
+
+def cycleway(d,offset):
+    slope=.176*5.351*cos((d+26.2)*.176)-.392
+    return side_of_path(footpath(d),d,slope,offset)
+
+
+def forest_walk(sign,u,offset):
+    slope=-.251*2.231*cos(u*.251)-.185
+    return side_of_path(*branch(sign,u),slope,offset)
+
+
 cycle = city_parts()
 for i in range(157):
     a,b=-25.467-.491*i,-25.467-.491*(i+1)
-    for m,w,z in [('Asphalt',1.073,-.031),('Rotasche',.871,-.021)]:
-        cycle.add([(footpath(d)+t*w,d,z) for t,d in [(-1,a),(-1,b),(1,b),(1,a)]],
+    for m,w,z in [('Asphalt',.976,-.031),('Rotasche',.838,-.021)]:
+        cycle.add([(*cycleway(d,t*w),z) for t,d in [(-1,a),(-1,b),(1,b),(1,a)]],
                   [(0,1,2,3)],m)
-    if i%4==0:
-        x,d=ground(footpath(b)+1.337,b)
+    if i%4==0 and i>0:
+        x,d=ground(*cycleway(b,1.293))
         city_lamp(x,d,-.056,.861,'modern',power=1.849)
-    if i%7==0:
+    if i%7==0 and a< -29:
         for j in range(2):
-            chestnut(footpath(a)-uniform(1.825,2.652),a+j*.831,uniform(1.53,2.788))
+            chestnut(*cycleway(a+j*.831,-uniform(1.825,2.652)),uniform(1.53,2.788))
 place(cycle,'Ground cover • Radweg')
 meadow = city_parts()
 for i in range(172):
@@ -894,30 +1031,32 @@ for i in range(6):
             garden.block(x+.681+.351*k,y,.011,.238,1.453,.161,
                          pick(['a4a838','547621','795e3b','49783b','776c27']))
         garden.block(x+1.156,y-.831,.094,3.651,.21,.291,'426329')
-        chestnut(x-.447,y+.181,uniform(1.141,1.488))
-poolx,pooly=-32.694,-.414
+        chestnut(x-.868,y+.192,uniform(1.141,1.488))
+poolx,pooly=-34.267,-.414
 garden.block(poolx,pooly,.017,9.851,5.219,.121,'stone')
 garden.block(poolx,pooly,.063,8.986,4.031,.119,'74a6ae')
 for i in range(6):
     garden.block(poolx,pooly+(i-2.5)*.63,.127,8.936,.041,.014,cream)
     for u in [-1,1]:
         garden.block(poolx+4.534*u,pooly+(i-2.5)*.621,.169,.138,.234,.157,'white')
-for i in range(11):
-    chestnut(poolx+(i-5)*1.301,pooly-2.687,uniform(1.542,2.873))
+for i in range(9):
+    chestnut(poolx+(i-4)*1.147,pooly-3.316,uniform(1.542,2.873))
 place(garden,'Kleingärten')
 for i in range(19):
     x=-.481+i*1.621
     v=14.241+.609*sin(x*.216)
     if 7.413<x<12.319:
         continue
-    city_tree(x,v,-.051,uniform(1.372,2.291),uniform(1.,1.392),twigs=False)
+    u,d = rotate(0,0,-yaw0,x-field[0],v-field[1])
+    if (d>13.33 or u>15.91) and buildable(x,v,.213):
+        plant(x,v,-.051,uniform(1.372,2.291),uniform(1.,1.392))
 
 for sign in [-1,1]:
     x,y=-13.854*sign,-14.921
-    city_planter(*ground(x,y),.051,2.115,.384,.143,rot=yaw0)
+    city_planter(*ground(x,y),.025,2.115,.384,.143,rot=yaw0)
     for j in range(6):
-        x,y=sign*(4.326+j*1.401),-18.186
-        city_planter(*ground(x+.542,y),.042,.826,.364,.156,rot=yaw0)
+        x,y=sign*(3.177+j*2.032),-18.253
+        city_planter(*ground(x,y),.025,.676,.364,.156,rot=yaw0)
     # Wickets on brick plinths mark the break in the avenue.
     wicket = city_parts()
     for i in range(5):
@@ -929,10 +1068,9 @@ for sign in [-1,1]:
 ways = city_parts()
 for line in [1,-1]:
     for i in range(61):
-        a,b=branch(line,i),branch(line,i+1)
-        ways.add([(x+t*.619,y,-.027+.003*line)
-                  for (x,y),t in [(a,-1),(b,-1),(b,1),(a,1)]],[(0,1,2,3)],pavers)
-        if i%3==0:
-            chestnut(a[0]+1.192*line,a[1],uniform(2.54,3.741))
+        ways.add([(*forest_walk(line,j,t*.572),-.027+.003*line)
+                  for j,t in [(i,-1),(i+1,-1),(i+1,1),(i,1)]],[(0,1,2,3)],pavers)
+        if i%3==0 and i>1:
+            chestnut(*forest_walk(line,i,1.192*line),uniform(2.54,3.741))
 place(ways,'Ground cover • Waldwege')
 

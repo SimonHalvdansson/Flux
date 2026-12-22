@@ -4,6 +4,7 @@ The street follows a crest, then bends below the camera. The houses run
 along the tracks and the neighbourhood slopes down towards the Tagus.
 """
 from random import Random
+from city_districts import District
 from hillside import aim_camera, bevel, foliage, key, moments
 
 # Look down the hill from well above the crossing. The long lens keeps the
@@ -90,7 +91,9 @@ ground = surface('Setts', '685b54', .45, .1, ('312e2d',(4,5,4),.022))
 # undercarriage and side windows on the same incline as the rails.
 front = -13
 offset = -.34
-turn = .177
+tangent = .179
+turn = atan2(tangent,1)
+rail_head = .064
 length = 11.4
 # The original coachwork was drawn in a separate set of local units.
 # Fit a 3.71 m clerestory and a 7.75 m body to this street's 3.8 m floors.
@@ -98,7 +101,7 @@ coach_scale = .54
 stretch = 1.26
 coach_middle = length/2
 coach_axis = front+cos(turn)*coach_middle
-coach_pivot = xyz(offset+sin(turn)*coach_middle,coach_axis,level(coach_axis)+.064)
+coach_pivot = xyz(offset+sin(turn)*coach_middle,coach_axis,level(coach_axis)+rail_head)
 
 
 def tram(x, l, z):
@@ -149,8 +152,9 @@ for x in (-1.25,0,1.25):
     car.shaft((x,-.24,.73),(x,.5,.82),.043,iron)
 for sign in (-1,1):
     for y in (3.09,7.98):
-        rod(tram(sign*.91,y,.65),tram(sign*1.22,y,.65),.61,iron,n=25)
-        rod(tram(sign*1.21,y,.65),tram(sign*1.24,y,.65),.42,'534e41',n=20)
+        axle = rail_head+.61
+        rod(tram(sign*.91,y,axle),tram(sign*1.22,y,axle),.61,iron,n=28)
+        rod(tram(sign*1.21,y,axle),tram(sign*1.24,y,axle),.42,'534e41',n=20)
     car.block(sign*1.83,5.6,.72,.13,8.48,.16,iron)
     car.block(sign*2.18,5.5,2.1,.06,9.9,.085,sunny)
     car.block(sign*2.061,1.25,4.53,.101,1.95,2.32,teak)
@@ -304,7 +308,7 @@ def centre(d):
     if d < front:
         bend = min(1, max(0,(-d-38)/48))
         return offset + 1.87*sin(.096*(d-front)) + 12*bend*bend*(3-2*bend)
-    return offset + (d-front)*.179 - .012*(max(0,d+2)**2-max(0,d-21)**2)
+    return offset + (d-front)*tangent - .012*(max(0,d+2)**2-max(0,d-21)**2)
 
 
 def rail(x,d,z):
@@ -393,7 +397,7 @@ for j in range(courses):
 road.finish('Calçada portuguesa • basalt in limestone')
 tracks = Pieces(rail)
 for sign in (-1,1):
-    for x,w,z,m in [(1.097,.302,.031,iron),(1.143,.128,.064,steel),(.986,.043,.052,'c69763')]:
+    for x,w,z,m in [(1.097,.302,.031,iron),(1.143,.128,rail_head,steel),(.986,.043,.052,'c69763')]:
         for i in range(375):
             d = street_start + i*.4
             a,b = sign*x*coach_scale-w*.36,sign*x*coach_scale+w*.36
@@ -425,6 +429,7 @@ glaze = surface('Azulejos', 'e2ebed', .32, texture=('b3c4cd',(4,4,3),.008))
 ink = surface('Cobalt', '103e94', .32)
 wash = surface('Frit', '2e6aa7', .42)
 terracotta = surface('Barrel tile', 'b9542d', texture=('732c16',(3,4,2),.01))
+roof_tiles = city_bond(terracotta.copy(),course=.157)
 tile_clay = [terracotta,'c7704b','a2452e','cb5631','d66a39','b94d2c']
 olive = surface('Shutter green', '275849', .34)
 lit = surface('Lamp-lit apartments', 'e78630', .225, .24, glow=1.14)
@@ -582,12 +587,20 @@ def hipped_roof(p, a, b, length, top):
     inset = (b-a)*min(.308,3/length)
     left, right = a+inset,b-inset
     ridge_a, ridge_b = (left,mid,hi),(right,mid,hi)
+
+    def pitch(points):
+        # The two sides of the street use mirrored building axes.
+        vs = [p.pt(*point) for point in points]
+        if (vs[1]-vs[0]).cross(vs[2]-vs[0]).z < 0:
+            vs.reverse()
+        p.add(vs,[range(len(vs))],roof_tiles)
+
     for near in (v0,v1):
-        p.face([(a,near,lo),(b,near,lo),ridge_b,ridge_a],terracotta)
+        pitch([(a,near,lo),(b,near,lo),ridge_b,ridge_a])
         p.shaft((a,near,lo),ridge_a,.133,terracotta,n=10)
         p.shaft((b,near,lo),ridge_b,.133,terracotta,n=10)
     for end,ridge in ((a,ridge_a),(b,ridge_b)):
-        p.face([(end,v0,lo),(end,v1,lo),ridge],terracotta)
+        pitch([(end,v0,lo),(end,v1,lo),ridge])
     p.shaft(ridge_a,ridge_b,.156,'d67b4a',n=11)
     # On the front pitch the barrels project slightly past the stone fascia.
     count = round(length/.252)
@@ -739,7 +752,8 @@ palettes = ['cream','rose','white','ochre','sage','white','blue','cream','white'
 def casa(x,d,w,depth,floors,paint,angle=0,storey=3.08,detail=1):
     front_d = d-depth*cos(angle)/2
     z = level(front_d)+.176
-    grade = abs(level(d-depth/2)-level(d+depth/2))+.65
+    extent = (abs(depth*cos(angle))+abs(w*sin(angle)))*.5
+    grade = max(z-level(d+extent),z-level(d-extent))+.65
     box(xyz(x,d,z-grade/2),(w,depth,grade),plinth,.016,angle-yaw)
     city_house(x,d,z,w,depth,floors*storey,paint,'hip',angle,
                floors=floors,bays=max(2,round(w/2.77)),
@@ -760,7 +774,7 @@ def row(left,right,d,floors,angle=0,depth=8):
         y = d+u*sin(angle)
         h = district.choice(floors)
         detail = 2 if abs(x)<30 and d<0 else 1 if abs(x)<49 else 0
-        casa(x,y,span-.42,depth,h,district.choice(palettes),angle,
+        casa(x,y,span-.533,depth,h,district.choice(palettes),angle,
              district.uniform(2.91,3.32),detail)
         left += span
 
@@ -769,14 +783,14 @@ def row(left,right,d,floors,angle=0,depth=8):
 # two corner buildings with hand-tiled roofs and wrought-iron balconies.
 for left,right,d,lo,hi in [
         (-63,-27,-45,25,65),(-65,-23,-33,25,66),(-67,-18,-21,20,68),
-        (-67,-15,-9,17,67),(-69,-9,3,13,69),(-70,-15,15,14,70),
+        (-67,-15,-9,17,67),(-69,-9.51,3,13,69),(-70,-15,15,14,70),
         (-70,-16,27,10,70)]:
     stages = [2,3,3,4] if d<0 else [2,2,3]
     row(left,right,d,stages)
     row(lo,hi,d,stages)
 
 # The line passes the lower lane and bends left into the terminal square.
-casa(-5.38,3,6.72,8,2,'cream',.135,3.15,2)
+casa(-5.38,3,6.36,8,2,'cream',.135,3.15,2)
 casa(9.46,3,5.44,8,2,'ochre',-.083,3.27,2)
 casa(9.64,15,7.32,8,2,'rose',-.119,3.49,2)
 casa(4.97,27,8.35,7.4,3,'blue',-.168,2.83,1)
@@ -911,34 +925,60 @@ for j in range(23):
         n = len(ridge)-1
         if i and j:
             strips.append((n-columns-1,n-columns,n,n-1))
-mesh('Almada • hillside',ridge,strips,'748b88',True)
+south = District('Almada',199,.316)
+mesh('Almada • hillside',ridge,strips,south.tone('71877a'),True)
+
+
+def roof(x,d,z,w,depth,hue):
+    a,b = w/2,depth/2
+    r = .212*w
+    bank.add([xyz(x+u,d+v,z) for u,v in ((-a,-b),(a,-b),(a,b),(-a,b))]+
+             [xyz(x+u,d,z+.17*depth) for u in (-r,r)],
+             [(0,1,5,4),(1,2,5),(2,3,4,5),(3,0,4)],hue)
+
 
 bank = Pieces()
+woods = Pieces()
 for i in range(855):
     x = -81+i*.19
-    d = rand(98.11,105.47)
-    h = bluff(x,d)
-    r = rand(.18,.491)
+    # Stands of trees follow two wooded contours. Let the hillside
+    # show through between them and leave room for the shore houses.
+    d = 101.21+1.22*sin(x*.31)+.87*cos(x*.78)+rand(-.42,.97)+1.85*(i%2)
+    r = rand(.264,.573)
     for k in range(3):
-        bank.tuft((x+rand(-.37,.4),d,h+.13+.149*k),r,choose(['758d8a','697d7b','7d9393','68818a']),rand(.66,1.01))
+        u,v = x+rand(-.37,.4),d+.376*k
+        woods.tuft((u,v,bluff(u,v)+r*.36),r,
+                   choose(['4d695f','5f7368','789385','648077']),rand(.7,1.07))
     if i%2:
-        d = rand(96.11,100.7)
+        row = i%4-2
+        d = 98.42+row*.88+.486*sin(x*.829)+.31*cos(x*.407)+rand(-.17,.23)
         h = bluff(x,d)
-        w = rand(.31,.78)
-        t = rand(.38,.892)
-        bank.block(x,d,h+t*.41,w,.533,t,choose(['bac8c6','97adb4','b3c1c7','99acb4']))
-        bank.block(x,d,h+t*.93,w+.074,.564,.067,'b28c7a')
-        if i%3:
-            bank.block(x,d-.294,h+.15,.108,.055,.118,lit if i%5 else shade)
+        w = rand(.354,.699)
+        t = rand(.328,1.012)
+        m = choose(['e2c7a6','9d9f9b','c8c0b9','c2a983'])
+        # A few lanes and copses cut through the terraces.
+        if sin(x*.721+row)+.74*cos(1.47*x-row) < .973:
+            bank.block(x,d,h+t*.283,w,.533,t+.19,m)
+            roof(x,d,h+t*.783+.095,w+.043,.582,'b67154' if i%3 else '935d4c')
+            for dx in ((-.139,.139) if w>.52 else (0,)):
+                bank.block(x+dx,d-.279,h+t*.456,.087,.033,.122,
+                           lit if i%5==1 else shade)
+        else:
+            woods.tuft((x,d,h+.213),w*.71,'547868',.91)
     if i%5==0:
         x,d = x+rand(-.11,.11),rand(94.91,95.76)
         w,h = rand(.68,.92),rand(.47,.955)
         bank.block(x,d,waterline+h*.42,w,.78,h,choose(['a8b6bc','c5c6c3','dacec2','d4cfbf','aebbc1']))
-        bank.block(x,d,waterline+h*.94,w+.072,.846,.084,'af7d61')
+        roof(x,d,waterline+h*.92,w+.042,.846,'b37559')
         for k in range(2):
             bank.block(x+.179*(1-2*k),d-.399,waterline+h*.46,.135,.036,.167,choose([warm,shade,lit]))
-bank.block(0,96.136,waterline+.014,181,4.63,.126,'83948f')
+seawall = Pieces()
+seawall.block(0,96.136,waterline+.014,181,4.63,.126,south.tone('93887b'))
+seawall.finish('Almada • hillside • seawall')
+for part in (bank,woods):
+    part.ma = {south.tone(m): i for m,i in part.ma.items()}
 bank.finish('Almada • villas')
+mesh('Almada • villas • canopies',woods.vs,woods.fs,list(woods.ma),True,woods.idx)
 
 # Cristo Rei on the headland. Four tapering concrete piers carry
 # the pale monument, looking out over the water and suspension bridge.
@@ -962,7 +1002,7 @@ bx = 12.4
 gap = 26
 deck = 2.56
 red = 'b24336'
-bridge = Pieces(lambda x,v,z: xyz(x,bd+v+x*.141,waterline+z))
+bridge = Pieces(lambda x,v,z: xyz(x-.141*v,bd+v+x*.141,waterline+z))
 for u in (bx-gap,bx):
     for i in (-1,1):
         v = i*.366
@@ -1001,8 +1041,12 @@ for sign in (-1,1):
             x,y,z = cable(i/26)
             bridge.shaft((x,v,deck),(x,v,z),.021,'845950',n=4)
         x0 = bx+gap*(.5*sign-.5)
-        bridge.line([(x0+sign*.44*i,v,deck+.24+3.27*(1-i/29)**1.3)
-                     for i in range(30)],.048,red)
+        # The side spans also hang from the cables. Take the anchor
+        # all the way to the first concrete pier on each approach.
+        side = [(x0+sign*12.67*i/26,v,deck+.2+3.31*(1-i/26)**1.3) for i in range(27)]
+        bridge.line(side,.048,red)
+        for x,y,z in side[1:-1]:
+            bridge.shaft((x,y,deck),(x,y,z),.021,'845950',n=4)
 for j in range(141):
     x = bx-gap/2+(j-70)*.782
     bridge.block(x,-.405,deck+.257,.083,.087,.092,blinds)
@@ -1035,7 +1079,7 @@ before_details = set(sc.objects)
 group('15  •  Line and lamplight')
 ironwork = Pieces()
 root_d = coach_axis+cos(turn)*coach_scale*stretch*(3.15-coach_middle)
-root = (centre(root_d),root_d,level(root_d)+.064+coach_scale*(7.58-.064))
+root = (centre(root_d),root_d,level(root_d)+rail_head+coach_scale*(7.58-rail_head))
 shoe_d = root_d+4.55
 shoe = (centre(shoe_d),shoe_d,level(shoe_d)+6.02)
 ironwork.shaft(root,shoe,.055,iron,.03)
@@ -1093,7 +1137,7 @@ def support(d,side):
     return y,d,z+6.165
 
 
-contacts = [support(d,-1) for d in (-113,-95,-80,-65,-52,-40)]
+contacts = [support(d,-1) for d in (-113,-104,-95,-80,-73,-65,-52,-46,-40)]
 for d in (-29,-15):
     width = 5.96 + (-d-13)*4.92/18.65
     opposite = 8.48 + (-d-15)*4.28/16.65
@@ -1105,7 +1149,7 @@ for d in (-29,-15):
     curve_wire(ironwork,(x,d,z),clip,.052,.024)
     contacts.append((x,d,z))
 contacts.append(shoe)
-contacts.extend(support(d,1) for d in (9,19,29))
+contacts.extend(support(d,1) for d in (2,9,19,29))
 for start,end in zip(contacts,contacts[1:]):
     curve_wire(ironwork,start,end,.133,.024)
 ironwork.finish('Catenary • bronze and steel')
@@ -1283,7 +1327,7 @@ grove('Laranjeiras',('687830','879638','445c26','b8bd4b','455122'),avenue + [
 grove('Jacarandá',('795299','9565b8','55426e','bd9fdf','526734'),[
     (-13.51,-46.41,8.01,1.39),(14.16,-42.7,8.51,1.32),(17.16,-53.21,8.63,1.61),
     (-19.8,-26.8,10.38,1.32),(22.34,-15.6,9.25,1.38),
-    (-23.4,8.76,10.74,1.54),(14.52,9.03,9.61,1.51)])
+    (-19.83,8.76,10.74,1.54),(14.52,9.03,9.61,1.51)])
 
 # Local light sources take over after sunset. Keep the street dark enough
 # for the tram headlight to paint a reflection down the curve.

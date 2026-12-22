@@ -1123,9 +1123,9 @@ def clearance(x,d):
 def quarters():
     """Short rows around alternating gardens and streets further back from the water."""
     rng = Random(1839)
-    back = District('Barmen • Wichlinghausen',318,.119)
-    near = District('Barmen • Unterbarmen',826,.061)
-    row = District('Barmen • Hinterhäuser',129,.071)
+    back = District('Barmen • Wichlinghausen',318,.119,spaced_dormers=True)
+    near = District('Barmen • Unterbarmen',826,.061,spaced_dormers=True,roof_course=.177)
+    row = District('Barmen • Hinterhäuser',129,.071,spaced_dormers=True,roof_course=.177)
     def lot(x,d,angle,w,b):
         floors = rng.choice((2,3,3,4)) if d>2. else rng.choice((2,2,3,3))
         if abs(x)<19. and d<far and d>28.:
@@ -1296,13 +1296,13 @@ def plane(f,h,r,rng,close=False):
         spread = rng.uniform(.367,.594)*r*(1.-.168*t)
         if i<5:
             elbow = (lean[0]+.644*u*cos(a),lean[1]+.644*u*sin(a),.5*h)
-            f.tube(lean,elbow,.026*h,bark,.017*h,n=5)
-            f.tube(elbow,(x,d,z+.11),.018*h,bark,.007*h,n=5)
+            crown.tube(lean,elbow,.026*h,bark,.017*h,n=5)
+            crown.tube(elbow,(x,d,z+.11),.018*h,bark,.007*h,n=5)
             if i<2 and close:
-                f.tube(elbow,(x+.061,d-.247,z-.141),.011*h,'Shadow',.006*h,n=4)
+                crown.tube(elbow,(x+.061,d-.247,z-.141),.011*h,bark,.006*h,n=4)
         tone = min(6,golden+int(2.641*t)+rng.randint(0,2))
         mat = 'Plane leaf %d'%tone
-        crown.lump(x,d,z,spread,1.119*spread,1.081*spread,mat,rng,n=7)
+        crown.spray(x,d,z,spread,1.119*spread,1.081*spread,mat,rng,n=7,close=close)
         if close or not i%2:
             for j in range(11 if close else 4):
                 q = a+j*2.411
@@ -1331,7 +1331,7 @@ def poplar(f,h,r,rng):
             f.tube((u*t,v*t,z-.167*h),(x,d,z),.013*h,'Plane tree',.004*h,n=4)
         tone = min(6,high+int(3.536*t)+rng.randint(0,2))
         mat = 'Poplar leaf %d'%tone
-        crown.lump(x,d,z,w*.939,w*.87,h*(.116+.061*s),mat,rng,n=6)
+        crown.spray(x,d,z,w*.939,w*.87,h*(.116+.061*s),mat,rng)
 
 
 groves = (
@@ -1451,11 +1451,14 @@ def finishing(f,w,b,h,floors,count,rise,style,roof):
     for j in range(1,floors):
         q.box(.0,-.041,j*step+.039,w+.111,.114,.097,trim)
     mat = 'Clay' if roof in ('redtile','tile') else 'Grey seams'
-    z = h+.009*step
+    z = h+.008*step
     if style=='front':
+        # Follow the same verge and ridge as the gable in District.house.
+        a = w*.5+.047*step
+        t = b*.5+.04*step
         for s in (-1,1):
-            q.beam((s*w*.533,-.097,z),(.0,-.097,z+rise),.144,.143,trim)
-        f.tube((.0,-.536*b,z+rise),(.0,.537*b,z+rise),.083,mat,n=5)
+            f.beam((s*a,-t,z),(.0,-t,z+rise),.144,.143,trim)
+        f.tube((.0,-t,z+rise),(.0,t,z+rise),.083,mat,n=5)
     else:
         u = .5*w+.04*step
         end = u if style=='gable' else u-min(.86*(b*.5+.044*step),.82*u)

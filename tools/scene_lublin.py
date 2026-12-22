@@ -6,8 +6,10 @@ v goes from Plac Łokietka between the two gates and up Bramowa.
 from math import radians
 from random import Random
 from city_districts import District, ridge
+from city_kit import city_paving, roof_trim
+from city_plots import Plots, fit_plot
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers, tricolour
-from hillside import aim_camera, foliage, key, lighting, moments
+from hillside import TreeSpan, aim_camera, foliage, key, lighting, moments
 
 incline=10.71
 distance=219.457
@@ -15,6 +17,7 @@ eye=xyz(0,-distance*cos(radians(incline)),4.286+distance*sin(radians(incline)))
 aim_camera(eye,incline,sky_distance=307)
 gate=(-.381,.423)
 axis=radians(-16.33)
+plots=Plots()
 
 
 def move(x,d,a,u,v):
@@ -26,7 +29,10 @@ def site(u,v,z=0):
 
 
 def draw(p,name,u=0,v=0,z=0,a=0):
-    return p.draw(name,*site(u,v,z),axis+a)
+    ob=p.draw(name,*site(u,v,z),axis+a)
+    for i in getattr(p,'copper_caps',()):
+        ob.data.polygons[i].use_smooth=True
+    return ob
 
 
 def panel(p,x,y,z,w,L,h,m):
@@ -47,14 +53,18 @@ def oval(p,x,y,z,w,d,h,m,n=10):
 
 
 def bond(name,light,dark,w,h,stone=False):
-    m=city_bond(surface(name,light,.742,texture=(dark,(2.212,2.023,2.416),.021)),stone)
+    m=city_bond(surface(name,light,.742,texture=(dark,(2.212,2.023,2.416),.021)),
+                stone,course=h if name.endswith(' tile') else None)
     tex=next(n for n in m.node_tree.nodes if n.type=='TEX_BRICK')
     tex.inputs['Brick Width'].default_value=w
     tex.inputs['Row Height'].default_value=h
     return m
 
 
-def patch(p,x,y,z,w,L,m):
+pavement=.046
+def patch(p,x,y,offset,w,L,m):
+    # Inlaid stripes and stone borders sit a fraction above the paving.
+    z=pavement+.052*offset
     p.add([(x+s*.5*w,y+t*.5*L,z) for s,t in ((-1,-1),(1,-1),(1,1),(-1,1))],[(0,1,2,3)],m)
 
 
@@ -148,12 +158,17 @@ def shutter(p,x,y,z,w,h,lit=False):
 
 def bulb(p,x,y,z,profile,top,rib,r,h,n=16):
     rows=[(z+h*t,w*r) for t,w in profile]
-    lathe(p,x,y,rows,top,n,pi/n)
+    first=len(p.fs)
+    lathe(p,x,y,rows,top,n*2,pi/n)
+    if not hasattr(p,'copper_caps'):
+        p.copper_caps=[]
+    p.copper_caps.extend(range(first,len(p.fs)-2))
     for i in range(n):
         a=pi*(2*i+1)/n
         u,v=cos(a),sin(a)
         for (Z,R),(H,W) in zip(rows,rows[1:]):
-            rail(p,x+u*R,y+v*R,Z,x+u*W,y+v*W,H,.012*r,rib,4)
+            rail(p,x+u*(R+.006*r),y+v*(R+.006*r),Z,
+                 x+u*(W+.006*r),y+v*(W+.006*r),H,.014*r,rib,5)
 
 
 group('09  •  Przedbramie')
@@ -296,7 +311,8 @@ def dial(p,z):
                 top=x-.029*t
                 rail(p,.37*sin(a)+offset*cos(a),-.156,z+.37*cos(a)-offset*sin(a),
                      .49*sin(a)+top*cos(a),-.156,z+.49*cos(a)-top*sin(a),.011,'Enamel',4)
-    for a,length in ((-1.004,.271),(1.074,.404)):
+    # Minute hand at ten past, with the hour hand one sixth of the way to XI.
+    for a,length in ((-11*pi/36,.271),(pi/3,.404)):
         rail(p,-.083*sin(a),-.177,z-.083*cos(a),
              length*sin(a),-.177,z+length*cos(a),.023,'Enamel',5)
     rail(p,0,-.151,z,0,-.206,z,.043,'Leaf gold',9)
@@ -429,11 +445,13 @@ def townhouse(u,v,a,w,L,h,n,bays,wall,m,style):
     step=w/bays
     H=(h-.241)/n
     cloth=canopies[style%len(canopies)]
+    centre=move(u,v,a,0,(L-.617)/2)
+    plots.reserve(*site(*centre)[:2],w+.084,L+1.013,axis+a,fixed=True)
     panel(p,0,L*.5,-.146,w,L,h+.146,wall)
-    panel(p,0,L*.5,.031,w+.064,L+.081,.156,'Ashlar')
+    panel(p,0,L*.5,.031,w,L+.081,.156,'Ashlar')
     for z,b,k in [(H-.067,.091,.109),(H+.047,.071,.079),
                   (h-.274,.131,.121),(h-.147,.271,.087),(h-.077,.343,.163)]:
-        panel(p,0,L*.5,z,w+b,L+b,k,trim)
+        panel(p,0,L*.5,z,w,L+b,k,trim)
     for i in range(bays):
         x=(i+.5)*step-.5*w
         shade=style in (1,3,4,7,8)
@@ -452,7 +470,7 @@ def townhouse(u,v,a,w,L,h,n,bays,wall,m,style):
     for s in (-1,1):
         if style%2:
             for j in range(round(h/.293)):
-                panel(p,s*(w/2-.117),-.021,j*.293,.281+.119*(j%2),.124,.257,trim)
+                panel(p,s*(w/2-.203),-.021,j*.293,.281+.119*(j%2),.124,.257,trim)
         else:
             panel(p,s*(w*.5-.117),-.031,H,.213,.191,h-H,trim)
     if style in (1,4,7):
@@ -472,8 +490,11 @@ def townhouse(u,v,a,w,L,h,n,bays,wall,m,style):
             pane(p,x,-.053,h+.076,.373,.373,houses.choice(glass))
             frieze(p,x,.496,[(h+.49,.694,1.347),(h+.773,.081,1.346)],m)
     r=.307*L
-    frieze(p,0,L/2,[(h+.021,w+.041,L+.257),(h+r,w-.273,.111)],m)
-    panel(p,0,L/2,h+r-.066,w-.207,.157,.127,'Brick cap' if m!='Zinc' else 'Lead')
+    roof=city_parts()
+    profile=[(h+.021,w-.062,L+.257),(h+r,w-.273,.111)]
+    frieze(roof,0,0,profile,m)
+    roof_trim(roof,profile,.841,'Lead' if m=='Zinc' else 'Brick cap',metal=m=='Zinc')
+    draw(roof,'Stare Miasto • kalenice',*move(u,v,a,0,L/2),0,a)
     for s in (-1,1):
         x=w*.376*s
         y=L*(.371 if s>0 else .581)
@@ -500,10 +521,10 @@ for x,y,w,h,n,b,m,r,k in [
         (10.533,-.751,4.087,4.113,3,3,'Brick pink','Zinc',6),
         (15.267,-.343,5.311,4.616,3,4,'Pale stone','Amber tile',3),
         (20.211,-.471,4.493,4.247,3,3,'Sage','Cherry tile',2)]:
-    townhouse(x,y,0,w,4.417,h,n,b,m,r,k)
+    townhouse(x-(.42 if x<0 else 0),y,0,w-.048,4.417,h,n,b,m,r,k)
 group('13  •  Wieża Trynitarska')
 # The brick shaft opens out to an octagonal belvedere above the roofs.
-ty=(1.453,14.881)
+ty=(1.236,14.881)
 p=city_parts()
 panel(p,0,0,-.127,2.587,2.477,5.811,'Portal brick')
 for z,w,h,m in [(3.383,2.651,.139,'Limestone'),(4.193,2.713,.107,'Pale stone'),
@@ -621,30 +642,37 @@ surface('Bus cream','fff3ce',.388,.114,('dabc85',(.839,.736,.545),.012))
 surface('Tyres','28282c',.779,texture=('121315',(.617,.477,1.617),.013))
 surface('Reflector','ffb13b',.311,.21,glow=1.416)
 road=-11.221
+grade=.021
+city_paving(material('Square'),.633,.391,axis-yaw)
+city_paving(material('Paving'),.819,.516,axis-yaw)
 p=city_parts()
-patch(p,0,road,.021,104.17,3.537,'Road')
-patch(p,0,-6.117,.011,108.941,6.491,'Square')
-patch(p,0,-14.573,.011,108.731,2.651,'Square')
+panel(p,0,road,-.047,104.17,3.537,grade+.047,'Road')
+for lo,hi in [(road+1.7685,5.417),(-108.751,road-1.7685)]:
+    panel(p,0,(lo+hi)/2,-.067,108.941,hi-lo,pavement+.067,'Square')
+draw(p,'Królewska • chodnik')
+p=city_parts()
 patch(p,0,-2.641,.007,103.416,1.661,'Travertine')
 patch(p,0,-.671,.009,2.119,12.431,'Wet setts')
 for s in (-1,1):
-    patch(p,0,road+s*1.777,.026,105,.171,'Limestone')
-    patch(p,0,road+s*1.37,.028,105,.094,'Wet setts')
+    panel(p,0,road+s*1.777,grade,105,.171,pavement-grade+.001,'Limestone')
+    panel(p,0,road+s*1.37,grade,105,.094,.001,'Wet setts')
     patch(p,s*1.167,-1.147,.019,.129,13.027,'Pale stone')
 for j in range(-21,22):
     patch(p,j*2.471,-6.216,.017,.063,6.646,'Ashlar')
     if abs(j-2)>1:
-        patch(p,j*2.471,road,.037,.861,.049,'Limewash')
+        panel(p,j*2.471,road,grade,.861,.049,.001,'Limewash')
 for v in (-3.391,-5.657,-7.431,-9.173):
     patch(p,0,v,.019,104.117,.073,'Ashlar')
 for x in (-10.071,4.447,21.611):
     for i in range(-4,5):
-        patch(p,x,road+i*.361,.041,1.367,.154,'Limewash')
+        panel(p,x,road+i*.361,grade,1.367,.154,.002,'Limewash')
 draw(p,'Ground cover • plac Łokietka')
 
 # A cream and scarlet trolleybus recalls the vehicles that met from
 # three directions in this square. Its two poles end on separate wires.
 bus=(-4.247,road+.717)
+bus_z=grade+.174-.176
+contact=bus_z+1.794
 p=city_parts()
 hull=[]
 for z,w,r,cut in [(.153,1.653,.364,.074),(.237,1.723,.394,.076),(.539,1.741,.394,.06)]:
@@ -672,7 +700,7 @@ for s in (-1,1):
             panel(p,x,y,.584,.339,.017,.271,'Glazing' if i%5 else 'Amber glass')
             panel(p,x,y,.791,.344,.023,.013,'Wrought iron')
     for x in (-.916,1.027):
-        rail(p,x,y*.537,.176,x,y*1.031,.176,.174,'Tyres',14)
+        rail(p,x,y*.537,.176,x,y*1.031,.176,.174,'Tyres',16)
         rail(p,x,y,.176,x,y*1.073,.176,.099,'Pale stone',12)
         rail(p,x,y,.176,x,y*1.109,.176,.039,'Bus red',9)
     for x in (-1.733,1.733):
@@ -688,24 +716,24 @@ panel(p,1.733,0,.879,.013,.193,.037,'Reflector')
 panel(p,.674,0,.961,.576,.311,.116,'Bus cream')
 for i in range(6):
     panel(p,.537+i*.053,0,1.076,.023,.291,.014,'Seams')
-draw(p,'Trolejbus • Ziutek',*bus,.027)
+draw(p,'Trolejbus • Ziutek',*bus,bus_z)
 
 p=city_parts()
-for v in (road-.716,road+.717):
+for v in (road-.717,road+.717):
     for s in (-1,1):
-        rail(p,-43,v+.147*s,1.821,43,v+.147*s,1.821,.008,'Dark bronze',4)
+        rail(p,-43,v+.147*s,contact,43,v+.147*s,contact,.012,'Dark bronze',5)
 for i in range(-3,4):
     u=i*12.37+.947
     s=1 if i%2 else -1
     v=road+2.124*s
     if i==0:
         u=-.681
-    p.vertical(u,v,0,2.437,.041,'Dark bronze',.026,n=6)
+    p.vertical(u,v,pavement,2.437,.041,'Dark bronze',.026,n=6)
     rail(p,u,v,2.074,u,road-1.034*s,2.074,.017,'Dark bronze',4)
     rail(p,u,v,2.387,u,road-.673*s,2.074,.009,'Dark bronze',4)
     for j in (-1,1):
         for k in (-1,1):
-            p.vertical(u,road+j*.717+k*.147,1.814,2.081,.009,'Dark bronze',n=4)
+            p.vertical(u,road+j*.717+k*.147,contact-.003,2.081,.012,'Dark bronze',n=5)
 draw(p,'Królewska • sieć')
 group('16  •  Wzgórze Zamkowe')
 # The low neo-Gothic range and the Romanesque keep on Castle Hill.
@@ -861,9 +889,31 @@ ridge('Wieniawa',2822,49.53,-1.227,1.047,.348,
 grid_mesh('Wooded ridge • Lublin',131,31,
           lambda i,j: xyz(i-66,30+j,-.119-.146*j-.026*max(0,j-16)**2),'Grass')
 
+# Corners and shopfronts are fixed before infilling the back streets.
+# Each townhouse starts at its shop window and extends into the block.
+for u,v,a,w,L,h,n,b,m,r,k in [
+        (-11.023,-27.614,pi/2,5.664,5.117,4.417,3,4,'Dusty rose','Cherry tile',5),
+        (-10.734,-33.067,pi/2,5.062,5.417,4.147,3,4,'Ivory','Zinc',2),
+        (-10.734,-38.571,pi/2,5.781,5.117,4.917,4,4,'Eggshell blue','Sienna tile',7),
+        (20.024,-17.713,-pi/2,4.899,6.111,4.441,3,4,'Dusty rose','Sienna tile',1),
+        (20.024,-22.964,-pi/2,5.341,6.111,4.214,3,4,'Sage','Zinc',3),
+        (20.024,-28.519,-pi/2,5.517,6.111,4.317,3,4,'Marigold','Amber tile',1),
+        (20.024,-33.936,-pi/2,5.113,6.111,4.416,3,4,'Dusty rose','Cherry tile',8),
+        (16.267,-33.964,-pi/2,5.147,2.677,4.071,3,3,'Eggshell blue','Cherry tile',4),
+        (16.267,-39.127,-pi/2,4.623,3.813,4.293,3,3,'Marigold','Zinc',2)]:
+    townhouse(u,v,a,w,L,h,n,b,m,r,k)
+for pt in shop_lights[8:]:
+    flood('Lokale • witryny',xyz(*pt),6.436,.531,'ffc786')
+
+plots.reserve(*site(0,-1.521)[:2],4.94,8.17,axis,fixed=True)
+plots.reserve(*site(*ty)[:2],3.08,3.08,axis,fixed=True)
+plots.reserve(*site(*move(*cathedral,inclination,0,4.19))[:2],6.26,10.31,axis+inclination,fixed=True)
+plots.reserve(*site(*move(*hall,hall_axis,0,2.921))[:2],10.211,10.47,axis+hall_axis,fixed=True)
+plots.reserve(*move(*castle,castle_axis,0,1.176),10.511,6.42,castle_axis,fixed=True)
+
 horizon=District('Far mansards • dachy',1682,.317)
 town=District('Śródmieście',1347,.186)
-edge=District('Królewskie domy',1639,.069)
+edge=District('Królewskie domy',1639,.069,spaced_dormers=True)
 roofs=Random(8034)
 
 
@@ -872,23 +922,28 @@ def street_row(city,x,X,d,s,h,z=-.181,turn=0,local=False,rich=False):
         w=min(X-x,s*roofs.uniform(.764,1.263))
         u=x+w*.5
         v=d+roofs.uniform(-.129,.094)
-        a=turn+roofs.uniform(-.127,.091)
+        tilt=roofs.uniform(-.083,.076)
+        a=turn+tilt
         if local:
             u,v,_=site(*move(0,0,turn,u,v))
             a+=axis
         H=h*roofs.uniform(.763,1.211)
-        L=s*roofs.uniform(.654,.818)
-        n=max(2,round(w/(s*.269)))
+        width,L=fit_plot(w,s*roofs.uniform(.654,.818),tilt,.112 if rich else .079)
+        n=max(2,round(width/(s*.269)))
         floors=max(2,round(H/(s*.227)))
         shape=roofs.choice(['hip','gable','gable'])
         tile=roofs.choice(pitches)
         wall=roofs.choice(finishes)
-        if rich:
-            city_house(u,v,z,w,L,H,wall,shape,a,floors=floors,bays=n,roof_mat=tile,
-                       roof_h=.317*L,dormers=n//2,detail=1,balconies=round(x)%3==0)
-        else:
-            city.house(u,v,z,w,L,H,floors,wall,tile,a,style=shape,rise=.34*L,
-                       bays=n,dormers=city==edge,chimneys=1,trim='Pale stone')
+        allowance=.234 if rich else .176
+        if plots.reserve(u,v,width+allowance,L+(.951 if rich else .177),a):
+            if rich:
+                city_house(u,v,z,width,L,H,wall,shape,a,floors=floors,bays=n,roof_mat=tile,
+                           roof_h=.317*L,dormers=n//2,detail=1,balconies=round(x)%3==0,
+                           slate_dormers=True)
+            else:
+                city.house(u,v,z,width,L,H,floors,wall,tile,a,style=shape,rise=.34*L,
+                           bays=n,dormers=city==edge,chimneys=1,trim='Pale stone',
+                           roof_detail=city==edge,standing_seams=tile=='Zinc')
         x+=w+roofs.uniform(.093,.317)
 
 
@@ -920,6 +975,7 @@ group('20  •  Krakowskie Przedmieście')
 surface('Pink setts','d6ada5',.754,texture=('a17a6d',(5.376,5.713,.718),.026))
 surface('Warm setts','cebeab',.677,texture=('9b7f73',(5.214,4.719,.416),.026))
 surface('Stone border','b9ae9a',.72,texture=('8e7d6e',(5.213,6.143,.436),.017))
+city_paving(material('Warm setts'),.614,.417,axis-yaw)
 p=city_parts()
 patch(p,4.271,-21.941,.013,47.761,15.811,'Square')
 patch(p,4.671,-68.714,.017,18.441,79.971,'Warm setts')
@@ -943,7 +999,7 @@ for u in (-7.117,16.371):
 for j in range(24):
     r=j*pi/12
     t=(j+1)*pi/12
-    p.add([(1.174+R*cos(a),-7.146+R*sin(a),.063)
+    p.add([(1.174+R*cos(a),-7.146+R*sin(a),pavement+.003)
            for R,a in [(1.512,r),(1.636,r),(1.636,t),(1.512,t)]],
           [(0,1,2,3)],'Rose granite')
 draw(p,'Ground cover • pasy i kręgi')
@@ -963,20 +1019,7 @@ for i in range(-3,4):
         panel(p,x,y,.391,.104,.091,h,'Old copper')
 p.vertical(-.197,.217,.4,.583,.039,'Old copper',n=6)
 p.vertical(-.197,.217,.567,.617,.046,'Leaf gold',.013,n=6)
-draw(p,'Plac • makieta Starego Miasta',-4.813,-16.716,.057,-.121)
-for u,v,a,w,L,h,n,b,m,r,k in [
-        (-11.023,-27.417,pi/2,5.714,5.117,4.417,3,4,'Dusty rose','Cherry tile',5),
-        (-10.734,-32.863,pi/2,5.117,5.417,4.147,3,4,'Ivory','Zinc',2),
-        (-10.734,-38.374,pi/2,5.823,5.117,4.917,4,4,'Eggshell blue','Sienna tile',7),
-        (23.131,-20.174,0,6.116,4.941,4.441,3,4,'Dusty rose','Sienna tile',1),
-        (23.134,-25.687,0,6.111,5.417,4.214,3,4,'Sage','Zinc',3),
-        (23.131,-31.314,0,6.111,5.561,4.317,3,4,'Marigold','Amber tile',1),
-        (23.127,-36.317,0,6.117,4.771,4.416,3,4,'Dusty rose','Cherry tile',8),
-        (18.134,-36.572,0,3.844,5.217,4.071,3,3,'Eggshell blue','Cherry tile',4),
-        (18.147,-41.447,0,3.881,4.641,4.293,3,3,'Marigold','Zinc',2)]:
-    townhouse(u,v,a,w,L,h,n,b,m,r,k)
-for pt in shop_lights[8:]:
-    flood('Lokale • witryny',xyz(*pt),6.436,.531,'ffc786')
+draw(p,'Plac • makieta Starego Miasta',-4.813,-16.716,pavement,-.121)
 group('21  •  Lipy')
 surface('Auburn','aa572e',.718,texture=('693322',(2.76,2.484,.326),.016))
 # A short, wide crown above a walking-height understory. Large figures
@@ -1016,6 +1059,7 @@ def spray(bud,r,h,shade,fine):
 
 
 def tree(x,d,z,h,spread=1,yellow=False):
+    span = TreeSpan(x, d, z, crowns, branches)
     base=Vector((x,d,z-.071))
     fork=base+Vector((.021,-.008,.383))*h
     branches.tube(base,fork,.028*h,'Auburn',.017*h,n=7)
@@ -1045,6 +1089,7 @@ def tree(x,d,z,h,spread=1,yellow=False):
                 edge=side*r*twigs.uniform(.079,.164)
                 heart=bud.lerp(end,.497)+up*.081*r
                 crowns.face([bud,heart-edge,end,heart+edge],twigs.choice(shade))
+    span.finish()
 
 
 def leaves_flush():
@@ -1097,9 +1142,19 @@ def linden(x,d,h,fall=False,rot=axis):
     panel(p,0,0,.557*k,.984*k,.978*k,.035*k,'Oak')
     for j in (-.312,-.165,0,.163,.311):
         rail(p,j*k,-.417*k,.021*k,j*k*1.25,-.541*k,.497*k,.009,'Oak',4)
-    p.draw('Plac • donice',x,d,.016,rot)
-    tree(x,d,.515*k,h,.978,fall)
-    flowerbed(x,d,.488*k,.56*k,0,.372)
+    p.draw('Plac • donice',x,d,pavement,rot)
+    tree(x,d,pavement+.515*k,h,.978,fall)
+    flowerbed(x,d,pavement+.488*k,.56*k,0,.372)
+
+
+def grove(x,d,z,h,spread=1,yellow=False):
+    # Keep the trunks in the courtyards even where the grids turn.
+    for r in (0.,.577,1.121):
+        for i in range(8 if r else 1):
+            u,v=x+r*cos(i*pi/4),d+r*sin(i*pi/4)
+            if plots.reserve(u,v,.149*h,.149*h):
+                tree(u,v,z,h,spread,yellow)
+                return
 
 
 plant=Random(8023)
@@ -1109,12 +1164,12 @@ for x,d,h in [(-16.616,18.911,4.674),(-13.614,18.114,4.161),
               (.714,13.427,3.746),(2.713,10.713,4.261),(12.691,11.617,4.711),
               (16.311,13.766,5.213),(18.661,16.117,5.119),(-22.157,9.113,4.017),
               (-25.417,10.314,4.173),(25.171,8.644,4.571)]:
-    tree(x,d,0,h)
+    grove(x,d,0,h)
 for i in range(31):
     x=-45.141+i*2.871
     d=(21.671 if i%2 else 17.347)+plant.uniform(-.133,.123)
     if abs(x)>16:
-        tree(x,d,0,plant.uniform(4.711,6.641),plant.uniform(.831,1.184))
+        grove(x,d,0,plant.uniform(4.711,6.641),plant.uniform(.831,1.184))
 leaves_flush()
 
 # Keep a clear sightline to the clock, the gateway and the trolley.
@@ -1126,7 +1181,7 @@ for u,v,h,autumn in [(-17.616,-6.471,3.714,False),(-12.671,-6.341,2.861,False),
     linden(*site(u,v)[:2],h,autumn)
 for side in (-1,1):
     for j in range(5):
-        tree(*site(side*(23.711+3.932*j),-5.276),plant.uniform(3.133,4.021),.847)
+        grove(*site(side*(23.711+3.932*j),-5.276),plant.uniform(3.133,4.021),.847)
 leaves_flush()
 
 for i,(u,v,h) in enumerate([(-8.611,-15.881,3.417),(-8.316,-22.916,3.111),
@@ -1141,10 +1196,10 @@ for j,(u,v) in enumerate([(-14.341,-7.713),(-6.117,-7.714),
                           (-3.334,-7.773),(3.886,-6.111),(9.471,-6.471),
                           (16.137,-6.431),(-4.677,-21.171),(-4.361,-28.314),
                           (12.541,-21.471),(12.131,-28.347)]):
-    panel(p,u,v,.017,1.317,.576,.157,'Teak')
-    panel(p,u,v,.147,1.341,.59,.044,'Wrought iron')
+    panel(p,u,v,pavement,1.317,.576,.157,'Teak')
+    panel(p,u,v,pavement+.131,1.341,.59,.044,'Wrought iron')
     for i in (-1,0,1):
-        flowerbed(*site(u+i*.374,v,.113),.266,2*(j%3),.337)
+        flowerbed(*site(u+i*.374,v,pavement+.119),.266,2*(j%3),.337)
 draw(p,'Krakowskie • kwietniki')
 petals.flush('Linden canopy • róże')['breeze']=.137
 blossoms.flush('Trailing flowers')
@@ -1191,7 +1246,7 @@ def tables(label,x,y,n,direction,cloth):
             cafe_table(p,u,t*.642,paint,True)
         umbrella(p,u,0,market.uniform(1.091,1.213),market.uniform(.911,1.03),
                  market.choice(cloth))
-    p.draw(label,*site(x,y,.046),axis+direction)
+    p.draw(label,*site(x,y,pavement),axis+direction)
 
 
 def bench(p,x,y,z,sign):
@@ -1210,16 +1265,17 @@ def cycle(p,x,y,z,m):
     # A commuter bicycle, seen in profile or propped against a neighbour.
     for s in (-1,1):
         u=x+s*.274
-        for i in range(12):
+        archivolt(p,u,y-.014,z+.186,.164,.164,.022,.028,'Wrought iron',16,0,2*pi)
+        for i in range(6):
             a=i*pi/6
-            t=(i+1)*pi/6
-            rail(p,u+.184*sin(a),y,z+.184+.184*cos(a),
-                 u+.184*sin(t),y,z+.184+.184*cos(t),.021,'Wrought iron',4)
+            rail(p,u+.171*sin(a),y,z+.186+.171*cos(a),
+                 u-.171*sin(a),y,z+.186-.171*cos(a),.007,'Zinc',4)
         rail(p,u,y,z+.186,x,y,z+.14,.022,m,4)
         rail(p,u,y,z+.183,x+s*.162,y,z+.361,.016,m,4)
         rail(p,x+s*.165,y,z+.366,x+s*.123,y,z+.537,.014,'Zinc',4)
     rail(p,x-.138,y,z+.361,x+.146,y,z+.374,.019,m,4)
     rail(p,x-.135,y,z+.372,x,y,z+.151,.024,m,4)
+    rail(p,x,y,z+.149,x-.111,y+.136,z+.004,.014,'Wrought iron',5)
     rail(p,x-.121,y-.091,z+.547,x-.121,y+.086,z+.556,.023,'Teak',5)
     panel(p,x+.147,y,z+.515,.144,.084,.05,'Teak')
 
@@ -1249,7 +1305,7 @@ for u,v,n,a,m in [
         (19.413,-3.171,2,0,['Pine green','Linen']),(-4.673,-24.871,2,pi/2,['Linen','Smalt']),
         (-4.617,-33.121,3,pi/2,['Linen','Madder']),(12.071,-17.413,2,-pi/2,['Linen','Madder']),
         (13.573,-24.117,2,-pi/2,['Linen','Pine green']),(12.717,-32.737,3,-pi/2,['Linen']),
-        (21.417,-21.691,2,0,['Madder']),(22.137,-27.114,2,0,['Linen','Aegean'])]:
+        (18.017,-21.691,2,-pi/2,['Madder']),(18.017,-27.114,2,-pi/2,['Linen','Aegean'])]:
     tables('Kawiarnia • parasole',u,v,n,a,m)
     for j in range(n):
         X,Y=move(u,v,a,(j+.5-.5*n)*2.088,.457)
@@ -1257,31 +1313,31 @@ for u,v,n,a,m in [
 p=city_parts()
 for i,(x,y) in enumerate([(-12.171,-8.147),(-7.713,-8.341),(6.174,-7.917),
                           (11.141,-7.714),(14.411,-7.871),(-5.237,-19.416),
-                          (7.621,-16.711),(-4.527,-30.711),(10.171,-26.373)]):
-    bench(p,x,y,.033,1 if i%2 else -1)
+                          (7.621,-16.711),(-2.741,-30.711),(10.171,-26.373)]):
+    bench(p,x,y,pavement,1 if i%2 else -1)
 for i,(x,y) in enumerate([(-11.677,-8.941),(-10.117,-8.941),
                           (8.413,-7.661),(9.517,-7.734),(12.317,-27.732),
                           (11.716,-28.416)]):
-    cycle(p,x,y,.046,canopies[i%5])
+    cycle(p,x,y,pavement,canopies[i%5])
 for i,(u,v) in enumerate([(-18.07,-8.916),(-9.414,-8.911),(-2.617,-8.481),
                           (4.411,-8.476),(12.937,-8.631),(20.616,-8.841),
                           (-9.67,-14.777),(-5.884,-15.616),(9.371,-15.146),
                           (17.771,-16.137),(-9.416,-24.641),(-1.331,-26.117),
                           (10.371,-28.417),(-3.617,-36.317),(12.313,-36.614)]):
     h=1.741 if v>-12 else 2.141
-    lamp_post(p,u,v,.046,h,.814,i%3==1)
+    lamp_post(p,u,v,pavement,h,.814,i%3==1)
     flood('Plac • latarnie',xyz(*site(u,v,h*.821)),7.716,.386,'ffca81')
 draw(p,'Plac • lampy i ławki')
 
 palette=['982223','195e69','ffbc4a','336985','914621','487144','c9412b','244b7c',
          'e6d2ac','d7ba7f','d5d686','c07872','efe1ce','734a3f']
 paths=[(*site(u,v,.047),n) for u,v,n in [
-       (-14.417,-6.341,2),(-11.171,-6.944,2),(-8.631,-5.117,1),(-6.471,-5.817,2),
+       (-14.417,-6.341,2),(-11.171,-6.944,2),(-7.713,-5.613,1),(-6.471,-5.817,2),
        (-4.617,-6.743,2),(-1.447,-6.147,2),(.473,-5.647,2),(.316,-4.133,1),
        (-.431,-2.616,1),(.741,-7.762,1),(2.311,-7.414,3),(4.348,-6.737,2),
        (4.411,-11.171,3),(7.334,-4.497,1),(9.437,-4.813,2),(11.117,-6.414,3),
-       (12.341,-4.716,2),(15.147,-5.271,1),(16.171,-6.773,2),(21.017,-6.413,2),
-       (11.617,-19.061,2),(-6.471,-17.317,3),(-3.917,-16.717,1),(3.381,-18.317,2),
+       (13.241,-5.117,2),(15.147,-5.271,1),(16.617,-7.118,2),(21.017,-6.413,2),
+       (10.316,-19.061,2),(-6.471,-17.317,3),(-3.917,-16.717,1),(3.381,-18.317,2),
        (6.441,-21.343,2),(11.417,-21.341,1),(1.614,-24.631,2),(-1.417,-23.671,3),
        (-6.471,-25.116,2),(7.817,-27.171,3),(3.781,-30.616,2),(10.716,-31.174,1),
        (-2.413,-20.133,2),(.341,-19.317,2),(4.171,-14.617,3),(8.411,-18.713,1),
@@ -1303,7 +1359,7 @@ for v,a,b in [(-31.647,-35.411,-16.171),(-38.617,-34.711,-16.117),
     street_row(edge,a,b,v,5.614,4.741,local=True)
 for v,a,b in [(-48.113,16.173,27.713),(-55.417,19.371,30.313),
               (-63.171,27.614,32.171),(-68.641,27.617,33.813),
-              (-73.717,6.441,15.317),(-75.117,28.947,37.317),
+              (-74.911,6.441,15.317),(-75.117,28.947,37.317),
               (-82.117,9.316,24.171),(-82.167,30.473,41.447),
               (-90.631,10.713,22.671),(-90.737,29.173,37.441),
               (-97.111,5.671,33.647),(-97.171,37.413,58.614),
@@ -1314,8 +1370,8 @@ for v,a,b in [(-48.113,16.173,27.713),(-55.417,19.371,30.313),
 # flower borders lead past the trees to the small jets in the paving.
 p=city_parts()
 for u,v,w,L in [(17.773,-65.941,5.376,12.611),(23.714,-66.414,3.441,10.714),
-                (8.471,-67.117,7.711,4.771),(-.611,-47.711,7.411,3.317),
-                (8.471,-72.317,4.117,2.641),(30.816,-85.711,15.417,2.914)]:
+                (9.014,-67.117,6.311,4.771),(-.611,-47.711,7.411,3.317),
+                (8.471,-71.271,4.117,1.941),(30.816,-85.711,11.917,2.914)]:
     patch(p,u,v,.052,w+.516,L+.571,'Pale stone')
     patch(p,u,v,.061,w,L,'Grass')
 draw(p,'Ground cover • skwery')
@@ -1324,12 +1380,12 @@ for j,(u,v,h) in enumerate([(-2.716,-47.617,4.217),(1.616,-47.617,3.463),
                              (16.371,-67.147,5.117),(18.731,-70.314,4.411),
                              (23.817,-62.137,4.711),(23.941,-65.773,4.317),
                              (23.617,-69.711,4.414),(6.413,-67.347,5.113),
-                             (10.741,-67.111,4.611),(8.747,-72.341,3.347),
+                             (10.741,-67.111,4.611),(8.747,-71.271,3.347),
                              (27.114,-85.447,4.611),(31.171,-85.717,5.471),
                              (35.171,-85.617,5.317)]):
     tree(*site(u,v,.043),h,1.113,j%7==0)
 for i,(u,v) in enumerate([(14.371,-40.671),(13.717,-46.317),(13.714,-50.811),
-                          (13.716,-55.371),(3.471,-54.114),(12.811,-79.47),
+                          (13.716,-55.371),(3.471,-54.114),(14.236,-78.173),
                           (18.473,-79.374),(26.617,-79.141),(24.411,-91.171)]):
     linden(*site(u,v)[:2],plant.uniform(2.937,4.414),i%4==3)
 
@@ -1338,8 +1394,8 @@ for i,(a,b,v) in enumerate([(-23,-6,-47.871),(23,46,-51.17),(-9,1,-59.113),
                             (13,23,-86.833),(16,30,-101.169),(28,48,-101.47)]):
     for j in range(5):
         u=a+(b-a)*plant.uniform(.037,.967)
-        tree(*site(u,v+plant.uniform(-.663,.633)),plant.uniform(3.173,5.317),
-             plant.uniform(.841,1.316),plant.random()<.173)
+        grove(*site(u,v+plant.uniform(-.663,.633)),plant.uniform(3.173,5.317),
+              plant.uniform(.841,1.316),plant.random()<.173)
 leaves_flush()
 for u,v in [(14.813,-61.113),(14.813,-69.767),(20.611,-62.414),
             (21.917,-63.411),(21.916,-69.171),(24.917,-69.817),
@@ -1373,22 +1429,22 @@ for j in range(7):
     flood('Fontanny • dysze',xyz(*site(u,v,.217)),.913,.647,'8ecaf9')
     for U in (-1.217,11.341):
         if j<5:
-            lamp_post(p,U,v-.738,.046,1.811,.914,j==3)
+            lamp_post(p,U,v-.738,pavement,1.811,.914,j==3)
             flood('Plac • zieleń',xyz(*site(U,v-.738,1.573)),6.117,.417,'ffbd71')
         if j%2:
-            bench(p,U+.314,v-.97,.046,-1)
+            bench(p,U-.222,v-1.346,pavement,-1)
 for i,(x,y) in enumerate([(15.171,-58.316),(21.671,-58.414),(21.117,-65.414),
                           (9.47,-61.417),(28.417,-80.347),(20.317,-77.114)]):
-    lamp_post(p,x,y,.047,2.477,.994,i%2==0)
+    lamp_post(p,x,y,pavement,2.477,.994,i%2==0)
     flood('Litewski • park',xyz(*site(x,y,2.117)),11.317,.613,'ffd39a')
-    bench(p,x+1.117,y+.211,.047,1)
-for x,y,m in [(4.171,-44.177,'Madder'),(5.317,-44.297,'Teak'),(9.673,-61.417,'Zinc'),
+    bench(p,x+1.117,y+.211,pavement,1)
+for x,y,m in [(4.171,-44.177,'Madder'),(5.317,-44.297,'Teak'),(9.673,-62.417,'Zinc'),
               (15.941,-74.117,'Aegean'),(16.917,-74.117,'Madder')]:
-    cycle(p,x,y,.043,m)
+    cycle(p,x,y,pavement,m)
 draw(p,'Plac Litewski • fontanny')
-for u,v,n,k,m in [(18.117,-52.117,2,0,['Madder','Smalt']),
-                  (12.861,-38.941,2,pi/2,['Pine green','Linen']),
-                  (23.171,-76.171,3,0,['Linen','Aegean'])]:
+for u,v,n,k,m in [(17.291,-52.117,2,0,['Madder','Smalt']),
+                  (13.316,-37.817,2,pi/2,['Pine green','Linen']),
+                  (23.171,-75.627,3,0,['Linen','Aegean'])]:
     tables('Kawiarnia • deptak',u,v,n,k,m)
     flood('Deptak • herbaciarnia',xyz(*site(u,v,.797)),7.721,.713,'ffb676')
 strollers('Deptak • przechodnie',137749,[(*site(u,v,.047),n) for u,v,n in [
