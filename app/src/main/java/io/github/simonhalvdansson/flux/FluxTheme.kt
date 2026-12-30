@@ -40,6 +40,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -128,6 +130,8 @@ internal fun Ink(
     modifier: Modifier = Modifier,
     color: Color = LocalContentColor.current,
     lines: Int = Int.MAX_VALUE,
+    align: TextAlign? = null,
+    breaks: LineBreak = LineBreak.Simple,
 ) {
     Text(
         text,
@@ -139,8 +143,10 @@ internal fun Ink(
                 fontSize = size.sp,
                 fontWeight = FontWeight(weight),
                 lineHeight = (size * 1.23f).sp,
+                lineBreak = breaks,
                 fontFeatureSettings = "tnum",
             ),
+        textAlign = align,
         maxLines = lines,
         overflow = TextOverflow.Ellipsis,
     )

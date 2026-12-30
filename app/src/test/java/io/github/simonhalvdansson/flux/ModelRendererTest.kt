@@ -11,7 +11,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ModelRendererTest {
-    private val assets = File("src/main/assets")
+    private val assets = SceneFiles
 
     private fun camera(scene: Scene, wide: Boolean): ModelCamera {
         val reference = assets.resolve(scene.folderPath(wide) + "villa.mesh")
@@ -331,9 +331,7 @@ class ModelRendererTest {
                 assertEquals(file.path, model.height, meta.getInt(ispe + 12))
             }
         }
-        val root = assets.resolve("hillside")
-        val packaged = root.walkTopDown().filter { it.isFile && it.parentFile?.name == "live" }
-            .map { it.relativeTo(assets).invariantSeparatorsPath }.toSet()
+        val packaged = assets.paths().filter { it.substringBeforeLast('/').endsWith("/live") }.toSet()
         val expected = checked.flatMap { folder ->
             listOf(folder + "mesh.bin") + Exposure.entries.map { folder + it.file + ".avif" }
         }

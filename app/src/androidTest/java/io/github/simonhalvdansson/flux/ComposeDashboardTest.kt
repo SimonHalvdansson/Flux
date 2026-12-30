@@ -28,6 +28,7 @@ import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
 import java.time.Instant
 import java.time.ZoneId
 import org.junit.Assert.*
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 
@@ -111,8 +112,42 @@ class ComposeDashboardTest {
             assertEquals(Scene.ZURICH.ordinal, preview)
             assertNull(picked)
         }
+        // A city that is not on the phone can only be downloaded, one that is can be used.
+        if (!SceneStore.of(context).has(Scene.ZURICH)) {
+            ui.onNodeWithTag("download-scene").assertIsDisplayed()
+            ui.onNodeWithTag("use-scene").assertDoesNotExist()
+            ui.onNodeWithTag("frame-scene").assertDoesNotExist()
+        }
+        browse.performClick()
+        list.performScrollToNode(hasTestTag("browse-paris"))
+        ui.onNodeWithTag("browse-paris").performClick()
+        list.assertDoesNotExist()
+        ui.onNodeWithTag("download-scene").assertDoesNotExist()
         ui.onNodeWithTag("use-scene").performClick()
-        ui.runOnIdle { assertEquals(Scene.ZURICH, picked) }
+        ui.runOnIdle { assertEquals(Scene.PARIS, picked) }
+    }
+
+    @Test
+    fun aDownloadAsksFirstAndBackClosesThePanel() {
+        val scene = Scene.ZURICH
+        assumeFalse("Zürich is inside this APK", SceneStore.of(context).has(scene))
+        val input = DirectNavigationEventInput()
+        screen {
+            BackInput(input)
+            SceneGallery(scene.ordinal, null, remember { SceneTilt() }, false, {},
+                { fail("Back should only close the panel") }) { _, _ -> fail("Nothing was chosen") }
+        }
+        val panel = ui.onNodeWithTag("scene-delivery")
+        panel.assertDoesNotExist()
+        ui.onNodeWithTag("download-scene").performClick()
+        panel.assertIsDisplayed()
+        previewBack(input)
+        ui.runOnIdle { input.backCancelled() }
+        panel.assertIsDisplayed()
+        previewBack(input)
+        ui.runOnIdle { input.backCompleted() }
+        panel.assertDoesNotExist()
+        ui.onNodeWithTag("download-scene").assertIsDisplayed()
     }
 
     @OptIn(ExperimentalTestApi::class)
@@ -160,7 +195,7 @@ class ComposeDashboardTest {
     fun twoFingerZoomAndDragApplyToTheChosenScene() {
         var saved: SceneFraming? = null
         screen {
-            SceneGallery(Scene.EDINBURGH.ordinal, null, remember { SceneTilt() }, false, {}, {}) { _, frame ->
+            SceneGallery(Scene.BERLIN.ordinal, null, remember { SceneTilt() }, false, {}, {}) { _, frame ->
                 saved = frame
             }
         }

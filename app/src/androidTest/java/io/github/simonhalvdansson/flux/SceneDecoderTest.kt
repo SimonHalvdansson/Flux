@@ -1,5 +1,6 @@
 package io.github.simonhalvdansson.flux
 
+import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
 import java.io.DataInputStream
@@ -13,8 +14,13 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Exercise the native decoder and the actual packaged assets, including reconstructed WebP. */
+/**
+ * Exercise the native decoder and the actual packaged assets, including reconstructed WebP.
+ * Cities from Google Play are only covered when the APK holds them, see -Pscenes in scenes/README.md.
+ */
 class SceneDecoderTest {
+    private fun scenes(context: Context) = Scene.entries.filter { SceneStore.of(context).has(it) }
+
     @Test
     fun galleryAndPrefetchShareTheSameCompleteStill() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -34,10 +40,10 @@ class SceneDecoderTest {
     @Test
     fun sampledModelMapsFitTheirHalfResolutionUpload() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        for (scene in Scene.entries) {
+        for (scene in scenes(context)) {
             for (path in setOf(scene.modelPath(false), scene.modelPath(true))) {
                 val header = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN)
-                context.assets.open(path + "mesh.bin").use { DataInputStream(it).readFully(header.array()) }
+                context.openScene(path + "mesh.bin").use { DataInputStream(it).readFully(header.array()) }
                 val width = header.getInt(16)
                 val height = header.getInt(20)
                 val bitmap = context.sceneImage(path + "evening.avif", width, height, 2)
@@ -52,9 +58,25 @@ class SceneDecoderTest {
     }
 
     @Test
+    fun citiesFromGooglePlayShowTheirPreview() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        for (scene in Scene.entries - scenes(context).toSet()) {
+            // Two files per city, and both crops.
+            for ((phase, wide) in listOf(Exposure.SUNSET to false, Exposure.NIGHT to true)) {
+                val preview = scene.preview(context, phase, wide)
+                try {
+                    assertEquals(scene.name, if (wide) 1.375f else .47f, preview.width.toFloat() / preview.height, .01f)
+                } finally {
+                    preview.recycle()
+                }
+            }
+        }
+    }
+
+    @Test
     fun allExposuresDecodeWithTheExpectedProjection() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        for (scene in Scene.entries) for (wide in listOf(false, true)) {
+        for (scene in scenes(context)) for (wide in listOf(false, true)) {
             val (width, height) = when {
                 scene.isCity && wide -> 2304 to 1676
                 scene.isCity -> 1146 to 2438

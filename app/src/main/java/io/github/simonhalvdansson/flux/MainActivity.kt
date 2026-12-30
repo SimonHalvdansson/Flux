@@ -112,6 +112,8 @@ internal fun ComponentActivity.Dashboard(
     val scene = preview ?: AppearancePreferences.scene(prefs)
     val frameSettings = remember(scene, version) { AppearancePreferences.framing(prefs, scene) }
     val night = LocalNight.current
+    val store = SceneStore.of(this)
+    if (preview == null) LaunchedEffect(scene) { store.restore(scene) }
     val tilt = remember { SceneTilt() }
     var clock by remember { mutableStateOf(Instant.now()) }
     var retry by remember { mutableIntStateOf(0) }

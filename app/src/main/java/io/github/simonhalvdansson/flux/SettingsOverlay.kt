@@ -872,6 +872,22 @@ private val notices =
         ),
         Notice("Error Prone annotations", "Google", "https://errorprone.info/", 0),
         Notice(
+            "Google Play Asset Delivery",
+            "Google",
+            "Play Core SDK Terms of Service",
+            null,
+            "https://developer.android.com/guide/playcore/license",
+            0,
+        ),
+        Notice(
+            "Google Play services",
+            "Google",
+            "Android SDK License Agreement",
+            null,
+            "https://developer.android.com/studio/terms",
+            0,
+        ),
+        Notice(
             "Google Sans Flex",
             "Google Sans Flex Authors",
             "SIL Open Font License 1.1",
@@ -956,7 +972,8 @@ private fun NoticeBody(item: Notice) {
                     }
                 }.value
             item.name == "Natural Earth" -> stringResource(R.string.license_earth_notice)
-            else -> stringResource(R.string.license_product_sans_notice)
+            item.name == "Product Sans" -> stringResource(R.string.license_product_sans_notice)
+            else -> stringResource(R.string.license_notice_unavailable)
         }
     Column(
         Modifier.fillMaxWidth()

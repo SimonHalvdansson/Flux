@@ -7,8 +7,10 @@ import android.graphics.BitmapFactory
 import android.graphics.BlendMode
 import android.graphics.Paint
 import android.util.LruCache
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -110,7 +112,7 @@ internal fun Scene.turbineTable(wide: Boolean) =
     folderPath(wide && this == Scene.OFFSHORE) + "turbines.csv"
 
 internal fun Scene.turbineHubs(context: Context, wide: Boolean): FloatArray =
-    context.assets.open(turbineTable(wide)).bufferedReader().useLines { lines ->
+    context.openScene(turbineTable(wide)).bufferedReader().useLines { lines ->
         lines.filter { it.isNotBlank() }
             .flatMap { it.split(',').also { row -> check(row.size == 4) } }
             .map { it.toFloat() }
@@ -185,10 +187,10 @@ private fun Bitmap.drawRotors(hubs: FloatArray, camera: SceneCamera, exposure: E
 }
 
 internal fun Scene.route(context: Context, wide: Boolean) =
-    context.assets.open(folderPath(wide && !isCity) + "actor.path").use { SceneRoute(it) }
+    context.openScene(folderPath(wide && !isCity) + "actor.path").use { SceneRoute(it) }
 
 internal fun Scene.vehicle(context: Context, exposure: Exposure, wide: Boolean, mutable: Boolean = false): Bitmap =
-    context.assets.open(folderPath(wide && !isCity) + "actor_${exposure.file}.webp").use {
+    context.openScene(folderPath(wide && !isCity) + "actor_${exposure.file}.webp").use {
         val options = BitmapFactory.Options().apply { inMutable = mutable }
         checkNotNull(BitmapFactory.decodeStream(it, null, options))
     }
@@ -196,7 +198,7 @@ internal fun Scene.vehicle(context: Context, exposure: Exposure, wide: Boolean, 
 // The railing crosses the wheels in the resting pose too. Map its mask
 // to the vehicle bitmap only, before compositing onto the gallery still.
 private fun Bitmap.behindBridge(context: Context, source: String, camera: SceneCamera, rect: FloatArray) {
-    val rgb = context.assets.open(source).use { InflaterInputStream(it).use { stream -> stream.readBytes() } }
+    val rgb = context.openScene(source).use { InflaterInputStream(it).use { stream -> stream.readBytes() } }
     for (i in 0 until 480 * 1024) rgb[i] = rgb[3 * i + 2]
     val mask = createBitmap(480, 1024, Bitmap.Config.ALPHA_8)
     mask.copyPixelsFromBuffer(ByteBuffer.wrap(rgb))
@@ -218,7 +220,7 @@ internal fun Context.sceneImage(
         inSampleSize = sample
         inMutable = mutable
     }
-    val image = assets.open(path).use {
+    val image = openScene(path).use {
         checkNotNull(BitmapFactory.decodeStream(it, null, options)) { "Invalid image at $path" }
     }
     // Odd dimensions may round either way when decoding quarter-size stills.
@@ -235,6 +237,17 @@ internal fun Context.sceneImage(
     }
 }
 
+// Crop the shared master before upload. The unused part of a city
+// would cost an extra 11 MB per light in the portrait GPU texture.
+private fun Bitmap.cropCity(wide: Boolean, mutable: Boolean): Bitmap {
+    val w = if (wide) width else (width * (21.009f / 42.24f)).roundToInt()
+    val h = if (wide) (height * (30.72f / 44.7f)).roundToInt() else height
+    val crop = Bitmap.createBitmap(this, (width - w) / 2, (height - h) / 2, w, h)
+    if (crop !== this) recycle()
+    if (!mutable || crop.isMutable) return crop
+    return crop.copy(Bitmap.Config.ARGB_8888, true).also { crop.recycle() }
+}
+
 internal fun Scene.texture(
     context: Context,
     exposure: Exposure,
@@ -247,20 +260,12 @@ internal fun Scene.texture(
         val path = lightPath(wide, exposure)
         if (!isCity) return if (wide) context.sceneImage(path, 1728, 1536, sample, mutable)
                             else context.sceneImage(path, 1222, 2600, sample, mutable)
-        val frame = context.sceneImage(path, 2304, 2438, sample, mutable)
-        // Crop the shared master before upload. The unused part of a city
-        // would cost an extra 11 MB per light in the portrait GPU texture.
-        val w = if (wide) frame.width else (frame.width * (21.009f / 42.24f)).roundToInt()
-        val h = if (wide) (frame.height * (30.72f / 44.7f)).roundToInt() else frame.height
-        val crop = Bitmap.createBitmap(frame, (frame.width - w) / 2, (frame.height - h) / 2, w, h)
-        if (crop !== frame) frame.recycle()
-        if (!mutable || crop.isMutable) return crop
-        return crop.copy(Bitmap.Config.ARGB_8888, true).also { crop.recycle() }
+        return context.sceneImage(path, 2304, 2438, sample, mutable).cropCity(wide, mutable)
     }
 
     val folder = folderPath(wide)
-    val coverage = context.assets.open(folder + "canopy.alpha").use { it.readBytes() }
-    val webp = context.assets.open(folder + "wind_${exposure.file}.webp").use {
+    val coverage = context.openScene(folder + "canopy.alpha").use { it.readBytes() }
+    val webp = context.openScene(folder + "wind_${exposure.file}.webp").use {
         foregroundWebP(it, coverage)
     }
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
@@ -335,6 +340,7 @@ private fun Scene.still(context: Context, exposure: Exposure, sample: Int, wide:
     }
 
 private fun Scene.composite(context: Context, exposure: Exposure, sample: Int, wide: Boolean): ImageBitmap {
+    if (!SceneStore.of(context).has(this)) return preview(context, exposure, wide).asImageBitmap()
     val frame = texture(context, exposure, false, sample, wide, mutable = true)
     return frame.apply {
         tintSky(exposure)
@@ -346,7 +352,7 @@ private fun Scene.composite(context: Context, exposure: Exposure, sample: Int, w
             plants.recycle()
         }
         if (hasTurbines || hasVehicle) {
-            val camera = context.assets.open(folderPath(wide) + "villa.mesh").use { SceneCamera.read(it) }
+            val camera = context.openScene(folderPath(wide) + "villa.mesh").use { SceneCamera.read(it) }
             if (hasVehicle) {
                 val route = route(context, wide)
                 route.project(camera, 0f)
@@ -366,6 +372,13 @@ private fun Scene.composite(context: Context, exposure: Exposure, sample: Int, w
     }.asImageBitmap()
 }
 
+// The app ships one small picture by daylight and one by night of every city that Google Play delivers.
+internal fun Scene.preview(context: Context, exposure: Exposure, wide: Boolean): Bitmap {
+    val path = "previews/" + folder + if (exposure.darkness > .3f) "-night.avif" else ".avif"
+    val frame = context.assets.open(path).use { checkNotNull(BitmapFactory.decodeStream(it)) { "Invalid image at $path" } }
+    return frame.cropCity(wide, mutable = false)
+}
+
 // A gallery owns at most six quarter-size stills. Switching collections can
 // reuse a prepared image while the previous renderer is being released.
 internal class GalleryStills(
@@ -373,17 +386,20 @@ internal class GalleryStills(
     private val exposure: Exposure,
     private val wide: Boolean,
 ) {
-    private val cache = LruCache<Scene, ImageBitmap>(6)
+    // A preview and the pictures that replace it after a download are different entries.
+    private val cache = LruCache<Pair<Scene, Boolean>, ImageBitmap>(6)
+    private val store = SceneStore.of(context)
     private val locks = Array(Scene.entries.size) { Mutex() }
     private val decoder = Dispatchers.IO.limitedParallelism(2)
 
-    operator fun get(scene: Scene): ImageBitmap? = cache.get(scene)
+    operator fun get(scene: Scene): ImageBitmap? = cache.get(scene to store.has(scene))
 
     suspend fun load(scene: Scene): ImageBitmap? =
-        cache.get(scene) ?: locks[scene.ordinal].withLock {
+        get(scene) ?: locks[scene.ordinal].withLock {
             // Paging can request the same still just as prefetch starts.
-            cache.get(scene) ?: withContext(decoder) {
-                scene.still(context, exposure, sample = 4, wide)?.also { cache.put(scene, it) }
+            get(scene) ?: withContext(decoder) {
+                val here = store.has(scene)
+                scene.still(context, exposure, sample = 4, wide)?.also { cache.put(scene to here, it) }
             }
         }
 }
@@ -415,9 +431,11 @@ internal fun Hillside(
     val prefs = LocalSettings.current
     val requested = remember(prefs, LocalVersion.current) { AppearancePreferences.usesModel(prefs) }
     val life by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    // A city that is still at Google Play has nothing but its preview.
+    val here = SceneStore.of(LocalContext.current).has(scene)
     // Retain the preview across activity changes. Release a stopped dashboard's
     // EGL window, multisample buffers, mesh and light maps behind the gallery.
-    val active = live && life.isAtLeast(Lifecycle.State.STARTED)
+    val active = live && here && life.isAtLeast(Lifecycle.State.STARTED)
     val paused = !life.isAtLeast(Lifecycle.State.RESUMED)
     var modelFailed by remember(scene, wide, live, requested) { mutableStateOf(false) }
     val target = requested && !modelFailed
@@ -439,8 +457,8 @@ internal fun Hillside(
     val approach = remember(live) {
         Animatable(if (gallery == null && ValueAnimator.areAnimatorsEnabled()) 0f else 1f)
     }
-    LaunchedEffect(approach, ready, fallback) {
-        if (ready || fallback) approach.animateTo(1f, tween(1100, easing = LinearOutSlowInEasing))
+    LaunchedEffect(approach, ready, fallback, here) {
+        if (ready || fallback || !here) approach.animateTo(1f, tween(1100, easing = LinearOutSlowInEasing))
     }
     // Only the preview, sky decorations and lightweight renderer are
     // transformed as layers. Zooming a finished model image would soften
@@ -462,7 +480,7 @@ internal fun Hillside(
         // until the decode succeeds.
         val sample = if (fallback) 2 else 4
         val still by
-            produceState(gallery?.get(scene), scene, wide, exposure, sample) {
+            produceState(gallery?.get(scene), scene, wide, exposure, sample, here) {
                 val next = if (!fallback && gallery != null) gallery.load(scene)
                 else withContext(Dispatchers.IO) { scene.still(context, exposure, sample, wide) }
                 if (next != null) value = next
@@ -475,9 +493,11 @@ internal fun Hillside(
                 Modifier.fillMaxSize().then(overlay)
                     .background(if (light.darkSky) Color(0xff102856) else Color(0xffb7c7de))
             ) {
-                still?.let {
-                    Image(
-                        it,
+                // Fade only from a preview to the pictures that have just been downloaded.
+                val waited = remember(scene) { !here }
+                Crossfade(still, animationSpec = if (waited) tween(420) else snap(), label = "Scene still") { image ->
+                    if (image != null) Image(
+                        image,
                         null,
                         Modifier.fillMaxSize(),
                         BiasAbsoluteAlignment(bias.x, bias.y),

@@ -18,7 +18,7 @@ internal class ModelRenderer(
     // all UVs and the single-channel silhouette mask at their original scale.
     private val sample = if (lowMemory) 2 else 1
     private val folder = place.modelPath(wide)
-    private val reference = context.assets.open(place.folderPath(wide) + "villa.mesh").use {
+    private val reference = context.openScene(place.folderPath(wide) + "villa.mesh").use {
         SceneCamera.read(it)
     }
     private val camera: ModelCamera
@@ -94,7 +94,7 @@ internal class ModelRenderer(
     }
 
     init {
-        val mesh = context.assets.open(folder + "mesh.bin").use { ModelData(it) }
+        val mesh = context.openScene(folder + "mesh.bin").use { ModelData(it) }
         camera = ModelCamera(reference, mesh.pivot)
         count = mesh.count
         solidCount = mesh.solidCount

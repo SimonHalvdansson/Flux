@@ -24,3 +24,14 @@ dependencyResolutionManagement {
 
 rootProject.name = "Flux"
 include ':app'
+
+// Cities that Google Play delivers on request. Every line of the table is a module with pictures and meshes only.
+// -Ppacks=dk_aarhus,no_bergen builds a bundle with just these packs, which is quicker to try out.
+def onlyPacks = providers.gradleProperty('packs').getOrNull()?.split(',')
+file('app/src/main/assets/scene_packs.txt').readLines()*.trim().findAll { it && !it.startsWith('#') }.each {
+    def pack = it.split(/\s+/)[0]
+    if ((onlyPacks == null || pack in onlyPacks) && file("scenes/$pack").directory) {
+        include ":scenes:$pack"
+        project(":scenes:$pack").buildFileName = '../pack.gradle'
+    }
+}

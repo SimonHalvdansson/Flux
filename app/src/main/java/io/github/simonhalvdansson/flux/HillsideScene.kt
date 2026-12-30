@@ -34,7 +34,7 @@ internal class HillsideScene(
     private fun bytes(n: Int) = ByteBuffer.allocateDirect(n).order(ByteOrder.LITTLE_ENDIAN)
 
     private fun asset(name: String, compressed: Boolean = false): ByteBuffer =
-        context.assets.open(place.folderPath(wide) + name).use {
+        context.openScene(place.folderPath(wide) + name).use {
             val data = if (compressed) InflaterInputStream(it).use { stream -> stream.readBytes() } else it.readBytes()
             bytes(data.size).apply {
                 put(data)

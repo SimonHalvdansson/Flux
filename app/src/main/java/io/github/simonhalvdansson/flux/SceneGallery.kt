@@ -2,6 +2,8 @@ package io.github.simonhalvdansson.flux
 
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -45,12 +47,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,6 +101,9 @@ internal fun SceneGallery(
     val haze = LocalScene.current
     val index = pager.currentPage
     val scene = choices[index]
+    val store = SceneStore.of(LocalContext.current)
+    // The state of the pack arrives through the store, whatever the user answers.
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {}
     val prefs = LocalSettings.current
     val saved = remember(prefs, scene) { AppearancePreferences.framing(prefs, scene) }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -105,7 +112,10 @@ internal fun SceneGallery(
     val framing = editing || progress > 0f
     val onChange by rememberUpdatedState(change)
     LaunchedEffect(pager) {
-        snapshotFlow { pager.settledPage }.collect { onChange(choices[it].ordinal) }
+        snapshotFlow { pager.settledPage }.collect {
+            onChange(choices[it].ordinal)
+            store.ask(choices[it])
+        }
     }
     val paper = if (night) Color(0xff111627) else Color(0xffe5e9f1)
     BoxWithConstraints(Modifier.fillMaxSize().background(paper)) {
@@ -169,7 +179,7 @@ internal fun SceneGallery(
                     scaleX = 1f - .055f * progress
                     scaleY = scaleX
                 }.then(if (framing) Modifier.clearAndSetSemantics {} else Modifier),
-                group, { group = it }, pager, cancel,
+                group, { group = it }, pager, store, { store.confirm(consent) }, cancel,
                 frame = {
                     draft.moveTo(saved)
                     editing = true
@@ -195,6 +205,8 @@ private fun GalleryControls(
     group: SceneGroup,
     choose: (SceneGroup) -> Unit,
     pager: androidx.compose.foundation.pager.PagerState,
+    store: SceneStore,
+    allow: () -> Unit,
     cancel: () -> Unit,
     frame: () -> Unit,
     apply: () -> Unit,
@@ -205,6 +217,12 @@ private fun GalleryControls(
     var browsing by rememberSaveable { mutableStateOf(false) }
     val expansion by predictiveExpansion(browsing, .93f) { browsing = false }
     val reveal = expansion.coerceIn(0f, 1f)
+    val scene = choices[index]
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val offer by predictiveExpansion(asking, .93f) { asking = false }
+    // The download panel takes the place of the title and the buttons.
+    val yielding = Modifier.graphicsLayer { alpha = (1f - 1.8f * offer).coerceIn(0f, 1f) }
+        .then(if (asking) Modifier.clearAndSetSemantics {} else Modifier)
     val haze = LocalScene.current
     val tint = Color(0x9b0d172b)
     val font = remember { FontFamily(Font(R.font.google_sans_flex_rounded)) }
@@ -279,12 +297,37 @@ private fun GalleryControls(
             CompositionLocalProvider(
                 androidx.compose.material3.LocalContentColor provides Color.White,
             ) {
-                Row(
+                AnimatedContent(
+                    store.delivery(scene),
                     Modifier.align(if (sideBySide) Alignment.BottomEnd else Alignment.BottomCenter)
-                        .widthIn(max = actionSpace),
+                        .widthIn(max = actionSpace).then(yielding),
+                    contentAlignment = Alignment.Center,
+                    contentKey = { it == Delivery.Here },
+                    transitionSpec = { fadeIn(tween(170, 60)) togetherWith fadeOut(tween(110)) },
+                    label = "Scene actions",
+                ) { delivery -> Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (delivery != Delivery.Here) {
+                        Lens(
+                            Modifier.testTag("download-scene"),
+                            radius = 26.dp, tint = tint, small = true,
+                            click = { if (!pager.isScrollInProgress) asking = true },
+                        ) { DownloadLabel(delivery, short = checkOnly) }
+                        return@Row
+                    }
+                    if (store.removable(scene)) {
+                        Lens(
+                            Modifier.testTag("remove-scene"),
+                            radius = 26.dp, tint = tint, small = true,
+                            click = { if (!pager.isScrollInProgress) asking = true },
+                        ) {
+                            Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+                                Glyph(R.drawable.ic_delete, R.string.scene_remove, 20)
+                            }
+                        }
+                    }
                     Lens(
                         Modifier.testTag("frame-scene"),
                         radius = 26.dp, tint = tint, small = true,
@@ -315,7 +358,7 @@ private fun GalleryControls(
                             if (!checkOnly) Ink(stringResource(R.string.scene_select), 16, 710, lines = 1)
                         }
                     }
-                }
+                } }
             }
         }
         if (browsing || reveal > 0f) {
@@ -332,7 +375,7 @@ private fun GalleryControls(
             Box(
                 Modifier.align(if (sideBySide) Alignment.BottomStart else Alignment.BottomCenter)
                     .padding(bottom = bottom)
-                    .widthIn(max = selectorWidth).testTag("scene-pages")
+                    .widthIn(max = selectorWidth).then(yielding).testTag("scene-pages")
             ) {
                 GlassPane(
                     haze, tint.copy(alpha = tint.alpha + .18f * reveal), Modifier.matchParentSize(),
@@ -344,7 +387,7 @@ private fun GalleryControls(
                 ) {
                     if (browsing || reveal > 0f) {
                         CityIndex(
-                            choices, index, reveal, indexHeight,
+                            choices, store, index, reveal, indexHeight,
                         ) { page ->
                             browsing = false
                             scope.launch { pager.animateScrollToPage(page) }
@@ -366,16 +409,29 @@ private fun GalleryControls(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                     ) {
-                        BasicText(
-                            stringResource(choices[index].title),
-                            Modifier.weight(1f, fill = false),
-                            style = TextStyle(color = Color.White, fontFamily = font,
-                                fontSize = 19.sp, fontWeight = FontWeight.Bold),
-                        )
-                        BasicText(
-                            stringResource(R.string.scene_index, index + 1, choices.size),
-                            style = TextStyle(color = Color(0xffe0ecff), fontFamily = font, fontSize = 14.sp),
-                        )
+                        val name = @Composable { modifier: Modifier ->
+                            BasicText(
+                                stringResource(choices[index].title), modifier,
+                                style = TextStyle(color = Color.White, fontFamily = font,
+                                    fontSize = 19.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                            )
+                        }
+                        val count = @Composable {
+                            BasicText(
+                                stringResource(R.string.scene_index, index + 1, choices.size),
+                                style = TextStyle(color = Color(0xffe0ecff), fontFamily = font, fontSize = 14.sp),
+                            )
+                        }
+                        // At large font sizes the name needs the full width.
+                        if (LocalDensity.current.fontScale > 1.25f) {
+                            Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.CenterHorizontally) {
+                                name(Modifier)
+                                count()
+                            }
+                        } else {
+                            name(Modifier.weight(1f, fill = false))
+                            count()
+                        }
                         if (showIndex) {
                             Image(
                                 painterResource(R.drawable.ic_chevron_down_24), null,
@@ -389,6 +445,20 @@ private fun GalleryControls(
                         scope.launch { pager.animateScrollToPage(i) }
                     }
                 }
+            }
+        }
+        if (asking || offer > 0f) {
+            Spacer(
+                Modifier.matchParentSize().background(Color.Black.copy(.26f * offer.coerceIn(0f, 1f)))
+                    .clearAndSetSemantics {}
+                    .clickable(interactionSource = null, indication = null) { asking = false }
+            )
+            BoxWithConstraints(controls) {
+                DeliveryPanel(
+                    scene, store, asking, offer.coerceIn(0f, 1f), allow, { asking = false },
+                    Modifier.align(if (sideBySide()) Alignment.BottomEnd else Alignment.BottomCenter)
+                        .widthIn(max = 372.dp).fillMaxWidth(),
+                )
             }
         }
     }
@@ -432,9 +502,12 @@ private fun PageDots(choices: List<Scene>, index: Int, select: (Int) -> Unit) {
     }
 }
 
+private class IndexRow(val pages: List<Int>, val title: Int? = null)
+
 @Composable
 private fun CityIndex(
     choices: List<Scene>,
+    store: SceneStore,
     current: Int,
     reveal: Float,
     available: Dp,
@@ -443,13 +516,20 @@ private fun CityIndex(
     val locale = LocalConfiguration.current.locales[0]
     val resources = LocalResources.current
     val columns = if (LocalDensity.current.fontScale > 1.15f) 1 else 2
-    val rows = remember(choices, locale, resources, columns) {
+    val here = choices.map(store::has)
+    // The cities on the phone come first. Everything else needs a download.
+    val rows = remember(choices, locale, resources, columns, here) {
         val order = Collator.getInstance(locale)
-        choices.indices.sortedWith { a, b ->
+        val (mine, others) = choices.indices.sortedWith { a, b ->
             order.compare(resources.getString(choices[a].title), resources.getString(choices[b].title))
-        }.chunked(columns)
+        }.partition { here[it] }
+        fun section(title: Int, pages: List<Int>) =
+            if (pages.isEmpty()) emptyList()
+            else listOf(IndexRow(emptyList(), title)) + pages.chunked(columns).map { IndexRow(it) }
+        if (others.isEmpty()) mine.chunked(columns).map { IndexRow(it) }
+        else section(R.string.scene_index_here, mine) + section(R.string.scene_index_play, others)
     }
-    val selectedRow = rows.indexOfFirst { current in it }
+    val selectedRow = rows.indexOfFirst { current in it.pages }
     val list = rememberLazyListState((selectedRow - 1).coerceAtLeast(0))
     // Measure the list at its open height throughout the gesture. Reveal it
     // upwards from the title so the rows never reflow under the finger.
@@ -467,8 +547,17 @@ private fun CityIndex(
         state = list, contentPadding = PaddingValues(vertical = 8.dp),
     ) {
         items(rows.size) { i ->
+            rows[i].title?.let {
+                Ink(
+                    stringResource(it), 13, 680,
+                    Modifier.padding(start = 8.dp, top = if (i == 0) 2.dp else 12.dp, bottom = 4.dp).semantics { heading() },
+                    Color(0xffb9cdec),
+                )
+                return@items
+            }
+            val pages = rows[i].pages
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                rows[i].forEach { page ->
+                pages.forEach { page ->
                     val scene = choices[page]
                     val active = page == current
                     Box(
@@ -480,11 +569,14 @@ private fun CityIndex(
                             .padding(horizontal = 6.dp, vertical = 9.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Ink(stringResource(scene.title), 15, if (active) 730 else 580,
-                            color = if (active) Color(0xff12344a) else Color.White)
+                        val name = stringResource(scene.title)
+                        // A word that doesn't fit half the width would break in the middle.
+                        val long = columns > 1 && name.split(' ').maxOf { it.length } > 13
+                        Ink(name, if (long) 13 else 15, if (active) 730 else 580,
+                            color = if (active) Color(0xff12344a) else Color.White, align = TextAlign.Center)
                     }
                 }
-                if (rows[i].size < columns) Spacer(Modifier.weight(1f))
+                if (pages.size < columns) Spacer(Modifier.weight(1f))
             }
         }
     }
