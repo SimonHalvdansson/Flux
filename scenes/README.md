@@ -3,7 +3,7 @@
 Flux has 347 scenes, 2.4 GB in all. A bundle may hold 500 MB in the app itself, so most cities are optional: the app ships a small preview of them, and Google Play delivers the pictures and 3D models when the user asks for a city (Play Asset Delivery, on demand).
 
 * **In the app:** the 8 houses, the 13 energy scenes and 8 cities (Stockholm, Oslo, Copenhagen, Amsterdam, Paris, London, Berlin, Helsinki).
-* **From Google Play:** the other 318 cities in 92 packs. A pack holds 1 to 5 neighbouring cities and is 8 to 36 MB large.
+* **From Google Play:** the other 318 cities in 92 packs. A pack holds 1 to 5 neighbouring cities and is 7 to 34 MB large.
 
 [`app/src/main/assets/scene_packs.txt`](../app/src/main/assets/scene_packs.txt) is the only list. `settings.gradle` makes a module of every line, the app looks up there where a scene lives, and so do all Python tools through [`tools/scene_paths.py`](../tools/scene_paths.py). A scene that is not listed is part of the app.
 
@@ -44,7 +44,7 @@ Keep in mind:
 * Google Play takes at most **100 packs** in one bundle. Put new cities into the pack of their region first.
 * A pack arrives as a whole. Stay below about 40 MB, or a single city becomes a long wait.
 * Moving a scene to another pack makes users who had it download it again.
-* The app itself should stay small. Every scene in it costs 5 to 10 MB for everybody. Google warns users on mobile data above 200 MB; today the app is about 290 MB, most of it the energy scenes (110 MB), the houses (88 MB) and the 8 cities (54 MB).
+* The app itself should stay small. Every scene in it costs 5 to 10 MB for everybody. Google warns users on mobile data above 200 MB; today the app is about 280 MB, most of it the energy scenes (110 MB), the houses (88 MB) and the 8 cities (51 MB).
 
 `ScenePacksTest` checks the table, the folders, the previews and these limits.
 
@@ -78,5 +78,5 @@ The app then fetches its packs from a folder on the phone. This shows the whole 
 
 * Test one download from an internal track, also over mobile data and with an update from the version before.
 * The library brings a foreground service of the type `dataSync` that unpacks downloads. The Play Console asks what it is for: "Unpacks city scenes that the user has chosen to download".
-* Upload the bundle, not an APK. With all packs it is about 2.5 GB, so the upload takes a while.
+* Upload the bundle, not an APK. With all packs it is about 2.4 GB, so the upload takes a while.
 * Limits as of December 2026: 500 MB for the app itself, 1.5 GB per pack, 30 GB for all packs on demand, 100 packs ([Play Console Help](https://support.google.com/googleplay/android-developer/answer/9859372)).
