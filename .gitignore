@@ -11,5 +11,9 @@ local.properties
 .DS_Store
 gradle/gradle-daemon-jvm.properties
 /tools/__pycache__/
+/tools/studio/__pycache__/
 /viewer/__pycache__/
 /viewer/.cache-path
+/scenes/*/build/
+hs_err_pid*.log
+replay_pid*.log

@@ -1,2 +1,10 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Pictures and 3D models are compressed already. Git stores them as they are and looks for no differences between them.
+*.avif binary -delta
+*.webp binary -delta
+*.mesh binary -delta
+*.mask binary -delta
+*.alpha binary -delta
+*.bin binary -delta
