@@ -386,7 +386,7 @@ def support(t,detail=True):
                 f.beam((a,.0,b),(u,.0,v),.131,.836,'Elberfeld green')
                 f.beam((a,-.394,b),(u,-.394,v),.197,.137,'Girder edge')
                 f.beam((a,.361,b),(u,.361,v),.143,.16,'Girder edge')
-                if i%2==0:
+                if i%2==0 and side>0:
                     f.beam((a,.0,b),(x-w*side,.0,z-.434*w*side*s),
                            .137,.66,'Web')
                 if detail:

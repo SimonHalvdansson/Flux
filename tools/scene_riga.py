@@ -5,16 +5,19 @@ hall runs along positive v, and the old lanes lead towards the viewer.
 The rooflines, weather vanes and tracery are drawn in the round so the
 view can shift across the square.
 """
-from math import atan, hypot, radians
+from math import radians
 from random import Random
+from numpy import interp
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
-from city_districts import District, ridge
+from city_districts import District
 from hillside import aim_camera, foliage, key, moments
 
-pitch = 8.921
+pitch = 10.4
 sight = radians(pitch)
 distance = focus*1.168
-aim_camera(xyz(0,-distance*cos(sight),3.621+distance*sin(sight)),pitch,359)
+aim_camera(xyz(0,-distance*cos(sight),4.1+distance*sin(sight)),pitch,480)
+import backdrop as bd
+
 axis = radians(6.968)
 svabe = (-6.741,.319)
 knight = (-3.921,-6.481)
@@ -478,7 +481,7 @@ def portal_window(b,x,y,z,w,h,m,*,arched=True,trim=shell,bars=2):
         b.block(x+s*(w+.098)*.5,y-.071,top-.033,.193,.164,.081,trim)
     b.block(x,y-.037,(z+top)*.5,.053,.043,top-z,black)
     for j in range(bars+1):
-        b.block(x,y-.037,z+(top-z)*(j+1)/(bars+1),w,.044,.041,black)
+        b.block(x,y-.037,z+(top-z)*(j+1)/(bars+1),w,.037,.041,black)
 
 
 def entry_pier(b,s):
@@ -585,17 +588,10 @@ def schwabe():
     wash('Švābes nams',(-6.313,-3.431,1.413),(-6.712,.26,3.566),277,3.97)
 
 
-def grade(x,d):
-    return -.113*max(0.,d-22.)
-
-
 def ground():
     group('09  •  Rātslaukums')
     surface('Bruģis','bdad9d',.72,texture=('796e65',(11,13,12),.018))
-    def p(i,j):
-        x,d = 2*i-59,2*j-113
-        return xyz(x,d,grade(x,d))
-    grid_mesh('Road bed',59,77,p,'Bruģis')
+    grid_mesh('Road bed',59,62,lambda i,j: xyz(2*i-59,2*j-113,0),'Bruģis')
 
 
 
@@ -695,7 +691,7 @@ def roland():
 def peteris():
     """The copper galleries on the skyline, separated by open lanterns."""
     group('11  •  Pēterbaznīca')
-    far = District('Pēterbaznīca',738,.126)
+    far = District('Pēterbaznīca',738,.07)
     x,d = square(*church)
     b = city_parts()
     b.block(0,0,1.058,1.579,1.582,3.076,clay)
@@ -740,11 +736,12 @@ def peteris():
     oval(b,.089,0,7.348,.046,.054,gold)
     for j in range(3):
         b.tube((-.041,0,7.29),(-.181+j*.044,0,7.356+.032*j),.036,gold,.012,n=6)
-    far.finish(b,x,d,0.,axis-.383)
-    wash('Pēterbaznīca',(-9.223,20.564,4.117),(*church,4.921),224,2.846,'ffd79e')
+    b.vs = [tuple(1.32*q for q in v) for v in b.vs]
+    far.finish(b,x,d,-.05,axis-.383)
+    wash('Pēterbaznīca',(-9.512,19.69,5.6),(*church,6.7),410,3.87,'ffd79e')
     b = city_parts()
-    gabled(b,2.876,5.917,1.029,1.178,clay,lead)
-    far.finish(b,*square(church[0],church[1]+.926),-.248,axis)
+    gabled(b,4.1,8.7,2.45,1.75,clay,lead)
+    far.finish(b,*square(church[0],church[1]+1.03),-.05,axis)
 
 
 
@@ -790,9 +787,7 @@ def roofscape():
 
 
 
-districts = [District(name,seed,haze,spaced_dormers=True) for name,seed,haze in (
-    ('Tirgoņu iela',549,.041),('Kungu iela',365,.111),
-    ('Jāņa sēta',637,.206),('Vecpilsēta',147,.301),('Pārdaugava',742,.427))]
+near = District('Tirgoņu iela',549,.041,spaced_dormers=True)
 facades = ('efcf9d','db8d65','f0d2a8','cf9f7d','e7a356','e9dbb9','adc0b6',
            'ce9974','d9b8a1','dfc1a1','e8dbc3','d8b39c','e6bc7f',
            '9fae99','efd8a8','db7863','dfcfaa','e7ab75','a1b7c1')
@@ -800,53 +795,216 @@ roofs = ('b64734','c14933','ad432c','96393a','c4623a','8c4135','8a5141',
          '69606a','ba5534','624546','a34437','86482e','slate')
 
 
-def old_town():
-    """A low treeline, a haze over the outer districts, then visible alleys."""
+# Behind the square the layout follows the frame, as on a chart drawn from the lens: u in
+# metres right of the centre and `top` from its upper edge. The Daugava comes from the horizon
+# between the gables and widens towards the right.
+krastmala = ((-30,.4235),(-6.4,.4237),(-4.6,.4290),(-2.6,.4360),(.5,.4430),(3,.4560),(6,.4740),(9,.4840),
+             (13,.4940),(18,.5040),(24,.5140),(34,.5280))
+pardaugava = ((-30,.4236),(-6.4,.4237),(-3.6,.4262),(-2,.4280),(.4,.4289),(3,.4290),(5,.4310),(6.8,.4345),(8.2,.4405),
+              (9.5,.4445),(11,.4490),(13,.4545),(16,.4625),(20,.4720),(24,.4800),(34,.4970))
+
+
+def bank(line,u):
+    return float(interp(u,*zip(*line)))
+
+
+class Town(bd.City):
+    """The kit's city with a river that is given by its two banks in the frame."""
+    def chart(self,u,top):
+        a,b = 0.,self.far
+        for _ in range(24):
+            d = (a+b)/2
+            a,b = (d,b) if self.lens.see(0,d,self.base(d))[1]>top else (a,d)
+        return u/self.lens.scale(d,self.base(d)),d
+
+    def ashore(self,x,d,near=0.,far=0.):
+        u,top = self.lens.see(x,d,self.base(d))
+        return top>bank(krastmala,u)+near or top<bank(pardaugava,u)-far
+
+    def free(self,x,d,*size):
+        return super().free(x,d,*size) and self.open(x,d)
+
+    def spark(self,x,d,*height,**look):
+        if self.ashore(x,d):
+            super().spark(x,d,*height,**look)
+
+    def _floor(self,quad,*looks):
+        if all(self.ashore(*q) for q in quad):
+            super()._floor(quad,*looks)
+
+    def _house(self,*plan):
+        m = plan[-2]
+        m.plain = m.walls    # windows in the gables too
+        super()._house(*plan)
+
+    def _lights(self):
+        super()._lights()
+        iron = bd._matter('4c4d52',self.haze,self.sky)
+        for x,d,z in self._visible(self.sparks):
+            if self.start<d<60 and self.plots.fits(x,d,.1,.1):
+                k = self.size(d)
+                self.batch(d,'lamps').vertical(x,d+.04*k,self.base(d),z,.032*k,iron,.02*k,n=4)
+
+    def sheet(self,what,us,rows,low,mat):
+        """Ground or water between lines of the frame, a little below the streets."""
+        def at(u,row):
+            x,d = self.chart(u,row(u))
+            return x,d,self.base(d)-low*self.size(d)
+        for u,v in zip(us,us[1:]):
+            for a,b in zip(rows,rows[1:]):
+                p,q,r,s = at(u,a),at(v,a),at(v,b),at(u,b)
+                self.batch(p[1],what).face([p,q,r,s],mat)
+
+
+town = Town('Vecrīga',1201,near=14.,far=104.,top=.424,level=-.03,turn=axis+.21,start=2.,shrink=.38,
+            storey=.8,pitch=.48,cell=(10.6,8.6),haze=(.04,.4))
+
+
+def akademija(h):
+    """The Academy of Sciences: a stepped tower of 1958 with a small temple and a spire."""
+    b = city_parts()
+    skin = bd.facade('d0a873',.031*h,.04*h,pane=(.42,.62),frame='ecd9b4',lit=.4)
+    for w,l,z in ((.66,.3,.3),(.4,.5,.36),(.43,.23,.56),(.28,.28,.7),(.2,.2,.82)):
+        x,y = w*h/2,l*h/2
+        ring = [(-x,-y),(x,-y),(x,y),(-x,y)]
+        for p,q in zip(ring,ring[1:]+ring[:1]):
+            face(b,[(*p,0),(*q,0),(*q,z*h),(*p,z*h)],skin)
+        b.block(0,0,z*h,(w+.02)*h,(l+.02)*h,.014*h,'cream')
+        for i in (-1,1):
+            for j in (-1,1):
+                b.vertical(.92*i*x,.92*j*y,z*h,(z+.05)*h,.009*h,'cream',.002*h,n=4)
+    bd._square(b,0,0,[(.82*h,.13*h),(.88*h,.13*h),(.885*h,.15*h),(.9*h,.09*h),(.93*h,.05*h)],'d0a873')
+    b.vertical(0,0,.93*h,h,.012*h,'zinc',.002*h,n=5)
+    return b
+
+
+def gaismas_pils(w):
+    """The National Library: a glass mountain, w metres long, with a lantern on its peak."""
+    b = city_parts()
+    skin = bd.facade('8fa3b0',.034*w,.034*w,pane=(.66,.6),frame='c9d5dc',glass=('2f4a5c','7fa6bc'),lit=.55)
+    y = .15*w
+    ridge = [(-.5,.06),(-.42,.075),(.08,.53),(.2,.57),(.29,.54),(.37,.24),(.43,.16),(.5,.15)]
+    for s in (-1,1):
+        wall = [(x*w,s*y,0) for x in (-.5,.5)]+[(x*w,s*y,z*w) for x,z in ridge[::-1]]
+        face(b,wall if s<0 else wall[::-1],skin)
+    for x,s in ((-.5,1),(.5,-1)):
+        z = ridge[0 if s>0 else -1][1]
+        face(b,[(x*w,s*y,0),(x*w,-s*y,0),(x*w,-s*y,z*w),(x*w,s*y,z*w)],skin)
+    for (x,z),(u,v) in zip(ridge,ridge[1:]):
+        for a,c,m in ((-1.03,-.55,'b4c1c9'),(-.55,.55,'557488'),(.55,1.03,'b4c1c9')):
+            face(b,[(x*w,a*y,z*w),(u*w,a*y,v*w),(u*w,c*y,v*w),(x*w,c*y,z*w)],m)
+    lathe(b,.2*w,0,[(.56*w,.05*w),(.62*w,.034*w),(.67*w,.004*w)],'honey',4,pi/4)
+    return b
+
+
+def horizon():
+    """The old town, the Moscow suburb, the Daugava and Pārdaugava in front of the pine forests."""
     group('12  •  Vecrīga')
-    ridge('Rīgas meži',562,76,-3.184,.636,.704,('698188','667c8b'),trees=146)
-    ridge('Bulvāri',146,58,-1.506,.387,.527,('596745','6c7a46'),trees=221)
-    r = Random(609)
-    for j in range(12):
-        v = 8.683+j*3.473
-        u = -45.+r.uniform(-.14,1.693)
-        while u<39.:
-            w = r.uniform(1.959,3.418)
-            mid = u+w*.5
-            gap = r.uniform(.302,.695)+(1.103 if r.random()<.166 else 0.)
-            u += w+gap
-            line = v+r.uniform(-.098,.147)
-            x,d = square(mid,line)
-            if d>39.684 or abs(x)>37.648:
-                continue
-            if line<13.18 and -11.39<mid<5.864:
-                continue
-            if abs(line-24.882)<6.734 and abs(mid-church[0])<3.733:
-                continue
-            dep = r.uniform(2.094,2.768)
-            a = axis+r.uniform(-.093,.078)
-            stage = min(4,max(1,int((d+1.5)/8.73)))
-            floors = r.randint(3,5)
-            rise = r.uniform(.46,.943)
-            z = grade(x,d+.513*hypot(w,dep))-.076
-            h = floors*r.uniform(.498,.676)+grade(x,d)-z
-            # A pair of smaller rooflines in front of the copper galleries.
-            if -10.401<x<-6.008 and d<23.71:
-                h = min(h,2.245-(d-14.74)*.082-rise-z)
-            if abs(x)<13.712:
-                h = min(h,2.844+grade(x,d)-z)
-            district = districts[stage]
-            wall,roof = r.choice(facades),r.choice(roofs)
-            form = r.choice(('front','front','gable','hip'))
-            pots,trim = int(r.random()<.752),r.choice(('white','joinery','cream'))
-            tower = abs(x)>13.81 and r.random()<.028 and d>16.623
-            if not tower and abs(x)>10.801 and sin(mid*1.421)+cos(v*.786)>1.264:
-                tree(mid,line,min(3.514,h+rise+.379),'sky',0)
-            else:
-                district.house(x,d,z,w,dep,h,floors,wall,roof,a,style=form,rise=rise,
-                               bays=round(w*1.453),dormers=stage<3,chimneys=pots,trim=trim)
-            if tower:
-                district.lantern(x,d,z+h-.243,2.963,.607,r.choice(facades),
-                                 r.choice((teal,'slate')),dome=r.random()<.31,rot=a)
+    lens = town.lens
+    for u,w,l in ((0.,8.6,11.8),(svabe[0],6.4,9.8)):
+        town.reserve(*square(u,.5*l-.3),w,l,axis)
+    town.reserve(*square(church[0],church[1]+4.2),5.4,13.,axis)
+
+    def put(parts,u,top,turn,name,**look):
+        return town.put(parts,*town.chart(u,top),turn,name=name,**look)
+
+    put(bd.hall(9.6,7.,1.9,naves=4,wall='e6d3a8',roof='8d9a98'),-10.9,.456,.12,'Centrāltirgus',flood=.3,haze=.1)
+    x,d = town.chart(-10.9,.456)
+    b = city_parts()
+    for i in range(44):
+        u,v = .82*(i%11-5)+town.rng.uniform(-.05,.05),-4.6-1.15*(i//11)
+        b.block(u,v,.15,.5,.4,.3,'cream')
+        frieze(b,u,v,[(.36,.66,.6),(.53,.66,.02)],town.rng.choice(('c94f3d','f2e6cf','3f7d6a','e0a13c')))
+    bd.put(b,'Centrāltirgus • Galdi',x,d,town.base(d-6.),.12,haze=.08)
+    put(akademija(5.4),-8.15,.44,.2,'Zinātņu akadēmija',flood=.3,haze=.08)
+    put(bd.tv_tower(6.7,legs=3,wide=1.3,tone='c3bbb0'),-1.1,.4268,.2,'Zaķusala',haze=.12)
+    put(gaismas_pils(5.2),7.4,.4335,-.2,'Gaismas pils',haze=.08)
+    town.reserve(*town.chart(7.4,.437),7.2,6.)
+    for u,top,h,turn,look in (
+            (-14.6,.439,4.6,.6,dict(wall='f3efe4',head='onion',cap='bronze')),
+            (-12.2,.4335,4.2,-.5,dict(wall='c9785a',head='needle',cap='slate')),
+            (11.6,.4395,4.3,.5,dict(wall='a9503a',head='spire',cap='slate')),
+            (15.2,.446,3.6,-.6,dict(wall='9fb8c9',head='onion',cap='6f8fa6'))):
+        put(bd.church(h,**look),u,top,turn,'Baznīcas',flood=.3)
+    (x,d),(u,v) = town.chart(-.85,.4405),town.chart(8.,.4405)
+    b = bd.bridge(u-x,1.7,'arch',spans=5,width=.8,tone='4b575f')
+    for s in (-1,1):
+        b.block(s*((u-x)/2-.3),0,.17,1.1,1.1,.6,'b3a38d')
+    for i in range(5):
+        for k in range(1,12):
+            # A string of lights on each arch. The deck lies at .35 of the height.
+            q = (u-x)*((i-2)*.1648+.16*(k/12-.5))
+            b.block(q,-.46,1.7*(.38+.65*(1-(k/6-1)**2)),.05,.05,.05,bd._spark('dfe8ff',5.,.1))
+    bd.put(b,'Dzelzceļa tilts',(x+u)/2,d,town.base(d)-.42*town.size(d),.02,haze=.05)
+
+    group('21  •  Daugava')
+    us = [-30+2*i for i in range(33)]
+    town.sheet('river',us,[lambda u,t=t: bank(krastmala,u)+.004+(bank(pardaugava,u)-.0002-bank(krastmala,u)-.004)*t/8
+                           for t in range(9)],.42,bd._wet(town.haze,town.sky))
+    town.sheet('quays',us,[lambda u,t=t: bank(krastmala,u)+t for t in (.036,.022,.0095,.003,0)],.05,
+               bd._matter('a59a90',town.haze,town.sky,shade=.82,grain=.8,pools=.5))
+    town.sheet('quays',us,[lambda u,t=t: bank(krastmala,u)+t for t in (.0095,.003)],-.05,
+               bd._matter('6f6a6c',town.haze,town.sky,shade=.85,grain=.8,pools=.7))
+    town.sheet('quays',us,[lambda u,t=t: bank(pardaugava,u)-.005*t for t in range(3)],.05,
+               bd._matter('7b8c55',town.haze,town.sky,shade=.7,grain=.9))
+
+    # Nothing in front may hide the foot of the market halls, the academy or the river.
+    views = (-13.8,-7.4,lambda u: .455),(-9.4,-7.3,lambda u: .438),(-15.3,-13.9,lambda u: .4345),\
+           (-3.,34.,lambda u: bank(krastmala,u)-.005*(u<1)),(5.9,9.4,lambda u: .4325)
+
+    def clear(x,d):
+        z,k = town.base(d),town.size(d)
+        u,foot = lens.see(x,d,z)
+        crown = lens.see(x,d,z+4.4*k)[1]
+        return (local(x,d)[1]>6.6 and town.ashore(x,d,.0035,.0026) and
+                not any(a<u<b and crown<line(u)<foot for a,b,line in views))
+    town.open = clear
+
+    stone = bd._matter('9f9282',town.haze,town.sky)
+    quay = [town.chart(u,bank(pardaugava,u)) for u in us]
+    for p,q in zip(quay,quay[1:]):
+        face(town.batch(p[1],'quays'),[(x,d,town.base(d)-low*town.size(d)) for (x,d),low in
+                                       ((p,.5),(q,.5),(q,-.02),(p,-.02))],stone)
+    for i in range(40):
+        u = -3+.8*i
+        town.spark(*town.chart(u,bank(pardaugava,u)-.001))
+        town.spark(*town.chart(u,bank(krastmala,u)+.002))
+    b = city_parts()
+    for i in range(44):
+        u,lane = -3+.3*i+town.rng.uniform(-.08,.08),i%2
+        x,d = town.chart(u,bank(krastmala,u)+.0045+.003*lane)
+        z,k = town.base(d)+.05,town.size(d)
+        b.block(x,d,z+.1*k,.24*k,.52*k,.14*k,town.rng.choice(('c94f3d','f2e6cf','3a5f7d','343a42','d9dde0')))
+        b.block(x,d,z+.21*k,.2*k,.3*k,.1*k,'cool')
+        b.block(x,d-.27*k,z+.1*k,.18*k,.02*k,.04*k,bd._spark(*(('ff4a2c',3.),('fff1d6',4.))[lane]))
+    bd.put(b,'11. novembra krastmala • satiksme',0,0,0,haze=.06)
+
+    def kinds(x,d):
+        u,top = lens.see(x,d,town.base(d))
+        r = town.rng
+        if top<bank(pardaugava,u):
+            return ('park' if u<2 else r.choice(('villas','villas','park')) if d<84 else
+                    r.choice(('villas','park','quarter')))
+        return ('old' if d<44 else r.choice(('quarter','quarter','old','villas')) if d<76 else
+                r.choice(('villas','villas','quarter','park')) if d<92 else r.choice(('villas','park')))
+
+    for u,top,ship,turn in ((6.4,.4555,bd.ship(1.8,'ferry',hull='31506f'),.25),(8.7,.4595,bd.ship(1.3,'sail'),.4),
+                            (14.6,.4655,bd.ship(3.4,'cruise'),-.55)):
+        x,d = town.chart(u,top)
+        bd.put(ship,'Daugava • kuģis',x,d,town.base(d)-.42*town.size(d),turn,haze=.08)
+
+    town.avenue([town.chart(-17.6,.472),town.chart(-15.6,.4262)],4.2)
+    town.fill(kinds,where=lambda x,d: d>4. and town.ashore(x,d),leafy=.6,floors=(3,4,4),rise=.55,
+              roof=('gable','hip','mansard'),old=('gabled','gabled','gable'),lit=.55,lamps=10,glow=.9,
+              walls=('efcf9d','e9dbb9','db8d65','dfc1a1','adc0b6','e7ab75','d9b8a1'),
+              roofs=('b64734','c4623a','a34437','8c4135','69606a','86482e','56646c','74877c'))
+    town.stats()
+
+    group('22  •  Mežs')
+    bd.hills('Rīgas meži',[(-31,.66),(-22,.72),(-14,.63),(-6,.71),(2,.62),(9,.69),(17,.62),(24,.71),(31,.66)],
+             122.,.4235,haze=.24,woods=('2f4a3c','55704e'),canopy=.05,seed=3)
+    bd.hills('Olaines sils',[(-31,.88),(-20,.82),(-10,.91),(0,.84),(11,.92),(20,.83),(31,.88)],
+             146.,.4225,haze=.44,woods=('2f4a3c','55704e'),canopy=.04,seed=8)
 
 
 def roof_tiles(b,w,d,h,rise,m):
@@ -997,7 +1155,7 @@ def outer_blocks():
                 if abs(x)>33.116:
                     continue
                 st = r.randint(3,5)
-                districts[0].house(x,d,-.038,3.832,3.68,st*r.uniform(.828,1.012),st,
+                near.house(x,d,-.038,3.832,3.68,st*r.uniform(.828,1.012),st,
                                    r.choice(facades),r.choice(roofs),axis+r.uniform(-.061,.054),
                                    style=r.choice(('front','hip','gable')),rise=r.uniform(.846,1.329),
                                    bays=4,chimneys=2,dormers=True)
@@ -1110,7 +1268,7 @@ def lane_roof(x,d,w,dep,h,angle,stories,form,rise,roof,pots):
         b.block(u,v,(foot+crown)/2,.247,.263,crown-foot,block)
         b.block(u,v,crown+.043,.307,.323,.086,trim)
         b.block(u,v,crown+.107,.261,.281,.042,ink)
-    districts[0].finish(b,x,d,-.021,angle)
+    near.finish(b,x,d,-.021,angle)
 
 
 def lane_rows():
@@ -1141,7 +1299,7 @@ def lane_rows():
                     tree(*local(x,-t),4.663+.499*sin(t),'oak' if j%2 else 'lime',1)
                 else:
                     detailed = abs(x)<26.4*(1.-t/distance)
-                    districts[0].house(x,-t,-.021,w,dep,h,st,wall,roof,angle,
+                    near.house(x,-t,-.021,w,dep,h,st,wall,roof,angle,
                                        style=form,rise=rise,bays=round(w*1.24),
                                        chimneys=0 if detailed else pots,dormers=not detailed)
                     if detailed:
@@ -1286,7 +1444,6 @@ leaves = {
     'lime': ('243827','425328','68742a','8ba52e','b7b851'),
     'oak': ('212e25','2c4627','4a6728','708829','91aa39'),
     'rowan': ('223624','385824','718024','9a8f26','caae3b'),
-    'sky': ('475339','626c47','7a874b','97985d','bdaf7a'),
     'copper': ('382523','612a25','8d4329','b6532a','d98639'),
     'foliage': ('1d3325','2b4629','426032','619231','94ae31'),
     'red': ('771d35','a82431','dd2e34','f5403a','ff855a'),
@@ -1342,10 +1499,8 @@ def tree(u,v,height,kind='lime',detail=1):
             mid = p+ray*.746+up*w*.149
             mat = r.choice((1,2,2,3,3,4)) if z>.071 else r.choice((0,1,1,2,3))
             face(c,[p+ray*.329,mid-side,p+ray,mid+side],tint(kind,mat))
-    x,d = square(u,v)
-    z = grade(x,d)
-    place(b,'Liepas • Zari',u,v,z)
-    ob = place(c,'Linden canopy • Vecpilsēta',u,v,z)
+    place(b,'Liepas • Zari',u,v)
+    ob = place(c,'Linden canopy • Vecpilsēta',u,v)
     ob['breeze'] = .357
 
 
@@ -1439,7 +1594,8 @@ def lamp_post(u,v,*,double=False,flowers=True):
                     (u0,0,1.728)],.028,ink,6)
             archivolt(b,s*.142,-.028,1.578,.087,.081,.023,.046,ink,10,0,2*pi)
             b.tube((0,0,1.691),(u0,0,1.691),.021,ink,n=5)
-            oval(b,0,0,1.759,.067,.091,gold)
+            if s>0:
+                oval(b,0,0,1.759,.067,.091,gold)
         b.vertical(u0,0,1.626,1.717,.071,ink,.104,n=6)
         b.vertical(u0,0,1.699,1.941,.113,'opal',.152,n=6)
         for j in range(6):
@@ -1615,7 +1771,7 @@ ground()
 roland()
 peteris()
 roofscape()
-old_town()
+horizon()
 fronts()
 outer_blocks()
 lane_rows()

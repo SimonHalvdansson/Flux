@@ -1,0 +1,32 @@
+{
+ "catalog": {
+  "id": "mataro",
+  "name": "Mataró",
+  "description": "Beach railway and the feast of the giants",
+  "collection": "Cities",
+  "portraitBias": -0.18,
+  "landscapeBias": 0.118,
+  "landscapeShift": -0.044,
+  "perspectiveDistance": 190,
+  "water": true
+ },
+ "sky": {
+  "seed": 1142,
+  "sun_z": 11.414,
+  "sun_x": -6.5,
+  "tint": "81a8d8",
+  "evening": [
+   "79a6f3",
+   "ffc688",
+   "fa8b88",
+   21,
+   0.658
+  ],
+  "night": [
+   "123569",
+   "535c86",
+   "9a6b77"
+  ],
+  "depth": 1.44
+ }
+}

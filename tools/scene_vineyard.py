@@ -1,8 +1,13 @@
-"""Alsace. A winegrower's house, a sandstone well and a walk through the vines."""
+"""Alsace. A winegrower's house, a sandstone well and a walk through the vines.
+
+The view goes west-northwest, about 300 degrees, from the edge of the Rhine plain near Bergheim: the
+three castles of Ribeauvillé on the left, Haut-Kœnigsbourg on the right and the summer evening sun
+between them. The angles are drawn closer together than they are.
+"""
 from random import Random
 from country_homes import (Frame, arch_stones, broadleaf, camera, coping, finish,
-                           flower_cluster, haze, lane, laying_course, leaf, leafy_crown,
-                           pasture, pot, sward, wall, window)
+                           flower_cluster, lane, laying_course, leaf, leafy_crown,
+                           pot, sward, wall, window)
 
 camera(191., 12.35, 3.82, .17)
 turn = 29.
@@ -510,10 +515,7 @@ surface('Late summer', 'ab9e49', texture=('506031', (1.73, 1.77, 1.), .132))
 surface('Weathered track', 'efd1a3', texture=('a77e4d', (6.1, 5.7, 3.), .047))
 surface('Dry verge', 'b2975d', texture=('776236', (2.5, 2.9, 3.), .062))
 surface('Mellow oak', '91603a', texture=('5e4127', (15, 15, 3), .022))
-surface('Pinot slope', '9e9f4c', texture=('5b773f', (.6, .7, .8), .066))
-surface('Tree line', '384738', texture=('192f27', (4., 6., 3.), .045))
-surface('Woodland', '4c6245', texture=('223429', (6., 7., 5.), .032))
-haze(['Tree line', 'Woodland', 'Pinot slope'], 17., 94., .163)
+surface('Unlit slit', '2a2226', texture=('1d181c', (2., 2., 2.), .01))
 
 
 def trail(d):
@@ -611,79 +613,709 @@ def vineyard():
                                    rng.choice(('Pinot', 'Cuvée', 'Muscat')), rng, 5, 2)
 
 
-def donjon():
-    """A broken curtain wall on the wooded ridge beyond the valley."""
-    ruins = Frame('Valley • castle', -19.331, 43.619, 1.555, 17.)
-    rng = Random(344)
-    stone, trim, recess = 'Castle masonry', 'Worn sandstone', 'Unlit slit'
-    for name, tone in ((stone,'73544b'), (trim,'976d54'), (recess,'251d21')):
-        surface(name, tone, texture=('433434', (2.1, 2.1, 5.), .022))
-    haze([stone, trim, recess], 17., 41., .183)
-    keep = ruins.child(-.27, 0.)
-    keep.tube((0,0,-1.716), (0,0,4.236), .981, stone, .839, 16)
-    for i in range(16):
-        face = keep.child(turn=22.5*i)
-        face.box(0., -.831, 4.269, .347, .193, .185, trim)
-        if i%2:
-            face.box(0., -.827, 4.452, .329, .159, .243, stone)
-        if i%2==0:
-            face.box(0., -.86, 3.236, .124, .093, .521, recess)
-        if i%4==1:
-            face.box(0., -.913, 1.732, .129, .093, .486, recess)
-    keep.tube((0,0,3.724), (0,0,3.917), .873, trim, .861, 16)
-    keep.tube((0,0,1.316), (0,0,1.477), .962, trim, .949, 16)
-    for x,d,angle,n in ((-.21,-1.43,-6.,16), (-2.68,-.83,-39.,7), (2.336,-.86,39.,7)):
-        wall = ruins.child(x, d, turn=angle)
-        for k in range(n):
-            z = rng.uniform(.431,1.426)+.342*sin(k*1.724)
-            u = (k-(n-1)*.5)*.306
-            wall.box(u, 0., z*.5-.981, .312, .247, z+1.962, stone)
-            if z>1.2:
-                wall.box(u, -.126, .789, .081, .031, .262, recess)
-    for x,z in [(-2.361,1.496), (1.813,1.61)]:
-        end = ruins.child(x, -1.014, turn=17.)
-        end.box(0., 0., z*.5-1.12, .651, .737, z+2.24, stone)
-        end.box(0., 0., z+.075, .683, .777, .17, trim)
-        end.box(0., -.37, z-.283, .104, .029, .343, recess)
+# --- The wine road behind the square ---------------------------------------------------------
+#
+# Laid out in real metres and drawn in one perspective: `u` is the place in the frame (metres right
+# of the centre), `y` the distance from the viewer and `h` the height above the square. The village
+# is modelled. The hills and mountains behind it belong to the painted sky.
+
+import backdrop as bd
+from city_kit import city_parts
+from city_plots import Plots
+from civic import lathe, rings, strollers
+from hillside import color
+from math import hypot, tan
+
+for layer in range(5):
+    bpy.data.objects.remove(sc.objects['Valley %d' % layer])
+bd.air(dawn='b9a4c6', day='93b5de', evening='a592c6')
+lens = bd.Lens()
+horizon, eye, reach = 6.2, 18., 51.6
 
 
-def background():
-    def mound(x, d):
-        return exp(-.025*(x+19.331)**2-.047*(d-43.619)**2)
-    def z(x, d):
-        floor = -.69-.092*(d-12.)-.204*max(0., d-57.)
-        relief = 1.236*sin(x*.147+.096*d) + .615*cos(d*.241-x*.153)
-        return floor+min(1., max(0., (d-14)/27.))*relief+3.568*mound(x,d)
-    donjon()
-    pasture(6., 102., 59., None, z, 'Pinot slope')
-    forest = Frame('Valley • orchards')
-    rng = Random(8182)
-    # Short conifers break the transition between painted mountain strata
-    # and the roofs. Offset the tiers of boughs to vary each silhouette.
-    for i in range(1231):
-        d = rng.uniform(17., 67.)
-        x = rng.uniform(-42., 42.)
-        h = rng.uniform(2.32, 5.37) + .689*cos(x*.281+.18*d)
-        h *= min(1., .167+1.456*(1.-mound(x,d))**2)
-        w = h*rng.uniform(.126, .29)
-        tree = forest.child(x, d, z(x, d))
-        if i%4==1:
-            tree.lump(0, 0, .396*h, 1.362*w, 1.252*w, .549*h, 'Woodland', rng, 8, 5)
+def spot(u, y, h=0.):
+    """A point of the landscape as x, d, z, and the length of a real metre there."""
+    s = reach/y
+    d = 1400/(6.53+eye*s)-90
+    x, z = lens.at(u, .5-(horizon-(eye-h)*s)/lens.rise, d)
+    return x, d, z, s/lens.scale(d, z)
+
+
+def relief(u, y):
+    """The village climbs towards the church on the left and stays low behind the stork."""
+    t, k = min(1., max(0., (y-225)/230)), min(1., max(0., (-2.5-u)/4.5))
+    return t*t*(3-2*t)*(1.+4.6*k*k*(3-2*k)+.4*sin(u*.61+y*.02))
+
+
+def village_air(d):
+    return .06+.17*min(1., max(0., (d-14)/58))**.8
+
+
+def tint(name, tone, dark=.8, share=None, *, scale=(2.2, 2.2, 2.2), sky=.05, rough=.88):
+    """A mottled colour behind this share of air. Returns the name of the material."""
+    name = '%s • %s' % (name, tone)
+    if name not in bpy.data.materials:
+        surface(name, tone, rough, texture=(dark if isinstance(dark, str) else bd._shade(tone, dark), scale, .02))
+        if share is not None:
+            bd._fade(material(name), share, sky)
+    return name
+
+
+# --- Parts of buildings. p(a, q, h) turns metres to the right, inwards and up into the scene.
+
+def local(at, turn):
+    x, d, z, m = at
+    c, s = cos(turn), sin(turn)
+    return lambda a, q, h: (x+m*(a*c-q*s), d+m*(a*s+q*c), z+m*h)
+
+
+def solid(b, p, loops, mat, caps=False):
+    """Loft rectangles, each (height, width, depth) or (height, width, depth, right, inwards)."""
+    rows = []
+    for h, w, l, *off in loops:
+        a, q = (*off, 0., 0.)[:2]
+        rows.append([p(a+i*w/2, q+j*l/2, h) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    rings(b, rows, mat, caps)
+
+
+def turned(b, p, a, q, profile, mat, sides=8):
+    """Round or many-sided about the upright axis (a, q). The profile lists (height, radius)."""
+    rings(b, [[p(a+r*cos((k+.5)*2*pi/sides), q+r*sin((k+.5)*2*pi/sides), h) for k in range(sides)]
+              for h, r in profile], mat)
+
+
+def plank(b, f, start, end, wide, mat, out=.05):
+    """A flat timber on a wall. f(u, h, out) gives the points of that wall. Beams lie over posts and
+    posts over braces, a little apart, so that no two faces share a plane."""
+    (u0, h0), (u1, h1) = start, end
+    n = hypot(u1-u0, h1-h0)
+    i, j = -(h1-h0)/n*wide/2, (u1-u0)/n*wide/2
+    b.face([f(u0-i, h0-j, out), f(u1-i, h1-j, out), f(u1+i, h1+j, out), f(u0+i, h0+j, out)], mat)
+
+
+def panel(b, f, u, low, wide, tall, mat, out=.05):
+    b.face([f(u-wide/2, low, out), f(u+wide/2, low, out), f(u+wide/2, low+tall, out), f(u-wide/2, low+tall, out)], mat)
+
+
+def lancet(b, f, u, low, wide, tall, mat, out=.05):
+    b.face([f(u+i*wide, low+j*tall, out) for i, j in ((-.5, 0), (.5, 0), (.5, .7), (.27, .9), (0, 1), (-.27, .9), (-.5, .7))], mat)
+
+
+facades = [tint('Fachwerk', tone) for tone in
+           ('f3dfb4', 'eab987', 'd99a72', 'c9806a', 'b9c3a0', '9fb8bd', 'efe7d3', 'e6c25f', 'b56a58')]
+tiles = [tint('Biberschwanz', tone, .6, scale=(4., 4., 19.), rough=.75) for tone in
+         ('a85a3e', '8f4631', 'b46a4a', '7a4c3d', 'a8705a', '84594b', '6f4a41')]
+timbers = [tint('Fachwerk', tone, .7) for tone in ('5b3524', '472a20', '7a3a2a')]
+blinds = [tint('Fensterladen', tone) for tone in ('5f7f6c', '7b4636', '4e6d86', 'd8c8a2')]
+socle = tint('Fachwerk', 'cda68a')
+gate_wood = tint('Hoftor', '4a4a35', .65)
+orchard = [tint('Obstbaum', tone, .7, scale=(3., 3., 3.)) for tone in ('41592a', '5f7a30', '87993f')]
+
+
+def maison(b, at, turn, w, l, eave, rise, rng, *, gable=False, close=True, hip=0., lucarnes=0, barn=False):
+    """A steep half-timbered house, w metres along the street and l deep. The two sides that show get
+    timber and windows. `gable` turns the end of the roof to the street."""
+    p, side = local(at, turn), -1 if turn > 0 else 1
+    paint, tile, oak, blind = (rng.choice(k) for k in (facades, tiles, timbers, blinds))
+    base = 2.9 if eave > 4.6 else .7
+    solid(b, p, [(-3., w, l), (base, w, l)], socle)
+    w, l = w+.32, l+.32
+    solid(b, p, [(base, w, l), (eave, w, l)], paint)
+
+    def front(u, h, out=0.):
+        return p(u, -l/2-out, h)
+
+    def flank(u, h, out=0.):
+        return p(side*(w/2+out), side*u, h)
+
+    def light(f, u, low, wide=1.1, tall=1.45, shutters=close):
+        glow = rng.choice((0, 0, 1, 1, 2, 3) if rng.random() < .56 else (4, 5))
+        panel(b, f, u, low, wide, tall, 'Window light %d' % glow, .09)
+        for t in (-1, 1) if shutters else ():
+            panel(b, f, u+t*(wide/2+.3), low-.05, .54, tall+.1, blind, .1)
+
+    for f, width, peak in ((front, w, gable), (flank, l, not gable)):
+        floors, bays = max(1, round((eave-base)/2.7)), max(2, round(width/2.9))
+        step = (eave-base)/floors
+        for j in range(floors+1):
+            plank(b, f, (-width/2, base+j*step), (width/2, base+j*step), .32, oak, .07)
+        for i in range(bays+1):
+            u = (i/bays-.5)*(width-.3)
+            plank(b, f, (u, base), (u, eave), .3, oak)
+        for j in range(floors):
+            low = base+j*step
+            for i in range(bays):
+                u, t = ((i+.5)/bays-.5)*width, 1 if i else -1
+                if i in (0, bays-1) and bays > 2:
+                    plank(b, f, (u+.42*t*width/bays, low+.1), (u-.42*t*width/bays, low+step-.1), .26, oak, .03)
+                elif not barn and rng.random() < .88:
+                    light(f, u, low+.75)
+        # The ground floor is of sandstone, with a gateway or a door.
+        if barn and f is front:
+            panel(b, f, 0., 0., 4., 4.1, gate_wood, .2)
+        elif base > 2:
+            way = rng.randrange(bays) if f is front else -1
+            for i in range(bays if f is front else max(1, bays//2)):
+                u = ((i+.5)/(bays if f is front else max(1, bays//2))-.5)*width
+                if i == way:
+                    panel(b, f, u, 0., 2., 2.35, gate_wood, .06)
+                else:
+                    light(f, u, .8, 1.2, 1.4)
+        if peak:
+            b.face([f(-width/2, eave), f(width/2, eave), f(0, eave+rise)], oak if barn else paint)
+            h, slope = eave, 2*rise/width
+            while h+2.5 < eave+rise and not barn:
+                half = width/2-(h+2.5-eave)/slope
+                plank(b, f, (-half, h+2.48), (half, h+2.48), .27, oak, .07)
+                for t in (-1, 1) if half > .9 else ():
+                    plank(b, f, (t*(half+1.1), h+.1), (t*(half*.45+.2), h+2.4), .25, oak, .03)
+                for u in ((-1.15, 1.15) if half > 2.2 else (0.,) if half > .7 else ()):
+                    light(f, u, h+.6, 1., 1.25, False)
+                h += 2.6
+            if h < eave+rise-.5:
+                plank(b, f, (0, h), (0, eave+rise-.4), .25, oak)
+    # r(a, e, h) runs along and across the ridge.
+    r = (lambda a, e, h: p(e, a, h)) if gable else p
+    half, ends, top, over = (w if gable else l)/2, (l if gable else w)/2+.4, eave+rise, .55
+    k, cut = rise/half, hip*rise
+    low, back = eave-over*k, cut/k*.8
+    for t in (-1, 1):
+        edge = [(-ends, t*(half+over), low), (ends, t*(half+over), low)]
+        edge += [(ends, t*cut/k, top-cut), (ends-back, 0, top), (back-ends, 0, top), (-ends, t*cut/k, top-cut)] if cut else [
+            (ends, 0, top), (-ends, 0, top)]
+        slope = [r(a, e, h+.12) for a, e, h in edge]
+        b.face(slope if (t < 0) != gable else slope[::-1], tile)
+        if cut:
+            b.face([r(t*ends, -t*cut/k, top-cut+.1), r(t*ends, t*cut/k, top-cut+.1), r(t*(ends-back), 0, top+.12)], tile)
+        if t != (side if gable else -1):
             continue
-        tree.tube((0, 0, -.05), (0, 0, h), w*.76, 'Tree line', .005, 6)
-        for j in range(9):
-            t = j/9
-            base = h*(.054+.83*t)
-            for i in range(5):
-                a = 2*pi*i/5+j*.866
-                r = w*(1.-t*.862)*rng.uniform(.856, 1.314)
-                dx, dd = r*cos(a), r*sin(a)
-                tree.face([(dx, dd, base), (dx*.46-dd*.62, dd*.46+dx*.62, base+.031*h),
-                           (0., 0., base+h*.224), (dx*.46+dd*.62, dd*.46-dx*.62, base+.02*h)],
-                          rng.choice(('Woodland', 'Tree line')))
+        b.face([r(-ends, t*(half+over), low-.16), r(ends, t*(half+over), low-.16), slope[1], slope[0]], oak)
+        for i in range(lucarnes):
+            # Shed dormers in a row above the eaves.
+            a = ((i+.5)/lucarnes-.5)*(2*ends-1.1)*.86
+            e0, e1 = t*.7*half, t*(.7*half-1.55/(k*.68))
+            h0, h1 = eave+.3*half*k, top-abs(e1)*k
+            wall_ = lambda u, h, out=0.: r(a+u, e0+t*out, h)
+            panel(b, wall_, 0., h0, 1.9, 1.55, oak, 0.)
+            panel(b, wall_, 0., h0+.3, 1.2, 1., 'Window light %d' % rng.choice((0, 0, 1, 2, 5)), .05)
+            b.face([r(a-1.15, e0+t*.3, h0+1.5), r(a+1.15, e0+t*.3, h0+1.5), r(a+.95, e1, h1+.13), r(a-.95, e1, h1+.13)], tile)
+            for u in (-.95, .95):
+                b.face([r(a+u, e0, h0), r(a+u, e0, h0+1.55), r(a+u, e1, h1)], paint)
+    for e in (-1, 1) if not cut else ():
+        t = (-1 if gable else side)*(ends+.02)
+        b.face([r(t, e*(half+over), low-.18), r(t, e*(half+over), low+.14), r(t, 0, top+.14), r(t, 0, top-.22)], oak)
+    a, e = rng.uniform(-.3, .3)*2*ends, rng.uniform(-.8, .8)
+    if not barn:
+        stack = lambda i, j, h: r(a+i, e+j, h)
+        solid(b, stack, [(top-1.6, 1., .84), (top+1.1, 1., .84)], socle)
+        solid(b, stack, [(top+1.1, 1.24, 1.08), (top+1.3, 1.24, 1.08)], tile, True)
 
 
-background()
+def arbre(b, at, tall, wide, tones, rng, *, sides=8, sprays=30, bark=None):
+    """A broad crown of three tones, dark below. Loose sprays break up the outline of the nearer ones."""
+    x, d, z, m = at
+    h, r = tall*m, wide*m/2
+    if bark:
+        b.vertical(x, d, z-.4*m, z+.45*h, .035*h, bark, .02*h, 5)
+    shape = ((0., .55), (.2, .98), (.48, 1.), (.76, .72), (.95, .3)) if sides > 6 else ((0., .55), (.3, 1.), (.65, .85), (.95, .3))
+    lobes = ((0., .2 if sprays else 0., 1.), (rng.uniform(-.6, .6), .16, .7)) if sprays else ((0., 0., 1.),)
+    for off, low, size in lobes:
+        cx, cd, cz, rise = x+off*r, d-abs(off)*.6*r, z+low*h, h*(1-low)*size
+        loops = [[(cx+r*g*size*rng.uniform(.84, 1.14)*cos((i+.5*f)*2*pi/sides),
+                   cd+r*g*size*rng.uniform(.84, 1.14)*sin((i+.5*f)*2*pi/sides), cz+rise*(f+rng.uniform(-.04, .04)))
+                  for i in range(sides)] for f, g in shape]
+        for k, (a, e) in enumerate(zip(loops, loops[1:])):
+            for i in range(sides):
+                tone = (0, 1, 1, 2)[k] if i % 3 else (0, 0, 1, 2)[k]
+                b.face([a[i], a[(i+1) % sides], e[(i+1) % sides], e[i]], tones[tone])
+        b.face(loops[-1], tones[-1])
+        for i in range(sprays):
+            a, f = rng.uniform(0, 2*pi), rng.uniform(.05, 1.05)
+            g = r*size*sqrt(max(.05, 1-(1.2*f-.32)**2))*rng.uniform(.9, 1.06)
+            v, e = (cx+g*cos(a), cd+g*sin(a), cz+.96*rise*f), r*rng.uniform(.07, .14)
+            i, j, k = e*cos(a+1.4), e*sin(a+1.4), h*rng.uniform(.03, .08)
+            b.face([(v[0]-i, v[1]-j, v[2]), (v[0], v[1], v[2]-k), (v[0]+i, v[1]+j, v[2]),
+                    (v[0]+r*rng.uniform(-.06, .06), v[1], v[2]+k)], tones[min(2, int(rng.uniform(.3, 1.)*(1+2*f)))])
+
+
+def hut(b, at, turn, w, l, eave, rise, paint, tile, rng, lit=.6):
+    """A plain house for the far villages."""
+    p, side = local(at, turn), -1 if turn > 0 else 1
+    a, q = w/2, l/2
+    solid(b, p, [(-2., w, l), (eave, w, l)], paint)
+    for t in (-1, 1):
+        b.face([p(t*a, -q, eave), p(t*a, q, eave), p(t*a, 0, eave+rise)], paint)
+        b.face([p(-a-.4, t*(q+.5), eave-.4), p(a+.4, t*(q+.5), eave-.4), p(a+.4, 0, eave+rise), p(-a-.4, 0, eave+rise)], tile)
+    front = lambda u, h, out: p(u*w, -q-out, h)
+    flank = lambda u, h, out: p(side*(a+out), side*u*l, h)
+    for f, width in ((front, w), (flank, l)):
+        for i in (-1, 0, 1):
+            if rng.random() < lit:
+                panel(b, f, .3*i, .42*eave if i or f is front else eave+.2, 1.5/width, 1.9, 'Window light %d' % rng.choice((0, 0, 1)), .12)
+
+
+def glazed_tiles():
+    """Lozenges of green, ochre and red tiles around a spire of unit height."""
+    mat = surface('Tuiles vernissées', '4f7a52', .42)
+    g = bd._Graph(mat)
+    x, y, z = g.node('SeparateXYZ', g.node('TexCoord').outputs['Object']).outputs
+    around, climb = g.math('MULTIPLY', g.math('ARCTAN2', y, x), 4/pi), g.math('MULTIPLY', z, 5.5)
+    spiral = [g.math('ABSOLUTE', g.math('SUBTRACT', g.math('FRACT', g.math(way, around, climb)), .5)) for way in ('ADD', 'SUBTRACT')]
+    rim = g.math('MAXIMUM', *spiral)
+    tone = g.blend(g.math('GREATER_THAN', rim, .36), color('3f7050'), color('e0b553'))
+    g.set(g.bs.inputs['Base Color'], g.blend(g.math('LESS_THAN', rim, .17), tone, color('a4452f')))
+    return mat
+
+
+def church(at, turn, share):
+    """The choir looks east, towards the viewer and to the right. The tower stands behind the nave."""
+    b, p = city_parts(), local(at, turn)
+    stone, tile = facades[0], tiles[2]
+    for w, l, q, eave in ((12., 24., -2., 9.), (8.4, 9., -17., 8.)):
+        solid(b, p, [(-2, w, l, 0, q), (eave, w, l, 0, q)], stone)
+    for w, near, far, eave, ridge, hip in ((6.45, -14.4, 10.2, 8.8, 16.5, 0.), (4.6, -21.9, -14., 7.8, 13.4, 2.6)):
+        for t in (-1, 1):
+            b.face([p(t*w, near, eave), p(t*w, far, eave), p(0, far, ridge), p(0, near+hip, ridge)], tile)
+        inset = 0. if hip else .4
+        b.face([p(inset-w, near+inset, eave), p(w-inset, near+inset, eave), p(0, near+inset+hip, ridge-inset)], tile if hip else stone)
+    choir = lambda u, h, out: p(u, -21.5-out, h)
+    for u in (-2.2, 2.2):
+        lancet(b, choir, u, 2.6, 1.3, 4.6, 'Window light 1')
+    for q in (-19., -15., -10.5, -6., -1.5, 3., 7.5):
+        w = 4.2 if q < -14 else 6.
+        south = lambda u, h, out: p(-w-out, -u, h)
+        lancet(b, south, -q, 2.6, 1.3, 4.8, 'Window light %d' % (2 if q > -8 else 1))
+        solid(b, p, [(-1, .9, .9, -w-.4, q+2.2), (6.2, .5, .7, -w-.2, q+2.2)], socle)
+    # String course, belfry with twin openings, a clock and four pinnacles around the spire.
+    y = 13.4
+    solid(b, p, [(h, w, w, 0, y) for h, w in ((-2, 7.4), (12., 7.2), (12., 7.8), (12.5, 7.8), (12.5, 6.9), (20.4, 6.9), (20.4, 8.), (21.2, 8.))], stone, True)
+    for i, j in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+        solid(b, p, [(0, 1.3, 1.3, 3.2*i, y+3.2*j), (20.4, 1., 1., 3.1*i, y+3.1*j)], socle)
+        turned(b, p, 3.1*i, y+3.1*j, [(21.2, .9), (23., .8), (26., .05)], tile, 6)
+    for f in (lambda u, h, out: p(u, y-3.5-out, h), lambda u, h, out: p(-3.5-out, y-u, h)):
+        for u in (-1.35, 1.35):
+            lancet(b, f, u, 14., 1.5, 4.6, 'Unlit slit')
+        b.face([f(1.25*cos(k*pi/6), 9.6+1.25*sin(k*pi/6), .25) for k in range(12)], 'Lit shade')
+    # A second pair of storks nests on the gable of the nave.
+    turned(b, p, 0., -13.4, [(16.4, .9), (17.4, 1.35)], 'Rye straw', 9)
+    turned(b, p, .1, -13.4, [(18.2, .3), (18.7, .62), (19.3, .3), (20.2, .12)], 'Cigogne • ivory', 6)
+    bd.veil(b, share, .3).draw('Saint-Maurice', 0, 0, 0)
+    # The spire keeps its own axis, which the pattern of its tiles winds around.
+    b = city_parts()
+    lathe(b, 0, 0, [(0., .245), (.05, .19), (.97, .008), (1., .008)], glazed_tiles(), 8, pi/8)
+    bd.veil(b, share).draw('Saint-Maurice • flèche', *p(0, y, 21.), turn).scale = (19*at[3],)*3
+
+
+def gate_tower(at, turn, share):
+    """Sandstone around the arch, three timbered floors above it, and the bell on top of the roof."""
+    b, p = city_parts(), local(at, turn)
+    w, l, oak = 8.1, 7.3, timbers[0]
+    solid(b, p, [(-3, w+.1, l+.1), (.6, w, l), (.6, w-.5, l-.5), (8.2, w-.5, l-.5)], 'Vosges sandstone')
+    solid(b, p, [(8.2, w, l), (17.6, w, l)], facades[0], True)
+    front = lambda u, h, out: p(u, -l/2-out, h)
+    flank = lambda u, h, out: p(-w/2-out, -u, h)
+    span = [(cos(k*pi/8), sin(k*pi/8)) for k in range(9)]
+    for half, spring, crown, right, mat, out in ((2.25, 2.7, 3.1, 0., 'Rose ashlar', -.19), (1.75, 2.7, 2.5, 0., 'Unlit slit', -.13),
+                                                 (1.08, 2., 1.85, .35, 'Late summer', -.07)):
+        b.face([front(right+i*half, h, out) for i, h in [(-1, 0), (1, 0)]+[(c, spring+crown*s) for c, s in span]], mat)
+    for i in range(7):
+        for t in (-1, 1):
+            solid(b, p, [(.6+1.05*i, .9, .3, t*3.4, -3.45), (1.2+1.05*i, .9, .3, t*3.4, -3.45)], stonework[1+i % 2])
+    for f, wide in ((front, w), (flank, l)):
+        for j in range(4):
+            plank(b, f, (-wide/2, 8.35+3.1*j), (wide/2, 8.35+3.1*j), .42, oak, .07)
+        for i in range(5):
+            u = (i/4-.5)*(wide-.3)
+            plank(b, f, (u, 8.2), (u, 17.6), .34, oak)
+        for j in range(3):
+            low, tip = 8.5+3.1*j, 2.8*(j % 2)
+            for t in (-1, 1):
+                plank(b, f, (t*wide*.48, low+2.8-tip), (t*wide*.27, low+tip), .28, oak, .03)
+                panel(b, f, t*wide*.125, low+.8, 1., 1.4, 'Window light %d' % (0, 1, 5, 2, 4, 1)[2*j+(t+1)//2], .08)
+    solid(b, p, [(17.2, w+1.4, l+1.4), (17.5, w+1.4, l+1.4), (22.4, 2.4, 1.9)], tiles[0], True)
+    solid(b, p, [(21.6, 1.9, 1.6), (24.4, 1.9, 1.6)], facades[0])
+    lancet(b, lambda u, h, out: p(u, -.8-out, h), 0., 22.5, 1., 1.6, 'Unlit slit')
+    lancet(b, lambda u, h, out: p(-.95-out, -u, h), 0., 22.5, .9, 1.6, 'Unlit slit')
+    solid(b, p, [(24.3, 2.7, 2.4), (24.5, 2.7, 2.4), (28.2, .1, .1)], tiles[3], True)
+    bd.veil(b, share, .3).draw('Porte Haute', 0, 0, 0)
+
+
+def bourg(seed=1291):
+    """The village behind the square: streets of steep roofs, yards, the church and the gate of the old wall."""
+    rng, plots, rows = Random(seed), Plots(), {}
+    thin = (14., .06, 72., .23)
+
+    def on(u, y, h=0.):
+        return spot(u, y, relief(u, y)+h)
+
+    def far(u, j):
+        # The ground ends where the painted hills begin.
+        return 1/(1/118-(1/118-1/min(476., max(408., 463-10.4*u)))*j/22)
+
+    def batch(d):
+        return rows.setdefault(min(3, max(0, int((d-14)/15))), city_parts())
+
+    def build(u, y, w, l, eave, rise, angle, look, **options):
+        """Put a house on a free plot."""
+        x, d, z, m = at = on(u, y)
+        if plots.reserve(x, d, w*m+.1, l*m+.1, angle):
+            maison(batch(d), at, angle, w, l, eave, rise, Random(look), **options)
+    grid_mesh('Farm pasture', 54, 22, lambda i, j: xyz(*on(i-27., far(i-27., j))[:3]), tint('Hof', 'bfa67e', '8b8a50', thin, scale=(.42,)*3))
+    # The paving of the square stays free, and so does the lane from the stork's house to the gate.
+    plots.reserve(-5.715*sa, 5.715*ca, 75., 26.6, turn*pi/180, fixed=True)
+    lane_ = [128+7.4*k for k in range(19)]
+    for y in lane_:
+        x, d, z, m = on(4.15, y)
+        plots.reserve(x, d, 8.4*m, 3.*m, fixed=True)
+
+    def paved(u, y):
+        x, d, z, m = on(u, y, .1)
+        t = min(1., max(0., (y-168)/40))
+        return x, d, z*t-.03*(1-t), m
+    mesh('Road bed', [xyz(*paved(4.4+t*3.*reach/y, y)[:3]) for y in lane_ for t in (-1, 1)],
+         [(2*k, 2*k+1, 2*k+3, 2*k+2) for k in range(18)], tint('Pavés', 'c9ab8b', .78, thin, scale=(2.6,)*3), True)
+    gate, kirk = (4.35, 262.), (-6.85, 418.)
+    for (u, y), w, l in ((gate, 7.6, 7.), (kirk, 12., 30.)):
+        x, d, z, m = on(u, y)
+        plots.reserve(x, d, w*m, l*m, .3, fixed=True)
+    gate_tower(on(*gate), .3, village_air(47.))
+    church(on(*kirk), .5, village_air(68.))
+    # Houses along the lane, behind the big one, come into view when the camera moves.
+    for k, (u, y, w, l, eave) in enumerate(((3.05, 196., 8.2, 12., 6.6), (3.2, 240., 7.8, 11., 7.2), (2.2, 268., 11., 8.6, 6.))):
+        build(u, y, w, l, eave, .62*min(w, l), .3, k, gable=w < l, close=False, lucarnes=2)
+    # The streets rise to the right like the row on the square.
+    for start in (150, 176, 208, 246, 288, 334, 384, 436):
+        X = -150.
+        while X < 190:
+            y = start+.5*X*start/250
+            gable = rng.random() < .5
+            w, l = (rng.uniform(7.2, 9.4), rng.uniform(10, 13.5)) if gable else (rng.uniform(9.5, 14), rng.uniform(8, 9.6))
+            eave, rise, angle = rng.uniform(5.2, 8.2), .5*min(w, l)*rng.uniform(1.2, 1.45), .36+rng.uniform(-.12, .12)
+            gap, barn = rng.choice((.3, .3, 3.5)), rng.random() < .12
+            X += w/2+.7
+            u, last = X*reach/max(y, 1.), X
+            X += w/2+gap
+            if not 128 < y < 462 or abs(u) > 22 or y > (452 if u < -5. else 372 if u < 3. else 312 if u < 11. else 400):
+                continue
+            # The vines are a calm background for the stork.
+            if 5.7 < u < 8.4 and horizon-(eye-relief(u, y)-eave-rise)*reach/y > 4.6:
+                continue
+            build(u, y, w, l, eave*(.8 if barn else 1.), rise, angle, round(last*31+y*17), gable=gable, close=y < 300, barn=barn,
+                  hip=.32 if round(last) % 3 == 0 else 0., lucarnes=0 if barn else 2+round(y) % 2)
+    # Walnut and pear trees in the yards between them.
+    for i in range(160):
+        X, y, tall = rng.uniform(-110, 130), rng.uniform(215, 430), rng.uniform(8., 13.)
+        u = X*reach/y
+        x, d, z, m = at = on(u, y)
+        if abs(u) < 18 and not 3.2 < u < 8.4 and plots.reserve(x, d, .55*tall*m, .55*tall*m):
+            arbre(batch(d), at, tall, tall*rng.uniform(.75, .95), orchard, rng, sides=9, sprays=round(20+16000/y), bark='Aged limb')
+    for k, b in sorted(rows.items()):
+        bd.veil(b, village_air(21+15*k)).draw('Rue des Tonneliers • %d' % k, 0, 0, 0)
+    # What is left of the town wall runs on from the gate.
+    b = city_parts()
+    for k in range(15):
+        X, y = 28.3+4*k, gate[1]+2+.7*k
+        p, top = local(on(X*reach/y, y), .1), 5.6+.5*sin(k*.92+6)
+        solid(b, p, [(-3, 4.1, 1.5), (top, 4.1, 1.5)], 'Vosges sandstone', True)
+        solid(b, p, [(top, 1.9, .7, -.6, -.4), (top+1.15, 1.9, .7, -.6, -.4)], 'Limestone rose', True)
+    bd.veil(b, village_air(47.)).draw('Porte Haute • rempart', 0, 0, 0)
+    # A family on its way home, and lanterns where a facade or a crown catches their light.
+    for k, (u, y, count) in enumerate(((4.6, 180., 2), (4.74, 206., 1), (4.6, 230., 1))):
+        x, d, z, m = paved(u, y)
+        strollers('Rue de la porte • %d' % k, 5+k, [(x, d, z, count)], ('8f3f35', '3f5a76', 'd8c6a0', '6d6470'), 1.75*m)
+    for name, u, y, h, power in (('Porte Haute', 4.2, 244., 4.4, 30.), ('Rue de la porte', 4.62, 196., 4., 26.), ('Parvis', -5.9, 384., 12.5, 60.),
+                                 ('Cour du pressoir', -8.7, 318., 11.5, 60.), ('Rue des Tonneliers', -13.6, 330., 11.5, 60.),
+                                 ('Ruelle', -5.2, 352., 11., 50.), ('Rue du rempart', 15.4, 330., 11., 50.)):
+        x, d, z, m = on(u, y, h)
+        lamp('Lanterne • '+name, xyz(x, d, z), power, .3*m, 'ffb566')
+
+
+# --- The painted hills -----------------------------------------------------------------------
+
+class Coteau:
+    """A vineyard hill between two distances. `foot` and `crest` are heights in the frame, so the
+    outline [(u, height), ...] stays where it is drawn."""
+    def __init__(self, name, near, far, foot, crest, share, seed):
+        self.name, self.near, self.far, self.foot, self.crest, self.share = name, near, far, foot, crest, share
+        self.rng = Random(seed)
+
+    def at(self, u, y, lift=0.):
+        t = (y-self.near)/(self.far-self.near)
+        top = self.crest[-1][1]
+        for (a, p), (b, q) in zip(self.crest, self.crest[1:]):
+            if u <= b:
+                k = max(0., (u-a)/(b-a))
+                top = p+(q-p)*k*k*(3-2*k)
+                break
+        v = self.foot+((top-self.foot)*sin(min(1., t)*pi/2) if t > 0 else max(1.6, top-self.foot)*t*pi/2)-3*max(0., t-1)
+        s = reach/y
+        d = 1400/(6.53+eye*s)-90
+        x, z = lens.at(u, .5-v/lens.rise, d)
+        m = s/lens.scale(d, z)
+        return x, d, z+lift*m, m
+
+    def tones(self, name, *colours, dark=.76, scale=(3., 3., 3.)):
+        return [tint(name+' '+self.name, c, dark, self.share, scale=scale) for c in colours]
+
+    def plant(self, left, right, tiers, angles, free=lambda u, y: True):
+        """Parcels between lanes and low walls, each with rows of its own direction."""
+        rng, length = self.rng, self.far-self.near
+        # The slope runs on far below its foot. The last tab looks behind the roofs in front of it.
+        far = lambda j: self.near+length*1.12*(j-1)/26 if j else self.near-140
+        grid_mesh('Valley • Coteau '+self.name, 70, 27, lambda i, j: xyz(*self.at(left-1.5+(right-left+3)*i/70, far(j))[:3]),
+                  tint('Friche '+self.name, 'a3a052', '77853f', self.share))
+        vines = self.tones('Vignes', '5f7d2b', '6f8b34', '88993c', '9aa544', '4f6c2b')
+        earth = self.tones('Terres', 'a7a052', 'b59a5e', '9c9a4a', 'ad8a5e', dark=.84)
+        stone = self.tones('Murs', 'c99d82', 'b98a74', 'd8b196')
+        rows, soil, walls = city_parts(), city_parts(), city_parts()
+        for lower, upper in zip(tiers, tiers[1:]):
+            y0, y1 = self.near+lower*length+3., self.near+upper*length-1.5
+            X, end = left*(y0+y1)/2/reach, right*(y0+y1)/2/reach
+            way, shade = rng.randrange(9), rng.randrange(9)
+            while X < end:
+                # Neighbours never share a colour or a direction.
+                w, way, shade = rng.uniform(26., 58.), way+rng.choice((1, 2)), shade+rng.choice((1, 2, 3))
+                lean, tone, floor = tan(angles[way % len(angles)]*pi/180), vines[shade % len(vines)], rng.choice(earth)
+                x0, x1 = X+1.2, X+w-1.2
+                X += w
+                n = max(2, round((y1-y0)/9))
+                for i in range(6):
+                    for j in range(n):
+                        quad = [(x0+(x1-x0)*(i+p)/6, y0+(y1-y0)*(j+q)/n) for p, q in ((0, 0), (1, 0), (1, 1), (0, 1))]
+                        soil.face([self.at(px*reach/y, y, .12)[:3] for px, y in quad], floor)
+                for k in range(int((w+abs(lean)*(y1-y0))/3.)+1):
+                    root, y, run = x0+.6+3.*k-max(0., lean)*(y1-y0), y0, []
+                    while y <= y1:
+                        px = root+(y-y0)*lean
+                        if x0 <= px <= x1 and free(px*reach/y, y):
+                            x, d, z, m = self.at(px*reach/y, y)
+                            h, e, off = m*rng.uniform(1.5, 2.15), m*rng.uniform(.5, .82), m*rng.uniform(-.12, .12)
+                            run.append(((x-e, d, z), (x+off, d, z+h), (x+e, d, z)))
+                        elif run:
+                            hedge(rows, run, tone)
+                            run = []
+                        y += 5.
+                    hedge(rows, run, tone)
+            if lower == tiers[0]:
+                continue
+            # A retaining wall of pink sandstone below the terrace.
+            y = y0-2.
+            n = round((right-left)*y/reach/5)
+            for k in range(n):
+                u0, u1 = left+(right-left)*k/n, left+(right-left)*(k+1)/n
+                if free((u0+u1)/2, y):
+                    (a, d, z, m), (e, f, g, _) = self.at(u0, y), self.at(u1, y)
+                    h = m*rng.uniform(1.7, 2.)
+                    walls.add([(a, d, z-m), (e, f, g-m), (e, f, g+h), (a, d, z+h), (e, f+m, g+h), (a, d+m, z+h)],
+                              [(0, 1, 2, 3), (3, 2, 4, 5)], rng.choice(stone))
+        soil.draw('Valley • Parcelles '+self.name, 0, 0, 0)
+        rows.draw('Valley • Vignes '+self.name, 0, 0, 0)
+        walls.draw('Valley • Murs '+self.name, 0, 0, 0)
+
+
+def hedge(b, run, tone):
+    """One row of vines through points on its left foot, top and right foot."""
+    if len(run) > 1:
+        b.add([p for three in run for p in three],
+              [f for k in range(len(run)-1) for f in ((3*k, 3*k+3, 3*k+4, 3*k+1), (3*k+1, 3*k+4, 3*k+5, 3*k+2))], tone)
+
+
+def coteaux():
+    """Three hills of vines with a chapel, and a tractor on the lane that winds up the middle one."""
+    Coteau('Osterberg', 690., 880., 5., ((-30., 7.2), (-22., 7.6), (-17., 7.75), (-13., 7.45), (-9., 6.8), (-5., 6.), (-2., 5.)),
+           .27, 7).plant(-28., -3.5, (0., .4, .72, 1.02), (-16, -7, 5, 14))
+    Coteau('Rosacker', 420., 560., 4.1, ((2.5, 4.1), (5., 4.5), (7.4, 5.05), (9.4, 5.75), (13.5, 6.55), (17., 6.75), (22., 6.4), (28., 5.8)),
+           .2, 11).plant(3., 27., (0., .45, 1.02), (-15, -6, 8, 17))
+    hill = Coteau('Kirchberg', 500., 680., 4.4, ((-14., 5.6), (-10.5, 6.6), (-7., 7.2), (-3.5, 7.65), (-.5, 7.65), (2.4, 7.2), (5., 6.3),
+                                                (7.5, 5.3), (9., 4.6)), .22, 5)
+    bends = ((4.6, 492.), (3.2, 512.), (1., 540.), (-2., 566.), (-4.7, 586.), (-4.9, 604.), (-2.6, 622.), (.6, 640.), (3.2, 668.))
+    path = [((a+(e-a)*k/12)*(y+(w-y)*k/12)/reach, y+(w-y)*k/12) for (a, y), (e, w) in zip(bends, bends[1:]) for k in range(12)]
+
+    def free(u, y):
+        return hypot((u-1.75)*y/reach, y-603) > 13. and all(hypot(u*y/reach-a, y-e) > 4.2 for a, e in path)
+    hill.plant(-13., 8., (0., .3, .6, 1.02), (-18, -9, -3, 6, 13, 21), free)
+    b = city_parts()
+    dust = hill.tones('Chemin', 'dcc49b', dark='b99a70')[0]
+    for (a, q), (c, r) in zip(path, path[1:]):
+        n = hypot(c-a, r-q)
+        i, j = -(r-q)/n*2.6, (c-a)/n*2.6
+        b.face([hill.at((X+t*i)*reach/(y+t*j), y+t*j, .25)[:3] for X, y, t in ((a, q, -1), (c, r, -1), (c, r, 1), (a, q, 1))], dust)
+    # The chapel stands among the vines between two lime trees.
+    p = local(hill.at(1.75, 603.), .5)
+    plaster, tile, dark, crown = (hill.tones('Chapelle', *c) for c in (('f7ead0',), ('a04f3b',), ('4a3c3c',), ('4a6430', '68843a', '3a5230')))
+    solid(b, p, [(-3, 6.4, 10.5), (4.2, 6.4, 10.5)], plaster[0])
+    b.face([p(-3.2, -5.27, 4.2), p(3.2, -5.27, 4.2), p(0, -5.27, 8.1)], plaster[0])
+    for t in (-1, 1):
+        b.face([p(t*3.6, -5.6, 3.9), p(t*3.6, 5.6, 3.9), p(0, 5.6, 8.4), p(0, -5.6, 8.4)], tile[0])
+    solid(b, p, [(6.5, 1.9, 1.9, 0, -3.8), (10.4, 1.9, 1.9, 0, -3.8)], plaster[0])
+    solid(b, p, [(10.3, 2.5, 2.5, 0, -3.8), (14., .1, .1, 0, -3.8)], tile[0])
+    lancet(b, lambda u, h, out: p(u, -5.27-out, h), 0, 0, 1.7, 3., 'Window light 2')
+    lancet(b, lambda u, h, out: p(u, -4.75-out, h), 0, 8.2, .9, 1.6, dark[0])
+    for u in (-3.6, -.6, 2.6):
+        lancet(b, lambda u, h, out: p(-3.2-out, -u, h), u, 1.2, 1., 2.3, 'Window light 1')
+    for u, y, h in ((1.02, 607., 10.), (2.5, 606., 8.5), (-5.6, 600., 7.), (-8.1, 560., 7.5), (4.4, 566., 7.), (-.9, 648., 6.5), (-10.3, 604., 8.)):
+        arbre(b, hill.at(u, y), h, h*.9, crown, hill.rng, sides=9, sprays=46)
+    b.draw('Valley • Chapelle', 0, 0, 0)
+    # The tractor, half as large again as it should be, pulls an empty trailer.
+    b, (x, d, z, m) = city_parts(), hill.at(-3.05, 574., .3)
+    p = local((x, d, z, 1.7*m), 2.72)
+    red, steel, wood, tyre = (tint('Tracteur', c, share=.13) for c in ('c2402c', '6b7075', '8f7a4e', '2b2a2a'))
+    for h0, h1, w, l, a, mat in ((.8, 1.5, 1.7, .9, .8, red), (.7, 1.4, 1.3, 1.2, -.6, red), (1.4, 2.45, 1.1, 1.1, -.6, steel),
+                                 (2.45, 2.6, 1.5, 1.4, -.55, red), (.7, 1.5, 3., 1.5, -3.5, wood)):
+        solid(b, p, [(h0, w, l, a), (h1, w, l, a)], mat, True)
+    for a, q, r in ((-.7, .79, .75), (-.7, -.79, .75), (1.3, .63, .45), (1.3, -.63, .45), (-3.6, .84, .5), (-3.6, -.84, .5)):
+        b.face([p(a+r*cos(k*pi/5), q, r+r*sin(k*pi/5)) for k in range(10)], tyre)
+    b.draw('Valley • Tracteur', 0, 0, 0)
+
+
+def next_village():
+    """The valley floor with its hedges, and the next wine village on a rise around its steeple."""
+    rng, share = Random(77), .3
+    meadow = tint('Plaine', 'a9a45c', '7f8f4a', (70., .2, 113., .36), scale=(.5,)*3, sky=.08)
+
+    def floor(u, y):
+        return spot(u, y, 3.-(6. if y < 470 else 0.)+1.3*sin(u*.5+y/170.))
+
+    def rise(u, y):
+        return spot(u, y, 3.+9.5*exp(-((u-6.6)/2.6)**2-((y-800.)/170.)**2))
+    grid_mesh('Valley • Plaine', 60, 24, lambda i, j: xyz(*floor(i-30., 1/(1/200-(1/200-1/2700)*j/24))[:3]), meadow)
+    grid_mesh('Valley • Butte', 30, 14, lambda i, j: xyz(*rise(1.2+i*.36, 640.+j*24.)[:3]), meadow)
+    paints, roofs, trees = ([tint(name, c, share=share) for c in tones] for name, tones in (
+        ('Beblenheim', ('f1e2c0', 'e6b78f', 'd9c7a4', 'c98a72')), ('Beblenheim • toits', ('9c5140', '86483a', 'aa6248')),
+        ('Haies', ('4b6034', '657a3c', '7b8a46'))))
+    b = city_parts()
+    for i in range(34):
+        at = rise(6.75+rng.gauss(0, 1.), rng.uniform(690., 860.))
+        hut(b, at, rng.uniform(-.7, .9), rng.uniform(9, 13), rng.uniform(8, 9.5), rng.uniform(5, 7), rng.uniform(5, 6.5),
+            rng.choice(paints), rng.choice(roofs), rng)
+    for i in range(50):
+        at = rise(6.6+max(-3.8, min(3.8, rng.gauss(0, 1.5))), rng.uniform(680, 880))
+        arbre(b, at, rng.uniform(7, 12), rng.uniform(6, 10), trees, rng, sides=7, sprays=26)
+    for i in range(100):
+        at = floor(rng.uniform(3., 26.), 1/rng.uniform(1/2500, 1/900))
+        arbre(b, at, rng.uniform(7, 13), rng.uniform(6, 11), trees, rng, sides=6, sprays=0)
+    b.draw('Valley • Beblenheim', 0, 0, 0)
+    x, d, z, m = rise(6.35, 790.)
+    bd.put(bd.church(36*m, wall='ecdcb8', trim='c39d82', roof='8d4a3b', cap='54606a', head='needle', slim=1.05, nave=.62),
+           'Beblenheim • église', x, d, z, -2.2, haze=share, flood=.5, paint=True)
+
+
+def castle(name, at, turn, size, tones, build, flood):
+    """Stand a castle on a crest. build(b, p, ...) draws it in metres of the frame."""
+    x, d, z = at
+    b, p = city_parts(), local((0., 0., 0., size/lens.scale(d, z)), 0.)
+    build(b, p, *tones)
+    bd.put(b, name, x, d+.8, z-.02*size/lens.scale(d, z), turn, flood=flood, paint=True)
+
+
+def saint_ulrich(b, p, wall_, trim, dark):
+    """The keep and the knights' hall with its row of windows."""
+    solid(b, p, [(-.3, .17, .16, .2), (.6, .16, .15, .2), (.6, .185, .175, .2), (.63, .185, .175, .2)], wall_, True)
+    for a in (.13, .2, .27):
+        solid(b, p, [(.63, .035, .16, a), (.67, .035, .16, a)], trim, True)
+    ruin = ((-.36, -.3), (.1, -.3), (.1, .3), (.02, .33), (-.06, .27), (-.16, .31), (-.28, .25), (-.36, .34))
+    rings(b, [[p(a, q, h) for a, h in ruin] for q in (.1, -.1)], wall_)
+    for k in range(5):
+        lancet(b, lambda u, h, out: p(u, -.1-out, h), .08*k-.3, .12, .045, .1, dark, .002)
+    for h, w, l, a in ((.12, .29, .14, -.5), (.24, .12, .12, -.675), (.1, .33, .1, .42)):
+        solid(b, p, [(-.35, w, l, a, -.02), (h, w-.02, l, a, -.02)], trim if w < .2 else wall_, True)
+
+
+def girsberg(b, p, wall_, trim, dark):
+    solid(b, p, [(-.3, .42, .3), (.02, .3, .2), (.12, .2, .16)], trim, True)
+    solid(b, p, [(.05, .15, .14, .02), (.5, .13, .12, .02)], wall_, True)
+    solid(b, p, [(.5, .05, .12, -.02), (.58, .05, .12, -.02)], wall_, True)
+    solid(b, p, [(0, .18, .08, -.14), (.2, .16, .08, -.14)], wall_, True)
+
+
+def ribeaupierre(b, p, wall_, trim, dark):
+    """The round keep, highest of the three."""
+    turned(b, p, .05, 0, [(-.3, .1), (.52, .09), (.52, .102), (.56, .102)], wall_, 10)
+    for a in (-.02, .05, .12):
+        solid(b, p, [(.56, .035, .1, a), (.6, .035, .1, a)], trim, True)
+    for h, w, a in ((.16, .35, -.2), (.27, .1, -.36), (.1, .23, .26)):
+        solid(b, p, [(-.3, w, .1, a), (h, w-.01, .1, a)], wall_, True)
+
+
+def koenigsbourg(b, p, wall_, trim, dark, tile):
+    """The great bastion with its round towers in the west, keep and residence, the lower courts in the east."""
+    solid(b, p, [(-.5, 2., .5, .02), (.05, 1.94, .46, .02), (.12, 1.92, .44, .02)], wall_, True)
+    for a, r, h, cap in ((-.86, .15, .34, .16), (-.55, .15, .37, .16), (.95, .09, .2, .14)):
+        turned(b, p, a, -.12, [(-.4, r), (h, r*.95), (h, r*1.1), (h+.04, r*1.1)], wall_, 12)
+        turned(b, p, a, -.12, [(h+.04, r*1.13), (h+.04+cap, .01)], tile, 12)
+        for u in (-.05, .05) if r > .1 else ():
+            lancet(b, lambda u, h, out: p(u, -.12-1.02*r-out, h), a+u, h-.11, .035, .06, dark, 0.)
+    solid(b, p, [(0, .3, .16, -.7), (.33, .3, .16, -.7)], trim, True)
+    for a, w, l, eave, ridge, mat in ((-.16, .52, .3, .42, .66, trim), (.42, .34, .26, .3, .48, trim), (.74, .3, .2, .2, .33, wall_)):
+        solid(b, p, [(0, w, l, a), (eave, w, l, a)], mat, True)
+        solid(b, p, [(eave-.01, w+.04, l+.04, a), (ridge, w-.1, .02, a)], tile, True)
+    solid(b, p, [(0, .2, .2, .19, .05), (.78, .19, .19, .19, .05)], wall_, True)
+    solid(b, p, [(.78, .225, .225, .19, .05), (.82, .225, .225, .19, .05)], trim, True)
+    solid(b, p, [(.82, .22, .22, .19, .05), (1.02, .01, .01, .19, .05)], tile, True)
+    for k in range(6):
+        for j, h in enumerate((.15, .29)):
+            panel(b, lambda u, h, out: p(u, -.15-out, h), .08*k-.36, h, .032, .06, 'Window light 1' if (k+j) % 3 == 1 else dark, .002)
+    for k in range(3):
+        panel(b, lambda u, h, out: p(u, -.13-out, h), .33+.09*k, .16, .032, .06, dark, .002)
+    lancet(b, lambda u, h, out: p(u, -.05-out, h), .19, .6, .04, .09, dark, .002)
+
+
+def vosges():
+    """Four planes of rounded, wooded summits, each a step paler. The outlines leave a saddle under both suns."""
+    def plane(name, d, foot, haze, line, woods, **options):
+        return bd.hills(name, [(u, v-foot) for u, v in line], d, .5-foot/lens.rise, haze=haze, woods=woods, rugged=.36, **options)
+    plane('Ballons', 196., 6.6, .84, (
+        (-31, 9.4), (-24, 9.7), (-19.5, 10.1), (-15, 9.6), (-11, 10.05), (-8.4, 9.5), (-6, 8.7), (-3.4, 8.9), (.6, 9.35), (3.2, 9.6), (4.7, 9.),
+        (6.1, 8.2), (7.6, 8.3), (10, 8.9), (13, 9.7), (16, 10.05), (19.5, 9.6), (25, 9.9), (31, 9.5)), ('5a6f64', '7c8c68'),
+        rock=('a7a878', '94996a'), treeline=.7, canopy=0., mist=.3, sky=.36, seed=9, detail=.7)
+    plane('Hautes Vosges', 178., 6.2, .58, (
+        (-31, 9.2), (-26, 9.4), (-22, 9.05), (-16.5, 9.3), (-13, 8.9), (-9.2, 9.05), (-6.4, 8.4), (-4.2, 8.7), (-1.6, 9.2), (1.4, 8.95), (4, 8.35),
+        (6, 7.95), (8.6, 8.35), (11, 8.8), (14, 8.65), (18, 9.2), (23, 9.0), (31, 9.3)), ('46604f', '6e8157'),
+        rock=('a3a56c', '8d955b'), treeline=.8, canopy=.02, mist=.3, sky=.24, seed=14, detail=.75)
+    mid = plane('Schlossberg', 160., 5.9, .38, (
+        (-31, 8.4), (-25, 8.7), (-19, 8.35), (-15, 8.5), (-11, 8.1), (-6, 7.95), (-3, 8.2), (0, 8.4), (3, 7.95), (5.5, 7.5), (7.8, 8.2), (10.2, 7.8),
+        (14, 8.15), (19, 8.6), (25, 8.3), (31, 8.4)), ('2f4d3a', '566b43'), canopy=.04, mist=.26, sky=.08, seed=4, detail=.85)
+    near = plane('Taennchel', 142., 5.4, .22, (
+        (-31, 7.9), (-26, 8.), (-20, 8.2), (-14, 7.75), (-9.5, 7.6), (-6.8, 7.9), (-5.5, 7.9), (-4.2, 8.2), (-2, 7.85), (1, 7.6), (4, 7.1), (6, 6.7),
+        (9, 7.1), (12, 7.5), (16, 7.4), (20, 7.8), (26, 8.1), (31, 8.)), ('28432c', '4f6a35'), canopy=.05, mist=.22, sky=.05, seed=6, detail=.9)
+    # Single firs and beeches on the nearest plane, with clearings between them.
+    rng, b = Random(3), city_parts()
+    fir, beech = ([tint('Bergwald', c, .7, .22) for c in tones] for tones in (('27432a', '1f3828', '3c5a2d'), ('27432a', '3c5a2d', '58703a')))
+    for i in range(4600):
+        u, t = rng.uniform(-29, 29), .75*rng.random()**1.3
+        if sin(u*1.7+t*9)+sin(u*.63-t*14+1.) > 1.25:
+            continue
+        x, d, z = near.slope(u, t)
+        h, r = rng.uniform(.15, .27)/lens.scale(d, z), rng.uniform(.2, .27)
+        if rng.random() < .5:
+            ring_ = [(x+r*h*cos(k*.4*pi+u), d+r*h*sin(k*.4*pi+u), z) for k in range(5)]
+            tone = rng.choice(fir)
+            for k in range(5):
+                b.face([ring_[k], ring_[(k+1) % 5], (x, d, z+h*1.15)], tone)
+        else:
+            arbre(b, (x, d, z-.1*h, h), 1., rng.uniform(.8, 1.1), beech, rng, sides=5, sprays=0)
+    b.draw('Valley • Bergwald', 0, 0, 0).visible_shadow = False
+    # The three castles of Ribeauvillé on the first plane, Haut-Kœnigsbourg on the second.
+    ruin = [tint('Burg', c, .78, .3, scale=(6.,)*3) for c in ('b98873', 'd0a48c', '5a4348')]
+    for name, u, turn_, size, build in (('Saint-Ulrich', -5.55, .25, 1.05, saint_ulrich), ('Girsberg', -6.75, -.2, .8, girsberg),
+                                        ('Haut-Ribeaupierre', -4.2, .1, .95, ribeaupierre)):
+        castle(name, near.crest(u), turn_, size, ruin, build, .34)
+    castle('Haut-Kœnigsbourg', mid.crest(7.8), .12, 1.06,
+           [tint('Hohkönigsburg', c, .8, .44, scale=(5.,)*3, sky=.12) for c in ('a8705d', 'bd8a74', '55383a', '6b4238')], koenigsbourg, .42)
+    # A few farms high on the slopes keep a light on.
+    b = city_parts()
+    paint, tile = tint('Ferme', 'ead9bb', share=.4), tint('Ferme', '8d5546', share=.4)
+    for ridge_, u, t in ((mid, -1.7, .3), (mid, -1.35, .33), (mid, 3.5, .42), (mid, -8.4, .34), (mid, 11.7, .36), (mid, -15.2, .4), (mid, 16.4, .3),
+                         (near, 9.6, .3), (near, -12.4, .34), (near, 5.2, .3), (near, -18.6, .4)):
+        x, d, z = ridge_.slope(u, t)
+        hut(b, (x, d-.4, z, .0145/lens.scale(d, z)), rng.uniform(-.5, .5), 14, 9, 4.5, 5, paint, tile, rng, .75)
+    b.draw('Valley • Fermes', 0, 0, 0)
+
+
+bourg()
+coteaux()
+next_village()
+vosges()
 vineyard()
 cottages()
 finish()

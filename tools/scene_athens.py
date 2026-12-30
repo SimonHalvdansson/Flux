@@ -3,20 +3,25 @@
 A compressed cityscape looking across the south-west corner of the Rock.
 The Parthenon uses its own east/north axes in full-size metres. Its roof
 is open, with an interrupted south colonnade and a repaired west pediment.
-The lower city and the relief beyond the walls are at district scale.
+The camera looks north-east from the side of Philopappos. The lower city and
+the relief beyond the walls are at district scale.
 """
 from math import atan2, hypot, radians
 from mathutils.noise import noise
 from mathutils.bvhtree import BVHTree
 from random import Random
 from city_districts import District
+from city_kit import city_pantiles, city_paving
+from city_plots import Plots
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
-from hillside import aim_camera, color, foliage, key, lighting, moments
+from hillside import TreeSpan, aim_camera, color, foliage, key, lighting, moments
 
 incline=9.37
 distance=251
 eye=xyz(0,-distance*cos(radians(incline)),5.382+distance*sin(radians(incline)))
-aim_camera(eye,incline,sky_distance=393)
+aim_camera(eye,incline,sky_distance=480)
+import backdrop as bd  # reads the camera
+lens=bd.Lens()
 centre=(1.349,8.731)
 axis=radians(60.2)
 scale=.221
@@ -52,6 +57,9 @@ def limestone(name,light,dark,w,h):
     brick=next(n for n in m.node_tree.nodes if n.type=='TEX_BRICK')
     brick.inputs['Brick Width'].default_value=w
     brick.inputs['Row Height'].default_value=h
+    # Slightly recessed joints remain legible on the distant curtain.
+    if name in ('Acropolis wall','Poros','Old mortar','Ashlar'):
+        brick.inputs['Mortar Size'].default_value=min(.012,.062*h)
     return m
 
 
@@ -68,7 +76,8 @@ surface('Strata','c6b8aa',.781,texture=('7a6f6d',(.932,1.172,2.048),.052))
 surface('Heathered slope','92934e',.926,texture=('54552b',(.604,.423,.895),.061))
 surface('Myrtle','729037',.911,texture=('384615',(.948,.937,1.172),.046))
 surface('Sunlit path','e0c59e',.722,texture=('ac8567',(4.06,3.74,3.651),.047))
-surface('Traditional cobbles','cabead',.714,texture=('907c6d',(4.31,4.16,4.91),.029))
+city_paving(surface('Traditional cobbles','cabead',.714,
+                    texture=('907c6d',(4.31,4.16,4.91),.029)),.449,.29)
 limestone('Naos','e6cca4','bc8f65',1.81,.748)
 limestone('Acropolis wall','c59d7b','9c7358',.446,.211)
 limestone('Poros','e9c8a2','ad885d',.511,.243)
@@ -108,12 +117,25 @@ def column(p,x,y,z,h,r,m,*,flutes=False,part=1):
     p.block(x,y,z+.982*h,2.201*r,2.201*r,.038*h,m)
 
 
+def marble_steps(p,base,width,depth,rise,along,across,stones):
+    # Only the exposed tread receives light. Mapping the entire top of
+    # a buried block made its shadow bleed into the outer edge.
+    for i,stone in enumerate(stones):
+        z=base+rise*i
+        w=width-along*i
+        L=depth-across*i
+        if i+1==len(stones):
+            p.block(0,0,z+rise*.5,w,L,rise,stone)
+        else:
+            rings(p,[[(u*a*.5,v*b*.5,h) for u,v in ((-1,-1),(1,-1),(1,1),(-1,1))]
+                     for h,a,b in ((z,w,L),(z+rise,w,L),(z+rise,w-along,L-across))],
+                  stone,caps=False)
+
+
 p=city_parts()
-for j in range(3):
-    w=32.268-.697*j
-    L=70.894-.697*j
-    p.block(0,0,.158+j*.354,L,w,.374,'Old marble' if j==0 else 'Pentelic marble')
-p.block(0,0,-.322,71.241,32.746,.77,'Naos')
+marble_steps(p,-.009,70.894,32.268,.354,.697,.697,
+             ['Old marble','Pentelic marble','Pentelic marble'])
+p.block(0,0,-.339,71.241,32.746,.66,'Naos')
 temple(p,'Parthenon • crepidoma')
 long=spacing(17)
 short=spacing(8)
@@ -255,9 +277,11 @@ for i,(x,d) in enumerate(crest):
             slab(t,t+min(.683/L,.153),4.352,summit-.084,.602,.169,'Acropolis wall')
         for j in range(round(L)):
             u=quarry.uniform(.08,.751)
-            z=quarry.uniform(5.691,7.831)
-            slab(u,min(.949,u+quarry.uniform(.39,1.55)/L),z,z+quarry.uniform(.116,.407),
-                 .096,.096,quarry.choice(['Poros','Old mortar','Ashlar']))
+            z=summit-.271-round(quarry.uniform(2.,11.))*.211
+            end=min(.949,u+quarry.uniform(.513,1.414)/L)
+            t=quarry.uniform(.056,.067)
+            stone=quarry.choice(['Poros','Old mortar','Ashlar'])
+            slab(u,end,z,z+.201,t,t,stone)
 p.draw('Acropolis • south curtain',0,0,0)
 
 # A closed skirt of stratified stone follows the entire circuit, including
@@ -336,18 +360,19 @@ def grade(d):
     return min(0,(d+23)*.037)
 
 
+def in_sight(x,d,low=-112):
+    """False for anything past the edges of the picture at every tab and tilt."""
+    return d>low and abs(x)<lens.reach(d)+(5 if x>0 else 2)
+
+
 def city_floor(i,j):
-    x=i*.5-62
-    d=-153+j*.5
-    edge=38.573+.473*sin(.171*x)+.341*cos(.527*x)
-    return xyz(x,d,grade(d)-.132*max(0,d-edge)**2)
+    # Two flat planes that meet at d=-23, then a fall below the modern city.
+    x=i*2-46
+    d=-119+j*1.6
+    return xyz(x,d,grade(d)-.15*max(0,d-26)**2)
 
 
-# The live terrain rolls down just beyond the last solid district.
-# Continue under the skyline in the same distant pass as its houses.
-grid_mesh('Bank',248,394,city_floor,'Heathered slope')
-grid_mesh('Wooded ridge • basin floor',128,34,
-          lambda i,j: xyz(i-64,32+j,-.239-.02*max(0,j-23)**2),'Heathered slope')
+grid_mesh('Bank',46,100,city_floor,'Heathered slope')
 
 group('11  •  The western approach')
 # Erechtheion. The two porches are at different levels. The slender
@@ -405,8 +430,7 @@ p.block(0,0,4.479,8.041,5.443,.688,'Pentelic marble')
 p.block(0,0,4.879,8.398,5.689,.176,'Pale repair')
 temple(p,'Athena Nike',-86.714,22.398,.021)
 p=city_parts()
-for j in range(4):
-    p.block(0,0,j*.247,20.81-.542*j,21.816-.435*j,.289,'Old marble')
+marble_steps(p,-.1025,20.81,21.816,.247,.542,.435,['Old marble']*4)
 for j in range(6):
     for s in (-1,1):
         y=(j-2.5)*3.379+(.674 if j>=3 else -.674)
@@ -566,42 +590,6 @@ for s in (-1,1):
 p.draw('Odeon • south terrace',*odeon,0,slope)
 
 group('13  •  Attica')
-# A long limestone ridge, and a lower, warmer spur fading into the basin.
-# The dip at centre separates the ruined eastern cornice from the horizon.
-def haze(tone,opacity):
-    m=surface('Attic light '+tone,tone,.86)
-    nt=m.node_tree
-    shader=nt.nodes['Principled BSDF']
-    shader.inputs['Specular IOR Level'].default_value=.124
-    tint=nt.nodes.new('ShaderNodeEmission')
-    tones=dict(dawn='dbb2c8',day='99b9df',evening='9a93a4',dusk='925f78',night='25355a')
-    for frame,phase in moments:
-        key(tint.inputs[0],'default_value',color(tones[phase]),frame)
-    mix=nt.nodes.new('ShaderNodeMixShader')
-    mix.inputs[0].default_value=opacity
-    nt.links.new(shader.outputs[0],mix.inputs[1])
-    nt.links.new(tint.outputs[0],mix.inputs[2])
-    nt.links.new(mix.outputs[0],nt.nodes['Material Output'].inputs['Surface'])
-    return m
-
-
-hills=Random(8629)
-for j,(d0,z0,m) in enumerate([(75.412,1.521,haze('576882',.612)),(67.471,1.116,haze('51596a',.469))]):
-    jitter=[hills.uniform(-.051,.057) for i in range(961)]
-
-    def ridge(i,k):
-        x=(i-480)*.169
-        d=d0+(k-11)*.483
-        a=x+.174*(k-11)*cos(.367*x+.115*k)
-        h=z0+.503*cos(.381*a+1.613*j)+.289*sin(.236*a+.734*j)
-        h+=.273*sin(.727*a+j)+.143*cos(1.473*a+3.141*j)+jitter[i]*exp(-.261*(k-11)**2)
-        h+=1.941*exp(-((x+18.113)/10.263)**2)+1.212*exp(-((x-26.611)/11.711)**2)
-        h-=1.143*exp(-((x-2.123)/8.419)**2)
-        h+=.726*noise(Vector((.392*a,.477*d,.862)))+.294*noise(Vector((.996*a,.598*d,6.748)))
-        return xyz(x,d,h-.053*(k-11)**2)
-
-    grid_mesh('Wooded ridge • Hymettus',960,15,ridge,m)
-
 surface('Whitewash','fff6e7',.739,texture=('e5c9a7',(2.19,1.697,1.049),.028))
 surface('Lemon stucco','ffe097',.761,texture=('ce9c61',(2.61,2.252,1.36),.032))
 surface('Apricot','f7bc84',.71,texture=('d8855a',(1.49,2.669,1.514),.033))
@@ -613,33 +601,8 @@ surface('Old tile','b55435',.761,texture=('793926',(4.71,5.941,5.07),.033))
 town=Random(23871)
 walls=['Whitewash']*6+['Lemon stucco','Apricot','Dusty pink','Blue stucco']
 roofs=['Clay tile','Sun tile','Old tile','tile','Clay tile']
-mist=District('Wooded ridge • Pagrati',441,.411)
-farther=District('Far mansards • across the basin',443,.349)
-distant=District('Athens • Ilisia',449,.298)
 nearby=District('Athens • Koukaki',458,.144)
-# The distant polykatoikies have pale horizontal balconies, projecting
-# penthouse terraces and occasional small terracotta roofs.
-for j,d in enumerate([60.271,57.912,55.413,52.641,49.733,46.533]):
-    p=city_parts()
-    x=-65
-    while x<65:
-        w=town.uniform(.624+.143*j,1.652+.216*j)
-        L=town.uniform(1.481,2.127)
-        v=d+town.uniform(-.184,.318)
-        h=1.917+.237*j+town.uniform(-.415,.604)
-        h+=.408*sin(x*.741+j)+.373*cos(x*.286-j)+.562*sin(x*.194)
-        h-=1.38*exp(-((x-2.147)/8.781)**2)
-        h=max(.403,h)
-        X=x+w*.5
-        m=town.choice(walls)
-        p.block(X,v,h*.5-.27,w,L,h+.611,m)
-        p.block(X+w*.097,v,h+.146,w*.613,L*.641,.343,town.choice(walls))
-        for k in range(max(1,round(h/.513))):
-            z=h-k*.513
-            p.block(X,v-L*.5,z-.196,w*.726,.062,.209,town.choice(['smoke','cool','honey']))
-            p.block(X,v-L*.5,z-.312,w*.926,.197,.057,'Whitewash')
-        x+=w+town.uniform(.022,.207)
-    mist.finish(p,0,0,0)
+sites=Plots()
 
 
 def roofs_on(a,b,d,w0,H,belt):
@@ -649,21 +612,454 @@ def roofs_on(a,b,d,w0,H,belt):
         L=w0*town.uniform(.694,.903)
         h=H*town.uniform(.743,1.294)
         style=town.choice(['hip','flat','hip','gable','flat'])
-        belt.house(x+w*.5,d+town.uniform(-.267,.249),-.05,w,L,h,round(h/(w0*.281)),
-                   town.choice(walls),'Whitewash' if style=='flat' else town.choice(roofs),
-                   town.uniform(-.182,.281),style=style,rise=.179*w0,
-                   bays=max(2,round(w/.823)),chimneys=0)
+        X,D=x+w*.5,d+town.uniform(-.267,.249)
+        wall=town.choice(walls)
+        roof='Whitewash' if style=='flat' else town.choice(roofs)
+        rot=town.uniform(-.182,.281)
+        # Leave space for cornices, even where an end building is turned.
+        fit=min(1.,(w+.116)/(w*cos(rot)+L*abs(sin(rot))))
+        sites.reserve(X,D,w*fit+.166,L*fit+.166,rot,fixed=True)
+        belt.house(X,D,-.05,w*fit,L*fit,h,round(h/(w0*.281)),wall,roof,
+                   rot,style=style,rise=.179*w0,bays=max(2,round(w/.823)),chimneys=0)
         x+=w+town.uniform(.312,.733)
 
 
-for d,H,w in [(42.892,3.611,2.677),(39.296,3.386,3.013),(35.671,3.861,3.213),
-              (31.818,3.69,3.312),(27.813,3.893,3.511)]:
-    roofs_on(-61,59,d,w,H,farther if d>38 else distant)
-for d,a,b,H in [(23.367,-8,13,3.723),(18.524,-16,16,4.257),(13.836,-21,17,4.189),
-                (8.823,-23,18,4.613),(3.547,-24,16,4.3),(-2.122,-24,17,3.75),
-                (-7.456,-25,16,4.344),(-13.232,-25,15,4.113),(-19.151,-24,15,4.777)]:
-    roofs_on(-55,a,d,4.313,H,nearby)
-    roofs_on(b,55,d,4.316,H,nearby)
+# Two rows of tiled houses lead from Plaka over to the modern city.
+for d,a,b,H in [(-13.232,-25,15,3.6),(-19.151,-24,15,4.1)]:
+    roofs_on(-38,a,d,4.313,H,nearby)
+    roofs_on(b,38,d,4.316,H,nearby)
+
+# North-east over the basin, as from the hill of Philopappos. The Agora lies to the
+# left of the Rock, Lycabettus stands behind its east end, the gardens and the
+# stadium to the right. Penteli closes the plain, Hymettus the right-hand side.
+bd.air(evening='b09ab6',day='9dbcdc')
+athina=bd.City('Athina',1896,start=-9.,near=22.,far=108.,top=.412,level=.03,turn=.46,shrink=.36,
+               cell=(10.6,8.3),storey=.7,pitch=.5,street=.7,haze=(.02,.34),paint=70.)
+polis=dict(walls=('f8f1e4','f3e7d3','fbf8f0','ecdcc4','f6ead6','efd3b6','f4efe6','e3e2dc','f1dcc0'),
+           roofs=('c4673f','b5573a','d27c50'))
+# Outline of the Rock in the frame. The city below it is out of sight.
+brow=[(-14.7,.568),(-12.9,.515),(-11.1,.468),(-9.5,.441),(-7.5,.4285),(-3.6,.421),(2,.4135),
+      (4.5,.415),(7.2,.424),(8.2,.452),(9.3,.492),(10.5,.533)]
+# Parks as (x, d, half width, half depth): Agora, National Garden, Acropolis Museum,
+# Olympieion with the lawns before it, Zappeion, Ardettos and the stadium's approach.
+parks=[(-31,23,10.5,20.5),(22.6,66.5,6.,6.5),(22.,13.,6.6,10.5),(20.6,33,5.6,8.5),(22,43,7.2,8),(25.6,57,7.4,7),
+       (35.6,64,5.8,6.5),(32.,52.,4.6,8.)]
+peak=(15.7,93.)
+
+
+def between(points,u):
+    """Read a line drawn in the frame, from (u, top) points."""
+    for (a,t),(b,s) in zip(points,points[1:]):
+        if a<=u<b:
+            return t+(s-t)*(u-a)/(b-a)
+    return points[0][1] if u<points[0][0] else points[-1][1]
+
+
+def lykavittos(x,d):
+    """Height above the streets of the limestone cone, with the shoulder of its old quarry."""
+    p,q=x-peak[0],d-peak[1]
+    r=hypot(p/(8.9 if p>0 else 7.8),q/7.2)
+    cone=max(0,1-r)**1.25
+    shoulder=.19*exp(-((p-3.8)/1.5)**2-((q+.4)/1.8)**2)
+    crag=.07*noise(Vector((.8*x,.8*d,2.6)))+.05*noise(Vector((1.9*x,1.7*d,7.1)))
+    return 4.75*min(.87,cone+(shoulder+crag)*min(1,4*cone))
+
+
+def suburbs(x,d):
+    """True where the modern city is in sight, clear of the Rock and the temples' skyline."""
+    if d<26 and -27<x<19 or min(hypot(x-a,d-b) for a,b in crest)<9.6 or lykavittos(x,d)>.3:
+        return False
+    z=athina.ground(x,d)
+    u=lens.see(x,d,z)[0]
+    if -4<u<5.6:
+        return 44<d<84      # below the rim from here, in view when the phone is tilted
+    roof=lens.see(x,d,z+4.4*athina.size(d))[1]
+    return any(roof<between(brow,u+o)+.008 for o in (-3.2,-1.6,0,1.6,3.2))
+
+
+def skyline(u,top,parts,angle=0.,ahead=5.,width=3.,**look):
+    """Stand a landmark at a place in the frame and keep its view clear."""
+    x,d=athina.spot(u,top)
+    athina.reserve(x*(1-.004*ahead),d-.6*ahead,width,ahead,.05)
+    athina.put(parts,x,d,angle,**look)
+    return x,d
+
+
+def row(p,x,y,X,Y,n,z,Z,r,m,sides=7):
+    """A line of columns with plain capitals."""
+    for i in range(n):
+        t=i/(n-1)
+        a,b=x+(X-x)*t,y+(Y-y)*t
+        p.vertical(a,b,z,Z-.1*(Z-z),r,m,.84*r,n=sides)
+        p.block(a,b,Z-.05*(Z-z),2.7*r,2.7*r,.1*(Z-z),m)
+
+
+def gable(p,x,y,L,w,z,rise,wall,roof):
+    """A pitched roof along x with a pediment at both ends."""
+    a,b=L/2,w/2
+    ridge=[(x-a,y,z+rise),(x+a,y,z+rise)]
+    for s in (-1,1):
+        eave=[(x-1.02*a,y+s*1.05*b,z-.03*rise),(x+1.02*a,y+s*1.05*b,z-.03*rise)]
+        ring=[eave[0],eave[1],(ridge[1][0]+.02*a,y,z+rise),(ridge[0][0]-.02*a,y,z+rise)]
+        p.face(ring if s<0 else ring[::-1],roof)
+        end=[(x+s*a,y-b,z),(x+s*a,y+b,z),(x+s*a,y,z+rise)]
+        p.face(end if s>0 else end[::-1],wall)
+
+
+def theseion(k=.18):
+    """The temple of Hephaestus, whole up to its roof."""
+    p,stone=city_parts(),'e9cda2'
+    L,w=31.8*k,13.7*k
+    for i in range(3):
+        p.block(0,0,(.2+.36*i)*k,L+(2.4-.8*i)*k,w+(2.4-.8*i)*k,.4*k,'dcc29b')
+    p.block(0,0,4.*k,.7*L,.52*w,6.*k,'b98d63')
+    for s in (-1,1):
+        row(p,-.48*L,s*.46*w,.48*L,s*.46*w,11,1.1*k,6.9*k,.6*k,stone)
+        row(p,s*.48*L,-.28*w,s*.48*L,.28*w,4,1.1*k,6.9*k,.6*k,stone)
+    p.block(0,0,7.7*k,1.01*L,1.01*w,1.6*k,'efd6ae')
+    gable(p,0,0,1.02*L,1.02*w,8.5*k,2.3*k,'e6c79a','c58a62')
+    return p
+
+
+def attalos(L=8.6):
+    """The rebuilt stoa: two storeys of marble columns under a long tiled roof."""
+    p=city_parts()
+    p.block(0,.35,.64,L,1.1,1.28,'ecd9b8')
+    p.block(0,-.21,.64,.97*L,.03,1.16,'8d6c55')
+    p.block(0,-.48,.03,1.01*L,.75,.12,'dcc8a5')
+    row(p,-.485*L,-.74,.485*L,-.74,21,.09,.62,.05,'fbf1dc',6)
+    p.block(0,-.5,.66,L,.62,.08,'f4e4c6')
+    row(p,-.485*L,-.74,.485*L,-.74,21,.7,1.16,.04,'fbf1dc',5)
+    p.block(0,-.5,1.22,L,.64,.12,'f4e4c6')
+    gable(p,0,.05,L,1.8,1.28,.42,'ecd9b8','c4673f')
+    return p
+
+
+def olympieion(k=.16):
+    """Zeus' columns: thirteen at the south-east corner, two alone and one in pieces."""
+    p,s=city_parts(),5.5*.16
+    h,r=17.2*k,.98*k
+    p.block(0,s,.03,12.6*s,3.8*s,.16,'d8bf96')
+    p.block(0,s,.09,12.*s,3.2*s,.1,'e3cda6')
+    stand=[(i,0) for i in range(6,12)]+[(i,1) for i in range(7,12)]+[(10,2),(11,2)]+[(1,0),(2,0)]
+    at=lambda i,j: ((i-5.5)*s,j*s)
+    for n,(i,j) in enumerate(stand):
+        x,y=at(i,j)
+        m=('efd6ab','e6c897','f3dfba')[n%3]
+        p.vertical(x,y,.12,.18+.06*h,1.2*r,m,n=8)
+        p.vertical(x,y,.12+.06*h,.12+.87*h,r,m,.86*r,n=9)
+        lathe(p,x,y,[(.12+.87*h,.86*r),(.12+.95*h,1.32*r),(.12+.965*h,1.5*r)],m,8)
+        p.block(x,y,.12+.985*h,3.*r,3.*r,.035*h,m)
+    z=.12+1.045*h
+    for n,((i,j),(a,b)) in enumerate((((6,0),(9,0)),((10,0),(11,0)),((8,1),(11,1)),((11,0),(11,2)))):
+        (x,y),(X,Y)=at(i,j),at(a,b)
+        t=(2.2-.12*(n==3))*r                                     # the beam across the front lies inside the others
+        p.block((x+X)/2,(y+Y)/2,z,X-x+t,Y-y+t,(.085-.006*(n==3))*h,'e9cfa2')
+    x,y=at(3,0)
+    for i in range(11):                                          # it fell in the storm of 1852
+        p.tube((x+.24*i,y-.12+.05*i,.12+r),(x+.24*i+.19,y-.12+.05*i+.03,.12+r),r,'e2c599',n=8)
+    return p
+
+
+def pyli(k=.15):
+    """Hadrian's Arch, one bay below and three above."""
+    p,m=city_parts(),'efd8b0'
+    a,b,h=6.7*k,3.*k,9.8*k
+    curve=[(b*cos(i*pi/8),6.6*k+b*sin(i*pi/8)) for i in range(9)]
+    polygon(p,[(a,0),(a,h),(-a,h),(-a,0),(-b,0)]+curve[::-1]+[(b,0)],-.16,.32,m)
+    p.block(0,0,h,2.12*a,.4,.6*k,'f7e6c6')
+    for x in (-.86,-.3,.3,.86):
+        p.block(x*a,0,h+3.*k,.17*a,.26,5.6*k,m)
+    p.block(0,0,h+6.2*k,1.96*a,.34,.9*k,'f7e6c6')
+    polygon(p,[(-.36*a,h+6.6*k),(.36*a,h+6.6*k),(0,h+8.3*k)],-.16,.32,m)
+    return p
+
+
+def zappeion(w=6.):
+    """The exhibition hall in the gardens, with its portico and long wings."""
+    p=city_parts()
+    wall=bd.facade('f0d6a6',.3,.4,pane=(.42,.62),frame='fff6e4',lit=.4)
+
+    def box(x,y,L,W,z,Z):
+        ring=[(x-L/2,y-W/2),(x+L/2,y-W/2),(x+L/2,y+W/2),(x-L/2,y+W/2)]
+        for (a,b),(c,d) in zip(ring,ring[1:]+ring[:1]):
+            p.face([(a,b,z),(c,d,z),(c,d,Z),(a,b,Z)],wall)
+    box(0,0,w,1.5,0,.8)
+    frieze(p,0,0,[(.8,w+.14,1.64),(.86,w+.14,1.64),(1.1,w-1.1,.1)],'c4673f')
+    lathe(p,0,1.1,[(0,1.15),(1.,1.15),(1.,1.2),(1.08,1.2),(1.3,.1)],'e9cfa0',16)
+    box(0,-.35,1.9,1.4,0,1.)
+    row(p,-.84,-1.36,.84,-1.36,8,.06,.92,.052,'fff6e4',7)
+    p.block(0,-1.2,.03,2.1,.6,.1,'e8d6b4')
+    p.block(0,-1.1,.98,2.,.64,.14,'fff6e4')
+    polygon(p,[(-1.03,1.05),(1.03,1.05),(0,1.4)],-1.44,1.9,'f7e3bd')
+    return p
+
+
+def vouli(w=4.9,L=3.9,h=1.62):
+    """The old royal palace, now the parliament: a plain block with a Doric porch."""
+    p=city_parts()
+    wall=bd.facade('f2d49c',.29,.5,pane=(.44,.56),frame='fff3da',lit=.42)
+    ring=[(-w/2,-L/2),(w/2,-L/2),(w/2,L/2),(-w/2,L/2)]
+    for (a,b),(c,d) in zip(ring,ring[1:]+ring[:1]):
+        p.face([(a,b,0),(c,d,0),(c,d,h),(a,b,h)],wall)
+    p.block(0,0,h+.05,w+.16,L+.16,.12,'fbe8c4')
+    frieze(p,0,0,[(h+.11,w-.1,L-.1),(h+.36,w-1.2,L-1.2)],'cf8a62')
+    for a,s in ((0,1.),(pi/2,.8)):
+        q=city_parts()
+        half=(L if a==0 else w)/2
+        row(q,-.78*s,-half-.42,.78*s,-half-.42,8,.04,.62,.045,'fff3da',6)
+        q.block(0,-half-.24,.68,1.75*s,.52,.1,'fff3da')
+        polygon(q,[(-.9*s,h),(.9*s,h),(0,h+.36)],-half-.06,.5,'fbe8c4')
+        paint={i:m for m,i in q.slots.items()}
+        turned=[(cos(a)*x-sin(a)*y,sin(a)*x+cos(a)*y,z) for x,y,z in q.vs]
+        for f,i in zip(q.fs,q.ids):
+            p.face([turned[j] for j in f],paint[i])
+    return p
+
+
+def kallimarmaro(w=3.7,L=8.,h=1.25,lanes=.62):
+    """The marble horseshoe of the first modern Games. Its open end faces -y."""
+    p,n=city_parts(),12
+    c=L/2-w/2
+
+    def path(r,z):
+        return [(r,-L/2,z)]+[(r*cos(i*pi/n),c+r*sin(i*pi/n),z) for i in range(n+1)]+[(-r,-L/2,z)]
+
+    def band(a,b,m):
+        for i in range(len(a)-1):
+            p.face([a[i],a[i+1],b[i+1],b[i]],m)
+    p.face(path(lanes+.02,.05),'5d5a5a')
+    p.face([(x*.74,y+(.1 if y<-c else -.12),z+.02) for x,y,z in path(lanes,.05)],'d9b98a')
+    steps=7
+    for i in range(steps):
+        r=lanes+(w/2-lanes)*i/steps
+        R=lanes+(w/2-lanes)*(i+1)/steps
+        z,Z=.05+(h-.05)*i/steps,.05+(h-.05)*(i+1)/steps
+        band(path(r,Z),path(r,z),'dfd2be')
+        band(path(R,Z),path(r,Z),'fffaf0')
+    band(path(w/2+.12,h+.06),path(w/2,h),'efe3cf')
+    band(path(w/2+1.5,-.35),path(w/2+.12,h+.06),'7d7b4c')
+    for s in (-1,1):
+        ring=[(s*lanes,-L/2,0),(s*w/2,-L/2,0),(s*w/2,-L/2,h)]
+        p.face(ring if s>0 else ring[::-1],'efe3cf')
+        ring=[(s*w/2,-L/2,-.3),(s*(w/2+1.5),-L/2,-.35),(s*(w/2+.12),-L/2,h+.06),(s*w/2,-L/2,h)]
+        p.face(ring if s>0 else ring[::-1],'7d7b4c')
+        p.block(s*lanes*.5,-L/2-.4,.2,.1,.1,.4,'f7efe0')
+    return p
+
+
+def mouseio():
+    """The Acropolis Museum. Its glass gallery on top is turned to lie parallel with the Parthenon."""
+    p=city_parts()
+    base=bd.facade('cfc6b8',.42,1.3,pane=(.8,.72),frame='e6dfd2',glass=('4d6470','a9c3cc'),lit=.7)
+    glass=bd.facade('9fb2b8',.3,.8,pane=(.92,.84),frame='dfe3e2',glass=('56707c','b7d0d8'),lit=.85)
+
+    def storey(ring,z,Z,wall,roof):
+        for (a,b),(c,d) in zip(ring,ring[1:]+ring[:1]):
+            p.face([(a,b,z),(c,d,z),(c,d,Z),(a,b,Z)],wall)
+        p.face([(*q,Z) for q in ring],roof)
+    storey([(-2.5,-3.),(2.1,-3.2),(2.7,2.6),(-2.2,3.)],-.1,1.3,base,'d9d2c6')
+    p.block(-2.9,-2.4,1.2,1.7,1.5,.09,'d9d2c6')                    # canopy over the entrance and the old houses
+    for x in (-3.6,-2.9):
+        p.vertical(x,-2.4,0,1.18,.05,'cfc6b8',n=6)
+    a=-.4
+    turned=lambda x,y: (cos(a)*x-sin(a)*y+.1,sin(a)*x+cos(a)*y)
+    storey([turned(x,y) for x,y in ((-1.7,-3.),(1.7,-3.),(1.7,3.),(-1.7,3.))],1.42,2.24,glass,'c9c6bf')
+    storey([turned(x,y) for x,y in ((-1.86,-3.16),(1.86,-3.16),(1.86,3.16),(-1.86,3.16))],2.24,2.34,'e6e1d6','dcd7cc')
+    return p
+
+
+def agios_georgios():
+    """The white chapel on the summit of Lycabettus with its bell tower and terrace."""
+    p,white=city_parts(),'fffaf0'
+    p.block(.1,0,.02,2.3,1.5,.56,'d8c3a2')
+    p.block(.1,-.7,.36,2.3,.08,.16,white)
+    p.block(.2,0,.62,1.2,.74,.68,white)
+    frieze(p,.2,0,[(.96,1.3,.84),(1.2,1.24,.05)],'e2cdb2')
+    lathe(p,.32,0,[(.95,.3),(1.34,.3),(1.34,.34),(1.5,.27),(1.62,.14),(1.67,.01)],white,12)
+    for k in range(8):
+        a=k*pi/4
+        p.block(.32+.3*cos(a),.3*sin(a),1.17,.07,.07,.2,'5b6470')
+    p.block(-.78,-.1,.86,.4,.4,1.16,white)
+    p.block(-.78,-.1,1.24,.16,.42,.26,'5b6470')
+    p.block(-.78,-.1,1.24,.42,.16,.26,'5b6470')
+    frieze(p,-.78,-.1,[(1.44,.48,.48),(1.5,.48,.48),(1.78,.03,.03)],white)
+    p.tube((-.78,-.1,1.76),(-.78,-.1,1.98),.016,'e0ad45',n=4)
+    p.tube((.32,0,1.66),(.32,0,1.86),.016,'e0ad45',n=4)
+    return p
+
+
+def basin():
+    """The city between the hills."""
+    rng=Random(1834)
+    athina.hill(-29.4,40.6,6.4,1.1,5.4)                            # Kolonos Agoraios
+    athina.hill(-25.4,79.,4.4,1.5,4.)                              # Strefi
+    athina.hill(-21.6,99.,9.,2.7,8.)                               # Tourkovounia
+    athina.hill(peak[0],peak[1]+1,10.,.9,8.5)                      # Kolonaki climbs towards the pines
+    athina.hill(37.6,68.5,5.2,1.8,4.6)                             # Ardettos
+    athina.hill(47.,106.,21.,2.,15.)                               # the slopes below Hymettus
+    skyline(-16.4,.4845,theseion(),axis,12.,8.,name='Hephaisteion',haze=.0,flood=.32)
+    skyline(-13.3,.4835,attalos(7.6),-.6,13.,9.,name='Stoa of Attalos',haze=.0,flood=.16)
+    skyline(12.4,.4835,olympieion(),.52,14.,11.,name='Olympieion',haze=.0,flood=.36)
+    skyline(10.2,.4915,pyli(),-.35,6.,3.,name='Hadrian’s Arch',haze=.0,flood=.3)
+    skyline(13.8,.4595,zappeion(),-.22,9.,7.,name='Zappeion',haze=.04,flood=.24)
+    skyline(9.9,.4405,vouli(),-.72,7.,6.,name='Parliament',haze=.08,flood=.26)
+    x,d=athina.spot(17.8,.4535)
+    z=athina.ground(x,d)
+    athina.reserve(x,d,7.2,10.8,-.5)
+    bd.put(kallimarmaro(),'Panathenaic Stadium',x,d,z-.04,-.5,haze=.03,flood=.3,sky=.1)
+    for _ in range(210):                                          # pines on the bank behind the seats
+        t,a=rng.uniform(.12,1.1),rng.uniform(-.75,pi+.75)
+        r=1.97+1.38*t
+        u,v=(r*cos(a),2.15+r*sin(a)) if 0<a<pi else (r if a<0 else -r,2.15-rng.uniform(0,6.))
+        X,D=move(x,d,-.5,u,v)
+        athina.trees.append((X,D,z+1.25-1.6*t,rng.uniform(.2,.36)))
+    athina.reserve(24.2,14.5,7.6,8.6)
+    bd.put(mouseio(),'Acropolis Museum',24.2,14.5,.03,-.12)
+    skyline(12.6,.4245,bd.skyscraper(2.9,1.15,.62,style='ribbon',tone='747b84',pitch=.13,storey=.105),-.5,4.,2.4,
+            name='Athens Tower',haze=.14)
+    skyline(15.6,.4325,bd.skyscraper(1.6,2.9,.55,style='slab',tone='f7f3ea',pitch=.17,storey=.125,podium=False),-.62,4.,3.6,
+            name='Hilton',haze=.1)
+    for u,top,h,w,tone in ((14.3,.4225,1.9,1.1,'efe2cd'),(-14.9,.4225,1.7,1.2,'e6d5bd'),(-19.6,.4275,2.,1.2,'efe4d2'),
+                           (19.6,.4265,1.7,1.3,'f1e4cf')):
+        skyline(u,top,bd.skyscraper(h,w,.6*w,style='slab',tone=tone,pitch=.16,storey=.17),-.4,3.,2.2,name='Pyrgos')
+    # Orthodox churches with tiled domes stand between the apartment blocks.
+    for u,top,h,turn in ((-17.9,.4375,2.6,.2),(-11.9,.4535,1.7,-.3),(-14.6,.4445,1.5,.4),(8.9,.4615,1.7,.3),
+                         (11.2,.4315,1.5,-.2),(16.9,.4425,1.5,.3),(20.2,.4475,1.8,-.3),(18.3,.4305,1.5,.1),(-6.9,.4265,1.4,.2),
+                         (-12.7,.4985,1.3,.6)):
+        skyline(u,top,bd.domed(h,.7*h,wall='f1dfc2',cap='b9603f',wings=1.12,portico=False,drum=.17,turrets=2 if h>2 else 0),
+                turn,2.5,1.8,name='Ekklisia',flood=.28)
+    p=city_parts()                                                # foundations in the Agora
+    for _ in range(34):
+        x,d=rng.uniform(-29.5,-20.5),rng.uniform(25.5,37.5)
+        if athina.plots.fits(x,d,1.2,1.2):
+            a,L=rng.choice((.5,.5+pi/2)),rng.uniform(.4,1.7)
+            h=rng.choice((.07,.1,.16,.3))
+            u,v=cos(a)*L/2,sin(a)*L/2
+            p.face([(x-u-.08*v,d-v+.08*u,h),(x-u+.08*v,d-v-.08*u,h),(x+u+.08*v,d+v-.08*u,h),(x+u-.08*v,d+v+.08*u,h)],'ead6b2')
+            p.face([(x-u,d-v,-.05),(x+u,d+v,-.05),(x+u,d+v,h),(x-u,d-v,h)],'cbb08a')
+    bd.put(p,'Agora',0,0,.03)
+    athina.avenue([(19.7,22.),(18.9,28.),(17.6,45.),(17.2,62.),(20.4,80.),(24.4,104.)],1.5)  # Amalias, Vasilissis Sofias
+    promenade=[(19.7,22.6),(19.6,17.),(19.2,10.),(19.7,3.),(21.4,-4.),(24.6,-10.)]                # the walk below the Rock
+    p=city_parts()
+    for (x,d),(X,D) in zip(promenade,promenade[1:]):
+        for half,z,m in ((.95,.055,'cdbca6'),(.62,.07,'b9a48b')):
+            p.face([(x-half,d,z),(x+half,d,z),(X+half,D,z),(X-half,D,z)][::-1],m)
+    bd.put(p,'Dionysiou Areopagitou',0,0,0)
+    athina.avenue([(-21.4,44.),(-23.,60.),(-27.6,82.),(-31.,106.)],1.3)               # Patision
+
+    def in_park(x,d):
+        return any(((x-a)/p)**2+((d-b)/q)**2<1 for a,b,p,q in parks)
+    spark=athina.spark                                            # no street lamps above the near lawns
+    athina.spark=lambda x,d,height=1.: None if d<40 and in_park(x,d) else spark(x,d,height)
+
+    def quarter(x,d):
+        if in_park(x,d):
+            return 'field'
+        lift=athina.ground(x,d)-athina.base(d)
+        if d>70 and lift>1.15:
+            return rng.choice(('copse','copse','villas') if x<30 else ('quarter','villas','copse'))
+        if d<24:
+            return rng.choice(('old','villas','old','quarter'))
+        u=lens.see(x,d,0)[0]
+        if -4<u<5.6:
+            return 'quarter' if d<70 else 'villas'
+        if -12<u<0:
+            return rng.choice(('quarter','old'))        # nothing tall beside the temples
+        return rng.choice(('quarter','quarter','quarter','old','quarter','estate','square','quarter'))
+    pines_of_lykavittos()
+    # Olives, pines and cypresses in loose groups on the dry grass of the parks.
+    for k,(a,b,p,q) in enumerate(parks):
+        centres=[(a+p*rng.uniform(-.9,.9),b+q*rng.uniform(-.9,.9)) for _ in range(round(p*q/6))]
+        for _ in range(round(p*q*(5 if k==1 else 2.6))):
+            x,d=rng.choice(centres)
+            x,d=x+rng.gauss(0,1.2),d+rng.gauss(0,1.)
+            r=rng.uniform(.3,.62)*athina.size(d)
+            if ((x-a)/p)**2+((d-b)/q)**2<1 and suburbs(x,d) and athina.plots.fits(x,d,r,r) and min(
+                    bd._apart(way,x,d)[0] for way in (athina.roads[0][0],promenade))>1.2:
+                athina.tree(x,d,r)
+    athina.fill(kinds=quarter,where=suburbs,rise=.17,roof=('flat',)*7+('hip',),old=('hip','flat','hip'),
+                lit=.34,lamps=1,glow=.7,leafy=.7,cypress=.14,pines=.26,slabs=(6,7,8),parks=0,squares=0,
+                trees=('5d7040','46612f','7b8a4a','4f6a45'),crops=('9b9560','929058','a39a68'),lawn='8f9058',
+                paving='cdbca6',apron=.5,**polis)
+    athina.stats()
+
+
+def pines_of_lykavittos():
+    """The hill itself: pale crags above the wood, and the road that winds up to the chapel."""
+    tones=[bd._matter(t,athina.haze,athina.sky,shade=.8,grain=2.4,bump=.05)
+           for t in ('d3bfa4','b39d86','8d8658','737a45')]
+    nx,nd=80,58
+    vs,fs,ids=[],[],[]
+    for i in range(nx+1):
+        for j in range(nd+1):
+            x,d=peak[0]-8.6+i*.231,peak[1]-7.9+j*.275
+            h=lykavittos(x,d)
+            vs.append(xyz(x,d,athina.ground(x,d)-.4*(1-min(1,h/.3))+h))
+    n=nd+1
+    for i in range(nx):
+        for j in range(nd):
+            fs.append((i*n+j,i*n+j+n,i*n+j+n+1,i*n+j+1))
+            x,d=peak[0]-8.6+(i+.5)*.231,peak[1]-7.9+(j+.5)*.275
+            h=lykavittos(x,d)/4.1+.2*noise(Vector((.9*x,.9*d,4.4)))
+            steep=hypot(lykavittos(x+.2,d)-lykavittos(x-.2,d),lykavittos(x,d+.2)-lykavittos(x,d-.2))/.4
+            bare=h>.62 or steep>.98
+            ids.append((0 if noise(Vector((1.7*x,1.7*d,9.)))>-.12 else 1) if bare else 2 if h>.34 else 3)
+    mesh('Valley • Lykavittos',vs,fs,tones,indices=ids)
+    rng=Random(1890)
+    at=lambda x,d: athina.ground(x,d)+lykavittos(x,d)
+    for _ in range(900):
+        a,r=rng.uniform(0,6.283),rng.uniform(0,1)**.5
+        x,d=peak[0]+.4+8.6*r*cos(a),peak[1]+7.*r*sin(a)
+        h=lykavittos(x,d)/4.1
+        if h<.05 or rng.random()>(1 if h<.5 else .42 if h<.72 else .1 if h<.9 else 0):
+            continue
+        athina.trees.append((x,d,at(x,d)-.05,rng.uniform(.17,.31)))
+    p=city_parts()
+    bends=[(6.6,-3.6),(3.4,-5.2),(-.6,-5.2),(-4.2,-3.8),(-5.3,-1.9),(-2.6,-3.2),(.6,-3.6),(3.2,-2.9),(1.6,-1.9),(-.9,-1.7),(-1.5,-.5),(-.4,-.6)]
+    path=[]
+    for (a,b),(A,B) in zip(bends,bends[1:]):
+        path+=[(peak[0]+a+(A-a)*t/5,peak[1]+b+(B-b)*t/5) for t in range(5)]
+    for k,((x,d),(X,D)) in enumerate(zip(path,path[1:])):
+        L=hypot(X-x,D-d)
+        u,v=-(D-d)/L*.1,(X-x)/L*.1
+        p.face([(x-u,d-v,at(x,d)+.05),(X-u,D-v,at(X,D)+.05),(X+u,D+v,at(X,D)+.09),(x+u,d+v,at(x,d)+.09)],'e6d2b2')
+        if k%4==1:
+            athina.sparks.append((x,d,at(x,d)+.3))
+    bd.put(p,'Lykavittos road',0,0,0,haze=.14,paint=True)
+    bd.put(agios_georgios(),'Agios Georgios',*peak,at(*peak)-.16,-.12,haze=.06,flood=.5,paint=True)
+
+
+def attica():
+    """The mountains around the plain. Hymettus turns violet when the sun is low."""
+    bare=dict(rock=('b7a08a','7b7180'),cover=('757851','8f8a5c'))
+
+    def range_of(name,tops,d,foot=.426,**look):
+        return bd.mountains(name,[(u,(foot-t)*lens.rise) for u,t in tops],d=d,foot=foot,**look)
+    range_of('Parnitha',[(-31,.39),(-27,.386),(-22.5,.3805),(-20.6,.3765),(-19.2,.3745),(-18.2,.3762),(-16.9,.3755),(-15.6,.3805),
+             (-14.2,.387),(-12.6,.3935),(-10.9,.3985),(-8,.404),(-4,.41),(8,.415),(31,.42)],206.,
+             haze=.44,sky=.12,rugged=.7,treeline=.5,seed=5,detail=.62,**bare)
+    range_of('Penteli',[(-31,.42),(-23,.413),(-14,.4075),(-11.4,.4015),(-9.6,.3945),(-8.,.3855),(-6.9,.3775),(-6.,.3735),(-5.2,.3743),
+             (-4.4,.3798),(-3.4,.3885),(-2.2,.3965),(-.6,.4015),(1.2,.4035),(3.2,.404),(5.2,.4045),(7.4,.406),(9.6,.4095),(13,.415),(31,.42)],180.,
+             haze=.34,sky=.09,rugged=.62,treeline=.4,seed=11,detail=.72,**bare)
+    ymittos=range_of('Ymittos',[(-31,.427),(-10,.4245),(4,.4185),(6.5,.4115),(8.4,.4035),(10,.3945),(11.6,.383),(13.2,.3735),(14.8,.3672),
+             (16.4,.3632),(18,.3612),(19.6,.3615),(21.2,.359),(22.8,.3602),(25,.364),(31,.38)],152.,
+             haze=.26,sky=.06,rugged=.45,soft=True,treeline=.42,seed=17,detail=.72,**bare)
+    p=city_parts()
+    for u,h in ((17.6,.5),(18.1,.72),(18.5,.44)):
+        x,d,z=ymittos.crest(u)
+        p.tube((x,d,z-.1),(x,d,z+h),.022,'c9c4c0',n=4)
+    bd.put(p,'Ymittos masts',0,0,0,haze=.24,paint=True)
+    woods=('5d6b45','7d7d4c')
+    bd.hills('Kaisariani',[(u,(.426-t)*lens.rise) for u,t in ((-31,.428),(-10,.4275),(9,.418),(10.6,.4075),(12.2,.3985),(13.8,.3945),(15.4,.3965),
+             (17.2,.3905),(19.,.3875),(20.8,.3915),(22.4,.387),(26,.39),(31,.396))],d=128.,foot=.426,haze=.17,woods=woods,seed=21,
+             detail=.55,lights=(70,10.,23.))
+    bd.hills('Liosia',[(u,(.426-t)*lens.rise) for u,t in ((-31,.402),(-23.5,.404),(-20.5,.4015),(-18.4,.4055),(-16.2,.403),(-13.6,.4085),
+             (-11.4,.414),(-8,.421),(2,.4275),(31,.428))],d=132.,foot=.426,haze=.25,woods=woods,seed=33,detail=.5,lights=(60,-23.,-12.))
+
+
+basin()
+attica()
 
 group('14  •  The sacred olive and the southern grove')
 wood=Random(85766)
@@ -703,8 +1099,24 @@ def spray(bud,r,h,shade,detail):
             crowns.face([foot,shoulder-v,end,shoulder+v],wood.choice((green,tip,body)))
 
 
+def plant(x,d,z,r):
+    # Leave space at the roots. In the dense districts a tree sometimes
+    # needs to shift slightly along its verge to clear a corner building.
+    for offset in (0.,.33,.68,1.03,1.41,1.83):
+        for i in range(12 if offset else 1):
+            a=pi*.5+i*pi/6
+            u,v=x+offset*cos(a),d+offset*sin(a)
+            if sites.reserve(u,v,2*r+.131,2*r+.131):
+                return u,v,z+grade(v)-grade(d)
+
+
 def olive(x,d,z,h,spread=1,detail=False):
     r=h*.053
+    point=plant(x,d,z,r)
+    if point is None or not in_sight(x,d):
+        return
+    x,d,z=point
+    span=TreeSpan(x,d,z,crowns,branches)
     base=Vector((x,d,z-.111))
     fork=base+Vector((wood.uniform(-.09,.078),-.03,.314))*h
     branches.tube(base,fork,r,'Bark',.629*r,n=6)
@@ -720,9 +1132,15 @@ def olive(x,d,z,h,spread=1,detail=False):
         branches.tube(joint,end,r*.251,'Bark',r*.093,n=4)
         rr=wood.uniform(.141,.216)*h
         spray(xyz(*end),rr*spread,.711*rr,shade,detail)
+    span.finish()
 
 
 def cypress(x,d,z,h,spread=1):
+    point=plant(x,d,z,.023*h*spread)
+    if point is None or not in_sight(x,d):
+        return
+    x,d,z=point
+    span=TreeSpan(x,d,z,crowns,branches)
     shade=wood.choice([(0,1,4),(0,2,4),(1,4,5),(0,1,8),(1,3,13)])
     r=wood.uniform(.066,.104)*h*spread
     branches.vertical(x,d,z-.127,z+.824*h,.214*r,'Bark',.071*r,n=5)
@@ -745,6 +1163,7 @@ def cypress(x,d,z,h,spread=1):
             edge=v*.49
             crowns.face([core,core+edge+up*h*.047,tip,core-edge+up*h*.047],
                         wood.choice((tone,tone,shade[2])))
+    span.finish()
 
 
 # The sacred olive is west of the Erechtheion. Narrow cypresses frame
@@ -804,11 +1223,11 @@ for i in range(27):
 p.draw('Acropolis • flag',*flag,.078)['breeze']=1.
 
 palette=['304173','524b46','bc5446','ecad31','726856','fff0d3','d8534e','5486af']
-walk=[(*site(u,v,.062),n) for u,v,n in [(-38.341,-12.911,2),(-42.78,1.535,1),
+walk=[(*site(u,v,.007/scale),n) for u,v,n in [(-38.341,-12.911,2),(-42.78,1.535,1),
       (-38.7,8.313,3),(-18.529,-18.682,1),(11.524,-18.693,2),(33.415,-18.821,3),
       (-53.711,16.358,3),(-51.147,-10.314,1),(-70.717,2.191,2),(-62.135,-6.751,3)]]
 strollers('Visitors • upper terrace',7822,walk,palette,.379)
-walk=[(*amphitheatre(x,y,.148),n) for x,y,n in [(-4.432,-2.488,2),(-1.811,-3.132,1),
+walk=[(*amphitheatre(x,y,.1375),n) for x,y,n in [(-4.432,-2.488,2),(-1.811,-3.132,1),
       (.159,-2.772,2),(2.131,-2.623,2),(5.13,-3.182,3)]]
 strollers('Visitors • Odeon',7828,walk,palette,.372)
 
@@ -954,6 +1373,7 @@ def tiles(p,w,L,h,r,m,detail):
 
 
 def villa(x,d,w,L,h,a,paint=None,detail=False,levels=2,balcony=False):
+    sites.reserve(x,d,w+.214,L+.214,a,fixed=True)
     m=paint or lane.choice(walls)
     wood=lane.choice(shutters)
     r=lane.uniform(.114,.203)*L
@@ -985,24 +1405,44 @@ def villa(x,d,w,L,h,a,paint=None,detail=False,levels=2,balcony=False):
 # A lane that winds down the hill between the roof ridges. The narrow
 # stone steps stop for landings at each of the small cross streets.
 def roadway(i,j):
-    d=-141+j*.4
-    u=(i/12-1)*(6.774+.559*cos(.48*d))
+    d=-117+j*1.2
+    u=(i/4-1)*(6.774+.559*cos(.48*d))
     return xyz(street(d)+u,d,grade(d)+.044)
 
 
-grid_mesh('Road bed',24,300,roadway,'Traditional cobbles')
-for i in range(61):
-    d=-23.841-i*1.812
-    a=corner(d)
+grid_mesh('Road bed',8,80,roadway,'Traditional cobbles')
+# Each step shares its cross-section with the next one. Independent
+# rectangular flights opened gaps on the outside of the bends.
+def cross_section(d):
     x=street(d)
-    Z=grade(d)+.091
-    p=city_parts()
-    p.block(0,0,.009,3.017,1.883,.09,'Plaster')
-    for s in (-1,1):
-        p.block(s*1.537,0,.04,.153,1.916,.121,'Cut limestone')
+    a=corner(d)
+    return [move(x,d,a,u,0) for u in (-1.609,-1.471,1.471,1.609)]
+
+
+p=city_parts()
+start=-22.935
+going=.604
+upper=cross_section(start)
+for i in range(183):
+    d=start-(i+1)*going
+    lower=cross_section(d)
+    # A two-tread landing at the entrances to the little cross streets.
+    centre_d=d+going*{10:0.,11:1.}.get(i%12,.5)
+    z=grade(centre_d)+.171
     for j in range(3):
-        p.block(0,(1-j)*.586,.032-j*.021,2.941,.59,.139,'Traditional cobbles')
-    p.draw('Plaka • stairway',x,d,Z,a)
+        rim=[lower[j],lower[j+1],upper[j+1],upper[j]]
+        top=z if j==1 else z+.041
+        rings(p,[[(x,y,h) for x,y in rim] for h in (z-.174,top)],
+              'Traditional cobbles' if j==1 else 'Cut limestone')
+    upper=lower
+p.draw('Plaka • stairway',0,0,0)
+treads=BVHTree.FromPolygons(p.vs,p.fs)
+
+
+def tread_height(x,d,level):
+    hit=treads.ray_cast((x,d,1.),(0,0,-1.))[0]
+    return hit.z if hit is not None else level
+
 
 for x,d,w,L,h,a,m in [
         (5.417,-14.426,4.726,3.432,3.277,-.376,'Lemon stucco'),
@@ -1017,7 +1457,9 @@ for x,d,w,L,h,a,m in [
 
 # Irregular pairs of villas flank the central walk. A lower storey
 # opens towards the restaurant terraces in the bends of the staircase.
-blocks=District('Plaka • neighbouring blocks',781,.052)
+blocks=District('Plaka • neighbouring blocks',781,.052,clear=(-56.,14.))
+kerameika={'Clay tile':city_pantiles('Kerameika • red','c4603f','86402b'),'Sun tile':city_pantiles('Kerameika • sun','d9875a','9b5a39'),
+           'Old tile':city_pantiles('Kerameika • old','a95d45','6f3c2d'),'tile':city_pantiles('Kerameika • ochre','c97b4d','8c5232')}
 rows=[-30.861-i*7.396 for i in range(14)]
 frontages=[]
 for j,d in enumerate(rows):
@@ -1034,6 +1476,7 @@ for j,d in enumerate(rows):
             h=lane.uniform(1.817,2.153)
         t=a+lane.uniform(-.111,.122)
         frontages.append((x,entry,w,L,h,t,s))
+        if d<-113: continue
         villa(x,entry,w,L,h,t,detail=True,levels=1 if h<2.21 else 2,
               balcony=h>2.21 and lane.random()<.679)
         if (j+s)%3==0:
@@ -1053,10 +1496,11 @@ for j,d in enumerate(rows):
             if i==0 and abs(X)<17.841:
                 villa(X,e,W,depth,h1,rot,detail=j%4==2,balcony=j%3==1)
             else:
-                blocks.house(X,e,grade(e)-.215,W,depth,h1,round(h1/1.583),
-                             lane.choice(walls),lane.choice(roofs),rot,
-                             style='hip',bays=round(W/1.473),rise=depth*.168,
-                             chimneys=1 if lane.random()<.561 else 0)
+                sites.reserve(X,e,W+.174,depth+.174,rot,fixed=True)
+                look=lane.choice(walls),lane.choice(roofs),lane.random()<.561
+                if in_sight(end,e):
+                    blocks.house(X,e,grade(e)-.215,W,depth,h1,round(h1/1.583),look[0],kerameika[look[1]],rot,
+                                 style='hip',bays=round(W/1.473),rise=depth*.168,chimneys=int(look[2]))
             if i%2==0:
                 olive(X,e-3.188,grade(e-3.188),lane.uniform(2.693,4.821),1.121)
             elif lane.random()<.388:
@@ -1065,13 +1509,13 @@ for j,d in enumerate(rows):
             i+=1
     if j%4==3:
         flush_grove()
-flush_grove()
 
 group('17  •  A chapel in the old quarter')
 limestone('Athenian brick','c28762','8a573d',.19,.091)
 limestone('Cloisonné','ead2a5','bc8d67',.317,.147)
 chapel=(10.587,-11.163)
 chapel_turn=radians(-17.63)
+sites.reserve(*chapel,4.35,4.98,chapel_turn,fixed=True)
 p=city_parts()
 p.block(0,0,.967,4.137,4.723,2.026,'Cloisonné')
 p.block(0,0,1.89,4.312,4.932,.188,'Athenian brick')
@@ -1168,13 +1612,10 @@ flush_grove()
 
 # Broken lines of trees on both sides of the outcrop. A few older ones
 # stand above the eaves, while lower olives shade the stairs.
-for j,(a,b,d) in enumerate([(-46,44,25.616),(-43,43,20.871),(-44,44,16.28),
-                           (-43,44,10.937),(-42,44,5.813),(-43,44,.644),
-                           (-43,44,-4.631),(-42,44,-10.248),(-42,44,-15.941),
-                           (-41,42,-21.942),(-41,42,-26.764)]):
+for j,(a,b,d) in enumerate([(-36,36,-10.248),(-35,36,-15.941),(-34,35,-21.942),(-33,34,-26.764)]):
     x=a+wood.uniform(0,2.431)
     while x<b:
-        if abs(x)>23 or d>18 or x>17 and d>1 or d< -25 and abs(x)>14:
+        if abs(x)>23 or d< -25 and abs(x)>14:
             D=d+wood.uniform(-.455,.347)
             if wood.random()<.327:
                 cypress(x,D,grade(D),wood.uniform(4.183,6.944))
@@ -1209,6 +1650,7 @@ blossoms=Batch([surface('Bracts '+h,h,glow=.068) for h in
 
 def cluster(x,d,z,r,tone):
     # Small angular leaves under the bright paper-like bracts.
+    if d<-106: return
     bud=xyz(x,d,z)
     for j in range(26):
         a=j*2.399
@@ -1268,16 +1710,16 @@ def planter(x,d,z,r,tone):
 
 for x,d,z,t,w,h,m in [
         (3.695,-15.826,.028,-.376,2.219,3.188,3),
-        (6.524,-21.662,.017,.296,3.126,3.719,0),
+        (7.633,-21.732,.017,.296,3.126,3.719,0),
         (2.624,-26.102,-.031,.176,2.361,2.471,3),
         (13.247,-22.163,.016,.179,1.717,2.663,6),
-        (-14.394,-25.076,-.068,-.203,3.141,2.776,0),
-        (-11.318,-24.386,.043,.484,1.313,2.084,9),
+        (-14.394,-25.416,-.068,-.203,3.141,2.776,0),
+        (-11.021,-24.671,-.022,.484,1.313,2.084,9),
         (-15.612,-20.712,.042,-.184,2.221,3.129,3)]:
     trellis(x,d,z,t,w,h,m)
 for i,(x,d,w,L,h,t,s) in enumerate(frontages):
     if i%5 in (2,4): continue
-    u=w*.252*-s
+    u=w*.209*-s
     X,D=move(x,d,t,u,-L*.5-.327)
     trellis(X,D,grade(D)+.054,t,w*.518,h*vine.uniform(.816,1.079),vine.choice([0,0,3,3,6,9]))
 
@@ -1319,6 +1761,7 @@ def terrace(d,s,level,layout):
     X=street(d)
     x=X+s*2.883
     z=grade(d)+.177
+    sites.reserve(x,d,2.38,5.04,a,fixed=True)
     p=city_parts()
     p.block(0,0,-.181,2.229,4.922,.361,'Old mortar')
     p.block(0,0,-.031,2.271,4.973,.087,'Plaster')
@@ -1347,7 +1790,8 @@ def terrace(d,s,level,layout):
         p.block(0,0,1.248,.117,.125,.219,'Warm lantern')
         p.vertical(0,0,1.346,1.521,.014,'Dark iron',n=4)
     p.draw('Plaka • taverna',x,d,z,a)
-    lamp('Taverna • lantern',xyz(x,d,z+1.142),10,.643,'ffc177')
+    if d>-99:  # the lower ones stand below the frame
+        lamp('Taverna • lantern',xyz(x,d,z+1.142),10,.643,'ffc177')
     for k in (-1,1):
         u,v=move(x,d,a,-s*.877,k*2.224)
         planter(u,v,z+.011,.231,level)
@@ -1379,11 +1823,13 @@ blossoms.flush('Trailing flowers')
 group('21  •  The evening walk')
 people=[]
 for i in range(28):
-    d=bistro.uniform(-115,-25)
-    x=street(d)+bistro.uniform(-1.196,1.197)
+    # Place the group across the middle of a tread. Even three abreast
+    # fit between the two risers as the street turns.
+    d=start-(int((start-bistro.uniform(-115,-25))/going)+.5)*going
+    x,d=move(street(d),d,corner(d),bistro.uniform(-1.086,1.087),0)
     u=grade(d)+.171
     people.append((x,d,u,bistro.choice([1,2,2,3])))
-strollers('Plaka • evening walk',6682,people,palette,.563)
+strollers('Plaka • evening walk',6682,people,palette,.563,ground=tread_height)
 
 
 def lantern(x,d,h=1.738):
@@ -1394,23 +1840,26 @@ def lantern(x,d,h=1.738):
     p.vertical(0,0,h*.917,h*.981,.153,'Dark iron',.031,n=6)
     p.vertical(0,0,h*.976,h*1.021,.023,'Brass',.017,n=5)
     p.draw('Plaka • lantern',x,d,grade(d)+.054)
-    lamp('Evening walk',xyz(x,d,grade(d)+h*.881),11,.179,'ffc773')
+    if d>-99:
+        lamp('Evening walk',xyz(x,d,grade(d)+h*.881),11,.179,'ffc773')
 
 
-for i in range(14):
+for i in range(11):
     d=-26.604-i*7.396
     x=street(d)
     if i%5==0:
         lantern(x+1.811,d)
-        lantern(x-1.791,d)
+        if i!=10:  # Here the taverna opens directly onto the steps.
+            lantern(x-1.791,d)
     else:
-        lantern(x+(-1)**i*1.739,d)
+        side=-1 if i==4 else (-1)**i
+        lantern(x+side*1.739,d)
 for x,d in [(13.715,-17.147),(-11.148,-24.218),(1.193,-24.414),(-13.127,-21.411),
-            (-17.771,-14.117),(7.447,-17.139),(12.771,-26.634),(-2.716,-24.61)]:
+            (-17.771,-14.117),(7.447,-17.139),(13.672,-27.227),(-3.52,-24.61)]:
     lantern(x,d,1.484)
 
 for i,(x,d,w,L,h,t,s) in enumerate(frontages):
-    if i%3==0: continue
+    if i%3==0 or d<-95: continue
     lamp('Plaka • house light',xyz(x-s*w*.311,d-L*.5-.81,grade(d)+1.039),7,.453,'ffbd6b')
 for x,d,h in [(-11.789,-15.44,3.71),(1.91,-13.44,4.389),(5.416,-6.831,4.381),
                 (-14.341,-16.141,5.212),(10.62,-16.742,5.639)]:

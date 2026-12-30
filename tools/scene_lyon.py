@@ -921,9 +921,10 @@ def outside(x,d):
             -.073*max(0,d-53)**2+.83*ease((abs(x)-7.4)*.091))
 
 
-grid_mesh('Wooded ridge • hillside streets',136,44,
-          lambda i,j: xyz(i-68,40.727+j*.537,outside(i-68,40.727+j*.537)),'Rosaire')
 skyline=District('Far mansards • Sainte-Foy',583,.361)
+# The same air as on the houses that stand on it. Without it the slope shows as a black line on the last tab.
+grid_mesh('Wooded ridge • hillside streets',136,44,
+          lambda i,j: xyz(i-68,40.727+j*.537,outside(i-68,40.727+j*.537)),skyline.tone('Rosaire'))
 suburbs=District('Saint-Just • rooftops',313,.216)
 streets=District('Vieux Lyon • traboules',1142,.122,spaced_dormers=True)
 town=Random(54812)
@@ -1731,7 +1732,7 @@ blossoms.flush('Trailing flowers • magnolia beds')
 group('24  •  The Presqu’île')
 # The lower blocks on the long side of the square carry the shutters
 # and iron balconies of the surrounding streets.
-presquile=District('Presqu’île • rooftops',3913,.067,spaced_dormers=True)
+presquile=District('Presqu’île • rooftops',3913,.067,spaced_dormers=True,clear=(-46.,20.))
 slates=['Rhone slate','Célestins • zinc','Penitents • slate']
 ochres=['Golden ochre','Milk white','Rose plaster','Apricot','Warm cream',
         'Blush','Yellow stone','Pale yellow','Grey green','Powder']

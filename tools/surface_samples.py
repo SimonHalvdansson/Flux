@@ -73,14 +73,14 @@ def intervals(start, end):
     return ids, np.arange(len(ids)) - offset[ids]
 
 
-def raster(points, faces, width, height):
+def raster(points, faces, width, height, rows_each=8192):
     """Interpolate depth or other attributes at the covered pixel centres."""
     tri = points[faces]
     tri = np.take_along_axis(tri, tri[:,:,1].argsort(axis=1)[:,:,None], axis=1)
     y = np.clip(np.ceil(tri[:,:,1]-.5), 0, height).astype(int)
     rows, lines = intervals(y[:,0], y[:,2])
-    for start in range(0, len(rows), 8192):
-        i, v = rows[start:start+8192], lines[start:start+8192]
+    for start in range(0, len(rows), rows_each):
+        i, v = rows[start:start+rows_each], lines[start:start+rows_each]
         side = (v >= y[i,1]).astype(int)
 
         def edge(a, b):

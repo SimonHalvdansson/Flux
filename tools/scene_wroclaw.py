@@ -7,13 +7,15 @@ and projecting balconies share the same building in both orientations.
 from math import hypot, radians
 from random import Random
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
-from city_districts import District, ridge
+from city_districts import District
+from city_kit import city_pantiles
 from hillside import aim_camera, foliage, key, moments
 
 pitch = 9.814
 sight = radians(pitch)
 distance = focus*1.318
-aim_camera(xyz(0,-distance*cos(sight),4.387+distance*sin(sight)),pitch,346)
+aim_camera(xyz(0,-distance*cos(sight),4.387+distance*sin(sight)),pitch,480)
+import backdrop as bd
 axis = radians(31.449)
 terrace = .086
 
@@ -446,14 +448,9 @@ def campanile():
 surface('Rynek paving','c6b3a6',.72,texture=('9a8f89',(18,18,12),.011))
 
 
-def grade(d):
-    return -.158*max(0,d-18.761)-.263*max(0,d-31.613)
-
-
 def square():
     group('07  •  Rynek')
-    grid_mesh('Road bed',36,74,lambda i,j:xyz(3.5*i-63,j*2.714-113,grade(j*2.714-113)),
-              'Rynek paving')
+    grid_mesh('Road bed',62,42,lambda i,j:xyz(*rynek(3.5*i-108.5,j*3.5-137.8),0.),'Rynek paving')
     b = city_parts()
     b.block(0,5.021,.023,10.628,11.835,.041,sand)
     b.block(0,5.057,.063,10.417,11.619,.046,light)
@@ -748,51 +745,64 @@ def merchants():
 
 walls = ('cream','e8b987','e29877','efdcad','a2b59c','d2aca6','ddad83',
          'f3b069','white','e4cdb2','bb8766','ce875b','c6aa7a','c7796a')
-street_roofs = ('tile','b56043','9a452d','bd6b43','slate','9e5240','tile','985540')
-quarters = [District(name,seed,haze) for name,seed,haze in (
-    ('Sukiennice',461,.084),('Oławska',914,.187),('Stare Miasto',315,.27),
-    ('Odra',127,.39),('Lower Silesia',819,.52))]
+street_roofs = ('tile',city_pantiles('Dachówka • jasna','b56043','7f3d28'),city_pantiles('Dachówka • ciemna','9a452d','662a1c'),
+                city_pantiles('Dachówka • miodowa','bd6b43','86452a'),'slate',city_pantiles('Dachówka • stara','9e5240','6d3426'),
+                'tile',city_pantiles('Dachówka • brunatna','985540','673626'))
+quarters = [District('Sukiennice',461,.084,roof_course=.12,clear=(-46.,20.))]
+town = bd.City('Stare Miasto',3614,start=-24.,near=16.,far=100.,level=-.03,top=.437,turn=axis,
+               cell=(9.4,8.3),storey=.6,pitch=.43,haze=(.05,.5))
 
 
-def districts():
-    group('10  •  Stare Miasto')
+def horizon():
+    """The camera looks west-north-west. The south, with Sky Tower and the Sobótka massif,
+    lies on the left. St Elizabeth's and the Odra are on the right."""
+    group('10  •  Wrocław po Sudety')
+    for u,v,w,l,a in ((0,5.4,13.4,17.4,0),(25.5,3.4,42.,9.6,0),(-30.,2.4,38.,8.4,-.1725)):
+        town.reserve(*rynek(u,v),w,l,axis+a)
+    # The river runs straight away from the viewer behind the northern houses. Only that
+    # reach of it clears their roofs.
+    town.river([(62.,24.),(26.,24.),(16.,30.),(13.4,44.),(13.4,60.),(12.4,75.),(2.,87.),(-22.,93.),(-60.,95.)],8.6)
+    town.island(14.6,69.5,5.,6.4,.1,trees=16)
+    town.avenue([(-44.,14.),(-17.,27.),(3.,34.),(10.,40.),(28.,49.),(60.,52.)],1.5)
+    st_elizabeth()
+    island_spires()
+    def skyline(u,top,parts,turn=.4,**look):
+        town.put(parts,*town.spot(u,top),turn,**look)
+    skyline(-8.2,.4415,bd.skyscraper(6.6,1.2,style='round',pitch=.13,storey=.17),name='Sky Tower')
+    skyline(-7.45,.4425,bd.skyscraper(2.9,1.4,.9,pitch=.13,storey=.17),name='Sky Tower • biura')
+    skyline(-12.6,.452,bd.church(4.6,2,wall='brick',head='needle',cap='slate'),1.1,name='Św. Jan Chrzciciel',flood=.3)
+    skyline(-6.1,.4555,bd.tower(3.9,.9,head='tent',top=1.25,cap='tile',clock=False),name='Wieża Ciśnień',flood=.4)
+    skyline(-5.5,.4445,bd.stadium(3.2,2.6,.6,masts=0,tone='dcdcd8'),name='Stadion',flood=.5)
+    for i in range(6):
+        skyline(11.4+1.15*i,.4475-.0008*(i%3),bd.skyscraper(2.9+.2*(i%2),.95,.8,style='slab',tone='d8cbb9',pitch=.13,storey=.16),
+                axis,name='Manhattan')
+    for u,h in ((4.4,3.6),(4.9,4.)):
+        skyline(u,.4405,bd.chimney(h),name='Elektrociepłownia')
+    town.put(bd.bridge(9.6,1.9,'suspension',tone='5f7480',pylon='c2b29a',deck=.3),13.4,58.,.02,name='Most Grunwaldzki',sink=.3,flood=.5)
+    town.put(bd.church(2.9,1,wall='brick',head='tent',cap='tile'),8.4,71.,.7,name='Najświętsza Maria na Piasku',flood=.35)
+    x,d = town.spot(2.9,.4385)
+    town.put(bd.bridge(8.,3.6,'stayed',tone='d9d7d2',deck=.2),x,d,.12,name='Most Rędziński',flood=.3)
     r = Random(3614)
-    for j in range(19):
-        v = 9.739+j*3.341
-        u = -41+r.uniform(.784,1.551)
-        while u<65:
-            w = r.uniform(1.746,3.342) if j<4 else r.uniform(2.124,3.939)
-            m = u+w*.5
-            u += w+r.uniform(.209,.448)+(r.uniform(.619,1.857) if r.random()<.11 else 0)
-            a = axis+r.uniform(-.067,.067)
-            line = v+r.uniform(-.102,.104)
-            dep = r.uniform(1.81,2.648)
-            x,d = rynek(m,line)
-            if d>45.732 or abs(x)>35.987+.189*d:
-                continue
-            if j==0 and abs(m)<5.993+w/2:
-                continue
-            if 2<=j<=5 and abs(m+6.616)<3.864+w/2:
-                continue
-            if j<4 and abs(m-29.81)<3.833+w/2:
-                continue
-            tier = min(4,max(0,int((d+4.)/9.25)))
-            floors = r.randint(3,5)
-            rise = r.uniform(.397,.987)
-            z = grade(d+.541*hypot(w,dep))-.067
-            h = floors*r.uniform(.511,.689)+grade(d)-z
-            if abs(x)<10.864:
-                # Clear a band of sky above the great patterned roof.
-                h = min(h,4.934-.154*d-z+1.172-rise)
-            if h<1.437:
-                continue
-            tone = r.choice(walls)
-            roof = r.choice(street_roofs) if abs(x)>9.118 else r.choice(('slate','64727a','906961'))
-            quarters[tier].house(x,d,z,w,dep,h,floors,tone,roof,a,rise=rise,
-                                 bays=max(3,round(w*1.764)),style=r.choice(('hip','front','gable')),
-                                 dormers=tier<2,chimneys=int(tier<4),trim=r.choice(('cream','white','linen')))
-    ridge('Lower Oder',184,63,-3.636,.688,.639,('859875','846969'),trees=215)
-    ridge('Sudetes',844,80,-5.853,1.469,.811,('767893','797895'),trees=73)
+    def kinds(x,d):
+        # The promenade on the old ramparts rings the medieval town.
+        if d<21.+.12*x:
+            return 'old'
+        if d<30.+.12*x:
+            return r.choice(('park','park','quarter'))
+        if d<66.:
+            return r.choice(('quarter','quarter','quarter','quarter','park','square'))
+        return r.choice(('estate','villas','estate','villas','park','industry'))
+    town.fill(kinds=kinds,where=lambda x,d: local(x,d)[1] > 9.,leafy=.8,
+              walls=('f0dcb8','e8b987','d9967a','efe6d6','c7796a','cbb58f','b3b8a4'),lamps=7,apron=.5)
+    town.stats()
+    # Ślęża stands alone on the plain, in front of the Owl and the Giant Mountains.
+    bd.mountains('Karkonosze',[(-34,1.5),(-27,2.1),(-22,1.7),(-17.5,2.4),(-14,1.9),(-10.4,2.9),(-9.4,2.2),(-5.4,2.1),
+                 (-3.2,2.5),(-1.2,2.),(1.6,2.2),(5,1.5),(7.4,1.6),(10,1.05),(15,.65),(21,.4),(34,.3)],d=205.,foot=.4345,
+                 haze=.5,sky=.14,rugged=.62,snow=1.8,treeline=.55,seed=11)
+    bd.hills('Góry Sowie',[(-34,1.2),(-25,1.5),(-19,1.05),(-15.5,1.3),(-12,.8),(-3.5,1.),(0,1.2),(5,.75),(9,.35),(34,.3)],
+             d=180.,foot=.4355,haze=.43,sky=.1,seed=4)
+    bd.hills('Ślęża',[(-34,.15),(-16,.3),(-13.4,.9),(-11.6,.7),(-9.4,1.6),(-6.8,2.75),(-5.2,1.7),(-2.6,.6),(.5,.25),
+             (8,.2),(12.5,.45),(17,.65),(22,.4),(34,.5)],d=160.,foot=.4365,haze=.3,seed=2,rugged=.42,lights=70,spread=3.4)
 
 
 def distant_roof(b,w,h,r,length,patterned=False):
@@ -820,7 +830,8 @@ def st_elizabeth():
         b.block(-1.332,y+.524,3.596,.118,.137,1.668,soot)
     for i in range(4):
         lancet(b,-1.094+i*.851,-3.929,.884,.479,2.115,'curtain',ornate=False)
-    quarters[2].finish(b,*rynek(-6.616,21.416),-.159,axis)
+    p,q = town.spot(2.9,.5035)
+    town.put(b,*rotate(p,q,axis,2.38,2.04),axis,name='Św. Elżbieta • nawa',haze=.16,flood=.2,scale=1.1)
     b = city_parts()
     b.block(0,0,3.266,1.653,1.657,6.842,brick)
     for z in (3.077,4.643,5.117,6.421,6.596):
@@ -839,8 +850,7 @@ def st_elizabeth():
         b.vertical(.3*cos(pi*i/4),.3*sin(pi*i/4),7.597,7.993,.041,copper,n=5)
     lathe(b,0,0,[(7.976,.378),(8.146,.347),(8.324,.136),(8.548,.054)],patina,12)
     gold_ball(b,0,0,8.593,.073)
-    quarters[2].finish(b,*rynek(-8.779,19.561),-.11,axis)
-    wash('St Elizabeth',(-10.29,17.484,4.218),(-8.839,19.332,6.529),23.684,.991)
+    town.put(b,p,q,axis,name='Św. Elżbieta • wieża',haze=.13,flood=.35,scale=1.2)
 
 
 def island_spires():
@@ -869,7 +879,7 @@ def island_spires():
                 fleuron(b,x+i*.536,-3.239+j*.54,5.647,.874,patina)
         lathe(b,x,-3.239,[(5.649,.729),(6.081,.421),(8.61,.063)],patina,8,pi/8)
         b.vertical(x,-3.239,8.547,8.932,.023,gilt,n=6)
-    quarters[3].finish(b,*rynek(29.81,14.171),-1.142,axis)
+    town.put(b,14.9,69.,axis+.2,name='Katedra na Ostrowie Tumskim',flood=.45,scale=.56)
 
 
 def local(x,d):
@@ -903,8 +913,13 @@ def streets():
                     continue
                 d = t+r.uniform(-.257,.256)
                 w,h = r.uniform(3.864,4.594),r.uniform(3.343,4.826)
-                quarters[0].house(x,d,-.016,w,4.447,h,4,r.choice(walls),r.choice(street_roofs),
-                                  .037*side,style='hip',bays=4,dormers=True)
+                tint,roof = r.choice(walls),r.choice(street_roofs)
+                if (i+j)%3 != 2:
+                    # Gabled merchants' houses, like the rows in the middle.
+                    u,v = local(x,d-2.22)
+                    kamienica(u,v,.037*side-axis,w,4.447,h,4,4,(3*i+j)%4,tint,roof,911+37*i+101*j+side,detail=False)
+                else:
+                    quarters[0].house(x,d,-.016,w,4.447,h,4,tint,roof,.037*side,style='hip',bays=4,dormers=True)
 
 
 surface('Rose granite','bd9084',.72,texture=('7e645c',(9,14,4),.006))
@@ -1305,19 +1320,6 @@ def chestnuts():
     for i,(x,d,h) in enumerate(near):
         chestnut(x,d,0,h,i%4,detail=2 if d< -15.344 else 1,pot=True)
     r = Random(84)
-    for row in range(13):
-        v = 11.41+row*3.341
-        for j in range(20):
-            u = -30.294+3.647*j+r.uniform(-1.071,1.047)
-            if row in (1,2,3,4) and abs(u+6.616)<4.261:
-                continue
-            if row<=2 and abs(u-29.81)<3.882:
-                continue
-            x,d = rynek(u,v)
-            if abs(x)>34.317 or d>38.161:
-                continue
-            h = r.uniform(2.214,3.964)
-            chestnut(x,d,grade(d)-.056,h,r.choice((1,2,3)),detail=0)
     for x,d,h in ((-8.791,2.24,3.17),(-11.416,3.617,4.026),(-15.216,.717,4.097),
                   (-17.163,-4.543,4.354),(-14.811,-5.67,3.621),(-11.422,-1.035,3.627),
                   (-23.714,-10.762,3.183),(-26.068,-9.853,4.34),(-9.233,-1.677,2.71)):
@@ -1449,9 +1451,7 @@ def walkers():
 ratusz()
 square()
 merchants()
-districts()
-st_elizabeth()
-island_spires()
+horizon()
 streets()
 paving()
 stone_pillar()

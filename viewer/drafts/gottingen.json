@@ -1,0 +1,71 @@
+{
+ "catalog": {
+  "id": "gottingen",
+  "name": "Göttingen",
+  "description": "The goose girl on the market square",
+  "collection": "Cities",
+  "portraitBias": -0.18,
+  "landscapeBias": 0.118,
+  "landscapeShift": -0.044,
+  "perspectiveDistance": 190
+ },
+ "sky": {
+  "seed": 1158,
+  "sun_z": 10.37,
+  "sun_x": -4.7,
+  "tint": "7fa5da",
+  "evening": [
+   "74abe4",
+   "ffbf8c",
+   "fc8886",
+   17,
+   0.693
+  ],
+  "night": [
+   "133263",
+   "4d5d81",
+   "a56a73"
+  ],
+  "depth": 1.44
+ },
+ "landmarks": [
+  [
+   0,
+   -2.5,
+   6.47
+  ],
+  [
+   0,
+   -2.5,
+   4.05
+  ],
+  [
+   -2.86,
+   -2.5,
+   0.97
+  ],
+  [
+   2.86,
+   -2.5,
+   0.97
+  ],
+  [
+   -4.95,
+   3.7,
+   5.2
+  ],
+  [
+   4.05,
+   4.1,
+   5.2
+  ]
+ ],
+ "rows": [
+  -39.5,
+  -21.6,
+  1.7,
+  5.3,
+  8.4,
+  11.7
+ ]
+}

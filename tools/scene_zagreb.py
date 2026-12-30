@@ -3,13 +3,20 @@
 The coloured roof is laid out tile by tile. The two heraldic designs are
 drawn at roof scale so the front, the gable and the tower move separately
 as the camera passes across them.
+
+The view is due north, about 1 degree, from the air above Ilica (45.8112 N, 15.9735 E).
+East is on the right, where the choir and the bell tower of St Mark's stand. The evening
+sun belongs on the left. Behind the church lie the priests' tower (6 degrees), Mirogoj (20),
+the summit of Sljeme (-11) and Medvedgrad (-21). Mirogoj and the castle are drawn some 18
+degrees nearer the middle, the summit 10 and the cathedral (53) fifty. St Catherine's of
+the Jesuits lies south of the square, beside Lotrščak, so it has no place in the distance.
 """
 from math import hypot, radians, tau
 from random import Random
 
-from city_districts import District, ridge
+from city_districts import District
 from city_kit import city_bond, city_material, roof_trim
-from city_plots import Plots, fit_plot
+from city_plots import Plots
 from civic import arch, archivolt, frieze, lathe, polygon, strollers
 from hillside import aim_camera
 
@@ -17,6 +24,9 @@ pitch, distance, target = 15.731, 229.841, 5.108
 aim_camera(xyz(0, -distance*cos(radians(pitch)), target+distance*sin(radians(pitch))),
            pitch, 350.)
 sc['orbit_target'] = tuple(xyz(0., 0., target))
+
+import backdrop as bd
+sight = bd.Lens()
 summer = Random(1904)
 uniform = summer.uniform
 choice = summer.choice
@@ -430,8 +440,11 @@ group('14  •  Trg svetog Marka')
 edge = [(-63.823,-19.847),(-2.358,-19.847),rail(-2.737,0)[:2],
         rail(2.737,0)[:2],(4.139,-19.847),(63.823,-19.847)]
 floor = city_parts()
+def far_kerb(x):
+    """Behind the houses on the north side of the square, where the paving ends."""
+    return .243+(14.4+(x+.914)*sa)/ca
 for (x,d),(xx,dd) in zip(edge,edge[1:]):
-    floor.face([(x,d,0),(xx,dd,0),(xx,29.177,0),(x,29.177,0)],road)
+    floor.face([(x,d,0),(xx,dd,0),(xx,max(dd,far_kerb(xx)),0),(x,max(d,far_kerb(x)),0)],road)
 floor.draw('Hand-laid limestone paving',0,0,0)
 
 
@@ -574,64 +587,209 @@ for k,y in [(-2,12.823),(2,12.926)]:
     old_town.house(*square(k*6.366-.318,y),0,6.073,5.124,3.888,3,choice(walls),choice(roofs),
                    turn,style='hip',rise=1.366,bays=5,chimneys=2,roof_detail=True)
 
-group('16  •  Kaptol')
-# Pairs of lacy pierced stone steeples identify the lower hill of Kaptol.
-# Cluster the surrounding roofs at the nave so the far block has real depth.
-kaptol = District('Kaptol • katedrala',68,.238)
-cathedral = city_parts()
-for u in [-1,1]:
-    x = .818*u
-    cathedral.block(x,0,3.16,1.146,1.267,6.281,'cream')
-    for v in [-1,1]:
-        cathedral.block(x+.527*v,-.572,3.211,.24,.264,6.382,'joinery')
-        cathedral.vertical(x+.527*v,-.572,6.373,7.35,.174,'joinery',.026,n=5)
-    for h in [2.737,4.52,6.1]:
-        cathedral.block(x,0,h,1.351,1.483,.107,'joinery')
-        for j in [-1,1]:
-            arch(cathedral,x+j*.17,-.671,h-1.397,.213,1.216,.153,'smoke',5)
-    for j in range(8):
-        a = (j+.5)*pi/4
-        cathedral.vertical(x+.504*cos(a),.504*sin(a),6.23,7.34,.071,'joinery',n=5)
-        cathedral.tube((x+.532*cos(a),.532*sin(a),7.33),(x+.038*cos(a),.038*sin(a),9.964),
-                       .039,'joinery',.012,n=4)
-    cathedral.vertical(x,0,6.236,7.35,.437,'slate',.399,n=8)
-    cathedral.vertical(x,0,7.289,9.918,.51,'stone',.043,n=8)
-    cathedral.vertical(x,0,9.867,10.309,.029,'bronze',n=4)
-    cathedral.tube((x-.128,0,10.147),(x+.128,0,10.147),.024,'bronze',n=4)
-cathedral.block(0,1.986,1.751,3.436,4.131,3.522,'joinery')
-frieze(cathedral,0,1.986,[(3.452,3.512,4.357),(5.568,.074,4.357)],'zinc')
-kaptol.finish(cathedral,8.765,20.931,-1.151,-.416)
-# These three rows stand on the square's plateau. Keep them at their
-# actual depth so the lip of the plateau never slides across the houses.
-back = District('Grič • podgrađe',74,.179)
-orchards = []
+group('16  •  Kaptol i Medvednica')
+# Rows of equal houses used to fill this ground. Their draws still set out the streets in front.
+orchards = 0
 for j in range(3):
     for k in range(-13,14):
         x = k*4.826+(1 if j%2 else -1)*1.135
         d = 17.769+5.271*j+uniform(-.413,.49)
         if abs(x-8.741)<3.571 and abs(d-22.131)<4.1 or -(x+.914)*sa+(d-.243)*ca<16.35:
             continue
-        h = uniform(2.398,5.441)-.82*j+.65*sin(x*.432)
+        uniform(2.398,5.441)
         if (k-2*j)%4==2:
-            orchards.append((x,d))
+            orchards += abs(x)<=39.1
         else:
-            wall,cover,a = choice(walls),choice(roofs),uniform(-.069,.076)
-            w,b = fit_plot(4.794,4.33,a,.101)
-            back.house(x,d,-1.673,w,b,h+1.673,4,wall,cover,a,
-                       style=choice(['hip','gable']),rise=uniform(.766,1.213),bays=4,chimneys=1)
-for j,(d,z,haze) in enumerate([(33.277,2.363,.358),(41.06,.894,.493),(49.637,-.581,.632)]):
-    top = ridge('Valley • Sljeme '+str(j),51+25*j,d,z,.877+j*.564,haze,
-                ['51603d','3d6543','a1954a','829149','657e48','465f44'],trees=146)
-    if j==0:
-        hillside_height = top
-    if j==2:
-        antenna = city_parts()
-        x = -9.971
-        mast = District('Valley • Sljeme TV',60,.714)
-        antenna.vertical(0,0,0.,1.664,.083,'joinery',.042,n=7)
-        antenna.vertical(0,0,1.623,2.566,.046,'linen',.014,n=5)
-        antenna.vertical(0,0,1.261,1.483,.247,'zinc',.191,n=9)
-        mast.finish(antenna,x,d,top(x,d)-.11)
+            choice(walls),choice(roofs),uniform(-.069,.076),choice(['hip','gable']),uniform(.766,1.213)
+
+
+def katedrala():
+    """The cathedral from the south-west: two pierced steeples, the west front between them,
+    and the long nave with its buttresses."""
+    b = city_parts()
+    for u in [-1,1]:
+        x = .818*u
+        b.block(x,0,3.16,1.146,1.267,6.281,'cream')
+        for v in [-1,1]:
+            b.block(x+.527*v,-.572,3.211,.24,.264,6.382,'joinery')
+            b.vertical(x+.527*v,-.572,6.373,7.35,.174,'joinery',.026,n=5)
+        for h in [2.737,4.52,6.1]:
+            b.block(x,0,h,1.351,1.483,.107,'joinery')
+            for j in [-1,1]:
+                arch(b,x+j*.17,-.671,h-1.397,.213,1.216,.153,'smoke',5)
+        for j in range(8):
+            a = (j+.5)*pi/4
+            b.vertical(x+.504*cos(a),.504*sin(a),6.23,7.34,.071,'joinery',n=5)
+            b.tube((x+.532*cos(a),.532*sin(a),7.33),(x+.038*cos(a),.038*sin(a),9.964),
+                   .039,'joinery',.012,n=4)
+        b.vertical(x,0,6.236,7.35,.437,'slate',.399,n=8)
+        b.vertical(x,0,7.289,9.918,.51,'stone',.043,n=8)
+        b.vertical(x,0,9.867,10.309,.029,'bronze',n=4)
+        b.tube((x-.128,0,10.147),(x+.128,0,10.147),.024,'bronze',n=4)
+    # The west front: portal, rose window and a steep gable.
+    b.block(0,-.12,2.2,.62,1.1,4.4,'cream')
+    polygon(b,[(-.4,4.38),(.4,4.38),(0,5.75)],-.68,.3,'joinery')
+    bd._pane(b,0,0,0,.69,0,.02,.46,1.12,'smoke',True)
+    b.face([(.24*cos(i*pi/6),-.69,3.1+.24*sin(i*pi/6)) for i in range(12)],'smoke')
+    b.block(0,4.35,1.88,2.5,7.7,3.76,'cream')
+    frieze(b,0,4.35,[(3.72,2.62,7.8),(5.42,.07,7.8)],'7a6f68')
+    for u in [-1,1]:
+        b.block(1.66*u,4.25,1.16,.86,7.2,2.32,'cream')
+        b.add([(2.13*u,.62,2.27),(2.13*u,7.9,2.27),(1.22*u,7.9,2.98),(1.22*u,.62,2.98)],
+              [(0,1,2,3) if u>0 else (3,2,1,0)],'867a71')
+        for i in range(7):
+            y = 1.05+i*1.07
+            b.block(2.15*u,y,1.32,.26,.2,2.64,'joinery')
+            b.vertical(2.15*u,y,2.62,3.22,.1,'joinery',.02,n=4)
+            if i<6:
+                bd._pane(b,0,0,u*pi/2,2.095,u*(y+.535),.52,.36,1.36,'smoke',True)
+                bd._pane(b,0,0,u*pi/2,1.256,u*(y+.535),3.02,.3,.6,'smoke',True)
+    lathe(b,0,8.2,[(0,1.27),(3.7,1.27)],'cream',10)
+    lathe(b,0,8.2,[(3.7,1.33),(5.3,.05)],'7a6f68',10)
+    return b
+
+
+def popov_toranj():
+    """The priests' tower of 1247 with the dome of the observatory on its flat roof, and the
+    convent of the Poor Clares beside it."""
+    b = city_parts()
+    pale = 'e9dcc3'
+    b.block(0,0,2.55,1.9,1.9,5.1,pale)
+    for i in (-1,1):
+        for j in (-1,1):
+            b.block(.93*i,.93*j,2.55,.2,.2,5.1,'stone')
+    for k in range(4):
+        for z,u,h in ((1.5,0.,.42),(3.,-.36,.42),(3.,.36,.42),(4.3,0.,.5)):
+            bd._pane(b,0,0,k*pi/2,.956,u,z,.26,h,'smoke')
+        b.block(*bd._turned(0,0,k*pi/2,0.,1.02),5.36,*((2.12,.07) if k%2==0 else (.07,2.12)),.34,'e8dcc4')
+    b.block(0,0,5.12,2.14,2.14,.12,'stone')
+    lathe(b,.14,.1,[(5.1,.66),(5.62,.66)],pale,16)
+    lathe(b,.14,.1,[(5.6+.7*sin(a),.72*cos(a)) for a in (0.,.3,.6,.9,1.2,1.5)],'9db3b0',16)
+    b.block(.14,-.36,5.98,.2,.62,.5,'cool')
+    for x,w,l,h in ((-3.3,4.7,1.7,2.3),(2.6,3.2,1.5,2.)):
+        b.block(x,.3,h/2,w,l,h,'f0d9ae')
+        frieze(b,x,.3,[(h,w+.16,l+.2),(h+.78,w-1.1,.05)],'redtile')
+        for i in range(round(w/.5)):
+            for z in (.4,1.25):
+                bd._pane(b,x,.3,0.,l/2+.01,((i+.5)/round(w/.5)-.5)*w,z,.2,.36,'cool',steps=2)
+    return b
+
+
+def mirogoj():
+    """Bollé's entrance to the cemetery: the domed chapel between long arcades with a dome on every pavilion."""
+    b = city_parts()
+    wall,trim,patina = 'e6cf9f','f4ebd8','79ab95'
+    for s in (-1,1):
+        b.block(s*1.9,0,.24,2.7,.34,.48,wall)
+        b.block(s*1.9,0,.5,2.76,.4,.05,trim)
+        for i in range(10):
+            bd._pane(b,0,0,0.,.175,s*(.68+i*.265),.02,.16,.36,'smoke')
+        for x in (.98,1.66,2.34,3.05):
+            b.block(s*x,-.02,.34,.26,.42,.68,trim)
+            lathe(b,s*x,0,[(.68,.14),(.8,.14)],trim,8)
+            bd._head(b,s*x,0,.8,.27,.36,'dome',patina,trim)
+        lathe(b,s*.42,-.22,[(0,.12),(.92,.12)],trim,8)
+        bd._head(b,s*.42,-.22,.92,.24,.36,'dome',patina,trim)
+    b.block(0,0,.42,.92,.6,.84,wall)
+    bd._pane(b,0,0,0.,.31,0.,0.,.26,.6,'smoke')
+    lathe(b,0,.05,[(.82,.36),(1.2,.36),(1.2,.4),(1.25,.4)],trim,14)
+    for k in range(8):
+        bd._pane(b,0,.05,k*pi/4,.352,0.,.9,.11,.24,'cool')
+    bd._head(b,0,.05,1.25,.72,.86,'dome',patina,trim)
+    return b
+
+
+# The Upper Town ends at the priests' tower. Beyond it the streets run down into the valley of
+# Medveščak and up again between wooded spurs with villas, smaller row by row.
+town = bd.City('Medveščak',1242,start=1.,near=17.,far=87.,level=.01,top=.418,turn=turn,shrink=.4,
+               cell=(8.4,6.8),storey=.6,pitch=.46,street=.55,haze=(.03,.4),sky=.1,paint=62.)
+hillock = 5.35,74.
+for u,d,wide,h,deep in ((-15.5,50.,9.,1.9,13.),(-8.4,63.,5.4,1.1,11.),(14.2,51.,9.,1.8,12.),(*hillock,5.6,2.,7.),(21.,64.,8.,1.6,10.)):
+    town.hill(u/sight.scale(d),d,wide,h,deep)
+
+
+def raise_at(parts,name,u,d,a=0.,**look):
+    return town.put(parts,u/sight.scale(d,town.base(d)),d,a,name=name,**look)
+
+
+raise_at(katedrala(),'Kaptol • katedrala',7.55,43.5,-.62,scale=.745,flood=.32,haze=.13)
+raise_at(popov_toranj(),'Popov toranj',-.15,31.5,turn,scale=.88,flood=.24,haze=.07)
+raise_at(mirogoj(),'Mirogoj • arkade',*hillock,-.12,scale=.92,flood=.34,haze=.25)
+raise_at(bd.church(1.9,1,wall='f4ead6',roof='b0523a',head='onion',cap='6f9d88',storeys=2),
+         'Sveti Ksaver',1.32,64.,-.7,flood=.26,haze=.24)
+raise_at(bd.church(2.1,1,wall='f4ead6',roof='a8463a',head='needle',cap='5d6f74',storeys=2),
+         'Sveti Mirko u Šestinama',-10.7,66.,.6,flood=.26,haze=.25)
+raise_at(bd.church(2.6,1,wall='ead9ba',roof='9c4a38',head='onion',cap='6f9d88',storeys=3),
+         'Sveti Ivan u Novoj Vesi',12.6,45.,-.6,flood=.24,haze=.15)
+draw = Random(1094)
+
+
+def quarter(x,d):
+    town.where = None       # A block behind the square keeps all of its houses.
+    chance = draw.random()
+    if d<34.:
+        return 'old' if chance<.88 else 'park'
+    if 58.<d<78. and abs(x*sight.scale(d)-hillock[0])<2.3:
+        return 'field'      # Lawns below the arcades of Mirogoj.
+    if town.ground(x,d)-town.base(d)>.6:
+        return 'copse' if chance<.44 else 'field' if chance<.6 else 'villas'
+    if d<48.:
+        return 'old' if chance<.46 else 'quarter' if chance<.62 else 'villas' if chance<.9 else 'park'
+    return 'villas' if chance<.42 else 'copse' if chance<.66 else 'field' if chance<.8 else 'old'
+
+
+town.fill(kinds=quarter,walls=('f2ddb4','ecc793','e2a983','f3ead8','d9b9a0','dfd2b4'),
+          roofs=('b9553a','a44a34','c4654a','8f4636'),trees=('4b6a38','5f7c40','3c5a32','74883f'),
+          roof=('hip','gable','hip'),old=('hip','gable','gabled'),rise=.34,floors=(2,3,3),leafy=.62,
+          lit=.34,lamps=3,paving='a8998a',lawn='6f8a4a',crops=('5f7b42','7d9550','6a8747'),
+          where=lambda x,d: -(x+.914)*sa+(d-.243)*ca>14.6+4.4*town.size(d))
+town.stats()
+
+# Medvednica: the castle hill, the foothills of Šestine and Gračani, the long ridge of Sljeme with its
+# spurs, and the paler eastern end of the mountain behind it.
+woods = ('46614a','71854f')
+bd.hills('Zelinska gora',[(-23,1.),(-8,1.),(6,1.3),(8.6,1.62),(11.,1.96),(13.4,2.12),(15.8,1.98),(18.6,1.66),(23,1.34)],
+         109.,.42,haze=.6,sky=.2,woods=woods,seed=12,detail=.6)
+main = bd.mountains('Medvednica',[(-23,1.42),(-19.4,1.72),(-16.4,1.92),(-14.,1.82),(-11.6,2.04),(-9.2,2.14),(-7.4,2.36),(-5.7,2.52),
+                                  (-4.5,2.68),(-3.6,2.77),(-2.6,2.6),(-1.2,2.4),(.3,2.48),(1.9,2.3),(3.6,2.3),(5.3,2.06),
+                                  (7.4,1.98),(9.4,1.66),(11.6,1.5),(14.6,1.16),(18.6,.86),(23,.6)],
+                    97.,.42,haze=.4,sky=.1,rugged=.74,cover=woods,rock=('8b8f86','6f756c'),treeline=1.9,canopy=.035,
+                    mist=.3,seed=1033,lights=(70,-14.,14.))
+bd.hills('Šestinske gorice',[(-23,.62),(-17,.9),(-12.6,.62),(-6,.44),(-2.4,.74),(1.,.5),(4.4,.82),(8.,.92),(12.,.7),(17.,.94),(23,.6)],
+         91.,.424,haze=.31,woods=('4f6c46','7f9354'),seed=31,detail=.8,lights=(110,-20.,20.))
+spur = bd.hills('Mali Plazur',[(-23,.05),(-12.6,.3),(-10.8,.8),(-9.3,1.46),(-8.1,1.86),(-6.9,1.84),(-5.9,1.4),(-4.6,.8),(-3,.26),(-1.4,.02),(23,.0)],
+                93.,.42,haze=.27,woods=('3b5839','62773f'),soft=False,rugged=.4,seed=593,detail=.8)
+
+
+def medvedgrad():
+    """The castle of 1254 in metres: the tall southern keep, the octagonal chapel and the palace between long walls."""
+    b = city_parts()
+    stone,shade = 'e6dcc4','cabd9f'
+    lathe(b,0,0,[(-14,46),(-2,37),(1,35)],'8f8f78',14,stretch=.5)
+    for x,y,w,l,h in ((-4,-12,62,3,9),(-4,12,62,3,10),(26,0,3,24,9),(-34,0,3,24,9)):
+        b.block(x,y,h/2,w,l,h,stone)
+        for i in range(12 if w>l else 0):
+            b.block(x+(i-5.5)*w/12,y,h+1,2.6,3,2,stone)
+    b.block(-26,-2,12,13,13,24,stone)
+    for i in (-1,1):
+        for j in (-1,1):
+            b.block(-26+5*i,-2+5*j,25.4,3,3,3,stone)
+    for z in (9,16):
+        bd._pane(b,-26,-2,0.,6.6,0.,z,1.8,4.,'smoke')
+    b.block(2,5,8,24,10,16,'efe5cd')
+    frieze(b,2,5,[(16,26,12),(22,18,.4)],'a3543c')
+    for i in range(5):
+        bd._pane(b,2,5,0.,5.1,(i-2)*4.4,9.,1.8,3.6,'smoke')
+    lathe(b,20,-3,[(0,6),(13,6)],stone,8)
+    lathe(b,20,-3,[(13,6.8),(21,.3)],'8d8478',8)
+    b.block(31,8,7,8,8,14,shade)
+    return b
+
+
+x,d,z = spur.crest(-7.5)
+bd.put(medvedgrad(),'Medvedgrad',x,d-.7,z-.07,.08,haze=.22,flood=.55,paint=True,scale=.041)
+x,d,z = main.crest(-3.6)
+bd.put(bd.tv_tower(1.38,wide=2.1),'Sljeme • TV toranj',x,d-.1,z-.09,haze=.22,paint=True)
 
 
 group('17  •  Strossmayerovo šetalište')
@@ -903,7 +1061,7 @@ for u in [-1,1]:
         row = int(uphill/terrace_depth)
         h = terrace(row)[1]+.093 if row<6 else ground+.093
         base = city_parts()
-        base.block(0,0,(h+ground)*.5,4.416,6.502,h-ground,rib)
+        base.block(0,0,(h+ground)*.5-.01,4.416,6.502,h-ground-.02,rib)      # ends inside the coping
         base.block(0,0,h-.038,4.503,6.564,.076,sandstone)
         bearing = track_a+pi/2
         base.draw('Temelji',x,d,0,bearing)
@@ -974,15 +1132,8 @@ for x in (-4.432,4.432,8.864):
     d = -14.224+uniform(-.68,.612)
     city_tree(x,d,0,uniform(2.137,3.561),uniform(.731,.986),True)
     promenade.reserve(x,d,1.55,1.55,fixed=True)
-for u,v in orchards:
-    if abs(u)>39.1:
-        continue
-    for i in range(3):
-        x,d,h = u+uniform(-1.143,1.13),v+uniform(-1.09,.881),uniform(3.16,4.573)
-        while hillside_height(x,d)>-.21:
-            d -= .194
-        if grove.reserve(x,d,1.159,1.159):
-            city_tree(x,d,0,h,.927)
+for _ in range(9*orchards):
+    uniform(0.,1.)
 walk = []
 for x,d in [(-1.944,-4.473),(-2.832,-4.269),(.89,-4.166),(3.134,-5.273),
             (5.428,-4.636),(7.312,-6.612),(9.815,-3.373),(-7.716,-2.013),
@@ -1098,8 +1249,6 @@ for x,d,z,power,size,xx,dd,zz in [
         (-5.844,-5.307,1.569,4.932,1.392,-5.473,-3.051,3.597)]:
     lamp('Šareni krov', xyz(*square(x,d),z), power, size, 'ffdaad', xyz(*square(xx,dd),zz))
 for u in [-1,1]:
-    lamp('Kaptol',xyz(8.126+1.116*u,18.827,5.927),8.146,1.283,'ffecc9',
-         xyz(8.42+u*.713,20.826,6.622))
     lamp('Kabina',xyz(*rail(1.814*u,-run_length*.5+4.714*u-1.923,2.121)),1.623,.927,
          'ffce8b',xyz(*rail(.903*u,-run_length*.5+4.714*u,1.334)))
 

@@ -1,0 +1,32 @@
+{
+ "catalog": {
+  "id": "limoges",
+  "name": "Limoges",
+  "description": "Porcelain market on the Vienne",
+  "collection": "Cities",
+  "portraitBias": -0.18,
+  "landscapeBias": 0.118,
+  "landscapeShift": -0.044,
+  "perspectiveDistance": 190,
+  "water": true
+ },
+ "sky": {
+  "seed": 1174,
+  "sun_z": 11.674,
+  "sun_x": -6.5,
+  "tint": "82acd8",
+  "evening": [
+   "74a3e4",
+   "ffc082",
+   "fc9576",
+   21,
+   0.642
+  ],
+  "night": [
+   "183466",
+   "4d5d83",
+   "9d7273"
+  ],
+  "depth": 1.44
+ }
+}

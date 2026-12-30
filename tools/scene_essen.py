@@ -1,23 +1,25 @@
 """Essen. The winding wheels and glowing museum entrance above Zollverein's rail park."""
-from math import atan2, ceil, cos, exp, hypot, pi, radians, sin, sqrt
+from math import atan2, ceil, cos, pi, radians, sin, sqrt
 from random import Random
 
-from mathutils import noise
-
-from city_districts import District
+from city_kit import city_parts
+from civic import lathe, rings
 from country_homes import Frame, finish, haze, leaf
-from hillside import aim_camera, color, focus, foliage, key, moments
+from hillside import aim_camera, color, foliage, key, moments
 
 
 pitch, distance, target = 13.547, 216.147, 4.894
 angle = radians(pitch)
 aim_camera(xyz(0., -distance*cos(angle), target+distance*sin(angle)), pitch, 446.)
 sc['orbit_target'] = tuple(xyz(0., 0., target))
+import backdrop as bd  # reads the camera above
 origin, turn = (-2.624,2.743), 10.173
 cs, sn = cos(radians(turn)), sin(radians(turn))
 city = Frame('Zollverein', *origin, .0, turn)
 plaza = .271
 yard = city.child(z=plaza)
+town = bd.City('Katernberg',1847,start=22.4,near=25.,far=83.2,level=plaza-.04,top=.402,turn=.34,shrink=.42,
+               cell=(8.6,6.4),storey=.56,pitch=.42,haze=(.02,.31))
 
 
 def world(x, d):
@@ -578,7 +580,7 @@ def forecourt():
     # woodland behind it takes over exactly at this boundary.
     f.face([(x,d,plaza) for x,d in (
         (-56.,-7.476),(56.,-7.476),
-        (56.,(25.013-origin[1]-sn*56.)/cs),(-56.,(25.013-origin[1]+sn*56.)/cs))],
+        (56.,(22.6-origin[1]-sn*56.)/cs),(-56.,(22.6-origin[1]+sn*56.)/cs))],
         'Paving')
 
 
@@ -871,136 +873,168 @@ def converter():
             q.box(.0,.414*s,.134,.271,.214,.274,'Concrete')
 
 
-def elevation(py,d):
-    """Convert a skyline elevation into a physical level on a distant hill."""
-    return target+(py*(distance+d*cos(angle))-focus*d*sin(angle))/(
-        focus*cos(angle)+py*sin(angle))
+def tetrahedron(h):
+    """Bottrop's open pyramid of steel tubes, on concrete posts."""
+    b = city_parts()
+    side, foot = 1.03*h, .15*h
+    base = [(side/sqrt(3.)*sin(a),-side/sqrt(3.)*cos(a),foot) for a in (.3,.3+pi*2/3,.3+pi*4/3)]
+
+    def cell(p, k):
+        if k:
+            for q in p:
+                cell([tuple((u+v)/2 for u,v in zip(q,r)) for r in p],k-1)
+            return
+        for i in range(4):
+            for j in range(i):
+                b.tube(p[i],p[j],.012*h,'6d7a84',n=4)
+    cell(base+[(0.,0.,h)],2)
+    for i,p in enumerate(base):
+        b.tube(p,(0.,0.,h),.021*h,'7d8a94',n=5)
+        b.tube(p,base[i-1],.021*h,'7d8a94',n=5)
+        b.vertical(p[0],p[1],0.,foot,.03*h,'a59d92',n=8)
+    for z,w in ((.36,.21),(.55,.15),(.67,.11)):
+        b.block(0.,0.,z*h,w*h,w*h,.022*h,'59656d')
+    # Yellow tubes of light trace the uppermost cell after dark.
+    neon = [tuple((u+v)/2 for u,v in zip(p,(0.,0.,h))) for p in base]
+    for i,p in enumerate(neon):
+        b.tube(p,(0.,-.02*h,h),.011*h,bd._spark('ffd45a',6.),n=4)
+        b.tube(p,neon[i-1],.011*h,bd._spark('ffd45a',6.),n=4)
+    return b
 
 
-def skyline(x,d):
-    u = x*focus/(distance+d*cos(angle))
-    notch = exp(-((u+2.357)*.193)**2)
-    return 3.494-2.096*notch+.213*sin(.683*u+.071*d)+.211*cos(.413*u)
+def heap(w, l, h, steps, crown='7d756d', seed=1):
+    """A spoil heap: planted banks, a gravel berm on every step and a bare crown."""
+    b, rng = city_parts(), Random(seed)
+    phase = [rng.uniform(0.,2*pi) for _ in range(3)]
+
+    def ring(r, z):
+        k = [1+.045*sin(2*a+phase[0])+.03*sin(3*a+phase[1])+.018*sin(5*a+phase[2])
+             for a in (i*pi/32 for i in range(64))]
+        return [(.5*w*r*q*cos(i*pi/32),.5*l*r*q*sin(i*pi/32),z) for i,q in enumerate(k)]
+    lawn = [bd._matter(t,shade=.76,grain=1.1) for t in ('6b8347','78894b','5c7842')]
+    shrubs = [bd._matter(t,shade=.6,grain=3.) for t in ('3f5a34','4f6a38','66803f')]
+    r, step = 1., .56/steps
+    rings(b,[ring(1.12,-.5*h),ring(1.,.0)],lawn[1],False)
+    for i in range(steps):
+        low, high = h*i/steps, h*(i+1)/steps
+        rings(b,[ring(r,low),ring(r-.68*step,high)],lawn[i%3],False)
+        for _ in range(round(46*r)):
+            a, t = rng.uniform(pi,2*pi), rng.random()
+            q, s = r-.68*step*t, h*rng.uniform(.045,.1)
+            x, y, z = .5*w*q*cos(a), .5*l*q*sin(a), low+(high-low)*t
+            lathe(b,x,y,[(z,.5*s),(z+.7*s,s),(z+1.7*s,.2*s)],rng.choice(shrubs),5)
+        r -= .68*step
+        rings(b,[ring(r,high),ring(r-.32*step,high)],bd._matter('b3a68e',shade=.86),False)
+        r -= .32*step
+    rings(b,[ring(r,h),ring(.8*r,1.1*h),ring(.4*r,1.16*h),ring(.02,1.17*h)],bd._matter(crown,shade=.8,grain=1.3))
+    return b
 
 
-def hillside(x,d):
-    start = 25.013
-    t = min(1.,max(.0,(d-start)/34.))
-    # Keep a small clearing in the silhouette behind the intricate upper hoist.
-    k = focus/(distance+start*cos(angle)-(plaza-target)*sin(angle))
-    low = ((plaza-target)*cos(angle)+start*sin(angle))*k
-    y = low*(1.-t)+skyline(x,d)*t-.117*t
-    return elevation(y,d)+t*(.151*sin(.681*x+.673*d)+.117*cos(x-.293*d))
+def nordstern(h):
+    """The brick winding tower of Horst with its glass storeys and the blue-haired Hercules."""
+    b = city_parts()
+    w, wall = .36*h, bd.facade('9a4a32',.055*h,.052*h,pane=(.42,.62),frame='6d3527',lit=.2)
+    glass = bd.facade('8397a3',.045*h,.045*h,pane=(.88,.8),frame='c4ccd0',lit=.62)
+    b.block(.0,.0,.33*h,w,.72*w,.66*h,wall)
+    b.block(.62*w,.05*w,.27*h,.5*w,.5*w,.54*h,wall)
+    b.block(.0,.0,.735*h,w*1.03,.75*w,.15*h,glass)
+    b.block(.0,.0,.815*h,w*1.06,.78*w,.014*h,'dfe2e0')
+    b.block(-.64*w,.0,.42*h,.16*w,.2*w,.84*h,'c9c4bb')
+    for s in (-1,1):
+        b.tube((s*.035*h,.0,.82*h),(s*.022*h,.0,.89*h),.017*h,'e9e4da',n=5)
+    b.tube((.0,.0,.885*h),(.0,.0,.955*h),.034*h,'e9e4da',.026*h,n=6)
+    b.tube((.03*h,.0,.945*h),(.058*h,.0,.9*h),.012*h,'e9e4da',n=4)
+    lathe(b,.0,.0,[(.95*h,.012*h),(.972*h,.022*h),(h,.008*h)],'3f6fb4',7)
+    return b
 
 
-def office(f,w,b,h,n,round_tower=False):
-    if round_tower:
-        profile(f,[(.0,w*.5),(h,w*.5)],'Ruhr glass',20,closed=True)
-        for j in range(n):
-            z = h*(j+.5)/n
-            profile(f,[(z,w*.506),(z+.053,w*.506)],'Ruhr steel',20)
-        f.box(w*.43,.0,h*.5,w*.317,.571*w,h+.336,'Ruhr steel')
-        f.tube((.0,.0,h),(.0,.0,h+.117),w*.531,'Ruhr steel',n=16)
-    else:
-        f.box(.0,.0,h*.5,w,b,h,'Ruhr glass')
-        for j in range(n):
-            z = h*(j+.54)/n
-            f.box(.0,.0,z,w+.049,b+.037,.063,'Ruhr steel')
-        for s in (-1,1):
-            f.box(w*s*.491,.0,h*.5,.077,b+.066,h+.086,'Ruhr steel')
-        f.box(.0,.0,h+.073,w*.876,.761*b,.173,'Ruhr steel')
+def double_arch(w):
+    """The leaning red twin arches of the footbridge over the canal in the Nordsternpark."""
+    b = city_parts()
+    b.block(.0,.0,.105*w,w*1.12,.085*w,.018*w,'d9d2c6')
+    for s in (-1,1):
+        arch = [(.5*w*cos(a),s*(.05+.075*sin(a))*w,(.09+.27*sin(a))*w) for a in (pi*i/16 for i in range(17))]
+        for p,q in zip(arch,arch[1:]):
+            b.tube(p,q,.0145*w,'d8402a',n=5)
+        for p in arch[2:-2]:
+            b.tube(p,(p[0],s*.042*w,.105*w),.0035*w,'d8402a',n=3)
+        b.block(s*.53*w,.0,.045*w,.05*w,.12*w,.13*w,'b8aa98')
+    for i in range(9):
+        b.block((i-4)*.12*w,-.045*w,.13*w,.012*w,.012*w,.012*w,'honey')
+    return b
 
 
-def skyline_towers():
-    f = Frame('Valley • Essen')
-    surface('Ruhr glass','354b69',.478,.166,('263248',(14.,12.,6.),.033))
-    surface('Ruhr steel','91a2ad',.441,.246,('596878',(7.,16.,17.),.021))
-    haze(['Ruhr glass','Ruhr steel'],34.,91.,.517)
-    # The cylindrical RWE tower, the three blades of the town hall and
-    # the transmission mast rise through lower red and white brick blocks.
-    for u,d,w,b,top in ((5.743,97.473,1.391,1.469,5.871),
-                        (9.317,91.314,2.074,1.361,5.597),
-                        (13.673,86.961,1.371,1.491,5.166),
-                        (-22.493,82.746,1.971,1.119,5.761),
-                        (-15.839,91.614,1.137,1.176,5.013)):
-        x = u*(distance+d*cos(angle))/focus
-        z = hillside(x,d)-1.419
-        h = elevation(top,d)-z
-        p = f.child(x,d,z,-23.)
-        if 9.<u<10.:
-            for j in range(3):
-                g = p.child(turn=120.*j)
-                office(g.child(.416*w),w,b*.411,h-j*.117,16)
-        else:
-            office(p,w,b,h,17,5.<u<6.)
-        p.tube((.0,.0,h),(.0,.0,h+.627),.024,'Ruhr steel',n=4)
-        p.lump(.0,.0,h+.664,.037,.037,.041,'Brake light',n=5)
-    d = 94.137
-    z = hillside(27.713,d)-1.11
-    h = elevation(6.234,d)-z
-    p = f.child(27.713,d,z)
-    p.tube((.0,.0,.0),(.0,.0,h),.147,'Ruhr steel',.041,n=9)
-    for t in (.661,.747,.824):
-        p.tube((.0,.0,t*h),(.0,.0,t*h+.137),.364,'Ruhr steel',.313,n=10)
-    p.lump(.0,.0,h,.047,.047,.059,'Brake light',n=6)
+def barge(l):
+    """A motor barge deep in the water with coal under its open hatches."""
+    b = city_parts()
+    side = [(-.5,-.045),(-.47,-.058),(.4,-.058),(.47,-.036),(.5,.0),(.47,.036),(.4,.058),(-.47,.058),(-.5,.045)]
+    rings(b,[[(x*l*k,y*l*k,z*l) for x,y in side] for z,k in ((-.02,.97),(.034,1.),(.042,1.))],'2e4357')
+    b.block(-.02*l,.0,.05*l,.68*l,.088*l,.022*l,'b8b4a8')
+    for i in range(5):
+        b.block((-.29+.135*i)*l,.0,.062*l,.12*l,.076*l,.012*l,'3b3a3d')
+    b.block(-.43*l,.0,.06*l,.09*l,.082*l,.045*l,'f0ece2')
+    b.block(-.425*l,.0,.097*l,.055*l,.06*l,.034*l,'f0ece2')
+    b.block(-.397*l,.0,.1*l,.004*l,.05*l,.018*l,'honey')
+    for y in (-.031,.031):
+        b.block(-.425*l,y*l,.1*l,.04*l,.002*l,.018*l,'cool')
+    b.block(.45*l,.0,.07*l,.005*l,.005*l,.06*l,'e8e2d4')
+    return b
 
 
-def ruhr():
-    rng = Random(1964)
-    surface('Ruhrtal','657d48',.887,texture=('364927',(1.44,2.47,3.12),.073))
-    haze(['Ruhrtal'],17.,71.,.46)
-    def fold(i,j):
-        x,d = (i-83)*.864,25.011+j*1.179
-        return xyz(x,d,hillside(x,d))
-    grid_mesh('Valley • Ruhrtal',166,88,fold,'Ruhrtal')
-    f = Frame('Valley • orchards im Ruhrtal')
-    fringe = Random(1937)
-    for j in range(7):
-        for i in range(56):
-            x = -51.663+1.936*i+rng.uniform(-.541,.541)
-            d = 26.61+4.037*j+rng.uniform(-.976,1.096)
-            z = hillside(x,d)
-            t = f.child(x,d,z)
-            h = rng.uniform(1.177,2.193)
-            for k in range(6):
-                a = 2.399*k
-                r = rng.uniform(.617,1.139)
-                x0,d0,z0 = .891*cos(a),.913*sin(a),h-.216*k
-                shade = rng.randint(0,5)
-                t.lump(x0,d0,z0,r,r,r*.874,'Oak leaf %d'%shade,rng,n=5)
-                if j<4:
-                    for q in range(3):
-                        u = a+(q-1)*1.361
-                        s = r*fringe.uniform(.32,.569)
-                        t.lump(x0+.591*r*cos(u),d0+.676*r*sin(u),
-                               z0+r*fringe.uniform(.164,.594),s,s,s,
-                               'Oak leaf %d'%(shade+1),fringe,n=5,bands=2)
-    for j in range(5):
-        town = District('Valley • Katernberg %d'%j,1963+j,.357+.057*j)
-        x = -56.+rng.uniform(-1.171,1.137)
-        while x<56.:
-            w = rng.uniform(1.963,3.883)
-            b = rng.uniform(1.717,2.373)
-            a = x+w*.5
-            d = 51.781+5.791*j+rng.uniform(-.913,.981)
-            t = radians(rng.uniform(-11.,23.))
-            x += w+rng.uniform(.347,.981)
-            z = hillside(a,d)-.879
-            h = rng.uniform(1.831,3.413)
-            u = a*focus/(distance+d*cos(angle))
-            if -6.879<u<1.674:
-                h *= .737
-            mat = rng.choice(('cream','white','stone','redbrick','blue','sage'))
-            roof = rng.choice(('zinc','slate','redtile','tile'))
-            town.house(a,d,z,w,b,h,3,mat,roof,t,style=rng.choice(('flat','hip','gable')),
-                       rise=.311,bays=5,chimneys=rng.randint(0,1))
-            if rng.random()<.63:
-                t = f.child(a-.397*w,d-.417*b,z+h*.799)
-                for k in range(4):
-                    r = rng.uniform(.294,.626)
-                    t.lump(.361*cos(2.397*k),.431*sin(2.397*k),.447-.109*k,r,r,r,
-                           'Oak leaf %d'%rng.randint(1,5),rng,n=5)
-    skyline_towers()
+def emscher():
+    """North-west from the shaft: Katernberg, the canal, then heaps and power stations."""
+    rng = town.rng
+
+    def quarter(x, d):
+        if d < 27.8:
+            return 'copse'
+        if d < 38.:
+            return 'villas' if rng.random() < .8 else 'park'
+        if d < 47.5:
+            return 'field'
+        return rng.choice(('copse','villas','quarter','park','industry','villas'))
+    # The washery hides the first rows, even in the last tab with the phone tilted.
+    def seen(x, d):
+        u = town.lens.see(x,d,.0)[0]
+        return d > (35. if 4.6 < u < 11.4 else 23.4)
+    town.river([(-60.,48.),(-32.,49.),(-12.,51.),(8.,56.),(30.,64.),(60.,74.)],7.8,trees=False)
+    town.put(double_arch(9.),-19.,49.8,1.2,name='Doppelbogenbrücke',sink=.4,flood=.3)
+    town.put(bd.church(5.6,1,wall='8a4634',trim='b8705a',roof='6d3a30',cap='5d6a66',head='tent',nave=.9),
+             *town.spot(19.6,.452),.55,name='Bergmannsdom',flood=.25)
+    town.put(nordstern(4.1),*town.spot(12.4,.4085),.35,name='Nordsternturm',haze=.2,flood=.25)
+    town.fill(quarter,walls=('9c4f38','ad5f45','b8704f','d9c3a0','c9ab88','e6dcc8'),
+              roofs=('8a4030','6e3a30','a35440','564a50','4b4650'),trees=('4f6d35','67833d','3f5d33','86984a','97a04c'),
+              floors=(2,2,3),leafy=.5,lit=.3,lamps=0,paving='8d8a74',crops=('8aa052','7a9749','9aa95a'),apron=.5,where=seen)
+    town.stats()
+    canal = bd._fade(surface('Kanalwasser','3f7596',.12,texture=('2b5f7c',(.35,1.3,1.),.004)),town.haze,town.sky,.6)
+    for ob in list(sc.objects):
+        if ob.name.startswith('Katernberg • river'):
+            ob.data.materials[0] = canal
+    x, d = town.spot(-6.5,.4236)
+    bd.put(barge(6.8),'Binnenschiff',x,d,town.ground(x,d)-.43*town.size(d),-.09,haze=.1)
+
+    def far(parts, name, u, top, d, turn=.0, **look):
+        x, z = town.lens.at(u,top,d)
+        bd.put(parts,name,x,d,z,turn,paint=True,**look)
+    bd.hills('Haard',[(-31,.5),(-22,.8),(-15,.6),(-8,.8),(-1,.55),(5,.85),(12,1.05),(18,.85),(24,1.),(31,.6)],
+             d=124.,foot=.4005,haze=.42,detail=.6)
+    far(heap(12.6,10.,2.15,4,'8a8462',3),'Halde Beckstraße',-6.7,.3985,110.,haze=.24)
+    far(tetrahedron(2.75),'Tetraeder',-6.45,.3718,110.,haze=.14,flood=.35)
+    far(heap(10.6,10.,1.95,3,'77706c',8),'Schurenbachhalde',3.7,.4005,102.,haze=.16)
+    plate = city_parts()
+    plate.add([(x+.035*z,y,z) for z in (.0,1.1) for y in (-.04,.04) for x in (-.15,.15)],
+              ((0,2,3,1),(4,5,7,6),(0,1,5,4),(1,3,7,5),(3,2,6,7),(2,0,4,6)),'6b3f30')
+    far(plate,'Bramme',3.5,.3735,102.,haze=.08,flood=.4)
+    for u,h,r in ((6.75,4.9,.14),(7.45,4.5,.14),(8.95,3.8,.12)):
+        far(bd.chimney(h,r=r),'Scholven',u,.3995,118.,haze=.3)
+    for u in (7.05,8.3):
+        far(bd.cooling_tower(2.7,steam=3.1),'Scholven • Kühlturm',u,.3995,117.,haze=.32)
+    far(bd.gasometer(3.1,tone='5f5a5e'),'Gasometer Oberhausen',-16.3,.3995,112.,haze=.26)
+    far(bd.chimney(3.4,tone='9a5a44',bands=None,steam=3.),'Kokerei Prosper',-12.9,.3995,111.,haze=.26)
+    twin = heap(8.6,8.,1.2,2,'6f6a6b',5)
+    for s in (-1,1):
+        lathe(twin,s*1.05,.0,[(1.25,1.15),(2.35,.03)],bd._matter('6f6a6b',shade=.8,grain=1.3),4,.5)
+    far(twin,'Rungenberghalde',17.,.4,112.,haze=.3)
 
 
 def coke_works():
@@ -1046,9 +1080,9 @@ def field_level(x,d):
 
 def earth():
     def ground(i,j):
-        x,d = (i-95)*.586,-118.713+j*.576
+        x,d = (i-47.5)*1.172,-118.713+j*1.1463
         return city.p(x,d,field_level(x,d))
-    grid_mesh('Field',190,198,ground,'Meadow')
+    grid_mesh('Field',95,100,ground,'Meadow')
     f = yard.child(name='Zechenplatz')
     f.box(.0,-7.443,-.106,99.73,.173,.217,'Concrete')
 
@@ -1626,8 +1660,8 @@ forecourt()
 washery()
 group('11  •  Fördermaschinenhaus')
 converter()
-group('12  •  Ruhrtal')
-ruhr()
+group('12  •  Emschertal')
+emscher()
 coke_works()
 earth()
 group('13  •  Gleispark')

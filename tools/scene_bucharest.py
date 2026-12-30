@@ -2,18 +2,28 @@
 
 A circular drum is set into the square foyer. The front portico sees the
 gardens on the courtyard's axis, oblique to the boulevard and to the camera.
+On this evening the streets are closed to cars. An orchestra plays under a canopy on
+the axis of the hall, the audience sits either side of the winding walk, and skaters and
+café tables have the avenue to themselves. A fountain and flower beds stand nearest to us.
+
+The view goes east to north-east. Behind the interwar blocks along Magheru lie the villas and
+small churches of the old suburbs, a ring of blocks from the 1970s, and the flat Bărăgan plain.
+Floreasca with its lake and towers stands on the left, under the far line of the Carpathians.
 """
-from math import atan2, hypot, radians, tau
+from math import atan2, hypot, radians, sqrt, tau
 from random import Random
-from hillside import aim_camera
-from city_districts import District, ridge
+from hillside import Batch, TreeSpan, aim_camera, foliage
+from city_districts import District
 from city_kit import city_bond, city_paving
-from city_plots import Plots, fit_plot
+from city_plots import Plots
 from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers, tricolour, tyre_offset
 
-angle = radians(9.21)
-distance = 1.427*focus
-aim_camera(xyz(0,-distance*cos(angle),3.21+distance*sin(angle)),9.21,415)
+angle = radians(13.)
+distance = 1.36*focus
+aim_camera(xyz(0,-distance*cos(angle),3.6+distance*sin(angle)),13.,480)
+import backdrop as bd
+
+lens = bd.Lens()
 spin = .273
 ca, sa = cos(spin),sin(spin)
 dice = Random(1888)
@@ -29,11 +39,17 @@ def place(b, label, x=0, y=0, z=0, rot=0):
 
 
 plots = Plots()
-planting = []
 
 
-def plant(x, d, z, h, spread, well=False):
-    planting.append((x,d,z,h,spread,well))
+def shown(x, d, h, r=0.):
+    """Whether something h metres tall can enter the frame, with room for the tabs and the tilt."""
+    return abs(x)-r < lens.reach(d) and lens.see(x,d,h)[1] < 1.09
+
+
+def skip(count):
+    """Pass over the numbers of trees that stood here once. The houses keep their colours."""
+    for _ in range(count):
+        dice.random()
 
 
 group('12  •  Ateneul Român')
@@ -233,15 +249,13 @@ for i in skin:
 group('13  •  Grădina Ateneului')
 stonework = surface('Linden • granite','d9cdbd',.658,texture=('a78e82',(2.97,2.66,6),.012))
 city_paving(stonework,.744,.476,spin)
-surface('Linden • lawn','84aa51',.818,texture=('34622e',(3.21,3.28,2),.041))
+surface('Linden • lawn','9bbb60',.818,texture=('648a45',(3.21,3.28,2),.041))
 surface('Linden • parterres','4f772b',.765,texture=('182a13',(7.45,8.46,4),.041))
 paving, turf, hedge = 'Linden • granite','Linden • lawn','Linden • parterres'
-grid_mesh('Road bed',41,59,lambda i,j:xyz(-85+4.25*i,-149+3.93*j,-.034),paving)
+# The old streets end behind the last blocks of the square. From there the city falls away.
+grid_mesh('Road bed',29,34,lambda i,j:xyz(*park(-61.6+4.25*i,-120.2+3.93*j),-.034),paving)
 for s in (-1,1):
-    for x,y,h in [(7.613,-6.773,5.126),(8.05,-1.062,7.542),(6.822,4.372,7.159),
-                  (10.616,-8.16,6.342),(11.319,1.15,6.247),(9.695,-12.553,5.155),
-                  (9.906,-15.289,5.334),(10.541,-20.81,5.347),(10.257,-23.113,4.717)]:
-        plant(*park(s*x+between(-.125,.3),y),-.048,h+between(-.35,.396),1.176)
+    skip(18)
     lamp('Greek revival • amber',xyz(*park(s*2.97,-8.456),.268),61,.83,
          'ffd9a1',xyz(*park(s*2.39,-6.684),3.251))
     lamp('Greek revival • torch',xyz(*park(s*5.61,-6.213),.232),38,.615,
@@ -281,8 +295,16 @@ def band(b, path, thickness, z, h, mat, *, street=False):
     b.add(vs,fs,mat)
 
 
+def tuft(b, x, y, rows, mat, n=5):
+    """A small lathe without its hidden underside. Each has its own turn, so that no two petals share a plane."""
+    vs = [(x+r*cos(k*tau/n+9*x),y+r*sin(k*tau/n+9*x),z) for z,r in rows for k in range(n)]
+    b.add(vs,[(i*n+k,i*n+(k+1)%n,(i+1)*n+(k+1)%n,(i+1)*n+k) for i in range(len(rows)-1) for k in range(n)]
+          +[tuple(range(len(vs)-n,len(vs)))],mat)
+
+
 def bed(b, points, palette, r=.135, height=.27, density=12):
     # A clump of low rounded leaves with only the topmost flowers visible.
+    # Without a batch it only draws its random numbers, and the rest of the garden stays the same.
     for a,c in zip(points,points[1:]):
         for j in range(max(1,round(hypot(a[0]-c[0],a[1]-c[1])*density))):
             t = dice.random()
@@ -290,12 +312,14 @@ def bed(b, points, palette, r=.135, height=.27, density=12):
             v = a[1]+t*(c[1]-a[1])+between(-r,r)
             ht = height*between(.57,1.17)
             rad = r*between(.42,.91)
-            lathe(b,u,v,[(.016,rad*.41),(ht*.715,rad),(ht,rad*.32)],
-                  pick(['375125','567032','34863b','81a63f']),5)
+            leaf = pick(['375125','567032','34863b','81a63f'])
             tone = 'Concert roses '+str(pick(palette))
+            if b:
+                tuft(b,u,v,[(.016,rad*.41),(ht*.715,rad),(ht,rad*.32)],leaf)
             for z in (ht,ht+.02):
                 x,y = u+between(-rad,rad)*.47,v+between(-rad,rad)*.47
-                lathe(b,x,y,[(z-.046,rad*.37),(z,rad*.69),(z+.042,rad*.23)],tone,5)
+                if b:
+                    tuft(b,x,y,[(z-.012,rad*.69),(z+.042,rad*.25)],tone)
 
 
 mid_y = -15.414
@@ -350,9 +374,7 @@ for s in (-1,1):
                 seat.tube((end,.083,-.029),(end,.116,.394),.022,'iron',n=5)
                 seat.block(end,.001,.135,.061,.239,.037,'iron')
             place(seat,'Promenade • bench',s*6.202,centre+.696*t,-.012,-s*pi/2)
-    for i in range(5):
-        u,v=s*(11.722+.232*sin(i*2.14)),-22.074+3.33*i
-        plant(*park(u,v),.023,between(3.816,5.097),1.24)
+    skip(5)
 
 place(garden_floor,'Ground cover • borders')
 place(borders,'Parterres • clipped box')
@@ -402,72 +424,6 @@ for s in (-1,1):
             plots.reserve(*park(s*xbase,8.041-10.194*j),6.572,10.067,spin)
     plots.reserve(*park(s*(frontage[0]-2.431),4.98),3.918,3.918,spin,fixed=True)
 
-skyline = [(14.02,.094),(22.72,.161),(30.31,.29),(37.88,.442),
-           (46.53,.557),(55.189,.643),(62.136,.726),(68.154,.79)]
-bells = [[-31.44,25.151],[-16.83,17.681],[5.19,30.713],[-34.935,28.135],
-         [20.302],[-10.316],[2.164],[]]
-spires = []
-for i,(d,_) in enumerate(skyline):
-    scale = 1-.083*i
-    # Keep each group of three towers together along the skyline.
-    spires.append([])
-    for x in bells[i]:
-        for step in range(16):
-            y = d-3.275+1.904*step
-            if plots.reserve(x,y,5.175*scale,3.842*scale):
-                spires[i].append((x,y+.406))
-                break
-
-far = Random(1926)
-for i,(d,haze) in enumerate(skyline):
-    row = District('București • skyline '+str(i+1),2505+i,haze,
-                   spaced_dormers=True,roof_course=.107)
-    scale = 1-.083*i
-    u = -54.317+far.uniform(-1.6,1.27)
-    while u<53:
-        w = far.uniform(4.109,7.56)*scale
-        h = far.uniform(3.256,6.673)*scale
-        modern = far.random()<.142*i
-        if modern:
-            h += far.uniform(1.12,3.231)*scale
-        turn = .183*sin(.147*u+i*.773)+far.uniform(-.083,.095)
-        y = d+far.uniform(-1.04,1.312)*scale
-        x = u+w/2
-        width,depth = fit_plot(w,far.uniform(4.21,6.11)*scale,turn,.103*scale)
-        tone,tile = far.choice(walls),far.choice(roofs)
-        rise = far.uniform(.552,1.273)*scale
-        bays = far.randrange(4,9)
-        dormers = not modern and i<4 and far.random()<.62
-        stacks = 0 if modern else far.randrange(1,4)
-        if plots.reserve(x,y,width+.178*scale,depth+.178*scale,turn):
-            row.house(x,y,-.113,width,depth,h,max(2,round(h*(.91 if modern else .687)/scale)),
-                      tone,tile,turn,style='flat' if modern else 'hip',rise=rise,bays=bays,
-                      dormers=dormers,chimneys=stacks,roof_detail=i<3)
-        u += w+far.uniform(.315,2.38)*scale
-    if i < 4:
-        for k in range(17):
-            plant(-33.34+4.235*k+far.uniform(-1.4,1.311),d-4.01,-.145,
-                  far.uniform(4.71,7.119)*scale,1.291)
-    for x,y in spires[i]:
-        roof = far.choice(['zinc','copper','copper'])
-        row.lantern(x,y,-.034,11.31*scale,2.776*scale,'cream',roof,dome=True)
-        for side in (-1,1):
-            row.lantern(x+1.842*scale*side,y-1.235*scale,-.034,9.161*scale,
-                        1.294*scale,'cream',roof,dome=True)
-    if i==4:
-        for x in [-25.56,-22.83,-6.461,9.513,12.83,29.112]:
-            p = city_parts()
-            h = far.uniform(5.148,7.614) if x!=9.513 else 8.471
-            p.block(0,0,h/2,2.133,1.749,h,'576b78')
-            for j in range(11):
-                p.block(0,0,h*(1-j/11),2.184,1.802,.06,'c7d7db')
-            for j in range(3):
-                p.block(j*.551-.55,-.88,h/2,.068,.072,h,'87a3ad')
-            p.block(-.38,0,h+.163,1.068,.88,.566,'9da49d')
-            turn = far.uniform(-.7,.7)
-            if plots.reserve(x,d-2.18,2.259,1.885,turn):
-                row.finish(p,x,d-2.18,-.041,turn)
-
 # Rounded corner pavilion with a mansard, attic lights and a widow's walk.
 # A slightly wider, lower version faces the garden from the other side.
 def pavilion(u,v,h,r,ang,layer):
@@ -510,6 +466,14 @@ for side in [-1,1]:
         for j in range(3):
             v = 8.041-10.194*j
             tall = between(4.93,7.1)
+            if street==2:
+                # Outside the frame. The other houses keep their colours and trees.
+                pick(walls)
+                for _ in range(57):
+                    pick(glass)
+                for _ in range(3):
+                    between(3.39,5.18)
+                continue
             quarter.house(*park(side*xbase,v),-.17,9.799,5.48,tall,4,pick(walls),lead,spin-side*pi/2,
                           style='hip',rise=1.37,bays=9,dormers=j!=1,chimneys=4,
                           roof_detail=True,standing_seams=True,skylights=j==1)
@@ -539,16 +503,13 @@ for side in [-1,1]:
                 pavilion(side*(xbase-2.431),v-3.061,tall+.134,1.624,0,quarter)
             if j==2 and street==1 and side>0:
                 pavilion(side*(xbase-2.233),v-2.881,tall+.176,1.761,0,quarter)
-            for k in range(3):
-                plant(*park(side*(xbase-3.834),v-2.771+k*2.913),-.051,between(3.39,5.18),1.1)
-    for x in [7.061,8.352]:
-        plant(*park(x*side,-1.317+between(-1.51,1.38)),-.045,between(4.7,6.237),1.215)
-ridge('Câmpia Română',2507,77.384,1.07,.828,.796,('6d8863','405c59'),trees=302)
+            skip(3)
+    skip(4)
 
 
 group('15  •  Evening promenade')
-# In front, the busier cross street curves into a quiet plane-tree avenue.
-surface('Carriageway','807571',.657,texture=('494449',(3.666,3.246,5),.027))
+# No cars tonight: the cross street in front and the curving avenue belong to walkers and skaters.
+surface('Carriageway','948b86',.657,texture=('6b6364',(3.666,3.246,5),.027))
 granite = surface('Warm paving','dfccbb',.732,texture=('aa917a',(6.4,6.1,5),.015))
 city_paving(granite,1.11,.444)
 asphalt, stone = 'Carriageway','Warm paving'
@@ -557,6 +518,7 @@ roads.block(0,-29.813,-.017,131,4.956,.086,asphalt)
 entrance = -8.513
 crossings = [entrance,4.55,17.503]
 parking = 13.826
+stage = entrance-4.7, entrance+4.7
 for s in (-1,1):
     north = s>0
     kerb = -27.26 if north else -32.353
@@ -568,7 +530,7 @@ for s in (-1,1):
         depth = 3.712 if north else 3.146
         roads.block((low+high)/2,-25.452 if north else -33.88,.005,high-low,depth,.106,stone)
     def clear(x,margin):
-        return all(abs(x-u)>w+margin for u,w in openings+mouths)
+        return all(abs(x-u)>w+margin for u,w in openings+mouths) and not (stage[0] < x < stage[1])
     # Trim individual kerb stones against the exact edges of the openings.
     gaps = sorted([(x-w,x+w) for x,w in openings+mouths])
     for low,high in zip([-56]+[r for _,r in gaps],[l for l,_ in gaps]+[56]):
@@ -586,32 +548,27 @@ for s in (-1,1):
             city_lamp(*park(x,kerb+.392*s),.058,2.095,power=2.137)
 
 for x in crossings:
-    for j in range(12):
-        roads.block(x,-31.951+j*.388,.028,1.564,.171,.009,'joinery')
+    if x != entrance:
+        for j in range(12):
+            roads.block(x,-31.951+j*.388,.028,1.564,.171,.009,'joinery')
     for s in (-1,1):
         rings(roads,[[(x+dx,-29.813+s*v,z+bias) for dx,v,z in
                        [(-.886,2.475,.026),(.886,2.475,.026),(.886,2.914,.059),(-.886,2.914,.059)]][::s]
                      for bias in (-.08,0)],stone)
 for j in range(44):
     x = -33.+1.432*j
-    if min(abs(x-a) for a in crossings)>1.568:
+    if min(abs(x-a) for a in crossings[1:])>1.568 and not (stage[0] < x < stage[1]):
         roads.block(x,-29.809,.029,.761,.058,.009,'joinery')
 
 for s in [-1,1]:
-    # Six recessed bays along each garden wall. Cars and lamps stand
-    # either side of the kerb, clear of the awnings and corner turrets.
+    # The two lanes beside the garden, with a lamp every four metres.
     x = s*parking
     roads.block(x,-11.682,-.012,2.124,31.306,.076,asphalt)
     plots.reserve(*park(x,-11.695),2.191,31.332,spin)
     for margin in (-1,1):
         roads.block(x+margin*1.092,-11.608,.026,.072,31.22,.077,base)
     for j in range(6):
-        y = 2.118-3.984*j
-        saloon('Athénée • parked saloon',*park(x+.552*s,y),.026-tyre_offset(1.346),
-               1.346,spin+s*pi/2,pick(['404a5c','white','9ea8a9','846f60','8c3c29','407573']))
-        city_lamp(*park(s*12.586,y-1.394),-.034,1.487,power=1.664)
-        for t in (-1,1):
-            roads.block(x+.602*s,y+t*.925,.027,.742,.047,.009,'joinery')
+        city_lamp(*park(s*12.586,.724-3.984*j),-.034,1.487,power=1.664)
     # An avenue of lamps terminates in two stone gateposts.
     for j in range(3):
         x,y = s*(3.572+3.815*j),-23.813
@@ -625,14 +582,6 @@ for s in [-1,1]:
                       ('133b8f','ffcf16','ce1528'),-.17,vertical=True)
         if j<2:
             city_rail(*park(x,y),*park(x+s*3.812,y),.057,.521)
-    plant(*park(s*9.398,-25.157),.066,4.26,1.123,well=True)
-    plant(*park(s*16.68,-25.211),.066,5.285,1.104,well=True)
-    plant(*park(s*22.161,-24.676),.066,6.052,1.376,well=True)
-for x,y,direction,mat in [(-21.921,-30.761,0,'slate'),(-16.661,-31.026,0,'white'),
-                          (-6.151,-30.735,0,'f5b11f'),(2.612,-28.588,pi,'bb4538'),
-                          (6.572,-31.032,0,'f5b11f'),(12.761,-28.723,pi,'5d6d73'),
-                          (20.143,-28.897,pi,'cream')]:
-    saloon('Calea Victoriei • arrival',*park(x,y),.026-tyre_offset(1.503),1.503,spin+direction,mat,taxi=mat=='f5b11f')
 # Soften the last bend into a perpendicular intersection. All lanes
 # share these cross-sections, including the pavement and the box edging.
 junction = -32.29
@@ -652,27 +601,29 @@ def walk(v):
     return wave(joining)+(entrance-wave(joining))*t*t*(3-2*t)+length*slope*t*(1-t)**2
 
 
-def strand(off):
-    return [(walk(v)+off,v) for i in range(262) for v in [-34.584-i*.414]]
+def along(v):
+    """Direction of the walk at v, towards the hall."""
+    return atan2(1.,walk(v+.5)-walk(v-.5))
+
+
+def strand(off, near=-112., far=-34.584):
+    n = round((far-near)/.6)
+    return [(walk(v)+off,v) for i in range(n+1) for v in [far-(far-near)*i/n]]
 
 
 for j in range(11):
     x = -28.61+j*5.141
-    v = -35.474-between(0,.154)
     if abs(x-entrance)>13.75:
-        plant(*park(x,v),.018,between(2.336,3.583),1.386)
         roads.block(x,-35.559,.008,4.691,.754,.103,turf)
         band(bollards,[(x-2.286,-35.196),(x+2.286,-35.196)],.211,.056,.209,hedge)
     u = x+1.692
-    if min(abs(u-entrance-s*9.268) for s in (-1,1))>2.897 and min(abs(u-t) for t in crossings)>1:
+    if min(abs(u-entrance-s*9.268) for s in (-1,1))>2.897 and min(abs(u-t) for t in crossings)>1 and not (stage[0] < u < stage[1]):
         city_lamp(*park(u,-33.851),.058,1.936,power=2.439)
-band(roads,strand(0),30.432,-.035,.051,turf,street=True)
+band(roads,strand(0),13.35,-.035,.051,turf,street=True)
 band(roads,strand(0),2.64,.029,.014,stone,street=True)
 for s in (-1,1):
-    for dx in [1.266,6.262,14.511]:
+    for dx in [1.266,6.72]:
         band(roads,strand(dx*s),.152,.011,.065,base,street=True)
-    band(roads,strand(5.362*s),1.892,.022,.023,stone,street=True)
-    band(roads,strand(6.543*s),.481,.039,.147,hedge,street=True)
     road = strand(9.268*s)
     band(roads,road,5.006,-.028,.073,asphalt,street=True)
     mouth = [(walk(v)+9.268*s,v) for i in range(8)
@@ -682,47 +633,23 @@ for s in (-1,1):
         rings(roads,[[(q+r,t,.026+.019*(t-junction)/(-34.584-junction)+k)
                       for q,t,r in [(x,d,-2.503),(x,d,2.503),(a,y,2.503),(a,y,-2.503)]]
                      for k in (-.096,0)],asphalt)
-    band(roads,strand(12.335*s),2.041,.024,.026,stone,street=True)
-    for k in range(6):
-        # Swathes of petunias flank the walk, following the raised borders.
-        q = -40.83-k*12.884
-        for dx in [2.116,3.491]:
-            path = [(walk(q-j*.479)+s*dx,q-j*.479) for j in range(19)]
-            # Keep the clipped plant and its blossom on the same surface.
-            # A separate solid hedge occludes the projected petunia texture.
-            petunias = city_parts()
-            band(petunias,path,.47,.018,.25,hedge)
-            bed(petunias,path,[[0,1,2],[4,3],[5,2]][k%3],.228,.352,10)
-            place(petunias,'Ground cover • avenue petunias')
-    for k in range(17):
-        d = -38.87-5.761*k
-        ht = between(4.321,6.876) if k>2 else 2.768+k*.298
-        plant(*park(walk(d)+s*5.883,d),.017,ht,1.17,well=True)
-        plant(*park(walk(d)+s*12.113,d),.019,ht+between(.39,1.465),1.267)
-        city_lamp(*park(walk(d+.997)+s*4.691,d+.997),.045,1.709,power=1.963)
-        if dice.random()<.61:
-            y = d-1.614
-            x = walk(y)+s*(7.841 if k%3 else 10.398)
-            heading = atan2(.72,walk(y+.36)-walk(y-.36))
-            paint = pick(['8b6855','d69e15','4c5771','433c38','f7efe5','547f89'])
-            saloon('District • avenue',*park(x,y),.045-tyre_offset(1.546),1.546,spin+heading+(pi if s<0 else 0),
-                   paint,taxi=paint=='d69e15')
-        for t in range(3):
-            px = d+1.921*t
-            band(roads,[(walk(v)+s*9.268,v) for v in (px+.33,px-.33)],
-                 .067,.044,.007,'joinery')
-
-strollers('Alee • evening walk',2727,
-          [(*park(walk(y)+x,y),.043,n) for x,y,n in
-           [(-.458,-44.152,2),(.236,-51.791,1),(.121,-58.251,3),(-.718,-72.78,2),
-            (-.613,-77.121,1),(.176,-92.22,2),(.36,-102.663,1)]],
-          ['9f4a32','599092','434569','f2c685','c8a578'],.547)
+    band(roads,strand(14.8*s),6.,.024,.026,stone,street=True)
+    for j in range(24):
+        v = -36.6-3.1*j
+        band(roads,[(walk(y)+s*9.268,y) for y in (v+.33,v-.33)],.067,.044,.007,'joinery')
 # The first row follows the tangent of the avenue. Check the rotated
 # eaves and projecting cupolas against its whole curve at each setback.
 avenue = Plots()
 for j in range(111):
     v = -34.51-j
     avenue.reserve(*park(walk(v),v),30.454,1.063,spin,fixed=True)
+fountain = walk(-66.4),-66.4
+roads.vertical(*fountain,-.02,.046,4.25,stone,n=64)
+band(roads,[(fountain[0]+4.3*cos(k*tau/72),fountain[1]+4.3*sin(k*tau/72)) for k in range(73)],.15,.015,.067,base)
+dice.seed(1888)
+fronts = []
+near_rows = {-1:[('e6cdb5','zinc'),('eab682','tile'),('white','copper'),('rose','Clay')],
+             1:[('cream','copper'),('rose','slate'),('dfc49c','Terracotta'),('white','zinc')]}
 for s in (-1,1):
     quarter = District('București • mansardes',2468+s,.064,spaced_dormers=True,roof_course=.12)
     for j in range(7):
@@ -735,15 +662,17 @@ for s in (-1,1):
             front = spin-s*pi*.5-bend/(1+.53*k)
             tone,tile = pick(walls),pick(roofs)
             rise,stacks = between(.89,1.671),dice.randint(1,3)
+            if k == 0 and j < 4:
+                tone,tile = near_rows[s][j]
             if (avenue.fits(*park(x,v),10.174,6.408,front)
-                    and plots.reserve(*park(x,v),10.174,6.408,front)):
+                    and plots.reserve(*park(x,v),10.174,6.408,front) and shown(*park(x,v),ht+rise,5.5)):
                 quarter.house(*park(x,v),-.16,9.915,6.221,ht,4,tone,tile,front,
                               style='hip',rise=rise,bays=9,dormers=(j+k)%3!=0,chimneys=stacks,
                               roof_detail=True,skylights=True,standing_seams=tile in ('copper','zinc'))
+                if k==0:
+                    fronts.append((x,v,front-spin,ht,s,j))
                 if j%3==1 and k==0:
                     pavilion(u-2.213*s,v+3.517,4.87,1.551,0,quarter)
-            if k<2:
-                plant(*park(x-s*3.918,v-1.261),-.064,between(3.754,7.284),1.164)
     for j in range(3):
         x = entrance+s*(22.641+8.041*j)
         if plots.reserve(*park(x,-37.587),7.921,3.388,spin):
@@ -758,26 +687,1143 @@ for side in [-1,1]:
         x = side*(frontage[0]+j*8.46)
         y = -21.066
         plots.reserve(*park(x,y),7.77,5.99,spin)
-        q.house(*park(x,y),-.209,7.588,5.873,between(4.46,6.547),4,pick(walls),
-                pick(roofs),spin,style='hip',rise=1.192,bays=7,dormers=True,chimneys=3,
-                roof_detail=True)
+        ht,tone,tile = between(4.46,6.547),pick(walls),pick(roofs)
+        if j < 2:
+            tone,tile = [('rose','tile'),('cream' if side < 0 else 'dfc49c','copper' if side < 0 else 'zinc')][j]
+        if shown(*park(x,y),ht+1.2,4.6):
+            q.house(*park(x,y),-.209,7.588,5.873,ht,4,tone,tile,spin,style='hip',rise=1.192,bays=7,
+                    dormers=True,chimneys=3,roof_detail=True)
         if j==1 and side<0:
             pavilion(x-side*2.414,y-2.261,5.338,1.273,0,q)
+for s in (-1,1):
+    for k in range(6):
+        v = -41.6-8.9*k
+        city_lamp(*park(walk(v)+s*11.95,v),.045,2.,power=2.5 if k < 5 else 0)
 place(roads,'Ground cover • Calea Victoriei')
 place(bollards,'Boulevard • bollards')
-strollers('Bucharest • promenade',891,
-          [(*park(u,v),.058,n) for u,v,n in
-           [(-11.543,-24.663,2),(-9.441,-26.697,1),(-7.612,-25.783,2),
-            (-3.85,-25.559,3),(1.436,-26.775,2),(3.751,-24.54,1),
-            (6.326,-25.636,2),(11.571,-24.942,2),(15.11,-26.617,1),
-            (-13.129,-32.841,3),(-9.762,-34.151,2),(-5.963,-34.27,2),
-            (-3.974,-33.414,1),(-2.377,-33.662,1),(4.716,-33.946,2)]],
-          ['c95b47','e7d1b4','af84a2','6b7665','283644','357682','ba7a34'],.546)
 
 
-group('16  •  Teii de pe bulevard')
-trunks = Plots()
-for x,d,z,h,spread,well in planting:
-    size = max(.437,.105*h)
-    if plots.fits(x,d,size,size,spin) and trunks.reserve(x,d,size,size,spin):
-        city_tree(x,d,z,h,spread,well,blocks=plots)
+group('16  •  Viața pe bulevard')
+# People and furniture of the evening. An adult stands .53 m tall, like the visitors at the hall.
+crowd = Random(1955)
+SKIN = ['a36643','c1845a','ebad87','875644','dca07a']
+HAIR = ['49342a','322a23','c9a279','6b4a30','8f8a84']
+TOPS = ['f4efe2','e9e4da','d3dfe6','8fb0c6','456981','b3383a','e58a9a','efbb68','f0d9a8','7d5a8c','3e7d68','d2603f','6fa3a8','9c1323']
+TROUSERS = ['293445','443b3a','4a595f','594236','c9bda4','5b7a94','e4dccb']
+RUGS = [('c8402f','f4e6cf'),('3f7f96','f2ead6'),('e9b44c','fff3da'),('6a8f4f','f4ecd2'),('b65a7a','f6e2d8')]
+# Legs, trunk and arms in units of the body's height, looking along x.
+POSES = {
+    'stand':([(0,.045,.48),(0,.055,0)],(0,.46,0,.81),[(0,.13,.79),(.04,.165,.47)]),
+    'walk':([(0,.04,.48),(.13,.045,0)],(0,.46,.01,.81),[(0,.13,.79),(.1,.16,.49)]),
+    'point':([(0,.045,.48),(0,.055,0)],(0,.46,0,.81),[(0,.13,.79),(.2,.14,.72)]),
+    'conduct':([(0,.045,.48),(0,.055,0)],(0,.46,0,.81),[(0,.13,.79),(.19,.21,.98)]),
+    'sit':([(0,.06,.06),(.24,.08,.2),(.41,.08,.02)],(0,.02,-.06,.39),[(-.05,.13,.37),(.14,.13,.17)]),
+    'chair':([(0,.06,.27),(.25,.07,.27),(.26,.07,0)],(0,.25,-.03,.62),[(-.02,.13,.6),(.16,.12,.33)]),
+    'play':([(0,.06,.27),(.25,.09,.27),(.26,.1,0)],(0,.25,.01,.62),[(.01,.13,.6),(.2,.12,.5)]),
+    'lie':([(0,.05,.05),(.46,.06,.04)],(0,.05,-.36,.07),[(-.33,.13,.07),(-.08,.18,.04)]),
+    'skate':([(0,.05,.46),(.1,.06,.26),(.17,.09,.05)],(0,.44,.1,.76),[(.08,.13,.74),(.19,.2,.56)]),
+    'ride':([(-.13,.05,.53),(.07,.06,.4),(-.02,.06,.13)],(-.14,.5,.04,.83),[(.02,.13,.8),(.21,.12,.57)])}
+
+
+class Corner(city_parts):
+    """Local axes inside a shared set of parts."""
+    def __init__(self, into, x=0., y=0., z=0., a=0., k=1.):
+        super().__init__()
+        self.into, self.o, self.k = into, (x,y,z), k
+        self.c, self.s = cos(a)*k, sin(a)*k
+        self.size = k*getattr(into,'size',1.)
+
+    def at(self, u, v, w=0.):
+        x,y,z = self.o
+        p = x+self.c*u-self.s*v, y+self.s*u+self.c*v, z+self.k*w
+        return self.into.at(*p) if isinstance(self.into,Corner) else p
+
+    def add(self, vs, fs, m):
+        x,y,z = self.o
+        self.into.add([(x+self.c*u-self.s*v,y+self.s*u+self.c*v,z+self.k*w) for u,v,w in vs],fs,m)
+
+
+def near(f, u, v, w=0., a=0.):
+    """A frame for furniture, which is drawn for people .375 m tall."""
+    return Corner(f,u,v,w,a,1.4)
+
+
+def spot(f, u, v, w=0.):
+    """The place in the scene of a point in a frame of the garden."""
+    x,y,z = f.at(u,v,w) if isinstance(f,Corner) else (u,v,w)
+    return xyz(*park(x,y),z)
+
+
+def person(f, u, v, w=0., a=0., pose='stand', h=.53, top=None, legs=None, limbs=True):
+    g = Corner(f,u,v,w,a,h*crowd.uniform(.93,1.07)/getattr(f,'size',1.))
+    leg,(x0,z0,x1,z1),(p,q) = POSES[pose]
+    top,legs,skin = top or crowd.choice(TOPS), legs or crowd.choice(TROUSERS), crowd.choice(SKIN)
+    for s in (-1,1) if limbs else ():
+        k = s if pose in ('walk','skate') else 1
+        for i,j in zip(leg,leg[1:]):
+            g.tube((i[0]*k,i[1]*s,i[2]),(j[0]*k,j[1]*s,j[2]),.044,legs,n=4)
+        g.tube((p[0],p[1]*s,p[2]),(q[0]*(-k if pose in ('walk','skate') else 1),q[1]*s,q[2]),.03,skin,n=3)
+    t, e = Vector((x1-x0,0,z1-z0)).normalized(), Vector((x1,0,z1))
+    g.tube((x0,0,z0),e,.1,top,.122,n=6)
+    g.tube(e+t*.01,e+t*.15,.06,skin,.075,n=5)
+    g.tube(e+t*.125,e+t*.2,.084,crowd.choice(HAIR),.05,n=5)
+
+
+def child(f, u, v, w=0., a=0., pose='stand'):
+    person(f,u,v,w,a,pose,crowd.uniform(.3,.38))
+
+
+def group_of(f, u, v, w, a, count, spread=.24):
+    """A few people walking side by side, a child among them now and then."""
+    for i in range(count):
+        t = (i-(count-1)/2)*spread
+        (child if i == 2 else person)(f,u-t*sin(a)+crowd.uniform(-.06,.06),v+t*cos(a)+crowd.uniform(-.06,.06),w,
+                                      a+crowd.uniform(-.2,.2),'walk')
+
+
+def chat(f, u, v, w, count, r=.24):
+    """People standing in a ring."""
+    a = crowd.uniform(0,tau)
+    for i in range(count):
+        t = a+i*tau/count+crowd.uniform(-.3,.3)
+        person(f,u+r*cos(t),v+r*sin(t),w,t+pi,crowd.choice(('stand','stand','point')))
+
+
+def blanket(f, u, v, w=0., a=0., count=3, kids=0):
+    """People on a rug in the grass."""
+    g = near(f,u,v,w,a)
+    m,s = crowd.choice(RUGS)
+    g.block(0,0,.007,.62,.5,.014,m)
+    for k in (-1,0,1):
+        g.block(.19*k,0,.0165,.05,.48,.005,s)
+    for k,(i,j) in enumerate([(-.19,.02),(.17,.08),(0,-.2),(-.36,-.24),(.4,-.14)][:count]):
+        person(g,i,j,.02,pi/2-a+crowd.uniform(-1.2,1.2),'lie' if k == 1 and crowd.random() < .45 else 'sit')
+    for k in range(kids):
+        child(g,.5+.2*k,.12-.3*k,0,crowd.uniform(0,tau),crowd.choice(['sit','stand']))
+    g.block(.02,.13,.05,.1,.07,.07,'a9743f')
+
+
+def dog(f, u, v, w=0., a=0., m='8a5a34', k=.25):
+    g = Corner(f,u,v,w,a,k)
+    g.tube((-.4,0,.5),(.35,0,.56),.16,m,.18,n=6)
+    for x in (-.32,.27):
+        for y in (-.09,.09):
+            g.tube((x,y,.48),(x+.02,y,0),.055,m,.04,n=3)
+    g.tube((.34,0,.68),(.72,0,.76),.14,m,.07,n=5)
+    g.tube((-.42,0,.6),(-.72,0,.86),.045,m,.02,n=3)
+
+
+def parasol(f, u, v, w, r, h, m, s=None):
+    f.vertical(u,v,w,w+h,.013,'e9e2d2',n=5)
+    ring = [(u+r*cos(k*tau/8),v+r*sin(k*tau/8)) for k in range(9)]
+    for k in range(8):
+        p,q,c = ring[k],ring[k+1],m if k%2 else s or m
+        f.face([(*p,w+h-.3*r),(*q,w+h-.3*r),(u,v,w+h+.02)],c)
+        f.face([(*p,w+h-.3*r-.045),(*q,w+h-.3*r-.045),(*q,w+h-.3*r),(*p,w+h-.3*r)],c)
+
+
+def table(f, u, v, w, count=3, cloth='fbf3e2', a=0.):
+    """A small round table with four chairs and a candle."""
+    f.vertical(u,v,w,w+.15,.016,'iron',n=5)
+    f.vertical(u,v,w+.145,w+.158,.13,cloth,n=9)
+    f.vertical(u+.03,v-.03,w+.158,w+.2,.016,'Lampion',.02,n=5)
+    for k in range(4):
+        t = a+k*pi/2
+        g = Corner(f,u+.235*cos(t),v+.235*sin(t),w,t+pi)
+        g.block(-.01,0,.082,.1,.11,.012,'7c5233')
+        g.block(-.062,0,.15,.012,.11,.07,'7c5233')
+        for j in (-.05,.05):
+            g.block(-.01,j,.038,.09,.008,.076,'iron')
+        if k < count:
+            person(g,-.02,0,0,0,'chair')
+
+
+def bench(f, u, v, w, a, count=2, l=.66):
+    """A park bench looking along x."""
+    g = near(f,u,v,w,a)
+    g.block(0,0,.084,.13,l,.018,'8a5a35')
+    g.block(-.075,0,.165,.018,l,.075,'80502f')
+    for s in (-1,1):
+        g.block(-.02,.4*l*s,.038,.12,.024,.074,'iron')
+    for k in range(count):
+        person(g,-.01,(k-(count-1)/2)*.21+.03,0,crowd.uniform(-.3,.3),'chair')
+
+
+def bicycle(f, u, v, w, a, m, rider=True):
+    g = Corner(f,u,v,w,a,.5)
+    for x in (-.3,.3):
+        archivolt(g,x,-.01,.2,.15,.15,.034,.02,'2b2d33',9,0,tau)
+    for p,q in [((-.3,0,.2),(-.04,0,.18)),((-.04,0,.18),(-.14,0,.5)),((-.04,0,.18),(.23,0,.47)),
+                ((-.13,0,.45),(.23,0,.47)),((.3,0,.2),(.2,0,.57)),((.2,-.12,.57),(.2,.12,.57))]:
+        g.tube(p,q,.02,m,n=4)
+    g.block(-.15,0,.51,.13,.07,.03,'2b2d33')
+    if rider:
+        person(f,u,v,w,a,'ride')
+
+
+surface('Lampion','ffe2ae',.3,glow=3.6)
+
+
+def bulbs(f, p, q, count, sag, r=.036):
+    """A string of bulbs that glow at night."""
+    last = p
+    for k in range(1,count+1):
+        t = k/count
+        now = tuple(i+(j-i)*t for i,j in zip(p,q))
+        now = (*now[:2],now[2]-4*sag*t*(1-t))
+        f.tube(last,now,.007,'iron',n=3)
+        if k < count:
+            lathe(f,now[0],now[1],[(now[2]-1.9*r,.4*r),(now[2]-r,r),(now[2]-.2*r,.4*r)],'Lampion',5)
+        last = now
+
+
+# Limes, silver limes and magnolias: a spray of small leaves at the end of every branch,
+# the light ones on top. The last tints are blossoms.
+TINTS = ['5f9240','86b44e','abcc62','cfe482','7fa565','a1c278','c0d892','e2edbe','4f8242','6ea553','92c068','b8d67e',
+         'fbf4e6','f2c9d2','d8323c','f08a3a','f6cf52','8a63c0','e8779e']
+LIME,SILVER,MAGNOLIA = (0,1,2,3),(4,5,6,7),(8,9,10,11)
+
+
+def leaf_tone(tone):
+    """Leaves of the near trees let more of the low sun through."""
+    m = foliage('Tei • '+tone,tone)
+    for node in m.node_tree.nodes:
+        if node.type == 'MIX_SHADER':
+            node.inputs[0].default_value = .47
+    return m
+
+
+crowns = Batch([leaf_tone(h) for h in TINTS])
+twigs,wood = city_parts(),Random(5038)
+
+
+def spray(p, w, h, tint, n, size=.27):
+    """Leaves round the end of a branch, each about size metres long with two small ones beside it."""
+    for j in range(n):
+        a,u = 2.4*j+wood.uniform(-.4,.4), wood.uniform(-.9,1.)
+        out,side = xyz(cos(a),sin(a),0), xyz(-sin(a),cos(a),0)
+        end = p+out*w*sqrt(1-.8*u*u)*wood.uniform(.72,1.08)+up*h*u
+        way = (out*.8+side*wood.uniform(-.7,.7)+up*wood.uniform(-.55,.45)).normalized()*size*wood.uniform(.75,1.2)
+        shade = tint[1:] if u > .02 else tint[:2]
+        root,t = end-way, way.cross(up).normalized()*size*wood.uniform(.2,.28)
+        mid = root.lerp(end,.5)+up*.07*size
+        crowns.face([root,mid-t,end,mid+t],wood.choice(shade))
+        for s in (-1,1):
+            q = p.lerp(end,wood.uniform(.45,1.1))
+            e = q+(out*.3+side*.5*s+up*wood.uniform(-.3,.3)).normalized()*size*.72
+            t = (e-q).cross(up).normalized()*size*.17
+            m = q.lerp(e,.55)+up*.05*size
+            crowns.face([q,m-t,e,m+t],wood.choice(shade))
+
+
+def inner(x, d, z, h, wide, low, high, count, tint, size):
+    """Broad leaves in the shade of the crown close the gaps between the sprays."""
+    for j in range(count):
+        a,t = 2.4*j, (j+.5)/count
+        w = wide*h*sin(pi*(.16+.74*t))*wood.uniform(.2,1.)
+        p = xyz(x+w*cos(a),d+w*sin(a),z+h*(low+(high-low)*t))
+        out,side = xyz(cos(a),sin(a),0)*size, xyz(-sin(a),cos(a),wood.uniform(-.5,.5))*.72*size
+        crowns.face([p-out,p-side+up*.4*size,p+out-up*.4*size,p+side+up*.4*size],wood.choice(tint[:2]))
+
+
+def lime(u, v, h, tint=LIME, wide=1., ends=82, n=14, z=.02, low=.34):
+    """A broad crown of separate clouds on a forked trunk."""
+    x,d = park(u,v)
+    row = TreeSpan(x,d,z,crowns,twigs)
+    twigs.tube((x,d,z-.05),(x,d,z+.45*h),.024*h,'Bark',.015*h,7)
+    for j in range(ends):
+        t,a = (j+.5)/ends, 2.4*j+wood.uniform(-.2,.2)
+        w = wide*h*.32*sin(pi*(.24+.7*t))*(1. if j%3 else .5)*wood.uniform(.9,1.1)
+        c = x+w*cos(a),d+w*sin(a),z+h*(low+.04+(.88-low)*t)
+        if j%3 == 1:
+            twigs.tube((x,d,z+(low+.05)*h),c,.011*h,'Bark',.003*h,4)
+        spray(xyz(*c),.12*h*wide**.5,.095*h,tint,n,.045*h+.09)
+    inner(x,d,z,h,.25*wide,low+.06,.86,110,tint,.052*h)
+    row.finish()
+
+
+def magnolia(u, v, h, z=.02):
+    """Several low stems, glossy leaves and large white flowers."""
+    x,d = park(u,v)
+    row = TreeSpan(x,d,z,crowns,twigs)
+    for k in range(4):
+        a = k*pi/2+wood.uniform(-.4,.4)
+        twigs.tube((x+.02*h*cos(a),d+.02*h*sin(a),z-.05),(x+.15*h*cos(a),d+.15*h*sin(a),z+.52*h),.02*h,'Bark',.011*h,5)
+    for j in range(68):
+        t,a = (j+.5)/68, 2.4*j+wood.uniform(-.25,.25)
+        w = h*.35*sin(pi*(.24+.68*t))*(1. if j%3 else .5)*wood.uniform(.88,1.1)
+        c = xyz(x+w*cos(a),d+w*sin(a),z+h*(.22+.72*t))
+        spray(c,.12*h,.1*h,MAGNOLIA,11,.05*h+.08)
+        if j%3:                                          # a cup of petals sits among the leaves
+            p,q = c+xyz(cos(a),sin(a),0)*.085*h+up*wood.uniform(0,.07)*h, wood.uniform(.05,.072)
+            for i in range(3):
+                e = xyz(cos(i*pi/3+a),sin(i*pi/3+a),0)*q
+                crowns.face([p-up*.5*q,p+e+up*.35*q,p+up*.8*q,p-e+up*.35*q],12 if j%8 else 13)
+    inner(x,d,z,h,.27,.26,.88,80,MAGNOLIA,.058*h)
+    row.finish()
+
+
+def bush(u, v, r, bloom=None, z=.02, tint=MAGNOLIA):
+    """A round shrub, in flower if bloom names a tint."""
+    x,d = park(u,v)
+    row = TreeSpan(x,d,z,crowns)
+    for j in range(9):
+        a,w = 2.4*j, r*.66*sqrt((j+.3)/9)
+        spray(xyz(x+w*cos(a),d+w*sin(a),z+r*(.72-.5*(w/r)**2)),.44*r,.42*r,tint,9,.1+.14*r)
+    if bloom:
+        for j in range(round(70*r)):
+            a,e = 2.4*j, wood.uniform(.1,1.35)
+            p = xyz(x+r*1.02*cos(a)*cos(e),d+r*1.02*sin(a)*cos(e),z+r*(.3+.86*sin(e)))
+            s,t = xyz(.055,0,0),xyz(0,.022,.05)
+            crowns.face([p-s,p-t,p+s,p+t],bloom)
+    row.finish()
+
+
+def blossom(p, h, bloom):
+    """A garden flower: three blades and two heads turned to the walk."""
+    for k in range(3):
+        a = wood.uniform(0,pi)
+        s = xyz(cos(a),sin(a),0)
+        tip = p+up*h*wood.uniform(.7,1.)+s*h*wood.uniform(-.4,.4)
+        crowns.face([p-s*.02,p.lerp(tip,.55)+s*.036,tip,p.lerp(tip,.55)-s*.036],wood.choice((1,2,5,10)))
+    for k in range(2):
+        q = p+up*h*wood.uniform(.8,1.12)+xyz(wood.uniform(-.07,.07),wood.uniform(-.06,.06),0)
+        s,t = xyz(wood.uniform(.042,.062),0,0), xyz(0,.026,wood.uniform(.042,.06))
+        crowns.face([q-s,q-t,q+s,q+t],bloom)
+
+
+group('17  •  Concertul din grădină')
+foliage('Scena • pânză','fff4de')
+foliage('Scena • pânză aurie','f4dcab')
+deck, black, white = 'c79c6a','23252c','f7f3ea'
+f = city_parts()
+g = Corner(f,entrance,-31.05)                            # x to the right, y towards the hall
+g.block(0,0,.17,8.8,4.5,.4,'8a5f3c')
+g.block(0,0,.376,8.7,4.4,.02,deck)
+g.block(0,-2.27,.18,8.84,.05,.35,'f4ead6')
+for s in (-1,1):
+    for k in range(3):
+        g.block(s*(4.52+.17*k),-1.4,.16-.055*k,.18,1.1-.05*k,.32-.11*k,'a9763f')
+
+
+def level(r):
+    return .386 if r < 1.4 else .5 if r < 2. else .614
+
+
+def ray(r, t):
+    """A point of the platform seen from the conductor at angle t."""
+    return r*cos(t),-1.+r*sin(t)
+
+
+for r in (1.4,2.):                                    # tiers in half rings round the conductor
+    z,vs = level(r),[]
+    for k in range(25):
+        t = k*pi/24
+        far = min(4.2/max(1e-6,abs(cos(t))),3.1/max(1e-6,sin(t)))
+        vs += [(*ray(r,t),z-.12),(*ray(r,t),z),(*ray(far,t),z)]
+    g.add(vs,[(3*k,3*k+3,3*k+4,3*k+1) for k in range(24)],'a9763f')
+    g.add(vs,[(3*k+1,3*k+4,3*k+5,3*k+2) for k in range(24)],deck)
+for i in range(9):                                       # a folding screen throws the sound forward
+    h = Corner(g,(i-4)*.94,2.14,.38,.16*(-1)**i)
+    h.block(0,0,.66,.93,.05,1.32,'ecd3a4' if i%2 else 'f3e3c2')
+
+
+def player(r, t, part):
+    x,y = ray(r,t)
+    p = Corner(g,x,y,level(r),t+pi)                      # everybody looks at the conductor
+    standing = part in ('bass','drum')
+    if not standing:
+        p.block(-.03,0,.125,.15,.16,.018,black)
+        p.block(-.1,0,.22,.016,.15,.12,black)
+    dress = crowd.choice((black,black,'3d4250','7c1f2c','1f4a55'))
+    person(p,0,0,0,crowd.uniform(-.1,.1),'stand' if standing else 'play',.55,dress,black)
+    if part != 'drum':
+        p.tube((.33,0,0),(.33,0,.3),.007,'iron',n=3)
+        p.face([(.3,-.09,.27),(.3,.09,.27),(.37,.09,.38),(.37,-.09,.38)],'fffaf0')
+    if part == 'violin':
+        p.tube((.04,.05,.35),(.2,.12,.33),.036,'8a4522',.014,n=5)
+        p.tube((.13,-.1,.36),(.16,.16,.39),.006,'d9b98a',n=3)
+    elif part == 'cello':
+        p.tube((.2,.02,.05),(.13,.02,.24),.075,'93502a',.055,n=7)
+        p.tube((.13,.02,.24),(.06,.04,.44),.014,'3a2418',n=4)
+    elif part == 'bass':
+        p.tube((.17,.06,.04),(.12,.06,.36),.115,'7a4222',.075,n=8)
+        p.tube((.12,.06,.36),(.08,.06,.66),.017,'3a2418',n=4)
+    elif part == 'wind':
+        p.tube((.07,0,.36),(.22,0,.22),.012,'2c2522',.018,n=4)
+    elif part == 'brass':
+        p.tube((.05,0,.36),(.17,0,.35),.012,gold,n=4)
+        p.tube((.16,0,.35),(.25,0,.35),.014,gold,.06,n=8)
+    elif part == 'drum':
+        for s in (-1,1):
+            lathe(p,.22,.2*s,[(.02,.05),(.1,.12),(.27,.15)],'b9743c',10)
+            p.vertical(.22,.2*s,.27,.285,.145,'f6eedd',n=10)
+
+
+for r,count,lo,hi in ((1.06,7,.2,2.94),(1.68,11,.06,3.08),(2.26,15,.08,3.06),(2.86,17,.14,2.94)):
+    for k in range(count):
+        t = lo+(hi-lo)*(k+.5)/count
+        side = 'violin' if t > (1.75 if r < 2.1 else 2.3) else 'cello' if t < 1.05 else None
+        player(r,t,side if side and r < 2.5 else ('bass' if t < .75 else 'brass' if t > 1.9 or r > 2.5 else 'wind') if r > 2. else 'violin')
+for t in (2.62,2.86):
+    player(3.5,t,'drum')
+harp = Corner(g,-3.1,-1.02,.386,.4)
+harp.tube((0,0,.02),(.03,0,.62),.018,gold,n=6)
+harp.tube((.03,0,.62),(.24,0,.5),.022,gold,n=6)
+harp.tube((.24,0,.5),(.03,0,.04),.03,'a8752c',.045,n=6)
+person(harp,.36,0,0,pi,'play',.51,'7c1f2c',black)
+g.block(0,-1.,.42,.42,.36,.07,'7c5233')
+person(g,0,-1.02,.455,pi/2,'conduct',.55,black,black)
+g.tube((.105,-.9,.97),(.16,-.76,1.05),.005,white,n=3)
+# The grand piano in front of him, its lid open towards the audience.
+q = Corner(g,-.62,-1.72,.386,0.,1.18)
+case = [(0,-.23),(.32,-.23),(.52,-.15),(.67,-.03),(.8,.05),(.82,.15),(.76,.23),(0,.23)]
+rings(q,[[(x,y,z) for x,y in case] for z in (.17,.275)],'15161b')
+q.face([(.05+.92*x,.93*y,.279) for x,y in case],'c99a45')
+q.block(-.045,0,.2,.1,.42,.022,'f8f4ea')
+rings(q,[[(x,.23-(.23-y)*.76+.02*k,.285+(.23-y)*.65+.012*k) for x,y in case] for k in (0,1)],'1b1d24')
+q.tube((.42,-.1,.28),(.42,-.02,.44),.006,gold,n=3)
+for x,y in ((.06,-.17),(.06,.17),(.68,.1)):
+    q.tube((x,y,0),(x,y,.17),.018,'15161b',n=5)
+q.block(-.26,0,.12,.1,.26,.03,'15161b')
+person(q,-.24,0,0,0,'play',.52,black,black)
+# A light canopy on four masts. It rises and swells towards the audience.
+span = 4.78
+
+
+def roof(i, j):
+    s,t = i/8-1,j/5
+    return span*s,-2.85+5.35*t,2.22-.34*t+(.66-.36*t)*max(0.,1-s*s)**.8
+
+
+for i in range(16):
+    m = 'Scena • pânză aurie' if i%4 in (1,2) else 'Scena • pânză'
+    for j in range(5):
+        g.face([roof(i,j),roof(i+1,j),roof(i+1,j+1),roof(i,j+1)],m)
+    (x,y,z),(u,v,w) = roof(i,0),roof(i+1,0)
+    hem = [(x+(u-x)*t,y-.012,z+(w-z)*t-.1-.1*sin(pi*t)) for t in (0,.25,.5,.75,1.)]
+    g.face([*hem,(u,v-.012,w+.01),(x,y-.012,z+.01)],'a8323a')
+    lathe(g,x,y-.05,[(z+.02,.012),(z+.055,.036),(z+.085,.012)],'Lampion',5)
+for s in (-1,1):
+    for y,top in ((-2.72,2.5),(2.4,2.1)):
+        g.tube((s*4.7,y,0),(s*4.7,y,top),.032,white,.024,7)
+        lathe(g,s*4.7,y,[(top,.02),(top+.05,.05),(top+.1,.012)],gold,8)
+        g.tube((s*4.7,y,top-.06),(s*5.45,y+(.5 if y > 0 else -.35),.03),.007,'d8d2c4',n=3)
+    lamp('Scena • lumini',spot(g,s*2.6,-2.6,2.3),64,.5,'ffd7a0',spot(g,s*1.8,.9,.6))
+lamp('Scena • lumini',spot(g,0,-2.6,2.65),64,.5,'ffd7a0',spot(g,0,.8,.6))
+place(f,'Scena • orchestra sub pânză')
+for i in range(8):                                       # roses along the foot of the stage
+    row = TreeSpan(*park(entrance-3.7+1.06*i,-33.66),.05,crowns)
+    for _ in range(34):
+        blossom(xyz(*park(entrance-3.7+1.06*i+wood.uniform(-.56,.56),-33.66+wood.uniform(-.17,.17)),.05),
+                wood.uniform(.2,.36),wood.choice((14,14,18,12)))
+    row.finish()
+
+# White chairs in arcs round the stage, on both lawns beside the winding walk.
+f = city_parts()
+for i in range(25):
+    r = 6.2+.74*i
+    for j in range(-45,46):
+        t = (j+.5*(i%2))*.37/r
+        u,v = entrance+r*sin(t)+crowd.uniform(-.03,.03),-30.3-r*cos(t)+crowd.uniform(-.05,.05)
+        if abs(t) > .92 or not 1.6 < abs(u-walk(v)) < 5.9:
+            continue
+        g = Corner(f,u,v,.016,pi/2+t+crowd.uniform(-.06,.06))
+        g.block(0,0,.128,.18,.165,.016,white)
+        for z,h in ((.18,.018),(.225,.024)):             # an open back, so that the summer dresses show
+            g.block(-.088,0,z,.01,.17,h,white)
+        for s in (-1,1):
+            g.block(-.01,.084*s,.118,.17,.012,.236,white)
+        if crowd.random() < .96:
+            person(g,.015,0,.005,crowd.uniform(-.3,.3),'chair',crowd.uniform(.54,.6),limbs=False)
+place(f,'Concert • publicul')
+f = city_parts()
+for s in (-1,1):                                         # strings of bulbs lead along the hedges to the stage
+    posts = [(entrance+s*4.7,-33.77,2.42)]
+    for v in (-37.4,-42.6,-47.8,-53.,-58.2):
+        u = walk(v)+s*6.02
+        f.vertical(u,v,-.03,2.16,.022,white,n=6)
+        lathe(f,u,v,[(2.15,.02),(2.2,.045),(2.25,.012)],gold,7)
+        posts.append((u,v,2.12))
+    for a,b in zip(posts,posts[1:]):
+        bulbs(f,a,b,13,.3)
+for v in (-47.8,-58.2):
+    bulbs(f,(walk(v)-6.02,v,2.12),(walk(v)+6.02,v,2.12),27,.42)
+place(f,'Concert • ghirlande de lumini')
+
+
+group('18  •  Fântâna și parterul')
+fu,fv = fountain
+still = material('Fjord').copy()
+still.name = 'Fântâna • apă'
+f = city_parts()
+lathe(f,fu,fv,[(.0,2.02),(.09,2.02),(.1,1.88),(.3,1.84),(.34,1.95),(.41,1.95),(.41,1.68),(.2,1.66)],trim,44,caps=False)
+f.vertical(fu,fv,.2,.325,1.67,still,n=44)
+lathe(f,fu,fv,[(.2,.42),(.42,.4),(.46,.26),(.62,.17),(.92,.15),(1.,.24),(1.05,.62),(1.12,.9),(1.17,.92),(1.17,.84),(1.1,.6)],trim,28)
+f.vertical(fu,fv,1.08,1.145,.8,still,n=28)
+lathe(f,fu,fv,[(1.1,.2),(1.2,.12),(1.5,.09),(1.58,.2),(1.65,.44),(1.69,.45),(1.69,.38),(1.62,.2)],trim,20)
+f.vertical(fu,fv,1.6,1.665,.37,still,n=20)
+lathe(f,fu,fv,[(1.64,.1),(1.76,.07),(1.84,.12),(1.94,.08),(2.04,.02)],trim,12)
+place(f,'Fântâna • bazin')
+f = city_parts()
+surface('Fântâna • șuvițe','dbe7ea',.2)
+for r,z,low,out,n in ((.44,1.68,1.14,.62,12),(.92,1.16,.33,1.18,18)):
+    for k in range(n):                                   # thin, even threads of water
+        a = k*tau/n
+        last = (fu+r*cos(a),fv+r*sin(a),z)
+        for t in (.35,.7,1.):
+            q = r+(out-r)*t**.6
+            now = (fu+q*cos(a),fv+q*sin(a),z+(low-z)*t*t)
+            f.tube(last,now,.013,'Fântâna • șuvițe',n=3)
+            last = now
+place(f,'Fântâna • apă')
+for s in (-1,1):
+    lamp('Fântâna • lumină',xyz(*park(fu+1.5*s,fv-1.5),.5),13,.3,'ffd9a4',xyz(*park(fu,fv),1.2))
+    for v in (-3.3,3.3):
+        city_lamp(*park(fu+3.5*s,fv+v),.04,1.5,power=2.6)
+
+
+def urn(b, u, v, k=1., bloom=14, z=.04):
+    """A stone vase on a plinth, planted for the summer."""
+    b.block(u,v,z+.03*k,.42*k,.42*k,.06*k,base)
+    b.block(u,v,z+.2*k,.33*k,.33*k,.3*k,trim)
+    b.block(u,v,z+.37*k,.4*k,.4*k,.05*k,trim)
+    lathe(b,u,v,[(z+i*k,r*k) for i,r in ((.39,.11),(.43,.06),(.5,.06),(.56,.15),(.68,.2),(.74,.24),(.77,.24))],trim,12)
+    x,d = park(u,v)
+    row = TreeSpan(x,d,z,crowns)
+    spray(xyz(x,d,z+.86*k),.24*k,.13*k,LIME,11,.12*k)
+    for j in range(20):
+        a,w = 2.4*j,.27*k*sqrt((j+.5)/20)
+        p = xyz(x+w*cos(a),d+w*sin(a),z+(1.02-.5*(w/k)**1.2)*k)
+        s,t = xyz(.055,0,0),xyz(0,.022,.05)
+        crowns.face([p-s,p-t,p+s,p+t],bloom)
+    row.finish()
+
+
+f = city_parts()
+for k in range(8):
+    a = (k+.5)*tau/8
+    if k%2:
+        urn(f,fu+3.55*cos(a),fv+3.55*sin(a),1.1,(14,18)[k%4 == 1])
+    else:
+        bench(f,fu+3.45*cos(a),fv+3.45*sin(a),.046,a+pi,crowd.choice((1,2,2)),.72)
+for v,bloom in ((-55.7,14),(-61.3,18),(-72.,12),(-79.6,16),(-86.4,18)):
+    for s in (-1,1):
+        urn(f,walk(v)+s*1.72,v,1.05,bloom,.02)
+for lo,hi in ((-54.6,-36.4),(-62.,-57.4),(-92.,-71.6)):  # low box hedges, open where people cross
+    for s in (-1,1):
+        band(f,strand(s*6.36,lo,hi),.3,.0,.26,hedge)
+        for v in (lo,hi):
+            lathe(f,walk(v)+s*6.36,v,[(0,.12),(.1,.21),(.26,.25),(.4,.19),(.48,.07)],hedge,10)
+place(f,'Parter • urne, bănci și buxus')
+for k in range(28):                                      # roses in four arcs round the fountain
+    a = pi/4*(2*(k//7)+1)+(k%7-3)*.115-pi/2+.2*(-1)**(k//7)
+    row = TreeSpan(*park(fu+4.95*cos(a),fv+4.95*sin(a)),.02,crowns)
+    for _ in range(30):
+        r,t = 4.95+wood.uniform(-.36,.36),a+wood.uniform(-.066,.066)
+        blossom(xyz(*park(fu+r*cos(t),fv+r*sin(t)),.02),wood.uniform(.2,.34),(14,18,13,12)[int((r-4.55)/.21)%4])
+    row.finish()
+# Borders in flower line the walk between the seats, the fountain and the lower edge of the picture.
+for lo,hi,blooms in ((-61.2,-56.2,(18,12,14)),(-92.,-71.6,(14,15,16,17,18,12))):
+    n = round((hi-lo)/1.2)
+    for s in (-1,1):
+        for i in range(n):
+            v = hi-(i+.5)*(hi-lo)/n
+            row = TreeSpan(*park(walk(v)+1.95*s,v),.02,crowns)
+            for j in range(34):
+                y = v+wood.uniform(-.62,.62)
+                bloom = blooms[(i//2+(s > 0)*2)%len(blooms)] if wood.random() < .82 else 12
+                blossom(xyz(*park(walk(y)+s*wood.uniform(1.48,2.5),y),.02),wood.uniform(.2,.36),bloom)
+            row.finish()
+
+
+group('19  •  Terasele')
+CLOTHS = [('b3383a','f8ecd6'),('fbf3e0','ecd9ae'),('2f6b52','f6efdc'),('e2a53a','fff3d8'),('f8efe0','c9564a'),('41658a','f4ead8')]
+
+
+def tub(b, u, v, z=.045, r=.44, bloom=18):
+    """An oleander in a white wooden tub."""
+    b.block(u,v,z+.14,.3,.3,.28,'efe8d8')
+    b.block(u,v,z+.285,.33,.33,.03,'d8cdb6')
+    bush(u,v,r,bloom,z+.3)
+
+
+def awning(g, x0, x1, y, z, out, drop, m, s):
+    """Striped cloth over a shop front that lies in the plane y."""
+    n = max(2,round((x1-x0)/.3))
+    for i in range(n):
+        a,b,c = x0+(x1-x0)*i/n,x0+(x1-x0)*(i+1)/n,m if i%2 else s
+        g.face([(a,y-out,z-drop),(b,y-out,z-drop),(b,y,z),(a,y,z)],c)
+        g.face([(a,y-out,z-drop-.09),(b,y-out,z-drop-.09),(b,y-out,z-drop),(a,y-out,z-drop)],c)
+
+
+def cafe(f, places, cloth, full=.8):
+    """Tables under parasols at (u, v), most of the chairs taken."""
+    for u,v in places:
+        g = near(f,u+crowd.uniform(-.12,.12),v+crowd.uniform(-.12,.12),.05,crowd.uniform(0,1.5))
+        table(g,0,0,0,sum(crowd.random() < full for _ in range(4)))
+        parasol(g,.02,.02,0,.58,.8,*cloth)
+
+
+def waiter(f, u, v, a):
+    g = Corner(f,u,v,.05,a)
+    person(g,0,0,0,0,'point',.54,white,black)
+    g.vertical(.11,.07,.395,.405,.055,'b9bfc4',n=8)
+
+
+f = city_parts()
+for x,v,rot,h,s,j in fronts:
+    if j > 3:
+        continue
+    g = Corner(f,x,v,0.,rot)                             # the house stands along x, its front looks to -y
+    cloth = CLOTHS[(2*j+(s > 0))%6]
+    for a,b in ((-4.5,-1.75),(-1.35,1.35),(1.75,4.5)):
+        awning(g,a,b,-3.17,.27*h-.05,.72,.2,*cloth)
+    for k in range(9):                                   # geraniums under the windows of the first floor
+        x,z,y = (k-4)*9.915/9,.285*h-.16,-3.19
+        g.block(x,y,z,.52,.1,.08,'8a5f45')
+        row = TreeSpan(*park(*g.at(x,y)[:2]),0.,crowns)
+        for i in range(9):
+            q = spot(g,x-.23+.0575*i,y-.03,z+.06)
+            e,t = xyz(.05,0,0),xyz(0,.02,.045)
+            crowns.face([q-e,q-t,q+e,q+t],(14,18,14,2)[i%4])
+        row.finish()
+    rows = [(x,y) for y in (-4.65,-6.45) for x in (-3.7,-1.85,0.,1.85,3.7)]
+    cafe(f,[g.at(x+(.7 if y < -5 else 0),y)[:2] for x,y in rows if abs(x+.7) < 4.5],cloth)
+    for x,y in ((-4.7,-5.6),(4.75,-5.6),(4.6,-7.2)):
+        tub(f,*g.at(x,y)[:2],bloom=(18,12,13)[j%3])
+    u,v = g.at(crowd.uniform(-2.,2.),-5.5)[:2]
+    waiter(f,u,v,rot+crowd.uniform(-1.,1.))
+    if j < 3:
+        lamp('Terasă • lampioane',spot(g,crowd.uniform(-1.,1.),-5.5,1.9),6.5,.4,'ffca8c')
+for s,cloth in ((-1,CLOTHS[0]),(1,CLOTHS[4])):           # tables in the lanes beside the garden
+    cafe(f,[(s*u,v) for u,v in ((15.05,-15.8),(15.1,-13.7),(15.05,-11.4),(15.1,-9.1),(15.05,-6.9),(15.1,-4.4),(15.05,-2.),
+                                (13.5,-19.9),(13.55,-17.6),(13.4,-14.6),(13.5,-12.4),(13.45,-10.1),(13.5,-7.8),(13.4,-5.6),(13.5,-3.2))],cloth)
+    for v in (-21.6,-1.1):
+        tub(f,s*13.2,v)
+        tub(f,s*14.6,v,bloom=12)
+    waiter(f,s*14.3,-8.4,pi/2)
+    waiter(f,s*14.2,-16.7,-pi/2)
+    lamp('Terasă • lampioane',xyz(*park(s*14.3,-11.),1.9),6.5,.4,'ffca8c')
+    # The corner cafés look across the square.
+    cafe(f,[(s*u,-25.2) for u in (17.6,19.5,21.4,23.3)],cloth)
+    tub(f,s*16.2,-25.3)
+    tub(f,s*24.7,-25.3)
+place(f,'Terase • mese și umbrele')
+
+
+group('20  •  Strada deschisă')
+f = city_parts()
+
+
+def by(o, v):
+    """A point o metres right of the winding walk."""
+    return walk(v)+o,v
+
+
+taken = [(*by(9.4,-50.5),1.7),(*by(-9.2,-47.6),2.),(*by(-9.3,-61.),1.8),(*by(9.2,-64.),1.6),(8.9,-25.4,2.9),(-23.8,-33.6,3.)]
+taken += [(*by(9.6+.5*(-1)**k,-54.4-.62*k),.36) for k in range(9)]
+
+
+def free(u, v, r):
+    if any(hypot(u-a,v-b) < r+c for a,b,c in taken):
+        return False
+    taken.append((u,v,r))
+    return True
+
+
+# Walkers, skaters and cyclists keep to the right on both carriageways.
+for s in (-1,1):
+    for k in range(60):
+        v = -36.4-52.*(k+crowd.random())/60
+        o = s*9.27+crowd.uniform(-2.1,2.1)
+        u = walk(v)+o
+        if not free(u,v,.52):
+            continue
+        a = along(v)+(0 if o > s*9.27 else pi)
+        kind = crowd.random()
+        if kind < .4:
+            group_of(f,u,v,.045,a,crowd.choice((1,2,2,2,3)))
+        elif kind < .68:
+            person(f,u,v,.075,a+crowd.uniform(-.25,.25),'skate')
+            if crowd.random() < .4:
+                person(f,u+.36*cos(a+.8),v+.36*sin(a+.8),.075,a,'skate')
+        elif kind < .9:
+            bicycle(f,u,v,.045,a+crowd.uniform(-.12,.12),crowd.choice(('3f7f96','c8402f','2b2d33','e9b44c','3e7d68','e9e4da')))
+        else:
+            chat(f,u,v,.045,3)
+    for k in range(17):                                  # on the pavement between the lanes and the tables
+        v = -37.-46.*(k+crowd.random())/17
+        o = s*crowd.uniform(12.2,13.2)
+        group_of(f,*by(o,v),.05,along(v)+crowd.choice((0,pi)),crowd.choice((1,2,2)))
+for k in range(64):                                      # and on the cross street, behind and beside the stage
+    u,v = crowd.uniform(-36,27),crowd.uniform(-33.2,-24.6)
+    if stage[0]-1. < u < stage[1]+1. and v < -27.9 or 16. < abs(u) < 25.4 and v > -26.5 or not free(u,v,.55):
+        continue
+    a = crowd.choice((0,pi))
+    if v < -27.6 and k%4 == 0:
+        bicycle(f,u,v,.03,a,crowd.choice(('3f7f96','c8402f','2b2d33','e9b44c')))
+    elif v < -27.6 and k%4 == 1:
+        person(f,u,v,.06,a,'skate')
+    elif k%7 == 2:
+        chat(f,u,v,.05,3)
+    else:
+        group_of(f,u,v,.05,a,crowd.choice((1,2,2,3)))
+for v,o in ((-57.8,.4),(-58.6,-.45),(-73.4,.3),(-77.9,-.4),(-82.6,.35),(-55.,-.5),(-60.7,.5)):
+    group_of(f,*by(o,v),.043,along(v)+(0 if o > 0 else pi),2)
+for a,r in ((.3,2.55),(2.,2.6),(2.25,2.75),(4.1,2.5),(5.2,2.6),(5.45,2.45)):
+    (child if r > 2.58 else person)(f,fu+r*cos(a),fv+r*sin(a),.046,a+pi)
+place(f,'Bulevard • plimbăreți, role și biciclete')
+
+
+def horse(f, u, v, w, a, m):
+    g = Corner(f,u,v,w,a,.86)
+    dark = '2b211c'
+    g.tube((-.3,0,.42),(.26,0,.44),.115,m,.1,n=8)
+    g.tube((-.34,0,.44),(-.2,0,.45),.1,m,.125,n=8)
+    g.tube((.22,0,.47),(.43,0,.74),.09,m,.05,n=7)
+    g.tube((.4,0,.75),(.6,0,.62),.056,m,.036,n=6)
+    g.tube((.2,0,.57),(.4,0,.81),.026,dark,.02,n=4)
+    g.tube((-.33,0,.5),(-.42,0,.2),.04,dark,.016,n=5)
+    for s in (-1,1):
+        g.tube((.41,.03*s,.79),(.4,.035*s,.86),.016,m,.004,n=3)
+        for x,lift in ((-.26,.05*s),(.22,-.05*s)):
+            g.tube((x,.06*s,.4),(x+lift,.06*s,.2),.045,m,.026,n=5)
+            g.tube((x+lift,.06*s,.21),(x+.4*lift,.06*s,0),.026,dark,.024,n=4)
+
+
+# A birjă, the open cab that waited here a hundred years ago.
+f = city_parts()
+u,v = by(-9.2,-47.6)
+g = Corner(f,u,v,.045,along(v)+pi+.06)
+red,body = 'a62f2c','1d2a2b'
+for x,r in ((-.45,.165),(.2,.125)):
+    for s in (-1,1):
+        archivolt(g,x,s*.21-.01,r,r-.02,r-.02,.02,.022,red,12,0,tau)
+        for k in range(4):
+            a = k*pi/4
+            g.tube((x-.9*r*cos(a),s*.21,r-.9*r*sin(a)),(x+.9*r*cos(a),s*.21,r+.9*r*sin(a)),.007,red,n=3)
+    g.tube((x,-.21,r),(x,.21,r),.012,red,n=5)
+polygon(g,[(-.62,.2),(-.4,.15),(.1,.15),(.32,.2),(.33,.36),(.2,.37),(.12,.24),(-.2,.23),(-.28,.29),(-.62,.33),(-.72,.47),(-.76,.46)],-.17,.34,body)
+for s in (-1,1):
+    g.tube((-.78,.17*s,.46),(-.6,.18*s,.5),.045,'101316',.03,n=6)
+g.tube((-.78,-.17,.47),(-.78,.17,.47),.05,'101316',n=7)
+g.block(-.44,0,.3,.3,.3,.05,'8c2f33')
+for s in (-1,1):
+    person(g,-.42,.08*s,.2,crowd.uniform(-.3,.3),'chair',.5,('f4efe2','d3dfe6')[s > 0])
+    g.tube((.3,.1*s,.2),(1.5,.09*s,.33),.012,'5b3a22',n=4)
+    horse(g,1.12,.17*s,0,0,('6b4028','8a5a3a')[s > 0])
+person(g,.22,0,.27,0,'chair',.5,'20252d','20252d')
+g.vertical(.21,0,.705,.8,.034,'15161b',n=8)
+place(f,'Birja')
+u,v = by(9.4,-50.5)
+saloon('Mașina bunicului',*park(u,v),.045-tyre_offset(1.5),1.5,spin+along(v)+pi-.12,'e8dfc8')
+f = city_parts()
+for x,y,t in ((-.4,.62,-1.4),(.25,.66,-1.9),(.95,-.2,2.9),(.5,-.66,1.6),(.75,-.72,1.9)):
+    g = Corner(f,u,v,.045,along(v)+pi)
+    person(g,x,y,0,t,crowd.choice(('stand','point')))
+
+# Children draw on the asphalt with chalk.
+chalk = city_parts()
+
+
+def disc(x, y, r, m, z, n=9):
+    chalk.face([(x+r*cos(k*tau/n),y+r*sin(k*tau/n),z) for k in range(n)],m)
+
+
+for (o,v),kind in zip(((-9.3,-60.9),(-8.3,-62.8),(9.2,-64.6),(8.3,-62.5)),range(4)):
+    u,v = by(o,v)
+    z = .0475+.0005*kind
+    if kind%2 == 0:                                      # a sun or a flower
+        for k in range(9):
+            a = k*tau/9
+            disc(u+.42*cos(a),v+.42*sin(a),.13,('f6cf52','f19ab0')[kind//2],z,6)
+        disc(u,v,.27,('f08a3a','fbf4e6')[kind//2],z+.004)
+    else:                                                # hopscotch, and a house with a red roof
+        for k in range(7):
+            chalk.block(u+(.17 if k in (3,5) else 0),v+.3*k-.9,z,.27,.24,.002,('8fd0e0','f6cf52','f19ab0','b9e08a')[k%4])
+for o,v,t in ((-9.95,-60.7,0.),(-9.2,-61.75,1.5),(-8.65,-60.6,2.9),(8.5,-65.,.6),(9.7,-63.8,-2.),(-8.9,-63.2,.4)):
+    child(f,*by(o,v),.045,t,'sit')
+for o,v in ((-10.6,-61.8),(-10.4,-62.1),(10.5,-64.9)):
+    person(f,*by(o,v),.045,.3)
+place(chalk,'Ground cover • cretă colorată')
+
+
+# Second-hand books on the right, flowers from the country on the left.
+def stall(f, u, v, a, cloth, flowers=False):
+    g = Corner(f,u,v,.05,a)                              # customers stand on the side of -y
+    for x in (-.72,.72):
+        for y,h in ((-.36,.98),(.36,1.12)):
+            g.vertical(x,y,0,h,.018,'efe8d8',n=5)
+    n = 8
+    for i in range(n):
+        x0,x1 = -.82+1.64*i/n,-.82+1.64*(i+1)/n
+        g.face([(x0,-.62,.92),(x1,-.62,.92),(x1,.44,1.17),(x0,.44,1.17)],cloth[i%2])
+        g.face([(x0,-.62,.83),(x1,-.62,.83),(x1,-.62,.92),(x0,-.62,.92)],cloth[i%2])
+    if flowers:
+        for k in range(3):
+            g.block(0,-.3+.24*k,.06+.1*k,1.4,.23,.12+.2*k,'7f6a4a')
+            for i in range(6):
+                x,y,z = -.58+.232*i,-.3+.24*k,.12+.2*k
+                lathe(g,x,y,[(z,.062),(z+.13,.08)],('9fb0b4','4f7d66')[i%2],7)
+                q = spot(g,x,y,z+.13)
+                row = TreeSpan(*park(*g.at(x,y)[:2]),.05,crowns)
+                for _ in range(6):
+                    blossom(q+xyz(wood.uniform(-.05,.05),wood.uniform(-.05,.05),0),wood.uniform(.1,.17),
+                            (14,16,12,18,17,15,13)[(i+2*k)%7])
+                row.finish()
+    else:
+        g.block(0,-.12,.17,1.4,.56,.34,'5d7a5c')
+        for k in range(3):
+            x = -.66
+            while x < .62:
+                w = crowd.uniform(.03,.06)
+                g.block(x+w/2,-.3+.19*k,.4+.03*k,w,.13,crowd.uniform(.11,.17),
+                        crowd.choice(('8c2f33','2f4a6b','c9a24a','efe6d2','3e6a55','6b4a3a','b5653c')))
+                x += w+.006
+    person(g,.1,.62,0,-pi/2,'stand')
+    for x in (-.4,.05,.45)[:crowd.choice((2,3))]:
+        person(g,x,-.95+crowd.uniform(-.1,.05),0,pi/2+crowd.uniform(-.3,.3),crowd.choice(('stand','point')))
+
+
+for i,(u,v) in enumerate(((5.9,-25.),(7.9,-25.),(9.9,-25.),(11.9,-25.))):
+    stall(f,u,v,0,CLOTHS[(2,1)[i%2]])
+for i,(u,v) in enumerate(((-21.7,-33.4),(-23.8,-33.4),(-25.9,-33.4))):
+    stall(f,u,v,0,CLOTHS[(0,3)[i%2]],True)
+
+
+def cart(f, u, v, a, m, cloth):
+    """A barrow with a parasol: lemonade, pretzels or ice cream."""
+    g = near(f,u,v,.05,a)
+    g.block(0,0,.2,.62,.34,.22,m)
+    g.block(0,0,.32,.7,.42,.025,'f8efdc')
+    for x in (-.2,.2):
+        for s in (-1,1):
+            g.tube((x,.185*s-.012,.09),(x,.185*s+.012,.09),.09,'3a3030',n=10)
+    for x in (-.2,-.05,.1):
+        g.vertical(x,.04,.333,.42,.026,('f2c14e','e8743b','cfe3c8')[round(x*7)%3],.034,7)
+    parasol(g,.05,.05,.32,.55,.66,*cloth)
+    person(g,-.05,.42,0,-pi/2,'stand',top=white)
+    for k in range(crowd.choice((3,4))):
+        (child if k == 1 else person)(g,-.05+.1*k,-.42-.21*k,0,pi/2+crowd.uniform(-.3,.3))
+
+
+cart(f,*by(4.1,-57.4),.05,'b3383a',CLOTHS[4])
+cart(f,1.7,-25.2,.1,'3f7f96',CLOTHS[3])
+cart(f,*by(-12.4,-59.6),-1.3,'e58a9a',CLOTHS[1])
+for o,v in ((3.2,-59.7),(5.4,-59.9),(4.4,-61.6)):         # drinks at high tables during the interval
+    u,v = by(o,v)
+    f.vertical(u,v,.02,.3,.02,'iron',n=5)
+    f.vertical(u,v,.295,.315,.19,white,n=10)
+    f.vertical(u+.05,v,.315,.38,.02,'Lampion',.024,5)
+    for k in range(3):
+        a = 2.1*k+crowd.uniform(-.3,.3)
+        person(f,u+.36*cos(a),v+.36*sin(a),.02,a+pi)
+
+
+def column(f, u, v):
+    """An advertising column under a small dome."""
+    lathe(f,u,v,[(0,.3),(.12,.3),(.14,.25),(.2,.25)],'2f5a4a',14)
+    lathe(f,u,v,[(.2,.24),(1.16,.24)],'efe4cc',14)
+    for k in range(6):
+        a = k*pi/3+.2
+        for z,h,m in ((.3,.36,('c8402f','2f5f86','e2a53a')[k%3]),(.74,.32,('3e7d68','b65a7a','31343c')[k%3])):
+            f.face([(u+.246*cos(a+t),v+.246*sin(a+t),z+y) for t,y in ((0,0),(.42,0),(.42,h),(0,h))],m)
+    lathe(f,u,v,[(1.16,.25),(1.18,.32),(1.24,.32),(1.32,.24),(1.42,.1),(1.5,.03),(1.6,.012)],'2f5a4a',14)
+
+
+column(f,*by(12.5,-55.2))
+column(f,*by(-12.5,-52.8))
+place(f,'Bulevard • tarabe, cărucioare și copii')
+
+
+group('21  •  Grădina, seara')
+f = city_parts()
+for u,v,a,n,k in ((-10.9,-10.2,.3,3,1),(-9.4,-13.4,-.4,2,0),(-11.2,-15.9,.2,3,1),(-9.7,-19.,.5,2,1),(-11.3,-22.,-.2,3,0),(-10.6,-3.1,.4,2,1),
+                  (-9.4,.6,-.3,3,0),(-11.,3.6,.2,2,0),(10.,-9.6,-.2,3,1),(11.4,-14.4,.4,2,0),(9.9,-17.,.1,3,1),(11.3,-21.2,-.3,3,0),
+                  (10.3,-2.4,.3,2,1),(9.4,1.6,-.4,3,1),(11.1,3.4,.1,2,0)):
+    blanket(f,u,v,.026,a,n,k)
+for o,v,a,n,k in ((-3.5,-56.4,.3,3,1),(-5.,-57.9,-.3,2,0),(-3.2,-59.6,.1,3,0),(3.,-55.6,-.2,2,1),(5.2,-55.9,.3,3,0),
+                  (-3.9,-71.9,.2,3,1),(3.8,-72.9,-.3,4,1),(-3.6,-77.8,.4,2,0),(4.,-80.4,.1,3,1),(-3.7,-81.,-.2,3,1),(3.4,-84.6,.2,2,1)):
+    blanket(f,*by(o,v),.016,a,n,k)
+for k in range(7):                                       # a ring of children on the lawn
+    a = k*tau/7
+    child(f,10.6+.62*cos(a),-5.6+.62*sin(a),.04,a+pi/2,'walk')
+for u,v,a,m in ((-9.1,-16.4,.8,'8a5a34'),(9.2,-12.1,2.4,'e3d2b4'),(-10.9,-6.4,-.6,'2f2a28')):
+    dog(f,u,v,.03,a,m)
+for s in (-1,1):                                         # couples on the way to the hall, and bulbs above the lawns
+    for u,v,a in ((3.2,-25.3,2.2),(1.9,-21.9,2.),(5.3,-21.6,1.9),(6.,-9.2,2.4),(7.4,-7.4,2.8),(3.9,-9.6,2.),(1.6,-8.4,1.7),(5.9,-13.4,1.7)):
+        group_of(f,s*u,v,.05,a if s > 0 else pi-a,crowd.choice((2,2,3)))
+    posts = [(s*11.6,v) for v in (-22.9,-17.6,-12.3,-7.,-1.7,3.6)]
+    for u,v in posts:
+        f.vertical(u,v,.02,1.9,.02,'efe8d8',n=5)
+    for (a,b),(c,d) in zip(posts,posts[1:]):
+        bulbs(f,(a,b,1.88),(c,d,1.88),12,.26)
+place(f,'Grădina • oaspeți')
+
+
+group('22  •  Tei și magnolii')
+f = city_parts()
+for v,h,tint in ((-46.6,3.9,LIME),(-59.4,4.3,SILVER),(-72.4,4.5,LIME),(-84.6,4.6,SILVER)):
+    lime(*by(-12.5,v),h,tint)
+for v,h,tint in ((-36.6,3.2,LIME),(-49.4,3.8,SILVER),(-62.6,4.2,LIME),(-75.8,4.4,SILVER),(-87.4,4.6,LIME)):
+    lime(*by(12.5,v),h,tint)
+for s,u,v,h,tint in ((-1,11.,-5.2,4.1,LIME),(-1,10.9,4.6,4.3,SILVER),(1,10.6,3.9,4.2,LIME),(1,11.2,-7.7,3.9,SILVER)):
+    lime(s*u,v,h,tint)
+for o,v,h,tint in ((-5.1,-91.2,3.6,LIME),(4.9,-90.4,3.4,SILVER)):      # the lower end of the garden
+    lime(*by(o,v),h,tint)
+for u,v,h in ((-9.4,-21.6,2.1),(-10.4,-12.4,2.4),(9.6,-20.2,2.2),(10.6,-12.2,2.4)):
+    magnolia(u,v,h)
+for o,v,h in ((-4.6,-60.8,2.3),(5.2,-63.6,2.2),(-5.1,-73.4,2.4),(4.9,-75.8,2.5),(-4.8,-83.6,2.6)):
+    magnolia(*by(o,v),h)
+for o,rows in ((-12.5,(-46.6,-59.4,-72.4,-84.6)),(12.5,(-36.6,-49.4,-62.6,-75.8,-87.4))):
+    for a,b in zip(rows,rows[1:]):                       # bulbs from tree to tree, a post halfway
+        u,v = by(o,(a+b)/2)
+        f.vertical(u,v,0,2.3,.022,'efe8d8',n=6)
+        for c in (a,b):
+            bulbs(f,(u,v,2.28),(*by(o,c),1.9),17,.22)
+place(f,'Tei • lumini')
+twigs.draw('Crown clusters • ramuri',0,0,0)
+crowns.flush('Crown clusters • tei')
+
+
+# --- The city behind the hall --------------------------------------------------------------
+
+town = bd.City('București',1862,near=18.,far=106.,top=.42,level=-.06,turn=spin,shrink=.36,
+               storey=.6,pitch=.44,cell=(10.4,8.6),haze=(.05,.5),start=-4.)
+town.plots = plots
+lake = [(-10.2,45.),(-10.9,52.),(-10.3,59.),(-11.,66.),(-10.6,73.),(-13.2,80.),(-22.,86.),(-46.,90.)]
+
+
+def shore(x, d):
+    """Distance from the water of Lake Floreasca. Negative on the lake."""
+    found = 99.
+    for (a,b),(p,q) in zip(lake,lake[1:]):
+        t = min(1.,max(0.,((x-a)*(p-a)+(d-b)*(q-b))/((p-a)**2+(q-b)**2)))
+        found = min(found,hypot(x-a-t*(p-a),d-b-t*(q-b))-2.2)
+    return found
+
+
+def pane(b, a, out, u, z, w, h, mat, x=0., y=0.):
+    """A window on a wall that stands `out` metres from (x, y) and faces the bearing a."""
+    c, s = cos(a), sin(a)
+    b.face([(x+p*c+out*s,y+p*s-out*c,q) for p,q in ((u-w/2,z),(u+w/2,z),(u+w/2,z+h),(u-w/2,z+h))],mat)
+
+
+def interwar(w, l, h, tone):
+    """A block of the thirties: ribbon windows, two setbacks and a fin beside the entrance."""
+    b, z = city_parts(), 0.
+    front = bd.facade(tone,.34,.42,pane=(1.1,.5),frame='f6f0e4',glass=('33424f','93a9b6'),lit=.36)
+    for k,share in enumerate((.74,.15,.11)):
+        a, c, top = w*(1-.2*k)/2, l*(1-.24*k)/2, z+share*h
+        plan = [(-a,-c),(a,-c),(a,c),(-a,c)]
+        for (x,y),(u,v) in zip(plan,plan[1:]+plan[:1]):
+            b.face([(x,y,z),(u,v,z),(u,v,top),(x,y,top)],front)
+        b.block(0,0,top,2*a+.1,2*c+.1,.07,'f4ede0')
+        z = top
+    b.block(-.32*w,-l/2-.05,.54*h,.2,.16,1.08*h,'f4ede0')
+    return b
+
+
+def intercontinental(h, floors=17):
+    """Three concave wings around one core, with a white balcony along every floor."""
+    b, step = city_parts(), h/floors
+    glazing = bd.facade('a9b4b8',.24,step,pane=(.82,.92),frame='d3d6d3',glass=('4b5c67','9db1bb'),lit=.42)
+    def plan(k, z):
+        ring = []
+        for i in range(3):
+            a, c = radians(90+120*i), radians(210+120*i)
+            p = .235*h*cos(a)-.045*h*sin(a), .235*h*sin(a)+.045*h*cos(a)
+            q = .235*h*cos(c)+.045*h*sin(c), .235*h*sin(c)-.045*h*cos(c)
+            m = [2*.082*h*f((a+c)/2)-(u+v)/2 for f,u,v in zip((cos,sin),p,q)]
+            ring += [(k*((1-t)**2*p[0]+2*t*(1-t)*m[0]+t*t*q[0]),
+                      k*((1-t)**2*p[1]+2*t*(1-t)*m[1]+t*t*q[1]),z) for t in (0,.2,.4,.6,.8,1.)]
+        return ring
+    for i in range(floors):
+        z = i*step
+        low, high = plan(.965,z), plan(.965,z+.56*step)
+        for k in range(len(low)):
+            l = (k+1)%len(low)
+            b.face([low[k],low[l],high[l],high[k]],glazing)
+        rings(b,[high,plan(1.,z+.56*step),plan(1.,z+step),plan(.965,z+step)],'f1ebdf',False)
+    b.face(plan(.97,h),'b7b0a4')
+    b.vertical(0,0,h,h+1.1*step,.1*h,'cfc8bb',n=6)
+    return b
+
+
+def foisor(h):
+    """Foișorul de Foc, the fire watchtower. Sixteen piers carry the gallery and the lookout."""
+    b, brick, pale = city_parts(), 'b9654c', 'ecdcc0'
+    lathe(b,0,0,[(0,.18*h),(.1*h,.175*h),(.115*h,.15*h),(.65*h,.138*h),(.7*h,.18*h),(.785*h,.18*h)],brick,16)
+    for z,r,t in ((.11,.182,.02),(.375,.152,.014),(.61,.148,.014),(.705,.188,.018),(.79,.19,.02)):
+        b.vertical(0,0,(z-t/2)*h,(z+t/2)*h,r*h,pale,n=16)
+    for k in range(16):
+        a = (k+.5)*tau/16
+        b.vertical(.147*h*cos(a),.147*h*sin(a),.115*h,.65*h,.013*h,pale,n=4)
+    for k in range(16):
+        for z in (.17,.43):
+            pane(b,k*tau/16,.153*h,0,z*h,.026*h,.12*h,'cool')
+        pane(b,k*tau/16,.184*h,0,.725*h,.034*h,.045*h,'honey')
+    lathe(b,0,0,[(.785*h,.12*h),(.9*h,.117*h),(.9*h,.142*h),(.922*h,.142*h),(.985*h,.03*h)],brick,16)
+    b.vertical(0,0,.98*h,1.14*h,.008*h,'e9e4da',n=5)
+    return b
+
+
+def armenian(h):
+    """The Armenian church, after Etchmiadzin: a cross in stone under faceted cones."""
+    b, stone_, cap = city_parts(), 'f0e3ca', '9d968c'
+    for w,l,y in ((.4*h,.86*h,0.),(.66*h,.34*h,.06*h)):
+        b.block(0,y,.17*h,w,l,.34*h,stone_)
+        a, c, o = w/2, l/2, .02*h
+        if l > w:
+            b.face([(-a,y-c,.34*h),(a,y-c,.34*h),(0,y-c,.47*h)],stone_)
+            for s in (-1,1):
+                roof = [(s*(a+o),y-c-o,.325*h),(s*(a+o),y+c,.325*h),(0,y+c,.475*h),(0,y-c-o,.475*h)]
+                b.face(roof if s > 0 else roof[::-1],cap)
+        else:
+            for s in (-1,1):
+                gable = [(s*a,y-c,.34*h),(s*a,y+c,.34*h),(s*a,y,.47*h)]
+                b.face(gable if s > 0 else gable[::-1],stone_)
+                roof = [(-a-o,y+s*(c+o),.325*h),(a+o,y+s*(c+o),.325*h),(a+o,y,.475*h),(-a-o,y,.475*h)]
+                b.face(roof if s < 0 else roof[::-1],cap)
+    for y,r,z0,z1,z2,n in ((.06*h,.155*h,.36*h,.62*h,.95*h,12),(-.36*h,.08*h,.4*h,.58*h,.78*h,8)):
+        lathe(b,0,y,[(z0,r),(z1,r),(z1,1.16*r),(z1+.02*h,1.16*r)],stone_,n)
+        lathe(b,0,y,[(z1+.02*h,1.18*r),(z2,.07*r)],cap,n)
+        for k in range(n):
+            pane(b,(k+.5)*tau/n,r*cos(pi/n)*1.03,0,z0+.09*h,.26*r,z1-z0-.13*h,'cool',0,y)
+        b.vertical(0,y,z2-.02*h,z2+.05*h,.007*h,gold,n=4)
+    pane(b,0,.435*h,0,0,.1*h,.2*h,'cool')
+    return b
+
+
+def biserica(h, cap='a9b8bb'):
+    """A small Orthodox church with three drums, as they stand in the courtyards of the old suburbs."""
+    b, white = city_parts(), 'f5ecd9'
+    b.block(0,0,.2*h,.46*h,1.02*h,.4*h,white)
+    for x,y in ((-.22*h,.14*h),(.22*h,.14*h),(0,.5*h)):
+        b.vertical(x,y,0,.37*h,.15*h,white,n=10)
+        b.vertical(x,y,.37*h,.46*h,.165*h,'8b7d74',.04*h,10)
+    frieze(b,0,0,[(.39*h,.54*h,1.1*h),(.53*h,.2*h,.72*h)],'8b7d74')
+    for x,y,r,z0,z1 in ((0,.14*h,.15*h,.44*h,.71*h),(-.13*h,-.29*h,.085*h,.44*h,.66*h),(.13*h,-.29*h,.085*h,.44*h,.66*h)):
+        lathe(b,x,y,[(z0,r),(z1,r),(z1,1.16*r),(z1+.025*h,1.16*r)],white,12)
+        z = z1+.025*h
+        lathe(b,x,y,[(z,1.1*r),(z+.55*r,1.08*r),(z+1.1*r,.74*r),(z+1.5*r,.32*r),(z+1.95*r,.05*r)],cap,12)
+        b.vertical(x,y,z+1.9*r,z+2.7*r,.035*r,gold,n=4)
+        for k in range(8):
+            pane(b,k*tau/8,1.01*r,0,z0+.3*(z1-z0),.26*r,.55*(z1-z0),'cool',x,y)
+    for x in (-.13*h,0,.13*h):
+        pane(b,0,.515*h,x,.02*h,.09*h,.22*h,'cool')
+    return b
+
+
+def circus(w):
+    """The State Circus: a folded shell on a ring of glass."""
+    b, n = city_parts(), 32
+    def ring(r, z, fold):
+        return [(w*r*(1+fold*(-1)**k)*cos(k*tau/n),w*r*(1+fold*(-1)**k)*sin(k*tau/n),
+                 w*z*(1+4*fold*(-1)**k)) for k in range(n)]
+    rings(b,[ring(.44,0.,0.),ring(.44,.1,0.)],'honey',False)
+    rings(b,[ring(.5,.09,.05),ring(.4,.17,.035),ring(.22,.245,.02),ring(.06,.27,0.)],'c4d6da',False)
+    b.vertical(0,0,.26*w,.3*w,.06*w,'eef1f0',n=12)
+    return b
+
+
+def sky_tower(h):
+    """An ellipse of glass in two halves, one of them a few floors taller."""
+    b, n = city_parts(), 24
+    front = bd.facade('7d9fb3',.17,.22,pane=(.92,.8),frame='738896',glass=('3f5f7a','8fb2c9'),lit=.4)
+    plan = [(.15*h*cos((k+.5)*tau/n),.1*h*sin((k+.5)*tau/n)) for k in range(n)]
+    for half in (-1,1):
+        top = h if half < 0 else .9*h
+        side = [p for p in plan if p[0]*half > 0]
+        side.sort(key=lambda p: atan2(p[1],p[0]*half)*half)
+        for (x,y),(u,v) in zip(side,side[1:]):
+            b.face([(x,y,0),(u,v,0),(u,v,top),(x,y,top)],front)
+        b.face([(x,y,top) for x,y in side],'6d7f8a')
+    a = max(y for x,y in plan)
+    b.face([(.02*h,-a,.9*h),(.02*h,a,.9*h),(.02*h,a,h),(.02*h,-a,h)],'dfe6e8')
+    return b
+
+
+def horizon():
+    group('17  •  Magheru, Floreasca and the Bărăgan')
+    r = Random(1939)
+    town.river(lake,4.4,trees=False)
+    # The kit would let the lamps of the blocks float on the lake. Those on its quay are lower, and stay.
+    light = town.spark
+    def spark(x, d, height=1.):
+        if height < 1. or shore(x,d) > .9:
+            light(x,d,height)
+    town.spark = spark
+    town.avenue([(8.5,17.),(9.6,30.),(12.,48.),(16.4,70.),(24.,100.)],1.6)
+    town.avenue([(-40.,16.),(-20.,21.5),(0.,27.5),(20.,33.),(44.,39.)],1.7)
+    def far(name, u, top, parts, turn=spin, **look):
+        x, d = town.spot(u,top)
+        look.setdefault('haze',.75*town.air(d))
+        return town.put(parts,x,d,turn,name=name,**look)
+    # Along Magheru, a few hundred metres behind the hall.
+    far('Hotel Ambasador',3.55,.4745,interwar(1.9,1.5,2.7,'f3e9d6'))
+    far('Blocul Patria',6.65,.4735,interwar(2.7,1.5,2.05,'ecdcc0'),.36)
+    far('Hotel Lido',-9.,.4725,interwar(2.2,1.5,2.5,'ead6b4'),.2)
+    far('Blocul Scala',-12.6,.4735,interwar(2.4,1.5,3.,'efe2ca'))
+    far('Blocul Eva',-16.6,.4705,interwar(2.1,1.5,2.7,'e6cfa9'),.33)
+    far('InterContinental',7.05,.4465,intercontinental(5.3),.12,haze=.18)
+    # The low suburbs with their churches.
+    far('Foișorul de Foc',4.05,.4475,foisor(3.9),0.,flood=.4,haze=.12)
+    town.reserve(6.4,39.,4.4,8.)
+    far('Biserica Armenească',5.5,.457,armenian(2.6),.75,flood=.35,haze=.1)
+    for u,top,h,turn,cap in ((4.75,.4655,1.8,.8,'a9b8bb'),(-8.5,.4475,1.9,-.6,'7f9f92'),(-13.9,.4535,2.2,.7,'a9b8bb'),
+                             (-18.6,.4485,2.2,-.7,'7f9f92'),(8.15,.4345,1.6,.7,'7f9f92'),(12.4,.4385,2.1,-.7,'a9b8bb'),
+                             (17.4,.4455,2.2,.75,'7f9f92'),(-3.6,.4395,1.6,.6,'a9b8bb')):
+        far('Biserică',u,top,biserica(h,cap),turn,flood=.35)
+    far('Circul Globus',-12.4,.4405,circus(3.2),0.,flood=.2)
+    # Floreasca: towers beside the lake.
+    far('SkyTower',-7.7,.4285,sky_tower(4.4),.2,haze=.24)
+    far('Globalworth Tower',-8.6,.4266,bd.skyscraper(3.6,.95,.75,crown='slope',tone='6d8ba0',pitch=.17,storey=.22),.3,haze=.26)
+    far('Floreasca Park',-10.2,.4285,bd.skyscraper(1.9,1.3,.8,style='ribbon',pitch=.17,storey=.24),.1)
+    far('Floreasca Office',-11.3,.4275,bd.skyscraper(2.4,1.,.8,style='fins',pitch=.17,storey=.24),.25)
+    # The rim of the city: the arena, power stations and blocks on the way to the plain.
+    town.reserve(*town.spot(5.7,.4285),4.6,7.)
+    far('Arena Națională',5.7,.4255,bd.stadium(3.6,tone='d5d8da',roof='eef0f0',masts=0),0.,flood=.4,haze=.26)
+    for u,top,h in ((4.4,.4222,3.),(4.75,.4222,2.7),(13.6,.4222,3.4)):
+        far('CET',u,top,bd.chimney(h,steam=1.3),0.,haze=.38)
+    far('CET',14.6,.4232,bd.cooling_tower(1.7,steam=1.2),0.,haze=.4)
+    # Lawns lead to the lake. Trees there would hide the water.
+    town.reserve(-12.2,37.,8.8,19.)
+    for _ in range(46):
+        x, d = r.uniform(-16.,-8.), r.uniform(28.,46.)
+        town.tree(x,d,r.uniform(.2,.42) if d < 38. else r.uniform(.14,.24))
+    def where(x, d):
+        u, v = (x+1.19)*ca+(d-.89)*sa, (d-.89)*ca-(x+1.19)*sa
+        return v > (11.8 if abs(u) < 14.6 else 14.2)
+    def kinds(x, d):
+        if shore(x,d) < 3. or (-16.6 < x < -7.8 and 28. < d < 48.):
+            return 'park'
+        if d < 30.:
+            return 'villas' if abs(x) < 13. else r.choice(('quarter','quarter','villas'))
+        if d < 54.:
+            return r.choice(('villas','villas','quarter','quarter','quarter','park','square'))
+        if d < 85.:
+            return r.choice(('estate','estate','estate','quarter','quarter','park','villas'))
+        return r.choice(('field','copse','village','field','villas'))
+    town.fill(kinds=kinds,where=where,apron=.5,leafy=.95,lamps=6,
+              walls=('f1e6cf','e6d0a6','efe9dd','d9c0a0','dcd3c4','e2b994','cfc6ba'),
+              roofs=('8e8f94','9a5c49','7d6358','6f7a80','a86a52','7c8f86'),
+              roof=('hip','flat','hip','mansard','flat'),old=('hip','gable'),slabs=(4,5,6))
+    town.stats()
+    # The shallow end of the lake.
+    b, lawn = city_parts(), bd._matter('7b8c55',town.haze,town.sky,shade=.7,grain=.9)
+    x, d = lake[0]
+    rim = [(x+3.4*cos(a),d-1.3+2.6*sin(a)) for a in (k*tau/20 for k in range(20))]
+    for p,q in zip(rim,rim[1:]+rim[:1]):
+        b.face([(u,v,town.base(v)-.05) for u,v in ((x,d-1.3),p,q)],lawn)
+    b.draw('Lacul Floreasca • shore',0,0,0)
+    # The plain ends in woods. On the clearest days the Carpathians stand above them in the north.
+    bd.mountains('Carpații',[(-31,1.05),(-28,1.5),(-25.5,1.1),(-22,1.75),(-19.5,1.25),(-16,1.85),(-13.8,1.35),(-11.6,1.7),
+                             (-9.9,1.2),(-7.6,1.42),(-5.8,.85),(-3.6,.62),(-1,.32),(2,.12),(6,.02),(31,.01)],
+                 d=208.,foot=.4172,haze=.62,sky=.24,rugged=1.,snow=.85,treeline=.3,seed=7)
+    bd.hills('Pădurile Ilfovului',[(-34,.3),(-26,.22),(-18,.34),(-10,.2),(-2,.3),(5,.22),(12,.36),(20,.24),(28,.34),(34,.26)],
+             d=164.,foot=.4182,haze=.5,sky=.1,seed=9)
+
+
+horizon()

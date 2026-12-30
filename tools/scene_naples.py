@@ -1,9 +1,20 @@
-"""The tuff islet of Megaride seen from Santa Lucia, looking towards Vesuvius."""
+"""The tuff islet of Megaride seen across Santa Lucia, looking towards Vesuvius.
+
+The view is due east, about 90 degrees. From the air above Mergellina (40.829 N, 14.219 E) the
+castle and the volcano both lie at 93, and north is on the left. Monte Somma stands left of the
+Gran Cono, the harbour left of the castle and the peninsula of Sorrento to the right.
+What lies off to the sides is drawn nearer the middle: the port by some 20 degrees, Vomero by 30,
+the Monti Lattari by 15 and Capri by 60.
+"""
 from math import atan2, cos, exp, hypot, pi, radians, sin, sqrt
 from random import Random
 
+import bmesh
+import bpy
 from mathutils import noise
 
+from city_kit import city_parts
+from civic import frieze, lathe, polygon
 from country_homes import Frame, finish, haze, leaf
 from hillside import aim_camera, color, foliage, key, moments
 
@@ -12,6 +23,13 @@ pitch, distance, target = 15.89, 186.9, 1.881
 angle = radians(pitch)
 aim_camera(xyz(0., -distance*cos(angle), target+distance*sin(angle)), pitch, 436.)
 sc['orbit_target'] = tuple(xyz(0., 0., target))
+
+import backdrop as bd
+
+# The gulf falls away behind the castle, so that its far shore climbs the frame to the horizon.
+sight = bd.Lens()
+offing, skyline = 92., .4245
+gulf = sight.recede(15.,0.,offing,skyline)
 
 # South runs out along the length of the island. The castle faces west
 # across open water. The little fishing village is sheltered on its east.
@@ -802,6 +820,7 @@ def vesuvio():
         return py,channel,valley,tread
 
     def project(u,d,py):
+        py += .272
         dz = (py*(distance+d*cos(angle))-focus*d*sin(angle))/(focus*cos(angle)+py*sin(angle))
         k = (distance+d*cos(angle)-dz*sin(angle))/focus
         return xyz(u*k,d,target+dz)
@@ -829,7 +848,7 @@ def vesuvio():
                 'dusk':'3e3c4b','night':'101f33'}[phase]
         key(lower.inputs[2],'default_value',color(wood,gain),frame)
     grain = tree.nodes.new('ShaderNodeTexNoise')
-    grain.inputs['Scale'].default_value = 18.37
+    grain.inputs['Scale'].default_value = 13.12
     grain.inputs['Detail'].default_value = 3.71
     tree.links.new(tree.nodes.new('ShaderNodeNewGeometry').outputs['Position'],grain.inputs[0])
     surface0 = tree.nodes.new('ShaderNodeMixRGB')
@@ -842,62 +861,341 @@ def vesuvio():
     tree.links.new(emission.outputs[0],tree.nodes['Material Output'].inputs[0])
     light,forest = [],[]
     def point(i,j):
-        u,v = (i-647)*.059,j/64.
+        u,v = i*.059-12.98,j/64.
         py,b,c,t = mount(u,v)
-        d = 20.712+v*(11.972+.621*sin(.637*u))
+        d = 94.2+v*(11.972+.621*sin(.637*u))
         grad = (outline(u-.173)-outline(u+.173))/.346
         mask = .256+grad*.441+b*.279+c*.292+t*.39
         light.append(max(0.,min(1.,.164+mask*(.238+.862*v))))
         forest.append(min(.913,max(0.,(4.749-py)*.56+b*.327+c*.421-t*.438)))
         return project(u,d,py)
-    volcano = grid_mesh('Valley • Somma Vesuvius',1294,64,point,'Vesuvian basalt')
+    volcano = grid_mesh('Valley • Somma Vesuvius',446,64,point,'Vesuvian basalt')
     volcano.data.attributes.new('Sunlit lava','FLOAT','POINT').data.foreach_set('value',light)
     volcano.data.attributes.new('Woodland','FLOAT','POINT').data.foreach_set('value',forest)
     volcano.visible_shadow = volcano.visible_glossy = False
-
-    for layer,(level,tone,shade) in enumerate(((3.957,'6d8cbd','476a98'),(3.383,'4c6e99','385579'))):
-        mat = 'Penisola sorrentina %d'%layer
-        surface(mat,tone,.84,texture=(shade,(1.204,.681,1.173),.137))
-        haze([mat],13.,32.,.411-.127*layer)
-        def point(i,j):
-            u,v = (i-271)*.152,j/12.
-            d = 27.76-layer*3.819+v*6.521
-            relief = .377*cos(u*.457)+.153*cos(u*1.189)+.64*exp(-((u-17.5)*.361)**2)
-            relief += .226*noise.fractal((1.03*u,.927*v,5.117*layer),.844,2.138,5)
-            py = level+relief-.179*layer-2.714*(1.-v)**2
-            py -= 1.704*max(0.,1.-abs(u)*.073)
-            return project(u,d,py)
-        ridge0 = grid_mesh('Valley • '+mat,542,12,point,mat)
-        ridge0.visible_shadow = False
 
     rng = Random(1944)
     town = Frame('Valley • Ercolano')
     for i,tone in enumerate(('b49e98','c99682','8f7067','9b94a3','b7a284','675c60','514c57')):
         surface('Shoreside %d'%i,tone,.714)
-    haze(['Shoreside %d'%i for i in range(7)],8.,26.,.183)
+    haze(['Shoreside %d'%i for i in range(7)],60.,99.,.217)
     surface('Far lamps','ffbb52',.341,glow=2.861)
-    for j in range(14):
-        u = -18.8+rng.uniform(-.714,.664)
-        while u<18.61:
+    for j in range(9):
+        u = -7.1+rng.uniform(-.714,.664)
+        while u<13.8:
             w = rng.uniform(.061,.134)
             u += w+rng.uniform(-.012,.038)
-            v = .047+.031*j+rng.uniform(-.013,.013)
+            v = .211+.031*j+rng.uniform(-.013,.013)
             suburb = noise.fractal((.514*u,4.417*v,1.349),.829,2.01,4)
-            quota = 1.106-j*.081+suburb*.641-.091*max(0.,abs(u)-9.43)
+            quota = .741-j*.081+suburb*.641-.091*max(0.,abs(u-3.)-7.43)
             if rng.random()>quota:
                 continue
-            py = mount(u,v)[0]
-            if py<2.931:
-                continue
-            d = 20.712+v*(11.972+.621*sin(.637*u))
-            dz = (py*(distance+d*cos(angle))-focus*d*sin(angle))/(focus*cos(angle)+py*sin(angle))
-            x = u*(distance+d*cos(angle)-dz*sin(angle))/focus
-            f = town.child(x,d,target+dz-.046,turn=rng.uniform(-15.,21.))
-            h = rng.uniform(.039,.122)
-            f.box(0.,0.,h*.5-.094,w,.109,h+.188,'Shoreside %d'%rng.randint(0,4))
-            f.box(0.,0.,h,w+.008,.119,.015,'Shoreside %d'%rng.randint(5,6))
+            d = 94.2+v*(11.972+.621*sin(.637*u))
+            x,z = sight.at(u,.5-(mount(u,v)[0]+.272)/sight.rise,d)
+            f = town.child(x,d,z-.063,turn=rng.uniform(-15.,21.))
+            w *= 1.36
+            h = rng.uniform(.053,.166)
+            f.box(0.,0.,h*.5-.128,w,.148,h+.256,'Shoreside %d'%rng.randint(0,4))
+            f.box(0.,0.,h,w+.011,.162,.021,'Shoreside %d'%rng.randint(5,6))
             if rng.random()<.289:
-                panel(f,.01,-.057,h*.47,.036,.029,'Far lamps')
+                panel(f,.014,-.078,h*.47,.049,.039,'Far lamps')
+
+
+# The far shore as (depth, place in the frame), from the harbour round the gulf to the horizon.
+riviera = [(22.,-6.7),(26.,-5.3),(29.,-4.2),(32.,-3.),(35.,-1.9),(38.,-1.1),(42.,-.05),(45.,.6),
+           (48.,1.7),(51.,3.3),(56.,5.7),(63.,8.),(72.,10.5),(81.,12.7),(88.,14.7),(offing,16.1)]
+painted = 67.   # From this depth on the towns belong to the sky card.
+
+
+def far_shore(d):
+    """Water line of the far side, x at depth d."""
+    for (a,u),(b,v) in zip(riviera,riviera[1:]):
+        if d<=b:
+            break
+    return (u+(v-u)*max(0.,min(1.,(d-a)/(b-a))))/sight.scale(d,gulf(d))
+
+
+def plain(x,d):
+    """The ground behind the quays, rising a little inland."""
+    return gulf(d)+.33+.61*(1.-exp(-.058*max(0.,far_shore(d)-x)))
+
+
+def castel_nuovo():
+    """The Maschio Angioino from the west, in metres. The marble arch of Alfonso of Aragon fills the gap
+    between two of the round towers of piperno. The fifth tower, by the sea, is of yellow tuff."""
+    b = city_parts()
+    piperno,scarp,marble,tufa = '948b83','7f7770','f1ebde','d0ac72'
+    def torre(x,y,h,tone,foot,r=8.6):
+        lathe(b,x,y,[(-6.,1.4*r),(9.,1.1*r)],foot,16)
+        lathe(b,x,y,[(9.,1.15*r),(10.,1.15*r),(10.,r),(h-5.,r),(h-3.,1.15*r),(h,1.15*r)],tone,16)
+        for k in range(12):
+            b.block(x+1.08*r*cos(k*pi/6),y+1.08*r*sin(k*pi/6),h+1.,2.4,2.4,2.4,tone)
+        for a,z in ((-.8,.4),(-.8,.68),(-.1,.55),(.55,.36),(.55,.7)):
+            bd._pane(b,x,y,a,1.01*r,0.,z*h,1.5,2.7,'smoke')
+    def wall(x,y,w,l,h,tone):
+        b.block(x,y,h/2,w,l,h,tone)
+        for i in range(max(2,round(max(w,l)/4.6))):
+            t = (i+.5)/max(2,round(max(w,l)/4.6))-.5
+            for s in (-1,1):
+                b.block(x+(t*w if w>l else s*.45*w),y+(s*.45*l if w>l else t*l),h+.9,2.2,2.2,1.9,tone)
+    wall(-3.,0.,56.,5.,27.,piperno)
+    wall(-31.,25.,5.,48.,25.,piperno)
+    wall(30.,22.,5.,42.,25.,tufa)
+    wall(0.,48.,60.,5.,25.,tufa)
+    b.block(-13.,34.,17.,30.,26.,34.,tufa)
+    frieze(b,-13.,34.,[(34.,32.,28.),(40.,8.,6.)],'a85a44')
+    b.block(17.,37.,13.,22.,18.,26.,'dcc190')
+    frieze(b,17.,37.,[(26.,24.,20.),(31.,14.,1.)],'b0624a')
+    torre(-31.,0.,37.,piperno,scarp)
+    torre(-3.,-1.,39.,piperno,scarp)
+    torre(25.,0.,37.,piperno,scarp)
+    torre(34.,45.,35.,tufa,'b8965f')
+    torre(-30.,50.,34.,piperno,scarp)
+    # Two arches, a row of niches and a curved gable one above the other.
+    b.block(11.,-1.,17.5,11.4,6.5,35.,marble)
+    for z,w in ((13.8,12.6),(25.4,12.6),(33.6,12.2)):
+        b.block(11.,-1.3,z,w,7.4,1.1,marble)
+    bd._pane(b,11.,-1.,0.,3.4,0.,0.,6.2,11.4,'smoke')
+    bd._pane(b,11.,-1.,0.,3.4,0.,15.6,6.,8.4,'smoke')
+    for i in range(4):
+        bd._pane(b,11.,-1.,0.,3.4,(i-1.5)*2.5,27.,1.5,5.2,'9a8f80')
+    polygon(b,[(11.-5.6,34.4),(11.+5.6,34.4),(11.+4.3,37.6),(11.,39.4),(11.-4.3,37.6)],-3.6,5.,marble)
+    return b
+
+
+def stazione():
+    """The cruise terminal of 1936: two pale wings with a tall open hall between them."""
+    b = city_parts()
+    pale = bd.facade('efe7d8',.13,.15,pane=(.56,.6),lit=.44)
+    for s in (-1,1):
+        b.block(s*.98,0.,.25,1.42,.62,.5,pale)
+        b.block(s*.98,0.,.52,1.47,.67,.05,'f4eee2')
+        b.block(s*.29,-.02,.37,.2,.7,.74,'f4eee2')
+    b.block(0.,.04,.33,.42,.56,.66,'smoke')
+    b.block(0.,0.,.725,.8,.74,.06,'f4eee2')
+    return b
+
+
+def container():
+    """Stacked boxes on the quay under the cranes."""
+    b,rng = city_parts(),Random(1967)
+    for i in range(15):
+        x = (i%8-3.5)*.56+rng.uniform(-.04,.04)
+        for j in range(rng.randint(1,4)):
+            b.block(x,.42*(i//8),.06+.115*j,.47,.17,.11,
+                    rng.choice(('a9583c','4d7488','c0a052','6d8463','9a958c','96463c','d8d2c6')))
+    return b
+
+
+def porto():
+    """Round the gulf from Castel Nuovo to Torre del Greco."""
+    town = bd.City('Napoli est',1631,start=24.,near=26.,far=89.,level=gulf(26.)+.33,top=.42,turn=.47,
+                   shrink=.55,cell=(6.2,4.9),storey=.31,pitch=.255,street=.42,haze=(.05,.43),sky=.12,
+                   paint=painted)
+    town.ground = plain
+
+    def raise_at(parts,name,u,d,turn=0.,**look):
+        return town.put(parts,u/sight.scale(d,plain(0.,d)),d,turn,name=name,**look)
+
+    raise_at(castel_nuovo(),'Castel Nuovo',-1.68,41.4,.17,scale=.056,flood=.36,sink=.1,haze=.06)
+    town.reserve(-2.9,37.4,4.8,3.4,.17)
+
+    # Glass and steel of the Centro Direzionale, over the station yards.
+    for i,(u,d,h,w,l,style,crown,tone) in enumerate((
+            (-5.22,74.,1.9,.8,.8,'stone','flat','cbb393'),(-4.78,70.,2.5,.85,.72,'glass','flat','6d8597'),
+            (-4.33,76.,2.9,.62,.62,'fins','mast','b9b1a4'),(-3.92,69.,2.2,.95,.7,'ribbon','flat','a9b3b8'),
+            (-3.46,72.,2.7,.56,.76,'glass','slope','5f7c92'),(-3.05,72.6,2.6,.56,.76,'glass','slope','5f7c92'),
+            (-2.55,75.,2.1,.8,.7,'glass','notch','7a90a0'))):
+        raise_at(bd.skyscraper(h,w,l,style=style,crown=crown,tone=tone,pitch=.17,storey=.2,lit=.4),
+                 'Centro Direzionale • %d'%i,u,d,.3)
+
+    # Campanili and domes from the Carmine to Torre del Greco.
+    majolica = '7fa08e'
+    raise_at(bd.tower(2.3,.38,wall='ead9b8',head='onion',cap='b98d45',share=.76,storeys=5),
+             'Carmine Maggiore',1.25,54.5,.35,flood=.3)
+    raise_at(bd.domed(1.6,1.05,wall='e9d3aa',cap=majolica,portico=False,wings=1.2),
+             'Santa Croce al Mercato',-.2,58.,.3,flood=.26)
+    raise_at(bd.church(1.7,1,wall='f0dfc0',roof='b0624a',cap='c79a45',head='dome',crossing='dome'),
+             'San Giovanni a Teduccio',5.5,64.,.5,flood=.24)
+    raise_at(bd.domed(1.75,1.15,wall='eed2a4',cap='6e94a0',portico=False,turrets=2),
+             'San Ciro a Portici',7.45,70.,.36,flood=.27)
+    raise_at(bd.church(1.8,1,wall='f1e3c8',roof='b0624a',cap=majolica,head='onion',crossing='dome'),
+             'Santa Maria a Pugliano',9.35,75.5,.42,flood=.24)
+    raise_at(bd.domed(1.75,1.1,wall='f2e4cc',cap='c2964a',portico=False,wings=1.3),
+             'Santa Croce a Torre del Greco',11.1,81.,.3,flood=.27)
+    raise_at(bd.tower(1.75,.33,wall='ead9b8',head='pyramid',cap='b0624a',share=.8,storeys=4),
+             'Campanile di Torre del Greco',11.55,81.6,.3,flood=.2)
+
+    corners = [(p*cos(.47)-q*sin(.47),p*sin(.47)+q*cos(.47)) for p in (-3.3,3.3) for q in (-2.6,2.6)]
+    def ashore(x,d):
+        k = town.size(d)
+        return x*sight.scale(d)>-9.2 and all(
+            d+k*q>23. and far_shore(d+k*q)-x-k*p>.5 for p,q in corners)
+    draw = Random(1787)
+    def quarter(x,d):
+        town.where = None       # A block that lies ashore keeps all of its houses.
+        if 47.<d<66. and far_shore(d)-x<6.8:
+            return 'industry'
+        chance = draw.random()
+        if chance<.05:
+            return 'park'
+        if d<56.:
+            return 'old' if chance<.7 else 'quarter'
+        return 'old' if chance<.44 else 'quarter' if chance<.72 else 'estate' if chance<.8 else 'villas'
+    town.fill(kinds=quarter,walls=('efd2a0','e6b48a','d79270','f2e5cd','cc8064','e3c79c','dcd0be'),
+              roofs=('b96a4e','a95f4a','c67c5c','cdbca4'),trees=('4b6039','5d7040','3f5638','71804a'),
+              roof=('hip','flat','hip'),old=('hip','flat','hip'),rise=.17,floors=(3,4,4,5),slabs=(6,7,8),
+              cypress=.2,pines=.3,leafy=.7,lit=.36,lamps=3,paving='b3a595',lawn='76824f',where=ashore)
+    town.stats()
+
+    # Solid ground from the quays to the back of the town, and the wall along the water. The painted
+    # part begins under the modelled one, so that no gap opens between them when the view turns.
+    ground = bd._matter('ab9c8b',town.haze,town.sky,shade=.84,grain=.8,pools=.4)
+    stone,coping = (bd._matter(t,town.haze,town.sky,shade=.8,grain=2.2) for t in ('9f8f7c','cdbfa8'))
+    for name,begin,end,sunk in (('Litorale',22.,painted,.035),('Valley • Litorale',painted-13.,88.8,.12)):
+        steps = [begin+(end-begin)*i/30 for i in range(31)]
+        def point(i,j):
+            d = steps[i]
+            a,b = far_shore(d),-9.6/sight.scale(d)
+            x = a+(min(a-1.,b)-a)*(j/9)**1.4
+            return xyz(x,d,plain(x,d)-sunk)
+        grid_mesh(name,30,9,point,ground)
+        b = city_parts()
+        for d,e in zip(steps,steps[1:]):
+            x,y = far_shore(d)-sunk,far_shore(e)-sunk
+            top,rear = plain(x,d)+.065-sunk,plain(y,e)+.065-sunk
+            b.face([(x,d,gulf(d)-.3),(y,e,gulf(e)-.3),(y,e,rear),(x,d,top)],stone)
+            b.face([(x,d,top),(y,e,rear),(y-.42,e,rear),(x-.42,d,top)],coping)
+        ob = b.draw(name+' • banchina',0.,0.,0.)
+        ob.rotation_euler.z = 0
+        ob.data.transform(bd._to_world)
+    b = city_parts()
+
+    def molo(u,d,v,e,wide,top=.36):
+        """A mole between two places in the frame, given with their depths."""
+        x,y = u/sight.scale(d,gulf(d)),v/sight.scale(e,gulf(e))
+        n = hypot(y-x,e-d)
+        p,q = -(e-d)/n*wide/2,(y-x)/n*wide/2
+        deck = [(x-p,d-q),(y-p,e-q),(y+p,e+q),(x+p,d+q)]
+        z = [gulf(c)+top for c in (d,e,e,d)]
+        b.face([(*a,h) for a,h in zip(deck,z)],coping)
+        for i in range(4):
+            j = (i+1)%4
+            b.face([(*deck[i],z[i]-top-.3),(*deck[j],z[j]-top-.3),(*deck[j],z[j]),(*deck[i],z[i])],stone)
+        return (x+y)/2,(d+e)/2,gulf((d+e)/2)+top,atan2(e-d,y-x)
+
+    x,d,z,a = molo(.1,45.4,3.45,46.8,1.7)
+    bd.put(stazione(),'Stazione Marittima',x-.3,d+.1,z-.01,a,haze=.09,flood=.22)
+    molo(-1.3,39.2,-.1,40.2,.5)
+    x,d,z,a = molo(2.9,51.6,6.1,58.2,1.9)
+    for i,(t,tone) in enumerate(((-.4,'4a7394'),(-.13,'4a7394'),(.15,'b4543f'),(.42,'b4543f'))):
+        dx,dd = cos(a),sin(a)
+        r = t*7.4
+        e = d+r*dd
+        bd.put(bd.crane(1.75,'harbour',tone=tone,raised=i==2),'Terminal container • gru %d'%i,
+               x+r*dx+.35*dd,e-.35*dx,gulf(e)+.35,a-pi/2,haze=.14)
+    bd.put(container(),'Terminal container • cataste',x-.42*sin(a),d+.42*cos(a),gulf(d)+.36,a,haze=.13)
+    ob = b.draw('Porto • moli',0.,0.,0.)
+    ob.rotation_euler.z = 0
+    ob.data.transform(bd._to_world)
+
+
+def crociere():
+    """A liner at the terminal, ferries for the islands, and ships waiting in the roads."""
+    def at(parts,name,u,d,turn,**look):
+        bd.put(parts,name,u/sight.scale(d,gulf(d)),d,gulf(d),turn,**look)
+    at(bd.ship(4.4,'cruise',hull='31506e'),'Nave da crociera',1.72,44.,.09,haze=.06)
+    at(bd.ship(1.7,'ferry',hull='2f5c86'),'Traghetto • Ischia',-.3,38.8,.28,haze=.05)
+    at(bd.ship(2.2,'ferry',hull='b4452f'),'Traghetto • Capri',7.1,34.2,-.24,haze=.04)
+    at(bd.ship(3.,'container',hull='35546c'),'Portacontainer • Vigliena',5.35,52.6,.95,haze=.12)
+    at(bd.ship(3.1,'container',hull='7c3a30'),'Portacontainer in rada',15.6,63.,.21,haze=.2)
+    at(bd.ship(2.3,'cargo',hull='46564f'),'Mercantile in rada',19.4,74.,2.9,haze=.25)
+    at(bd.ship(1.6,'ferry',hull='e9edf0'),'Aliscafo',12.6,45.,.16,haze=.1)
+    rng = Random(1926)
+    for i,(u,d) in enumerate(((3.9,31.),(8.9,39.),(10.7,27.),(13.9,33.),(16.9,28.),(18.1,41.),(20.6,34.),(9.8,52.))):
+        at(bd.ship(rng.uniform(.62,.9),'sail'),'Vele • %d'%i,u,d,rng.choice((.35,2.7))+rng.uniform(-.4,.4),haze=.03+.002*d)
+
+
+def cut_to(name, found, left, right, shelve=0.):
+    """Keep the part of a painted range between two places in the frame.
+
+    shelve is the width over which both ends come down to the water.
+    """
+    for ob in [o for o in bpy.data.objects if o.name.startswith('Valley • '+name)]:
+        rows = len(ob.data.vertices)//len(found.us) if ob.name.endswith(name) else 0
+        shape = bmesh.new()
+        shape.from_mesh(ob.data)
+        away = []
+        for v in shape.verts:
+            if rows:
+                x,d,z = found.points[v.index//rows,v.index%rows]
+            else:
+                q = ob.matrix_basis @ v.co
+                x,d,z = xyz(1.,0.,0.).dot(q),xyz(0.,1.,0.).dot(q),q.z
+            u,top = sight.see(x,d,z)
+            inside = min(u-left,right-u)
+            if inside<(0. if rows else shelve+.1):
+                away.append(v)
+            elif rows and inside<shelve and top<skyline:
+                x,z = sight.at(u,skyline-(skyline-top)*(inside/shelve)**.62,d)
+                v.co = xyz(x,d,z)
+        bmesh.ops.delete(shape,geom=away,context='VERTS')
+        shape.to_mesh(ob.data)
+        shape.free()
+
+
+def vomero():
+    """The hill above Chiaia with the star fort of Sant'Elmo and the charterhouse below it."""
+    top = [(-17.,1.7),(-14.3,2.2),(-12.4,2.42),(-10.6,2.76),(-9.95,2.94),(-8.6,2.88),(-8.15,2.46),
+           (-7.65,1.93),(-7.1,1.18),(-6.5,.62),(-5.7,.2),(-4.4,.02)]
+    hill = bd.hills('Vomero',top,97.,skyline,haze=.2,woods=('4d5f43','7a7d52'),canopy=.05,soft=False,
+                    seed=5,lights=(230,-12.9,-7.7))
+    cut_to('Vomero',hill,-16.5,-5.)
+    b = city_parts()
+    tufa,shade = 'd6b27b','b08d5e'
+    # The points of the star show as folds in one long battered wall.
+    plan = [(-48,-4),(-31,-27),(-13,-7),(6,-30),(23,-6),(45,-19),(50,14),(0,28),(-50,18)]
+    n = len(plan)
+    for z,k,w,q,mat in ((-14.,1.07,16.,1.,tufa),(16.,1.02,18.,1.02,shade)):
+        b.add([(x*k,y*k,z) for x,y in plan]+[(x*q,y*q,w) for x,y in plan],
+              [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]+[tuple(range(n,2*n))],mat)
+    b.block(8,8,20.,24,14,5.,'e4cb9e')
+    b.block(-14,10,20.,8,9,8.,'dcc090')
+    x,d,z = hill.crest(-9.28)
+    bd.put(b,"Castel Sant'Elmo",x,d-.8,z-.12,.05,haze=.2,flood=.5,paint=True,scale=.0335)
+    b = city_parts()
+    pale = 'f1eadc'
+    for x,y,w,l,h in ((0,0,62,16,15),(-20,9,24,18,20),(24,6,20,20,19)):
+        b.block(x,y,h/2-9,w,l,h+18,pale)
+        frieze(b,x,y,[(h,w+2,l+2),(h+4,max(2,w-l),1.)],'b67a60')
+    for i in range(13):
+        bd._pane(b,0,0,0.,8.1,(i-6)*4.6,4.,2.2,6.,'smoke')
+    bd._square(b,-6,6,[(0,7),(30,7)],pale)
+    bd._head(b,-6,6,30,7,9,'dome','8f9a7c')
+    x,d,z = hill.slope(-8.42,.1)
+    bd.put(b,'Certosa di San Martino',x,d-1.,z-.1,-.06,haze=.2,flood=.42,paint=True,scale=.032)
+
+
+def penisola():
+    """Monti Lattari in two planes down to Punta Campanella, then Capri beyond the strait."""
+    rock = ('a59aa0','7f7787')
+    cover = ('5d7263','78836a')
+    ridge = [(6.,.35),(7.1,.86),(8.1,1.2),(9.1,1.31),(9.8,1.5),(10.5,1.56),(11.1,1.6),(11.55,1.95),(11.8,1.8),
+             (12.1,2.02),(12.4,1.78),(12.75,1.72),(13.3,1.24),(13.9,1.02),(14.5,1.1),(15.1,.72),(15.6,.83),
+             (16.2,.5),(16.7,.58),(17.1,.4),(17.55,.5),(17.95,.2),(18.15,.02)]
+    far = bd.mountains('Monti Lattari',ridge,112.,skyline,haze=.5,sky=.16,rugged=.8,rock=rock,cover=cover,
+                       treeline=.62,mist=.24,seed=44,detail=.8,lights=(40,13.,17.4))
+    cut_to('Monti Lattari',far,5.2,18.3,.42)
+    ridge = [(11.2,.2),(12.3,.62),(13.1,.9),(13.6,.74),(14.2,.42),(14.8,.52),(15.2,.36),(15.6,.4),(15.95,.21),
+             (16.6,.17),(17.1,.2),(17.5,.12),(17.8,.02)]
+    near = bd.mountains('Costiera sorrentina',ridge,105.,skyline,haze=.34,sky=.1,rugged=.62,rock=rock,cover=cover,
+                        treeline=.86,mist=.16,seed=45,detail=.9,lights=(60,14.,17.4))
+    cut_to('Costiera sorrentina',near,10.6,18.,.5)
+    ridge = [(18.9,.02),(18.98,.5),(19.2,.62),(19.5,.5),(19.85,.27),(20.1,.25),(20.4,.44),(20.62,.86),(20.9,1.),
+             (21.2,.84),(21.6,.5),(21.95,.27),(22.2,.02)]
+    capri = bd.mountains('Capri',ridge,109.,skyline,haze=.52,sky=.18,rugged=.7,rock=rock,cover=cover,treeline=.4,
+                         mist=.2,seed=46,lights=(16,19.9,20.5))
+    cut_to('Capri',capri,18.8,22.4,.3)
 
 
 # The waterfront curves past the mouth of the harbour, then over the
@@ -1894,9 +2192,6 @@ def passeggiata():
         street.lump(x,d,.63,.039,.039,.043,'Capstone',n=5,bands=2)
 
 
-sea_depth = 21.283
-
-
 def bay():
     tree = material('Fjord').node_tree
     a,b = tree.nodes['Color Ramp'].color_ramp.elements
@@ -1904,21 +2199,49 @@ def bay():
     tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .129
     tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = .293
     tree.nodes['Bump'].inputs['Distance'].default_value = .017
-    haze(['Fjord'],5.,40.,.174)
+    haze(['Fjord'],5.,offing,.38)
+
+    # The sheet falls towards the horizon. It reflects the sky as level water does, or a sharp
+    # line would cross the gulf where the fall begins.
+    def node(kind, op, *values):
+        n = tree.nodes.new(kind)
+        n.operation = op
+        for socket,v in zip(n.inputs,values):
+            if hasattr(v,'is_output'):
+                tree.links.new(v,socket)
+            else:
+                socket.default_value = v
+        return n.outputs[0]
+    fall = tree.nodes.new('ShaderNodeAttribute')
+    fall.attribute_name = 'Fall'
+    away = node('ShaderNodeVectorMath','MULTIPLY',fall.outputs['Vector'],tuple(xyz(0.,1.,0.)))
+    level = node('ShaderNodeVectorMath','ADD',tree.nodes.new('ShaderNodeNewGeometry').outputs['Normal'],away)
+    tree.links.new(node('ShaderNodeVectorMath','NORMALIZE',level),tree.nodes['Bump'].inputs['Normal'])
+
+    # Even steps as far as the harbour mouth, then longer ones out to the horizon.
+    rows = [15.-.213*(523-j) for j in range(523)]
+    rows += [15.+(offing-15.)*(j/70)**1.3 for j in range(71)]
 
     def ripple(i,j):
-        d = sea_depth-(552-j)*.213
-        x = (i-175)*.241*(1.+max(0.,d)*.006)
+        d = rows[j]
+        x = (i-88)*.482*(1.+max(0.,d)*.006)
         swell = .74*sin(.861*x+.457*d)+.29*sin(.523*x-.953*d)
         wave = .015*sin(1.027*x+2.247*d+swell)+.01*cos(.722*x-4.288*d+.814*swell)
         wave += .006*sin(2.037*x+7.179*d+1.796*swell)
-        return xyz(x,d,wave)
-    grid_mesh('Golfo',350,552,ripple,'Fjord')
+        return xyz(x,d,gulf(d)+wave*exp(-max(0.,d-15.)*.06))
+    sheet = grid_mesh('Golfo',176,len(rows)-1,ripple,'Fjord')
+    slope = [(gulf(d+.2)-gulf(d-.2))/.4 for d in rows]
+    slope = [g/hypot(1.,g) for g in slope]*177
+    sheet.data.attributes.new('Fall','FLOAT_VECTOR','POINT').data.foreach_set('vector',[g for g in slope for _ in range(3)])
 
 
 group('10  •  Golfo di Napoli')
 bay()
 vesuvio()
+vomero()
+penisola()
+porto()
+crociere()
 group('11  •  Megaride')
 tufa()
 castel()
@@ -1932,4 +2255,10 @@ group('13  •  Chiaia')
 santa_lucia()
 streets()
 passeggiata()
+
+# Ninety lamps have to do. Every second one of the small lights stays, the glass of the others still glows.
+for name in ('Passeggiata','Wall lantern','Pizzeria','Fishing launch','Running lights','Sail reflection','Headlamps'):
+    row = sorted((o for o in bpy.data.objects if o.type=='LIGHT' and o.name.split('.')[0]==name),key=lambda o: o.name)
+    for o in row[1::2]:
+        bpy.data.objects.remove(o)
 finish()

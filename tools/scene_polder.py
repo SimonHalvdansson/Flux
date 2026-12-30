@@ -519,10 +519,6 @@ group('17  •  Land reclaimed from the mere')
 surface('Rush bed','899149',texture=('434b24',(1.9,2.1,1.4),.076))
 surface('Willow roots','5c4937',texture=('342d27',(5,3,6),.048))
 surface('Drowned peat','545a2d',texture=('342f23',(5,4,3),.051))
-for i,(tone,shade) in enumerate((('b6b567','6d8443'),('d1b267','9a7d42'),
-                                  ('859951','5d7840'),('d1bb75','96733c'))):
-    surface('Pasture '+str(i),tone,texture=(shade,(.34,2.93,.39),.049))
-
 
 def shore(x):
     return 28.89+1.72*sin(.253*x+1.22)+.513*cos(x*.937)+.275*sin(1.52*x)
@@ -536,18 +532,6 @@ def far_bank(i,j):
 
 
 grid_mesh('Sedge meadow',344,54,far_bank,'Rush bed')
-for j,d in enumerate((32.2,37.91,43.74,48.49,52.86,56.92,60.74,65.7)):
-    layer = (2,0,3,2,0,1,0,2)[j]
-    end = (37.91,43.74,48.49,52.86,56.92,60.74,65.7,71.8)[j]
-    def pasture(u,v):
-        x = u-48
-        depth = d+(end-d)*v/7+.037*x
-        z = .231+.011*sin(.78*x+.636*depth)+.013*cos(.48*depth)
-        if v in (0,7):
-            z -= .076
-        return xyz(x,depth,z-max(depth-66.5,0)*.33)
-    grid_mesh('Farm parcels',96,7,pasture,'Pasture '+str(layer))
-
 
 def bank_edge(d):
     return (-11.396+1.07*cos(d*.325-1.51)+1.646*cos(d*.112+1.04)+.136*sin(1.761*d)
@@ -778,8 +762,6 @@ def in_mist(name, tint, density):
 
 willow = Batch([foliage('Willow '+h,h) for h in
                 ('273c26','51612c','6b7b39','788845','92934e','b3ab68')])
-copse = Batch([in_mist('Far hedges '+h,h,.43) for h in
-               ('4b6a6a','647467','6b745d','585a69','3a535c')])
 
 
 def clump(batch, p, w, d, h, shade, count=6):
@@ -797,28 +779,8 @@ def clump(batch, p, w, d, h, shade, count=6):
         batch.face([p-up*h*.926,low[j],low[j-1]],shade)
 
 
-for i in range(881):
-    x = rand(-43,43)
-    d = rand(61.32,65.64)
-    h = (.395+.098*sin(x*1.6)+.057*cos(x*4.2))*rand(.451,1.141)
-    if -10<x<-6:
-        h *= .752
-    p = xyz(x,d,h*.353+.224)
-    clump(copse,p,h*.864,h*.736,h*.698,i%5,6)
-    for j in range(3):
-        q = p+xyz(rand(-.606,.611),rand(-.311,.244),rand(.232,.611))*h
-        r = rand(.151,.431)*h
-        clump(copse,q,r,r*.73,r*.976,i%5,4)
-for j in range(388):
-    x = (j-194)*.213
-    clump(copse,xyz(x,63.88,.272),.259,.281,rand(.154,.294),j%5,5)
-copse.flush('Low woods • Dutch horizon')
-for i in range(264):
-    x = rand(-35,35)
-    d = choose([43.74,48.49,56.92])
-    h = rand(.074,.194)
-    clump(copse,xyz(x,d+.037*x,.217),rand(.214,.81),h,h,i%5,5)
-copse.flush('Low woods • windbreaks')
+# The willows and the grass on the near bank grow from this point in the random stream.
+rng.getrandbits(32*190454)
 
 
 def pollard(x,d,z,h,hero=False):
@@ -858,21 +820,7 @@ for x,d in ((-18.31,-12.6),(-16.8,2.36),(-17.67,16.54),(-21.95,14.76)):
     pollard(x,d,bank_height(x,d)-.143,rand(2.85,4.243),True)
 willow.flush('Wind • Poplar leaves')
 
-# Narrow wet ditches, hand-cut margins, and strips of new grass. Subtle
-# differences in height and colour keep the flat land from reading as a wall.
-surface('Drainage ditch', '749191', .217,.36)
-surface('Sunlit stubble', 'd7b966',texture=('897739',(.4,2,1),.014))
-surface('Dike grass', '717330',texture=('4d582c',(1,3,1),.012))
-for i,d in enumerate((37.91,43.74,48.49,52.86,56.92,60.74)):
-    for side, width, z, mat in ((0,.439,.179,'Drainage ditch'),(-.425,.391,.221,'Dike grass'),
-                                 (.47,.483,.217,'Sunlit stubble' if i%2 else 'Dike grass')):
-        box(xyz(0,d+side,z),(86,width,.062),mat,0,-yaw+.037,'Farm parcels')
-    for j in range(4):
-        x = (j-2)*17.372+rand(0,12)
-        if 4<x<10 and d>52:
-            continue
-        box(xyz(x,d+2.57+x*.037,.222),(.128,4.59,.029),'Dike grass',0,
-            -yaw+.141+.006*d,'Farm parcels')
+rng.getrandbits(32*48)
 for i in range(2849):
     x,d = rand(-21,-8),rand(-32,23)
     if x>bank_edge(d)-.35 or abs(footpath(x)-d)<margin(x):
@@ -949,3 +897,433 @@ for x,d,w in ((.929,.073,1.046),(1.806,.216,.649),(-.923,.62,.793)):
     for j in (-1,1):
         box(p+mill_right*(j*w*.27)-mill_back*.302+up*.175,(.106,.026,.144),
             'Mill shutters' if j<0 else 'Mill window',0,-yaw+.269)
+
+
+group('21  •  Slagen, sloten en molens')
+# One long perspective across the Alblasserwaard. Every ditch aims at the evening sun, and a
+# real metre takes t/18 metres of the frame, where t is the distance down from the horizon.
+# The ground is flat up to `edge`. Everything beyond it is painted on the sky.
+import backdrop as bd
+from civic import lathe, rings
+from city_kit import city_parts
+from random import Random
+bd.air(dawn='bf9cb4',day='a9c6e6',evening='bba3b4',dusk='7c6891',night='2b3a68')
+sc.objects['Sun and sky'].location += xyz(0,sin(angle),cos(angle))*1.25
+lens, horizon, aim, eye_height, edge = bd.Lens(), .3525, -5.5, 18., 66.4
+mist, low_sky = (42.,0.,150.,.62), .14
+painted = bd.Site('Alblasserwaard',4,near=56.,far=150.,level=.1,top=horizon)
+land = Random(41)
+
+
+def below(d, z=.231):
+    return (lens.see(0.,d,z)[1]-horizon)*lens.rise
+
+
+seam = below(edge)
+
+
+def spot(u, t, distant=None):
+    """Ground at u, t metres under the horizon, and the model size of a real metre there."""
+    distant = t < seam if distant is None else distant
+    base = painted.base if distant else lambda d: .231
+    near, far = 28., 150. if distant else edge
+    for _ in range(42):
+        d = (near+far)/2
+        near, far = (d,far) if below(d,base(d)) > t else (near,d)
+    z = base(d)
+    k = lens.scale(d,z)
+    return lens.x+u/k, d, z, t/eye_height/k
+
+
+def stand(parts, name, u, t, turn=0., scale=1., **options):
+    """A building drawn in real metres. It joins the painted sky beyond the edge."""
+    x, d, z, m = spot(u,t)
+    a, p, b, q = mist
+    options.setdefault('haze',p+(q-p)*min(1.,max(0.,(d-a)/(b-a)))**.75)
+    return bd.put(parts,name,x,d,z,turn,paint=t<seam,sky=low_sky,scale=m*scale,**options)
+
+
+# Everything flat goes into a few sheets, one for each finish.
+sheets = {}
+def sheet(rows, finishes, distant, name='Farm parcels'):
+    for a,b in zip(rows,rows[1:]):
+        for i,mat in enumerate(finishes):
+            vs, fs = sheets.setdefault((('Valley • '+name) if distant else name,mat),([],[]))
+            k = len(vs)
+            vs.extend((a[i],a[i+1],b[i+1],b[i]))
+            fs.append((k,k+1,k+2,k+3))
+
+
+def field(c, t, rise, distant):
+    """A point on the ray c. Near the pond the cross ditches run a little askew, like the shore."""
+    x, d, z, m = spot(aim+c*t,t,distant)
+    if not distant:
+        d += .037*x*min(1.,(edge-d)/26)
+        x = lens.x+(aim+c*below(d))/lens.scale(d,z)
+        rise += .011*sin(.78*x+.636*d)+.012*cos(.48*d+.3*x)
+    return xyz(x,d,z+rise)
+
+
+def spans(t0, t1):
+    """The modelled and the painted part of a run away from the viewer."""
+    if t0 > seam+.02:
+        yield t0, max(t1,seam), False
+    if t1 < seam-.02:
+        yield min(t0,seam+1.), t1, True
+
+
+for name,tone,shade in (('Grasland','86a04a','5a7a38'),('Hooiland','cfae58','9c7a3a'),
+                        ('Weide','6b8d40','466a2e'),('Etgroen','a7b75a','76913f'),
+                        ('Stoppels','d9bd6e','a98a48'),('Slootkant','7d7f3a','4c5a2c'),
+                        ('Dijkgras','7f9445','566f34'),('Tegelpad','d3b88e','a18763')):
+    bd._fade(surface(name,tone,.9,texture=(shade,(.9,1.3,.6),.03)),mist,low_sky)
+
+
+def gilded(mat):
+    """The ditch below the low sun carries its light, the others the cool of the sky."""
+    g = bd._Graph(mat)
+    out = g.nt.nodes['Material Output'].inputs['Surface']
+    at = g.node('NewGeometry').outputs['Position']
+    x, d = (g.node('VectorMath',at,v,operation='DOT_PRODUCT').outputs['Value'] for v in ((C,-S,0.),(S,C,0.)))
+    u = g.math('DIVIDE',g.math('MULTIPLY',x,focus),g.math('SUBTRACT',d,lens.d))
+    near = g.math('EXPONENT',g.math('MULTIPLY',g.math('ABSOLUTE',g.math('SUBTRACT',u,aim)),-.95))
+    # Close by you look down into the dark water, farther out only the sky is left.
+    dark = g.node('Emission')
+    for frame, phase in moments:
+        key(dark.inputs[0],'default_value',color(dict(dawn='75809f',day='4f83ad',evening='6d86a6',dusk='3c4a70',
+                                                      night='0d1a38')[phase]),frame)
+    body = g.node('MixShader',g.node('MapRange',d,34.,120.,.8,.1).outputs[0],out.links[0].from_socket,dark.outputs[0])
+    gold = g.node('Emission',color('ffb066'),1.7)
+    share = g.math('MULTIPLY',near,g.daily(dict(evening=.8,dawn=.6,dusk=.24,day=0.,night=0.)))
+    g.nt.links.new(g.node('MixShader',share,body.outputs[0],gold.outputs[0]).outputs[0],out)
+    return mat
+
+
+canal_water = gilded(bd._open_sea(30.,150.,(.0,.4),low_sky,'2b5870',0.,lens,.15))
+
+
+def parcel(c0, c1, t0, t1, mat, rise=0.):
+    """A strip of grass between two ditches, with reeds along both edges."""
+    for near,far,distant in spans(t0,t1):
+        n = max(1,round((near-far)/.34))
+        cut, reeds = .062, .15
+        lip = 0. if distant else -.12-rise
+        across = ((c0+cut,lip),(c0+cut+.02,0.),(c0+reeds,0.),(c1-reeds,0.),(c1-cut-.02,0.),(c1-cut,lip))
+        rows = [[field(c,near+(far-near)*j/n,h+(.03 if distant else rise),distant) for c,h in across]
+                for j in range(n+1)]
+        if rise:
+            # The plots by the pond slope down to the reeds.
+            rows.insert(0,[p-xyz(0,1.3,.16+.05*sin(2.1*p.x)) for p in rows[0]])
+        sheet(rows,('Slootkant','Slootkant',mat,'Slootkant','Slootkant'),distant)
+
+
+# Two rows of strips on either side of a lane with the pollards.
+crops = ('Grasland','Hooiland','Weide','Etgroen','Weide','Stoppels','Grasland','Etgroen')
+u_mill, top_mill = lens.see(10.106,58.963,.207)
+c_mill = (u_mill-aim)/((top_mill-horizon)*lens.rise)
+canal = c_mill-2.75, c_mill-.45
+near_side = [-24.,-20.,-16.6,-13.6,-11.,-8.8,-7.,-5.4,-3.9,-2.5,-1.1,.3,1.6,2.9,4.1,5.3,canal[0]-.62]
+far_side = [canal[1]+.62]
+while far_side[-1] < 60:
+    far_side.append(far_side[-1]+1.5+.16*(far_side[-1]-canal[1]))
+i = 0
+for c0,c1 in zip(near_side,near_side[1:]):
+    cuts = [below(42.1),land.uniform(2.1,2.5),land.uniform(1.2,1.6),land.uniform(.62,.9),.24]
+    for t0,t1 in zip(cuts,cuts[1:]):
+        i += land.choice((1,1,3))
+        parcel(c0,c1,t0,t1+.03*t1,crops[i%8])
+for c0,c1 in zip(far_side,far_side[1:]):
+    i += 1
+    parcel(c0,c1,min(below(42.1),26./c1),.24,crops[i%8])
+shore_side = [-6.1,-4.2,-2.6,-1.,.7,2.3,3.9,5.5,7.4]
+for c0,c1 in zip(shore_side,shore_side[1:]):
+    i += 1
+    parcel(c0,c1,below(32.4),below(38.4),crops[i%8],.09)
+for d0,d1,mat in ((39.35,41.35,'Dijkgras'),(40.75,41.15,'Tegelpad')):
+    rise = .012*(mat == 'Tegelpad')
+    sheet([[field(c,below(d),h+rise,False) for c in [-6.+.5*j for j in range(29)]]
+           for d,h in ((d0-.08,-.12),(d0,0.),(d1,0.),(d1+.08,-.12))],[mat]*28,False)
+
+# The canal between its dikes leads to the horizon. Its water shows in all the ditches too.
+for near,far,distant in spans(4.2,.012):
+    ts = [near+(far-near)*(j/14) for j in range(15)]
+    for c,side in ((canal[0],-1),(canal[1],1)):
+        rows = [[field(c+side*w,t,h*spot(0,t,distant)[3],distant)
+                 for w,h in ((-.05,-1.4),(.06,.5),(.2,2.),(.34,2.),(.62,-1.))] for t in ts]
+        if side < 0:
+            rows = [r[::-1] for r in rows]
+        sheet(rows,('Slootkant','Dijkgras','Tegelpad','Dijkgras')[::side],distant,'Canal bank')
+    rows = []
+    for t in ts:
+        x, d, z, m = spot(0,t,distant)
+        rows.append([xyz(lens.x+1.2*(4*j-24)/lens.scale(d,z),d,z-(.02 if distant else .075)) for j in range(13)])
+    sheet(rows,[canal_water]*12,distant,'Channel')
+# Beyond the last ditches the land turns into thin bands of field and wood.
+levels = (.27,.2,.145,.1,.065,.035,.006)
+for t0,t1 in zip(levels,levels[1:]):
+    u = -30.
+    while u < 30.:
+        w = land.uniform(2.5,8.)
+        rows = []
+        for t in (t0*1.04,t1):
+            x, d, z, m = spot(0,t)
+            k = lens.scale(d,z)
+            rows.append([xyz(lens.x+v/k,d,z+.05) for v in (u,u+w)])
+        sheet(rows,[crops[land.randrange(8)]],True)
+        u += w
+for (name,mat),(vs,fs) in sheets.items():
+    ob = mesh(name,vs,fs,mat)
+    ob.visible_shadow = not name.startswith('Valley')
+
+
+# Broken groups of trees, each plane paler than the one before.
+woods = Batch([bd._fade(surface('Bosrand '+h,h,.95),(60.,0.,150.,.56),low_sky)
+               for h in ('35512f','4b6a37','40604a','66753e')])
+def bosje(u, t, wide, tall, count, poplars=0):
+    """A copse of count crowns, wide and tall in real metres, with a row of poplars in it."""
+    for j in range(count):
+        v = land.gauss(0,.4)*wide
+        x, d, z, m = spot(u+v*t/eye_height,t*land.uniform(.93,1.05),True)
+        h = tall*m*land.uniform(.6,1.)*(1-.4*min(1.,abs(v)/wide))
+        w = h*land.uniform(.3,.46)
+        clump(woods,xyz(x,d,z+.56*h),w,w,.45*h,land.randrange(4),7)
+        clump(woods,xyz(x+land.uniform(-.7,.7)*w,d-.02,z+.4*h),.7*w,.7*w,.4*h,land.randrange(4),5)
+        clump(woods,xyz(x+land.uniform(-1.,1.)*w,d-.04,z+.16*h),1.2*w,.6*w,.2*h,land.randrange(4),6)
+    for j in range(poplars):
+        x, d, z, m = spot(u+((j-poplars/2)*8+wide*.2)*t/eye_height,t,True)
+        h = 38*m*land.uniform(.85,1.08)
+        clump(woods,xyz(x,d,z+.52*h),.12*h,.12*h,.5*h,land.randrange(3),6)
+
+
+for u,t,wide,tall,count,poplars in (
+        (-21,.44,120,22,26,0),(-17.4,.36,90,24,20,7),(-13.2,.42,60,22,16,0),(-11.2,.3,110,25,24,0),
+        (-7.,.23,70,24,16,5),(-3.4,.2,190,24,30,0),(-.6,.33,44,21,14,0),(4.7,.27,90,24,22,6),(2.4,.2,130,23,24,0),
+        (6.2,.42,50,19,14,0),(11.3,.3,80,23,20,8),(14.9,.42,70,22,20,0),(19.6,.4,110,24,26,0)):
+    bosje(u,t,wide,tall,count,poplars)
+for k in range(64):
+    t = land.choice((.05,.08,.11,.15))
+    bosje(land.uniform(-25,25),t,land.uniform(110,420),land.uniform(19,28),land.randint(8,18))
+woods.flush('Low woods • Bosranden')
+
+
+# A row of mills on the far dike, each about a quarter farther away.
+def molen(h, sweep):
+    """An eight-sided thatched mill of the Overwaard, like the one on the dike in front."""
+    b = city_parts()
+    lathe(b,0,0,[(0,.17*h),(.124*h,.148*h)],'Mill timber',8,pi/8)
+    lathe(b,0,0,[(.126*h,.215*h),(.137*h,.215*h)],'Mill white',14)
+    lathe(b,0,0,[(.124*h,.148*h),(.39*h,.1*h)],'Thatch',8,pi/8)
+    lathe(b,0,0,[(.39*h,.097*h),(.474*h,.093*h)],'Mill shutters',8,pi/8)
+    lathe(b,0,0,[(.474*h,.122*h),(.5*h,.12*h)],'Mill white',12)
+    lathe(b,0,0,[(.5*h,.127*h),(.567*h,.084*h),(.607*h,.014*h)],'Mill timber',8,pi/8)
+    hub = .52*h
+    b.tube((0,0,hub),(0,-.17*h,hub),.027*h,'Mill timber',n=6)
+    for k in range(4):
+        c, s = cos(sweep+k*pi/2), sin(sweep+k*pi/2)
+        def at(r, q):
+            return r*h*c-q*h*s, -.15*h, hub+r*h*s+q*h*c
+        b.tube(at(0,0),at(.492,0),.012*h,'Mill timber',.007*h,4)
+        b.tube(at(.11,.064),at(.482,.064),.005*h,'Mill timber',n=4)
+        for j in range(7):
+            b.tube(at(.127+.057*j,0),at(.127+.057*j,.064),.004*h,'Mill timber',n=3)
+        for side in (1,-1):
+            b.face([at(.133,.004),at(.476,.004),at(.476,.058),at(.133,.058)][::side],'Sail canvas')
+    b.block(.09*h,-.11*h,.06*h,.05*h,.03*h,.075*h,'Mill window')
+    return b
+
+
+for t,sweep in ((.84,.3),(.44,-.42),(.3,.12)):
+    stand(molen(31.7,sweep),'Molen',aim+c_mill*t,t,.269)
+
+# On the left a farm with its great hipped barn, a hay barrack and the village church.
+def huis(b, u, t, w, l, eave, ridge, turn, wall, roof, hip=0., lit=0, chimney=False):
+    """A house in real metres with its ridge along w. The long side looks towards the viewer."""
+    x, d, z, m = spot(u,t)
+    c, s = cos(turn)*m, sin(turn)*m
+    def at(p, q, h):
+        return x+p*c-q*s, d+p*s+q*c, z+h*m
+    def ring(a, e, h):
+        return [at(-a/2,-e/2,h),at(a/2,-e/2,h),at(a/2,e/2,h),at(-a/2,e/2,h)]
+    rings(b,[ring(w,l,-.6),ring(w,l,eave)],wall)
+    e = ring(w+.9,l+1.,eave-.25)
+    r = [at(-w/2-.45+hip,0,ridge),at(w/2+.45-hip,0,ridge)]
+    b.face([e[0],e[1],r[1],r[0]],roof)
+    b.face([e[2],e[3],r[0],r[1]],roof)
+    for p,q,o,out in ((1,2,1,.02),(3,0,0,-.02)):
+        b.face([e[p],e[q],r[o]] if hip else [at(*v,eave) for v in ((out+w*(o-.5),(-.5 if o else .5)*l),(out+w*(o-.5),(.5 if o else -.5)*l))]+[at(out+w*(o-.5),0,ridge-.2)],roof if hip else wall)
+    for j in range(lit):
+        p = ((j+.5)/lit-.5)*w*.84
+        b.face([at(p+a,-l/2-.06,g) for a,g in ((-.75,.9),(.75,.9),(.75,min(2.6,eave-.4)),(-.75,min(2.6,eave-.4)))],'Raamlicht')
+    if chimney:
+        b.block(*at(.28*w,0,ridge+.2),1.1*m,1.1*m,2.4*m,wall)
+
+
+surface('Raamlicht','4b4a45',.4)
+bs = material('Raamlicht').node_tree.nodes['Principled BSDF']
+bs.inputs['Emission Color'].default_value = color('ffb45f')
+for f,phase in moments:
+    key(bs.inputs['Emission Strength'],'default_value',
+        dict(night=3.4,dusk=3.,dawn=1.1,evening=.5,day=0.)[phase],f)
+b = city_parts()
+farm = -7.75
+huis(b,farm,1.3,25,17,2.8,11.5,.16,'8b6250','76624c',7.5)
+huis(b,farm-1.42,1.24,12,10,4.4,9.8,.16,'9c6a54','7d4638',0.,4,True)
+huis(b,farm+1.5,1.16,20,8,2.6,5.4,.16,'41574a','99928a')
+x, d, z, m = spot(farm,1.3)
+for p,w,mat in ((-7,2.2,'3d5647'),(-2,3.4,'3d5647'),(4,3.4,'3d5647'),(8.6,1.8,'Raamlicht')):
+    b.block(x+p*m,d+(.16*p-8.7)*m,z+1.3*m,w*m,.2*m,2.5*m,mat)
+x, d, z, m = spot(farm+1.42,1.42)
+for j in range(6):
+    b.vertical(x+3.4*m*cos(j*pi/3),d+3.4*m*sin(j*pi/3),z,z+9.*m,.22*m,'Mill timber',n=4)
+lathe(b,x,d,[(z,3.*m),(z+4.6*m,3.*m)],'Stoppels',12)
+lathe(b,x,d,[(z+6.4*m,4.6*m),(z+9.6*m,.1*m)],'76624c',6)
+bd.veil(b,.1,0.,low_sky).draw('Boerderij',0,0,0)
+
+def koe(b, u, t, turn, coat):
+    """Frisian cattle, a little larger than life so that they still read from the pond."""
+    x, d, z, m = spot(u,t)
+    m *= 1.35
+    c, s = cos(turn)*m, sin(turn)*m
+    def part(p, q, h, w, l, tall, mat):
+        k = len(b.vs)
+        b.block(0,0,z+h*m,w,l,tall*m,mat)
+        b.vs[k:] = [(x+(a+p)*c-(e+q)*s,d+(a+p)*s+(e+q)*c,v) for a,e,v in b.vs[k:]]
+    other = 'f2ece0' if coat != 'f2ece0' else '2b2726'
+    part(0,0,1.02,1.9,.66,.72,coat)
+    part(-.2,0,1.03,.62,.68,.74,other)
+    grazing = land.random() < .6
+    part(1.12,0,.62 if grazing else 1.36,.62,.34,.36,coat)
+    part(.9,0,.86 if grazing else 1.2,.4,.3,.5,other)
+    for p in (-.78,.72):
+        for q in (-.2,.2):
+            part(p,q,.34,.16,.14,.7,other)
+
+b = city_parts()
+for c,t,count in ((3.5,2.72,6),(5.95,1.95,6),(-.4,2.2,4),(2.25,1.9,5),(6.05,2.9,6),(-3.2,1.95,5)):
+    for j in range(count):
+        near = t*land.uniform(.9,1.1)
+        koe(b,aim+(c+land.uniform(-.42,.42))*near,near,land.uniform(-.5,.5)+pi*land.randrange(2),
+            land.choice(('2b2726','2b2726','f2ece0','7d4a34')))
+b.draw('Koeien',0,0,0)
+b = city_parts()
+for j in range(26):
+    u, t = -9.3+land.gauss(0,1.25), .33*land.uniform(.8,1.1)
+    huis(b,u,t,land.uniform(9,17),land.uniform(8,11),land.uniform(4,6.5),land.uniform(9.5,13),
+         land.uniform(-.7,.7),land.choice(('a4573c','b9694a','efe3cf','8d4a36')),
+         land.choice(('9d4a34','5c5257','7a4638')),0.,3,True)
+bd.veil(b,.3,0.,low_sky).draw('Valley • Dorp',0,0,0).visible_shadow = False
+stand(bd.church(62,wall='brick',roof='slate',cap='slate',head='needle',slim=1.15),'Dorpskerk',-8.6,.34,.7,flood=.5)
+
+# On the right the glasshouses, a line of turbines and, faintly, the towers of the city.
+surface('Kasglas','dfe8e4',.3)
+glass = material('Kasglas').node_tree.nodes['Principled BSDF']
+glass.inputs['Emission Color'].default_value = color('ffab5c')
+for f,phase in moments:
+    key(glass.inputs['Emission Strength'],'default_value',
+        dict(night=1.5,dusk=1.2,dawn=.45,evening=.1,day=0.)[phase],f)
+b = city_parts()
+for u,t,wide in ((9.7,.46,190),(12.9,.4,170),(8.1,.33,120),(17.4,.36,220),(-14.8,.3,190)):
+    x, d, z, m = spot(u,t)
+    _, back, low, _ = spot(u,.86*t)
+    n = round(wide/9)
+    w = wide*m/n
+    for j in range(n):
+        a = x+(j-n/2)*w
+        ring = [(a,5.*m),(a+w/2,7.4*m),(a+w,5.*m)]
+        b.face([(a,d,z),(a+w,d,z)]+[(p,d,z+h) for p,h in ring[::-1]],'Kasglas')
+        for p,q in zip(ring,ring[1:]):
+            b.face([(p[0],d,z+p[1]),(q[0],d,z+q[1]),(q[0],back,low+q[1]),(p[0],back,low+p[1])],'Kasglas')
+        b.block(a,d-.01,z+2.5*m,.6*m,.01,5.*m,'7f8c8a')
+bd.veil(b,.26,0.,low_sky).draw('Valley • Kassen',0,0,0).visible_shadow = False
+for j,(u,t) in enumerate(((8.3,.2),(9.75,.19),(11.2,.18),(12.6,.17),(14.1,.16),(15.5,.15),(16.9,.14),(18.4,.13))):
+    stand(bd.turbine(150,angle=.3+1.9*j),'Windmolens',u,t,.2,flood=0.,haze=.34)
+b = city_parts()
+for j,(u,wide,h,tone) in enumerate((
+        (1.35,34,62,0),(1.75,24,88,1),(2.1,40,54,2),(2.42,20,118,0),(2.62,20,151,1),(2.8,20,151,1),(3.12,44,70,2),
+        (3.45,26,215,0),(3.72,34,92,2),(4.02,44,149,1),(4.3,40,128,1),(4.62,22,165,0),(4.9,30,104,2),
+        (5.2,50,60,1),(5.62,28,82,0),(6.05,46,48,2))):
+    x, d, z, m = spot(u,.09)
+    b.block(x,d+.05*(j%3),z+.5*h*m,wide*m,.6,h*m,
+            bd.facade(('b9b2ac','8f98a6','c4b3a0')[tone],.16,.11,lit=.42,glow=3.,haze=.6,sky=.2))
+x, d, z, m = spot(.8,.09)
+b.tube((x,d,z),(x,d,z+100*m),4.5*m,'joinery',n=5)
+b.tube((x,d,z+100*m),(x,d,z+185*m),2.2*m,'joinery',1.*m,4)
+b.block(x,d,z+98*m,17*m,.2,9*m,'joinery')
+for p,q in (((-16,0),(3,78)),((3,78),(-4,139))):
+    x, d, z, m = spot(5.4,.1)
+    b.tube((x+p[0]*m,d,z+p[1]*m),(x+q[0]*m,d,z+q[1]*m),4.*m,'joinery',n=4)
+bd.veil(b,.6,0.,.2).draw('Valley • Rotterdam',0,0,0).visible_shadow = False
+
+
+# A barge under brown sails on the canal, and the old pumping station farther along the dike.
+b = city_parts()
+rings(b,[[(p*r,q*r,h) for p,q in ((-11,-1.6),(-9,-2.4),(8.4,-2.4),(11.4,0),(8.4,2.4),(-9,2.4),(-11,1.6))]
+         for h,r in ((.4,.9),(2.7,1.),(3.4,1.04))],'2b3b38')
+rings(b,[[(p*1.05,q*1.05,h) for p,q in ((-11,-1.6),(-9,-2.4),(8.4,-2.4),(11.4,0),(8.4,2.4),(-9,2.4),(-11,1.6))]
+         for h in (3.,3.5)],'joinery')
+b.block(-6.2,0,4.3,6.,3.2,1.5,'efe3cf')
+b.vertical(2.2,0,3.,25.,.26,'Mill timber',n=5)
+for side in (1,-1):
+    b.face([(1.7,0,5.2),(-8.8,.9,4.9),(-6.,.7,17.6),(1.7,0,20.6)][::side],'8f4a2c')
+    b.face([(10.6,0,4.4),(3.4,-.5,4.6),(2.9,0,21.)][::side],'b0683f')
+stand(b,'Tjalk',aim+(sum(canal)/2)*.72,.72,2.86)
+b = city_parts()
+b.block(0,0,3.9,28,14,9.,'8d6350')
+b.block(0,0,8.5,29,15,.7,'joinery')
+rings(b,[[(a*w,e*l,h) for a,e in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5))] for h,w,l in ((8.8,29.4,15.4),(13.6,17,1.))],'5c5257')
+for j in range(6):
+    b.block(-11.4+4.55*j,-7.1,4.6,2.,.2,5.,'Raamlicht')
+    b.block(-11.4+4.55*j,-7.1,1.8,2.8,.3,.5,'joinery')
+b.block(16.4,1.,2.6,8,9,6.4,'8d6350')
+b.block(16.4,1.,6.1,9,10,.7,'5c5257')
+b.vertical(12.6,9.,0,30,1.6,'8d6350',1.,10)
+b.vertical(12.6,9.,28.8,30.4,1.3,'joinery',1.3,10)
+stand(b,'Stoomgemaal',12.6,1.62,-.12,.84)
+for name,u,t,power in (('Boerenerf',farm-.35,1.52,34.),('Gemaal',12.4,1.8,26.)):
+    x, d, z, m = spot(u,t)
+    lamp(name,xyz(x,d,z+.62),power,.12,'ffb768')
+
+
+def boom(u, t, tall, slim=.36):
+    """A tree of the farmyards that stands in the model itself."""
+    x, d, z, m = spot(u,t)
+    h = tall*m
+    rod(xyz(x,d,z),xyz(x,d,z+.5*h),.034*h,'Willow roots',.02*h,6)
+    for j in range(11):
+        a, f = 2.4*j, (j+.5)/11
+        r = slim*h*(.35+.65*sin(pi*min(1.,f+.12)))*.66
+        q = xyz(x+r*cos(a),d+r*sin(a),z+h*(.28+.64*f))
+        w = h*rand(.085,.13)
+        shade = choose([1,2,2,3,3,4])
+        clump(willow,q,w,w,w*1.1,shade)
+        for n in range(15):
+            e = rand(0,2*pi)
+            v = xyz(cos(e),sin(e),rand(-.6,1.))
+            willow.leaf(q+v*w*.6,q+v*w*rand(1.1,1.7),w*.24,e-yaw+pi/2,choose([shade,shade+1]),w*.1)
+
+
+for u,t,tall in ((farm-2.3,1.16,12),(farm-1.9,1.08,14),(farm-.75,1.,11),(farm+.35,.98,13),
+                 (9.3,1.14,13),(10.85,1.46,12),(14.5,1.42,13),(15.1,1.36,11),(-15.2,1.6,12),
+                 (-14.55,1.5,14),(17.4,1.7,13)):
+    boom(u,t,tall)
+for j in range(6):
+    boom(-12.+.34*j,1.02-.02*j,20,.13)
+willow.flush('Wind • Poplar leaves')
+
+# Lamps along the dikes, the lane and the village street.
+surface('Lantaarn','565a50',.6)
+bs = material('Lantaarn').node_tree.nodes['Principled BSDF']
+bs.inputs['Emission Color'].default_value = color('ffb765')
+for f,phase in moments:
+    key(bs.inputs['Emission Strength'],'default_value',dict(night=5.6,dusk=4.6,dawn=1.4,evening=.4,day=0.)[phase],f)
+near, far = city_parts(), city_parts()
+for u,t in ([(aim+c*t,t) for c in (canal[0]-.28,canal[1]+.3) for t in (.3,.36,.44,.55,.7,.9,1.2,1.6)]
+            +[(-11.6+.42*j,.27+.03*sin(2*j)) for j in range(17)]+[(farm-2.4+1.1*j,1.56) for j in range(5)]
+            +[(land.uniform(-24,24),land.uniform(.05,.2)) for j in range(46)]):
+    x, d, z, m = spot(u,t)
+    r, b = max(.42*m,.021/lens.scale(d,z)), far if t < seam else near
+    b.face([(x-r,d,z+5*m-r),(x+r,d,z+5*m-r),(x+r,d,z+5*m+r),(x-r,d,z+5*m+r)],'Lantaarn')
+    if t > seam:
+        b.block(x,d,z+2.4*m,.14*m,.14*m,4.8*m,'Mill timber')
+near.draw('Lantaarns',0,0,0)
+bd.veil(far,.3,0.,low_sky).draw('Valley • Lantaarns',0,0,0).visible_shadow = False

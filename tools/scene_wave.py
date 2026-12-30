@@ -1,7 +1,13 @@
 """Articulated wave-energy converters moored off an Atlantic headland."""
-from math import radians
+from math import floor, hypot, radians
 from random import Random
+
+import backdrop as bd
+import numpy as np
+from city_kit import city_parts
+from civic import rings
 from hillside import aim_camera, color, key, moments, solar_position
+from mathutils.bvhtree import BVHTree
 
 
 # A low enough eye to read the breaking crests in profile, raised enough
@@ -410,12 +416,10 @@ surface('Stonecrop','916533',.85,texture=('49361e',(.787,1.31,.726),.136))
 surface('Sea grass','8b7e34',.82,texture=('413e20',(.74,.77,1.12),.193))
 surface('Burnet','94803a',.77,texture=('423b1b',(.728,.714,.97),.128))
 surface('Heather heath','817034',.76,texture=('42391c',(.762,.854,.67),.15))
-surface('Outer isles','7f766b',.75,texture=('4b4b51',(.246,.295,.626),.16))
 stone = ['Black ledge','Pillar basalt','Old basalt','Stonecrop']
 moor = ['Sea grass','Burnet','Heather heath']
 for mat in stone+moor:
     fade_with_distance(mat,100,242,.529)
-fade_with_distance('Outer isles',138,279,.94)
 
 
 # Each arm of the headland turns toward the main coast in the east. The
@@ -485,25 +489,6 @@ def headland(cape):
 
 for cape in capes:
     headland(cape)
-
-
-def island(tip,distance,scale,phase):
-    # Lower ridges dissolve into the salt haze behind the near grassland.
-    def ridge(i,j):
-        t = j/31
-        x = tip+(124-tip)*i/318
-        d = distance+24*t+2.71*cos(.211*x+.352*t+phase)+1.35*sin(.157*x+phase)
-        fold = .64*sin(.63*x+.148*d)+.36*cos(1.77*x+.922*t)+.13*cos(3.98*x+.45*d)
-        ridge = 7.26+1.92*cos(.159*x-.34*t+phase)+2.13*sin(.071*x-1.37*phase)
-        z = scale*(ridge+fold)*(.35+.65*sin(pi*t))*ease((x-tip)/22)
-        z -= 8.19*(max(0,1-t*4)**2+max(0,4*t-3)**2)+max(0,tip+3-x)
-        return xyz(x,d,z)
-    grid_mesh('Sierra • Atlantic hills',318,31,ridge,'Outer isles')
-
-
-island(-22.6,210,.717,1.78)
-island(-31.9,239,.651,3.17)
-island(-27.6,260,.533,4.14)
 
 
 group('10  •  Tidal ledges')
@@ -685,3 +670,805 @@ for k in range(-1,10):
             continue
         whitecap(x,crest,pick(1.32,4.67))
 surf.flush('Windblown whitecaps')
+
+
+# --- The coast behind the machines ---------------------------------------------------------------
+#
+# `u` is a place in the frame (metres right of the centre), `v` the height in it. A real metre is REAL long,
+# which makes the near cliffs thirty metres high. The capes, the village and the ships are modelled.
+# The mountains, the islands on the horizon and the turbines belong to the painted sky.
+
+bd.air(dawn='eab6ac', day='b8d6f7', evening='e8c7b3', dusk='a16c94', night='3c5389')
+lens = bd.Lens()
+REAL = .12
+WHITE, BUFF, SLATE, RUBBLE, RUST = 'f3eee2', 'd49a3e', '595d67', 'a89b8c', 'a5492f'
+for i, (tone, glow) in enumerate((('ffc36e', 2.6), ('f29a4a', 1.8), ('', 0.), ('', 0.))):
+    pane = surface('Small window %d' % i, ('30373d', '30373d', '3a444c', '262c31')[i], .26, .1, glow=glow)
+    if glow:
+        pane.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = color(tone)
+
+
+def thin(d):
+    """The share of air that the cliffs have at this depth."""
+    return .529*min(1., max(0., (d-100)/142))
+
+
+def tint(name, tone, dark=.72, share=None, *, scale=(2.2,)*3, sky=0., rough=.88):
+    """A mottled colour behind this share of air. Returns the name of the material."""
+    name = '%s • %s' % (name, tone)
+    if name not in bpy.data.materials:
+        surface(name, tone, rough, texture=(dark if isinstance(dark, str) else bd._shade(tone, dark), scale, .02))
+        if share is not None:
+            bd._fade(material(name), share, sky)
+    return name
+
+
+# --- Places on the capes -------------------------------------------------------------------------------
+
+capes_ = [ob for ob in sc.objects if ob.name.split('.')[0] == 'Shore']
+_points, _faces = [], []
+for ob in capes_:
+    _faces.extend(tuple(len(_points)+i for i in f.vertices) for f in ob.data.polygons)
+    _points.extend(v.co for v in ob.data.vertices)
+coast = BVHTree.FromPolygons(_points, _faces)
+
+
+def level_at(x, d):
+    """The height of the ground."""
+    return coast.ray_cast(xyz(x, d, 40.), Vector((0, 0, -1)))[0].z
+
+
+def seen(u, v):
+    """The ground that shows at a place in the frame, or None."""
+    x, z = lens.at(u, .5-v/lens.rise, 60.)
+    eye = xyz(lens.x, lens.d, lens.z)
+    p = coast.ray_cast(eye, (xyz(x, 60., z)-eye).normalized())[0]
+    return p and (C*p.x-S*p.y, S*p.x+C*p.y, p.z, REAL)
+
+
+def settle(at, turn=0., deep=6.):
+    """Sink a house into the slope until its front stands on the ground."""
+    x, d, _, m = at
+    return x, d, level_at(x+.5*deep*m*sin(turn), d-.5*deep*m*cos(turn))+.15*m, m
+
+
+def skyline(u):
+    """The top of the modelled land in the frame."""
+    return next(v for v in np.arange(9.8, 5., -.02) if seen(u, v))
+
+
+def afloat(u, v, size=REAL):
+    """A point on the water."""
+    (a, h), (b, g) = (lens.at(u, .5-v/lens.rise, d) for d in (0., 100.))
+    t = h/(h-g)
+    return a+t*(b-a), 100.*t, sea(a+t*(b-a), 100.*t), size
+
+
+# --- Parts. p(a, q, h) turns metres to the right, inwards and up into the scene.
+
+def local(at, turn=0., size=1.):
+    x, d, z, m = at
+    m *= size
+    c, s = cos(turn), sin(turn)
+    return lambda a, q, h: (x+m*(a*c-q*s), d+m*(a*s+q*c), z+m*h)
+
+
+def solid(b, p, loops, mat, caps=False):
+    """Loft rectangles, each (height, width, depth) or (height, width, depth, right, inwards)."""
+    rows = []
+    for h, w, l, *off in loops:
+        a, q = (*off, 0., 0.)[:2]
+        rows.append([p(a+i*w/2, q+j*l/2, h) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    rings(b, rows, mat, caps)
+
+
+def turned(b, p, a, q, profile, mat, sides=8, caps=False):
+    """Round or many-sided about the upright axis (a, q). The profile lists (height, radius)."""
+    rings(b, [[p(a+r*cos((k+.5)*2*pi/sides), q+r*sin((k+.5)*2*pi/sides), h) for k in range(sides)]
+              for h, r in profile], mat, caps)
+
+
+def panel(b, f, u, low, wide, tall, mat, out=.06):
+    """An opening on a wall. f(u, h, out) gives the points of that wall."""
+    b.face([f(u-wide/2, low, out), f(u+wide/2, low, out), f(u+wide/2, low+tall, out), f(u-wide/2, low+tall, out)], mat)
+
+
+def gabled(b, p, w, l, eave, rise, wall_, roof, a=0., q=0., base=-3.):
+    """Walls, gables and a roof with its ridge along the front."""
+    i, j, drop = w/2, l/2, .35*rise/(l/2)
+    solid(b, p, [(base, w, l, a, q), (eave, w, l, a, q)], wall_)
+    for s in (-1, 1):
+        gable = [p(a+s*i, q-j, eave), p(a+s*i, q+j, eave), p(a+s*i, q, eave+rise)]
+        b.face(gable if s > 0 else gable[::-1], wall_)
+        slope = [p(a-i, q+s*(j+.35), eave-drop), p(a+i, q+s*(j+.35), eave-drop), p(a+i, q, eave+rise), p(a-i, q, eave+rise)]
+        b.face(slope if s < 0 else slope[::-1], roof)
+
+
+def cot(b, at, turn, rng, *, w=9., l=5.8, eave=2.9, rise=2.8, wall_=WHITE, roof=SLATE, size=1.15, lit=.6, end=False):
+    """A harled house with a chimney on each gable. With `end` its gable looks at the water."""
+    p = local(at, turn+(pi/2 if end else 0.), size)
+    gabled(b, p, w, l, eave, rise, wall_, roof)
+    for s in (-1, 1):
+        solid(b, p, [(eave+.5*rise, 1.1, 1.3, s*(w/2-.62)), (eave+rise+1.1, 1.1, 1.3, s*(w/2-.62))], wall_, True)
+        solid(b, p, [(eave+rise+1.1, .8, 1., s*(w/2-.62)), (eave+rise+1.6, .7, .9, s*(w/2-.62))], 'a8653f', True)
+    light = lambda: 'Small window %d' % (rng.choice((0, 0, 1)) if rng.random() < lit else rng.choice((2, 3)))
+    front, side_ = (lambda u, h, out: p(u, -l/2-out, h)), (lambda u, h, out: p(-w/2-out, -u, h))
+    for h in (.9,) if eave < 4 else (.9, 3.5):
+        for u in ((-.31*w, .31*w) if w < 9.5 else (-.36*w, -.16*w, .32*w)):
+            panel(b, front, u, h, 1.15, 1.35, light())
+        for u in (-1.5, 1.5) if end else ():
+            panel(b, side_, u, h, 1.1, 1.35, light())
+    panel(b, front, .06*w, 0., 1.15, 2.1, rng.choice(('7a3027', '2f4a5c', '3f5b4c')))
+    if end:
+        panel(b, side_, 0., eave+.3, .9, 1.1, light())
+
+
+def lantern_(b, p, a, q, base, tall=4.6):
+    turned(b, p, a, q, [(base, .15), (base+tall, .1)], '3f4347', 4)
+    turned(b, p, a, q, [(base+tall, .4), (base+tall+.7, .34)], bd._spark('ffc67a', 15.), 6, True)
+
+
+def dyke(b, corners, mat, tall=1.45, wide=.8):
+    """A wall over the ground through points (x, d)."""
+    path = []
+    for (x, d), (i, j) in zip(corners, corners[1:]):
+        n = max(1, round(hypot(i-x, j-d)/.3))
+        path += [(x+(i-x)*k/n, d+(j-d)*k/n) for k in range(n)]
+    path = [(*q, level_at(*q)) for q in (*path, corners[-1])]
+    for (x, d, z), (i, j, e) in zip(path, path[1:]):
+        n = max(1e-6, hypot(i-x, j-d))/(.5*wide*REAL)
+        a, c = (d-j)/n, (i-x)/n
+        h, g = (tall*REAL*(1+.13*sin(31.*q+17.*w)) for q, w in ((x, d), (i, j)))
+        b.add([(x-a, d-c, z-.06), (i-a, j-c, e-.06), (i-.6*a, j-.6*c, e+g), (x-.6*a, d-.6*c, z+h),
+               (i+.6*a, j+.6*c, e+g), (x+.6*a, d+.6*c, z+h), (i+a, j+c, e-.06), (x+a, d+c, z-.06)],
+              [(0, 1, 2, 3), (3, 2, 4, 5), (5, 4, 6, 7)], mat)
+
+
+def ragged(b, p, start, end, tops, mat, holes=(), thick=1.6, foot=-4.):
+    """A broken wall between two points (a, q). tops are heights at even steps, holes lists (step, low, high)."""
+    n, (a, q), (c, r) = len(tops)-1, start, end
+    long = hypot(c-a, r-q)
+    i, j = (q-r)/long*thick/2, (c-a)/long*thick/2
+    for k in range(n):
+        spans = [(foot, foot, tops[k], tops[k+1])]
+        for step, low, high in holes:
+            if step == k:
+                spans[-1:] = [(*spans[-1][:2], low, low), (high, high, *spans[-1][2:])]
+        for e, f, g, h in spans:
+            pts = []
+            for t, low, high in ((k/n, e, g), ((k+1)/n, f, h)):
+                x, y = a+(c-a)*t, q+(r-q)*t
+                pts += [p(x-i, y-j, low), p(x+i, y+j, low), p(x+i, y+j, high), p(x-i, y-j, high)]
+            b.add(pts, [(0, 4, 7, 3), (5, 1, 2, 6), (3, 7, 6, 2), (1, 0, 3, 2), (4, 5, 6, 7), (1, 5, 4, 0)], mat)
+
+
+# --- The near cape: a lighthouse, walled fields and a farm ------------------------------------------
+
+for name, tone, dark in (('In-bye • grass', '7f8c3c', '4b5626'), ('In-bye • young grass', '949c4a', '5d6a30'), ('In-bye • hay', 'b09a52', '75602f'),
+                         ('In-bye • track', 'b8a07c', '86704f')):
+    surface(name, tone, .82, texture=(dark, (.74, .77, 1.12), .12))
+    fade_with_distance(name, 100, 242, .529)
+
+
+def station():
+    """A white tower with ochre trim, flat-roofed houses for the keepers and the fog signal on the brow."""
+    x, d, z, m = at = seen(5.5, 7.44)
+    turn, b, p = .12, city_parts(), local(at, .12)
+    plan = lambda a, q: p(a, q, 0)[:2]
+    sow([plan(*q) for q in ((-17.5, -7.), (2., -11.5), (31., -11.), (31., 10.), (-17.5, 10.))], 'In-bye • grass')
+    dyke(b, [plan(*q) for q in ((-17.5, 10.), (-17.5, -7.), (2., -11.5), (31., -11.), (31., 10.))], WHITE, 1.35)
+    turned(b, p, 0, 0, [(-3., 4.9), (1.6, 4.7)], BUFF, 16, True)
+    turned(b, p, 0, 0, [(1.6, 4.), (8., 3.45), (15., 3.), (21.6, 2.75)], WHITE, 16)
+    turned(b, p, 0, 0, [(21.6, 2.8), (22.7, 3.7), (23.3, 3.9), (23.7, 3.9)], BUFF, 16, True)
+    for h in (24.5, 25.2):
+        turned(b, p, 0, 0, [(h, 3.75), (h+.16, 3.75)], '2a2c30', 16)
+    turned(b, p, 0, 0, [(23.7, 2.5), (25., 2.5)], WHITE, 12)
+    turned(b, p, 0, 0, [(25., 2.25), (28.4, 2.25)], bd._spark('ffe6ae', 34.), 12)
+    turned(b, p, 0, 0, [(28.4, 2.75), (29., 2.7), (30.2, 1.9), (31., .8), (31.3, .3)], '2a2c30', 12, True)
+    turned(b, p, 0, 0, [(31.3, .5), (32.1, .45)], BUFF, 6, True)
+    b.tube(p(0, 0, 32.), p(0, 0, 34.), .1*m, '2a2c30', n=3)
+    for k in range(12):
+        c, s = (f((k+.5)*2*pi/12) for f in (cos, sin))
+        b.tube(p(3.75*c, 3.75*s, 23.7), p(3.75*c, 3.75*s, 25.3), .06*m, '2a2c30', n=3)
+        b.tube(p(2.3*c, 2.3*s, 25.), p(2.3*c, 2.3*s, 28.4), .08*m, '2a2c30', n=3)
+    for h, r in ((5.4, 3.7), (11., 3.3), (16.6, 2.96)):
+        for f in (lambda u, e, out: p(u, -r-out, e), lambda u, e, out: p(-r-out, -u, e)):
+            panel(b, f, 0, h-.3, 1.7, 2.5, BUFF, .02)
+            panel(b, f, 0, h, 1.05, 1.8, 'Small window %d' % (h < 12.), .08)
+    for a, q, w, l in ((17., -2.5, 21., 9.), (-11.5, .5, 11., 8.)):
+        o = local(settle((*plan(a, q), 0., m), turn, l), turn)
+        solid(b, o, [(-3., w, l), (4.4, w, l)], WHITE)
+        solid(b, o, [(4.4, w+.7, l+.7), (5.2, w+.7, l+.7)], BUFF, True)
+        front, side_ = (lambda u, h, out: o(u, -l/2-out, h)), (lambda u, h, out: o(-w/2-out, -u, h))
+        for s in (-1, 1):
+            solid(b, o, [(5., 1.6, 2.6, s*.28*w, 1.), (7.6, 1.6, 2.6, s*.28*w, 1.)], WHITE, True)
+            solid(b, o, [(7.6, 1.9, 2.9, s*.28*w, 1.), (8.1, 1.9, 2.9, s*.28*w, 1.)], BUFF, True)
+        n = round(w/3.4)
+        for k in range(n):
+            u = (k+.5-n/2)*(w-1.6)/n
+            panel(b, front, u, .9, 1.8, 2.4, BUFF, .04)
+            panel(b, front, u, 1.2, 1.2, 1.8, 'Small window %d' % (0, 1, 0, 2, 0, 1)[k], .1)
+        for u in (-2., 2.):
+            panel(b, side_, u, 1.2, 1.2, 1.8, 'Small window %d' % (u > 0), .06)
+    # The horn turns towards the open sea on the left.
+    o = local(settle(seen(4.1, 6.9), 0., 5.), .1)
+    solid(b, o, [(-3., 5., 5.), (3., 5., 5.)], WHITE, True)
+    solid(b, o, [(3., 5.6, 5.6), (3.5, 5.6, 5.6)], BUFF, True)
+    b.tube(o(.6, 0, 4.2), o(-2., -.8, 5.), .4*m, 'b8382a', .55*m, 8)
+    b.tube(o(-2., -.8, 5.), o(-5.4, -2.2, 5.5), .55*m, 'b8382a', 1.4*m, 8)
+    bd.veil(b, thin(d)).draw('Lighthouse station', 0, 0, 0)
+    lamp('Station light', xyz(*p(8., -9.6, 3.6)), 20., .5*m, 'ffc27a')
+
+
+def sow(corners, mat):
+    """Give the ground inside a convex outline (x, d) another colour."""
+    for ob in capes_:
+        flat = np.empty(3*len(ob.data.polygons))
+        ob.data.polygons.foreach_get('center', flat)
+        p = flat.reshape(-1, 3)
+        x, d = C*p[:, 0]-S*p[:, 1], S*p[:, 0]+C*p[:, 1]
+        inside = np.ones(len(x), bool)
+        for (a, c), (e, g) in zip(corners, corners[1:]+corners[:1]):
+            inside &= (e-a)*(d-c)-(g-c)*(x-a) > 0
+        if inside.any():
+            if mat not in ob.data.materials:
+                ob.data.materials.append(material(mat))
+            for k in np.flatnonzero(inside):
+                if ob.data.polygons[k].material_index > 3:
+                    ob.data.polygons[k].material_index = ob.data.materials.find(mat)
+
+
+def grazing(columns, lines, kinds, seed, sheep=4, tall=1.45):
+    """Walled fields with sheep in them. Each line lists the heights in the frame at which a wall meets the columns.
+    kinds gives the crop for every field, row by row, or None where the land stays open."""
+    rng, b = Random(seed), city_parts()
+    stone_, built, share = tint('Dry stone', '9d9080', '5d534b', scale=(6., 6., 9.)), set(), []
+    knots = [[seen(u+.2*j*sin(2.3*i+seed), v)[:2] for i, (u, v) in enumerate(zip(columns, line))] for j, line in enumerate(lines)]
+    for j, row in enumerate(kinds):
+        for i, kind in enumerate(row):
+            if not kind:
+                continue
+            corners = [knots[j][i], knots[j][i+1], knots[j+1][i+1], knots[j+1][i]]
+            sow(corners, 'In-bye • '+kind)
+            share += [thin(q[1]) for q in corners]
+            # Neighbours share a wall.
+            for q, r in zip(corners, corners[1:]+corners[:1]):
+                if (q, r) not in built and (r, q) not in built:
+                    built.add((q, r))
+                    dyke(b, [q, r], stone_, tall)
+            for _ in range(sheep if kind != 'hay' else 0):
+                s, t = rng.uniform(.12, .88), rng.uniform(.12, .88)
+                x, d = (sum(w*q[k] for w, q in zip(((1-s)*(1-t), s*(1-t), s*t, (1-s)*t), corners)) for k in (0, 1))
+                p = local((x, d, level_at(x, d), REAL), rng.uniform(0, 6), 1.5)
+                solid(b, p, [(.3, .9, .4), (.6, 1.3, .66), (1.05, 1.2, .6), (1.25, .7, .25)], 'f1eadb', True)
+                solid(b, p, [(.8, .32, .32, .8), (1.3, .24, .26, .9)], '3a322e', True)
+    bd.veil(b, sum(share)/len(share)).draw('Fields and sheep', 0, 0, 0)
+
+
+def farm(b, at, turn, rng):
+    """A farmhouse of two storeys, a long byre with a rusty roof and a barn."""
+    p = local(at, turn)
+    cot(b, settle(at, turn, 7.), turn, rng, w=12., l=7., eave=5.4, rise=3.2, size=1.1, lit=.9)
+    for a, q, w, l, eave, rise, wall_, roof, doors in ((21., 4., 22., 7., 3.4, 3.2, 'b3a797', RUST, ((-6., 2.6, 2.8), (6., 2.6, 2.8))),
+                                                       (20., -9., 10., 8., 4.6, 3.6, 'c9beac', SLATE, ((0., 4., 3.8),))):
+        o = local(settle((*p(a, q, 0)[:2], 0., REAL), turn, l), turn)
+        gabled(b, o, w, l, eave, rise, wall_, roof)
+        for u, wide, tall in doors:
+            panel(b, lambda e, h, out: o(e, -l/2-out, h), u, 0., wide, tall, '4a3a30')
+
+
+# --- The second cape: a harbour village under the cliff, crofts and a ruin on the skyline ------------
+
+def ruin():
+    """What the wind has left of a tower house. One can see the sky through its windows."""
+    at = seen(-5.05, skyline(-5.05)-.1)
+    b, p = city_parts(), local(at, .3, 1.1)
+    stone_ = tint('Castle rubble', '8f7d6c', '5a4d45', scale=(4., 4., 5.))
+    ragged(b, p, (-6., -5.), (6., -5.), [18., 19., 17.5, 12.5, 9., 10.5, 7.5], stone_, ((1, 10.5, 14.), (1, 4., 7.), (4, 3.6, 6.4)))
+    ragged(b, p, (-6., 5.), (-6., -5.), [16., 20., 22.5, 20., 18.], stone_, ((1, 9., 12.5), (2, 3.5, 6.)))
+    ragged(b, p, (6., 5.), (-6., 5.), [13., 12., 7., 6., 9.5, 16.], stone_, ((4, 4., 6.5),))
+    ragged(b, p, (6., -5.), (6., 5.), [7.5, 5., 6.5, 11., 13.], stone_)
+    ragged(b, p, (6., -4.), (25., -7.), [5.5, 6.5, 4., 2.4, 4.6, 5.4, 2.8, 1.6], stone_)
+    ragged(b, p, (25., -7.), (27., 6.), [1.6, 6., 11.5, 13.5, 8.5, 3.], stone_, ((2, 4., 8.),))
+    ragged(b, p, (27., 6.), (8., 8.), [3., 4.6, 3.8, 6., 5., 2.5], stone_, ((3, 1.6, 3.8),))
+    ragged(b, p, (-6., 4.), (-19., 1.), [6., 3.2, 4.4, 2., .6], stone_)
+    bd.veil(b, .7*thin(at[1])).draw('Castle ruin', 0, 0, 0)
+
+
+def brae(x, t):
+    """The green shelf under the cliff. t runs from the quay to the foot of the rock."""
+    inner = shore(capes[1], x)+5.
+    end = ease((abs(x+.9)-4.1)/2.1)
+    front = (143.2+.6*cos(.42*x+.5))*(1-end)+(inner-1.2)*end
+    z = .37+1.62*min(1., max(0., (t-.1)/.7))*(1-.4*end)+.05*sin(1.7*x+9*t)*min(1., 6*t)
+    return front+(inner-front)*t, z
+
+
+HARLED = (WHITE, 'f0e6cf', WHITE, 'e4bf6a', WHITE, 'c96f4a', 'f0e6cf', '8fabb0', WHITE, 'e9d3b0')
+
+
+def village():
+    """Whitewashed and painted houses in three rows above the quay, the kirk and a stone pier."""
+    rng, share = Random(4), thin(147.)
+    for name, tone, dark in (('Harbour wall', '8d8075', '564c47'), ('Harbour street', 'b3a591', '877866'), ('Harbour green', '87893c', '4f5226')):
+        surface(name, tone, .84, texture=(dark, (1.4, 1.4, 2.2), .08))
+        fade_with_distance(name, 100, 242, .529)
+    columns, rows, points, faces, slots = 88, 28, [], [], []
+    for i in range(columns+1):
+        x = -7.4+13.*i/columns
+        for j in range(rows+1):
+            d, z = brae(x, max(0, j-1)/(rows-1))
+            points.append(xyz(x, d-.02*(j < 1), z-2.2*(j < 1)))
+            if i and j:
+                k = len(points)-1
+                faces.append((k-rows-2, k-1, k, k-rows-1))
+                slots.append(0 if j == 1 else 1 if j < 4 else 2)
+    ob = mesh('Shore', points, faces, ['Harbour wall', 'Harbour street', 'Harbour green'], False, slots)
+    for poly in ob.data.polygons:
+        poly.use_smooth = poly.material_index == 2
+    b = city_parts()
+
+    def lot(x, t):
+        d, z = brae(x, t)
+        return x, d, z, REAL
+    # Four rows as (t, across, two storeys, gable to the water).
+    for r, (t, places, tall, ends) in enumerate(((.105, (-4.95, -3.8, -2.62, -1.45, -.28, .9, 2.1, 3.2), (0, 2, 3, 5, 7), (1, 6)),
+                                                 (.29, (-5.1, -4.05, -3.05, -1.95, -.8, .35, 1.5, 2.65, 3.7), (1, 4, 6), (3, 7)),
+                                                 (.49, (-4.8, -3.75, -.35, .75, 1.9, 3.05), (1, 3), (4,)),
+                                                 (.72, (-4.4, -3.3, .1, 1.25, 2.4), (), ()))):
+        for k, x in enumerate(places):
+            cot(b, lot(x+rng.uniform(-.06, .06), t+.02*sin(3.*x)), rng.uniform(-.1, .1), rng, w=rng.uniform(7.8, 9.2), eave=5.3 if k in tall else 2.9,
+                wall_=HARLED[(k+4*r) % 10], end=k in ends)
+    # The kirk stands on the brae in the middle, its tower towards the sea on the left.
+    p = local(lot(-1.75, .53), .08, 1.15)
+    gabled(b, p, 15., 7.6, 5.2, 4.6, WHITE, SLATE)
+    for u in (-4.6, -1.4, 1.8, 5.):
+        panel(b, lambda e, h, out: p(e, -3.8-out, h), u, 1.4, 1.2, 3., 'Small window %d' % (u < 4))
+    solid(b, p, [(-3., 4.6, 4.6, -9.), (12., 4.4, 4.4, -9.)], WHITE)
+    solid(b, p, [(12., 5., 5., -9.), (12.5, 5., 5., -9.)], RUBBLE, True)
+    solid(b, p, [(12.5, 4.4, 4.4, -9.), (21.5, .1, .1, -9.)], SLATE, True)
+    for f in (lambda e, h, out: p(e-9., -2.25-out, h), lambda e, h, out: p(-11.25-out, -e, h)):
+        panel(b, f, 0, 8.6, 1.5, 2.2, '3d3f42')
+        panel(b, f, 0, 4., 1., 1.9, 'Small window 1')
+    # The mole bends around the boats. A light stands at its head.
+    way = [(3.1, 144.4), (3.2, 141.6), (2.6, 139.4), (1.3, 138.1), (-.3, 137.5), (-1.9, 137.4)]
+    sections = []
+    for k, (x, d) in enumerate(way):
+        (i, j), (a, c) = way[max(0, k-1)], way[min(len(way)-1, k+1)]
+        n = hypot(a-i, c-j)
+        i, j = (c-j)/n, (i-a)/n
+        # From the berths over the parapet down to the sea on the outside.
+        sections.append([(x-i*s, d-j*s, z) for s, z in ((-.36, -1.4), (-.3, .46), (.27, .46), (.27, .72), (.4, .72), (.45, .16), (.52, -1.4))])
+    stone_, wet = tint('Mole', 'b5a898', '7d7066', scale=(3., 3., 5.)), tint('Mole', '5a514b')
+    for q, r in zip(sections, sections[1:]):
+        for k in range(6):
+            b.face([q[k], r[k], r[k+1], q[k+1]], stone_ if k < 5 else wet)
+    b.face(sections[-1], stone_)
+    x, d = way[-1]
+    p = local((x+.1, d, .46, REAL))
+    turned(b, p, 0, 0, [(0., 1.3), (5.4, 1.)], WHITE, 8)
+    turned(b, p, 0, 0, [(5.4, 1.4), (5.8, 1.4)], BUFF, 8, True)
+    turned(b, p, 0, 0, [(5.8, .75), (7.2, .75)], bd._spark('62e08c', 26.), 8, True)
+    for x, d in way[1:-1]:
+        lantern_(b, local((x, d, .46, REAL)), 0, 0, 0.)
+    for k in range(7):
+        x = -4.6+1.2*k
+        d, z = brae(x, .012)
+        lantern_(b, local((x, d, z, REAL)), 0, 0, 0.)
+    for x, d, tone, turn in ((-1.2, 141.2, '2f6388', .2), (.4, 141.4, 'd8b04a', 3.3), (1.8, 141.9, '3f7a5f', 3.), (-3.5, 140.4, '3f7a5f', .25), (-3.9, 133.4, '2f6388', .2),
+                             (.35, 133.8, 'b2402c', 3.)):
+        creel_boat(b, (x, d, sea(x, d), REAL), turn, tone, rng)
+    bd.veil(b, share).draw('Harbour village', 0, 0, 0)
+    for x in (-3.2, 1.2):
+        d, z = brae(x, .01)
+        lamp('Harbour light', xyz(x, d-.1, z+.62), 14., .05, 'ffb868')
+
+
+def crofts():
+    """White houses that lie scattered over the slopes, each with a byre."""
+    rng = Random(12)
+    for u, v, turn, wall_ in ((4.05, 8.1, .2, WHITE), (6.35, 8.4, -.1, WHITE), (7.75, 8.2, .3, 'f0e6cf'), (9.5, 8.42, .1, WHITE), (10.7, 8.2, .1, WHITE), (12.3, 8.4, -.2, WHITE),
+                              (14.6, 8.3, .2, 'f0e6cf'), (17.2, 8.4, .1, WHITE), (-3.7, 7.42, .2, WHITE), (-1.1, 7.9, -.1, WHITE)):
+        x, d, z, m = seen(u, v)
+        b = city_parts()
+        cot(b, settle((x, d, z, m), turn, 5.8), turn, rng, w=9.5, wall_=wall_, lit=1., size=1.)
+        o = local((x, d, z, m), turn)(rng.choice((-11., 11.5)), -1.5, 0)
+        gabled(b, local(settle((*o[:2], 0., m), turn, 5.), turn), 7., 4.6, 2.4, 2.2, 'b3a797', rng.choice((RUST, SLATE)))
+        bd.veil(b, thin(d)).draw('Croft', 0, 0, 0)
+
+
+# --- Rocks that the sea has cut from the capes --------------------------------------------------------
+
+def beds(z, cut={}):
+    """Stone in level beds. Wet and black at the foot."""
+    k = floor(z/.31)
+    return 0 if z < .42 else cut.setdefault(k, 1+(sin(12.9*k)*43758 % 1 > .42))
+
+
+def seastack(x, d, r, h, seed, lean=0., sides=15):
+    """A pointed stack of level beds. Every bed has broken back a little differently along its joints."""
+    cut = Random(seed)
+    spin, form = cut.uniform(0, 6), [cut.uniform(.8, 1.18) for _ in range(sides)]
+    z, previous, tip = -1.3, None, h*cut.uniform(.93, .97)
+    while z < tip:
+        top = min(h, z+cut.uniform(.16, .42))
+        t = max(0., .5*(z+top)/h)
+        wide = r*(.94*(1-t)**.74+.06)*cut.uniform(.94, 1.06)*(1.22 if top < .5 else 1.)
+        side, m = lean*max(0., z)+cut.uniform(-.07, .07)*r, beds((z+top)/2)
+        for e, g in ((z, 1.), (top, cut.uniform(.9, .99))):
+            ring = []
+            for i in range(sides):
+                a = spin+2*pi*i/sides
+                q = wide*g*form[i]*(1+.1*sin(3*a+2.3*z+seed))*cut.uniform(.93, 1.07)
+                ring.append(xyz(x+side+q*cos(a), d+.75*q*sin(a), e+cut.uniform(-.05, .05)))
+            for i in range(sides) if previous else ():
+                basalt.face([previous[i-1], previous[i], ring[i], ring[i-1]], m if e > z else 2)
+            previous = ring
+        z = top
+    crown = xyz(x+lean*h, d, h+.12*r)
+    for i in range(sides):
+        basalt.face([previous[i-1], previous[i], crown], 2)
+
+
+def seaarch(x, d, wide, tall, deep, gap, rise, off, seed):
+    """A block of the cape with a hole that the swell has broken through it."""
+    cut = Random(seed)
+    n, m, spring = 40, 5, .45*rise
+    shape = []
+    for i in range(n+1):
+        t, s = i/n, -1 if i < n/2 else 1
+        foot = min(1., 4*min(t, 1-t))
+        a = pi*(1-min(1., max(0., 2*t-.5)))
+        inner = (off+(.5*gap*s*(1.+.1*sin(5.*t)) if foot < 1 else .5*gap*cos(a)), -1.3+(spring+1.3)*foot if foot < 1 else spring+(rise-spring)*sin(a))
+        across = -.5+min(1., max(0., 2*t-.5))
+        top = tall*(.86+.14*sin(3.4*across+1.9)+.05*sin(13.*across))
+        outer = (wide*(s*.5 if foot < 1 else across)*(1.+.12*(1-foot)), -1.3+(top+1.3)*foot if foot < 1 else top)
+        rows = ([], [])
+        for k in range(m+1):
+            f = k/m
+            a, z = (p+(q-p)*f+cut.uniform(-.05, .05) for p, q in zip(inner, outer))
+            for side, row in zip((-1, 1), rows):
+                row.append(xyz(x+a, d+side*(.5*deep*(1.25-.4*max(0., z)/tall)*(1-.24*f**3)+cut.uniform(-.09, .09)), z))
+        shape.append(rows)
+    for q, r in zip(shape, shape[1:]):
+        for k in range(m):
+            z = (q[0][k].z+r[0][k+1].z)/2
+            basalt.face([q[0][k], q[0][k+1], r[0][k+1], r[0][k]], beds(z))
+            basalt.face([r[1][k], r[1][k+1], q[1][k+1], q[1][k]], beds(z))
+        level_ = min(q[0][m].z, r[0][m].z)
+        basalt.face([q[0][m], q[1][m], r[1][m], r[0][m]], 3 if level_ > .72*tall else beds(level_))
+        basalt.face([r[0][0], r[1][0], q[1][0], q[0][0]], beds(r[0][0].z))
+
+
+def collar(x, d, a, b, seed, wide=.42):
+    """Surf around the foot of a rock."""
+    for j in range(3):
+        def foam(t):
+            w = pi*(1.06*t+.97)
+            r = 1.02+.16*j+.05*sin(9*w+j+seed)
+            return x+a*r*cos(w), d+b*r*sin(w)
+        breaker(foam, 30, wide*(1-.2*j), .5*wide, .16+.1*j)
+    spray(x-.5*a, d-b, .4*a, .55*a, 18)
+
+
+# --- Ships -------------------------------------------------------------------------------------------
+
+PLAN = ((-.5, -.36), (-.36, -.48), (.1, -.5), (.3, -.4), (.42, -.2), (.5, 0), (.42, .2), (.3, .4), (.1, .5), (-.36, .48), (-.5, .36))
+
+
+def hull(b, p, long, beam, sheer, mat, boot='8a3a2a', inside='8c7a64', low=-.8, lift=.6, band=None):
+    """A hull with a raised bow towards +a. `band` is a white line below the rail."""
+    def ring(h, s, w, up_=0.):
+        return [p(a*long*s, q*beam*w, h+up_*sheer*lift*max(0., a+.05)**1.7*2.8) for a, q in PLAN]
+    rings(b, [ring(low, .86, .7), ring(.1*sheer, .93, .93)], boot, False)
+    rings(b, [ring(.1*sheer, .931, .931), ring(.55*sheer, .97, .985, .6), ring(sheer, 1., 1., 1.)], mat, False)
+    if band:
+        rings(b, [ring(.8*sheer, .99, 1.004, .9), ring(.93*sheer, 1., 1.008, .97)], band, False)
+    b.face(ring(.72*sheer, .97, .95, .8), inside)
+
+
+def creel_boat(b, at, turn, tone, rng):
+    """A small open boat with its wheelhouse forward."""
+    p, m = local(at, turn, 1.1), at[3]
+    hull(b, p, 10.5, 3.7, 1.6, tone, band=WHITE, low=-.5)
+    solid(b, p, [(1.1, 2.9, 2.3, 1.2), (3.9, 2.7, 2.1, 1.2)], WHITE, True)
+    solid(b, p, [(3.9, 3.3, 2.6, 1.25), (4.1, 3.3, 2.6, 1.25)], tone, True)
+    for s in (-1, 1):
+        panel(b, lambda u, h, out: p(1.2+s*u, -s*(1.13+out), h), 0, 2.5, 2., .9, 'Small window %d' % rng.choice((0, 2)))
+    b.tube(p(-.2, 0, 3.9), p(-.2, 0, 8.4), .09*m, WHITE, .05*m, 4)
+    for k in range(3):
+        solid(b, p, [(1.1, .9, 1.1, -2.2-.95*k), (1.8, .8, 1., -2.2-.95*k)], ('4f5f63', 'c0642f')[k % 2], True)
+
+
+def gulls(b, p, places, rng, size=1.35):
+    """Birds on spread wings."""
+    for a, q, h in places:
+        turn, roll, w = rng.uniform(-.9, .9), rng.uniform(-.5, .5), size*rng.uniform(.8, 1.2)
+        c, s = cos(turn), sin(turn)
+        wing = lambda e, f, g: p(a+w*(e*c-f*s), q+w*(e*s+f*c), h+w*(g+roll*e))
+        for side in (-1, 1):
+            quad = [wing(0, -.22, 0), wing(side*.55, -.2, .3), wing(side*1.15, .1, .12), wing(side*.5, .16, .28)]
+            b.face(quad, 'f6f3ea')
+            b.face(quad[::-1], 'c9cdd0')
+        solid(b, lambda i, j, k: wing(i, j, k), [(-.12, .16, .7), (.1, .1, .5)], 'f6f3ea', True)
+
+
+def trawler(at, turn, share):
+    """Homeward bound with the catch, a cloud of gulls behind her."""
+    rng, b, p, m = Random(8), city_parts(), local(at, turn), at[3]
+    hull(b, p, 27., 7.6, 3.3, '2c5a80', band=WHITE, inside='7d6a58', low=-1.2)
+    solid(b, p, [(2.2, 10., 5.6, -.5), (5.4, 9.6, 5.4, -.5)], WHITE, True)
+    solid(b, p, [(5.4, 5., 4.8, 2.), (8.2, 4.6, 4.4, 1.8)], WHITE, True)
+    solid(b, p, [(8.2, 5.8, 5.4, 1.9), (8.6, 5.6, 5.2, 1.9)], '2c5a80', True)
+    solid(b, p, [(5.4, 1.6, 1.4, -3.4), (9., 1.5, 1.3, -3.6)], BUFF, True)
+    for s in (-1, 1):
+        for u in (-1.3, 0., 1.3):
+            panel(b, lambda e, h, out: p(2.+s*e, -s*(2.3+out), h), u, 6.5, 1.05, 1.1, 'Small window 0', .1)
+        for u in (-3.4, -1.2, 1., 3.2):
+            panel(b, lambda e, h, out: p(-.5+s*e, -s*(2.75+out), h), u, 3.6, .8, .8, 'Small window %d' % (u > 0), .1)
+        b.tube(p(-11.4, s*2.7, 2.6), p(-11.4, s*2.3, 9.4), .28*m, 'd8b04a', n=5)
+    panel(b, lambda e, h, out: p(4.25+out, e, h), 0, 6.5, 3.6, 1.1, 'Small window 0', .12)
+    b.tube(p(-11.4, -2.5, 9.3), p(-11.4, 2.5, 9.3), .26*m, 'd8b04a', n=5)
+    b.tube(p(.6, 0, 8.6), p(.3, 0, 15.6), .2*m, 'd8b04a', .1*m, 5)
+    b.tube(p(9., 0, 5.2), p(8.7, 0, 11.6), .18*m, 'd8b04a', .1*m, 5)
+    for q, r in (((.3, 0, 15.), (8.7, 0, 11.4)), ((.3, 0, 15.), (-11.4, 0, 9.4)), ((8.7, 0, 11.4), (13., 0, 6.2)), ((.4, 0, 12.4), (-7., 0, 7.6))):
+        b.tube(p(*q), p(*r), .05*m, '6f675c', n=3)
+    b.tube(p(-8., -2.2, 3.7), p(-8., 2.2, 3.7), 1.15*m, '3f7f6a', n=8)
+    solid(b, p, [(2.3, 2.4, 4.6, -5.4), (3.6, 2.2, 4.4, -5.4)], 'c0642f', True)
+    turned(b, p, .3, 0, [(15.6, .32), (16.3, .32)], bd._spark('ffe2b0', 24.), 5, True)
+    turned(b, p, -11.4, 0, [(9.6, .3), (10.2, .3)], bd._spark('ffe2b0', 20.), 5, True)
+    gulls(b, p, [(rng.uniform(-40., -6.)*rng.uniform(.5, 1.), rng.uniform(-7., 7.), rng.uniform(3., 17.)) for _ in range(34)], rng)
+    bd.veil(b, share).draw('Trawler', 0, 0, 0)
+
+
+def service_ship(at, turn, share):
+    """She tends the machines: a broad working deck with a knuckle-boom crane, the bridge far forward."""
+    b, p, m = city_parts(), local(at, turn), at[3]
+    navy, yellow, white = '27435f', 'e8a922', 'f4efe4'
+    hull(b, p, 40., 10.6, 3.2, navy, band=white, inside='8f5138', low=-1.4, lift=.34)
+    # The raised forecastle.
+    fore = ((3., -.485), (4., -.5), (12., -.4), (16.8, -.2), (20.1, 0.), (16.8, .2), (12., .4), (4., .5), (3., .485))
+    lift = lambda a: .34*3.2*max(0., a/40.+.05)**1.7*2.8
+    rings(b, [[p(a, q*10.6, 3.1+lift(a)) for a, q in fore], [p(1.02*a, q*10.8, 6.+lift(a)) for a, q in fore]], white, False)
+    b.face([p(1.01*a, q*10.7, 5.3+lift(a)) for a, q in fore], 'a9aeb0')
+    b.face([p(3., 5.2, 2.4), p(3., -5.2, 2.4), p(3.02, -5.3, 6.1), p(3.02, 5.3, 6.1)], white)
+    solid(b, p, [(5.2, 10., 8.8, 8.6), (8.6, 9.6, 8.6, 8.6)], white, True)
+    solid(b, p, [(8.6, 11., 9.8, 8.6), (8.9, 11., 9.8, 8.6)], 'cfd3d2', True)
+    solid(b, p, [(8.9, 7., 8., 9.), (10., 7.2, 8.2, 9.), (11.2, 7.8, 8.6, 9.2), (11.6, 7., 8., 8.8)], white, True)
+    solid(b, p, [(11.6, 8.2, 9., 9.), (12., 8., 8.8, 9.)], navy, True)
+    for s in (-1, 1):
+        for u in (-2.6, -.9, .8, 2.5):
+            panel(b, lambda e, h, out: p(9.+s*e, -s*(4.12+.27*(h-9.9)/1.2+out), h), u, 9.9, 1.45, 1.3, 'Small window 0', .12)
+        for u in (-3.6, -1.2, 1.2, 3.6):
+            panel(b, lambda e, h, out: p(8.6+s*e, -s*(4.36+out), h), u, 6.6, 1., 1., 'Small window %d' % (u > 0), .1)
+        for a in (5.5, 9., 12.5):
+            panel(b, lambda e, h, out: p(a+s*e, -s*(5.35-.62*max(0., a-4.)/8.+out), h), 0, 4.3+lift(a), .8, .8, 'Small window 1', .14)
+        solid(b, p, [(5.3, 2., 1.5, 4.3, s*3.6), (12.2, 1.8, 1.4, 4.2, s*3.6)], yellow, True)
+        solid(b, p, [(12.2, 1.9, 1.5, 4.2, s*3.6), (13.2, 1.8, 1.4, 4.2, s*3.6)], '2b2d31', True)
+        # The A-frame at the stern, and rails.
+        b.tube(p(-17.6, s*3.8, 3.), p(-19.2, s*3.2, 9.4), .34*m, yellow, n=5)
+        b.tube(p(-18.6, s*5., 4.4), p(2.6, s*5.2, 4.4), .07*m, white, n=3)
+        for k in range(8):
+            b.tube(p(-18.6+3.*k, s*5.1, 3.), p(-18.6+3.*k, s*5.1, 4.4), .07*m, white, n=3)
+    b.tube(p(-19.2, -3.4, 9.3), p(-19.2, 3.4, 9.3), .34*m, yellow, n=5)
+    for u in (-2.7, -.9, .9, 2.7):
+        panel(b, lambda e, h, out: p(12.8+.3*(h-9.9)/1.2+out, e, h), u, 9.9, 1.5, 1.3, 'Small window 0', .14)
+        panel(b, lambda e, h, out: p(5.35-out, -e, h), u, 9.9, 1.4, 1.1, 'Small window 0', .14)
+    # Mast, radar and a dome.
+    b.tube(p(8., 0, 12.), p(7.6, 0, 18.5), .32*m, white, .14*m, 6)
+    solid(b, p, [(14.6, .5, 4.6, 7.9), (15., .5, 4.6, 7.9)], white, True)
+    solid(b, p, [(16.6, .4, 3., 7.8), (16.9, .4, 3., 7.8)], 'b8382a', True)
+    turned(b, p, 11., 2.2, [(12., .5), (12.8, 1.), (13.8, .9), (14.4, .3)], white, 8, True)
+    # The crane swings a mooring buoy over the deck.
+    turned(b, p, -2.4, 2.6, [(2.3, 1.2), (6.6, 1.05), (6.7, 1.5), (7.8, 1.4)], yellow, 9, True)
+    for q, r, w in (((-2.4, 2.6, 7.4), (-7.2, 1.4, 15.4), .62), ((-7.2, 1.4, 15.4), (-14.4, -.2, 13.4), .42)):
+        b.tube(p(*q), p(*r), w*m, yellow, .8*w*m, 5)
+    b.tube(p(-3.6, 2.3, 7.6), p(-6.3, 1.6, 12.6), .22*m, 'c9ccc9', n=5)
+    b.tube(p(-14.4, -.2, 13.3), p(-14.4, -.2, 8.6), .08*m, '3a3d42', n=3)
+    turned(b, p, -14.4, -.2, [(6., .4), (6.5, 1.25), (7.6, 1.3), (8.2, .8), (8.7, .2)], yellow, 9, True)
+    solid(b, p, [(2.3, 6.1, 2.5, -9., -3.), (4.9, 6.1, 2.5, -9., -3.)], '3b7396', True)
+    b.tube(p(-9.4, 2., 4.1), p(-9.4, 4., 4.1), 1.8*m, 'b8382a', n=10)
+    for a in (-13.6, -16.):
+        turned(b, p, a, -3.4, [(2.3, .7), (2.9, 1.1), (3.7, 1.05), (4.3, .3)], 'e0622c', 8, True)
+    # A rescue boat in its davit.
+    for s in (-1, 1):
+        q = lambda i, j, h: p(4.6+i, s*4.9+j, 6.3+h)
+        hull(b, q, 5., 1.9, 1., 'e0622c', 'e0622c', '4c4e52', low=0., lift=.3)
+    for a, h, tone in ((7.6, 18.5, 'ffe2b0'), (7.9, 15.1, 'ff4a32'), (-19.2, 9.7, 'ffe2b0')):
+        turned(b, p, a, 0, [(h, .34), (h+.7, .3)], bd._spark(tone, 26.), 5, True)
+    bd.veil(b, share).draw('Service ship', 0, 0, 0)
+    lamp('Deck light', xyz(*p(-3., -.5, 10.6)), 26., .5*m, 'ffdba6')
+
+
+def ferry(at, turn, share):
+    """The island boat: black below, white above, with two red funnels."""
+    b, p, m = city_parts(), local(at, turn), at[3]
+    hull(b, p, 54., 11., 4., '262a33', '9c3a2c', '6d6f70', low=-1.2, lift=.3)
+    solid(b, p, [(3., 40., 10.2, -2.), (8.2, 39., 10., -2.)], WHITE, True)
+    solid(b, p, [(8.2, 27., 9., 1.), (11., 26., 8.8, 1.)], WHITE, True)
+    solid(b, p, [(11., 7., 9.6, 12.), (13.8, 6., 9., 11.6)], WHITE, True)
+    for s in (-1, 1):
+        for low, n, half, mid in ((5.2, 13, 18., -2.), (9.1, 9, 12., 1.)):
+            for k in range(n):
+                panel(b, lambda e, h, out: p(mid+s*e, -s*((5.05 if mid < 0 else 4.45)+out), h), (2*k/(n-1)-1)*half, low, 1.6, 1.3, 'Small window %d' % (0, 1, 0)[k % 3], .12)
+        panel(b, lambda e, h, out: p(11.8+s*e, -s*(4.65+out), h), 0, 12., 4.6, 1.1, 'Small window 0', .14)
+        solid(b, p, [(11., 3.4, 2.4, -5., s*2.6), (15.6, 3.2, 2.2, -5.4, s*2.6)], 'b8382a', True)
+        solid(b, p, [(15.6, 3.3, 2.3, -5.4, s*2.6), (17., 3.2, 2.2, -5.5, s*2.6)], '262a33', True)
+    b.tube(p(9., 0, 13.8), p(8.6, 0, 20.5), .24*m, WHITE, .12*m, 5)
+    turned(b, p, 8.6, 0, [(20.5, .45), (21.4, .45)], bd._spark('ffe2b0', 24.), 5, True)
+    bd.veil(b, share).draw('Island ferry', 0, 0, 0)
+
+
+def sloop(at, turn, share, heel=.13):
+    """One sail, close to the wind."""
+    x, d, z, m = at
+    b, c, s = city_parts(), cos(turn), sin(turn)
+    p = lambda a, q, h: (x+m*(a*c-(q+heel*h)*s), d+m*(a*s+(q+heel*h)*c), z+m*h)
+    hull(b, p, 12.6, 3.7, 1.35, 'f1eadb', '27425f', 'b98d5d', low=-.6)
+    solid(b, p, [(1., 4.6, 2., .4), (1.9, 3.8, 1.6, .3)], WHITE, True)
+    b.tube(p(1., 0, 1.), p(1., 0, 16.4), .14*m, 'cbb99c', .08*m, 5)
+    b.tube(p(1., 0, 2.4), p(-5.2, .8, 2.3), .12*m, 'cbb99c', n=4)
+
+    def sail(tack, head, clew, belly, mat, n=5):
+        rows = []
+        for k in range(n+1):
+            t = k/n
+            a, e = [tack[i]+(head[i]-tack[i])*t for i in range(3)], [clew[i]+(head[i]-clew[i])*t**1.15 for i in range(3)]
+            bow = belly*sin(pi*(.12+.8*t))
+            rows.append([p(*a), p((a[0]+e[0])/2, (a[1]+e[1])/2+bow, (a[2]+e[2])/2), p(*e)])
+        for q, r in zip(rows, rows[1:]):
+            for i in (0, 1):
+                quad = [q[i], q[i+1], r[i+1], r[i]]
+                b.face(quad, mat)
+                b.face([(e, f+.01*m, g) for e, f, g in quad[::-1]], mat)
+    sail((.8, 0, 2.5), (.8, 0, 16.2), (-5.6, 1., 2.5), .7, tint('Sails', 'b85c3a', .85, rough=.8))
+    sail((6.2, 0, 1.7), (1.5, 0, 14.6), (1.1, .9, 2.1), .5, tint('Sails', 'f3e7cf', .9, rough=.8))
+    bd.veil(b, share).draw('Sloop', 0, 0, 0)
+
+
+def moving(at, turn, long, beam, wake, wide=.13):
+    """The bow wave along both sides of a ship and the churned water behind her."""
+    p = local(at, turn)
+    for s in (-1, 1):
+        for j in range(2):
+            def side_(t):
+                x, d, _ = p(.5*long-t*(long+.4*wake), s*(.12+.42*min(1., 3*t)+.09*j+.14*max(0., t-.4))*beam*(1+.05*sin(23*t+j)), 0)
+                return x, d
+            breaker(side_, 34, wide*(1-.25*j), .6*wide, .22+.2*j)
+        def astern(t):
+            x, d, _ = p(-.5*long-t*wake, s*beam*(.2+.1*sin(9*t+s)), 0)
+            return x, d
+        breaker(astern, 26, 1.2*wide, .4*wide, .3)
+
+
+# --- The painted distance ------------------------------------------------------------------------------
+
+def plane(name, d, foot, haze, line, **options):
+    return bd.mountains(name, [(u, v-foot) for u, v in line], d, .5-foot/lens.rise, haze=haze, **options)
+
+
+def cloud(name, u, v, wide, tall, d, seed, share=.92):
+    """A bank of cloud that drags across a summit."""
+    T, W = np.meshgrid(np.linspace(-1, 1, 121), np.linspace(-1, 1, 41), indexing='ij')
+    puff = bd._fractal(T*wide*.6+seed, W*tall*.9, seed, 5, .5)
+    # Dense against the slope on the left, torn into rags down the wind.
+    edge = 1-np.abs(T)**(1.6+.9*(T < 0))-np.abs(W*(1+.35*T)+.2*np.sin(2.*T+seed))**1.8
+    cover_ = np.clip(1.25*edge+(.55+.5*T)*puff-.08, 0, 1)
+    cover_ = share*cover_*cover_*(3-2*cover_)*np.clip((1-np.abs(T))/np.where(T > 0, .6, .15), 0, 1)*np.clip((1-np.abs(W))/.35, 0, 1)
+    light = np.clip(.55+.28*W+.5*puff, .25, 1.)
+    mat = bd._painted(name, .45, .3, (3., .03), 'eceaee')
+    nt = mat.node_tree
+    end = nt.nodes['Material Output'].inputs['Surface']
+    shown, clear, share_ = (nt.nodes.new('ShaderNode'+k) for k in ('MixShader', 'BsdfTransparent', 'Attribute'))
+    share_.attribute_name = 'Cover'
+    nt.links.new(share_.outputs['Fac'], shown.inputs[0])
+    nt.links.new(clear.outputs[0], shown.inputs[1])
+    nt.links.new(end.links[0].from_socket, shown.inputs[2])
+    nt.links.new(shown.outputs[0], end)
+    points = []
+    for a, e in zip((u+T*wide/2+.12*wide*W*.3).ravel(), (v+W*tall/2+.1*T*tall).ravel()):
+        x, z = lens.at(a, .5-e/lens.rise, d)
+        points.append(xyz(x, d, z))
+    i, j = np.meshgrid(np.arange(120), np.arange(40), indexing='ij')
+    k = (i*41+j).ravel()
+    ob = mesh('Valley • '+name, points, np.stack((k, k+41, k+42, k+1), 1).tolist(), mat, True)
+    ones = np.ones(T.shape)
+    for label, kind, slot, data in (('Sunlight', 'FLOAT_COLOR', 'color', np.stack((.8*light, .8*light, .9*light, ones), -1)),
+                                    ('Tint', 'FLOAT_COLOR', 'color', np.stack((.96*ones, .94*ones, .95*ones, ones), -1)),
+                                    ('Openness', 'FLOAT', 'value', .5+.45*light), ('Mist', 'FLOAT', 'value', .45*ones), ('Cover', 'FLOAT', 'value', cover_)):
+        ob.data.attributes.new(label, kind, 'POINT').data.foreach_set(slot, data.astype(np.float32).ravel())
+    ob.visible_shadow = ob.visible_diffuse = ob.visible_glossy = False
+
+
+def far_coast():
+    """Lone sandstone mountains behind the capes. The coast falls to the water under the sun."""
+    moor_, rock_ = ('6f6a4c', '7f7250'), ('857a7a', '5f5a64')
+    plane('Far mountains', 322., 7.6, .8, (
+        (-31, 7.2), (-6.6, 7.2), (-6., 7.9), (-5.2, 8.5), (-3.6, 8.95), (-2.4, 9.05), (-1.7, 9.2), (-.2, 9.), (1., 9.15), (3.9, 9.3), (4.8, 9.55), (5.6, 9.4),
+        (8.9, 9.3), (9.8, 9.6), (10.6, 9.45), (13.4, 9.4), (14.4, 9.65), (15.6, 9.4), (19., 9.5), (24., 9.3), (31., 9.6)),
+        rock=rock_, cover=moor_, treeline=.3, rugged=.7, mist=.3, sky=.35, seed=12, detail=.6, skirt=0)
+    plane('Sandstone mountains', 292., 7.55, .62, (
+        (-31, 7.), (-7.2, 7.), (-6.7, 7.65), (-6.15, 8.1), (-5.6, 8.5), (-5.15, 9.1), (-4.85, 9.42), (-4.5, 9.5), (-4.15, 9.38), (-3.85, 9.1), (-3.4, 9.24), (-2.9, 9.12),
+        (-2.3, 8.75), (-1.7, 8.7), (-1.1, 9.05), (-.6, 9.5), (-.35, 9.62), (.0, 9.42), (.6, 8.95), (1.3, 8.8), (1.8, 9.15), (2.15, 9.55), (2.45, 9.5), (2.75, 9.36),
+        (3.1, 9.6), (3.5, 9.4), (4.2, 8.95), (5.4, 8.9), (6.3, 9.3), (7., 9.72), (7.45, 9.85), (7.9, 9.66), (8.7, 9.2), (10., 9.1), (11., 9.5), (11.7, 9.66), (12.5, 9.4),
+        (14., 9.1), (15.6, 9.5), (16.4, 9.78), (17.3, 9.55), (19., 9.2), (22., 9.5), (26., 9.2), (31., 9.5)),
+        rock=rock_, cover=moor_, treeline=.55, rugged=.9, mist=.35, sky=.2, seed=5, detail=.85, spread=6., skirt=0)
+    plane('Foothills', 262., 7.42, .47, (
+        (-31, 6.8), (-7.7, 6.8), (-7.35, 7.44), (-6.9, 7.62), (-6.5, 7.86), (-6., 8.), (-5.4, 8.28), (-4.6, 8.42), (-3.8, 8.3), (-2.8, 8.55), (-1.9, 8.4), (-.9, 8.5),
+        (.2, 8.3), (1.4, 8.45), (2.6, 8.7), (4., 8.95), (5.4, 8.85), (7., 9.), (8.6, 8.95), (10.4, 9.05), (12., 8.85), (14., 9.), (16.4, 8.9), (19., 9.05), (24., 9.1), (31., 8.9)),
+        rock=rock_, cover=('6d6a45', '80714a'), treeline=1.1, rugged=.6, mist=.2, sky=.06, seed=8, detail=.8, spread=4.4, lights=(26, -6.4, 3.),
+        skirt=lambda u: 2.6*ease((u+5.6)/.6))
+
+
+def far_islands():
+    """Two islands on the empty horizon: a cluster of peaks under a cloud, and one of flat steps of lava."""
+    rock_, moor_ = ('83787a', '5c5863'), ('6c6a50', '7a7156')
+    plane('Cloud island', 274., 7.62, .55, (
+        (-31, 7.), (-12.75, 7.), (-12.5, 7.75), (-12.1, 8.02), (-11.6, 8.12), (-11.2, 8.4), (-10.85, 8.86), (-10.6, 9.), (-10.3, 8.8), (-10., 8.74), (-9.6, 8.96),
+        (-9.3, 9.28), (-9.05, 9.4), (-8.82, 9.22), (-8.6, 8.84), (-8.42, 8.68), (-8.2, 8.6), (-8., 8.2), (-7.85, 8.02), (-7.7, 7.9), (-7.55, 7.7), (-7.45, 7.), (31, 7.)),
+        rock=rock_, cover=moor_, treeline=.42, rugged=1.05, mist=.3, sky=.2, seed=3, detail=1.2, spread=2.6, skirt=0)
+    plane('Long island', 268., 7.56, .5, (
+        (-31, 7.), (-20.2, 7.), (-20., 7.9), (-19.7, 8.3), (-18.9, 8.42), (-18.35, 8.5), (-18.2, 8.85), (-17.95, 9.2), (-17.2, 9.3), (-16.4, 9.27), (-16.2, 8.95), (-15.95, 8.72),
+        (-15.2, 8.66), (-14.75, 8.6), (-14.55, 8.25), (-13.9, 8.12), (-13.5, 7.8), (-13.2, 7.), (31, 7.)),
+        rock=rock_, cover=moor_, treeline=.5, rugged=.5, mist=.3, sky=.15, seed=16, detail=1.2, spread=2.6, skirt=0)
+
+
+def turbines():
+    """The village owns a few small ones. They stand behind the crest of the second cape."""
+    for k, u in enumerate((6.9, 8.35, 9.9, 12.6, 14.4)):
+        v, d = skyline(u)-.12, 236.
+        x, z = lens.at(u, .5-v/lens.rise, d)
+        h, angle = (1.3, 1.45, 1.25, 1.35, 1.28)[k]/lens.scale(d, z), (.3, 1.2, .75, .1, .95)[k]
+        b, hub, r, white = city_parts(), .64*h, .36*h, 'f4f1ea'
+        b.tube((0, 0, 0), (0, 0, hub), .021*h, white, .012*h, 7)
+        b.block(0, .01*h, hub, .034*h, .07*h, .034*h, white)
+        b.block(0, -.03*h, hub+.035*h, .03*h, .03*h, .03*h, bd._spark('ff4a30', 14.))
+        for j in range(3):
+            c, s = (f(angle+j*2*pi/3) for f in (cos, sin))
+            edge = lambda t, w: (r*t*c-w*h*s, -.04*h, hub+r*t*s+w*h*c)
+            b.face([edge(.02, -.01), edge(.2, -.021), edge(1., -.006), edge(1., .004), edge(.2, .014), edge(.02, .01)], white)
+        bd.put(b, 'turbine', x, d, z, haze=.16, sky=.1, paint=True)
+
+
+group('10  •  Lighthouse and farms')
+station()
+grazing((7., 8.3, 9.75, 11.4, 12.8), ((6.72, 6.82, 6.74, 6.78, 6.9), (7.2, 7.28, 7.2, 7.24, 7.25), (7.62, 7.72, 7.72, 7.74, 7.66)),
+        (('grass', 'young grass', None, 'hay'), ('hay', 'grass', 'young grass', 'grass')), 31)
+grazing((15.4, 16.9, 18.4, 20.), ((6.85, 6.95, 6.9, 6.9), (7.5, 7.55, 7.5, 7.5)), (('young grass', 'hay', 'grass'),), 33)
+b = city_parts()
+farm(b, seen(13.4, 7.25), .1, Random(6))
+bd.veil(b, thin(130.)).draw('Farm', 0, 0, 0)
+group('10  •  Harbour village')
+grazing((4.7, 6., 7.4, 9., 10.6, 12.), ((7.95, 8.1, 8.05, 8.05, 8.05, 8.05), (8.3, 8.45, 8.45, 8.42, 8.45, 8.4)), (('grass', 'hay', 'young grass', 'grass', 'hay'),), 32, 3, 1.3)
+village()
+crofts()
+ruin()
+group('10  •  Stack and arch')
+seastack(-19.4, 147., 1.45, 4.4, 5, .05)
+seastack(-22.5, 150., 1., 2.8, 9, -.06, 13)
+seaarch(-18.9, 193., 3.6, 2.7, 1.8, 1.25, 1.55, -.25, 7)
+for x, d, r in ((-20.8, 146.2, .8), (-18., 145.9, .7), (-17.4, 147.4, .5), (-21.4, 148.4, .6), (-23.6, 149.4, .5), (-19.6, 145.2, .55)):
+    skerry(x, d, r, r*pick(.7, 1.3))
+basalt.flush('Worn stone')
+collar(-19.4, 146.6, 2.3, 1.6, 1)
+collar(-22.6, 149.8, 1.4, 1., 5, .34)
+collar(-18.9, 193., 2.1, 1.1, 2, .34)
+for k in range(3):
+    breaker(lambda t: (3.3-5.9*t, 136.7+.8*(1-t)**2-.22*k+.09*sin(21*t+k)), 40, .26, .13, .25)
+group('10  •  Ships')
+ferry_at = afloat(-14.9, 6.4)
+ship_at, boat_at, sail_at = afloat(6.95, 3.0, .135), afloat(-6.62, 5.68, .127), afloat(-2.2, 4.36, .13)
+service_ship(ship_at, pi-.2, thin(ship_at[1]))
+trawler(boat_at, .12, .7*thin(boat_at[1]))
+sloop(sail_at, .1, .5*thin(sail_at[1]))
+ferry(ferry_at, .14, thin(ferry_at[1]))
+moving(ship_at, pi-.2, 38., 10.6, 14.)
+moving(boat_at, .12, 25., 7.6, 26., .16)
+moving(sail_at, .1, 11., 3.6, 14., .07)
+moving(ferry_at, .14, 50., 11., 40., .16)
+surf.flush('Breaking surf')
+group('10  •  Far coast')
+far_coast()
+far_islands()
+turbines()
+cloud('Cloud on the island', -9.5, 9.24, 3.9, .75, 262., 3)

@@ -1,6 +1,7 @@
 """Run python viewer/serve.py. No web framework, package manager or Android SDK required."""
 import argparse
 import json
+import lzma
 import mimetypes
 import shutil
 import socket
@@ -17,11 +18,9 @@ import vendor
 here = Path(__file__).resolve().parent
 root = here.parent
 sys.path.insert(0, str(root/'tools'))
-from scene_cache import CACHE as cache, source_blend
-catalog_file = here/'catalog.json'
-
-def read_catalog():
-    return json.loads(catalog_file.read_text(encoding='utf8'))
+from scene_cache import CATALOG as catalog_file, DRAFTS as drafts_folder, catalog as read_catalog, source_blend, viewer_model
+from scene_paths import APP, TABLE, art
+import status
 
 export_lock = threading.Lock()
 
@@ -44,23 +43,22 @@ def export_camera(exe, key, wide, from_scripts):
         if wide: command.append('wide')
     subprocess.run(command,check=True)
 
-# Refresh the allowlist when a running studio picks up a changed catalog.
-@lru_cache(maxsize=1)
-def assets(catalog_mtime):
+@lru_cache(maxsize=2)
+def assets(revision, unfinished=True):
     models={}
-    paths={'/'+name:here/name for name in ['index.html','app.js','style.css','catalog.json','dashboard.js','dashboard.css']}
+    paths={'/'+name:here/name for name in ['index.html','app.js','style.css','catalog.json','dashboard.js','dashboard.css','status.js','status.css']}
     paths['/']=here/'index.html'
+    paths['/status']=here/'status.html'
     font = 'font/google_sans_flex_rounded_variable.ttf'
     paths['/'+font]=root/'app/src/main/res'/font
     for path in vendor.files: paths['/three/'+path]=vendor.path/path
-    base=root/'app/src/main/assets/hillside'
-    for scene in read_catalog():
+    for scene in read_catalog(unfinished):
         key=scene['id']
-        folder=base if key=='alpine' else base/key
-        paths['/thumb/'+key]=here/'thumbnails'/(key+'.webp')
+        folder=art(key)
+        for kind in status.IMAGES: paths[f'/{kind}/{key}']=status.image_path(kind,key)
         for wide in (False,True):
             name=key+('-wide' if wide else '')
-            paths['/model/'+name]=cache/(name+'.glb.gz')
+            paths['/model/'+name]=viewer_model(name)
             models['/model/'+name]=(key,wide)
             city = scene.get('collection') == 'Cities'
             lights = folder/'wide' if wide and not city else folder
@@ -75,6 +73,13 @@ def assets(catalog_mtime):
 
     return paths,models
 
+def allowlist():
+    # Refresh when a running studio picks up a changed catalog, a new draft or a scene that moved to another pack.
+    revision=catalog_file.stat().st_mtime_ns,*map(status.modified,(drafts_folder,TABLE,root/APP))
+    # A draft can be read half-written. The published scenes still work.
+    try: return assets(revision)
+    except status.UNREADABLE: return assets(revision,unfinished=False)
+
 class StudioServer(ThreadingHTTPServer):
     # Windows otherwise lets a second server bind to the same port.
     if sys.platform == 'win32':
@@ -87,10 +92,15 @@ class StudioServer(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path=urlsplit(self.path).path
-        routes,models=assets(catalog_file.stat().st_mtime_ns)
+        if path=='/status.json':
+            self.send_status()
+            return
+        routes,models=allowlist()
         route=routes.get(path)
         file,mask=route if isinstance(route,tuple) else (route,None)
         model=path in models
+        # A new export may have replaced the file since the routes were built.
+        if model: file=viewer_model(path.removeprefix('/model/'))
         if model and not file.is_file() and self.server.blender:
             # Only the local studio may trigger Blender, never third-party embeds.
             if self.headers.get('Sec-Fetch-Site') != 'same-origin':
@@ -98,6 +108,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             # Blender uses substantial memory and publishes each file atomically.
             with export_lock:
+                file=viewer_model(path.removeprefix('/model/'))
                 if not file.is_file():
                     self.log_message('Generating %s', path)
                     try:
@@ -106,6 +117,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.log_error('Export failed: %s', error)
                         self.send_error(500, 'Model export failed')
                         return
+                    file=viewer_model(path.removeprefix('/model/'))
         if not file or not file.is_file() or (mask and not mask.is_file()):
             self.send_error(404)
             return
@@ -115,18 +127,22 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(304)
             self.end_headers()
             return
+        packed=file.suffix=='.xz'
+        if packed:
+            # A GLB starts with its own length, so it can be unpacked on the way out.
+            with lzma.open(file) as src: length=struct.unpack('<4sII',src.read(12))[2]
         self.send_response(200)
         self.send_header('Content-Type','model/gltf-binary' if model else
             'image/avif' if file.suffix=='.avif' else
             'text/javascript' if file.suffix=='.js' else mimetypes.guess_type(file)[0] or 'application/octet-stream')
-        if model: self.send_header('Content-Encoding','gzip')
+        if model and not packed: self.send_header('Content-Encoding','gzip')
         if file.suffix=='.mask': self.send_header('Content-Encoding','deflate')
         self.send_header('Content-Length',str(length))
         self.send_header('Cache-Control','no-cache')
         self.send_header('ETag',tag)
         self.end_headers()
         try:
-            with file.open('rb') as src:
+            with (lzma.open(file) if packed else file.open('rb')) as src:
                 if mask:
                     # Restore the two shared foreground chunks exactly as on
                     # Android, without decoding images or needing Pillow here.
@@ -137,8 +153,24 @@ class Handler(BaseHTTPRequestHandler):
                 shutil.copyfileobj(src,self.wfile,262144)
         except (ConnectionAbortedError,ConnectionResetError,BrokenPipeError): pass
 
+    def send_status(self):
+        try:
+            data=json.dumps(status.snapshot(),ensure_ascii=False).encode()
+        except Exception:
+            self.send_error(500,'Could not merge the status files')
+            raise
+        # Asked for every few seconds, so keep it out of the log.
+        self.send_response_only(200)
+        self.send_header('Content-Type','application/json; charset=utf-8')
+        self.send_header('Content-Length',str(len(data)))
+        self.send_header('Cache-Control','no-store')
+        self.end_headers()
+        try: self.wfile.write(data)
+        except (ConnectionAbortedError,ConnectionResetError,BrokenPipeError): pass
+
 if __name__=='__main__':
-    catalog=read_catalog()
+    try: catalog=read_catalog()
+    except status.UNREADABLE: catalog=read_catalog(unfinished=False)
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port',type=int,default=8765)
     parser.add_argument('--blender')
@@ -156,7 +188,7 @@ if __name__=='__main__':
                     export_camera(exe,key,wide,args.from_scripts)
     else:
         vendor.setup()
-        routes,models=assets(catalog_file.stat().st_mtime_ns)
+        routes,models=allowlist()
         server=StudioServer(('127.0.0.1',args.port),Handler)
         server.blender=find_blender(args)
         server.from_scripts=args.from_scripts

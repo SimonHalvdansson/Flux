@@ -1,7 +1,6 @@
 """Pack Cycles renders for Android and the scene studio. Requires Pillow with AVIF and WebP."""
 import argparse
 from io import BytesIO
-import json
 import re
 from pathlib import Path
 from shutil import copyfile
@@ -14,8 +13,10 @@ from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
 
 ROOT = Path(__file__).resolve().parents[1]
 PHASES = ('evening', 'day', 'night', 'dawn', 'dusk')
-CATALOG = {scene['id']:scene for scene in
-           json.loads((ROOT / 'viewer/catalog.json').read_text(encoding='utf8'))}
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from scene_cache import catalog
+from scene_paths import art
+CATALOG = {scene['id']:scene for scene in catalog()}
 
 
 def bake_command(site, wide, blender='blender'):
@@ -74,6 +75,15 @@ def read_render(source, size, foreground=False):
             raise ValueError(f'{source} has visible motion above the 22% crop')
         return frame.crop((0, top, size[0], size[1]))
     return frame
+
+
+def encode_still(frame, quality):
+    """Baseline, 8-bit 4:2:0 AVIF. Other profiles are not decoded on every phone."""
+    # A city's painting is only seen before the 3D model has loaded and in the lighter renderer.
+    # At twice the phone's size quality 60 can't be told from 70, and it saves a fifth.
+    encoded = BytesIO()
+    frame.save(encoded, 'AVIF', quality=quality, speed=4, max_threads=2, subsampling='4:2:0')
+    return encoded.getvalue()
 
 
 def simplify_city_corners(frame):
@@ -182,7 +192,7 @@ def pack_actor(source, target):
 def pack(site, wide, destination, only=False):
     folder = Path('' if site == 'alpine' else site) / ('wide' if wide else '')
     source = ROOT / 'build' / 'mobile' / folder
-    target = destination / 'app/src/main/assets/hillside' / folder
+    target = art(site, destination) / ('wide' if wide else '')
     if only:
         gallery_thumbnail(site, source, destination)
         return
@@ -220,13 +230,9 @@ def pack(site, wide, destination, only=False):
         frame = read_render(source / f'hill_{phase}.png', size)
         if city:
             simplify_city_corners(frame)
-        # Baseline, 8-bit 4:2:0 stills. Keep the same resolution as the
-        # original phone and landscape textures for the energy collection.
-        q = 70 if city else 67 if wide else 72
         # Keep the old image readable in the studio during a long AVIF encode.
-        encoded = BytesIO()
-        frame.save(encoded, 'AVIF', quality=q, speed=3, max_threads=2, subsampling='4:2:0')
-        (target / f'{phase}.avif').write_bytes(encoded.getbuffer())
+        encoded = encode_still(frame, 60 if city else 67 if wide else 72)
+        (target / f'{phase}.avif').write_bytes(encoded)
         if not foreground:
             continue
         front = read_render(source / f'wind_{phase}.png', size, foreground=True)

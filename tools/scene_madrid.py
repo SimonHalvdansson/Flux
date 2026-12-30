@@ -1,16 +1,28 @@
-"""Gran Vía and Calle de Alcalá from above the eastern end of the avenue."""
-from math import exp, radians
+"""Gran Vía and Calle de Alcalá from above the eastern end of the avenue.
+
+Alcalá runs at 262 degrees from Cibeles to the fork. The camera looks five degrees to its left, along
+bearing 257, so the old town lies ahead and the evening sun stands on the right. Left of the dome: the
+clock of the Casa de Correos at the end of Alcalá, the wide dome of San Francisco el Grande, the slate
+spires of Plaza Mayor and above them the Almudena. Right of it the Royal Palace at the edge of the valley,
+then Telefónica and Capitol on Gran Vía and the two towers of Plaza de España. Behind the palace the land
+falls to the Manzanares and climbs through the pines of Casa de Campo to the dry plateau. Gredos is a faint
+line on the left. The Sierra de Guadarrama stands 40 to 80 degrees to the right and is pulled in.
+"""
+from math import cos, pi, radians, sin
 from random import Random
-from mathutils import noise
 
 from city_districts import District
-from country_homes import Frame, finish, haze, leaf
+from city_kit import city_parts
+from civic import frieze, lathe as turned, rings
+from country_homes import Frame, finish, leaf
 from hillside import aim_camera, color, foliage, key, moments
 
 
 pitch, distance, target = 17.21, 217., 4.174
 aim_camera(xyz(0., -distance*cos(radians(pitch)), target+distance*sin(radians(pitch))), pitch, 432.)
 sc['orbit_target'] = tuple(xyz(0., 0., target))
+import backdrop as bd  # reads the camera
+bd.air(evening='ab9dbb', day='a3c0e3')
 
 # The centre lines of both streets are tangents to the same circular corner.
 turn, sweep = -5.3, 72.24
@@ -48,6 +60,7 @@ surface('Awning green', '15634f', .62)
 surface('Dusk lantern', 'ffde98', .3, glow=4.16)
 surface('Clock enamel', '283448', .19, .184)
 surface('Clock numerals', 'ffebbc', .254, glow=1.91)
+surface('Opal dial', 'fff3d8', .3, glow=1.1)
 surface('Portico lantern', 'ffbd61', .318, glow=1.84)
 surface('Cobre verde', '589083', .429, .36, ('244647', (6.5, 7., 9.), .018))
 surface('Road paint', 'e9dcca', .72)
@@ -495,17 +508,17 @@ def grade(d):
     return -.192*max(0., d-15.)-.028*max(0., d-50.)-.195*max(0., d-101.)
 
 
-def clock(face):
+def clock(face, dial='Clock enamel', hands='Clock numerals'):
     face.tube((0, -.044, 0), (0, .048, 0), .484, 'Novelda limestone', n=24)
     face.tube((0, -.079, 0), (0, -.029, 0), .439, 'Casting', n=24)
-    face.tube((0, -.087, 0), (0, -.066, 0), .399, 'Clock enamel', n=24)
+    face.tube((0, -.087, 0), (0, -.066, 0), .399, dial, n=24)
     for i in range(12):
         a = i*pi/6
         edge = (.37*sin(a), -.102, .37*cos(a))
         start = .234 if not i%3 else .296
-        face.beam((start*sin(a), -.102, start*cos(a)), edge, .041, .025, 'Clock numerals')
+        face.beam((start*sin(a), -.102, start*cos(a)), edge, .041, .025, hands)
     for a, size in ((2.19, .223), (-.889, .313)):
-        face.beam((0, -.119, 0), (size*sin(a), -.119, size*cos(a)), .041, .028, 'Clock numerals')
+        face.beam((0, -.119, 0), (size*sin(a), -.119, size*cos(a)), .041, .028, hands)
 
 
 def telefonica():
@@ -558,92 +571,6 @@ def telefonica():
     top.lump(0, 0, 1.53, .052, .052, .062, 'Dusk lantern', n=6, bands=2)
 
 
-def guadarrama():
-    """Three granitic crests rise through the warm haze at the horizon."""
-    r = Random(2381)
-    t = radians(pitch)
-    for band, (distance_d, altitude, strength, tone, shade, mist) in enumerate((
-            (188., 8.841, .549, 'a0aacc', '585d82', .317),
-            (163., 7.987, .782, '76839f', '344368', .264),
-            (139., 7.184, .529, '798076', '474962', .239))):
-        keyname = 'Granite folds %d' % band
-        surface(keyname, tone, .87, texture=(shade, (.675, .198, .585), .129))
-        haze([keyname], 74., distance_d-6., mist)
-        phases = [r.random()*2*pi for _ in range(3)]
-
-        def point(i, j):
-            depth = distance_d+(j-15)*.961
-            screen = (i-252)*.137
-            low = sum(cos(screen*v+phases[k])*.617**k for k, v in enumerate((.179, .391, .66)))
-            brow = (1.316*exp(-abs((screen+13.42)/3.184)**1.513)+
-                    1.196*exp(-abs((screen-6.67)/2.471)**1.407)+
-                    .758*exp(-abs((screen-18.337)/3.478)**1.421))
-            depth_t = (j-15)*.157
-            ravine = noise.fractal((.517*screen+.333*depth_t, .561*depth_t, 1.809*band), .916, 2.033, 5)
-            terrain = strength*low+brow+.428*ravine
-            height = altitude+terrain-.022*(j-15)**2-.034*max(0, 7-j)**2
-            dz = (height*(distance+depth*cos(t))-focus*depth*sin(t))/(focus*cos(t)+height*sin(t))
-            k = (distance+depth*cos(t)-dz*sin(t))/focus
-            x = screen*k+.811*sin(.329*screen+j*.244)*min(1., abs(j-15)*.36)
-            return xyz(x, depth, target+dz)
-
-        grid_mesh('Sierra • Guadarrama', 504, 20, point, keyname)
-
-
-def rooftops():
-    """Short cross streets between the eaves, small bell towers and roof terraces."""
-    rng = Random(925)
-    for i, (d, average, width, blocks, mist) in enumerate((
-            (23.183, 5.193, 5.414, 16, .083),
-            (30.524, 5.481, 5.539, 16, .107), (37.866, 5.114, 5.437, 17, .155),
-            (44.873, 4.467, 4.847, 19, .212), (51.554, 4.117, 4.414, 21, .242),
-            (58.148, 3.781, 4.297, 23, .258), (64.748, 3.994, 4.126, 24, .274),
-            (71.373, 3.615, 4.164, 25, .284), (77.421, 3.823, 3.823, 27, .304),
-            (83.737, 3.672, 3.837, 28, .34), (90.611, 3.441, 3.561, 30, .367),
-            (97.113, 3.662, 3.563, 32, .389), (103.267, 3.361, 3.122, 36, .412),
-            (109.336, 3.451, 3.12, 38, .421), (115.118, 3.37, 3.674, 35, .449)), start=1):
-        zone = 'Azoteas' if i<10 else 'Valley • outer barrios'
-        dist = District(zone+' %02d' % i, 238+i, mist, spaced_dormers=True)
-        x = -.5*width*blocks+rng.uniform(-2., 1.)
-        while x<width*blocks*.5:
-            w = width*rng.uniform(.665, 1.369)
-            u, v = x+.5*w, d+rng.uniform(-.314, .303)
-            x += w+rng.uniform(.19, 1.037)
-            # Keep the first two streets clear of the upper manzanas,
-            # the portico, campanario and clock building.
-            if i==1 and (u<-37. or abs(u)-w/2<25.65):
-                continue
-            if i==2 and (-22.<u+w/2 and u-w/2<-4. or 6.46<u+w/2 and u-w/2<16.57):
-                continue
-            style = rng.choice(('hip', 'hip', 'gable', 'flat', 'flat'))
-            height = average*rng.uniform(.813, 1.397)
-            depth = min(5.121, width*rng.uniform(.724, 1.103))
-            floor = grade(v)-.585
-            height += .119*max(0., v-81.)
-            tone = rng.choice(('white', 'rose', 'stone', 'redbrick', 'cream', 'sandstone', 'white'))
-            roof = rng.choice(('redtile', 'terracotta', 'tile', 'tile', 'redtile', 'slate'))
-            yaw, rise = radians(rng.uniform(-4.3, 5.2)), rng.uniform(.413, .817)
-            dormers, stacks = i<8 and rng.random()<.184, rng.randint(0, 2)
-            # Leave both cornices in the plot even on a skewed house.
-            depth = min(depth, 5.38-w*abs(sin(yaw)))
-            w -= .051+depth*abs(sin(yaw))
-            if 25.<v<46. and abs(u)<8.:
-                # Narrower roof terraces in the sightline behind the bronze.
-                for side in (-1, 1):
-                    x0 = u+side*w*.249
-                    dist.house(x0, v+side*.219, floor, w*.498-.238, depth*.93,
-                               height*(.713+.049*side)+.291, 4, 'rose' if side>0 else 'cream',
-                               roof, yaw*.11, style='hip' if side<0 else style, rise=rise, bays=3,
-                               dormers=dormers, chimneys=min(stacks, 1))
-            else:
-                dist.house(u, v, floor, w, depth, height+.585, 5 if i<6 else 4,
-                           tone, roof, yaw, style=style, rise=rise, bays=5 if i<6 else 4,
-                           dormers=dormers, chimneys=stacks)
-            if rng.random()<.137 and i>2:
-                dist.lantern(u, v, height+floor+.446, rng.uniform(1.394, 3.182), .324*width,
-                             'cream', rng.choice(('slate', 'copper', 'zinc')), dome=rng.random()<.387)
-
-
 inside, outside, half_road = 3.853, 8.461, 5.694
 walk_blocks = ((-81., -47.23), (-43.41, -26.99), (-23.179, 23.))
 medians = ((-79., -48.941), (-41.701, -28.711), (-21.572, -12.051))
@@ -682,7 +609,7 @@ def edge_course(f, start, end):
 
 
 def pavement():
-    grid_mesh('Road bed', 28, 111, lambda i, j: xyz((i-14)*4.1, j*2.-84., grade(j*2.-84.)), 'Avenue')
+    grid_mesh('Road bed', 28, 56, lambda i, j: xyz((i-14)*4.1, j*2.-84., grade(j*2.-84.)), 'Avenue')
     marks = avenue.child(name='Marble tiles • Gran Vía crossings')
     blocks = avenue.child(name='Marble tiles • sandstone edging')
     rim = [polar(inside, (i-18)*sweep/18., 0)[:2] for i in range(37)]
@@ -1148,33 +1075,6 @@ def courtyards():
                 sash(front.child(x, -.09, z), .557, .849, 'Apartment 1', arch=.277, detail=False)
     cupola(belfry.child(z=6.226), 1.323, 'Cobre verde')
 
-    # A small stone portico on the next plaza, beyond the rows of planes.
-    church = Frame('Plaza • baroque portico', -12.338, 27.321, grade(27.321), 10.8)
-    church.box(0, 2.936, 1.849, 7.052, 5.872, 5.278, 'Salmón')
-    church.box(0, .033, 2.316, 5.278, .562, 4.653, 'Colmenar stone')
-    for z in (.257, 2.44, 4.441):
-        church.box(0, -.317, z, 5.812, .861, .216, 'Pale carving')
-    for i in range(-2, 3):
-        x = i*1.178
-        if i:
-            corinthian(church.child(x, -.566, .344), 4.011, .182, 8)
-        else:
-            church.box(0, -.31, 1.369, 1.493, .142, 2.076, 'Dark walnut')
-            sash(church.child(d=-.427, z=.457), 1.27, 1.196, 'Apartment 2', 'Pale carving', .547)
-            sash(church.child(d=-.427, z=2.809), .767, .841, 'Apartment 3', 'Pale carving', .336)
-    for side in (-1, 1):
-        for z in (.522, 2.727):
-            sash(church.child(side*1.726, -.392, z), .566, 1.142, 'Apartment 0', arch=.264)
-        church.light('Portico lamps', (side*2.414, -1.771, .616), 23.963, .738,
-                     'ffbc6c', (.842*side, 0, 3.825))
-    church.prism([(-2.942, 4.441), (2.942, 4.441), (0, 5.621)], -.603, .81, 'Novelda limestone')
-    for s in (-1, 1):
-        church.beam((s*3.052, -.713, 4.421), (0, -.713, 5.674), .191, .264, 'Pale carving')
-    church.tube((0, -.651, 4.933), (0, -.499, 4.933), .312, 'White marble', n=12)
-    church.box(0, -.372, 5.937, .074, .051, .684, 'Casting')
-    church.box(0, -.372, 6.021, .392, .054, .079, 'Casting')
-    tiled_roof(church.child(d=.136, z=4.546), 7.169, 5.741, .973, 'Burnt tile', extras, 1)
-
 
 def farola(f, h, candelabra=False):
     cast = 'Wrought rail'
@@ -1446,6 +1346,492 @@ def pedestrians():
         walker(avenue.child(i*.31, -8.77+rng.uniform(-.341, .236), -.109))
 
 
+def correos():
+    """Real Casa de Correos on Puerta del Sol, brick and pale stone, with the clock of New Year's Eve."""
+    rng = Random(1768)
+    w, l, h = 7.1, 5.4, 4.75
+    base = Frame('Real Casa de Correos', -12.75, 30.7, grade(28.)-.25, 36.)
+    base.box(0, 0, h/2, w, l, h, 'Casa de ladrillo')
+    for z, t, out, mat in ((.2, .9, .13, 'Granite'), (2.41, .17, .19, 'Pale carving'),
+                           (h-.09, .32, .3, 'Colmenar stone'), (h+.12, .1, .53, 'Pale carving')):
+        base.box(0, 0, z, w+out, l+out, t, mat)
+    tiled_roof(base.child(d=-.5*l+.2, z=h+.13), w-.4, l-.4, .93, 'Burnt tile', rng, 1)
+    for k, span, size, bays in ((0, w, l, 9), (3, l, w, 7)):
+        face, gap = base.child(turn=90*k).child(d=-size*.5), span/bays
+        upper_rail(face.child(d=-.07, z=h+.17), span, bays)
+        for side in (-1, 1):
+            face.box(side*(span/2-.13), -.03, .5*h+.2, .3, .13, h-.7, 'Colmenar stone')
+        for i in range(bays):
+            b = face.child((i+.5)*gap-span/2)
+            if k==0 and i==4:
+                continue
+            for z, q in ((.93, .98), (2.75, 1.12)):
+                sash(b.child(d=-.09, z=z), .39, q, pane(rng, z>2.))
+            b.box(0, -.1, 4.03, .62, .22, .075, 'Pale carving')
+            rail(b.child(z=2.72), .56, .21, .15)
+    # The stone middle bay: gate, balcony, the royal arms in the pediment.
+    gate = base.child(d=-.5*l)
+    gate.box(0, -.1, 2.35, 1.72, .34, 4.7, 'Colmenar stone')
+    sash(gate.child(d=-.31, z=.2), .92, 1.25, 'Dark walnut', 'Pale carving', .42, False)
+    sash(gate.child(d=-.31, z=2.75), .66, .98, pane(rng, True), 'Pale carving', .3)
+    rail(gate.child(d=-.27, z=2.66), 1.62, .24, .3)
+    for side in (-1, 1):
+        gate.box(side*.74, -.33, 2.5, .17, .13, 4.35, 'Pale carving')
+        gate.beam((side*1.12, -.35, h+.1), (0, -.35, h+.86), .15, .3, 'Pale carving')
+        base.light('Portico lamps', (side*2.2, -.5*l-1.9, .5), 41.7, .738, 'ffbc6c', (side*1.4, -.5*l, 3.6))
+    gate.prism([(-1.05, h+.08), (1.05, h+.08), (0, h+.82)], -.31, .5, 'Novelda limestone')
+    gate.lump(0, -.37, h+.36, .2, .06, .21, 'Gold leaf', n=8, bands=4)
+    # Two square stages with a dial on every side, then the iron cage of the bells and the golden ball.
+    tower = base.child(d=-.5*l+1.02, z=h+.1)
+    for z, t, q, mat in ((.62, 1.24, 1.74, 'Casa de ladrillo'), (1.29, .13, 1.98, 'Pale carving'),
+                         (2.03, 1.36, 1.46, 'Novelda limestone'), (2.75, .13, 1.76, 'Pale carving')):
+        tower.box(0, 0, z, q, q, t, mat)
+    for k in range(4):
+        face = tower.child(turn=90*k)
+        clock(face.child(d=-.76, z=2.03), 'Opal dial', 'Casting')
+        face.box(.8, -.8, .62, .17, .17, 1.24, 'Colmenar stone')
+        face.box(.67, -.67, 2.03, .15, .15, 1.36, 'White marble')
+        face.tube((.3, -.3, 3.2), (.24, -.24, 3.95), .032, 'Casting', n=5)
+        face.beam((-.27, -.27, 3.9), (.27, -.27, 3.9), .07, .05, 'Casting')
+    lathe(tower, [(2.8, 1.18), (2.93, .92), (3.1, .6), (3.24, .5)], 'Oxidised lead', 4, 45., 405.)
+    lathe(tower, [(3.34, .13), (3.42, .17), (3.6, .1), (3.66, .02)], 'Patinated bronze', 8)
+    lathe(tower, [(3.93, .4), (4.05, .26), (4.17, .05)], 'Oxidised lead', 8)
+    tower.tube((0, 0, 4.1), (0, 0, 5.02), .028, 'Casting', .014, 5)
+    tower.lump(0, 0, 4.52, .15, .15, .15, 'Gold leaf', n=8, bands=5)
+
+
+def chapitel(p, x, y, z, w, h, slate='566274'):
+    """The slate spire of Habsburg Madrid: a curved hood, a small lantern, and a needle with a ball."""
+    bd._square(p, x, y, [(z, 1.18*w), (z+.06*h, 1.02*w), (z+.19*h, .66*w), (z+.4*h, .36*w)], slate)
+    bd._square(p, x, y, [(z+.4*h, .27*w), (z+.5*h, .27*w)], slate)
+    bd._square(p, x, y, [(z+.5*h, .42*w), (z+.59*h, .17*w), (z+.96*h, .02*w)], slate)
+    p.vertical(x, y, z+.93*h, z+1.07*h, .03*w, 'bronze', n=4)
+
+
+def gabled(p, x, y, w, l, eave, ridge, mat):
+    """A saddle roof along the longer side."""
+    if w>l:
+        rows = [(x+i*w/2, y+j, z) for i in (-1, 1) for j, z in ((l/2, eave), (-l/2, eave), (0, ridge))]
+    else:
+        rows = [(x+j, y+i*l/2, z) for i in (-1, 1) for j, z in ((-w/2, eave), (w/2, eave), (0, ridge))]
+    p.add(rows, [(0, 3, 5, 2), (4, 1, 2, 5), (0, 2, 1), (3, 4, 5)], mat)
+
+
+def dome_curve(z, r, rise, steps=(0., .25, .5, .75, 1., 1.24)):
+    return [(z+rise*sin(a), r*cos(a)) for a in steps]
+
+
+def palacio(w):
+    """The Royal Palace from Plaza de Oriente: giant order, balustrade, and the chapel dome on the north wing."""
+    p = city_parts()
+    stone, white, lead = 'eee3d0', 'fdf7ea', '7e8896'
+    h, t, l = .275*w, .15*w, .5*w
+    for x, y, a, q in ((0., -.5*l+.5*t, w, t), (0., .5*l-.5*t, w, t),
+                       (-.5*w+.5*t, 0., t, l-2.*t), (.5*w-.5*t, 0., t, l-2.*t)):
+        p.block(x, y, .5*h, a, q, h, stone)
+        frieze(p, x, y, [(h, a-.03*w, q-.03*w), (h+.034*w, max(a-t, .02*w), max(q-t, .02*w))], lead)
+    for x, q, out in ((-.435*w, .13*w, .018*w), (0., .17*w, .014*w), (.435*w, .13*w, .018*w)):
+        p.block(x, -.5*l, .5*h, q, 2.*out, h, stone)
+    for k, span, out, n in ((0, w, .5*l, 21), (1, l, .5*w, 11)):
+        for z, q, grow, tone in ((.15*h, .3*h, .012*w, 'd8ccb9'), (.315*h, .03*h, .026*w, white),
+                                 (.945*h, .04*h, .034*w, white), (1.035*h, .05*h, .012*w, white)):
+            size = (span+grow, 2.*grow) if k==0 else (2.*grow, span+grow)
+            p.block(*bd._turned(0., 0., k*pi/2, 0., out), z, *size, q, tone)
+        for i in range(n+1):
+            u = (i/n-.5)*span
+            p.vertical(*bd._turned(0., 0., k*pi/2, .985*u, out+.02*w), .33*h, .93*h, .0068*w, white, n=5)
+            if i%2==0:
+                p.vertical(*bd._turned(0., 0., k*pi/2, .985*u, out+.004*w), 1.05*h, 1.14*h, .0055*w, white,
+                           .003*w, n=4)
+            if i<n:
+                for z, a, b in ((.08, .4, .15), (.38, .46, .26), (.7, .36, .07), (.81, .36, .08)):
+                    bd._pane(p, 0., 0., k*pi/2, out+.0195*w, u+.5*span/n, z*h, a*span/n, b*h,
+                             'honey' if z==.38 and (3*i+k)%5<2 else 'cool', steps=2)
+    x, r = .37*w, .062*w
+    turned(p, x, 0., [(h, 1.05*r), (1.3*h, 1.05*r), (1.3*h, 1.16*r), (1.34*h, 1.16*r)], stone, 12)
+    for i in range(8):
+        bd._pane(p, x, 0., i*pi/4, 1.03*r, 0., 1.08*h, .4*r, .17*h, 'cool', steps=2)
+    turned(p, x, 0., dome_curve(1.34*h, 1.08*r, 1.1*r), '6d7b8e', 14)
+    turned(p, x, 0., [(1.34*h+1.02*r, .26*r), (1.34*h+1.4*r, .26*r), (1.34*h+1.7*r, .02*r)], white, 6)
+    return p
+
+
+def almudena(h):
+    """The cathedral from the east: a slate nave, the dome over the crossing, both towers at the north end."""
+    p = city_parts()
+    wall, trim, slate = 'e6dac5', 'fbf4e4', '6c7f98'
+    p.block(0., 0., .13*h, 1.2*h, .5*h, .26*h, wall)
+    frieze(p, 0., 0., [(.26*h, 1.22*h, .53*h), (.31*h, 1.18*h, .27*h)], slate)
+    p.block(0., 0., .21*h, 1.18*h, .25*h, .42*h, wall)
+    gabled(p, 0., 0., 1.2*h, .29*h, .42*h, .52*h, slate)
+    p.block(-.03*h, 0., .21*h, .28*h, .64*h, .42*h, wall)
+    gabled(p, -.03*h, 0., .31*h, .66*h, .42*h, .53*h, slate)
+    turned(p, -.6*h, 0., [(0., .2*h), (.3*h, .2*h)], wall, 12)
+    turned(p, -.6*h, 0., [(.3*h, .215*h), (.42*h, .02*h)], slate, 12)
+    for z, a, q in ((.26, 1.23, .54), (.42, .33, .67)):
+        p.block(-.03*h if a<1. else 0., 0., z*h, a*h, q*h, .018*h, trim)
+    for i in range(10):
+        x = (i-4.5)*.118*h
+        if abs(x+.03*h)>.17*h:
+            bd._pane(p, x, 0., 0., .254*h, 0., .06*h, .045*h, .14*h, 'smoke')
+            bd._pane(p, x, 0., 0., .128*h, 0., .32*h, .05*h, .08*h, 'cool')
+            p.vertical(x+.058*h, -.262*h, 0., .3*h, .012*h, trim, .004*h, n=4)
+    for s in (-1, 1):
+        bd._square(p, -.03*h+s*.15*h, -.31*h, [(0., .055*h), (.47*h, .055*h), (.47*h, .07*h), (.6*h, .006*h)], trim)
+    bd._pane(p, -.03*h, 0., 0., .325*h, 0., .22*h, .15*h, .16*h, 'honey', steps=6)
+    bd._pane(p, -.03*h, 0., 0., .325*h, 0., 0., .1*h, .17*h, 'smoke')
+    # Drum, ribbed dome and lantern.
+    x, r = -.03*h, .142*h
+    bd._square(p, x, 0., [(.42*h, .3*h), (.53*h, .3*h)], wall)
+    turned(p, x, 0., [(.53*h, 1.04*r), (.655*h, 1.04*r), (.655*h, 1.15*r), (.68*h, 1.15*r)], wall, 16)
+    for i in range(12):
+        bd._pane(p, x, 0., i*pi/6, 1.045*r, 0., .555*h, .3*r, .085*h, 'honey' if i%3 else 'cool')
+        p.vertical(*bd._turned(x, 0., (i+.5)*pi/6, 0., 1.08*r), .54*h, .66*h, .06*r, trim, n=4)
+    curve = dome_curve(.68*h, 1.06*r, .185*h)
+    turned(p, x, 0., curve, slate, 24)
+    for i in range(8):
+        for (z, a), (q, b) in zip(curve, curve[1:]):
+            p.tube((*bd._turned(x, 0., (i+.5)*pi/4, 0., 1.01*a), z), (*bd._turned(x, 0., (i+.5)*pi/4, 0., 1.01*b), q),
+                   .045*r, 'aebaca', n=3)
+    turned(p, x, 0., [(.85*h, .25*r), (.92*h, .23*r)], trim, 8)
+    turned(p, x, 0., [(.92*h, .3*r), (.945*h, .17*r), (.965*h, .02*r)], slate, 8)
+    p.vertical(x, 0., .95*h, 1.03*h, .005*h, 'bronze', n=4)
+    for y in (-.2*h, .2*h):
+        bd._shaft(p, .58*h, y, 0., .56*h, .125*h, wall, trim, 3)
+        bd._head(p, .58*h, y, .56*h, .13*h, .27*h, 'helm', slate, trim)
+    return p
+
+
+def san_francisco(h):
+    """San Francisco el Grande: one of the widest domes in Europe over a ring of chapels, two belfries in front."""
+    p = city_parts()
+    wall, trim, lead = 'd9a878', 'f5e6ca', '767c88'
+    turned(p, 0., 0., [(0., .4*h), (.3*h, .4*h), (.3*h, .42*h), (.325*h, .42*h)], wall, 20)
+    turned(p, 0., 0., [(.325*h, .41*h), (.38*h, .31*h)], 'b5674a', 20)
+    turned(p, 0., 0., [(.36*h, .3*h), (.5*h, .3*h), (.5*h, .325*h), (.53*h, .325*h)], trim, 24)
+    for i in range(16):
+        bd._pane(p, 0., 0., i*pi/8, .301*h, 0., .395*h, .05*h, .09*h, 'honey' if i%3 else 'cool', steps=2)
+    turned(p, 0., 0., dome_curve(.53*h, .305*h, .31*h), lead, 28)
+    turned(p, 0., 0., [(.82*h, .06*h), (.92*h, .055*h)], trim, 8)
+    turned(p, 0., 0., [(.92*h, .072*h), (.95*h, .04*h), (h, .004*h)], lead, 8)
+    p.vertical(0., 0., .98*h, 1.07*h, .006*h, 'bronze', n=4)
+    for i in range(6):
+        x, y = .345*h*cos(i*pi/3), .345*h*sin(i*pi/3)
+        turned(p, x, y, [(.3*h, .072*h), (.37*h, .072*h)]+dome_curve(.37*h, .078*h, .07*h, (0., .5, 1.)) +
+               [(.47*h, .01*h)], lead, 8)
+    p.block(0., -.4*h, .18*h, .66*h, .16*h, .36*h, wall)
+    p.block(0., -.4*h, .37*h, .7*h, .19*h, .03*h, trim)
+    for x in (-.13, 0., .13):
+        bd._pane(p, x*h, -.4*h, 0., .083*h, 0., .02*h, .07*h, .14*h, 'smoke')
+        bd._pane(p, x*h, -.4*h, 0., .083*h, 0., .2*h, .06*h, .11*h, 'honey')
+    for s in (-1, 1):
+        bd._shaft(p, s*.36*h, -.4*h, 0., .5*h, .13*h, wall, trim, 3)
+        bd._head(p, s*.36*h, -.4*h, .5*h, .13*h, .19*h, 'dome', lead, trim)
+    return p
+
+
+def torre_ladrillo(h):
+    """A parish church of the old town: brick nave with a tile roof, brick tower with a slate spire."""
+    p = city_parts()
+    brick, trim = 'bd6d4c', 'f0dcba'
+    p.block(.24*h, .2*h, .15*h, .3*h, .75*h, .3*h, brick)
+    gabled(p, .24*h, .2*h, .34*h, .78*h, .3*h, .39*h, 'b5563a')
+    bd._shaft(p, 0., 0., 0., .56*h, .17*h, brick, trim, 3)
+    chapitel(p, 0., 0., .56*h, .17*h, .44*h)
+    for i in range(5):
+        bd._pane(p, .24*h, .2*h, -pi/2, .152*h, (i-2)*.14*h, .13*h, .05*h, .11*h, 'honey' if i%2 else 'cool')
+    return p
+
+
+def plaza_mayor(w, l):
+    """The red fronts round the arcaded square, and the spires of the Panadería and the Carnicería."""
+    p = city_parts()
+    h, t, slate = .36*w, .15*w, '4d596f'
+    red = bd.facade('b8412c', .3, .36, pane=(.44, .6), frame='f6dfbd', lit=.55)
+    p.face([(-.5*w, -.5*l, .02), (.5*w, -.5*l, .02), (.5*w, .5*l, .02), (-.5*w, .5*l, .02)], 'c9ad8d')
+    for x, y, a, q in ((0., -.5*l+.5*t, w, t), (0., .5*l-.5*t, w, t),
+                       (-.5*w+.5*t, 0., t, l-2.*t), (.5*w-.5*t, 0., t, l-2.*t)):
+        p.block(x, y, .5*h, a, q, h, red)
+        p.block(x, y, .11*h, a+.02, q+.02, .22*h, 'e3d3bb')
+        frieze(p, x, y, [(h, a+.12, q+.12), (h+.42*t, max(a-t, .04), max(q-t, .04))], slate)
+    for i in (-1, 1):
+        for j in (-1, 1):
+            x, y = i*(.5*w-.5*t), j*.19*l
+            bd._square(p, x, y, [(.6*h, .15*w), (h+.17*w, .15*w)], red)
+            chapitel(p, x, y, h+.17*w, .15*w, .5*w)
+    return p
+
+
+def capitol(h):
+    """Edificio Carrión on Callao: a rounded prow above two long wings, ribbon windows, neon on top."""
+    p = city_parts()
+    wall = 'ead9bd'
+    ribbon = bd.facade(wall, .34, .036*h*1.45, pane=(.84, .5), frame='f8eeda', lit=.55)
+    def wing(a, w, l, z, m, start=0.):
+        c, s = cos(a), sin(a)
+        ring = [(u*c-v*s, u*s+v*c) for u, v in ((-w/2, start), (w/2, start), (w/2, l), (-w/2, l))]
+        rings(p, [[(*q, 0.) for q in ring], [(*q, z) for q in ring]], m)
+        top = [(1.03*x, 1.03*y) for x, y in ring]
+        rings(p, [[(*q, z) for q in top], [(*q, z+.012*h) for q in top]], 'f6ecd9')
+    for a in (-.62, .62):
+        wing(a, .3*h, 1.05*h, .66*h, ribbon)
+        wing(a, .24*h, .7*h, .75*h, ribbon)
+    turned(p, 0., 0., [(0., .17*h), (.8*h, .17*h)], ribbon, 20)
+    turned(p, 0., 0., [(.8*h, .18*h), (.815*h, .18*h)], 'f6ecd9', 20)
+    turned(p, 0., .03*h, [(.8*h, .125*h), (.9*h, .125*h), (.9*h, .135*h), (.915*h, .135*h)], wall, 16)
+    turned(p, 0., .05*h, [(.9*h, .075*h), (1.*h, .075*h)], wall, 12)
+    for i in range(7):
+        a = (i-3)*.42
+        p.vertical(*bd._turned(0., .03*h, a, 0., .128*h), .8*h, .93*h, .009*h, 'fbf3e2', n=4)
+    for i, tone in enumerate(('ffd23c', 'ff7a2e', 'ee3d6c', '9a55f0', '37a4ff')):
+        p.block(0., -.1*h, (.85+.03*i)*h, (.2-.02*i)*h, .014*h, .024*h, bd._spark(tone, 2.6))
+    return p
+
+
+def torre_madrid(h):
+    """Torre de Madrid: a white concrete slab with a lower shoulder and a stepped top."""
+    p = city_parts()
+    white = bd.facade('efe8da', .27, .3, pane=(.56, .58), frame='fffaf0', lit=.4)
+    for x, y, w, l, z in ((0., 0., .2*h, .15*h, .93*h), (.1*h, .02*h, .13*h, .17*h, .8*h),
+                          (-.1*h, .02*h, .1*h, .15*h, .7*h), (.04*h, 0., .42*h, .26*h, .25*h),
+                          (0., 0., .15*h, .11*h, h)):
+        p.block(x, y, .5*z, w, l, z, white)
+        p.block(x, y, z, w+.012*h, l+.012*h, .012*h, 'fbf5e8')
+    p.vertical(0., 0., h, 1.13*h, .006*h, 'a8a9ad', .002*h, n=4)
+    p.block(0., 0., 1.13*h, .02*h, .02*h, .02*h, bd._spark('ff3a28', 9.))
+    return p
+
+
+def edificio_espana(h):
+    """Edificio España: brick steps on both sides of a tower, edged and crowned with white stone."""
+    p = city_parts()
+    brick = bd.facade('b9694a', .27, .3, pane=(.42, .56), frame='f3e2c8', lit=.38)
+    stone = bd.facade('f1e4cd', .27, .3, pane=(.42, .56), frame='fff8ea', lit=.4)
+    for w, l, z in ((1.02, .34, .5), (.72, .35, .72), (.4, .36, .92)):
+        p.block(0., 0., .5*z*h, w*h, l*h, z*h, brick)
+        p.block(0., 0., z*h, (w+.02)*h, (l+.02)*h, .018*h, 'fbf3e2')
+        for i in (-1, 1):
+            for j in (-1, 1):
+                p.block(i*(.5*w-.02)*h, j*(.5*l-.015)*h, .5*z*h, .06*h, .05*h, (z+.02)*h, 'f1e4cd')
+                bd._square(p, i*(.5*w-.02)*h, j*(.5*l-.02)*h, [(z*h, .035*h), ((z+.075)*h, .004*h)], 'fbf3e2')
+    for s in (-1, 1):
+        p.block(0., s*.186*h, .47*h, .15*h, .012*h, .94*h, stone)
+    p.block(0., 0., .95*h, .24*h, .22*h, .1*h, stone)
+    frieze(p, 0., 0., [(h, .26*h, .24*h), (1.05*h, .04*h, .04*h)], 'a34f35')
+    return p
+
+
+def faro(h):
+    """The old lighting mast of Moncloa with its half-moon deck."""
+    p = city_parts()
+    turned(p, 0., 0., [(0., .032*h), (.84*h, .022*h)], 'c9ccd2', 8)
+    p.block(.045*h, 0., .4*h, .03*h, .03*h, .8*h, '9aa3ad')
+    ring = [(.15*h*sin(a), -.15*h*cos(a)) for a in [(i/9.-.5)*3.7 for i in range(10)]]
+    back = [(.62*x, .62*y+.03*h) for x, y in ring[::-1]]
+    for z, t, m in ((.8*h, .035*h, 'dfe3e8'), (.835*h, .03*h, bd._spark('ffd79a', 3.)),
+                    (.865*h, .02*h, 'eef1f4')):
+        rings(p, [[(*q, z+k*t) for q in ring+back] for k in (0, 1)], m)
+    turned(p, 0., 0., [(.88*h, .03*h), (.93*h, .012*h), (1.08*h, .003*h)], 'b9bec6', 6)
+    p.block(0., 0., 1.08*h, .025*h, .025*h, .025*h, bd._spark('ff3a28', 9.))
+    return p
+
+
+def azotea(rng, w, l, h, storey):
+    """A flat roof lived on: parapet, stair head, awning, pots, sometimes a small dome."""
+    p = city_parts()
+    wall = rng.choice(('f2dcb2', 'e8b88a', 'f7ead2', 'd98d68'))
+    p.block(0., 0., .5*h-.8, w, l, h+1.6, bd.facade(wall, .5, storey, pane=(.46, .62), frame='fff3dc', lit=.5))
+    p.block(0., 0., h, w+.12, l+.12, .12, 'fbf1dd')
+    p.block(0., 0., h+.04, w-.2, l-.2, .06, 'c98f6c')
+    for i in (-1, 1):
+        p.block(0., i*(.5*l-.05), h+.2, w, .1, .34, wall)
+        p.block(i*(.5*w-.05), 0., h+.2, .1, l-.2, .34, wall)
+    side = rng.choice((-1, 1))
+    x, y = side*.27*w, .24*l
+    p.block(x, y, h+.55, .36*w, .4*l, 1.1, wall)
+    p.block(x, y, h+1.12, .4*w, .46*l, .1, 'fbf1dd')
+    if rng.random()<.45:
+        turned(p, x, y, [(h+1.1, .3), (h+1.5, .3), (h+1.68, .32), (h+1.84, .2), (h+1.95, .02)], '5f6b7c', 10)
+    tone, x, y = rng.choice(('fff6e4', 'fff6e4', 'd9603c', '4d8468')), -side*.2*w, -.14*l
+    low, high = h+.72, h+.98
+    p.face([(x-.2*w, y-.24*l, low), (x+.2*w, y-.24*l, low), (x+.2*w, y+.24*l, high), (x-.2*w, y+.24*l, high)], tone)
+    for i in (-1, 1):
+        for j, z in ((-1, low), (1, high)):
+            p.vertical(x+i*.19*w, y+j*.23*l, h, z, .025, '6b5a4c', n=3)
+    for i in range(6):
+        p.vertical(rng.uniform(-.45, .45)*w, -.5*l+.2, h+.1, h+rng.uniform(.5, .7), .12,
+                   rng.choice(('5f7f36', '7b9a42')), .05, n=5)
+    return p
+
+
+def feria(pines, lens):
+    """The drop tower and the coaster of the amusement park, the lake, and the cable car over the pines."""
+    p, k = city_parts(), 1./lens.scale(122.)
+    steel, red = 'd8dce2', 'c8472f'
+    for x, y in ((-.05, 0.), (.05, 0.), (0., .08)):
+        p.vertical(x*k, y*k, -.4*k, 1.12*k, .016*k, steel, n=4)
+    p.block(0., 0., 1.13*k, .16*k, .12*k, .05*k, red)
+    p.block(0., -.05*k, .62*k, .2*k, .14*k, .05*k, red)
+    p.block(0., -.02*k, 1.18*k, .04*k, .04*k, .04*k, bd._spark('ff4a30', 12.))
+    # Three hills of track on a steel trestle.
+    way = [(.2+.075*i, .1+(.5-.026*i)*sin(.62*i)**2) for i in range(16)]
+    for (a, b), (c, d) in zip(way, way[1:]):
+        p.tube((a*k, 0., b*k), (c*k, 0., d*k), .021*k, red, n=3)
+        p.vertical(a*k, .02*k, -.3*k, b*k, .008*k, steel, n=3)
+    bd.put(p, 'Parque de Atracciones', *pines.crest(1.1), haze=.1, paint=True)
+    lake = city_parts()
+    rim = [(1.5*cos(i*pi/12), .75*sin(i*pi/12), .05*sin(i*pi/12)) for i in range(24)]
+    lake.face([(x*k, y*k, z*k) for x, y, z in rim], bd._wet(.12, .3))
+    x, d, z = pines.slope(15.6, .45)
+    bd.put(lake, 'Lago', x, d-1.2, z+.14, paint=True)
+    cabins = city_parts()
+
+    def rope(i):
+        return .55*i*k, 0., (.62+.04*i+.12*(1.-abs(sin(i*pi/6.))))*k
+    for i in range(13):
+        if i<12:
+            cabins.tube(rope(i), rope(i+1), .007*k, '6b7078', n=3)
+        if i%6==0:
+            cabins.vertical(.55*i*k, .02*k, -.4*k, (.76+.04*i)*k, .022*k, 'b9bfc8', .014*k, n=4)
+        elif i%2:
+            x, y, z = rope(i)
+            cabins.block(x, y, z-.08*k, .11*k, .08*k, .1*k, '3e7fc4')
+    bd.put(cabins, 'Teleférico', *pines.crest(13.9), haze=.08, paint=True)
+
+
+def poniente():
+    """Everything beyond Puerta del Sol, seen towards the west: the roofs of the Habsburg town, the palace and
+    the cathedral above the Manzanares, the pines of Casa de Campo, and the plateau below the Sierra."""
+    rng = Random(1561)
+    town = bd.City('Madrid de los Austrias', 1561, near=26., start=15., far=106., top=.352, level=grade(26.)-.03,
+                   turn=.24, shrink=.31, cell=(15.6, 12.4), storey=1., pitch=.72, street=.76, haze=(.02, .34),
+                   paint=99.5)
+    lens = town.lens
+    foot = lens.see(0., 26., town.level)[1]
+
+    def fall(d):
+        """The slope of the old streets goes on, evenly in the frame, to the edge of the valley."""
+        return lens.at(0., foot-(foot-.352)*min(1., (d-26.)/80.)**.92, d)[1]
+    town.base = lambda d: fall(d) if d>26. else grade(d)-.03
+
+    def spot(u, d):
+        """The place at depth d that appears u metres right of the middle of the frame."""
+        return u/lens.scale(d, town.base(d)), d
+
+    def across(x, d):
+        return x*lens.scale(d, town.base(d))
+
+    # Plots of the last blocks on both streets, Telefónica, the belfry and the Casa de Correos.
+    for x, d, w, l, a in ((10.04, 7.44, 17.3, 37.5, -23.06), (-9.86, 9.29, 17.3, 37.5, 12.46),
+                          (11.392, 29.13, 7.4, 6.9, 23.6), (-6.781, 28.172, 3.4, 3.3, 12.7),
+                          (-12.75, 30.7, 8., 6.6, 36.)):
+        town.reserve(x, d, w, l, radians(a))
+    twin = dict(spires=2, roof='b5633f', cap='56647a', crossing='dome', nave=.8)
+    for name, parts, u, d, yaw, air, flood in (
+            ('Palacio Real', palacio(9.4), 2.75, 95., -.2, .12, .42),
+            ('Catedral de la Almudena', almudena(5.7), -2.3, 93., -.2, .12, .4),
+            ('San Francisco el Grande', san_francisco(5.7), -6.2, 86., -.35, .1, .4),
+            ('Plaza Mayor', plaza_mayor(5.7, 9.5), -2.5, 66., -.23, .06, .3),
+            ('San Ginés', torre_ladrillo(4.4), 1.15, 58., -.3, .06, .3),
+            ('Iglesia del Carmen', bd.domed(3.7, 2.3, wall='c8805c', cap='5a677b', wings=1.3),
+             3.45, 47., .35, .05, .3),
+            ('Torre de Madrid', torre_madrid(7.8), 8.65, 90., .3, .18, 0.),
+            ('Edificio Capitol', capitol(7.6), 10.9, 42., .5, .03, 0.),
+            ('Edificio España', edificio_espana(6.4), 12.1, 84., .5, .14, 0.),
+            ('Faro de Moncloa', faro(5.2), 18.6, 99., .5, .2, 0.),
+            ('San Isidro', bd.church(5.2, wall='cfb48c', trim='f3e5c9', head='helm', **twin),
+             -10.6, 60., 2.6, .06, .35),
+            ('San Andrés', bd.domed(4.6, 2.8, wall='c98962', cap='5f6b7c', wings=1.1, portico=False),
+             -13.2, 72., .3, .12, .3),
+            ('San Cayetano', bd.church(5.2, wall='c4785a', trim='f3dfc0', head='dome', **twin),
+             -16.2, 52., .7, .05, .3)):
+        town.put(parts, *spot(u, d), yaw, name=name, haze=air, flood=flood)
+    for u, d in ((-15.2, 38.), (-9.6, 41.), (-7.6, 56.), (-3.1, 44.), (-.6, 53.), (.7, 36.), (3.3, 41.), (4.9, 52.),
+                 (12.6, 35.), (16.5, 48.)):
+        k = town.size(d)
+        storey = town.storey*k
+        terrace = azotea(rng, rng.uniform(4., 5.)*k, rng.uniform(3.8, 4.6)*k, rng.choice((3, 4, 4))*storey,
+                         storey)
+        town.put(terrace, *spot(u, d), rng.uniform(-.1, .4), name='Terrazas')
+
+    def district(x, d):
+        u = across(x, d)
+        if d<36. and -17.<x<-3.:
+            return None  # the paving of Puerta del Sol
+        if d>83. and -.6<u<6.:
+            return 'park'
+        if d>96.:
+            return rng.choice(('park', 'quarter'))
+        if u>6.:
+            return rng.choice(('quarter', 'quarter', 'old'))
+        return rng.choice(('old', 'quarter', 'quarter') if d<82. else ('old', 'quarter', 'park'))
+
+    row = town._row
+    def lower(a, b, deep, floors, m, style, **more):
+        """Keep the roofs down in front of the eagle, Plaza Mayor and the palace."""
+        x, d = .5*(a[0]+b[0]), .5*(a[1]+b[1])
+        u = across(x, d)
+        if -4.6<u<-.6 and 46.<d<66.:
+            floors = 1, 2
+        elif -1.6<u<.8 and d<46. or -5.<u<5.8 and d>76. or d>94.:
+            floors = 2, 2, 3
+        row(a, b, deep, floors, m, style, **more)
+    town._row = lower
+    glim = Random(1910)
+    for _ in range(300):
+        # Lit windows under the eaves, all that is left of the farther streets at night.
+        town.spark(*spot(glim.uniform(-22., 22.), 34.+64.*glim.random()**.8), glim.uniform(1.8, 3.4))
+    town.fill(district, where=lambda x, d: (x+.659)*.0924+(d-.31)*.9957>18.3,
+              floors=(3, 4, 4, 5), roof=('hip', 'gable', 'flat'), old=('gable', 'hip', 'gabled', 'flat'), rise=.24,
+              walls=('f3d9ab', 'e6ae74', 'fbf3e2', 'd98a62', 'efc988', 'bd674a', 'f8ecd4'),
+              roofs=('c96a40', 'b4532f', 'dc9060', '9c4a34', 'c47a50', '59616f'), trees=('5c7834', '7c9244', '48642c'),
+              lawn='8a9a55', paving='b9a48e', leafy=.42, lit=.42, glow=.6, lamps=0, apron=.5)
+    town.stats()
+
+    # Behind the palace the land falls to the river. Then pines and holm oaks, dry fields, and the mountains.
+    pines = bd.hills('Casa de Campo', [(-31, .3), (-24, .45), (-17, .3), (-10, .5), (-4, .42), (1.5, .62), (6, .55),
+                                       (11, .8), (16, .7), (22, .95), (31, .7)],
+                     d=122., foot=.353, haze=.14, woods=('35482a', '5f6b34'), canopy=.09, seed=4)
+    near = bd.hills('Campos de Carabanchel', [(-31, .5), (-22, .62), (-14, .46), (-6, .4), (1, .28), (9, .34),
+                                              (18, .6), (31, .5)],
+                    d=140., foot=.3405, haze=.26, woods=('dcae58', '6b7340'), canopy=.03, mist=.16,
+                    seed=8, detail=.7)
+    far = bd.hills('Meseta', [(-31, .42), (-20, .5), (-11, .36), (-3, .3), (5, .34), (12, .5), (20, .72), (31, .6)],
+                   d=156., foot=.3335, haze=.42, woods=('dcb466', '8a8450'), canopy=0., mist=.16,
+                   seed=13, detail=.7)
+    bd.mountains('Sierra de Guadarrama', [(-31, .02), (-4., .06), (-2.4, .3), (-.8, .7), (.9, 1.1), (2.6, .85),
+                                          (4.4, 1.55), (6.2, 1.85), (8.2, 1.55), (10.6, 2.1), (12.6, 1.95),
+                                          (14.8, 2.35), (17., 1.8), (21., 1.15), (31, .6)],
+                 d=172., foot=.3275, haze=.36, sky=.08, rugged=.62, snow=1.28, rock=('8f90a8', '6a6f90'),
+                 cover=('5b6c68', '7a8268'), treeline=.46, seed=6)
+    bd.mountains('Sierra de Gredos', [(-31, .5), (-26, .42), (-21, .66), (-17.5, .58), (-13.5, .84), (-10, .7),
+                                      (-6.5, .5), (-2, .3), (2, .12), (31, .02)],
+                 d=186., foot=.327, haze=.62, sky=.2, rugged=.6, snow=.62, rock=('9a9bb2', '7d80a0'),
+                 treeline=.3, seed=15, detail=.8)
+    for name, ground, u, wide, count, tall, air in (
+            ('Aluche', near, -8.4, 1.7, 17, 1., .2), ('Carabanchel', near, -14.6, 2.4, 19, .95, .2),
+            ('Alcorcón', far, -4.2, 1.5, 13, .75, .36), ('Pozuelo', near, 14.6, 1.9, 15, .8, .2),
+            ('Aravaca', far, 19.6, 2.2, 15, .7, .36)):
+        b = city_parts()
+        x, d, z = ground.slope(u, .3)
+        k = lens.scale(d, z)
+        for i in range(count):
+            w, t = rng.choice((.13, .17, .3))/k, tall*rng.uniform(.15, .34)/k
+            a, c, e = ground.slope(u+wide*(rng.random()+rng.random()-1.), rng.uniform(.08, .5))
+            wall = rng.choice(('f3e3c6', 'e2b78c', 'd99a76', 'fbf4e6'))
+            b.block(a-x, c-d, e-z+.5*t-.3, w, .16/k, t+.6, bd.facade(wall, .16, .17, pane=(.6, .5), lit=.45))
+        bd.put(b, name, x, d, z, haze=air, paint=True)
+    for name, ground, count, r, air in (('Encinas', near, 260, .05, .22), ('Olivares', far, 170, .038, .38)):
+        b, groves = city_parts(), [rng.uniform(-24., 24.) for _ in range(16)]
+        for i in range(count):
+            u = rng.gauss(rng.choice(groves), 1.5) if i%4 else rng.uniform(-24., 24.)
+            x, d, z = ground.slope(u, rng.uniform(.05, .8))
+            q = r*rng.uniform(.7, 1.4)/lens.scale(d, z)
+            turned(b, x, d, [(z-.3*q, .55*q), (z+.5*q, q), (z+1.3*q, .3*q)], '46572f' if i%3 else '5d6a38', 5)
+        bd.put(b, name, 0., 0., 0., haze=air, paint=True)
+    feria(pines, lens)
+
+
 group('10  •  Metrópolis')
 metropolis()
 pavement()
@@ -1456,6 +1842,6 @@ traffic()
 pedestrians()
 group('11  •  Telefónica and the rooftops')
 telefonica()
-rooftops()
-guadarrama()
+correos()
+poniente()
 finish()

@@ -1,6 +1,11 @@
-"""Coastal combined-cycle station. Executed by landscapes.py with its shared builders."""
+"""Coastal combined-cycle station. Executed by landscapes.py with its shared builders.
+
+The bay behind it follows the coast of Granada, drawn from memory: Salobreña with its Moorish fort on the
+rock, the Sierra Nevada, and the lighthouse of Cabo Sacratif. The camera looks north. The sun goes down
+on the left, over the valley of the Guadalfeo.
+"""
 from random import Random
-from math import radians
+from math import hypot, radians
 from hillside import aim_camera, color, foliage, key, moments, solar_position
 
 wide = 'wide' in args
@@ -11,10 +16,6 @@ aim_camera(xyz(centre,-distance*cos(tilt),target+distance*sin(tilt)),elevation,d
 radius = 24.6 if wide else 20.1
 group('10  •  Costa del Sol')
 surface('Macchia', 'bc9c5c', texture=('636b36', (.63,.84,1.3), .062))
-limestone=surface('Chalk bluff','ccac72',texture=('535e31',(1.69,2.14,4.2),.14))
-bluff_colors=next(n.color_ramp for n in limestone.node_tree.nodes if n.type=='VALTORGB')
-bluff_colors.elements.new(.45).color=color('838040')
-bluff_colors.elements.new(.574).color=color('b4995e')
 surface('Limewashed', 'f6e7cf', texture=('bfa484', (3,3,6), .013))
 surface('Pantiles', 'be7654', texture=('7a402b', (18,2,2), .017))
 surface('Distant pines', '566b38', texture=('233324', (8,9,9), .071))
@@ -62,7 +63,7 @@ surface('Beacon cap', 'ff643d', glow=4)
 surface('Safety yellow', 'ffc329', .31, .19)
 surface('Enclosure', '9daeb7', .39, .43, ('848f96', (1.5,3,4), .002))
 
-# A broad open bay, a low peninsula, a seaside village and the breakwater.
+# A broad open bay behind a breakwater.
 def coastal_mist(m, start, end, density):
     # Both views share the depth of the coastal mist.
     graph = material(m).node_tree
@@ -88,7 +89,7 @@ def coastal_mist(m, start, end, density):
 
 
 coastal_mist('Fjord',40,58,.66)
-for name in ('Chalk bluff','Limewashed','Pantiles','Distant pines','Coastal scrub','Breakwater'):
+for name in ('Limewashed','Pantiles','Distant pines','Coastal scrub','Breakwater'):
     coastal_mist(name,37,56,.186)
 for node in material('Fjord').node_tree.nodes:
     if node.type == 'VALTORGB':
@@ -148,127 +149,12 @@ def swell(i,j):
 grid_mesh('Cala',380,345,swell,'Fjord')
 
 
-def shore(x):
-    return 41.3+1.15*sin(x*.76)+.38*cos(2.55*x)
-
-
-def bluff(x,d):
-    slope=min(1,max(0,(d-shore(x))/10))
-    crest=.62+(-x-4)*.169+.187*sin(x*.93)+.21*cos(1.8*x+.27*d)
-    # Keep the leading mesh edge below the soundings, including wave troughs.
-    falloff=max(0,shore(x)-d)*.32+max(0,d-51.7)**2*.27+max(0,x+3.6)**2*.56
-    return -1.16+slope*crest+.089*sin(x+.79*d)+.023*cos(5*d-3*x)-falloff
-
-
-grid_mesh('Headland',300,103,lambda i,j: xyz(i*.12-37.6,39+j*.166,bluff(i*.12-37.6,39+j*.166)), 'Chalk bluff')
-
-# Dwellings arranged on short, winding streets with gardens in between.
-def casita(x,d):
-    w,l,h=rand(.28,.58),rand(.35,.62),rand(.14,.42)
-    angle=rand(-.64,.46)
-    p=xyz(x,d,bluff(x,d)+h)
-    def local(u,v,z):
-        return p+xyz(u*cos(angle)-v*sin(angle),u*sin(angle)+v*cos(angle),z)
-    # Carry the seaward corners down into the undulating rock.
-    foot=min(bluff(x+u*cos(angle)-v*sin(angle),d+u*sin(angle)+v*cos(angle))
-             for u in (-w/2,w/2) for v in (-l/2,l/2))
-    depth=max(h+.26,p.z-foot+.14)
-    box(p-up*(depth*.5),(w,l,depth),'Limewashed',0,angle-yaw)
-    if rand(0,1)>.32:
-        # Low, hipped roofs. The fascia sits just outside the stucco walls.
-        a,b=w*.56,l*.54
-        roof=[(-a,-b,0),(a,-b,0),(a,b,0),(-a,b,0),(-a*.53,0,.097),(a*.53,0,.097)]
-        mesh('Terracotta',[local(*v) for v in roof],[(0,1,5,4),(1,2,5),(2,3,4,5),(3,0,4)],'Pantiles')
-    else:
-        box(p,(w+.032,l+.032,.039),'Limewashed',0,angle-yaw)
-        box(local(-w*.2,.06,.051),(.11,.19,.086),'Limewashed',0,angle-yaw)
-    for offset in [-.24,.24]:
-        pane=choose(['Slate','Strip','Blue glass','Slate'])
-        box(local(w*offset,-l*.51,-.093),(.054,.019,.085),pane,0,angle-yaw)
-
-
-for j in range(6):
-    x=-30.2
-    while x<-4.9:
-        x+=rand(.44,.81)
-        d=max(shore(x)+1.25,43.16)+j*.83+.46*cos(x+1.76*j)+rand(-.21,.21)
-        if sin(x*1.67+j*.84)+rand(-.7,1.26)>.06 and (x<-6 or j<3):
-            casita(x,d)
-
-# A patchwork of olives, shrubs and tall cypress follows the coast.
-# Reuse one indexed mesh for the crowns across the village.
-grove=Random(202).uniform
-trees,faces,tints=[],[],[]
-def crown(p,w,h,kind):
-    k=len(trees)
-    axis=xyz(grove(-.26,.26)*w,grove(-.24,.24)*w,h)
-    trees.append(p-up*h)
-    n=7
-    for j,(r,z) in enumerate(((.76,-.61),(1,.03),(.71,.69))):
-        for i in range(n):
-            u=2*pi*i/n+j*.39
-            span=r*w*grove(.78,1.18)
-            trees.append(p+axis*(z+grove(-.19,.15))+xyz(span*cos(u),span*sin(u),0))
-            q=k+1+j*n+i
-            t=k+1+j*n+(i+1)%n
-            faces.append((k,t,q) if j==0 else (q-n,t-n,t,q))
-            tints.append(kind)
-    tip=len(trees)
-    trees.append(p+axis)
-    for i in range(n):
-        faces.append((tip-n+i,tip-n+(i+1)%n,tip))
-        tints.append(kind)
-
-for i in range(638):
-    x,d=rand(-31.5,-3.7),rand(42.3,52.1)
-    p=xyz(x,d,bluff(x,d))
-    if i%7==0 and d<49:
-        w=rand(.036,.061)
-        crown(p+up*.21,w*1.09,rand(.2,.46),0)
-    elif d>48 or cos(x*1.74+.66*d)>.25:
-        w=rand(.079,.178)
-        rod(p-up*.105,p+up*(w*.83),w*.097,'Olive bark',w*.04,5)
-        for j in range(5):
-            a=2.4*j+.44*i
-            origin=p+xyz(cos(a)*.56*w,sin(a)*.65*w,grove(.36,.94)*w)
-            crown(origin,w*grove(.47,.81),w*grove(.45,.87),int(grove(0,1)>.56))
-for i in range(716):
-    x,d=grove(-31.1,-4.85),grove(42.9,51.45)
-    if cos(1.481*x+2.31*d)+sin(.63*d+x)<-.58:continue
-    for j in range(3):
-        u=x+grove(-.13,.13)
-        v=d+grove(-.15,.15)
-        w=grove(.046,.117)
-        crown(xyz(u,v,bluff(u,v)+.012),w,w*grove(.4,.92),int(j!=1))
-mesh('Headland • pine and olive crowns',trees,faces,['Distant pines','Coastal scrub'],True,tints)
-
-# The campanario stands out above the row of whitewashed homes.
-p=xyz(-7.84,47.1,bluff(-7.84,47.1))
-box(p+up*.36,(.34,.34,1.12),'Limewashed',0,-yaw)
-box(p+up*.79,(.4,.4,.057),'Limewashed',0,-yaw)
-box(p+up*.992,(.23,.23,.19),'Slate',0,-yaw)
-for dx in [-.135,.135]:
-    for dy in [-.135,.135]:
-        box(p+xyz(dx,dy,.992),(.07,.07,.2),'Limewashed',0,-yaw)
-box(p+up*1.1,(.39,.39,.07),'Limewashed',0,-yaw)
-rod(p+up*1.127,p+up*1.34,.268,'Pantiles',.024,4)
-rod(p+up*1.32,p+up*1.45,.018,'Brass')
-lamp('Belfry',p+xyz(0,-.42,.711),3,.31,'ffd796',p+up*.94)
-for x in [-14.33,-9.88,-6.44,-5.18]:
-    lamp('Village lane',xyz(x,43.81,bluff(x,43.81)+.52),8,.26,'ffb776')
-
 # Sheltered harbour protected by a low arm of irregular limestone armour.
 def riprap(x,d,z,r):
     stone=rock(xyz(x,d,z),(r,r*1.14,r*rand(.45,.9)))
     stone.data.materials[0]=material('Breakwater')
 
 
-for i in range(154):
-    x=-19+i*.098
-    riprap(x,shore(x)+rand(.08,.64),-1.114,rand(.114,.347))
-for i in range(64):
-    x,d=rand(-4.92,-3.36),rand(42,51)
-    riprap(x,d,bluff(x,d),rand(.103,.313))
 box(xyz(10,39.3,-1.185),(18,.7,.39),'Breakwater',0,.122-yaw)
 for i in range(162):
     x=1+i*.111
@@ -936,3 +822,717 @@ for i in range(139):
         blooms.leaf(p,q,.013,1-yaw,0)
         blooms.leaf(q,tip,.039,-yaw,choose([1,4,4] if straw else [2,2,3]))
 blooms.flush('Wind • Sea lavender')
+
+# --- The bay behind the plant -------------------------------------------------------------
+#
+# The app hangs the painted sky across the back of the bay, 37 m behind the plant. The old town on its
+# rock, the hill on the left, the railway between them and the gas terminal are modelled in front of that.
+# The water goes on to its own horizon, and everything painted rises from that line. `u` is the place in
+# the frame (metres right of the middle), h the height above the horizon.
+
+import bmesh
+import numpy as np
+import backdrop as bd
+from city_kit import city_parts
+from civic import lathe, rings
+from hillside import C, S
+from mathutils.bvhtree import BVHTree
+
+group('12  •  Peñón')
+bd.air(dawn='c39fac', day='98bbdf', evening='c0a2ae', dusk='7c6590', night='273965')
+lens, sea = bd.Lens(), -1.1
+horizon = (.5-lens.see(0,57.5,sea)[1])*lens.rise
+whim = Random(1492)
+
+
+def tierra(name, soil, dust, rock_, seam, bush, haze, *, scrub=.62, cliff=(.84,.66)):
+    """Dry ground: earth and thyme on the level, bare limestone where it is steep."""
+    g = bd._Graph(surface(name,soil,.94))
+    lean = g.node('SeparateXYZ',g.node('NewGeometry').outputs['Normal']).outputs[2]
+    rough = g.math('MULTIPLY',g.math('SUBTRACT',g.noise(2.4),.5),.3)
+    steep = g.node('MapRange',g.math('ADD',lean,rough),*cliff,0.,1.).outputs[0]
+    level = g.blend(g.node('MapRange',g.noise(.62,4.),.38,.62,0.,1.).outputs[0],color(soil),color(dust))
+    level = g.blend(g.node('MapRange',g.noise(4.6,4.),.5,.58,0.,scrub).outputs[0],level,color(bush))
+    face = g.blend(g.node('MapRange',g.noise(1.,4.,(.7,.7,6.4)),.38,.62,0.,1.).outputs[0],color(rock_),color(seam))
+    g.set(g.bs.inputs['Base Color'],g.blend(steep,level,face))
+    lump = g.node('Bump')
+    g.set(lump.inputs['Height'],g.noise(3.1,5.))
+    lump.inputs['Strength'].default_value, lump.inputs['Distance'].default_value = .6, .12
+    g.set(g.bs.inputs['Normal'],lump.outputs[0])
+    bd._fade(material(name),haze,.1)
+    return name
+
+
+soils = [[],[]]
+
+
+def terrain(X, D, Z, mat):
+    """A height field from arrays, ordered like grid_mesh. Its steep faces keep their edges."""
+    nx, ny = X.shape
+    vs = [xyz(*p) for p in np.stack((X,D,Z),-1).reshape(-1,3).tolist()]
+    fs = [(i*ny+j,(i+1)*ny+j,(i+1)*ny+j+1,i*ny+j+1) for i in range(nx-1) for j in range(ny-1)]
+    k = len(soils[0])
+    soils[0].extend(vs)
+    soils[1].extend(tuple(k+q for q in f) for f in fs)
+    for face in mesh('Headland',vs,fs,mat,True).data.polygons:
+        face.use_smooth = face.normal.z > .8
+
+
+def ravines(X, D, seed, size=1.):
+    """Water-worn furrows, -1 at the bottom, that run down towards the viewer."""
+    bend = .5*bd._noise(X*.7,D*.7,seed+8)
+    h, a, b = bd._gullies(X/size+bend,D/size*.45,.18+0*X,1.+0*X,seed)
+    f, _, _ = bd._gullies(X/size*2.3,D/size,.3*a,1.+.3*b,seed+3)
+    return (.6*h+.4*f-.6)*(.75+.8*bd._noise(X*.42,D*.42,seed+5))
+
+
+def coastline(ring, X, D):
+    """Distance to a rounded outline, positive on land."""
+    for _ in range(3):
+        ring = [(a+t*(p-a),b+t*(q-b)) for (a,b),(p,q) in zip(ring,ring[1:]+ring[:1]) for t in (.25,.75)]
+    best, land = np.full(X.shape,1e9), np.zeros(X.shape,bool)
+    for (a,b),(p,q) in zip(ring,ring[1:]+ring[:1]):
+        u, v = p-a, q-b
+        t = np.clip(((X-a)*u+(D-b)*v)/(u*u+v*v),0,1)
+        best = np.minimum(best,np.hypot(X-a-t*u,D-b-t*v))
+        if v:
+            land ^= ((b > D) != (q > D)) & (X < a+u*(D-b)/v)
+    return np.where(land,best,-best)
+
+
+def stepped(H, step, share):
+    """Dry-stone terraces: level beds with a wall between them."""
+    k = np.floor(H/step)
+    f = H/step-k
+    return H*(1-share)+share*step*(k+.14*f+.86*np.clip((f-.72)/.28,0,1))
+
+
+# The old town climbs its rock from the harbour on the left. The far side drops sheer into the sea.
+X, D = np.meshgrid(np.linspace(-11.2,-2.5,112),np.linspace(29.4,36.25,81),indexing='ij')
+shore_ = coastline([(-10.1,31.7),(-9.,30.8),(-7.6,30.4),(-6.1,30.5),(-4.9,31.),(-3.9,31.9),(-3.4,33.2),(-3.3,34.8),(-3.6,35.7),
+                    (-4.6,36.1),(-6.5,36.2),(-8.4,36.2),(-9.8,35.9),(-10.5,35.),(-10.5,33.4)],X,D)+.13*bd._fractal(X*.9,D*.9,5,3)
+inland = np.maximum(0,shore_)
+i, j = X+5.7, D-35.
+r = np.hypot(i/np.where(i < 0,4.9,2.6),j/np.where(j < 0,5.,2.3))
+hill = 3.35*np.clip(1-r**(1.25+1.7*np.clip(i/1.6,0,1)),0,1)
+crag = .34+.8*np.clip((i+1.)/2.2,0,1)
+H = crag*(1-np.exp(-(inland/.26)**2))+hill*np.clip(shore_/.9,0,1)+np.minimum(0,shore_)*1.7
+H = stepped(H,.34,.7*np.clip((H-.5)/.4,0,1)*np.clip((3.3-H)/.5,0,1)*np.clip((.9-i)/.6,0,1))
+H += np.clip(inland,0,1)*(.07*bd._fractal(X*.7,D*.7,3,4)+.04*bd._fractal(X*2.1,D*2.1,7,3))
+H += .34*ravines(X,D,11,1.1)*np.clip((i+.2)/1.2,0,1)*np.exp(-((inland-.35)/.5)**2)
+summit = np.clip(1.75-np.hypot((X+5.75)/1.45,(D-35.05)/.8),0,1)
+H += (3.62-H)*summit*summit*(3-2*summit)
+terrain(X,D,sea+H,tierra('Peñón','b99c68','d3bb8c','cdb491','93795c','76804a',.05))
+
+# The hill on the left hides the horizon behind it. Olives stand on old terraces between its spurs.
+reach_ = -34.5 if wide else -23.5
+front = ((-44,28.6),(-32,29.6),(-28.5,30.),(-26,31.1),(-23.6,31.7),(-21.,30.9),(-18.8,31.6),(-17.2,32.7),(-15.2,33.7),(-14.1,34.7),(-14.4,35.7),(-14.9,36.7))
+X, D = np.meshgrid(np.linspace(reach_,-13.7,round((-13.7-reach_)/.095)),np.linspace(28.4,36.25,84),indexing='ij')
+shore_ = coastline([*front,(-20,41),(-44,41)],X,D)+.24*bd._fractal(X*.6,D*.6,15,3)
+inland = np.maximum(0,shore_)
+ends = np.interp(X,*zip(*front[:9],(-14.2,36)))
+climb = np.clip((D-ends)/(36.-np.minimum(ends,34.)),0,1)
+crest = np.interp(X,(-40,-30,-26,-23.4,-21,-18.6,-17.,-15.9,-15.,-14.),(5.1,5.3,5.6,4.8,5.1,4.6,4.2,3.4,2.4,1.))
+spur = bd._noise(X*.42+.16*D,D*0+3.,29)+.5*bd._noise(X*1.1-.2*D,D*.2,30)
+H = .45*(1-np.exp(-(inland/.3)**2))+np.minimum(crest*climb**(1.05-.5*spur),2.2*inland)+np.minimum(0,shore_)*1.7
+H += .55*spur*np.sin(pi*climb)*np.clip(inland,0,1)
+beds = np.clip(2.4*bd._noise(X*.24+5.,D*.4,21)+.5,0,1)*np.clip((H-.6)/.4,0,1)*np.clip((3.7-H)/.6,0,1)
+H = stepped(H,.38,.8*beds)
+H += np.clip(inland,0,1)*(.2*bd._fractal(X*.45,D*.45,13,4)+.06*bd._fractal(X*1.7,D*1.7,17,3))
+H += .5*ravines(X,D,23,2.2)*(1-beds)*np.clip(inland/.8,0,1)
+terrain(X,D,sea+H,tierra('Bancales','9d9156','bcab74','bda786','8b785d','74803f',.14,scrub=.8,cliff=(.6,.42)))
+tree_ = BVHTree.FromPolygons(*soils)
+
+
+def footing(x, d, sunk=0.):
+    hit = tree_.ray_cast(xyz(x,d,20),Vector((0,0,-1)))[0]
+    return (hit.z if hit else sea)-sunk
+
+
+# --- What people built there --------------------------------------------------------------
+
+WHITES = ('fbf5e9','f6ecda','f1e4cd','fbf7ef')
+TILES = ('b9694a','a85c40','c47a56')
+
+
+def cube(b, x, d, z, w, l, h, turn, wall, roof=None):
+    """A block without its underside. Returns a function that draws on its walls."""
+    c, s = cos(turn), sin(turn)
+    def at(u, v, q):
+        return x+u*c-v*s, d+u*s+v*c, z+q
+    vs = [at(u*w/2,v*l/2,q) for q in (0,h) for u,v in ((-1,-1),(1,-1),(1,1),(-1,1))]
+    b.add(vs,[(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],wall)
+    b.add(vs[4:],[(0,1,2,3)],roof or wall)
+
+    def pane(side, u, q, a, e, mat):
+        # side 0 looks towards the viewer, 1 to the right, -1 to the left
+        k = .012
+        p = [(u-a/2,q),(u+a/2,q),(u+a/2,q+e),(u-a/2,q+e)]
+        b.face([at(i,-l/2-k,j) if not side else at(side*(w/2+k),side*i,j) for i,j in p],mat)
+    pane.at = at
+    return pane
+
+
+def casa(b, x, d, w, l, h, turn, wall, *, tiled=True, lit=.42, z=None):
+    """A whitewashed house with a few small windows, some of them lit at night."""
+    z = min(footing(x+a*w,d+c*l) for a in (-.45,0,.45) for c in (-.45,.45)) if z is None else z
+    pane = cube(b,x,d,z-.14,w,l,h+.14,turn,wall,whim.choice(('e6d3b8','efe2cd','d9c4a8')))
+    for side, wide_ in ((0,w),(-1,l),(1,l)):
+        n = max(1,round(wide_/.26))
+        for i in range(n):
+            for floor in range(1 if h < .46 else 2):
+                if whim.random() < .3:
+                    continue
+                mat = bd._spark('ffb868',3.4) if whim.random() < lit else whim.choice(('4b545c','3f6a74','5a5148'))
+                pane(side,(i+.5-n/2)*wide_/n+whim.uniform(-.03,.03),.24+.23*floor,.08,.15,mat)
+    if tiled:
+        a, e, t = w/2+.035, l/2+.035, h+.14
+        ridge = [(-a+e*.9,0),(a-e*.9,0)] if w > l else [(0,-e+a*.9),(0,e-a*.9)]
+        vs = [pane.at(u,v,t) for u,v in ((-a,-e),(a,-e),(a,e),(-a,e))]+[pane.at(u,v,t+.42*min(a,e)) for u,v in ridge]
+        b.add(vs,[(0,1,5,4),(2,3,4,5),(1,2,5),(3,0,4)] if w > l else [(0,1,4),(1,2,5,4),(2,3,5),(3,0,4,5)],whim.choice(TILES))
+    return z+h
+
+
+taken = []
+
+
+def free(x, d, r):
+    if any(hypot(x-p,(d-q)*1.15) < r+t for p,q,t in taken):
+        return False
+    taken.append((x,d,r))
+    return True
+
+
+church_, castle_ = (-8.55,34.1), (-5.75,35.05)
+taken += [(*church_,.72),(castle_[0]-.7,castle_[1],.75),(castle_[0]+.6,castle_[1],.75)]
+b = city_parts()
+for row in range(11):
+    d0 = 31.05+.43*row
+    for k in range(17):
+        x, d = -10.2+.43*k+whim.uniform(-.13,.13)+.2*(row%2), d0+whim.uniform(-.1,.1)
+        w, l, h = whim.uniform(.34,.56), whim.uniform(.34,.5), whim.choice((.28,.33,.38,.46,.52))
+        low = min(footing(x+a*w,d+c*l) for a in (-.5,.5) for c in (-.5,.5))
+        high = max(footing(x+a*w,d+c*l) for a in (-.5,.5) for c in (-.5,.5))
+        if low < sea+.28 or high-low > .62 or low > sea+3.1 or whim.random() < .07 or not free(x,d,.44*w):
+            continue
+        turn = .1*(x+6.4)+whim.uniform(-.16,.16)
+        casa(b,x,d,w,l,h+min(.2,high-low),turn,whim.choice(WHITES) if whim.random() < .86 else whim.choice(('e6bf8c','dfc49a','d9a588')),
+             tiled=whim.random() < .6)
+bd.put(b,'Pueblo viejo',0,0,0,haze=.07)
+
+# The church stands on the left shoulder, so its bell tower shows against the bay.
+b = city_parts()
+base = min(footing(church_[0]+a,church_[1]+c) for a in (-.6,0,.6) for c in (-.3,.3))
+pane = cube(b,.22,0,-.3,1.2,.66,1.02,0,'fbf5e9')
+for a in (-.4,-.1,.2,.5):
+    pane(0,a-.05,.62,.08,.2,bd._spark('ffb868',4.))
+b.add([(p,q,e) for p in (-.42,.88) for q,e in ((-.38,.7),(0,1.),(.38,.7))],[(0,3,4,1),(1,4,5,2),(3,5,4),(0,1,2)],'b9694a')
+pane = cube(b,-.52,-.16,-.3,.42,.42,2.02,0,'fbf5e9')
+for side in (-1,0,1):
+    for a in (-.09,.09):
+        pane(side,a,1.6,.09,.24,bd._spark('ffc27a',5.))
+pane(0,0,1.12,.1,.18,'5a4632')
+pane(0,0,.3,.16,.36,'5a4632')
+for e,w in ((.74,.46),(1.24,.47),(1.72,.5)):
+    b.block(-.52,-.16,e,w,w,.05,'dfb98c')
+lathe(b,-.52,-.16,[(1.74,.24),(1.8,.22),(2.12,.02)],'2f8f96',8,pi/8)
+b.vertical(-.52,-.16,2.1,2.32,.012,'4c4d52',n=4)
+b.block(-.52,-.16,2.24,.09,.014,.014,'4c4d52')
+bd.put(b,'Iglesia',*church_,base,.12,haze=.07,flood=.45)
+
+# A Moorish fort on the summit. Half of its walls have come down.
+b = city_parts()
+TAPIA, WORN = 'd8b98c', 'c3a077'
+
+
+def wall_(a, c, h0, h1, t=.1, ragged=0.):
+    """A battlemented wall between two plan points. A ruin loses its crest."""
+    n = max(2,round(hypot(c[0]-a[0],c[1]-a[1])/.13))
+    ux, uy = (c[0]-a[0])/n, (c[1]-a[1])/n
+    s = hypot(ux,uy)
+    vx, vy = -uy/s*t/2, ux/s*t/2
+    tops = [h0+(h1-h0)*k/n-ragged*whim.random()*sin(pi*k/n) for k in range(n+1)]
+    vs = [(a[0]+ux*k+e*vx,a[1]+uy*k+e*vy,q) for k,top in enumerate(tops) for e,q in ((-1,-.5),(1,-.5),(1,top),(-1,top))]
+    fs = [(4*k+i,4*k+(i+1)%4,4*k+4+(i+1)%4,4*k+4+i) for k in range(n) for i in range(1,4)]
+    b.add(vs,fs+[(0,1,2,3),(4*n+3,4*n+2,4*n+1,4*n)],WORN if ragged else TAPIA)
+    if not ragged:
+        for k in range(n):
+            q = (tops[k]+tops[k+1])/2
+            b.block(a[0]+ux*(k+.5),a[1]+uy*(k+.5),q+.035,.066,.066,.07,TAPIA)
+
+
+def torre(x, y, w, h, mat=TAPIA, broken=False):
+    pane = cube(b,x,y,-.5,w,w,h+.5,0,mat,'a98660')
+    if broken:
+        b.add([(x-w/2,y-w/2,h),(x-.1*w,y-w/2,h),(x-w/2,y+w/2,h),(x-w/2,y-w/2,h+.32),(x-w/2,y+w/2,h+.2)],
+              [(0,1,3),(0,3,4,2),(1,2,4,3)],mat)
+        return
+    n = max(3,round(w/.12))
+    for k in range(n):
+        e = ((k+.5)/n-.5)*w
+        for p,q in ((e,-w/2+.03),(e,w/2-.03),(-w/2+.03,e),(w/2-.03,e)):
+            b.block(x+p,y+q,h+.04,.062,.062,.08,mat)
+    pane(0,0,h+.5-.26,.05,.14,'5a4632')
+    pane(1,0,h+.5-.26,.05,.14,'5a4632')
+
+
+ring = [(-1.45,-.42),(-.35,-.66),(.8,-.6),(1.3,.12),(.55,.55),(-1.15,.42)]
+wall_(ring[0],ring[1],.34,.4)
+wall_(ring[1],ring[2],.4,.36,ragged=.2)
+wall_(ring[2],ring[3],.42,.26,ragged=.3)
+wall_(ring[3],ring[4],.3,.5,ragged=.3)
+wall_(ring[4],ring[5],.5,.42)
+wall_(ring[5],ring[0],.42,.34)
+torre(*ring[0],.34,.72)
+torre(*ring[1],.3,.6)
+torre(*ring[2],.4,.86)
+torre(*ring[3],.34,.4,WORN,True)
+torre(.05,.24,.52,1.3,'dfc399')
+torre(*ring[5],.32,.74)
+torre(-.62,-.02,.3,.52,WORN,True)
+b.vertical(.05,.24,1.3,1.74,.011,'8d8a86',n=4)
+b.face([(.06,.24,1.72),(.31,.24,1.68),(.31,.24,1.56),(.06,.24,1.59)],'c5452f')
+b.face([(.06,.242,1.59),(.31,.242,1.56),(.31,.242,1.68),(.06,.242,1.72)],'c5452f')
+bd.put(b,'Alcazaba',*castle_,footing(*castle_)-.02,-.06,haze=.07,flood=.36)
+# Its outer wall follows the slope down to the left. Only stumps are left of it.
+b = city_parts()
+way = [(-7.3,34.75),(-7.75,34.2),(-7.7,33.5),(-7.35,32.9),(-6.7,32.55)]
+for k,((x,d),(p,q)) in enumerate(zip(way,way[1:])):
+    n = 5
+    for i in range(n):
+        u, v = x+(p-x)*(i+.5)/n, d+(q-d)*(i+.5)/n
+        cube(b,u,v,footing(u,v)-.3,hypot(p-x,q-d)/n+.01,.1,.3+whim.uniform(.16,.42),atan2(q-d,p-x),WORN)
+    cube(b,p,q,footing(p,q)-.3,.25,.25,.3+whim.uniform(.4,.62),.1,TAPIA)
+bd.put(b,'Muralla',0,0,0,haze=.07)
+
+# A stone viaduct carries the coast railway from tunnel to tunnel across the strait.
+x0, x1, d = -14.95, -9.75, 35.5
+bd.put(bd.bridge(x1-x0,1.95,'stone',spans=7,width=.36,stone='cdb088',lights=False),'Viaducto',(x0+x1)/2,d,sea,0,haze=.1)
+b = city_parts()
+for x in (x0-.1,x1+.1):
+    cube(b,x,d,sea+1.4,.5,.66,1.15,0,'bfa27a')
+    b.add([(x+.253*s,d+.17*cos(a),sea+1.86+.2*sin(a)+.24) for s in ((1,) if x < -12 else (-1,)) for a in (k*pi/6 for k in range(7))]
+          +[(x+(.253 if x < -12 else -.253),d+e,sea+1.8) for e in (-.17,.17)],[(0,1,2,3,4,5,6,7,8)],'2f2a28')
+bd.put(b,'Túneles',0,0,0,haze=.08)
+
+# The harbour under the town: sheds, two cranes, boats at the quay and a jetty of yachts.
+group('12  •  Puerto')
+bd._fade(surface('Escollera','a8957a',.95,texture=('6b5a4a',(1.6,1.6,2.2),.12)),.04)
+quay_z = sea+.34
+b = city_parts()
+quay = [(-7.6,29.5),(-4.4,30.),(-3.7,31.),(-4.,32.4),(-8.6,31.9),(-8.7,30.2)]
+mid = (sum(p[0] for p in quay)/6,sum(p[1] for p in quay)/6)
+rings(b,[[(x+(x-mid[0])*k,d+(d-mid[1])*k,z) for x,d in quay] for z,k in ((sea-.7,.1),(quay_z-.1,0))],'Escollera')
+rings(b,[[(x+(x-mid[0])*.012,d+(d-mid[1])*.012,z) for x,d in quay] for z in (quay_z-.1,quay_z+.02)],'cfc0a6')
+for x,d,w in ((-5.35,30.95,1.15),(-6.75,30.85,1.05)):
+    pane = cube(b,x,d,quay_z,w,.46,.34,.13,'efe2cd')
+    for k in range(4):
+        pane(0,(k-1.5)*w/4.3,.03,.15,.2,bd._spark('ffc27a',3.) if k%2 else '3f6a74')
+    a, e = w/2+.03, .26
+    b.add([pane.at(p,q,t) for p,q,t in ((-a,-e,.34),(a,-e,.34),(a,e,.34),(-a,e,.34),(-a,0,.46),(a,0,.46))],
+          [(0,1,5,4),(2,3,4,5),(1,2,5),(3,0,4)],'a85c40')
+b.block(-9.35,29.35,sea+.13,1.9,.17,.06,'a88d6a')
+for k in range(5):
+    b.vertical(-10.2+.42*k,29.35,sea-.4,sea+.2,.03,'7d6a52',n=5)
+bd.put(b,'Muelle',0,0,0,haze=.05)
+for x,d,h,turn,tone in ((-4.75,30.4,1.75,2.5,'d8a53a'),(-7.7,29.95,1.6,.5,'3c7f8f')):
+    bd.put(bd.crane(h,'slewing',tone=tone),'Grúa',x,d,quay_z,turn,haze=.04)
+
+
+def barca(b, x, d, turn, l, tone, line, *, cabin=True, mast=.5, z=sea-.02):
+    """A fishing boat, bow towards its local +x."""
+    c, s = cos(turn), sin(turn)
+    def at(p, q, h):
+        return x+l*(p*c-q*s), d+l*(p*s+q*c), z+l*h
+    plan = ((-.5,-.13),(-.1,-.17),(.25,-.13),(.5,0),(.25,.13),(-.1,.17),(-.5,.13))
+    for (h0,f0),(h1,f1),mat in (((-.05,.8),(.12,.98),tone),((.12,1.),(.165,1.04),line)):
+        rings(b,[[at(p*f,q*f,h+(.07*p if p > .3 and h > 0 else 0)) for p,q in plan] for h,f in ((h0,f0),(h1,f1))],mat)
+    if cabin:
+        pane = cube(b,*at(-.18,0,.16),.24*l,.17*l,.2*l,turn,'fbf5e9')
+        pane(0,0,.1*l,.17*l,.06*l,bd._spark('ffd9a0',3.) if whim.random() < .6 else '3b4650')
+    if mast:
+        b.tube(at(.06,0,.12),at(.05,0,.12+mast),.011*l,'8a6d52',n=4)
+        b.tube(at(.06,0,.2),at(.34,0,.12+.8*mast),.008*l,'8a6d52',n=3)
+
+
+b = city_parts()
+for x,d,turn,tone,line in ((-7.,29.15,.17,'f4efe4','2f7f9e'),(-6.05,29.35,.2,'2f6f8f','f4efe4'),(-5.15,29.5,2.95,'f4efe4','b8503a'),
+                           (-3.35,30.6,1.2,'3b7f6a','f4efe4')):
+    barca(b,x,d,turn,.8,tone,line)
+for k in range(8):
+    # Yachts on both sides of the jetty, moored stern to.
+    x, near = -10.1+.42*(k//2)+.12*(k%2), k%2
+    turn = -pi/2 if near else pi/2
+    barca(b,x,29.35+(-.42 if near else .42),turn+whim.uniform(-.06,.06),.62,'fbf7ef',whim.choice(('2f5f86','b8503a','fbf7ef')),cabin=False,mast=0)
+    y = 29.35+(-.44 if near else .44)
+    b.vertical(x,y,sea+.05,sea+whim.uniform(.95,1.3),.012,'eceae4',n=4)
+    b.tube((x,y,sea+.24),(x,y+(-.2 if near else .2),sea+.24),.013,'eceae4',n=4)
+bd.put(b,'Barcos en el puerto',0,0,0,haze=.04)
+
+# Boats out in the bay.
+group('12  •  Bahía')
+b = city_parts()
+for x,d,turn,l,tone,line in ((-7.9,21.6,.35,1.35,'f4efe4','b8503a'),(-9.6,25.6,2.7,1.15,'2f6f8f','f4efe4'))+(
+        ((23.6,19.,2.8,1.4,'f4efe4','2f7f9e'),(-23.9,24.6,.3,1.3,'f4efe4','b8503a')) if wide else ()):
+    barca(b,x,d,turn,l,tone,line,mast=.55)
+bd.put(b,'Traíñas',0,0,0,haze=.03)
+for x,d,l,turn in ((-4.6,25.4,1.25,.3),)+(((-25.6,19.6,1.6,.25),(25.6,27.6,1.5,2.9)) if wide else ()):
+    bd.put(bd.ship(l,'sail'),'Vela',x,d,sea,turn,haze=.03)
+
+# --- The gas terminal ------------------------------------------------------------------------
+#
+# A carrier with four round tanks lies at the jetty inside the breakwater. Its cargo goes into the white
+# storage tanks on the quay.
+
+group('12  •  Terminal de gas')
+
+
+def rounded(ob, limit=26):
+    """Shade tanks and domes as round: faces that meet at a small angle share their light."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    for edge in bm.edges:
+        edge.smooth = len(edge.link_faces) == 2 and edge.calc_face_angle() < radians(limit)
+    for face in bm.faces:
+        face.smooth = any(edge.smooth for edge in face.edges)
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+off = 1.3 if wide else 0.
+quay_z = sea+.5
+b = city_parts()
+quay = [(15.9,32.9),(31.,32.4),(31.,35.65),(15.6,35.65),(15.3,34.5)]
+rings(b,[[(x+off+(x-23)*k,d+(d-34.2)*k,z) for x,d in quay] for z,k in ((sea-.7,.05),(quay_z-.12,0))],'Escollera')
+rings(b,[[(x+off+(x-23)*.004,d+(d-34.2)*.014,z) for x,d in quay] for z in (quay_z-.12,quay_z+.02)],'cfc0a6')
+r = 1.05
+for x in (17.2,19.65,22.1)+((24.55,) if wide else ()):
+    x, d, z = x+off, 34.7, quay_z+.02
+    lathe(b,x,d,[(z,r*1.07),(z+.1,r*1.07)],'a9a198',28)
+    lathe(b,x,d,[(z+.1,r),(z+1.2,r)],'f3efe4',28,caps=False)
+    lathe(b,x,d,[(z+1.2,r*1.02),(z+1.3,r*1.02)],'Coastal blue',28,caps=False)
+    lathe(b,x,d,[(z+1.3+.34*sin(t),r*cos(t)) for t in (0,.3,.6,.9,1.2,1.5)],'f3efe4',28)
+    lathe(b,x,d,[(z+1.62,.17),(z+1.74,.17)],'9daeb7',8)
+    b.block(x+.62,d-.92,z+.72,.05,.05,1.45,'9daeb7')
+    b.block(x+.5,d-.8,z+1.42,.44,.05,.05,'9daeb7')
+    b.block(x+.62,d-.92,z+1.48,*([.06]*3),bd._spark('ffd9a0',7.))
+rounded(bd.put(b,'Depósitos de gas',0,0,0,haze=.06))
+
+# The jetty, with its loading arms between the ship and the quay.
+b = city_parts()
+deck, jx, jd = sea+.62, 12.4+off, 35.5
+b.block((jx+15.8+off)/2,jd,deck,15.8+off-jx,.42,.07,'cfc6b8')
+b.block(jx,jd,deck,1.9,.62,.1,'cfc6b8')
+for x in (jx-.8,jx,jx+.8,jx+1.7,jx+2.6):
+    for s in (-.18,.18):
+        b.vertical(x,jd+s,sea-.5,deck,.045,'8f877e',n=6)
+for s,mat in ((-.1,'9daeb7'),(.06,'Coastal blue')):
+    b.tube((jx,jd+s,deck+.11),(16.4+off,jd+s,deck+.11),.04,mat,n=6)
+for k,mat in enumerate(('9daeb7','Coastal blue','9daeb7')):
+    x = jx-.45+.45*k
+    b.vertical(x,jd-.05,deck,deck+.62,.045,mat,n=7)
+    b.tube((x,jd-.05,deck+.6),(x+.04,jd+.1,deck+1.28),.032,mat,n=6)
+    b.tube((x+.04,jd+.1,deck+1.28),(x+.02,jd-.72,deck+.86),.028,mat,n=6)
+for s in (-1,1):
+    lathe(b,jx+2.*s,jd-.25,[(sea-.4,.12),(deck-.1,.12),(deck-.1,.18),(deck,.18)],'b7ab9b',8)
+bd.put(b,'Pantalán',0,0,0,haze=.06)
+
+b = city_parts()
+l, w = 6.7, 1.16
+plan = ((-.5,-.36),(-.47,-.47),(.26,-.5),(.4,-.34),(.47,-.14),(.5,0),(.47,.14),(.4,.34),(.26,.5),(-.47,.47),(-.5,.36))
+
+
+def casco(rows, mat, caps=True):
+    rings(b,[[(x*l+(x > .3)*z*2.1*(x-.3),y*w*k,z) for x,y in plan] for z,k in rows],mat,caps)
+
+
+casco(((-.3,.9),(.05,.955),(.09,.96)),'5d6b74')
+casco(((.09,.961),(.44,.99)),'a5402f',False)
+casco(((.44,.992),(.52,1.),(.53,.97)),'f4f1ea')
+for x in (-1.05,.1,1.25,2.25):
+    r = .56 if x < 2 else .46
+    lathe(b,x,0,[(.5,r*1.02),(.66,r*1.02)],'d9d3c6',18,caps=False)
+    lathe(b,x,0,[(.62+r*sin(t),r*cos(t)) for t in (.05,.3,.55,.8,1.05,1.3,1.5)],'f1e7d2',18)
+    b.vertical(x,0,.6+r,.7+r,.05,'9daeb7',n=6)
+b.block(.6,-.03,1.26,3.4,.07,.03,'9daeb7')
+b.vertical(2.9,0,.5,1.35,.02,'f4f1ea',n=5)
+z = .52
+for k,(a,q,t) in enumerate(((.92,.92,.2),(.84,.86,.19),(.78,.82,.19),(.72,.82,.19),(.62,1.08,.2))):
+    b.block(-2.42+.03*k,0,z+t/2,a,q*w,t,'f8f5ee')
+    b.block(-2.42+.03*k,0,z+t*.55,a+.012,q*w+.012,.05 if k < 4 else .08,bd._spark('ffd08a',2.6) if k in (1,2,3) else '3b4650')
+    z += t
+b.block(-3.04,0,1.02,.28,.42,.98,'f8f5ee')
+b.block(-3.04,0,1.36,.29,.43,.16,'Coastal blue')
+b.vertical(-2.36,0,z,z+.42,.018,'f8f5ee',n=4)
+b.block(-2.36,0,z+.28,.03,.34,.03,'f8f5ee')
+b.block(-2.36,0,z+.43,*([.045]*3),bd._spark('ffe2b0',8.))
+# The bow points to the left, out of the harbour.
+rounded(bd.put(b,'Metanero',jx-.05,34.3,sea+.01,pi+.03,haze=.06))
+
+# --- Power lines -------------------------------------------------------------------------------
+
+
+def poste(b, x, d, z, h, turn, mat='6c767c'):
+    """A lattice pylon. Returns the six ends of its cross-arms."""
+    c, s = cos(turn), sin(turn)
+    def at(p, q, t):
+        return x+h*(p*c-q*s), d+h*(p*s+q*c), z+h*t
+    feet = ((-1,-1),(1,-1),(1,1),(-1,1))
+    rows = [(0,.12),(.3,.075),(.58,.036),(1.,.012)]
+    for (t0,r0),(t1,r1) in zip(rows,rows[1:]):
+        for k,(p,q) in enumerate(feet):
+            b.tube(at(p*r0,q*r0,t0),at(p*r1,q*r1,t1),.0115*h,mat,n=3)
+            i, j = feet[(k+1)%4]
+            if t1 < 1.:
+                b.tube(at(p*r0,q*r0,t0),at(i*r1,j*r1,t1),.0075*h,mat,n=3)
+                b.tube(at(i*r0,j*r0,t0),at(p*r1,q*r1,t1),.0075*h,mat,n=3)
+    ends = []
+    for t,a in ((.62,.17),(.76,.21),(.9,.15)):
+        for side in (-1,1):
+            b.tube(at(0,0,t),at(side*a,0,t),.0095*h,mat,n=3)
+            b.tube(at(0,0,t+.05),at(side*a,0,t),.008*h,mat,n=3)
+            ends.append(at(side*a,0,t-.045))
+    return ends
+
+
+def cables(b, one, two, sag, r):
+    for p,q in zip(one,two):
+        way = [tuple(i+(j-i)*k/7-(sag*4*k/7*(1-k/7) if e == 2 else 0) for e,(i,j) in enumerate(zip(p,q))) for k in range(8)]
+        for i,j in zip(way,way[1:]):
+            b.tube(i,j,r,'6f7a82',n=3)
+
+
+# From the cooling bank across the water to the hill on the left, and on into the mountains.
+b = city_parts()
+ends = [poste(b,x,d,footing(x,d)-.05,h,turn) for x,d,h,turn in ((-15.75,33.9,2.7,.95),(-18.1,35.4,2.5,1.15))]
+start = [(-14.4+.3*(k%2),12.4,.9+.45*(k//2)) for k in range(6)]
+cables(b,start,ends[0],1.1,.011)
+cables(b,ends[0],ends[1],.12,.011)
+bd.put(b,'Línea de alta tensión',0,0,0,haze=.08)
+
+# --- Trees ---------------------------------------------------------------------------------------
+#
+# Umbrella pines around the fort and on the crest, olives along the terraces, cypresses among the houses.
+
+grove = Random(202).uniform
+crowns, leaves, tints, trunks = [], [], [], city_parts()
+
+
+def copa(x, d, z, w, h, kind, n=7):
+    """One small crown. It shares its vertices like the crowns of the old grove."""
+    k = len(crowns)
+    crowns.append(xyz(x,d,z-h))
+    for j,(r,q) in enumerate(((.76,-.61),(1,.03),(.71,.69))):
+        for i in range(n):
+            a = 2*pi*i/n+j*.39
+            span = r*w*grove(.78,1.18)
+            crowns.append(xyz(x+span*cos(a),d+span*sin(a),z+h*(q+grove(-.19,.15))))
+            p, t = k+1+j*n+i, k+1+j*n+(i+1)%n
+            leaves.append((k,t,p) if j == 0 else (p-n,t-n,t,p))
+            tints.append(kind)
+    tip = len(crowns)
+    crowns.append(xyz(x,d,z+h))
+    for i in range(n):
+        leaves.append((tip-n+i,tip-n+(i+1)%n,tip))
+        tints.append(kind)
+
+
+def pino(x, d, h):
+    z, lean = footing(x,d), grove(-.12,.12)*h
+    trunks.tube((x,d,z-.05),(x+lean,d,z+.72*h),.045*h,'Olive bark',.028*h,n=5)
+    for k in range(6):
+        a, r = 2.4*k, .24*h if k else 0
+        copa(x+lean+r*cos(a),d+r*sin(a),z+h*(.8 if k else .9)+grove(-.03,.03)*h,h*grove(.2,.27),.13*h,0)
+
+
+for x,d,h in ((-7.35,35.3,.85),(-7.05,35.6,.95),(-4.05,34.9,.9),(-3.95,35.5,.8),(-4.35,34.3,.75),(-7.75,35.,.7),(-9.6,35.2,.7)):
+    pino(x,d,h)
+for k in range(26 if wide else 11):
+    x = grove(reach_+.5,-15.6)
+    d = 35.7-grove(0,1.4)
+    if footing(x,d) > sea+2.4:
+        pino(x,d,grove(.7,1.15))
+for k in range(3600 if wide else 1700):
+    x, d = grove(reach_+.2,-14.6), grove(30.,35.85)
+    z = footing(x,d)
+    olives, thicket = (float(bd._noise(np.array(x*p+q),np.array(d*r),n)) for p,q,r,n in ((.24,5.,.4,21),(.9,2.,1.1,33)))
+    t = ((z-sea)/.38)%1
+    if z < sea+.6 or (not .14 < t < .55 if olives > 0. else thicket < .08) or not free(x,d,.11 if olives > 0. else .05):
+        continue
+    w = grove(.1,.15) if olives > 0. else grove(.07,.21)
+    copa(x,d,z+(.85 if olives > 0. else .3)*w,w,(.85 if olives > 0. else .62)*w,1 if olives > 0. or thicket < .3 else 0)
+for k in range(900):
+    x, d = grove(-10.4,-3.3), grove(30.7,35.85)
+    z = footing(x,d)
+    if z < sea+.3 or not free(x,d,.075):
+        continue
+    if k%6 == 0:
+        copa(x,d,z+.24,.055,grove(.24,.36),0)
+    else:
+        w = grove(.06,.13)
+        copa(x,d,z+.5*w,w,.75*w,int(grove(0,1) > .5))
+for name in ('Distant pines','Coastal scrub'):
+    bd._fade(material(name),(30.,.05,37.,.16),.1)
+mesh('Headland • pine and olive crowns',crowns,leaves,['Distant pines','Coastal scrub'],True,tints)
+trunks.draw('Olive bark',0,0,0)
+
+# A few white farms on the terraces and a row of fishermen's houses at the water.
+b = city_parts()
+for x,d in [(-16.9,33.3),(-17.5,33.),(-18.1,32.75),(-18.8,32.5),(-19.5,32.3),(-20.2,32.1),(-21.,32.),(-17.4,34.6),(-19.8,34.9)]+(
+        [(-21.8,31.8),(-22.6,31.7),(-23.4,31.6),(-24.3,31.5),(-25.2,31.3),(-23.1,33.4),(-25.9,34.2),(-28.2,32.6),(-22.,35.3),(-27.2,35.4),(-30.4,33.8)] if wide else []):
+    w = whim.uniform(.45,.7)
+    while min(footing(x+a*w,d+c) for a in (-.5,.5) for c in (-.25,.25)) < sea+.2:
+        d += .1
+    drop = footing(x,d+.2)-min(footing(x+a*w,d-.2) for a in (-.5,0,.5))
+    casa(b,x,d,w,whim.uniform(.4,.5),whim.choice((.36,.42,.5))+max(0,min(.4,drop)),whim.uniform(-.2,.1),whim.choice(WHITES),tiled=whim.random() < .7)
+bd.put(b,'Cortijos',0,0,0,haze=.09)
+
+for x,d,z,power,size in ((-6.1,30.35,-.05,17,.3),(-4.6,30.7,-.05,13,.3),(-9.,29.5,.05,9,.26),(-7.5,32.2,.75,15,.3),(-6.2,33.1,1.4,15,.3),(-8.95,33.3,1.,13,.3),
+                         (12.9+off,35.15,.3,12,.3),(18.4+off,33.4,.35,20,.35),(20.9+off,33.4,.35,16,.35),(-18.6,31.95,-.1,13,.3)):
+    lamp('Farola',xyz(x,d,z),power,size,'ffb469')
+
+# --- The painted distance ---------------------------------------------------------------------
+#
+# The water ends 57 m behind the plant and the sky of this scene stands at 79 m. The ranges fit in between.
+# The valley of the Guadalfeo opens under the evening sun. Right of it the coast ranges climb towards the
+# snow of the Sierra Nevada, and all of them run out into the sea.
+
+group('12  •  Sierra Nevada')
+nearer = []
+
+
+def sierra(name, d, deep, haze, line, left=-99., right=99., **options):
+    """A range that rises from the sea between `left` and `right`, folded into `deep` metres of depth."""
+    options = dict(dict(rugged=.62,treeline=1.05,extent=24. if wide else 16.5,rock=('a49286','7f7070'),cover=('75805c','988e62'),mist=.2,detail=.9),**options)
+    found = bd.mountains(name,line,d,.5-horizon/lens.rise,haze=haze,**options)
+    squeeze = deep/(d-found.points[...,1].min())
+
+    def fold(p):
+        # Slide along the line of sight, so the picture stays the same.
+        u, top = lens.see(*p)
+        q = d-(d-p[1])*squeeze
+        x, z = lens.at(u,top,q)
+        return (x,q,z), u, (.5-top)*lens.rise-horizon
+
+    for i in range(found.points.shape[0]):
+        for j in range(found.points.shape[1]):
+            found.points[i,j] = fold(found.points[i,j])[0]
+    form, ob = bmesh.new(), sc.objects['Valley • '+name]
+    form.from_mesh(ob.data)
+    gone = []
+    for v in form.verts:
+        p, u, shown = fold((C*v.co.x-S*v.co.y,S*v.co.x+C*v.co.y,v.co.z))
+        v.co = xyz(*p)
+        before, own = (max((float(np.interp(u,r.us,r.heights)) for r in rows),default=0.) for rows in (nearer,[found]))
+        if not left < u < right or before > .5 and shown < min(before,own)-1.1:
+            gone.append(v)
+    bmesh.ops.delete(form,geom=gone,context='VERTS')
+    form.to_mesh(ob.data)
+    form.free()
+    nearer.append(found)
+    return found
+
+
+coast, middle, high = dict(seed=5), dict(sky=.16,seed=8,cover=('5d6f50','7f8259'),mist=.26), dict(rugged=.85,sky=.3,mist=.34,treeline=.4,
+    rock=('a79fab','857f90'),cover=('8f8a8e','9c9490'),seed=21)
+if wide:
+    near = sierra('Sierra del Chaparral',63.5,5.3,.32,[(-21,2.2),(-17.5,2.3),(-15.5,1.9),(-13.4,1.6),(-11.4,1.2),(-9.8,.6),(-8.8,.2),(-7.7,.1),(-6.7,.3),
+        (-5.2,.95),(-3.6,1.5),(-2.,1.2),(-.4,.8),(1.4,1.1),(3.2,.9),(5.2,.55),(6.8,.25),(7.8,.0),(9.2,-.9)],right=9.1,**coast)
+    sierra('Los Guájares',70.,5.8,.43,[(-21,3.3),(-18.2,3.6),(-15.8,3.),(-13.4,2.4),(-11.2,1.4),(-9.6,.5),(-8.6,.0),(-7.7,-.1),(-6.8,.15),(-5.6,1.4),(-4.3,2.5),
+        (-3.,2.1),(-1.4,1.5),(.4,2.1),(2.,2.7),(3.6,2.1),(5.2,1.9),(6.8,1.2),(8.4,.5),(9.6,.0),(11.,-.9)],right=10.9,**middle)
+    sierra('Sierra Nevada',78.,7.,.59,[(-21,3.4),(-17,4.1),(-14.4,3.4),(-12,2.2),(-10,.6),(-8.8,.0),(-7.7,-.3),(-7.,.0),(-6.,1.4),(-4.4,2.9),(-2.6,4.),(-2.,3.6),(-.4,3.8),(1.4,4.4),
+        (2.6,4.45),(4.,4.),(5.2,4.1),(5.9,3.5),(7.6,2.6),(9.,1.5),(10.4,.6),(11.2,.0),(12.4,-1.1)],right=12.2,snow=2.5,**high)
+    cape = sierra('Cabo Sacratif',63.,4.6,.22,[(12.2,-.5),(12.7,.15),(13.2,.5),(14,.66),(15.4,.75),(16.8,1.),(18.2,1.3),(19.4,1.45),(21,1.6)],left=12.4,rugged=.5,seed=3)
+    isles = [(11.35,.62,.4),(12.2,.26,.17)]
+else:
+    near = sierra('Sierra del Chaparral',63.5,5.3,.32,[(-14,2.5),(-12,2.3),(-10.8,1.9),(-9.8,1.4),(-8.9,.85),(-7.7,.55),(-6.7,.75),(-5.4,1.2),(-4.3,1.6),(-3.3,1.4),
+        (-2.2,1.),(-1.2,.75),(.2,1.),(1.3,.8),(2.3,.5),(3.2,.25),(3.9,.0),(4.9,-.9)],right=4.8,**coast)
+    sierra('Los Guájares',70.,5.8,.43,[(-14,3.1),(-12.4,3.2),(-11,2.6),(-9.8,1.6),(-8.8,.75),(-7.7,.45),(-6.8,.8),(-5.9,1.7),(-4.9,2.5),(-3.9,2.1),(-2.7,1.6),(-1.4,1.95),
+        (-.2,2.4),(1.,2.),(2.,1.95),(3.2,1.3),(4.2,.6),(4.9,.1),(5.9,-.9)],right=5.8,**middle)
+    sierra('Sierra Nevada',78.,7.,.59,[(-14,3.7),(-12,3.3),(-10.6,2.2),(-9.5,1.),(-8.6,.4),(-7.7,.1),(-7.,.5),(-6.2,1.7),(-5.,3.),(-3.9,3.75),(-3.5,3.35),(-2.3,3.6),(-1.1,4.1),
+        (-.3,4.05),(.5,3.7),(1.1,3.8),(1.6,3.2),(2.8,2.6),(4.,1.7),(5.,.8),(5.8,-.1),(6.4,-.8),(6.8,-1.4)],right=6.7,snow=2.4,**high)
+    cape = sierra('Cabo Sacratif',63.,4.6,.22,[(6.9,-.5),(7.3,.1),(7.7,.42),(8.3,.55),(9.2,.62),(10.2,.85),(11.2,1.05),(12.2,1.2),(14,1.4)],left=7.05,rugged=.5,seed=3)
+    isles = [(6.25,.42,.3),(6.86,.17,.13)]
+
+
+def above(u, h, d):
+    """The point at depth d that shows h above the horizon."""
+    x, z = lens.at(u,.5-(horizon+h)/lens.rise,d)
+    return x, d, z
+
+
+def foothold(row, u, h):
+    """The lowest place on the front of a range that shows h above the horizon."""
+    k = int(np.argmin(np.abs(row.us-u)))
+    shown = [(.5-lens.see(*p)[1])*lens.rise-horizon for p in row.points[k]]
+    j = max((j for j,v in enumerate(shown) if v >= h),default=int(np.argmax(shown)))
+    return tuple(float(v) for v in row.points[k,j])
+
+
+# White villages along the far shore and on the slopes.
+b = city_parts()
+wall, roof = [bd._pale(t) for t in ('f7efe0','efe0c8','e8d2b4')], bd._pale('b06a4c')
+size = 1/lens.scale(60.)
+spots = ((-8.7,.5,.08,22),(-6.9,.5,.08,28),(-4.9,.3,.75,14),(.4,.8,.08,56),(2.,.4,.08,18),(-10.5,.3,1.,18)) if not wide else (
+    (-9.4,.6,.08,26),(-6.9,.7,.08,30),(1.4,.9,.08,64),(3.1,.5,.08,24),(6.,.5,.06,18),(-12.6,.4,.7,22),(-15.8,.35,1.1,20),(-2.2,.4,.75,18))
+for u0,wide_,h0,n in spots:
+    for _ in range(n):
+        u, up_ = u0+whim.gauss(0,wide_*.6), h0+abs(whim.gauss(0,.1))
+        x, d, z = foothold(near,u,up_)
+        w, h = whim.uniform(.08,.16)*size, whim.uniform(.07,.11)*size
+        pane = cube(b,x,d-.05,z-.5*h,w,.7*w,1.7*h,0,whim.choice(wall),roof if whim.random() < .5 else None)
+        for a in (-.25,.25):
+            if whim.random() < .6:
+                pane(0,a*w,.75*h,.2*w,.45*h,bd._lantern('ffbe6a',3.) if whim.random() < .75 else bd._pale('5a5a60'))
+bd.put(b,'Pueblos blancos',0,0,0,haze=.24,paint=True)
+for u,up_,h in ((.5,.2,.62),(-10.45,1.05,.5)) if not wide else ((1.4,.2,.7),(-15.8,1.2,.6)):
+    x, d, z = foothold(near,u,up_)
+    b = city_parts()
+    pane = cube(b,0,0,-.1,.22,.22,.9,0,wall[0])
+    pane(0,0,.66,.09,.16,bd._lantern('ffbe6a',3.))
+    lathe(b,0,0,[(.8,.13),(1.,.01)],roof,6)
+    cube(b,.34,.05,-.1,.6,.34,.5,0,wall[0],roof)
+    bd.put(b,'Campanario',x,d-.3,z,haze=.24,paint=True,scale=h*size)
+
+# Pines and the lighthouse on the cape.
+b = city_parts()
+needle, bark = bd._pale('4f6340'), bd._pale('6b5646')
+size = 1/lens.scale(62.)
+start = 13.9 if wide else 8.35
+for k in range(64 if wide else 34):
+    u, t = whim.uniform(start,20.4 if wide else 13.2), abs(whim.gauss(0,.12))
+    x, d, z = cape.slope(u,t) if t > .06 else cape.crest(u)
+    h = whim.uniform(.26,.44)*size
+    b.vertical(x,d,z-.1*h,z+.75*h,.05*h,bark,n=4)
+    for i in range(3):
+        a = 2.1*i+u
+        lathe(b,x+.2*h*cos(a),d+.1*h*sin(a),[(z+.62*h,.1*h),(z+.72*h,.3*h),(z+.86*h,.26*h),(z+.96*h,.06*h)],needle,7,a)
+bd.put(b,'Pinar',0,0,0,haze=.2,paint=True)
+x, d, z = cape.crest(13.35 if wide else 7.8)
+bd.put(bd.lighthouse(1.3*size,wall='f7f1e4',bands=None),'Faro',x,d-.05,z-.1,haze=.12,paint=True)
+b = city_parts()
+cube(b,.5,0,-.2,.62,.3,.46,0,wall[0],roof)(0,0,.34,.2,.12,bd._lantern('ffbe6a',3.))
+bd.put(b,'Casa del farero',x,d-.06,z,haze=.14,paint=True,scale=size)
+
+# Two islets on the horizon.
+for k,(u,w,h) in enumerate(isles):
+    b = city_parts()
+    n = 24
+    line = [2*i/n-1 for i in range(n+1)]
+    tall = [h*(1-abs(a)**3.2)*(.62+.38*exp(-((a+.3-.5*k)/.3)**2)+.12*float(bd._noise(np.array(5.*a),np.array(k+.5),7))) for a in line]
+    vs = [above(u+w*a,q,60.-.4*(e == 0)) for a,t in zip(line,tall) for e,q in enumerate((-.5,.5*t,t))]
+    for j,tone in enumerate(('a8977c','8f8c66')):
+        b.add(vs,[(3*i+j,3*i+3+j,3*i+4+j,3*i+1+j) for i in range(n)],bd._pale(tone))
+    bd.put(b,'Islote',0,0,0,haze=.36,paint=True)
+
+# The power line crosses the slopes behind the hill, smaller at every step.
+b = city_parts()
+row = [(-13.2,1.05,1.),(-11.9,.85,.86),(-10.9,.62,.74),(-10.1,.4,.64)] if wide else [(-11.6,1.5,.95),(-10.7,1.2,.82),(-9.95,.9,.7),(-9.35,.62,.58)]
+last = None
+for u,up_,h in row:
+    x, d, z = foothold(near,u,up_)
+    ends = poste(b,x,d-.2,z-.05,h*size,.7,'70767c')
+    if last:
+        cables(b,last,ends,.05*size,.008*size)
+    last = ends
+bd.put(b,'Torres en la sierra',0,0,0,haze=.2,paint=True)

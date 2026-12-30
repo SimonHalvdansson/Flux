@@ -1,18 +1,23 @@
-"""Florence. Eight sails of terracotta above the marble of Santa Maria del Fiore."""
-from math import cos, exp, pi, radians, sin, sqrt
+"""Florence. Eight sails of terracotta above the marble of Santa Maria del Fiore.
+
+The nave runs from east to west and shows its south side with the eastern tribune in front, so the
+camera looks north-west by north, on a bearing of 326 degrees, as from Piazzale Michelangelo. The
+evening sun stands on the left over the plain of Pistoia, Monte Morello rises to the right of the dome.
+"""
+from math import cos, hypot, pi, radians, sin, sqrt
 from random import Random
 
-from mathutils import noise
-
 from city_districts import District
-from city_plots import fit_plot
-from country_homes import Frame, finish, haze, leaf
-from hillside import aim_camera, color, focus, foliage, key, moments
+from city_kit import city_parts
+from civic import frieze, lathe, polygon
+from country_homes import Frame, _parts, finish, haze, leaf
+from hillside import aim_camera, color, foliage, key, moments
 
 pitch, distance, target = 14.213, 233.913, 5.104
 angle = radians(pitch)
 aim_camera(xyz(0., -distance*cos(angle), target+distance*sin(angle)), pitch, 467.)
 sc['orbit_target'] = tuple(xyz(0., 0., target))
+import backdrop as bd    # reads the camera
 origin, turn = (3.719,-1.381), -33.967
 cs, sn = cos(radians(turn)), sin(radians(turn))
 high = .163
@@ -763,8 +768,8 @@ def campanile():
 
 def piazza():
     def vertex(i,j):
-        return xyz((i-34)*1.317,26.137-(92-j)*1.304,high)
-    grid_mesh('Road bed',68,92,vertex,'Pavement')
+        return xyz((i-34)*1.317,15.705-(84-j)*1.304,high)
+    grid_mesh('Road bed',68,84,vertex,'Pavement')
     for i in range(3):
         p = city.child(name='Sagrato')
         p.box(-6.064,.0,.061*i+.021,13.77-.159*i,5.511-.154*i,.073,'Limestone')
@@ -1009,125 +1014,417 @@ def battistero():
     finial(f.child(z=4.436),.041,.307)
 
 
-def elevation(py,d):
-    """Convert a desired skyline elevation into the level of the distant land."""
-    return target+(py*(distance+d*cos(angle))-focus*d*sin(angle))/(
-        focus*cos(angle)+py*sin(angle))
+# --- Behind the first streets ------------------------------------------------------------
+# North lies 34 degrees right of the line of sight. The order from left to right is the one from
+# Piazzale Michelangelo: Santa Maria Novella, San Lorenzo, the market hall, San Marco, the Annunziata.
+
+verge = 14.3
+bd.air(evening='b2a1b6',day='a9c4e0')
 
 
-def grade(x,d):
-    # The valley floor recedes behind the last fully modelled streets.
-    start = 26.137
-    t = min(1.,max(.0,(d-start)/26.))
-    k = focus/(distance+start*cos(angle)-(high-target)*sin(angle))
-    low = ((high-target)*cos(angle)+start*sin(angle))*k
-    u = x*focus/(distance+d*cos(angle))
-    p = 1.421+.213*cos(.314*u+.069*d)-.416*exp(-((u-1.199)*.197)**2)
-    return elevation((1.-t)*low+t*p,d)+t*(.131*sin(.813*x+.679*d)+.113*cos(.49*x-.61*d))
+class Quartieri(bd.City):
+    """Broad eaves and brown-red tiles. Some houses carry an altana, a loggia for summer nights."""
+    def _house(self,e,n,u,c,bays,deep,floors,m,style):
+        w,q,h = bays*m.pitch,deep*m.pitch,m.storey
+        def at(s,t,z):
+            return e[0]*(u+s)+n[0]*(c+t),e[1]*(u+s)+n[1]*(c+t),z
+        b = self.batch(at(w*.5,q*.5,0.)[1])
+        start = len(b.vs)
+        super()._house(e,n,u,c,bays,deep,floors,m,style)
+        if m.k>2 or len(b.vs)==start or self.rng.random()>.15:
+            return
+        z = max(v[2] for v in b.vs[start:])-.62*h
+        wall,roof = self.rng.choice(m.plain),self.rng.choice(m.roofs)
+        s,t,a,k = w*self.rng.choice((.34,.5,.66)),q*.5,.86*m.pitch,.68*m.pitch
+        ring = [(s-a,t-k),(s+a,t-k),(s+a,t+k),(s-a,t+k)]
+        for (i,j),(o,g) in zip(ring,ring[1:]+ring[:1]):
+            b.face([at(i,j,z),at(o,g,z),at(o,g,z+h),at(i,j,z+h)],wall)
+            v,r = (g-j,i-o),.013/hypot(o-i,g-j)
+            band = [(i+(o-i)*f+v[0]*r,j+(g-j)*f+v[1]*r) for f in (.13,.87)]
+            b.face([at(*band[0],z+.45*h),at(*band[1],z+.45*h),at(*band[1],z+.9*h),at(*band[0],z+.9*h)],loggia_shade)
+            i,j,o,g = (y+(y-x)*.2 for x,y in ((s,i),(t,j),(s,o),(t,g)))
+            b.face([at(i,j,z+.98*h),at(o,g,z+.98*h),at(s,t,z+1.42*h)],roof)
+
+    def tree(self,x,d,r,z=None):
+        # One round crown each. The kit gives larger trees three.
+        super().tree(x,d,min(r,.335/self.lens.scale(d)),z)
 
 
-def slope(u,t,i):
-    v = u+.793*t+.41*cos(u*.611+3.14*t)
-    wave = .531*sin(.284*v+i*.817)+.346*cos(.561*v-i*1.611)
-    rise = .236*noise.fractal((u*.581,3.74*t,i*5.726),.779,1.971,4)
-    rise += .053*noise.noise((u*9.471,t*16.411,i*7.243))
-    gap = exp(-((u+1.764)*.127)**2)
-    left = .679*exp(-((v+14.137+i)*.241)**2)
-    right = .871*exp(-((v-11.991-2.347*i)*.217)**2)
-    py = (3.43,4.127,4.641)[i]+(wave+rise)*(1.-.513*gap)+left+right
-    py -= .831*gap+1.291*t+3.137*t*t
-    py -= .597*exp(-((u+5.623)*.391)**2)
-    d = (86.,119.,157.)[i]-21.637*t+1.013*sin(u*.317+t*1.178)
-    z = elevation(py,d)
-    x = u*(distance+d*cos(angle)-(z-target)*sin(angle))/focus
-    return x,d,z
+town = Quartieri('Firenze',1296,start=verge+.7,near=17.,far=100.,top=.442,level=high-.03,turn=.51,shrink=.42,
+                 cell=(11.2,8.8),storey=.72,pitch=.57,street=.5,warp=.2,haze=(.03,.36),sky=.09)
+loggia_shade = bd._matter('4b3a31',town.haze,town.sky)
 
 
-def hills():
-    """Little villas and cypress rows on the folds of the Fiesole hills."""
-    rng = Random(5043)
-    for i,name,warm,cool in ((0,'Oliveti','898742','495d32'),
-                             (1,'Fiesole','837854','3f5336'),
-                             (2,'Monte Morello','848098','554754')):
-        surface(name,warm,.866,texture=(cool,(1.37,1.719,1.767),.061))
-        haze([name],24.,(96.,128.,166.)[i],.307+.117*i)
-        def crest(a,b):
-            return xyz(*slope((a/608.-.5)*74.,1.-b/21.,i))
-        ob = grid_mesh('Valley • %s'%name,608,21,crest,name)
-        ob.visible_diffuse = ob.visible_shadow = ob.visible_glossy = False
-        if i==2:
-            continue
-        block = District('Valley • Ville %d'%i,937+i,.319+i*.141)
-        trees = Frame('Valley • filari')
-        villas = []
-        for j in range(131):
-            u = rng.uniform(-29.,29.)
-            t = rng.uniform(.0,.49)
-            scale = rng.uniform(.674,1.021)
-            if j%4==0:
-                x,d,z = slope(u,t,i)
-                h = rng.uniform(.796,1.091)
-                finish = rng.choice(('ochre','white','cream'))
-                turn = rng.uniform(-.614,.691)
-                if all((x-X)**2+(d-D)**2>1.561**2 for X,D in villas):
-                    villas.append((x,d))
-                    block.house(x,d,z-.479,.917*scale,1.091*scale,h,2,finish,'tile',
-                                turn,style='hip',rise=.211,bays=3,chimneys=0)
-            for k in range(6):
-                x,d,z = slope(u+.191*k,t+.011*k,i)
-                p = trees.child(x,d,z-.093)
-                h = rng.uniform(.36,.851)*scale
-                for v in range(3):
-                    q = rng.uniform(.061,.101)*scale if j%3==0 else rng.uniform(.173,.384)
-                    p.lump(.0,.0,h*(.347+.214*v),q,q*.816,h*.33,
-                           'Citrus leaf %d'%rng.randint(1,4),rng,n=5,bands=2)
+def join(p,q,x=0.,y=0.,z=0.):
+    """Add a second batch to the first."""
+    k = len(p.vs)
+    p.vs.extend((u+x,v+y,w+z) for u,v,w in q.vs)
+    p.fs.extend(tuple(k+i for i in f) for f in q.fs)
+    move = {i: p.slots.setdefault(m,len(p.slots)) for m,i in q.slots.items()}
+    p.ids.extend(move[i] for i in q.ids)
+    return p
 
 
-def rooftops():
-    rng = Random(7357)
-    def terrace(i,j):
-        x,d = (i-72)*.974,26.133+.877*j
-        return xyz(x,d,grade(x,d))
-    grid_mesh('Valley • Mugnone',144,76,terrace,'Oliveti')
-    far = Frame('Valley • Pini')
-    for j in range(10):
-        dist = 29.173+4.017*j
-        street = District('Valley • Firenze %d'%j,1649+j,.284+.049*j)
-        x = -56.174+rng.uniform(-1.61,1.29)
-        while x<55.:
-            w,b = rng.uniform(1.813,3.514),rng.uniform(1.447,2.426)
-            u,d = x+w*.5,dist+rng.uniform(-.311,.279)
-            gap = rng.uniform(.169,.564+.073*j)
-            x += w+gap
-            z = grade(u,d)-.797
-            h = rng.uniform(1.939,3.217)-.081*j
-            wall = rng.choice(('cream','rose','ochre','stone','white','ochre'))
-            roof = rng.choice(('tile','tile','redtile','redtile','tile'))
-            turn = rng.uniform(-.196,.177)
-            width,depth = fit_plot(w,b,turn)
-            street.house(u,d,z,width,depth,h,3,wall,roof,turn,
-                         style='hip' if rng.random()<.69 else 'gable',
-                         rise=rng.uniform(.267,.477),bays=max(3,round(w*1.693)),
-                         dormers=False,chimneys=rng.randint(0,1))
-            if rng.random()<.676:
-                p = far.child(x-gap*.5,d,grade(x,d)-.376)
-                h = rng.uniform(1.34,2.727)
-                if rng.random()<.547:
-                    for k in range(6):
-                        r = rng.uniform(.257,.647)
-                        a = 2.399*k
-                        p.lump(.471*cos(a),.39*sin(a),h-.187*k,r,.887*r,r,
-                               'Mulberry leaf %d'%rng.randint(2,5),rng,n=5)
-                else:
-                    for k in range(4):
-                        r = (.251-.047*k)
-                        p.lump(.0,.0,h*(.613+.167*k),r,.871*r,h*.31,
-                               'Citrus leaf %d'%rng.randint(1,3),rng,n=5,bands=2)
-        if j in (1,4):
-            for u in ((-36.,-16.,21.,33.) if j==1 else (-23.,-7.3,12.446,29.)):
-                x = u+rng.uniform(-3.119,2.693)
-                street.lantern(x,dist,grade(x,dist),rng.uniform(3.571,4.651),
-                               rng.uniform(.674,1.061),'stone','tile',dome=j==4)
+def stand(name,parts,x,d,turn=0.,*,scale=1.,haze=None,flood=0.,clear=.3):
+    """Set a monument on the falling ground. Its walls go on down to the lower side of the plot."""
+    k = scale*town.size(d)
+    parts.vs = [(k*x,k*y,-1.5 if abs(z)<1e-6 else k*z) for x,y,z in parts.vs]
+    a,b,p,q = (f(v[i] for v in parts.vs) for f,i in ((min,0),(min,1),(max,0),(max,1)))
+    c,s = cos(turn),sin(turn)
+    def at(u,v):
+        return x+u*c-v*s,d+u*s+v*c
+    town.reserve(*at((a+p)*.5,(b+q)*.5),p-a+2.*clear,q-b+2.*clear,turn)
+    z = .65*town.ground(*at((a+p)*.5,b))+.35*town.ground(*at((a+p)*.5,q))
+    return bd.put(parts,name,x,d,z,turn,haze=town.air(d) if haze is None else haze,flood=flood,sky=town.sky)
+
+
+def nave(p,x,y,w,l,eave,rise,wall,roof,over=.07):
+    """Two walls and two gables under a tiled roof along y."""
+    a,b = w*.5+over,l*.5+over
+    p.block(x,y,eave*.5,w,l,eave,wall)
+    p.add([(x+u,y+v,eave+k) for v in (-b,b) for u,k in ((-a,.0),(a,.0),(.0,rise))],[(0,3,5,2),(4,1,2,5)],roof)
+    for s in (-1,1):
+        p.face([(x-s*u,y+s*l*.5,eave+k) for u,k in ((-w*.5,.0),(w*.5,.0),(.0,rise*.95))][::-1],wall)
+
+
+def corte(p,x,y,w,l,h,deep,wall,roof,rise=.3,court='77854d',over=.1):
+    """Four wings round a court, with tiles that fall to both sides and a garden in the middle."""
+    def ring(cut,z):
+        return [(x+u*(w*.5-cut),y+v*(l*.5-cut),z) for u,v in ((-1,-1),(1,-1),(1,1),(-1,1))]
+    foot,head,eave,top = ring(.0,.0),ring(.0,h),ring(-over,h-.05),ring(deep*.5,h+rise)
+    low,well,floor = ring(deep+over,h-.05),ring(deep,h),ring(deep,.05)
+    for i in range(4):
+        j = (i+1)%4
+        p.face([foot[i],foot[j],head[j],head[i]],wall)
+        p.face([eave[i],eave[j],top[j],top[i]],roof)
+        p.face([top[i],top[j],low[j],low[i]],roof)
+        p.face([floor[j],floor[i],well[i],well[j]],wall)
+    p.face(floor,court)
+
+
+def finestre(p,x,y,w,l,rows,n,m,size,mats=('smoke','cool','honey'),sides=(0,1,3)):
+    """Rows of round-headed windows on the sides that the viewer sees."""
+    for a in sides:
+        span,out,count = (w,l*.5,n) if a%2==0 else (l,w*.5,m)
+        for j,z in enumerate(rows):
+            for i in range(count):
+                bd._pane(p,x,y,a*pi*.5,out+.014,((i+.5)/count-.5)*span,z,size[0],size[1],mats[(3*i+5*j+a)%len(mats)],steps=3)
+
+
+tegole,mattone,marmo,serpentino = 'a9583c','d2a675','f3ead9','4d695c'
+
+
+def novella():
+    """Santa Maria Novella. Alberti's front in white and green, a long nave and a needle of brick."""
+    p = city_parts()
+    p.block(.0,5.5,.88,4.2,9.8,1.76,mattone)
+    frieze(p,.0,5.5,[(1.76,4.4,10.),(2.24,2.3,9.9)],tegole)
+    nave(p,.0,5.5,2.2,10.,2.8,.62,mattone,tegole)
+    p.block(.0,8.7,1.36,6.4,2.1,2.72,mattone)
+    frieze(p,.0,8.7,[(2.72,6.6,2.3),(3.3,5.7,.05)],tegole)
+    nave(p,.0,11.,2.3,1.9,2.85,.6,mattone,tegole)
+    for i in range(6):
+        bd._pane(p,.0,5.5,pi*.5,1.115,1.35*(i-2.9),1.98,.24,.66,'smoke',True)
+        bd._pane(p,.0,5.5,pi*.5,2.115,1.35*(i-2.9),.3,.3,1.05,'cool',True)
+    polygon(p,[(-2.15,-1.),(2.15,-1.),(2.15,1.74),(1.66,1.9),(1.2,2.5),(1.17,3.2),(.0,3.96),(-1.17,3.2),
+               (-1.2,2.5),(-1.66,1.9),(-2.15,1.74)],.34,.2,marmo)
+    for z,w in ((1.29,4.3),(1.7,4.34),(2.45,2.4),(3.15,2.44)):
+        p.block(.0,.32,z,w,.06,.07,serpentino)
+    for i in range(11):
+        bd._pane(p,.0,.34,.0,.012,.4*(i-5),1.4,.22,.21,serpentino,steps=2)
+    for i in (-3,-2,-1,1,2,3):
+        bd._pane(p,.0,.34,.0,.012,.62*i,.0,.4,.98,serpentino,True)
+    for u in (-1.03,-.62,.62,1.03):
+        p.block(u,.33,2.82,.11,.04,.62,serpentino)
+    for u,z,r,m in ((.0,2.82,.4,serpentino),(.0,2.82,.3,'honey'),(.0,3.47,.17,'d9a441'),
+                    (-1.62,2.12,.22,serpentino),(1.62,2.12,.22,serpentino)):
+        p.face([(u+r*cos(i*pi/6),.325-.004*(m=='honey'),z+r*sin(i*pi/6)) for i in range(12)],m)
+    bd._pane(p,.0,.34,.0,.014,.0,.0,.66,1.2,'6a4632')
+    join(p,bd.tower(7.6,.94,wall=mattone,trim='ead9b9',head='needle',cap='b0694a',share=.72,storeys=5,clock=False),-1.9,10.2)
+    corte(p,-4.9,5.7,4.8,5.4,1.35,1.,'e3c293',tegole)
+    corte(p,-10.,6.6,4.8,6.8,1.35,1.,'dfb987',tegole)
+    finestre(p,-4.9,5.7,4.8,5.4,(.7,),8,1,(.24,.36),sides=(0,))
+    finestre(p,-10.,6.6,4.8,6.8,(.7,),8,1,(.24,.36),sides=(0,))
+    return p
+
+
+def mercato():
+    """The market of 1874: stone arcades, then iron and glass in three steps."""
+    p = city_parts()
+    glass = bd.facade('9fb1ab',.19,.42,pane=(.84,.84),frame='74857f',glass=('67868e','b9d2d4'),lit=.62,glow=1.5)
+    zinc,trim = 'a7b5b3','ecdcc0'
+    p.block(.0,.0,.85,9.4,6.4,1.7,'d9a877')
+    p.block(.0,.0,1.72,9.7,6.7,.12,trim)
+    finestre(p,.0,.0,9.4,6.4,(.0,),13,9,(.46,1.28),('5a4a42','honey','5a4a42'))
+    frieze(p,.0,.0,[(1.78,9.4,6.4),(2.05,7.9,4.9)],zinc)
+    p.block(.0,.0,2.3,7.8,4.8,.6,glass)
+    frieze(p,.0,.0,[(2.6,8.1,5.1),(2.95,6.6,2.3)],zinc)
+    p.block(.0,.0,3.2,6.6,2.1,.56,glass)
+    frieze(p,.0,.0,[(3.46,6.9,2.4),(3.95,6.6,.05)],zinc)
+    # The cross nave ends in a fan window above the entrance.
+    p.block(.0,.0,1.5,2.3,6.9,3.,trim)
+    p.add([(u,v,z) for v in (-3.6,3.6) for u,z in ((-1.3,2.96),(1.3,2.96),(.0,3.62))],[(0,3,5,2),(4,1,2,5)],zinc)
+    p.face([(-1.15,-3.46,2.96),(1.15,-3.46,2.96),(.0,-3.46,3.54)],trim)
+    bd._pane(p,.0,.0,.0,3.47,.0,.0,1.5,2.75,'honey')
+    return p
+
+
+def medici():
+    """Palazzo Medici Riccardi: rough stone below, smooth above, and a cornice three metres deep."""
+    p = city_parts()
+    corte(p,.0,.0,5.4,5.2,3.05,1.5,'d8b480',tegole,.34,'b9a184',.36)
+    p.block(.0,.0,.5,5.5,5.3,1.02,'b98d5f')
+    for z in (1.04,2.02):
+        for y in (-2.62,2.62):
+            p.block(.0,y,z,5.56,.12,.09,'ead6ae')
+        for x in (-2.72,2.72):
+            p.block(x,.0,z,.12,5.12,.09,'ead6ae')
+    for i in range(4):
+        s = 1 if i<2 else -1
+        a,b = (5.96,.36) if i%2==0 else (.36,5.04)
+        p.block(.0 if i%2==0 else 2.8*s,2.7*s if i%2==0 else .0,2.98,a,b,.26,'efddb6')
+    finestre(p,.0,.0,5.4,5.2,(1.2,2.16),9,8,(.28,.6))
+    finestre(p,.0,.0,5.5,5.3,(.0,),5,4,(.46,.76),('5b4433',))
+    return p
+
+
+def san_marco():
+    """The pale front of San Marco, Savonarola's convent and the Accademia round their courts."""
+    p = city_parts()
+    nave(p,.0,3.5,2.5,7.,2.4,.55,'dcb888',tegole)
+    p.block(.0,.0,1.25,3.,.34,2.5,marmo)
+    polygon(p,[(-1.05,2.5),(1.05,2.5),(1.05,2.95),(.0,3.5),(-1.05,2.95)],-.17,.3,marmo)
+    for z in (1.42,2.5):
+        p.block(.0,-.05,z,3.2,.44,.09,'dccbb0')
+    for u in (-1.3,-.6,.6,1.3):
+        p.block(u,-.2,.72,.14,.08,1.4,'dccbb0')
+    bd._pane(p,.0,.0,.0,.2,.0,.0,.5,1.05,'6a4632')
+    for u in (-.95,.0,.95):
+        bd._pane(p,.0,.0,.0,.2,u,1.6,.34,.66,'cool')
+    for i in range(4):
+        bd._pane(p,.0,3.5,pi*.5,1.265,1.6*(i-1.5),1.5,.3,.6,'smoke')
+    join(p,bd.tower(4.7,.62,wall='d2ab7c',trim=marmo,head='dome',cap='9a6a4c',share=.84,storeys=3,clock=False),1.6,6.4)
+    corte(p,4.1,2.6,5.,4.9,1.35,1.05,'ecd2a3',tegole)
+    corte(p,9.,3.6,4.6,5.6,1.5,1.05,'e8c791',tegole)
+    finestre(p,4.1,2.6,5.,4.9,(.75,),9,8,(.2,.34),sides=(0,1))
+    finestre(p,9.,3.6,4.6,5.6,(.85,),8,9,(.2,.34),sides=(0,1))
+    return p
+
+
+def annunziata():
+    """Santissima Annunziata: seven arches on the square, Alberti's low rotunda at the far end."""
+    p = city_parts()
+    p.block(.0,3.6,.8,4.2,6.8,1.6,'e0bd8b')
+    frieze(p,.0,3.6,[(1.6,4.4,7.),(2.,2.5,6.9)],tegole)
+    nave(p,.0,3.6,2.4,6.9,2.75,.55,'e6c797',tegole)
+    p.block(.0,-.3,.75,5.4,1.1,1.5,'efdcb7')
+    frieze(p,.0,-.3,[(1.5,5.7,1.4),(1.82,5.4,.1)],tegole)
+    finestre(p,.0,-.3,5.4,1.1,(.0,),7,1,(.52,1.18),('5a4a42',),(0,))
+    lathe(p,.0,8.6,[(.0,2.55),(1.35,2.55)],'e0bd8b',18)
+    lathe(p,.0,8.6,[(1.35,2.7),(1.72,2.02)],tegole,18)
+    lathe(p,.0,8.6,[(1.5,2.),(2.85,2.),(2.85,2.12),(2.95,2.12)],'ecd2a6',18)
+    lathe(p,.0,8.6,[(2.95,2.18),(3.75,.3)],tegole,18)
+    lathe(p,.0,8.6,[(3.7,.24),(4.05,.24)],marmo,8)
+    lathe(p,.0,8.6,[(4.05,.32),(4.4,.02)],tegole,8)
+    for k in range(9):
+        bd._pane(p,.0,8.6,k*pi/4.5,2.01,.0,1.98,.32,.6,'smoke')
+        bd._pane(p,.0,8.6,k*pi/4.5,2.56,.0,.3,.34,.72,'cool')
+    join(p,bd.tower(4.6,.58,wall='d8b283',trim=marmo,head='pyramid',cap='9f5c40',share=.88,storeys=4,clock=False),-1.6,7.)
+    corte(p,-4.7,3.4,4.4,4.8,1.45,1.,'ecd2a3',tegole)
+    return p
+
+
+def sinagoga():
+    """Tempio Maggiore, bands of pink and white stone under a green copper dome."""
+    p = city_parts()
+    pale,pink,green = 'f0dcc3','d99a82','74a894'
+    p.block(.0,.0,1.3,3.7,4.6,2.6,pale)
+    p.block(.0,-.5,1.75,2.3,4.4,3.5,pale)
+    for j in range(5):
+        p.block(.0,.0,.3+.5*j,3.76,4.66,.13,pink)
+    for j in range(2):
+        p.block(.0,-.5,2.84+.44*j,2.36,4.46,.12,pink)
+    frieze(p,.0,.0,[(2.6,3.9,4.8),(2.95,2.4,3.)],green)
+    for s in (-1,1):
+        p.block(1.5*s,-2.35,1.75,.8,.8,3.5,pale)
+        for j in range(6):
+            p.block(1.5*s,-2.35,.3+.56*j,.85,.85,.13,pink)
+        lathe(p,1.5*s,-2.35,[(3.5,.36),(3.86,.36)],pale,8)
+        lathe(p,1.5*s,-2.35,[(3.86,.43),(4.06,.45),(4.3,.34),(4.5,.13),(4.72,.02)],green,10)
+        bd._pane(p,1.5*s,-2.35,.0,.43,.0,2.3,.3,.7,'smoke')
+    for u in (-.62,.0,.62):
+        bd._pane(p,.0,-.5,.0,2.21,u,.0,.46,1.2,'6a4632')
+        bd._pane(p,.0,-.5,.0,2.21,u,1.6,.36,.85,'honey')
+    finestre(p,.0,.0,3.7,4.6,(1.1,),3,5,(.32,.95),('smoke','honey'),(1,3))
+    lathe(p,.0,.3,[(3.4,1.36),(4.1,1.36),(4.1,1.46),(4.2,1.46)],pale,16)
+    for k in range(16):
+        bd._pane(p,.0,.3,k*pi/8,1.35,.0,3.52,.2,.52,'smoke' if k%3 else 'honey')
+    lathe(p,.0,.3,[(4.2,1.38),(4.62,1.44),(5.05,1.3),(5.45,.99),(5.8,.55),(6.02,.2),(6.16,.09)],green,20)
+    lathe(p,.0,.3,[(6.1,.08),(6.3,.13),(6.45,.03),(6.9,.01)],'e0ad45',6)
+    return p
+
+
+def piazza_novella(x,d,turn,w=6.4,l=10.):
+    """The long square in front of the church, two obelisks where the chariots turned."""
+    p = city_parts()
+    c,s = cos(turn),sin(turn)
+    def at(u,v,z=.0):
+        a,b = x+u*c-v*s,d+u*s+v*c
+        return a,b,town.ground(a,b)+z
+    def sheet(u,v,a,b,z,m):
+        for j in range(4):
+            lo,hi = v+b*(j/4-.5),v+b*((j+1)/4-.5)
+            p.face([at(u-a*.5,lo,z),at(u+a*.5,lo,z),at(u+a*.5,hi,z),at(u-a*.5,hi,z)],m)
+    sheet(.0,.0,w,l,.03,'c9b39a')
+    for v in (-2.2,2.2):
+        sheet(.0,v,3.4,2.9,.06,'74904f')
+        q = at(.0,v)
+        bd._square(p,*q[:2],[(q[2],.42),(q[2]+.3,.42),(q[2]+.3,.24),(q[2]+1.75,.13),(q[2]+1.95,.01)],'e9d3c2')
+    town.reserve(x,d,w,l,turn)
+    bd.put(p,'Piazza Santa Maria Novella',.0,.0,.0,haze=town.air(d),sky=town.sky)
+
+
+def villa(w,h,tower=0.,wall='efdcb4',roof='a55d42'):
+    """A Medici villa: a plain cube under low tiles, sometimes with the tower of an older castle."""
+    p = city_parts()
+    l = .66*w
+    p.block(.0,.0,h*.5,w,l,h,wall)
+    frieze(p,.0,.0,[(h,w*1.09,l*1.13),(h+.2*l,w*.6,.04)],roof)
+    finestre(p,.0,.0,w,l,(.16*h,.6*h),6,4,(.07*w,.2*h),('5f5148','honey','5f5148'))
+    if tower:
+        q = .2*w
+        bd._square(p,.0,.0,[(h,q),(tower*.86,q),(tower*.86,q*1.24),(tower,q*1.24)],wall)
+        frieze(p,.0,.0,[(tower,q*1.36,q*1.36),(tower+.2*q,.04,.04)],roof)
+        for a in (0,1,3):
+            bd._pane(p,.0,.0,a*pi*.5,q*.63,.0,tower*.88,.4*q,.09*tower,'5f5148',steps=2)
+    # A clipped terrace below the house.
+    p.block(.0,-l*.95,-.3,w*1.7,l*.9,.7,'d9c6a0')
+    p.block(.0,-l*.95,.06,w*1.6,l*.8,.04,'6f8449')
+    return p
+
+
+def fiesole(land,u):
+    """The saddle of Fiesole: the slim cathedral tower and the houses round it, San Francesco above on the left."""
+    k = 1./land.lens.scale(land.points[0,0,1])
+    p = city_parts()
+    rng = Random(1028)
+    def at(v,t):
+        return land.slope(v,t)
+    x,d,z = at(u,.03)
+    bd._square(p,x,d-.1,[(z-.3*k,.13*k),(z+.7*k,.12*k),(z+.7*k,.15*k),(z+.77*k,.15*k)],'d7b98d')
+    for i in range(3):
+        p.block(x+(i-1)*.05*k,d-.2*k,z+.79*k,.026*k,.03*k,.05*k,'d7b98d')
+    p.block(x+.2*k,d-.05,z+.04*k,.42*k,.4,.26*k,'e2c79a')
+    p.block(x+.2*k,d-.08,z+.19*k,.46*k,.44,.05*k,'a9684c')
+    for i in range(44):
+        v,t = u+rng.uniform(-1.35,1.5),rng.uniform(.02,.4)**1.2
+        q,e,w = at(v,t)
+        a,h = rng.uniform(.13,.25)*k,rng.uniform(.1,.17)*k
+        p.block(q,e-.05,w+h*.3,a,.3,h*1.4,rng.choice(('efdcb7','e3bd8b','f3e8d4','d9a87a')))
+        p.block(q,e-.07,w+h*1.06,a*1.12,.36,h*.28,rng.choice(('a9583c','95503a')))
+        if rng.random()<.5:
+            p.block(q+rng.uniform(-.2,.2)*a,e-.22,w+h*.55,.028*k,.04,.04*k,bd._lantern())
+    x,d,z = land.crest(u-1.55)
+    p.block(x,d-.1,z+.06*k,.62*k,.4,.24*k,'e8d3ab')
+    p.block(x,d-.12,z+.2*k,.68*k,.44,.05*k,'9d5a41')
+    p.block(x+.2*k,d-.2,z+.22*k,.1*k,.3,.5*k,'e2c79a')
+    bd.veil(p,.2,.25,.06)
+    ob = p.draw('Valley • Fiesole • paese',.0,.0,.0)
+    ob.visible_shadow = False
+
+
+def cipressi(land,name,rows,haze,seed):
+    """Avenues of cypress up to the villas, painted with the slope they stand on."""
+    p = city_parts()
+    rng = Random(seed)
+    k = 1./land.lens.scale(land.points[0,0,1])
+    for u,t,U,T,n in rows:
+        for i in range(n):
+            f = i/max(1,n-1)
+            x,d,z = land.slope(u+(U-u)*f+rng.uniform(-.03,.03),t+(T-t)*f)
+            h = rng.uniform(.2,.34)*k
+            p.vertical(x,d-.05,z-.1*h,z+h,.15*h,rng.choice(('2f4a30','3b5535')),.02*h,n=5)
+    bd.veil(p,haze,.0,.06)
+    ob = p.draw('Valley • %s • cipressi'%name,.0,.0,.0)
+    ob.visible_shadow = False
+
+
+def monti():
+    """From the end of Montalbano over the snow above Pistoia and the bare Calvana to Monte Morello and Fiesole."""
+    foot = .4395
+    def plane(name,tops,d,make=bd.mountains,**look):
+        return make(name,[(u,(foot-t)*town.lens.rise) for u,t in tops],d=d,foot=foot,detail=.66,**look)
+    plane('Appennino pistoiese',((-31,.405),(-25,.402),(-21,.397),(-18.6,.3905),(-16.6,.394),(-14.4,.3865),(-13,.39),
+          (-11.2,.3805),(-10.2,.385),(-8.9,.3765),(-7.7,.381),(-6.3,.376),(-5.2,.383),(-3.6,.3875),(-1.5,.393),(2,.399),
+          (6,.4),(31,.405)),206.,haze=.37,sky=.12,snow=2.2,rugged=.8,treeline=.5,rock=('7f8499','5b6077'),seed=11)
+    plane('Montalbano',((-31,.399),(-26,.4005),(-22.4,.4025),(-20,.406),(-17.4,.4125),(-14.6,.4205),(-11,.428),(-6,.437),(31,.4395)),
+          182.,bd.hills,haze=.34,seed=5,woods=('4f6b5c','7b8a63'))
+    plane('Calvana',((-31,.4395),(-9,.439),(-6.4,.4335),(-4.4,.4235),(-2.9,.4145),(-1.6,.4125),(.2,.4055),(1.8,.4),(3.6,.397),
+          (5.6,.392),(7.4,.3945),(9.4,.391),(12,.395),(31,.4)),172.,haze=.33,seed=8,rugged=.42,treeline=.38,
+          cover=('6f7d58','8f8f60'),rock=('9d9784','837f70'))
+    morello = plane('Monte Morello',((-31,.4395),(-1.,.4395),(1.2,.434),(2.8,.4245),(4.2,.411),(5.4,.3975),(6.5,.3825),(7.5,.3725),
+          (8.4,.3755),(9.9,.3675),(11.4,.3705),(12.8,.3785),(14.4,.3895),(16.2,.401),(18.4,.4085),(22,.412),(31,.414)),
+          150.,haze=.29,seed=21,rugged=.52,treeline=1.05,cover=('42605a','68798a'),rock=('8c8a80','6f6f6a'),lights=(40,3.,14.))
+    collina = plane('Fiesole',((-31,.4395),(1.8,.4395),(3.4,.436),(5.,.428),(6.6,.4185),(7.9,.4145),(9.4,.4165),(10.8,.4125),(12.4,.414),
+          (14.2,.4065),(15.6,.4),(16.8,.3965),(17.9,.4025),(18.6,.403),(19.6,.3995),(20.8,.3945),(22.6,.3885),(25,.39),(31,.398)),
+          124.,bd.hills,haze=.12,seed=34,woods=('4f6748','888a5e'),lights=(110,4.,22.))
+    fiesole(collina,18.25)
+    cipressi(collina,'Fiesole',((5.2,.4,6.5,.12,13),(7.3,.55,8.3,.1,13),(8.9,.4,9.9,.2,9),(10.3,.55,11.3,.15,12),(15.1,.5,16.6,.08,14),
+             (12.4,.34,13.9,.16,11),(17.2,.62,18.1,.3,10),(19.4,.5,20.4,.2,10)),.13,7)
+    cipressi(morello,'Morello',((3.9,.8,4.6,.6,8),(5.3,.62,6.1,.45,9),(9.6,.8,10.3,.6,8)),.28,9)
+    for name,land,u,t,w,h,tower,haze in (('Villa La Petraia',morello,4.9,.55,2.,.9,2.,.26),('Villa di Careggi',collina,6.9,.18,2.1,.95,1.8,.12),
+                                         ('Villa Stibbert',collina,10.2,.2,2.4,1.,0,.12),('Villa Salviati',collina,13.7,.3,2.3,1.,2.3,.13),
+                                         ('Villa Medici',collina,16.2,.36,1.9,.9,0,.14)):
+        x,d,z = land.slope(u,t)
+        bd.put(villa(w,h,tower),name,x,d-.3,z-.12,haze=haze,flood=.3,paint=True,scale=.92)
+
+
+def citta():
+    """The old town as far as the ring of boulevards, then the suburbs below Monte Morello."""
+    rng = Random(1865)
+    for x,d,r,h,l in ((27.,82.,17.,1.6,9.),(46.,74.,14.,1.8,10.)):
+        town.hill(x,d,r,h,l)
+    x,d = town.spot(-14.3,.486)
+    stand('Santa Maria Novella',novella(),x,d,-.36,flood=.2,scale=1.05)
+    piazza_novella(x-.35*6.4,d-.94*6.4,-.36)
+    stand('Mercato Centrale',mercato(),*town.spot(-1.9,.47),-.3,scale=1.06)
+    stand('Palazzo Medici Riccardi',medici(),*town.spot(7.1,.4975),.46,flood=.25)
+    stand('San Marco',san_marco(),*town.spot(8.2,.471),-.62,flood=.3,scale=1.08)
+    stand('Santissima Annunziata',annunziata(),*town.spot(13.6,.487),-.86,flood=.18,scale=1.08)
+    stand('Tempio Maggiore',sinagoga(),*town.spot(19.,.501),-.36,flood=.3,scale=1.05)
+    # Planes follow the ring of 1865. Behind them and between the roofs stand walled gardens:
+    # the Fortezza, the Semplici, the Gherardesca, the Orti Oricellari.
+    for way,r in ((((-62.,45.),(-34.,48.),(-14.,49.),(4.,49.),(24.,46.),(62.,40.)),.82),
+                  (((9.,20.),(17.,25.6),(30.,33.),(44.,41.)),.74),(((3.,52.),(5.,66.),(9.,80.),(12.,96.)),.8)):
+        town.avenue(way,2.1,trees=False)
+        for x,d,u,v in bd._walk(way,1.7):
+            for s in (-1,1):
+                k = town.size(d)
+                town.tree(x-v*s*.85*k,d+u*s*.85*k,r*k*rng.uniform(.85,1.1))
+    for u,top,n,w in ((-3.4,.4535,32,4.),(11.6,.479,30,3.4),(-10.6,.4775,20,2.6),(5.4,.4665,16,2.6),(16.6,.4685,26,3.6),(-18.4,.4705,24,3.4)):
+        x,d = town.spot(u,top)
+        k = town.size(d)
+        for i in range(n):
+            a,r = 2.4*i,w*k*sqrt((i+.5)/n)
+            town.tree(x+1.25*r*cos(a),d+.8*r*sin(a),min(.5,k*rng.uniform(.5,.8)))
+        town.reserve(x,d,2.6*w*k,1.7*w*k)
+
+    def zona(x,d):
+        if d<47.:
+            return rng.choice(('old','old','quarter','old','quarter','old','park'))
+        if town.ground(x,d)-town.base(d)>.7:
+            return rng.choice(('villas','villas','copse'))
+        if d<66.:
+            return rng.choice(('quarter','quarter','quarter','villas','park'))
+        if x<-9.:
+            return rng.choice(('estate','quarter','industry','quarter','park'))
+        return rng.choice(('quarter','villas','estate','quarter','park'))
+
+    town.fill(kinds=zona,walls=('ecc98d','f2dfba','dca671','f5ead2','e6b98c','cf9862','f0d3a4'),
+              roofs=('b05c3f','9d4f38','bd6d4a','8a4a37','a86047'),trees=('435f36','5f7c40','35522f','7e8c4b'),
+              floors=(3,3,4),rise=.17,roof=('hip','hip','gable'),old=('hip','gable','gable'),lit=.33,lamps=5,
+              cypress=.22,pines=.1,slabs=(4,5,6),paving='b3a294',lawn='768a4e',leafy=.62)
+    town.stats()
 
 
 def persiane(f,w,b,h,rise,floors,bays,style,seed,fine=True):
@@ -1226,8 +1523,7 @@ def centro():
     """Turned blocks, with a view through the lower eastern roofs to the apse."""
     rng = Random(1486)
     streets = [District('San Giovanni',735,.013,roof_course=.073),
-               District('San Marco',741,.091,roof_course=.073),
-               District('San Lorenzo',781,.17,roof_course=.073)]
+               District('San Marco',741,.091,roof_course=.073)]
     for j in range(-19,18):
         x = -47.013+rng.uniform(-.981,.769)
         d0 = -9.981+3.781*j
@@ -1248,8 +1544,9 @@ def centro():
             if j==-6 and 12.711<q<22.68:
                 z *= .654
             near = -83.<v<4. and abs(u)<19.341
-            slot = 2 if v>13.1 else 1 if v>6.7 else 0
-            house(streets[slot],q,d,w,b,z,rng.randrange(10000),False,near)
+            seed = rng.randrange(10000)
+            if v<verge-.5*(w*abs(sn)+b*cs):
+                house(streets[1 if v>6.7 else 0],q,d,w,b,z,seed,False,near)
 
 
 def corona():
@@ -1395,6 +1692,7 @@ def alberi():
                     continue
                 h = rng.uniform(2.413,4.627)
                 near = -33.<v<4. and abs(u)<13.
+                before = {n: (len(q.points),len(q.faces),len(q.crown_faces)) for n,q in _parts.items()}
                 if -18.<d< -6.1 and -13.63<x<14.81:
                     h *= .619
                 if -35.936<d< -30. and 11.73<x<23.81:
@@ -1406,6 +1704,11 @@ def alberi():
                         cypress(p.child(x+.793*i,d),h*rng.uniform(.86,1.04),rng,near)
                 else:
                     pino(p.child(x,d),h*.942,rng,near)
+                if v>verge-.4:
+                    # The shapes of the other trees depend on this one. Take it away again.
+                    for n,q in _parts.items():
+                        i,k,s = before.get(n,(0,0,0))
+                        del q.points[i:],q.faces[k:],q.slots[k:],q.crown_faces[s:]
     avenue(range(-14,16),-64.,24.71)
     avenue(range(-19,-8),-78.,-64.)
     for x,d,h in ((-13.915,-6.19,3.931),(-13.23,-6.547,3.116),(-.741,5.813,3.941),
@@ -1607,6 +1910,18 @@ def san_lorenzo():
         q = g.child(turn=90.*i)
         for x in (-.166,.166):
             arch(q.child(x,-.471,2.807),.226,.49,.101,.047,'Pale courses','Hollow',n=6)
+    # The real church lies two hundred metres behind the Baptistery. Smaller there, below the campanile.
+    x,d = town.spot(-7.1,.485)
+    k = .95*town.size(d)
+    old,new = xyz(*world(-28.6,8.4),high),xyz(x,d,town.ground(x,d)-.12)
+    surface('Tegole dei Principi','b9512c',.729,texture=('7d2d1c',(13.,12.,19.),.017))
+    haze(['Tegole dei Principi'],7.,60.,.3)
+    for q in (f,g):
+        q.parts.points = [new+k*(v-old) for v in q.parts.points]
+        q.parts.materials = {'Tegole dei Principi' if m=='Dark tile' else m: i for m,i in q.parts.materials.items()}
+    Frame('Cappelle Medicee',x,d,town.ground(x,d)).light('Cappelle Medicee',(-3.1,-3.7,1.9),58.,.7,
+                                                         'ffc27a',(-1.4,.7,2.8))
+    town.reserve(x,d,9.*k,6.*k,radians(turn))
 
 
 def innocenti():
@@ -1652,7 +1967,7 @@ def periferia():
                 for i in range(2):
                     q = x-3.285*i
                     u,v = world(q,d)
-                    if v<24.047 and abs(u)<42.637:
+                    if v<verge-2. and abs(u)<42.637:
                         house(distant,q,d,2.869,2.739,rng.uniform(2.143,3.251),
                               rng.randrange(10001),face=False)
                 continue
@@ -1793,15 +2108,15 @@ campanile()
 trefoil()
 aisles()
 battistero()
-group('20  •  Fiesole')
-hills()
-rooftops()
+group('20  •  Da Montalbano a Fiesole')
+monti()
 group('30  •  La città')
+san_lorenzo()
+citta()
 centro()
 corona()
 alberi()
 giardino()
-san_lorenzo()
 innocenti()
 periferia()
 piazza_life()

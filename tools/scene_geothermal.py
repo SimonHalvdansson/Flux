@@ -1,6 +1,13 @@
-"""Icelandic geothermal station on a moss-covered lava field. Built by landscapes.py."""
-from math import radians
+"""Icelandic geothermal station on a moss-covered lava field. Built by landscapes.py.
+
+Behind the station the lava plain runs on past more boreholes, a second power station, a warm lagoon with its bath
+house and a farm with a church, up to a fall over basalt columns, a glacier and a snow-capped volcano.
+"""
+from math import atan2, exp, hypot, radians
 from mathutils.noise import noise
+from random import Random
+from city_kit import city_parts
+from civic import lathe, rings
 from hillside import aim_camera, color, key, lighting, moments
 
 wide = 'wide' in args
@@ -8,12 +15,14 @@ extent = 20.4 if wide else 13.4
 rng.seed(372)
 deck = .66
 
-# The elevated view opens up the glacial trough and the space between the
+# The elevated view opens up the plain and the space between the
 # buildings and the first bend. Hold the inlet and the plume in either crop.
 distance = 155. if wide else 170.
 elevation = 12.2
 angle = radians(elevation)
 aim_camera(xyz(0,-distance*cos(angle),3.57+distance*sin(angle)),elevation,340)
+import backdrop as bd
+import numpy as np
 
 
 def clamp(t):
@@ -29,76 +38,63 @@ def grain(x,y,seed=0):
     return noise((x,y,seed+1.23),noise_basis='PERLIN_NEW')
 
 
-def valley_mist(mat,depth):
-    # Airlight in the glacial valleys. Retain the rock's real normals for raking light.
-    nt = mat.node_tree
-    haze = nt.nodes.new('ShaderNodeEmission')
-    tones = {'day':'b9d1ef','dawn':'e8c1c7','evening':'cac0d0','dusk':'916b9f','night':'3c5091'}
-    for f,phase in moments:
-        key(haze.inputs[0],'default_value',color(tones[phase],lighting[phase][4]),f)
-    mix = nt.nodes.new('ShaderNodeMixShader')
-    mix.inputs[0].default_value = depth
-    nt.links.new(nt.nodes['Principled BSDF'].outputs[0],mix.inputs[1])
-    nt.links.new(haze.outputs[0],mix.inputs[2])
-    nt.links.new(mix.outputs[0],nt.nodes['Material Output'].inputs['Surface'])
-    return mat
+group('12  •  Lava plain')
+# Laid out in the picture: `u` metres to the right of its centre and `v` metres above it. Portrait and landscape are
+# models of their own, so things may stand elsewhere in each. The plain is modelled up to its far rim. The hills,
+# the glacier and the volcano behind it belong to the painted sky.
+lens = bd.Lens()
+bd.air(dawn='d3adb6', day='a3c3e6', evening='c0a6b3', dusk='75608f', night='24386d')
+LAGOON = .4
+HAZE = 21., .02, 48., .24
+rim = 44.5 if wide else 47.5
+# Middle and half axes in the picture of the lagoon, the home field and the yard of the second station.
+pool = (-1.9, 3.36, 3.1, .5) if wide else (-1.95, 3.24, 3.1, .5)
+tun = (13.6, 4.1, 3.6, .6) if wide else (-1.7, 4.24, 2.9, .46)
+yard = (-13.4, 3.1, 2.9, .5) if wide else (-9.5, 2.95, 2.4, .5)
+bank = -11.4 if wide else -7.3
 
 
-group('12  •  Volcanic highlands')
-# Three rows of tuff peaks and a glacial trough. Looking up the valley, the ice
-# runs out between the two darker ridges and the snow lies in narrow gullies.
-tuff = valley_mist(surface('Tuff','4e505e',.83,texture=('292834',(1.4,.51,.88),.038)),.225)
-ash = valley_mist(surface('Ash','45414b',.9,texture=('2e2c35',(1.62,.61,.34),.061)),.126)
-massifs = [
-    (-27,56,9.7,13,3.35),(-22,45,6.2,9,2.5),(-23,29,6.3,7,1.97),
-    (22.2,55.5,7.7,12,3.41),(27,41,7.1,9,2.56),(22.8,32,6.4,8,2.25),
-    (-16,53,7,10,3.55),(-10,59,5.9,7,2.68),(-5.86,61.5,4.25,8,2.72),
-    (3.11,56,5.52,7.44,4.33),(7.36,55.7,4.8,6.7,2.85),(14.1,57,4,11,3.15),
-    (-6.11,49.6,5.41,5.16,2.12),(-13.2,43.5,5.47,9.7,3.06),(-7.51,38.8,5.6,7,3.39),(-3.21,36,4,7,2.45),
-    (.52,45,4.3,7.2,3.74),(4.39,42.2,7.07,8,3.28),(9.95,38.3,6.72,7,3.54),
-    (16,39,7.8,8.3,3.68),(-14.7,28.44,7.61,5.7,2.1),(-2.51,29.4,5.9,6,2.01),
-    (6.58,28.2,4.04,6,1.46),(15.68,26.2,4.21,5,1.87),
-]
+def picture(x,d,z=.5):
+    u,top = lens.see(x,d,z)
+    return u,(.5-top)*lens.rise
 
 
-def mountain(x,d):
-    fold = grain(x*.48,d*.2)
-    run = x + .43*fold + .24*grain(x*.94,d*.39) + .063*grain(x*3.4,d*1.77)
-    u = run + .55*sin(.37*d)
-    z = max(h*min(1,1.18-.82*abs((u-a)/w)-.72*abs((d-b)/l)) for a,b,w,l,h in massifs)
-    # Snowfields feed a tongue of ice. Lateral moraines make a trough for the flow.
-    axis = -2.1+.25*(d-56)+.35*sin(d*.63)
-    ice = exp(-.71*((x-axis)/5.28)**2) * fade((d-47)/8)
-    shelf = .35 + 1.32*ice + .047*grain(x*.95,d*.53,12) + .051*grain(x*6.61,d*1.26,23)
-    # Rough out a succession of crevasses across the flow and darker seams
-    # of scree that follow the turn in the valley.
-    if d>48:
-        across = x-axis+.24*fold
-        fissure = grain(across*.64, d*1.41 + .11*across*across, 21)
-        moraine = grain(across*2.7+.74*fissure, d*.21, 33)
-        moraine += .47*grain(across*8.3,d*1.83,32)
-        shelf += ice * (.106*fissure + .072*moraine)
-    relief = .106*grain(x*1.1,d*.5,6) + .102*grain(x*4.61,d*.84) + .047*grain(x*8.4,d*2.3)
-    relief += .044*grain(x*13.4,d*5.67)
-    ridge = .15+z+.18*fold+relief
-    height = max(ridge,shelf) - max(0,d-66)*.25
-    if d>48:
-        tongue = fade((shelf-ridge+.10)/.28)*fade((ice-.16)/.09)
-        firn = tongue*fade((d-57-.43*fold+.62*moraine+fissure)/3.6)
-        firn += (.31+.41*fissure)*tongue*fade((moraine+.29)*1.46)*(1.-firn)
-        tongue *= 1.-.44*fade((moraine+.03)*1.88)
-        striation = x+.265*d+fold*.47
-        snow = height+.76*grain(striation*1.9,d*.66)+.53*grain(x*4.26,d*1.92)
-        snow += .36*grain(striation*7.1,d*2.31)+.22*grain(striation*11.2,d*4.26)
-        cover = fade((snow-2.51-.22*max(0,run+3.1))/.56)*fade((.5-run)/.51)
-        return height,0,(tongue,max(firn,cover),0.)
-    slope = grain(x*.66,d*.26,31)+.18*grain(x*4,d*3,1)
-    return height,1,(0.,0.,fade((slope+.48-(d-21)*.042)/.51))
+def oval(u,v,at):
+    return hypot((u-at[0])/at[2],(v-at[1])/at[3])
+
+
+def shore(x,d):
+    # Two lobes with a rough edge. 1 is the waterline.
+    u,v = picture(x,d,LAGOON)
+    p,q = (u-pool[0])/pool[2],(v-pool[1])/pool[3]
+    r = min(hypot(p+.24,q+.1)/.8,hypot((p-.42)/.6,(q-.14)/.86))
+    return r+.13*grain(p*2.6,q*1.4,61)+.05*grain(p*7.3,q*3.4,62)
+
+
+def moor(x,d):
+    # Pillows of old lava. The home field and the yards are level.
+    u,v = picture(x,d)
+    r = shore(x,d)
+    hay = 1-fade((oval(u,v,tun)-.78+.12*grain(x*.7,d*.5,8))/.24)
+    works = 1-fade((oval(u,v,yard)-.8+.14*grain(x*.8,d*.6,9))/.24)
+    ridge = 1-abs(grain(.76*x,.47*d,6))
+    folds = 1-abs(grain(1.76*x+.46*ridge,1.01*d,9))
+    crust = .4*ridge+.22*folds-.46+.06*grain(2.62*x,1.51*d,3)
+    z = .66+.24*grain(.15*x,.11*d,51)+(1-.94*max(hay,works))*crust
+    # A shoulder on the left carries the pylons out of the valley. The far rim hides the join with the painted hills.
+    z += 2.6*fade((bank-u)/4.6)*fade((v-3.2)/1.4)*(1+.3*grain(.31*x,.2*d,23))
+    z += .42*fade((d-rim+9)/6.5)*(.8+.8*grain(.23*x,1.7,55))
+    z -= .4*max(0,d-rim+1.6)**1.6
+    if r<1.62:
+        z += fade((1.62-r)/.5)*(LAGOON+.13+.07*grain(1.9*x,1.3*d,12)-z)
+        z = max(z,LAGOON+.06)
+        z += fade((1.03-r)/.17)*(LAGOON-.32-z)
+    stripes = .74+.26*sin(5.2*x+1.9*d)
+    return z,0,(hay*stripes,fade((1.36+.1*grain(3.1*x,2*d,14)-r)/.26),works*(1-hay))
 
 
 def deposit(mat,channel,tone,amount):
-    # Interpolate snow, glacial ice and moss between vertices. In particular,
-    # the blue tongue cuts diagonally across the long faces of the trough.
+    # Interpolate hay, silica and moss between vertices.
     nt = mat.node_tree
     attr = nt.nodes.new('ShaderNodeAttribute')
     attr.attribute_name = channel
@@ -106,19 +102,6 @@ def deposit(mat,channel,tone,amount):
     strength = nt.nodes.new('ShaderNodeMath')
     strength.operation = 'MULTIPLY'
     field = attr.outputs['Fac']
-    if channel == 'Firn':
-        # Break up the transition with the same mineral grain as the substrate.
-        grain = nt.nodes.new('ShaderNodeMath')
-        grain.operation = 'MULTIPLY_ADD'
-        nt.links.new(nt.nodes['Noise Texture'].outputs['Fac'],grain.inputs[0])
-        grain.inputs[1].default_value = .76
-        nt.links.new(field,grain.inputs[2])
-        edge = nt.nodes.new('ShaderNodeMapRange')
-        edge.interpolation_type = 'SMOOTHSTEP'
-        nt.links.new(grain.outputs[0],edge.inputs[0])
-        edge.inputs[1].default_value = .46
-        edge.inputs[2].default_value = 1.19
-        field = edge.outputs[0]
     nt.links.new(field,strength.inputs[0])
     strength.inputs[1].default_value = amount
     nt.links.new(strength.outputs[0],mix.inputs[0])
@@ -148,9 +131,17 @@ def terrain(name,w,nx,ny,start,end,sample,mats,channels):
     return land
 
 
-deposit(tuff,'Ice','7ea6cb',.95)
-deposit(tuff,'Firn','e2def2',.96)
-deposit(ash,'Lichen','655e38',.70)
+heath = surface('Lava and moss','7e8c36',.93,texture=('4d5226',(2.9,2.5,2.4),.05))
+g = bd._Graph(heath)
+speck = g.bs.inputs['Base Color'].links[0].from_socket
+patches = g.noise(.5,5.4)
+cover = g.blend(g.node('MapRange',patches,.40,.46).outputs[0],color('3a312c'),color('665a2e'))
+cover = g.blend(g.node('MapRange',patches,.46,.56).outputs[0],cover,speck)
+g.set(g.bs.inputs['Base Color'],g.blend(g.node('MapRange',g.noise(.13,2.),.38,.66,0.,.5).outputs[0],cover,color('8d8a4b')))
+deposit(heath,'Meadow','7ea043',.9)
+deposit(heath,'Silica','d9d6cb',.88)
+deposit(heath,'Gravel','6f6660',.8)
+bd._fade(heath,HAZE,.05)
 
 moss = [
     surface('Olivine','808d2d',.85,texture=('394621',(2.62,2.34,3.23),.072)),
@@ -187,7 +178,7 @@ def lava_level(x,d):
     return h
 
 
-# The near edge of the glacial mesh used to overhang hollows in the lava
+# The near edge of the plain used to overhang hollows in the lava
 # field. Give both meshes the same rolling profile through the transition,
 # then tuck the last rows under each other on opposite sides of the join.
 def foothills(x,d,near,far):
@@ -197,7 +188,7 @@ def foothills(x,d,near,far):
 
 
 def trough(x,d):
-    z,idx,weights=mountain(x,d)
+    z,idx,weights=moor(x,d)
     if d<29:
         z,u=foothills(x,d,lava_level(x,d),z)
         z-=.41*(1-u)**2
@@ -216,7 +207,7 @@ def seep(x,d):
 def field(x,d):
     z=lava_level(x,d)
     if d>18:
-        z,u=foothills(x,d,z,mountain(x,d)[0])
+        z,u=foothills(x,d,z,moor(x,d)[0])
         z-=.41*u*u
     clay=sinter=pool=0.
     if 9.<x<19. and 7.<d<17.:
@@ -229,7 +220,7 @@ def field(x,d):
     return z,0,(fade((d-14.5-.93*sin(x)-.27*sin(4*x))/4.),clay,sinter,pool)
 
 
-terrain('Glacial valley',27,806,286,19,70,trough,[tuff,ash],['Ice','Firn','Lichen'])
+terrain('Glacial valley',27,412,122,19,rim+1.6,trough,[heath],['Meadow','Silica','Gravel'])
 
 group('12  •  Eldhraun')
 soil = surface('Moss and clinker','888d3c',.95,texture=('364020',(5.8,5.22,4.7),.056))
@@ -944,3 +935,588 @@ for i in range(2510):
 cushions = outcrops.flush('Mossy clinker').data
 cushions.polygons.foreach_set('use_smooth',[True]*len(cushions.polygons))
 tussock.flush('Arctic grasses')
+
+# --- What stands on the plain ---------------------------------------------------------------------
+
+group('12  •  Far plain')
+dice = Random(1783)
+kept = [(*pool[:2],pool[2]*1.3,pool[3]*1.45),(*tun[:2],tun[2]*1.12,tun[3]*1.15),(*yard[:2],yard[2]*1.12,yard[3]*1.2)]
+
+
+def deep(v,z):
+    """How far away level ground at the height z appears at v."""
+    return lens.d+(z-lens.z)*(focus*lens.c+v*lens.s)/(v*lens.c-focus*lens.s)
+
+
+def stand(u,v,lift=0.):
+    """The place on the plain that appears at (u, v). Nothing may stand beyond the rim, where the ground drops away."""
+    z,last = .6,rim-1.8
+    d = min(last,deep(v,z))
+    for _ in range(12):
+        x = lens.x+u/lens.scale(d,z)
+        z = .5*(z+trough(x,d)[0])
+        d = min(last,deep(v,z))
+    return lens.x+u/lens.scale(d,z),d,trough(x,d)[0]+lift
+
+
+def metre(v):
+    """Model metres for one real metre. Whatever stands higher in the picture is drawn smaller."""
+    return .088-.0075*(v-2.7)
+
+
+def air(v):
+    """Share of haze for a thing that stands at v."""
+    return .06+.065*max(0.,v-2.2)
+
+
+def local(at,m,turn=0.):
+    """p(a, q, h) turns real metres to the right, inwards and up into the scene."""
+    (x,d,z),c,s = at,cos(turn),sin(turn)
+    return lambda a,q,h: (x+m*(a*c-q*s),d+m*(a*s+q*c),z+m*h)
+
+
+def solid(b,p,loops,mat,caps=True):
+    """Loft rectangles, each (height, width, depth) or (height, width, depth, right, inwards)."""
+    rows = []
+    for h,w,l,*off in loops:
+        a,q = (*off,0.,0.)[:2]
+        rows.append([p(a+i*w/2,q+j*l/2,h) for i,j in ((-1,-1),(1,-1),(1,1),(-1,1))])
+    rings(b,rows,mat,caps)
+
+
+def pane(b,f,u,low,w,h,mat,out=.08):
+    """An opening on a wall. f(u, h, out) gives the points of that wall."""
+    b.face([f(u-w/2,low,out),f(u+w/2,low,out),f(u+w/2,low+h,out),f(u-w/2,low+h,out)],mat)
+
+
+for i,(tone,glow) in enumerate((('ffc672',2.5),('f7ab58',1.7),('',0.),('',0.))):
+    glazed = surface('Far window %d'%i,('39434a','39434a','4a5660','2c343a')[i],.24,.1,glow=glow)
+    if glow:
+        glazed.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = color(tone)
+
+
+def house(b,at,m,turn,w,l,eave,rise,wall,roof,*,bays=3,lit=.8,trim='f6f1e6',door=None,base=.5):
+    """A house in painted iron with its ridge parallel to the front."""
+    p = local(at,m,turn)
+    solid(b,p,[(-3.,w+.3,l+.3),(base,w+.3,l+.3)],'8b857d')
+    solid(b,p,[(base,w,l),(eave,w,l)],wall)
+    for i in (-1,1):
+        end = [p(i*w/2,l/2,eave),p(i*w/2,-l/2,eave),p(i*w/2,0,eave+rise)]
+        b.face(end if i < 0 else end[::-1],wall)
+        lid = [p(e*(w/2+.45),-i*s*(l/2+.45),eave+rise*(1-s)-.3*s+.14) for e,s in ((-1,1),(1,1),(1,0),(-1,0))]
+        b.face(lid if i > 0 else lid[::-1],roof)
+        for e in (-1,1):
+            x = e*(w/2+.47)
+            board = [p(x,-i*(l/2+.45),eave-.2),p(x,0,eave+rise+.16),p(x,0,eave+rise-.4),p(x,-i*(l/2+.45),eave-.7)]
+            b.face(board,trim)
+            b.face(board[::-1],trim)
+    walls = (lambda u,h,out: p(u,-l/2-out,h)),(lambda u,h,out: p(w/2+out,u,h)),(lambda u,h,out: p(-w/2-out,-u,h))
+    for f,span,n in zip(walls,(w,l,l),(bays,2*(bays > 0),2*(bays > 0))):
+        for i in range(n):
+            u = ((i+.5)/n-.5)*span*.92
+            if f is walls[0] and door and i == n//2:
+                pane(b,f,u,base,1.4,2.5,door)
+                continue
+            pane(b,f,u,base+.85,1.75,1.75,trim)
+            pane(b,f,u,base+1.05,1.25,1.35,'Far window %d'%(dice.choice((0,0,1)) if dice.random() < lit else dice.choice((2,3))),.16)
+    return p
+
+
+def pylon(b,at,tall,turn,mat='7d848a'):
+    """A lattice tower with one wide arm. Returns the ends of the insulators."""
+    x,d,z = at
+    c,s = cos(turn),sin(turn)
+    p = lambda a,q,h: (x+tall*(a*c-q*s),d+tall*(a*s+q*c),z+tall*h)
+    r = .0115*tall
+    steps_ = (0.,.12),(.32,.074),(.58,.043),(.8,.026),(1.,.007)
+    for (h,w),(k,e) in zip(steps_,steps_[1:]):
+        for i,j in ((-1,-1),(1,-1),(1,1),(-1,1)):
+            b.tube(p(i*w,j*w,h),p(i*e,j*e,k),r,mat,n=3)
+        b.tube(p(-w,-w,h),p(e,-e,k),.7*r,mat,n=3)
+        b.tube(p(w,-w,h),p(-e,-e,k),.7*r,mat,n=3)
+    ends = []
+    for a in (-.3,0.,.3):
+        if a:
+            b.tube(p(0,0,.86),p(a,0,.8),.8*r,mat,n=3)
+            b.tube(p(0,0,.78),p(a,0,.8),.8*r,mat,n=3)
+        b.tube(p(a,0,.8),p(a,0,.73),.9*r,'dfe4e4',n=3)
+        ends.append(p(a,0,.73))
+    return ends
+
+
+def wires(b,runs,sag=.2,r=.0085):
+    for one,two in zip(runs,runs[1:]):
+        for (x,d,z),(i,j,h) in zip(one,two):
+            points = [(x+(i-x)*t,d+(j-d)*t,z+(h-z)*t-sag*4*t*(1-t)) for t in (0,.25,.5,.75,1)]
+            for a,e in zip(points,points[1:]):
+                b.tube(a,e,r,'4e555c',n=3)
+
+
+# --- The second station: six glazed gables in a row like the hall in front, and three stacks that steam.
+
+bays,pitch,aisle = 6,9.,15.
+at = stand(yard[0]+.1,yard[1]-.12)
+works = city_parts()
+p = local((at[0],at[1],at[2]+.03),metre(yard[1]),.3)
+span = bays*pitch
+solid(works,p,[(-5.,span+5,aisle+7),(.5,span+5,aisle+7)],'9a938a')
+solid(works,p,[(.5,span,aisle),(6.4,span,aisle)],'4d4643')
+for i in range(bays):
+    a = -span/2+i*pitch
+    gable = lambda points,out: [p(a+u,-aisle/2-out,h) for u,h in points]
+    works.face(gable(((0,6.4),(pitch,6.4),(pitch/2,10.2)),0),'4d4643')
+    works.face([p(a+pitch,aisle/2,6.4),p(a,aisle/2,6.4),p(a+pitch/2,aisle/2,10.2)],'4d4643')
+    works.face(gable(((.8,1.1),(pitch-.8,1.1),(pitch-.8,6.1),(pitch/2,9.1),(.8,6.1)),.1),'Far window %d'%(i%2))
+    for u,h in ((.45,6.4),(2.6,7.9),(pitch/2,9.6),(pitch-2.6,7.9),(pitch-.45,6.4)):
+        works.face(gable(((u-.16,.6),(u+.16,.6),(u+.16,h-.3),(u-.16,h-.3)),.3),'c28a57' if u in (.45,pitch-.45) else '3d3a3a')
+    works.face(gable(((.5,4.),(pitch-.5,4.),(pitch-.5,4.3),(.5,4.3)),.4),'3d3a3a')
+    for s in (-1,1):
+        q0,q1 = -aisle/2-1.,aisle/2+.6
+        lid = [p(a+pitch/2,q0,10.55),p(a+pitch/2+s*pitch/2,q0,6.75),p(a+pitch/2+s*pitch/2,q1,6.75),p(a+pitch/2,q1,10.55)]
+        works.face(lid if s > 0 else lid[::-1],'7a8799')
+        edge_ = [p(a+pitch/2,q0-.05,10.6),p(a+pitch/2,q0-.05,9.9),p(a+pitch/2+s*pitch/2,q0-.05,6.1),p(a+pitch/2+s*pitch/2,q0-.05,6.8)]
+        works.face(edge_ if s < 0 else edge_[::-1],'c28a57')
+mouths = []
+for k,(a,q,tall) in enumerate(((-15.,14.,25.),(-5.,15.,27.),(5.,16.,25.))):
+    x,d,z = p(a,q,0)
+    m = metre(yard[1])
+    lathe(works,x,d,[(z-.2,2.*m),(z+m*tall*.5,1.75*m),(z+m*tall,1.6*m)],'cdd3d6',12)
+    lathe(works,x,d,[(z+m*tall*.86,1.95*m),(z+m*tall*.9,1.95*m)],'b5442f',12)
+    lathe(works,x,d,[(z+m*tall,1.9*m),(z+m*(tall+.7),1.9*m)],'7b8389',12)
+    works.block(x,d-2.*m,z+m*tall*.93,.03,.03,.03,bd._spark('ff4a30',9.))
+    mouths.append((x,d,z+m*(tall+.7)))
+# The switchyard at the end of the hall.
+gantry = [p(span/2+5+3.4*i,3.,0) for i in range(3)]
+for x,d,z in gantry:
+    for s in (-.07,.07):
+        works.tube((x+s,d,z-.2),(x+s,d,z+.62),.014,'8d959b',n=4)
+    works.tube((x-.1,d,z+.6),(x+.1,d,z+.6),.018,'8d959b',n=4)
+solid(works,p,[(-2.,13.,9.,span/2+8.,0),(.55,13.,9.,span/2+8.,0)],'8a847c')
+for k in (0,1):
+    solid(works,p,[(.5,3.4,2.6,span/2+5.5+5*k,-2.2),(3.2,3.4,2.6,span/2+5.5+5*k,-2.2)],'5c6d77')
+bd.veil(works,air(yard[1]),.1).draw('Second station',0,0,0)
+for k,(x,d,z) in enumerate(mouths):
+    bd.plume('Second station %d'%k,x,d,z,(1.35,1.6,1.35)[k],mouth=.1,lean=.8,wide=.16,haze=.12,seed=11+k,paint=False)
+
+# The line leaves over the shoulder.
+line = city_parts()
+runs = [[(x,d,z+.6) for x,d,z in gantry]]
+for (u,v),tall in zip(((-11.2,3.7),(-12.,4.3),(-12.8,4.8),(-13.7,5.3),(-14.7,5.75)) if wide else ((-7.0,3.5),(-7.75,4.08),(-8.5,4.55),(-9.35,5.),(-10.3,5.4)),
+                      (2.25,1.95,1.65,1.4,1.2)):
+    kept.append((u,v,.5,.2))
+    runs.append(pylon(line,stand(u,v,-.05),tall,.45))
+wires(line,runs)
+bd.veil(line,.17).draw('Line over the shoulder',0,0,0)
+
+# --- The lagoon: milky water over silica, a bath house of dark boards on its shore ----------------------
+
+milk = surface('Silica water','63bfd8',.2,texture=('4aaccb',(.5,.34,1.),.002))
+g = bd._Graph(milk)
+g.bs.inputs['Specular IOR Level'].default_value = .22
+g.bs.inputs['Emission Color'].default_value = color('5fc3dc')
+g.set(g.bs.inputs['Emission Strength'],g.daily(dict(day=.05,dawn=.07,evening=.1,dusk=.09,night=.06)))
+deposit(milk,'Shallow','c4e6e6',.9)
+bd._fade(milk,.09,.05)
+shallow = []
+
+
+def sheet(i,j):
+    t,s = i*2*pi/120,j/20*1.3
+    u,v = pool[0]+pool[2]*s*cos(t),pool[1]+pool[3]*s*sin(t)
+    d = deep(v,LAGOON)
+    x = lens.x+u/lens.scale(d,LAGOON)
+    shallow.append(fade((shore(x,d)-.66)/.36))
+    return xyz(x,d,LAGOON)
+
+
+grid_mesh('Silica lagoon',120,20,sheet,milk).data.attributes.new('Shallow','FLOAT','POINT').data.foreach_set('value',shallow)
+baths = city_parts()
+u,v = pool[0]+1.75,pool[1]+.45
+m = metre(v)
+at = stand(u,v,.05)
+kept.append((u,v,1.2,.25))
+p = local((at[0],at[1],max(at[2],LAGOON+.1)),m,.1)
+solid(baths,p,[(-3.,36,13,0,-1),(.4,36,13,0,-1)],'b99b74')
+for a,w,l,h in ((-6.,20,8,4.4),(9.,11,9,6.)):
+    solid(baths,p,[(.4,w,l,a,0),(h,w,l,a,0)],'4a4240')
+    solid(baths,p,[(h,w+1.6,l+1.6,a,-.3),(h+.7,w+1.6,l+1.6,a,-.3)],'77804a')
+    f = lambda e,z,out: p(e,-l/2-out,z)
+    n = round(w/2.5)
+    for i in range(n):
+        pane(baths,f,a+((i+.5)/n-.5)*(w-1),.8,2.,h-1.4,'Far window %d'%(0 if i%3 else 1))
+    pane(baths,lambda e,z,out: p(a+w/2+out,e,z),0,1.,l-2.,h-1.8,'Far window 1')
+# Steps and a footbridge into the warm water, and a few bathers.
+solid(baths,p,[(-3.,3.,14.,-2.,-13.),(.3,3.,14.,-2.,-13.)],'a98a66')
+for k in range(16):
+    s,t = .74*sqrt(dice.random()),dice.uniform(0,2*pi)
+    q,w = pool[0]+pool[2]*(s*cos(t)-.05),pool[1]+pool[3]*(s*sin(t)-.05)
+    d = deep(w,LAGOON)
+    baths.block(lens.x+q/lens.scale(d,LAGOON),d,LAGOON+.03,.05,.05,.075,dice.choice(('e0b394','c98f6b','f1ede2','d6574a')))
+bd.veil(baths,air(v)).draw('Bath house',0,0,0)
+for k,(s,t,h) in enumerate(((-.5,-.25,.62),(.0,.1,.75))):
+    d = deep(pool[1]+t*pool[3],LAGOON)
+    wisp = bd.plume('Lagoon %d'%k,lens.x+(pool[0]+s*pool[2])/lens.scale(d,LAGOON),d,LAGOON,h,mouth=.75,lean=1.1,wide=.7,haze=.2,seed=31+k,paint=False)
+    density = wisp.data.attributes['Cover'].data
+    share = np.empty(len(density),np.float32)
+    density.foreach_get('value',share)
+    density.foreach_set('value',.32*share)
+
+# --- The farm: church, turf houses, dwelling and barn on the home field ------------------------------------
+
+def kirkja(b,at,m,turn):
+    """A country church in white iron: nave under a red roof, a stout tower over the door."""
+    p = local(at,m,turn)
+    white,red,trim_ = 'f6f3ea','b8372a','dcd6ca'
+    solid(b,p,[(-3.,8.8,15.),(.6,8.8,15.)],'8b857d')
+    solid(b,p,[(.6,8.2,14.),(5.4,8.2,14.)],white)
+    for q in (-7.,7.):
+        end = [p(-4.1,q,5.4),p(4.1,q,5.4),p(0,q,9.8)]
+        b.face(end if q < 0 else end[::-1],white)
+    for s in (-1,1):
+        lid = [p(s*4.6,-7.4,4.95),p(0,-7.4,9.95),p(0,7.4,9.95),p(s*4.6,7.4,4.95)]
+        b.face(lid if s < 0 else lid[::-1],red)
+        for q in (-4.2,0,4.2):
+            f = lambda e,z,out: p(s*(4.1+out),q+s*e,z)
+            pane(b,f,0,1.7,1.5,3.,trim_)
+            pane(b,f,0,1.9,1.,2.5,'Far window 0',.16)
+    solid(b,p,[(.6,4.4,3.4,0,-8.),(11.2,4.2,3.2,0,-8.)],white)
+    solid(b,p,[(11.2,4.9,3.9,0,-8.),(11.7,4.9,3.9,0,-8.)],red)
+    solid(b,p,[(11.7,3.2,2.7,0,-8.),(13.9,3.2,2.7,0,-8.)],white)
+    solid(b,p,[(13.9,4.,3.5,0,-8.),(14.6,3.2,2.8,0,-8.),(19.4,.2,.2,0,-8.)],red)
+    solid(b,p,[(19.2,.22,.22,0,-8.),(21.6,.22,.22,0,-8.)],'e9dfc4')
+    solid(b,p,[(20.5,1.3,.3,0,-8.),(20.8,1.3,.3,0,-8.)],'e9dfc4')
+    f = lambda e,z,out: p(e,-9.7-out,z)
+    pane(b,f,0,.6,1.9,3.2,'6b2a21')
+    pane(b,f,0,5.2,1.2,2.3,'Far window 0')
+    pane(b,f,0,11.95,1.2,1.6,'3a3a3c')
+    pane(b,lambda e,z,out: p(1.6+out,-8.+e,z),0,11.95,1.1,1.6,'3a3a3c')
+    pane(b,lambda e,z,out: p(-1.6-out,-8.-e,z),0,11.95,1.1,1.6,'3a3a3c')
+
+
+def torfbaer(b,at,m,turn,n=4):
+    """Wooden gables side by side, each under a thick coat of turf that reaches down to the grass."""
+    p = local(at,m,turn)
+    for i in range(n):
+        a,tall = (i-(n-1)/2)*5.3,(5.4,6.6,6.,5.)[i%4]
+        hull = [(-3.3,-.6),(-2.7,2.2),(0,tall+.7),(2.7,2.2),(3.3,-.6)]
+        for (u,h),(w,k) in zip(hull,hull[1:]):
+            b.face([p(a+w,-4.6,k),p(a+u,-4.6,h),p(a+u,6.,h),p(a+w,6.,k)][::-1],dice.choice(('75853f','687a39','83914a')))
+        b.face([p(a+u,-4.5,h) for u,h in hull[::-1]][::-1],'66573c')
+        b.face([p(a+u,6.,h) for u,h in hull][::-1],'66573c')
+        b.face([p(a+u,-4.75,h) for u,h in ((-1.9,0),(1.9,0),(1.9,2.1),(0,tall),(-1.9,2.1))],('f4efe4','c9a45d','f4efe4','8f3a2c')[i%4])
+        f = lambda e,z,out: p(a+e,-4.75-out,z)
+        if i == 1:
+            pane(b,f,0,0,1.2,2.2,'5a3021')
+        else:
+            pane(b,f,0,1.1,1.1,1.2,'Far window 0')
+        pane(b,f,0,3.,.8,.9,'Far window %d'%(i%2))
+
+
+def horse(b,at,m,turn,coat,mane):
+    p = local(at,m,turn)
+    rings(b,[[p(a,.42*g*cos(i*pi/3),1.15+.42*g*sin(i*pi/3)) for i in range(6)] for a,g in ((-.95,.6),(-.6,1.05),(.1,.95),(.6,1.05),(.95,.6))],coat)
+    for a in (-.7,.65):
+        for q in (-.2,.2):
+            solid(b,p,[(-.2,.16,.14,a,q),(1.,.2,.18,a,q)],coat)
+    rings(b,[[p(a+u*r,w*r,h) for u,w in ((-1,-.7),(1,-.7),(1,.7),(-1,.7))] for a,h,r in ((.8,1.3,.34),(1.25,1.95,.22))],coat)
+    rings(b,[[p(a+u*r,w*r,h+.4*u*r) for u,w in ((-1,-.7),(1,-.7),(1,.7),(-1,.7))] for a,h,r in ((1.15,2.05,.2),(1.7,1.75,.13))],coat)
+    rings(b,[[p(a+u*r,w*r,h) for u,w in ((-1,-.5),(1,-.5),(1,.5),(-1,.5))] for a,h,r in ((.6,1.55,.18),(1.02,2.2,.13))],mane)
+    solid(b,p,[(.5,.1,.16,-1.05,0),(1.35,.16,.2,-1.,0)],mane)
+
+
+farm = city_parts()
+u,v = tun[:2]
+k = 1.15 if wide else 1.
+kirkja(farm,stand(u-1.35*k,v-.03,.02),1.15*metre(v),-.5)
+torfbaer(farm,stand(u-2.55*k,v-.1,.02),1.25*metre(v),-.1)
+house(farm,stand(u+.35*k,v+.12,.02),metre(v),.18,13,8,5.4,3.6,'f4f0e6','b8372a',door='39546b',lit=1.)
+house(farm,stand(u+1.55*k,v+.2,.02),metre(v),.1,22,10,4.2,3.8,'d9d4c8','51606e',bays=5,lit=.35)
+house(farm,stand(u+.9*k,v+.34,.02),metre(v),-.2,9,7,4.,3.,'a4382b','51606e',bays=2,lit=.3)
+kept.extend((u+a*k,v+.05,.8,.25) for a in (-2.6,-1.3,.3,1.6))
+# Bales in rows, and the horses.
+for i in range(5):
+    for j in range(3):
+        if dice.random() < .2:
+            continue
+        q = local(stand(u+(.75+.36*i-.12*j+dice.uniform(-.05,.05))*k,v-.13+.09*j+dice.uniform(-.012,.012)),1.45*metre(v),dice.uniform(-.4,.4))
+        rings(farm,[[q(a,.66*g*cos(i*pi/4),.62+.66*g*sin(i*pi/4)) for i in range(8)] for a,g in ((-.62,.9),(-.5,1.),(.5,1.),(.62,.9))],dice.choice(('f3f1ea','f3f1ea','e2e8d4')))
+bd.veil(farm,air(v)-.02).draw('Farm on the home field',0,0,0)
+herd = city_parts()
+coats = ('7c4427','32a'),('2f2826','1e1a19'),('c08a4e','efe2c4'),('8f5a35','3b2a21'),('d8d1c4','f1ece0'),('5d3a28','2a201c')
+for k_ in range(11):
+    a,e = dice.uniform(-1.,1.5) if wide else dice.uniform(-2.2,.4),dice.uniform(-.78,-.5)
+    coat,mane = dice.choice(coats[1:])
+    horse(herd,stand(u+a*k,v+e*tun[3]/.5,.01),1.5*metre(v-.4),dice.choice((0.,pi))+dice.uniform(-.7,.7),coat,mane)
+bd.veil(herd,air(v-.4)-.02).draw('Horses',0,0,0)
+
+# --- Boreholes: a dome over the well, two silencers that steam, and thin pipes to the station -----------------
+
+wells = city_parts()
+heads = ((10.9,1.95,1.),(17.3,2.35,.95),(-17.4,2.35,1.05),(-9.9,2.75,.9)) if wide else ((10.3,1.95,.85),(10.1,3.6,.8),(-10.9,2.1,0.),(7.5,3.98,.65))
+for k,(u,v,steam) in enumerate(heads):
+    kept.append((u,v,.9,.25))
+    m = 1.12*metre(v)
+    at = stand(u,v)
+    p = local((at[0],at[1],at[2]+.02),m,-.2)
+    solid(wells,p,[(-4.,14.,8.,0,.4),(.12,14.,8.,0,.4)],'857c69')
+    x,d,z = p(-3.2,.5,.25)
+    lathe(wells,x,d,[(z+3.4*m*sin(a),3.6*m*cos(a)) for a in (0,.35,.7,1.05,1.36)],'e4e7e5',14)
+    lathe(wells,x,d,[(z,3.75*m),(z+.5*m,3.75*m)],'8f9aa0',14)
+    pane(wells,lambda e,h,out: p(-3.2+e,-3.1-out,h),0,.25,1.5,2.3,'3f6f7c')
+    for a in (2.6,5.4):
+        x,d,z = p(a,1.,.25)
+        lathe(wells,x,d,[(z,1.15*m),(z+5.2*m,1.15*m)],'b9c1c6',10)
+        lathe(wells,x,d,[(z+4.6*m,1.3*m),(z+5.3*m,1.3*m)],'7b8389',10)
+    wells.tube(p(-.2,.8,1.2),p(2.,1.,1.2),.4*m,'cfd5d8',n=6)
+    if steam:
+        x,d,z = p(4.,1.,5.5)
+        bd.plume('Borehole %d'%k,x,d,z,1.25*steam,mouth=.13,lean=.75,wide=.2,haze=air(v),seed=51+k,paint=False)
+
+
+def pipe(points,r=.05):
+    """An insulated pipe on low cradles that follows the ground through (u, v)."""
+    way = [stand(u,v,.17) for u,v in points]
+    for (x,d,z),(i,j,h) in zip(way,way[1:]):
+        wells.tube((x,d,z),(i,j,h),r,'d9dee1',n=6)
+    for x,d,z in way:
+        wells.block(x,d,z-.18,.07,.07,.3,'8f8a82')
+
+
+for way in (((-16.6,2.42),(-16.1,2.5),(-16.05,2.66),(-15.7,2.68),(-15.6,2.56),(-15.1,2.62)),
+            ((-9.3,2.8),(-9.7,2.92),(-9.75,3.08),(-10.15,3.1),(-10.25,2.96),(-10.9,3.02),(-11.4,3.06)),
+            ((11.6,2.02),(12.4,2.12),(12.5,2.3),(13.,2.32),(13.15,2.16),(14.2,2.24),(14.3,2.42),(14.8,2.44),(14.95,2.28),(16.5,2.36))) if wide else (
+            ((-10.3,2.16),(-9.7,2.2),(-9.65,2.34),(-9.2,2.36),(-9.1,2.24),(-8.5,2.3),(-8.4,2.6)),
+            ((9.8,3.55),(9.4,3.6),(9.35,3.76),(8.9,3.78),(8.8,3.66),(8.4,3.72),(8.35,3.88),(7.95,3.92))):
+    pipe(way)
+bd.veil(wells,.12).draw('Boreholes',0,0,0)
+
+# --- Tracks, cars and far lava --------------------------------------------------------------------------------
+
+surface('Far track','b7aa98',.88,texture=('8b8074',(5.,5.,5.),.01))
+bd._fade(material('Far track'),HAZE,.05)
+
+
+def lane(points,broad=.3):
+    """A gravel road over the plain through (u, v), level from side to side. Returns its centre line as (u, x, d, z, heading)."""
+    way = bd._walk([stand(u,v)[:2] for u,v in points],.22)
+    high = np.array([max(trough(x+k*c*broad/2,d-k*a*broad/2)[0] for k in (-1,0,1)) for x,d,a,c in way])
+    even = np.convolve(np.pad(high,4,'edge'),np.ones(9)/9,'valid')
+    rows,line = [],[]
+    for (x,d,a,c),low,z in zip(way,high,even):
+        z = max(z,low)+.055
+        u,v = picture(x,d,z)
+        kept.append((u,v,.32,.11))
+        line.append((u,x,d,z,atan2(c,a)))
+        rows.append([(x+k*c*broad/2,d-k*a*broad/2,z+h) for k,h in ((-1,-.3),(-1,0),(0,.01),(1,0),(1,-.3))])
+    grid_mesh('Road bed',len(rows)-1,4,lambda i,j: xyz(*rows[i][j]),'Far track')
+    return line
+
+
+if wide:
+    roads = (lane(((-11.7,3.02),(-10.7,2.98),(-8.6,3.0),(-7.,3.3),(-5.6,3.62),(-4.8,3.98),(-3.,4.2),(-.4,4.16),(2.6,3.9),(5.6,3.55),(8.6,3.42)),.3),
+             lane(((8.6,3.42),(10.2,3.5),(11.6,3.66),(13.,3.9),(14.2,4.2),(15.2,4.42)),.27))
+    cars = (0,-8.2,'c0392b'),(0,-3.6,'2f6f96'),(0,5.3,'f2efe6'),(1,11.4,'e0b13a')
+else:
+    roads = (lane(((-7.95,2.9),(-7.4,2.92),(-6.8,3.08),(-6.2,3.4),(-5.7,3.8),(-5.2,4.08),(-4.4,4.18),(-3.2,4.14),(-2.,4.16),(-.8,4.34),(-.2,4.52)),.28),
+             lane(((-5.7,3.8),(-6.8,4.),(-7.9,4.12),(-8.9,4.2),(-10.2,4.24),(-11.8,4.3)),.24))
+    cars = (0,-6.5,'c0392b'),(0,-2.9,'2f6f96'),(1,-7.6,'f2efe6')
+b = city_parts()
+for i,at,tone in cars:
+    _,x,d,z,turn = min(roads[i],key=lambda row: abs(row[0]-at))
+    q = local((x,d,z),1.2*metre(picture(x,d,z)[1]),turn)
+    solid(b,q,[(.3,4.4,1.9),(1.05,4.3,1.9)],tone)
+    solid(b,q,[(1.05,2.9,1.7,-.3),(1.8,2.1,1.5,-.3)],'2f3a42')
+bd.veil(b,.12).draw('Cars on the gravel road',0,0,0)
+
+# The same cushions as in front, in the paler colours of the distance.
+rng.seed(2214)
+outcrops = Batch([bd._fade(surface(name,tone,.88,texture=(shade,(3.,2.8,3.4),.06)),HAZE,.05) for name,tone,shade in (
+    ('Far moss 0','8d9a3e','59682a'),('Far moss 1','9aa34a','6d7a33'),('Far moss 2','87803f','5a4b2a'),('Far lava 0','6b635c','3d3735'),('Far lava 1','5a525a','383540'))])
+half = 26. if wide else 17.
+placed = 0
+for i in range(2400):
+    u,v = rand(-half,half),1.5+3.9*rand(0,1)**1.35
+    if placed >= (210 if wide else 150):
+        break
+    if any(hypot((u-a)/r,(v-c)/q) < 1. for a,c,r,q in kept):
+        continue
+    x,d,z = stand(u,v)
+    if not 21.5 < d < rim-1.5 or rand(0,1) < .35+.3*grain(.2*x,.2*d,71):
+        continue
+    r = rand(.2,.56)*(1.25-.015*d)
+    hummock(x,d,z-.12*r,r,r*rand(1.2,1.9),r*rand(.34,.68),choose([0,0,0,1,1,1,2,2,3,4]))
+    placed += 1
+cushions = outcrops.flush('Mossy clinker').data
+cushions.polygons.foreach_set('use_smooth',[True]*len(cushions.polygons))
+
+for name,(u,v),lift,power,size in (
+        ('Second hall light',(yard[0]-.8,yard[1]-.32),.5,14,.3),('Second hall light',(yard[0]+.9,yard[1]-.22),.5,14,.3),
+        ('Bath light',(pool[0]+1.5,pool[1]+.2),.35,9,.25),('Lagoon light',(pool[0]-1.6,pool[1]+.1),.5,9,.3),('Lagoon light',(pool[0]+.2,pool[1]+.05),.5,8,.3),
+        ('Church light',(tun[0]-1.7,tun[1]-.32),.5,8,.25),('Farmyard light',(tun[0]+.7,tun[1]-.1),.5,8,.25),
+        ('Well light',heads[0][:2],.7,6,.25),('Well light',heads[1][:2],.7,6,.25)):
+    x,d,z = stand(u,v)
+    light = lamp(name,xyz(x,d-.25,max(z,LAGOON)+lift),power,size)
+    # The water shows the lit windows, not the bulbs.
+    light.visible_glossy = not name.startswith('Lagoon')
+
+# --- The painted distance --------------------------------------------------------------------------------------
+
+def wash(name,ridge_,tone,share):
+    """Blend a colour into a painted slope. share(U, V) gives 0 to 1 over the picture."""
+    points = ridge_.points
+    T = lens.see(points[...,0],points[...,1],points[...,2])[1]
+    k = np.clip(share(ridge_.us[:,None],(.5-T)*lens.rise),0,1).ravel()[:,None]
+    data = bpy.data.objects['Valley • '+name].data.attributes['Tint'].data
+    rgba = np.empty(4*len(data),np.float32)
+    data.foreach_get('color',rgba)
+    rgba = rgba.reshape(-1,4)
+    rgba[:,:3] = rgba[:,:3]*(1-k)+np.array(color(tone)[:3])*k
+    data.foreach_set('color',rgba.ravel())
+
+
+def plane(name,d,foot,haze,ridge_,**options):
+    return bd.mountains(name,[(u,v-foot) for u,v in ridge_],d,.5-foot/lens.rise,haze=haze,detail=.85,**options)
+
+
+fall = 16.7 if wide else 9.35
+plane('Jökull',131.,4.6,.5,(
+    (-31,7.),(-25,7.5),(-20,7.1),(-16.5,7.6),(-13.6,8.),(-11.4,8.05),(-9.8,7.85),(-8.5,7.55),(-7.24,7.36),(-6.,7.1),(-5,6.7),(-3,6.2),(0,6.),(2.4,6.5),(4.4,6.9),(6,7.),(7.24,7.18),(8.6,7.45),
+    (10.2,7.8),(11.6,7.6),(13.4,8.),(15.6,8.35),(17.6,7.9),(20,8.2),(24,7.6),(31,8.1)),
+    rock=('8688a0','63657c'),cover=('8688a0','63657c'),treeline=0.,snow=2.3,rugged=.45,mist=.3,sky=.3,seed=7,spread=5.5)
+cone = plane('Eldfell',112.,4.6,.4,(
+    (-31,5.4),(-14,5.6),(-10,5.8),(-8,6.),(-6.6,6.3),(-5.5,6.72),(-4.7,7.2),(-4.05,7.7),(-3.55,8.12),(-3.2,8.42),(-2.95,8.4),(-2.65,8.3),(-2.35,8.44),(-2.,8.3),(-1.5,7.85),(-.85,7.32),
+    (0,6.85),(1.1,6.45),(2.6,6.1),(5,5.8),(10,5.6),(31,5.5)),
+    rock=('75707c','504d58'),cover=('74725e','65634f'),treeline=.2,snow=3.5,rugged=.3,mist=.4,sky=.16,seed=19,spread=5.)
+
+
+def cap(U,V):
+    """Snow on the cone: whole at the summit, then in the gullies that run down from it."""
+    fall_ = 8.62-V
+    run = np.arctan2(U+2.75,np.maximum(.12,fall_))
+    reach = 1.12+.5*bd._fractal(run*5.2,run*0+2.,5,3)+.16*bd._fractal(run*17.,fall_*.9,6,2)
+    return (reach-fall_)/.1*(np.abs(U+2.75) < 3.4)
+
+
+wash('Eldfell',cone,'f4f3f6',cap)
+plane('Móberg',94.,4.6,.3,(
+    (-31,7.2),(-26,7.7),(-22,7.),(-18.6,7.4),(-16,7.5),(-14.6,7.),(-12.6,7.35),(-11.6,7.5),(-10.1,7.46),(-9.5,7.1),(-9.,6.5),(-8.5,5.9),(-8.,5.5),(-6.4,5.4),(-5.9,5.8),(-5.4,6.35),(-4.9,6.5),(-4.3,6.2),
+    (-3.2,5.85),(-1.4,5.7),(.4,5.95),(1.4,6.5),(2.2,7.),(3.8,6.96),(4.5,6.5),(5.3,6.4),(6.2,6.8),(7.1,7.1),(8.1,7.2),(9.1,7.),(10.2,7.3),(11.6,7.5),(13.2,7.2),(15.,7.6),(17.4,7.7),(18.4,7.2),(21,7.5),(25,7.1),(31,7.5)),
+    rock=('86705f','4f4542'),cover=('7d7a4a','676440'),treeline=.4,snow=2.55,rugged=1.,mist=.3,sky=.12,seed=43,spread=5.)
+plateau = plane('Hlíðar',74.,4.3,.18,(
+    (-31,6.6),(-24,6.2),(-19,6.7),(-16.4,6.4),(-14,6.6),(-12.4,6.75),(-11,6.5),(-9.6,6.1),(-8.6,5.6),(-7.4,5.3),(-6.,5.25),(-4.6,5.45),(-3.,5.62),(-1.4,5.45),(.4,5.3),(2,5.35),(3.6,5.6),(5.2,5.8),
+    (6.6,5.75),(7.3,5.95),(7.9,6.3),(8.5,6.48),(9.6,6.5),(10.8,6.44),(12,6.52),(13.4,6.46),(15,6.55),(16.6,6.48),(18,6.42),(18.8,6.1),(20,5.9),(22,6.4),(25,6.2),(31,6.7)),
+    rock=('75645a','3f3738'),cover=('868b47','72683a'),treeline=.78,rugged=.95,mist=.22,sky=.06,seed=29,spread=3.4)
+
+
+def painted(name,U,V,d,tint,sun,haze,sky,openness=1.):
+    """A sheet of the painted sky with its own colours. sun holds the shares of evening, dawn and day light."""
+    x,z = lens.at(U,.5-V/lens.rise,d)
+    world = np.stack((C*x+S*d,-S*x+C*d,z),-1)
+    n,m = U.shape
+    i,j = np.meshgrid(np.arange(n-1),np.arange(m-1),indexing='ij')
+    k = (i*m+j).ravel()
+    ob = mesh('Valley • '+name,world.reshape(-1,3).tolist(),np.stack((k,k+1,k+m+1,k+m),1).tolist(),
+              bd._painted(name,haze,sky,(9.,.12),'b9c4cc'),True)
+    ones = np.ones(U.shape)
+    for label,kind,slot,data in (('Sunlight','FLOAT_COLOR','color',np.stack((*sun,ones),-1)),('Tint','FLOAT_COLOR','color',np.dstack((tint,ones))),
+                                 ('Openness','FLOAT','value',openness*ones),('Mist','FLOAT','value',haze*ones)):
+        ob.data.attributes.new(label,kind,'POINT').data.foreach_set(slot,data.astype(np.float32).ravel())
+    ob.visible_shadow = ob.visible_diffuse = False
+
+
+def tongue():
+    """The glacier leaves the cap white, breaks up in the bend and ends blue between two bands of rubble."""
+    way = np.array(((-7.7,7.2,.95),(-7.75,7.,.66),(-7.5,6.72,.47),(-7.15,6.4,.52),(-7.,6.08,.68),(-7.08,5.76,.92),(-7.2,5.5,1.06),(-7.2,5.2,1.1)))
+    ts = np.linspace(0,1,len(way))
+    T,W = np.meshgrid(np.linspace(0,1,110),np.linspace(-1,1,61),indexing='ij')
+    soft = lambda q: sum(np.interp(T+o,ts,q) for o in (-.06,-.03,0,.03,.06))/5
+    mid,v,half = (soft(way[:,k]) for k in range(3))
+    U = mid+W*half*(1+.1*bd._fractal(T*9,W*0+np.sign(W),3,3))
+    V = v-.12*half*W*W
+    # Crevasses run across the flow and bend with it. Rubble follows it.
+    split = bd._fractal(W*1.3+5,T*34+2.6*W*W,17,3)
+    grit = bd._fractal(W*6.5,T*2.2,23,3)
+    rows = np.maximum(np.exp(-((W+.36-.12*np.sin(5*T))/.075)**2),np.exp(-((W-.42+.1*np.sin(4*T))/.06)**2))
+    rows = np.clip(1.2*rows*np.clip(T*2.4-.35,0,1)+np.clip((np.abs(W)-.84)*5,0,1)*.8*np.clip(T*3-.6,0,1)+np.clip((T-.72)*2.6,0,1)*np.clip(.3+grit,0,1),0,1)[...,None]
+    white,blue,rubble = (np.array(color(k)[:3]) for k in ('f2f4f7','a4c4da','6a625e'))
+    cold = np.clip(.15+.85*T+.5*split,0,1)[...,None]
+    tint = (white*(1-cold)+blue*cold)*(1-.35*np.clip(-split*2.2,0,1))[...,None]
+    tint = tint*(1-rows)+rubble*rows
+    suns = bd._suns()
+    face = np.stack((.62*W+.55*split,.5+.2*split,.72+0*W),-1)
+    face /= np.linalg.norm(face,axis=-1,keepdims=True)
+    painted('skriðjökull',U,V,101.,tint,[np.clip(face@np.array(suns[p]),.05,1) for p in ('evening','dawn','day')],.36,.2)
+
+
+tongue()
+
+
+def studlaberg(centre,half,low,d):
+    """Columns of basalt around a fall, let into the hillside. Their broken ends hang at different heights."""
+    tones = [bd._fade(surface('Basalt %d'%k,tone,.85),.15,.06) for k,tone in enumerate(('272527','343033','433d3e','544c4b','675e59'))]
+    turf = [bd._fade(surface('Cliff turf %d'%k,tone,.95),.17,.05) for k,tone in enumerate(('7d8642','70763a','8a9049'))]
+    b,edge_,u,shade = city_parts(),[],centre-half,1
+    spot = lambda u,v,e: (lens.at(u,.5-v/lens.rise,e)[0],e,lens.at(u,.5-v/lens.rise,e)[1])
+    rough = lambda u,k,q: float(bd._fractal(np.array(u*k),np.array(q),4,3))
+    xs = (-.5,.14),(-.22,0.),(.22,0.),(.5,.14)
+    while u < centre+half:
+        step = dice.uniform(.09,.17)
+        m = u+step/2
+        u += step
+        e = (m-centre)/half
+        # The edge of the plateau is the rim of the wall. Grass climbs up to it at both ends.
+        rim_ = lens.see(*plateau.slope(m,.02))[1]
+        rim_ = (.5-rim_)*lens.rise-.06+.05*rough(m,3.1,.3)
+        end = rim_-(rim_-low)*max(0.,1-abs(e)**2.6)**.7*(.86+.3*rough(m,.9,7.))+dice.uniform(-.07,.07)
+        if rim_-end < .12:
+            continue
+        back_ = d+2.6*exp(-(e/.2)**2)+.35*dice.random()
+        edge_.append((m,rim_,back_))
+        shade = max(0,min(2,shade+dice.choice((-1,0,0,1))))
+        crack = end+(rim_-end)*dice.uniform(.3,.75)
+        for t0,t1,deeper,tint in ((end,crack,dice.choice((0.,.12)),shade),(crack,rim_,0.,min(2,shade+dice.choice((0,0,1))))):
+            for k,((a,f),(c,h)) in enumerate(zip(xs,xs[1:])):
+                b.face([spot(m+a*step,t0,back_+f+deeper),spot(m+c*step,t0,back_+h+deeper),spot(m+c*step,t1,back_+h+deeper),spot(m+a*step,t1,back_+f+deeper)],tones[tint+k])
+        b.face([spot(m+a*step,end,back_+f) for a,f in xs]+[spot(m,end+.05,back_+.35)],tones[0])
+    # A lip of turf hangs over the rim.
+    lip = []
+    for i,(u,c,e) in enumerate(edge_):
+        f = min(q[2] for q in edge_[max(0,i-1):i+2])-.25
+        lip.append((spot(u,c-dice.uniform(.03,.09),f),spot(u,c+.04,f),spot(u,c+dice.uniform(.09,.13),f+.9)))
+    for i,(one,two) in enumerate(zip(lip,lip[1:])):
+        if edge_[i+1][0]-edge_[i][0] < .3:
+            tone = turf[dice.choice((0,0,1,2))]
+            b.face([one[0],two[0],two[1],one[1]],tone)
+            b.face([one[1],two[1],two[2],one[2]],tone)
+    # A few broken lengths lie at its foot.
+    for _ in range(int(7*half)):
+        e = dice.gauss(0.,.4)
+        if abs(e) > .8 or abs(e*half) < .3:
+            continue
+        x,z_,w,h = centre+e*half,low+.5*abs(e)**1.6-dice.uniform(.02,.2),dice.uniform(.08,.16),dice.uniform(.05,.09)
+        q = d-1.-dice.random()
+        b.face([spot(x-w/2,z_,q),spot(x+w/2,z_-.01,q),spot(x+.4*w,z_+h,q+.1),spot(x-.45*w,z_+.8*h,q+.1)],tones[dice.choice((0,1,2))])
+    b.draw('Valley • stuðlaberg',0,0,0).visible_shadow = False
+    top = (.5-lens.see(*plateau.slope(centre,.02))[1])*lens.rise
+    # The fall drops clear of the wall, frays on the way and stands in its own mist.
+    foam = [bd._fade(surface('Foss %d'%k,tone,.5),.14,.1) for k,tone in enumerate(('f3f8fa','cbdbe3'))]
+    b,m = city_parts(),24
+    for s,(off,size,start,end,k) in enumerate(((-.52,.16,.4,.97,1),(-.32,.24,.2,1.,0),(-.02,.6,-.3,1.,0),(.3,.26,.13,1.,0),(.52,.16,.48,.98,1))):
+        rows = []
+        for j in range(m+1):
+            f = j/m
+            mid = centre+off*.27*(.4+.8*f)+.006*sin(17*f+2.3*s)
+            w = .5*.27*size*(.85+.45*f)*(1+.13*sin(23*f+3*s))*min(1.,max(.04,(f-start)/.22))
+            v = top+.02+(low-.14-top)*f
+            rows.append([spot(mid+q*w,v,d+1.7-.5*f**.5-.04*s) for q in (-1,1)])
+        for j,((a,c),(e,h)) in enumerate(zip(rows,rows[1:])):
+            if start <= j/m < end:
+                b.face([e,h,c,a],foam[k])
+    pool_ = [spot(centre+.05+.46*cos(t)*(1+.14*sin(3*t+1)),low-.19+.045*sin(t),d-1.6) for t in (k*pi/12 for k in range(24))]
+    b.face(pool_,bd._fade(surface('Foss pool','9db9c2',.4),.16,.06))
+    b.draw('Valley • foss',0,0,0).visible_shadow = False
+    x,z = lens.at(centre-.02,.5-(low-.2)/lens.rise,d-1.8)
+    bd.plume('foss mist',x,d-1.8,z,.75,mouth=.4,lean=.1,wide=.6,haze=.2,seed=4)
+
+
+studlaberg(fall,3.1 if wide else 2.05,5.2,64.)

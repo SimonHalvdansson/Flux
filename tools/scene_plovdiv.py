@@ -1,21 +1,34 @@
 """Plovdiv • the theatre in the saddle of the Three Hills.
 
-The local d axis looks south, across the ancient city to the Rhodopes.
+The local d axis looks due south (180 degrees) from 42.1507 N, 24.7510 E, over the
+theatre and the city on the plain to the wall of the Rhodopes. The stage is turned
+11 degrees to the right, the seats face 191. The evening sun belongs on the right.
 At this scale the cavea is 82 m across, with a 26.64 m orchestra and the
 3.16 m proscenium described at https://ancient-stadium-plovdiv.eu/?p=45.
-The heights of the surviving wings and the surrounding streets and hills
-are interpreted for the miniature.
+
+The things behind it keep their true order from left to right, but stand closer together.
+Degrees left or right of the axis, true -> drawn (.73 frame metres to a degree):
+  Asen's fortress 29 -> 11 left, cathedral of Saint Louis 10 -> 10 left, Saint Marina
+  4 right -> 7 left (the stage would hide it), Danov Hill with the Clock Tower 31 -> 9,
+  Youth Hill 46 -> 11, Bunardzhik with the soldier 54 -> 13 right, the stadium 42 -> 11 left.
+The tower of Saint Marina, the soldier and the fortress are drawn too large. The heights of
+the surviving wings, the streets, warehouses and slabs are interpreted for the miniature.
 """
-from math import atan2, hypot, radians
+from math import atan2, hypot, radians, tau
 from random import Random
+
+import numpy as np
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
-from city_districts import District, ridge
+from city_districts import District
+from city_kit import city_pantiles
 from hillside import aim_camera, foliage, key, moments
 
 pitch = 28.173
 distance = focus*1.482
 a0 = radians(pitch)
 aim_camera(xyz(0,-distance*cos(a0),4.417+distance*sin(a0)),pitch,447)
+
+import backdrop as bd
 turn = radians(-11.26)
 plan = -.887,1.651
 
@@ -124,11 +137,8 @@ def landscape():
     def ground(i,j):
         x,v = (i-180)*.347,-78.+j*.347
         return point(x,v,grade(x,v))
-    grid_mesh('Road bed',360,326,ground,grass)
-    ridge('Родопи',519,66.317,-15.674,2.919,.621,('454776','516285'))
-    ridge('Бунарджика',716,52.43,-11.161,2.051,.414,('395967','444c5c'),trees=193)
-    ridge('Тепета',471,41.09,-6.893,1.284,.279,('3d552d','285331'),trees=286)
-    ridge('Марица',987,34.54,-7.433,.894,.183,('344d27','365628'),trees=317)
+    # The hill ends behind the stage. The town below has a ground of its own.
+    grid_mesh('Road bed',360,261,ground,grass)
 
 
 def polar(r,a,z):
@@ -263,7 +273,7 @@ def stage():
     place(b,'Ground cover • Orchestra')
 
     b = city_parts()
-    b.block(0,6.441,.619,17.296,4.541,1.531,wall)
+    b.block(0,6.441,.5958,17.296,4.541,1.4845,wall)
     for s in (-1,1):
         b.block(7.437*s,1.884,-.263,2.687,4.321,.507,cut)
         b.block(6.014*s,1.913,.093,.397,4.091,.211,sand)
@@ -526,61 +536,19 @@ def wings():
         place(b,'Parodos • Paraskenion')
 
 
-civic = District('Капана',517,.087,roof_course=.122)
-east = District('Небет тепе',621,.164)
-old = District('Тримонциум',719,.234)
-west = District('Данов хълм',415,.319)
-deep = District('Филибе',916,.407)
+civic = District('Капана',517,.087,roof_course=.122,clear=(-46.,16.))
 walls = ('redbrick','cream','white','sage','ochre','cream','white','terracotta',
          'white','blue','rose','cream','white','white','cream','ochre','rose')
-roofs = ('tile','redtile','redtile','tile','b95630','c55b2c','redtile')
-
-
-def belfry():
-    # St Constantine and Helena, the white belfry in the east.
-    b = city_parts()
-    x,v = -11.617,15.08
-    z0 = grade(x,v)-.276
-    b.block(-1.691,1.293,.696,3.984,2.879,1.941,ivory)
-    frieze(b,-1.691,1.293,[(1.639,4.311,3.176),(2.594,1.347,.133)],'redtile')
-    b.block(0,0,.736,1.211,1.26,2.263,ivory)
-    for j,level in enumerate((1.744,2.94,4.136)):
-        d = .583-.046*j
-        for s in (-1,1):
-            for t in (-1,1):
-                u = s*(d-.116)
-                p = t*(d-.116)
-                b.vertical(u,p,level,level+1.18,.163,ivory,n=7)
-                b.vertical(u,p,level+.044,level+.929,.089,sand,n=7)
-            b.block(s*(d-.109),0.,level+1.01,.194,2*d,.331,ivory)
-        for s in (-1,1):
-            b.block(0.,s*(d-.094),level+1.084,2*d,.193,.23,ivory)
-            archivolt(b,0,s*(d-.079)-.133,level+.647,d-.196,.313,.136,.219,ivory)
-            archivolt(b,0,s*d-.141,level+.646,d-.221,.297,.027,.037,night)
-        lathe(b,0,0,[(level+.2,.196),(level+.447,.094),(level+.641,.057)],gold,10)
-        b.block(0,0,level+1.169,d*2+.173,d*2+.181,.133,ivory)
-        b.block(0,0,level+1.119,d*2+.17,d*2+.17,.036,'reveal')
-    lathe(b,0,0,[(5.34,.675),(5.521,.543),(5.663,.409),(5.766,.337),
-                 (5.87,.173),(5.971,.039)],gold,8,pi/8)
-    b.vertical(0,0,5.938,6.401,.024,gold,n=6)
-    b.block(0,0,6.249,.271,.046,.041,gold)
-    civic.finish(b,*world(x,v),z0,turn+.044)
+roofs = ('tile',city_pantiles('Керемиди • червени','c4573a','8a3322'),'redtile','tile',city_pantiles('Керемиди • печени','b95630','7c3620'),
+         city_pantiles('Керемиди • светли','c9683a','91431f'),'redtile')
 
 
 def skyline():
+    """The last houses of the old town, along the edge of the hill on both sides of the theatre."""
     group('13  •  Старинен Пловдив')
-    belfry()
     r = Random(913)
-    for v,span,zone,intervals in (
-        (32.18,2.389,deep,((-52.,.318),(11.71,52.))),
-        (28.897,2.311,west,((-52.,.318),(11.71,52.))),
-        (25.31,2.691,old,((-52.,1.671),(10.136,52.))),
-        (21.711,2.689,old,((-52.,52.),)),
-        (18.091,2.549,east,((-52.,-16.717),(-9.686,52.))),
-        (14.381,2.664,east,((-52.,-16.884),(-9.483,52.))),
-        (10.746,2.417,civic,((-52.,-11.89),(-10.337,52.))),
-        (7.331,2.328,civic,((-52.,-16.174),(15.797,52.))),
-    ):
+    for v,span,intervals in ((10.746,2.417,((-52.,-15.4),(15.3,52.))),
+                             (7.331,2.328,((-52.,-16.174),(15.797,52.)))):
         for start,end in intervals:
             x = start
             while end-x>1.873:
@@ -589,20 +557,96 @@ def skyline():
                 z = grade(u,v+span*.6)-.091
                 floors = r.choice((2,3,3,3,4))
                 h = floors*r.uniform(.526,.619)+.636
-                if v<12. and abs(u)<10.7:
-                    h *= .871
                 a = turn+r.uniform(-.128,.119)
-                zone.house(*world(u,v),z,w,span,h,floors,r.choice(walls),r.choice(roofs),
-                           a,style=r.choice(('hip','hip','gable','hip')),
-                           rise=r.uniform(.471,.837),bays=max(3,round(w/.547)),
-                           chimneys=int(r.random()<.55),trim='linen')
+                civic.house(*world(u,v),z,w,span,h,floors,r.choice(walls),r.choice(roofs),
+                            a,style=r.choice(('hip','hip','gable','hip')),
+                            rise=r.uniform(.471,.837),bays=max(3,round(w/.547)),
+                            chimneys=int(r.random()<.55),trim='linen')
                 x += w+r.uniform(.243,.848)
 
 
-def clock():
-    """The silhouette of the Clock Tower on the rock of Danov Hill."""
-    x,v = 5.837,30.421
-    z = -3.654
+# The plain lies thirty metres below the stage, so the town starts under the edge of the hill.
+bd.air(day='a3c0e2',evening='a79fc4')
+sight = bd.Lens()
+town = bd.City('Пловдив',1874,start=2.,near=14.,far=84.,level=-2.4,top=.4175,turn=.2,shrink=.36,cell=(9.4,7.6),
+               storey=.5,pitch=.37,street=.6,haze=(.05,.4))
+
+
+def behind(x,d):
+    """Distance from the centre of the orchestra towards the stage and beyond."""
+    return (d-plan[1])*cos(turn)-(x-plan[0])*sin(turn)
+
+
+class Tepe:
+    """A syenite hill: a wooded skirt around a core of bare rock."""
+    rocks = ('8f7f72','a2917f','7a6d66','b3a18b')
+    greens = ('5d7040','71824a','4c6139','87904f')
+
+    def __init__(self,name,u,top,d,w,l,seed,*,core=.42,bare=.5,trees=160,haze=None):
+        """The summit appears at u and top in the frame. w and l are the foot in metres."""
+        self.x,peak = sight.at(u,top,d)
+        self.d,self.w,self.l,self.core = d,w,l,core
+        self.rng,self.seed = Random(seed),seed
+        self.h = 1.
+        # The last streets climb the foot of the hill.
+        town.hill(self.x,d,.5*w,.2*(peak-town.ground(self.x,d)),.5*l)
+        rise = self.z(self.x,d)-town.ground(self.x,d)
+        self.h = h = (peak-town.ground(self.x,d))/rise
+        n,m = 24,84
+        def loose(i,j):
+            k = i<n and i>2
+            return self.point((i+.42*k*self.rng.uniform(-1,1))/n,(j+.42*k*self.rng.uniform(-1,1)+.5*(i%2))*tau/m)
+        vs = [(self.x,d,self.z(self.x,d))]+[loose(i,j) for i in range(1,n+1) for j in range(m)]
+        fs = [(0,1+j,1+(j+1)%m) for j in range(m)]
+        for i in range(n-1):
+            for j in range(m):
+                a,b = 1+i*m+j,1+i*m+(j+1)%m
+                fs += [(a,a+m,b+m),(a,b+m,b)]
+        ids = []
+        for f in fs:
+            p,q,r = (Vector(vs[k]) for k in f)
+            normal = (q-p).cross(r-p).normalized()
+            s = (p+q+r)/3
+            t = self.radius(s.x,s.y)
+            stony = 1.15*bare+.5*(.62-t)+.55*(.74-abs(normal.z))+.3*(self.rng.random()-.5)>.5
+            ids.append(self.rng.randrange(4)+4*(not stony))
+        air = town.haze if haze is None else haze
+        mats = [bd._matter(t,air,town.sky,shade=.68,grain=2.6) for t in self.rocks+self.greens]
+        mesh(name,[xyz(*v) for v in vs],fs,mats,indices=ids)
+        for p,q in ((.9,.4),(.72,.7),(.42,.9)):
+            town.reserve(self.x,d,p*w,q*l)
+        for _ in range(trees):
+            t,a = sqrt(self.rng.uniform(.02,1.)),self.rng.uniform(0,tau)
+            if self.rng.random()<.25+1.1*t-.4*bare:
+                size = town.storey*town.size(d)*self.rng.uniform(.6,1.15)*(.6+.5*t)
+                x,y,z = self.point(t,a)
+                town.tree(x,y,size,z-.25*size)
+
+    def radius(self,x,d):
+        return hypot((x-self.x)/(.5*self.w),(d-self.d)/(.5*self.l))
+
+    def point(self,t,a):
+        k = 1.+.08*sin(2*a+self.seed)+.05*sin(3*a+1.7*self.seed)+.03*sin(7*a-self.seed)
+        x,d = self.x+.5*self.w*t*k*cos(a),self.d+.5*self.l*t*k*sin(a)
+        return x,d,self.z(x,d)-(.12 if t==1. else 0.)
+
+    def z(self,x,d):
+        t = min(1.,self.radius(x,d))
+        rock = 1/(1+(t/self.core)**4)
+        edge = 1/(1+self.core**-4)
+        rise = .52*(rock-edge)/(1-edge)+.48*(1-t*t*(3-2*t))
+        s = 7./self.w
+        rough = float(bd._fractal(np.array(x*s),np.array(d*s),self.seed,4,.6))
+        crag = abs(float(bd._noise(np.array(x*s*1.9),np.array(d*s*1.9),self.seed+9)))-.3
+        wild = min(1.,max(0.,5.*t-.45))
+        return town.ground(x,d)+self.h*(rise*(1.+.2*wild*rough)+.2*wild*crag*min(1.,2.*rise))
+
+    def top(self):
+        return self.x,self.d,self.z(self.x,self.d)
+
+
+def sahat():
+    """The Clock Tower on the rock of Danov Hill."""
     b = city_parts()
     lathe(b,0,0,[(-.436,.506),(1.486,.453),(1.556,.507)],wall,8,pi/8)
     lathe(b,0,0,[(1.537,.471),(2.219,.437),(2.27,.514)],ivory,8,pi/8)
@@ -617,32 +661,260 @@ def clock():
     b.vertical(0.,0.,2.583,2.711,.089,gold,.046,n=8)
     b.vertical(0.,0.,2.837,3.154,.336,'slate',.024,n=8)
     b.vertical(0.,0.,3.114,3.332,.019,gold,n=5)
-    old.finish(b,*world(x,v),z,turn+.116)
+    return b
+
+
+def alyosha():
+    """The stone soldier on his granite pedestal, seventeen metres in all."""
     b = city_parts()
-    r = Random(816)
-    earth = ('645345','596429','4d5d2f','515735','384925')
-    rocks = ('79634f','a18c6c','796859','9c9082','71675b')
-    rows = []
-    for i in range(10):
-        t = i/9
-        row = []
-        for j in range(36):
-            a = pi*(j+.716*i)/18
-            k = (.112+.893*t)*r.uniform(.957,1.074)
-            u = 5.071*k*cos(a)
-            d = (5.741 if sin(a)<0 else 4.019)*k*sin(a)
-            wall_z = z+.021-5.791*t**1.297+.273*sin(a*4+t)*t
-            row.append((u,d,wall_z-z+r.uniform(-.373,.397)*(t+.017)))
-        if i:
-            for j in range(36):
-                points = (rows[-1][j-1],row[j-1],row[j],rows[-1][j])
-                for k in ((0,1,2),(0,2,3)):
-                    material = rocks if i<6 and (j+i//3)%8<4 else earth
-                    panel(b,[points[g] for g in k],r.choice(material))
-        else:
-            panel(b,row,earth[0])
-        rows.append(row)
-    old.finish(b,*world(x,v),z,turn)
+    figure,granite = 'c4beb4','8f8a86'
+    frieze(b,0,0,[(-.4,1.5,1.5),(.06,1.5,1.5)],granite)
+    frieze(b,0,0,[(.06,.74,.74),(.62,.66,.66)],granite)
+    for s in (-1,1):
+        b.vertical(.1*s,0,.6,1.02,.075,figure,.088,n=7)
+    lathe(b,0,0,[(.95,.19),(1.12,.2),(1.18,.17),(1.42,.22),(1.52,.2),(1.56,.08)],figure,10,stretch=.7)
+    for s in (-1,1):
+        b.tube((.21*s,0,1.5),(.25*s,-.04,1.02),.062,figure,.05,n=6)
+    b.tube((.27,-.06,1.12),(.12,-.12,.72),.024,granite,.018,n=5)
+    lathe(b,0,0,[(1.55,.06),(1.6,.085),(1.7,.095),(1.76,.07),(1.79,.02)],figure,9)
+    return b
+
+
+def antenna(h,cabin=True):
+    """A guyed relay mast in red and white with its drums and a red lamp."""
+    b = city_parts()
+    r = .022*h
+    for i in range(7):
+        b.vertical(0,0,i*h/7,(i+1)*h/7,r*(1.5-.17*i),('c9472f','efe9df')[i%2],r*(1.5-.17*(i+1)),n=5)
+    for z,a in ((.42,.4),(.5,2.6),(.62,5.1),(.66,1.6)):
+        q = (.05*h*cos(a),.05*h*sin(a),z*h)
+        b.tube((0,0,z*h),q,.5*r,'reveal',n=4)
+        b.block(*q,.06*h,.06*h,.06*h,'efe9df')
+    b.block(0,0,h,2.2*r,2.2*r,2.2*r,bd._spark('ff4a30',9.))
+    if cabin:
+        b.block(.09*h,.05*h,.04*h,.26*h,.18*h,.1*h,'b9b0a0')
+    return b
+
+
+saffron,stucco = 'e6cb95','f3ead9'
+
+
+def louis():
+    """The cathedral of Saint Louis: half-columns and statues on its front, under a gable."""
+    b = city_parts()
+    trim,roof = stucco,'a8563c'
+    w,l,eave,ridge = 2.7,5.4,1.9,2.75
+    b.block(0,0,.5*eave,w,l,eave,saffron)
+    b.add([(-.55*w,-.5*l,eave),(.55*w,-.5*l,eave),(0,-.5*l,ridge),(-.55*w,.5*l,eave),(.55*w,.5*l,eave),(0,.5*l,ridge)],
+          [(0,3,5,2),(4,1,2,5)],roof)
+    b.face([(.5*w,.5*l,eave),(-.5*w,.5*l,eave),(0,.5*l,ridge-.04)],saffron)
+    for s,a in ((1,pi/2),(-1,-pi/2)):
+        for i in range(7):
+            y = ((i+.5)/7-.5)*l
+            bd._pane(b,0,0,a,.5*w+.012,s*y,.5,.34,.95,'smoke')
+            b.block(s*(.5*w+.03),y+.5*l/7,.5*eave,.08,.12,eave,trim)
+        b.block(s*(.5*w+.04),0,eave-.06,.12,l*1.01,.14,trim)
+    front = -.5*l
+    b.block(0,front-.3,.07,w*1.16,.7,.14,'d8cdb8')
+    b.block(0,front-.02,.5*eave+.1,w*1.05,.12,eave+.2,saffron)
+    for i in range(4):
+        x = (i-1.5)*.78
+        b.vertical(x,front-.1,.12,1.68,.13,trim,.112,n=10)
+        b.block(x,front-.12,1.74,.32,.24,.15,trim)
+        b.block(x,front-.12,.19,.32,.24,.14,trim)
+    b.block(0,front-.12,1.93,w*1.12,.36,.24,trim)
+    polygon(b,[(-.58*w,2.05),(.58*w,2.05),(0,2.78)],front-.12,.3,trim)
+    polygon(b,[(-.42*w,2.13),(.42*w,2.13),(0,2.62)],front-.29,.05,saffron)
+    for x,z in ((-.53*w,2.05),(0,2.76),(.53*w,2.05)):
+        b.vertical(x,front-.14,z,z+.36,.085,trim,.05,n=6)
+        b.block(x,front-.14,z+.41,.085,.085,.1,trim)
+    for x in (-.78,0,.78):
+        bd._pane(b,0,0,0,-front+.09,x,.14,.42,1.2 if not x else .95,'honey')
+    return b
+
+
+def campanile():
+    """The bell tower of 1898, Florentine in style, with a small dome and a cross on top."""
+    b = city_parts()
+    trim,metal,t = stucco,'4d5a55',1.06
+    bd._shaft(b,0,0,0,5.05,t,saffron,trim,4,'smoke')
+    for i in (-1,1):
+        for j in (-1,1):
+            b.block(.46*i*t,.46*j*t,2.52,.16*t,.16*t,5.05,trim)
+    frieze(b,0,0,[(5.02,1.08*t,1.08*t),(5.2,1.36*t,1.36*t),(5.34,1.36*t,1.36*t)],trim)
+    bd._square(b,0,0,[(5.34,.84*t),(6.02,.84*t)],saffron)
+    for k in range(4):
+        for u in (-.19,.19):
+            bd._pane(b,0,0,k*pi/2,.43*t,u*t,5.42,.25*t,.5,'smoke')
+    frieze(b,0,0,[(6.,.9*t,.9*t),(6.06,1.06*t,1.06*t),(6.14,1.06*t,1.06*t)],trim)
+    lathe(b,0,0,[(6.14,.45*t),(6.34,.45*t)],trim,12)
+    lathe(b,0,0,[(6.32,.51*t),(6.4,.5*t),(6.62,.44*t),(6.82,.31*t),(6.97,.14*t),(7.08,.04*t)],metal,12)
+    b.tube((0,0,7.05),(0,0,7.62),.026,gold,n=4)
+    b.block(0,0,7.42,.24,.04,.04,gold)
+    return b
+
+
+def marina():
+    """Saint Marina: the wooden tiers of its bell tower over the north gate, a low basilica behind."""
+    b = city_parts()
+    plaster,wood,shingle = 'ead9bd','7a5638','4a4340'
+    b.block(-1.5,2.1,.75,2.4,4.4,1.5,plaster)
+    frieze(b,-1.5,2.1,[(1.5,2.7,4.7),(1.64,2.7,4.7),(2.3,.16,2.4)],'a8563c')
+    for y in (.7,1.7,2.7,3.7):
+        bd._pane(b,-1.5,2.1,pi/2,1.212,y-2.1,.5,.26,.7,'smoke')
+        bd._pane(b,-1.5,2.1,-pi/2,1.212,2.1-y,.5,.26,.7,'smoke')
+    b.block(0,0,.55,1.14,1.14,1.1,plaster)
+    bd._pane(b,0,0,0,.58,0,0,.46,.86,'smoke')
+    z,w = 1.1,.94
+    for k in range(4):
+        rise = .72-.07*k
+        for i in (-1,1):
+            for j in (-1,1):
+                b.vertical(.42*i*w,.42*j*w,z,z+rise,.055*w,wood,n=4)
+        bd._square(b,0,0,[(z,.66*w),(z+rise,.66*w)],'5a3f2b')
+        b.block(0,0,z+.11,.96*w,.96*w,.1,wood)
+        bd._square(b,0,0,[(z+rise-.04,1.44*w),(z+rise+.05,1.4*w),(z+rise+.24,.74*w)],shingle)
+        z,w = z+rise+.12,w*.84
+    bd._square(b,0,0,[(z+.02,.74*w),(z+.5,.03*w)],shingle)
+    b.tube((0,0,z+.4),(0,0,z+.82),.02,gold,n=4)
+    b.block(0,0,z+.68,.16,.03,.03,gold)
+    return b
+
+
+def warehouse(l,w,floors,tone,trim='efe3cb',roof='9a4c36'):
+    """A tobacco store: long rows of windows, a stepped gable at either end."""
+    b = city_parts()
+    pitch,storey = .42,.46
+    n = max(6,round(l/pitch))
+    l,h = n*pitch,floors*storey
+    skin = bd.facade(tone,pitch,storey,pane=(.44,.56),frame=trim,lit=.16)
+    b.block(0,0,.5*h,l,w,h,skin)
+    for z in (.5*storey-.2,h):
+        b.block(0,0,z,l+.12,w+.12,.09,trim)
+    top = h+.27*w
+    b.add([(-.5*l,-.54*w,h),(.5*l,-.54*w,h),(.5*l,.54*w,h),(-.5*l,.54*w,h),(-.5*l,0,top),(.5*l,0,top)],
+          [(0,1,5,4),(2,3,4,5)],roof)
+    for s in (-1,1):
+        for k,(a,q) in enumerate(((1.02,.1),(.72,.42),(.42,.74),(.16,1.06))):
+            b.block(s*(.5*l-.02),0,h+.5*q*.3*w,.16,a*w,q*.3*w+.08,tone)
+        b.block(s*(.5*l+.08),0,h+.42*(top-h),.03,.2*w,.2*w,'smoke')
+        b.block(s*(.5*l-.02),-.5*w,.5*h,.2,.14,h,trim)
+    for x in (-.22*l,.2*l):
+        b.block(x,.12*w,top+.05,.2,.2,.4,tone)
+    return b
+
+
+def stronghold():
+    """The church fortress of Asen: a long upper chapel, a square tower over its porch."""
+    b = city_parts()
+    stone,tiles = 'cdb597','9c5a42'
+    b.block(.1,0,.42,1.5,.62,.84,stone)
+    frieze(b,.1,0,[(.84,1.58,.7),(1.02,1.5,.06)],tiles)
+    b.block(-.62,0,.7,.46,.64,1.4,stone)
+    frieze(b,-.62,0,[(1.4,.54,.72),(1.6,.04,.06)],tiles)
+    lathe(b,.3,0,[(.9,.24),(1.28,.24)],stone,8)
+    lathe(b,.3,0,[(1.28,.29),(1.48,.02)],tiles,8)
+    for x in (-.3,.02,.34,.66):
+        bd._pane(b,x,0,0,.315,0,.42,.15,.3,'honey')
+    for k in (0,1):
+        bd._pane(b,-.62,0,0,.325,0,.3+.55*k,.16,.34,'honey')
+    return b
+
+
+def car(paint,away):
+    """A few painted boxes. The lamps show which way it drives."""
+    b = city_parts()
+    b.block(0,0,.1,.2,.44,.11,paint)
+    b.block(0,-.02,.19,.17,.24,.08,'smoke')
+    for s in (-1,1):
+        b.block(.065*s,-.225,.11,.045,.02,.035,bd._spark('ff4a30',4.) if away else bd._spark('fff0d0',4.5))
+    return b
+
+
+def boulevard():
+    """Tsar Boris III, where it leaves the tunnel under the theatre."""
+    way = [town.spot(u,top) for u,top in ((-5.95,.476),(-6.,.462),(-6.03,.449),(-5.95,.437),(-5.8,.427),(-5.55,.4185))]
+    town.avenue(way,2.)
+    r = Random(77)
+    for i,(x,d,u,v) in enumerate(bd._walk(way,.9)):
+        side = r.choice((-1,1))
+        if d>15. and r.random()<.42:
+            k = town.size(d)
+            q = x+v*side*.17*2.*k,d-u*side*.17*2.*k
+            bd.put(car(r.choice(('c94f3d','e9e4da','3f5a78','d9b04a','4a4f55','b9c2c6')),side>0),'Тракия • кола',
+                   *q,town.ground(*q)+.08*k,atan2(v,u)-pi/2,haze=town.air(d),scale=k)
+
+
+def horizon():
+    group('14  •  Тракия')
+    # A slight rise, or the roofs in front would hide the stadium.
+    arena = town.spot(-8.05,.4205)
+    town.hill(*arena,7.,1.1,6.)
+    boulevard()
+    hill = Tepe('Сахат тепе',6.95,.398,31.,17.,12.,41,core=.36,bare=.42,trees=330)
+    bd.put(sahat(),'Часовникова кула',*hill.top(),turn,haze=.08,flood=.4,scale=.92)
+    x,d = hill.x+2.4,hill.d+.6
+    bd.put(antenna(2.1),'Ретранслатор',x,d,hill.z(x,d)-.1,.3,haze=.1)
+    hill = Tepe('Младежки хълм',8.15,.3735,72.,30.,15.,17,core=.5,bare=.12,trees=420,haze=.44)
+    x,d,z = hill.top()
+    bd.put(antenna(2.3),'Телевизионна кула',x,d,z-.1,.4,haze=.2)
+    bd.put(antenna(1.5,False),'Антена',x+1.1,d,hill.z(x+1.1,d)-.1,.9,haze=.2)
+    hill = Tepe('Бунарджик',9.75,.386,50.,21.,13.,63,core=.4,bare=.3,trees=380)
+    bd.put(alyosha(),'Альоша',*hill.top(),turn,haze=.14,flood=.6)
+    town.put(louis(),*town.spot(-9.,.4665),-.14,name='Свети Лудвиг',haze=.05,flood=.35,clear=.2)
+    town.put(campanile(),*town.spot(-7.02,.465),turn+.16,name='Свети Лудвиг • Камбанария',haze=.05,flood=.4,clear=.2)
+    town.put(marina(),*town.spot(-5.36,.4705),turn+.06,name='Света Марина',haze=.04,flood=.35,clear=.12)
+    for u,top,l,tone,roof in ((-8.35,.4365,4.6,'b0614a','7f4535'),(-4.55,.4355,4.4,'d3a468','8d4a39')):
+        x,d = town.spot(u,top)
+        town.put(warehouse(l/town.size(d),1.9,6,tone,roof=roof),x,d,town.turn,name='Тютюнев склад',flood=.12,
+                 scale=town.size(d),clear=.6)
+    town.put(bd.domed(3.4,cap='c99a3e',wall='cream',turrets=4,wings=1.15,ribs=True),*town.spot(-9.25,.4325),
+             turn,name='Храм',flood=.4)
+    town.put(bd.stadium(4.4,3.4,.75,masts=4),*arena,town.turn,name='Стадион',sink=-.2)
+
+    def district(x,d):
+        u,top = sight.see(x,d,town.ground(x,d)+2.4*town.size(d))
+        r,t = town.rng.random(),(d-14)/70
+        if -2.7<u<5.6 and top>.42:
+            return None    # out of sight behind the stage
+        if hypot(x-arena[0]+.8,.6*(d-arena[1]+4.5))<4.4:
+            return 'park'
+        if t<.34:
+            return 'park' if r<.08 else 'quarter'
+        if -3.2<u<2. and t>.6:
+            return 'estate'
+        if t<.7:
+            return 'estate' if r<.2 else 'industry' if r<.26 else 'park' if r<.38 else 'quarter'
+        return 'villas' if r<.46 else 'estate' if r<.68 else 'park' if r<.88 else 'industry'
+
+    town.fill(district,walls=('e8d6b4','dcbb8c','d2a47e','dfd4c0','c6b8a2','c98f72','d3c9b2'),
+              roofs=('b5583a','a04a33','c26a47','8d4a39','a8563c'),roof=('hip','hip','hip','gable','gable','flat'),
+              floors=(3,4,4,5),rise=.22,where=lambda x,d: behind(x,d)>13.1,apron=.5,lit=.33,lamps=4,
+              leafy=1.1,cypress=.08,slabs=(6,8,8,10),glow=.8,
+              trees=('465f34','5f7a3e','39532f','7a8b45'))
+    town.stats()
+
+
+def rhodopes():
+    group('15  •  Родопи')
+    plain = bd.plain('Тракийска низина',311,near=82.,far=128.,level=town.ground(0.,84.)-.12,top=.4015,turn=.3,
+                     haze=(.26,.44),fill=False,villages=.08,woods=.12)
+    # Carry the fields on under the edge of the town, out of sight.
+    plain.start = 52.
+    plain.fill(plain.farmland,paving='93905a',lamps=0,glow=.12,cypress=.45,roofs=('a65a41','8c4c3a','74504a'),
+               walls=('efe6d6','e6d3b0','d9b48e'))
+    bd.mountains('Персенк',[(-31,1.7),(-25,2.),(-21,1.8),(-17.6,2.15),(-14.4,2.4),(-11.6,2.16),(-8.8,2.3),(-6.2,2.12),(-3,2.2),
+                 (.6,2.3),(3.4,2.62),(5.8,2.66),(8.4,2.42),(10.8,2.55),(13.6,2.3),(16.4,2.36),(19.4,2.),(23,1.7),(31,1.5)],
+                 d=168.,foot=.4,haze=.56,sky=.16,rugged=.42,treeline=1.3,cover=('50685c','6d7d62'),soft=True,seed=5,detail=.8)
+    wall = bd.mountains('Родопи',[(-31,.9),(-25,1.2),(-22,.75),(-20.6,.5),(-18.4,1.),(-15.4,1.45),(-12.2,1.7),(-9.4,1.42),(-6.8,1.95),
+                 (-4.2,2.3),(-1.8,2.06),(.6,2.55),(3.,2.3),(5.4,1.86),(7.8,1.5),(10.2,1.86),(12.8,1.66),(15.6,1.3),(18.6,1.5),
+                 (21.6,1.2),(25,1.1),(31,.9)],d=150.,foot=.4005,haze=.3,sky=.08,rugged=.6,treeline=1.5,
+                 cover=('3d5a4c','5e7551'),rock=('8d8683','6f6b72'),canopy=.03,seed=12,spread=8.,lights=(150,-22.,22.))
+    x,d,z = wall.slope(-7.9,.6)
+    rock = city_parts()
+    lathe(rock,0,0,[(-2.8,3.1),(-1.6,2.1),(-.7,1.35),(-.15,1.),(.0,.8)],'53624f',9,.3)
+    bd.put(rock,'Асенова скала',x,d-.5,z+.45,.35,haze=.3,paint=True,scale=.8)
+    bd.put(stronghold(),'Асенова крепост',x,d-.5,z+.45,.35,haze=.3,flood=.8,paint=True,scale=.8)
 
 
 shades = {
@@ -655,15 +927,7 @@ shades = {
 leaves = {s:[foliage(s+' • '+h,h) for h in palette] for s,palette in shades.items()}
 
 
-def haze(v):
-    return (deep if v>29.7 else west if v>26.1 else old if v>20.1
-            else east if v>12.4 else civic if v>9.1 else None)
-
-
 def crown_mesh(b,x,v,z):
-    belt = haze(v)
-    if belt:
-        b.slots = {belt.tone(m):i for m,i in b.slots.items()}
     ob = place(b,'Linden canopy • Чинар',x,v,z)
     ob['breeze'] = .326
 
@@ -730,30 +994,17 @@ def tree(x,v,h,kind,detail=1,z=None):
 
 
 def greenery():
-    group('14  •  Кипариси')
+    group('16  •  Кипариси')
     r = Random(819)
-    intervals = (
-        (33.81,((-48.,-.47),(11.93,49.))),
-        (30.51,((-48.,-.47),(12.23,49.))),
-        (27.132,((-48.,.313),(11.83,49.))),
-        (23.451,((-48.,49.),)),
-        (19.831,((-48.,49.),)),
-        (16.229,((-48.,-16.76),(-9.34,49.))),
-        (12.539,((-48.,49.),)),
-        (9.036,((-48.,49.),)),
-    )
-    for d,ranges in intervals:
-        for start,end in ranges:
-            u = start+r.random()
-            while u<end:
-                kind = r.choice(('plane','olive','walnut','plane','walnut','cypress'))
-                h = r.uniform(1.716,3.314)
-                if kind=='cypress':
-                    h *= 1.331
-                y = d+r.uniform(-.047,.119)
-                if d>9.1 or abs(u)>12.6:
-                    tree(u,y,h,kind,int(d<14.43))
-                u += r.uniform(1.716,3.417)
+    for start,end in ((-48.,-12.6),(12.6,49.)):
+        u = start+r.random()
+        while u<end:
+            kind = r.choice(('plane','olive','walnut','plane','walnut','cypress'))
+            h = r.uniform(1.716,3.314)
+            if kind=='cypress':
+                h *= 1.331
+            tree(u,9.036+r.uniform(-.047,.119),h,kind,1)
+            u += r.uniform(1.716,3.417)
     for s in (-1,1):
         for u,v,h in ((13.147,3.871,6.17),(14.316,5.213,5.117),
                       (12.461,6.621,4.317),(10.594,7.671,5.813)):
@@ -763,19 +1014,8 @@ def greenery():
                            (18.136,4.696,3.159,'walnut'),(19.416,2.711,3.916,'plane'),
                            (20.631,5.063,4.137,'cypress'),(21.647,3.416,2.96,'olive')):
             tree(s*u,v,h*(1. if s>0 else .937),kind,1)
-    for u,v,h,kind in ((-4.68,12.439,4.77,'plane'),(-7.933,9.167,5.871,'cypress'),
-                       (-6.223,12.496,4.317,'olive'),(.841,9.148,6.391,'cypress'),
-                       (2.164,12.471,4.73,'walnut'),(7.516,12.516,5.397,'plane'),
-                       (8.717,9.144,5.413,'cypress'),(12.717,9.134,4.117,'plane')):
+    for u,v,h,kind in ((-7.933,9.167,5.871,'cypress'),(8.717,9.144,5.413,'cypress')):
         tree(u,v,h,kind,2)
-    for i in range(26):
-        a = i*2.399
-        k = r.uniform(.333,.971)
-        t = (k-.112)/.893
-        x = 5.837+5.071*k*cos(a)
-        v = 30.421+(5.741 if sin(a)<0 else 4.019)*k*sin(a)
-        z = -3.654-5.791*t**1.297+.273*sin(a*4+t)*t-.171
-        tree(x,v,r.uniform(1.14,2.131),r.choice(('plane','walnut','olive')),0,z)
 
 
 oak = 'Орех'
@@ -973,7 +1213,7 @@ def revival(x,v,w,d,h,a,paint,mode='street'):
 
 
 def quarter():
-    group('15  •  Българско възраждане')
+    group('17  •  Българско възраждане')
     revival(15.771,-29.154,8.749,4.861,5.616,.036,lapis,'museum')
     revival(.351,-29.923,5.617,4.113,5.179,.051,scarlet,'upper')
     revival(-6.513,-29.03,5.149,4.371,4.971,.119,azure,'upper')
@@ -1035,7 +1275,7 @@ def hisar():
 
 
 def pavement():
-    group('16  •  Хисар капия')
+    group('18  •  Хисар капия')
     b = city_parts()
     r = Random(460)
     colors = (ochre,cut,base,cut,sand,peach,'a58e79','ab9186')
@@ -1103,7 +1343,7 @@ def lanes():
 
 
 def groves():
-    group('17  •  Градини')
+    group('19  •  Градини')
     r = Random(561)
     species = ('plane','walnut','plane','olive','cypress')
     # Two long garden strips occupy the gaps behind the street frontages.
@@ -1181,7 +1421,7 @@ def blossom(x,v,z,w,palette,*,pot=False):
 
 
 def terrace():
-    group('18  •  Каменна тераса')
+    group('20  •  Каменна тераса')
     b = city_parts()
     r = Random(742)
     for j in range(3):
@@ -1224,7 +1464,7 @@ def terrace():
 
 
 def paths():
-    group('19  •  Пътеки')
+    group('21  •  Пътеки')
     b = city_parts()
     for x,v,a,w,d,z in ((-5.63,-33.717,.083,11.77,2.667,.008),
                         (15.68,-33.117,.021,9.841,2.261,.009),
@@ -1258,7 +1498,7 @@ def lampion(x,v,z,short=False):
 
 
 def twilight():
-    group('20  •  Здрач')
+    group('22  •  Здрач')
     for a in (-.917,-.451,.027,.367,.697,1.178):
         x,v,_ = polar(21.643,a,0.)
         lampion(x,v,terrace_z,True)
@@ -1276,12 +1516,10 @@ def twilight():
          18.776,1.161,'ffbf8a')
     wash('Коринтски капители',(4.813,4.677,6.69),(4.813,6.481,8.813),
          12.46,.723,'ffc583')
-    wash('Камбанария',(-11.143,12.987,1.353),(-11.616,15.08,2.497),
-         4.793,.714,'ffd693')
 
 
 def visitors():
-    group('21  •  Разходка')
+    group('23  •  Разходка')
     paths = [(*world(x,d),apron+.017,k) for x,d,k in
              ((-6.642,5.87,2),(-4.139,5.071,1),(6.77,5.167,2))]
     for a in (-1.111,-.993,-.443,.61,.711,1.213):
@@ -1306,7 +1544,8 @@ theatre()
 antiquities()
 wings()
 skyline()
-clock()
+horizon()
+rhodopes()
 greenery()
 quarter()
 pavement()

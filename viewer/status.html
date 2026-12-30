@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#131718">
+<link rel="icon" href="data:,">
+<title>Flux · Scene status</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="status.css">
+</head>
+<body>
+<main>
+    <header><a class="brand" href="/"><i></i>Flux</a><div class="links"><a href="/">Gallery</a><span>SCENE STUDIO</span></div></header>
+    <div class="intro">
+        <h1>Scene status</h1>
+        <p id="fresh"></p>
+    </div>
+    <ul id="notices" role="status"></ul>
+    <div id="content" hidden>
+        <section id="overview" aria-label="Overview">
+            <div id="counts">
+                <a href="#scenes" data-count="live"><strong></strong><span>Live</span><small></small></a>
+                <a href="#drawing" data-count="drawing"><strong></strong><span>Being drawn</span><small></small></a>
+                <a href="#waiting" data-count="waiting"><strong></strong><span>Waiting</span><small></small></a>
+                <a href="#finished" data-count="rendered"><strong></strong><span>Rendered today</span><small></small></a>
+                <a href="#cities" data-count="cities"><strong></strong><span>Cities covered</span><small></small></a>
+            </div>
+            <div id="render">
+                <div id="job"></div>
+                <div id="next">
+                    <div><h2>Next in line</h2><small></small></div>
+                    <ol></ol>
+                </div>
+            </div>
+        </section>
+        <section id="now">
+            <div class="heading"><h2>Now</h2><p></p></div>
+            <ul class="cards"></ul>
+            <p class="empty">Nothing is rendering or in review.</p>
+        </section>
+        <section id="drawing">
+            <div class="heading"><h2>Being drawn</h2><p></p></div>
+            <ul class="tiles"></ul>
+            <h3>New versions of live scenes</h3>
+            <ul class="lines"></ul>
+            <button class="more"></button>
+            <p class="empty">No scenes are being drawn.</p>
+        </section>
+        <section id="waiting">
+            <div class="heading"><h2>Waiting to render</h2><p></p></div>
+            <ol class="lines"></ol>
+            <button class="more"></button>
+            <p class="empty">The queue is empty.</p>
+        </section>
+        <section id="finished">
+            <div class="heading"><h2>Recently finished</h2><p></p></div>
+            <ul class="failures"></ul>
+            <ul class="tiles"></ul>
+            <button class="more"></button>
+            <p class="empty">Nothing has finished in the past three days.</p>
+        </section>
+        <section id="cities">
+            <div class="heading"><h2>Next cities</h2><p></p></div>
+            <table>
+                <thead><tr><th scope="col" class="rank listed">Rank</th><th scope="col">City</th><th scope="col" class="wide listed">Country</th><th scope="col" class="number listed">Population</th><th scope="col" class="wide">Suggested subject</th></tr></thead>
+                <tbody></tbody>
+            </table>
+            <button class="more"></button>
+            <p id="suburbs"></p>
+            <details><summary>About the population figures</summary><p></p><ul></ul></details>
+            <p class="empty">No roadmap yet. Cities by population appear once viewer/roadmap.json exists.</p>
+        </section>
+        <section id="scenes">
+            <div class="heading"><h2>All scenes</h2><p role="status"></p></div>
+            <form>
+                <input type="search" name="search" placeholder="Search scenes" aria-label="Search scenes" autocomplete="off">
+                <select name="state" aria-label="State"></select>
+                <select name="collection" aria-label="Collection"></select>
+                <select name="country" aria-label="Country" class="listed"></select>
+                <select name="sort" aria-label="Sort by">
+                    <option value="">Latest update first</option>
+                    <option value="population">Largest city first</option>
+                    <option value="name">By name</option>
+                </select>
+            </form>
+            <table>
+                <thead><tr><th scope="col">Scene</th><th scope="col">State</th><th scope="col" class="wide">Collection</th><th scope="col" class="wide listed">Country</th><th scope="col" class="wide number listed">Population</th><th scope="col" class="number">Updated</th></tr></thead>
+                <tbody></tbody>
+            </table>
+            <p class="empty">No scenes match.</p>
+        </section>
+    </div>
+</main>
+<script type="module" src="status.js"></script>
+</body>
+</html>

@@ -1,17 +1,20 @@
-"""Bielefeld. The Sparrenburg on its ridge, looking down towards the Neustadt."""
+"""Bielefeld. The Sparrenburg on its ridge, looking down towards the Neustadt.
+
+The camera looks north, on a bearing of about 2 degrees. The Teutoburg Forest and the evening
+sun lie on the left, the Spinnerei and the way to Porta Westfalica on the right.
+"""
 from math import atan2, cos, degrees, exp, floor, hypot, pi, radians, sin, sqrt
 from random import Random
 
-from mathutils import noise
-
 from city_districts import District
 from country_homes import Frame, finish, haze, leaf
-from hillside import aim_camera, color, focus, foliage, key, moments
+from hillside import aim_camera, color, foliage, key, moments
 
 
 pitch, distance, target = 14.811,334.779,9.281
 angle = radians(pitch)
-aim_camera(xyz(0.,-distance*cos(angle),target+distance*sin(angle)),pitch,487.)
+aim_camera(xyz(0.,-distance*cos(angle),target+distance*sin(angle)),pitch,570.)
+import backdrop as bd    # reads the camera
 sc['orbit_target'] = tuple(xyz(0.,0.,target))
 origin, turn = (-2.763,-1.134),24.317
 cs,sn = cos(radians(turn)),sin(radians(turn))
@@ -912,101 +915,381 @@ def saint_mary():
         q.beam((.0,-.143,.0),(.437*cos(t),-.143,.437*sin(t)),.037,.049,'Pale courses')
 
 
-def elevation(py,d):
-    return target+(py*(distance+d*cos(angle))-focus*d*sin(angle))/(
-        focus*cos(angle)+py*sin(angle))
+# The town recedes from the foot of the castle hill to the farmland of Ravensberg. The view is as
+# wide as a phone, so whatever stands beyond the frame in the real panorama moves in from its side.
+bielefeld = bd.City('Bielefeld',1214,near=44.,far=128.,top=.419,level=-6.2,turn=.29,shrink=.38,
+                    cell=(15.4,12.4),storey=.95,pitch=.7,street=.9,warp=.17,haze=(.07,.36),start=42.)
 
 
-def forest(x,t,i):
-    """Two wooded ridges north of a shallow saddle."""
-    h = (5.191,5.991)[i]+.39*sin(.109*x+.947*i)+.201*cos(.213*x+2.9*i)
-    h -= 1.877*exp(-((x+3.673)*.057)**2)
-    h += .461*exp(-((x+29.)*.097)**2)+.439*exp(-((x-32.)*.09)**2)
-    h += .257*noise.fractal((x*.367,t*7.327,i*3.47),.771,2.11,4)
-    h += .116*noise.fractal((x*2.813,t*11.97,i*6.413),.671,2.17,3)
-    h -= .986*t+3.271*t*t
-    d = (122.,137.)[i]-19.761*t+.967*cos(.114*x+3.116*t)
-    return x,d,elevation(h,d)
+def stand(name,parts,u,top,turn=0.,*,scale=1.,yard=None,**look):
+    """Set a monument at a place in the frame, as small as the houses round it. yard keeps the view free."""
+    x,d = bielefeld.spot(u,top)
+    k = bielefeld.size(d)
+    if yard:
+        w,l = yard
+        bielefeld.reserve(x,d-.5*l*k-1.7*k,w*k,l*k)
+        for i in range(round(l*.7)):
+            bielefeld.tree(x+(.43 if i%2 else -.43)*w*k+.6*k*sin(2.4*i),d-(2.9+1.31*i)*k,.61*k)
+    bielefeld.put(parts,x,d,turn,name=name,scale=scale*k,**look)
+    return x,d
 
 
-def teutoburger_wald():
-    rng = Random(1876)
-    for i,(tone,shade) in enumerate((('487238','25391e'),('436557','3a4d58'))):
-        name = ('Ravensberger Hügelland','Wiehengebirge')[i]
-        surface(name,tone,.786,texture=(shade,(1.531,2.711,1.643),.117))
-        haze([name],51.,121.+14.*i,.291+.207*i)
-        def point(j,k):
-            return xyz(*forest((j-488)*.201,1.-k/21.,i))
-        ob = grid_mesh('Valley • '+name,976,21,point,name)
-        ob.visible_shadow = ob.visible_diffuse = ob.visible_glossy = False
-    trees = Frame('Valley • Höhenzug')
-    for _ in range(1361):
-        x,d,z = forest(rng.uniform(-82.,82.),rng.uniform(-.036,.723),0)
-        size = rng.uniform(.397,.926)
-        trees.lump(x,d,z-.241*size,size,.924*size,1.171*size,
-                   'Ravensberger Hügelland',rng,n=5)
+def windows(p,w,l,rows,n,m,size,mats=('smoke','cool','honey'),sides=(0,1,3),x=.0,y=.0,pointed=False):
+    for a in sides:
+        span,out,count = (w,l*.5,n) if a%2==0 else (l,w*.5,m)
+        for j,z in enumerate(rows):
+            for i in range(count):
+                bd._pane(p,x,y,a*pi*.5,out+.017,((i+.5)/count-.5)*span,z,*size,
+                         mats[(3*i+5*j+a)%len(mats)],pointed,3)
 
 
-def urban_height(x,d):
-    edge = 43.951
-    start = height(x,edge)
-    far = -2.911-.147*(d-41.)+.637*sin(x*.193+d*.127)+.479*cos(x*.171-d*.193)
-    far -= 2.213*exp(-((x+4.617)*.057)**2)
-    blend = ease((d-edge)/19.317)
-    return start*(1.-blend)+far*blend
+def saddle(p,x,y,w,l,eave,ridge,mat,over=.07):
+    """A roof with its ridge along the depth of the house."""
+    a,b = .5*w+over,.5*l+over
+    p.add([(x-a,y-b,eave),(x+a,y-b,eave),(x,y-b,ridge),(x-a,y+b,eave),(x+a,y+b,eave),(x,y+b,ridge)],
+          [(0,3,5,2),(4,1,2,5),(0,1,2),(4,3,5)],mat)
 
 
-def cityscape():
-    """Short runs of gables on either side of the old city. The roofs fall off in the haze."""
-    def ground(i,j):
-        x,d = (i-64)*1.39,43.921+j*1.23
-        return xyz(x,d,urban_height(x,d)-.041)
-    grid_mesh('Valley • Neustadt',128,61,ground,'Ravensberger Hügelland')
-    rng = Random(1928)
-    canopy = Frame('Valley • Gärten')
-    for j in range(14):
-        suburb = District('Valley • Altstadt %02d'%j,1821+j,.156+.021*j)
-        x = -78.337+rng.uniform(.0,2.639)
-        while x<77.19:
-            scale = 1.-j*.024
-            w,b = rng.uniform(2.613,4.393)*scale,rng.uniform(2.414,3.633)*scale
-            gap = rng.uniform(.197,1.617)*scale
-            u,d = x+w*.5,47.517+j*4.927+rng.uniform(-.311,.419)
-            x += w+gap
-            grade = urban_height(u,d)
-            park = rng.random()<.196 or (j>10 and rng.random()<.523)
-            if not park:
-                wall = rng.choice(('cream','brick','stone','white','rose','sandstone',
-                                   'sandstone','ochre','cream','redbrick'))
-                roof = rng.choice(('tile','slate','tile','redtile','redtile','zinc','tile'))
-                size = rng.uniform(2.843,4.673)*scale
-                rot = radians(rng.uniform(-19.,-7.) if int(u/23.+j)%2 else rng.uniform(9.,17.))
-                if j==3 and -24.<u<-18.:
-                    size += 2.116
-                suburb.house(u,d,grade-.39,w,b,size,3 if size<3.96 else 4,wall,roof,rot,
-                             style=rng.choice(('gable','front','hip','front')),rise=1.176*scale,
-                             bays=max(3,round(1.291*w)),chimneys=rng.randint(0,1),dormers=j<7)
-            if park or gap>1.146:
-                ox = u if park else x-gap*.497
-                q = canopy.child(ox,d-.717*b,grade)
-                a = rng.uniform(.847,1.779)
-                for i in range(5):
-                    k = i*2.399
-                    r = a*rng.uniform(.461,.783)
-                    tone = 'Ravensberger Hügelland' if j>5 else 'Plane leaf %d'%rng.randint(1,4)
-                    q.lump(.791*a*cos(k),.691*a*sin(k),a*(1.+i*.117),r,.79*r,1.119*r,
-                           tone,rng,n=5)
-    for x,d,h in ((-19.173,59.318,10.16),(32.417,73.617,8.36),(-39.441,70.743,9.041)):
-        tower = District('Valley • Kirchtürme',round(x*19.),.224)
-        z = urban_height(x,d)
-        tower.house(x+1.214,d+.561,z,4.717,3.637,4.416,3,'sandstone','tile',
-                    radians(19.),style='gable',rise=1.793,bays=5,chimneys=0)
-        tower.lantern(x,d-.947,z-.314,h,1.567,'stone','copper',rot=radians(19.))
+def gable(p,x,y,w,low,top,mat,kind='steps',thick=.21):
+    """The show side of a merchant's house, in steps or in the curves of the Weser Renaissance."""
+    if kind=='steps':
+        right = [(.5*w*(1.-k/5.),low+(top-low)*(k+a)/5.) for k in range(5) for a in (0,1)]
+    else:
+        right = [(w*a,low+(top-low)*t) for a,t in ((.5,.0),(.49,.13),(.39,.21),(.35,.31),(.37,.4),
+                                                    (.26,.47),(.21,.57),(.23,.66),(.13,.73),(.12,.86),(.02,1.))]
+    bd.polygon(p,[(x+a,z) for a,z in right]+[(x-a,z) for a,z in right[::-1]],y,thick,mat)
+
+
+def alter_markt():
+    """Four merchants' houses. The Crüwell-Haus has the tall late Gothic gable in steps."""
+    p = bd.city_parts()
+    for x,w,eave,top,wall,roof,kind in ((-3.43,2.43,2.91,5.17,'f1ead9','8d4632','curves'),
+                                        (-.71,2.87,3.24,6.31,'d9bd8e','9f4b35','steps'),
+                                        (1.87,2.16,2.87,4.96,'e9cfa1','7b4637','curves'),
+                                        (4.06,2.13,3.09,5.13,'e3a98a','a3503a','steps')):
+        p.block(x,.0,.5*eave,w,4.27,eave,wall)
+        saddle(p,x,.0,w,4.27,eave,top-.27,roof)
+        gable(p,x,-2.27,w,eave-.13,top,wall,kind)
+        for j in range(5):
+            z = .91+.83*j
+            n = 4 if z<eave-.4 else 2 if z<top-1.31 else 1
+            if z>top-.87:
+                break
+            for i in range(n):
+                bd._pane(p,x,.0,.0,2.287,(i-.5*n+.5)*w*(.227 if n>2 else .213),z,.293,.531,
+                         ('smoke','honey','cool')[(2*i+3*j+round(x))%3],kind=='steps',3)
+        for i in range(3):
+            bd._pane(p,x,.0,.0,2.151,(i-1)*w*.307,.0,.459,.757,('honey','smoke','honey')[i],steps=3)
+    return p
+
+
+def kunsthalle():
+    """Philip Johnson's cube of 1968: red Main sandstone on fins and glass."""
+    p = bd.city_parts()
+    red,shade = '9c4a37','7f3b2d'
+    p.block(.0,.0,.13,7.13,6.57,.26,'c4b49b')
+    p.block(.0,.0,.83,3.49,3.49,1.17,'honey')
+    for k in range(4):
+        for u in (-2.17,-1.31,-.44,.44,1.31,2.17):
+            q = bd._turned(.0,.0,k*pi*.5,u,2.06)
+            p.block(*q,.84,*((.197,.83) if k%2==0 else (.83,.197)),1.19,red)
+    p.block(.0,.0,2.39,5.06,5.06,1.93,red)
+    p.block(.0,.0,1.47,5.17,5.17,.13,shade)
+    p.block(.0,.0,3.39,5.19,5.19,.14,shade)
+    p.block(.0,.0,3.57,2.27,2.27,.31,'8b9196')
+    for k in range(4):
+        for u in (-1.63,.23,1.49):
+            p.face([(*bd._turned(.0,.0,k*pi*.5,u+a,2.549),z) for a,z in
+                    ((-.107,1.61),(.107,1.61),(.107,3.23),(-.107,3.23))],'smoke')
+    return p
+
+
+def rathaus():
+    """The old town hall of 1904: steep roofs, the big gable of the council hall and an off-centre tower."""
+    p = bd.city_parts()
+    wall = bd.facade('d3b88a',.49,.97,pane=(.5,.62),frame='f0e2c4',lit=.5)
+    stone,roof = 'e4d0a6','8a4534'
+    p.block(.0,.0,1.96,10.43,3.91,3.92,wall)
+    for z in (.97,2.93,3.91):
+        p.block(.0,.0,z,10.61,4.09,.117,stone)
+    bd.frieze(p,.0,.0,[(3.93,10.71,4.17),(6.61,8.13,.11)],roof)
+    for x,w,top,kind in ((-2.93,3.47,7.37,'curves'),(3.91,2.03,6.13,'steps')):
+        p.block(x,-1.03,2.31,w,2.61,4.61,wall)
+        saddle(p,x,.17,w,4.93,4.61,top-.31,roof)
+        gable(p,x,-2.41,w,4.49,top,stone,kind)
+        for j,n in ((0,3),(1,1)):
+            for i in range(n):
+                bd._pane(p,x,.0,.0,2.427,(i-.5*n+.5)*.23*w,4.67+.97*j,.141*w,.71,
+                         ('honey','smoke','honey')[i],True)
+    for i in range(3):
+        bd._pane(p,-2.93,.0,.0,2.351,(i-1)*.97,1.87,.617,1.61,'honey',True)
+        bd._pane(p,.61,.0,.0,1.973,(i-1)*.93,.0,.637,.93,'smoke',steps=5)
+    bd._shaft(p,1.93,-.37,.0,8.43,1.27,'d3b88a',stone,5,clock=True)
+    bd._head(p,1.93,-.37,8.43,1.27,3.17,'helm','copper',stone)
+    return p
+
+
+def theater():
+    """Stadttheater by Bernhard Sehring, 1904: a broken pediment over a great arch between obelisks."""
+    p = bd.city_parts()
+    pale,trim = 'eee3cb','fbf3e0'
+    p.block(.0,1.57,1.83,7.13,6.41,3.66,pale)
+    bd.frieze(p,.0,1.57,[(3.67,7.33,6.61),(4.71,4.83,3.71)],'6f7f78')
+    p.block(.0,3.61,3.31,5.23,3.17,6.61,pale)
+    p.block(.0,3.61,6.67,5.39,3.33,.153,trim)
+    bd.frieze(p,.0,3.61,[(6.73,5.23,3.13),(7.43,3.81,.31)],'5f8578')
+    # The front stands forward of the house.
+    p.block(.0,-1.91,2.29,5.17,.77,4.57,pale)
+    p.block(.0,-1.93,4.61,5.41,.97,.171,trim)
+    bd._pane(p,.0,-1.91,.0,.397,.0,1.37,2.51,2.93,trim,steps=12)
+    bd._pane(p,.0,-1.91,.0,.411,.0,1.43,2.17,2.67,'honey',steps=12)
+    for u in (-.55,.0,.55):
+        p.block(u,-2.337,2.47,.071,.043,2.17,trim)
+    p.block(.0,-2.71,1.11,4.13,1.19,.193,trim)
+    for i in range(6):
+        p.vertical((i-2.5)*.757,-3.17,.0,1.03,.093,trim,n=7)
+    for i in range(3):
+        bd._pane(p,.0,-1.91,.0,.403,(i-1)*1.29,.0,.61,.91,'honey',steps=3)
+    half = [(.53,4.71),(2.63,4.71),(2.63,4.88),(.53,5.81)]
+    for s in (-1,1):
+        bd.polygon(p,half if s>0 else [(-a,z) for a,z in half[::-1]],-2.29,.67,trim)
+        for x,y,z in ((2.41,-2.03,4.71),(3.39,-1.37,3.67)):
+            bd._square(p,s*x,y,[(z,.391),(z+1.37,.277),(z+1.71,.013)],trim)
+        bd._pane(p,.0,-1.91,.0,.401,2.03*s,1.63,.591,1.37,'smoke',steps=5)
+    windows(p,7.13,6.41,(.61,1.93),5,5,(.479,.871),('smoke','honey','cool'),(1,3),y=1.57)
+    return p
+
+
+def battlements(p,x,y,w,l,z,mat,step=.519,size=.271):
+    for a in range(4):
+        span,out = ((w,.5*l),(l,.5*w))[a%2]
+        n = max(2,round(span/step))
+        for i in range(a%2,n+1-a%2):
+            p.block(*bd._turned(x,y,a*pi*.5,(i/n-.5)*(span-size),out-.5*size*.7),z+.5*size,
+                    *((size,.7*size) if a%2==0 else (.7*size,size)),size,mat)
+
+
+def spinnerei():
+    """Ravensberger Spinnerei of 1857, the mill like a castle: shell limestone with darker dressings."""
+    p = bd.city_parts()
+    tone,trim = 'dccfae','a58d68'
+    wall = bd.facade(tone,.63,1.07,pane=(.46,.62),frame='b59d76',lit=.46)
+    p.block(.0,.0,2.23,14.17,4.13,4.46,wall)
+    p.block(.0,.0,4.51,14.37,4.33,.141,trim)
+    p.block(.0,-.31,2.77,3.61,4.69,5.54,wall)
+    p.block(.0,-.31,5.59,3.79,4.87,.147,trim)
+    bd.frieze(p,.0,.0,[(4.47,13.61,3.57),(5.13,11.9,.31)],'6a5a55')
+    battlements(p,.0,.0,14.31,4.27,4.57,tone,.617)
+    battlements(p,.0,-.31,3.73,4.81,5.65,tone)
+    for x,y in ((-7.03,-2.),(7.03,-2.),(-7.03,2.),(7.03,2.)):
+        bd._square(p,x,y,[(.0,1.31),(5.73,1.31),(5.73,1.53),(5.97,1.53)],tone)
+        battlements(p,x,y,1.53,1.53,5.96,tone,.47,.241)
+        for z in (.71,2.23,3.77):
+            bd._pane(p,x,y,.0,.667,.0,z,.277,.83,'smoke',steps=3)
+    for x in (-1.87,1.87):
+        bd.lathe(p,x,-2.71,[(.0,.531),(7.13,.507),(7.13,.637),(7.43,.637)],tone,8,pi*.125)
+        for i in range(8):
+            a = (i+.5)*pi*.25
+            p.block(x+.561*cos(a),-2.71+.561*sin(a),7.56,.203,.203,.263,tone)
+        for z in (1.07,2.77,4.47,5.97):
+            bd._pane(p,x,-2.71,.0,.493,.0,z,.197,.79,'smoke',steps=3)
+            bd.lathe(p,x,-2.71,[(z-.37,.557),(z-.29,.557)],trim,8,pi*.125)
+    bd._pane(p,.0,-.31,.0,2.363,.0,.0,1.27,1.77,'honey',steps=8)
+    bd._pane(p,.0,-.31,.0,2.363,.0,3.61,.97,1.43,'honey',steps=8)
+    # The stack of the boiler house, the accent of the whole quarter.
+    p.block(4.71,5.17,1.31,4.37,3.13,2.61,'a9583f')
+    saddle(p,4.71,5.17,4.37,3.13,2.61,3.77,'74463a')
+    stack(p,4.13,7.13,12.71)
+    return p
+
+
+def stack(p,x,y,h,mat='a4604a'):
+    r = .025*h
+    bd.lathe(p,x,y,[(.0,1.41*r),(.11*h,1.37*r),(.11*h,1.13*r),(.93*h,.69*r),(.93*h,.91*r),(.97*h,.97*r),
+                    (.97*h,.74*r),(h,.71*r)],mat,8,pi*.125)
+
+
+def sheds(p,x,y,w,l,h,n,wall,roof='8b5546'):
+    """Weaving sheds: saw teeth with glass on the steep sides."""
+    s,rise = w/n,.61*h
+    outline = [(x-.5*w,.0),(x+.5*w,.0)]
+    for i in range(n,0,-1):
+        a = x-.5*w+i*s
+        outline += [(a,h),(a-s,h+rise)]
+    bd.polygon(p,outline,y-.5*l,l,wall)
+    for i in range(n):
+        a = x-.5*w+i*s
+        b,f = y+.5*l,y-.5*l
+        p.face([(a,f-.05,h+rise+.03),(a+s,f-.05,h+.03),(a+s,b+.05,h+.03),(a,b+.05,h+rise+.03)],roof)
+        p.face([(a-.027,b-.13,h+.11),(a-.027,f+.13,h+.11),(a-.027,f+.13,h+.91*rise),(a-.027,b-.13,h+.91*rise)],'cool')
+        for k in (.27,.73):
+            bd._pane(p,a+k*s,y,.0,.5*l+.017,.0,.21*h,.27*s,.61*h,('honey','smoke')[(i+round(4*k))%2],steps=3)
+
+
+def weaving_mill():
+    p = bd.city_parts()
+    sheds(p,-1.31,.0,8.31,5.13,2.43,4,'c98f6e','8a4a3a')
+    p.block(4.61,.37,2.03,3.13,4.79,4.06,bd.facade('a95d43',.59,1.01,pane=(.5,.6),frame='e2c9a1',lit=.4))
+    bd.frieze(p,4.61,.37,[(4.07,3.31,4.97),(4.93,1.43,2.63)],'6d4a42')
+    stack(p,-3.37,4.13,10.61)
+    return p
+
+
+def duerkopp():
+    """Dürkopp built sewing machines and cars between the railway and the old town."""
+    p = bd.city_parts()
+    sheds(p,2.11,.0,7.13,4.71,2.31,4,'d9c29a','8a4a3a')
+    p.block(-3.57,.0,2.51,4.31,4.17,5.02,bd.facade('c79c74',.59,1.01,pane=(.66,.66),frame='ecd9b7',lit=.45))
+    p.block(-3.57,.0,5.07,4.47,4.33,.137,'ecd9b7')
+    p.block(-4.91,.31,5.91,1.37,1.61,1.71,'c79c74')
+    bd.frieze(p,-4.91,.31,[(6.77,1.57,1.81),(7.61,.31,.31)],'6d4a42')
+    stack(p,.71,4.37,9.67)
+    return p
+
+
+def stadthalle():
+    """The Stadthalle of 1990, white and long like a ship, with a glass bow and flags in front."""
+    p = bd.city_parts()
+    plan = [(-4.7,-1.9),(2.3,-1.9),(3.7,-1.27),(4.6,.0),(3.7,1.27),(2.3,1.9),(-4.7,1.9)]
+    for low,high,k,mat in ((.0,.67,.95,'honey'),(.67,1.67,1.,'f8f6f0'),(1.67,2.27,.89,'cool'),(2.27,2.51,.97,'fbfaf6')):
+        bd.rings(p,[[(k*x,k*y,z) for x,y in plan] for z in (low,high)],mat)
+    p.block(-2.03,.0,3.01,3.17,2.47,1.03,'f3f1ea')
+    for i in range(6):
+        p.vertical(-4.1+1.23*i,-2.61,.0,4.13,.041,'f4f2ec',n=5)
+        p.block(-3.87+1.23*i,-2.61,3.77,.431,.031,.571,('2f5f9e','f4f2ec','b8353a')[i%3])
+    return p
+
+
+def arena():
+    """SchücoArena, the Alm of Arminia: four straight stands and a floodlight mast at every corner."""
+    p = bd.city_parts()
+    w,l = 5.13,3.57
+    p.block(.0,.0,.06,2.*w-1.1,2.*l-1.3,.12,'5f9a48')
+    seats = ('2d5c9c','20242c','2d5c9c','20242c')
+    for a in range(4):
+        half,out = ((w,l),(l,w))[a%2]
+        def at(u,v,z):
+            return (*bd._turned(.0,.0,a*pi*.5,u,v),z)
+        e = half+(.93 if a%2==0 else -.13)
+        inner,outer = out-.61,out+1.07
+        p.face([at(-e,inner,.31),at(-e,outer,1.91),at(e,outer,1.91),at(e,inner,.31)],seats[a])
+        p.face([at(-e,outer,.0),at(e,outer,.0),at(e,outer,2.43),at(-e,outer,2.43)],'dfe2e4')
+        for s in (-1,1):
+            q = [at(s*e,inner,.0),at(s*e,outer,.0),at(s*e,outer,2.43),at(s*e,inner,.31)]
+            p.face(q[::s],'c9cdd0')
+        roof = [at(-e-.1,inner+.23,2.71),at(e+.1,inner+.23,2.71),at(e+.1,outer+.13,2.43),at(-e-.1,outer+.13,2.43)]
+        p.face(roof,'f4f4f1')
+        p.face([(x,y,z-.11) for x,y,z in roof[::-1]],'aeb3b7')
+        p.face([at(-e,outer+.017,1.31),at(e,outer+.017,1.31),at(e,outer+.017,1.79),at(-e,outer+.017,1.79)],'2d5c9c')
+    for x in (-1,1):
+        for y in (-1,1):
+            u,v = x*(w+1.41),y*(l+1.37)
+            p.vertical(u,v,.0,5.61,.103,'dcdeda',.071,n=5)
+            p.block(u-.13*x,v-.09*y,5.83,1.03,.171,.71,'dcdeda')
+            p.block(u-.13*x,v-.09*y-.11,5.83,.93,.071,.61,bd._spark('fff0d0',7.))
+    return p
+
+
+def university():
+    """Long concrete slabs of ten floors along one glazed hall, below the woods of the Teutoburg Forest."""
+    p = bd.city_parts()
+    wall = bd.facade('c6c2b8',.43,.47,pane=(1.1,.5),frame='dcd8cd',glass=('38444e','8fa0ab'),lit=.5)
+    p.block(.0,.0,.71,25.3,2.61,1.42,'bcb8ad')
+    p.block(.0,.0,1.61,23.7,1.31,.43,'cool')
+    for i,(x,y,w,h) in enumerate(((-9.1,-2.91,6.03,4.7),(-.3,-3.03,7.31,5.17),(8.9,-2.79,6.03,4.23),
+                                  (-5.1,2.97,6.87,6.11),(4.7,3.07,7.31,6.58))):
+        p.block(x,y,.5*h,w,1.73,h,wall)
+        p.block(x,y,h+.07,w+.13,1.86,.14,'d9d5ca')
+        p.block(x+w*(.23,-.27)[i%2],y,h+.47,1.13,1.13,.79,'b2aea4')
+    return p
+
+
+def porta():
+    """The emperor's monument above the Weser gap: a pavilion of six pillars on a ring wall."""
+    p = bd.city_parts()
+    stone = '8c8073'
+    bd.lathe(p,.0,.0,[(-.5,1.13),(.31,1.07),(.31,.79),(.53,.79)],stone,14)
+    for i in range(6):
+        a = (i+.5)*pi/3.
+        p.block(.47*cos(a),.47*sin(a),.93,.171,.171,.91,stone)
+    p.vertical(.0,.0,.53,1.21,.131,'4f5b52',.071,n=6)
+    bd.lathe(p,.0,.0,[(1.33,.67),(1.51,.67),(1.61,.53),(1.97,.37),(2.17,.17),(2.37,.17),(2.71,.013)],stone,12)
+    return p
+
+
+def landmarks():
+    # The Johannisberg west of the pass, then the first rise of the Teutoburg Forest.
+    bielefeld.hill(-49.,76.,17.,4.3,11.).hill(-69.,103.,20.,4.1,14.)
+    stand('Kunsthalle',kunsthalle(),1.07,.4637,.33,scale=1.13,yard=(9.,14.),flood=.3)
+    stand('Altstädter Nicolaikirche',bd.church(13.1,1,wall='e6dac0',trim='cbb994',roof='9a4d38',cap='copper',
+          head='spire',nave=.59,slim=1.03,storeys=4,pointed=True),7.63,.4793,-1.13,flood=.37)
+    stand('Alter Markt',alter_markt(),5.31,.4567,.11,scale=1.09,yard=(11.,9.),flood=.2)
+    stand('Altes Rathaus',rathaus(),10.13,.4811,.31,yard=(12.,9.),flood=.33)
+    stand('Stadttheater',theater(),12.93,.4743,.39,yard=(9.,11.),flood=.3)
+    x,d = stand('Ravensberger Spinnerei',spinnerei(),16.61,.4771,-.21,flood=.33)
+    bielefeld.reserve(x,d-6.3,14.,5.7,-.21)
+    for i in range(26):
+        a = 2.39996*i
+        r = sqrt((i+.5)/26.)
+        bielefeld.tree(x+6.7*r*cos(a),d-6.3+2.6*r*sin(a),.66)
+    stand('Dürkoppwerke',duerkopp(),20.17,.4573,.17,scale=1.13,yard=(14.,21.))
+    stand('Mechanische Weberei',weaving_mill(),-10.73,.4467,-.13,scale=1.19,yard=(14.,22.))
+    stand('Stadthalle',stadthalle(),2.13,.4397,-.07,scale=1.29,yard=(14.,16.),flood=.4)
+    stand('SchücoArena',arena(),-7.79,.4407,.23,scale=1.13,yard=(16.,14.))
+    stand('Telekom-Hochhaus',bd.skyscraper(15.3,3.3,2.2,style='ribbon',crown='mast',tone='e6e6e2',pitch=.31,
+          storey=.6,lit=.42),-5.87,.4487,.29)
+    stand('Universität',university(),-14.31,.4319,.13,yard=(28.,11.))
+    bielefeld.avenue([(-11.,44.),(-14.,62.),(-17.,84.),(-21.,112.)],2.1)
+    bielefeld.avenue([(16.5,44.),(20.5,62.),(27.,82.),(36.,112.)],1.9)
+    bielefeld.avenue([(-70.,91.),(-20.,81.),(26.,80.5),(80.,92.)],1.9)
+
+
+def zone(rng,x,d):
+    """The narrow old town, then the blocks of the west and the station, factories, estates and fields."""
+    if bielefeld.ground(x,d)-bielefeld.base(d)>.87:
+        return rng.choice(('copse','copse','copse','villas'))
+    if d>113.:
+        return rng.choice(('field','field','village','copse','villas','field'))
+    if hypot((x-19.)/19.,(d-65.)/17.)<1.:
+        return 'old'
+    if d<91.:
+        return rng.choice(('quarter',)*6+('villas','park'))
+    kind = rng.choice(('quarter','quarter','estate','villas','industry','park'))
+    return 'villas' if kind=='estate' and d<109. and 0.<x<41. else kind
+
+
+def ranges():
+    foot = .4183
+    def ridge(name,tops,d,make=bd.hills,**look):
+        return make(name,[(u,(foot-t)*bielefeld.lens.rise) for u,t in tops],d=d,foot=foot,**look)
+    wiehen = ridge('Wiehengebirge',((-31.,.3931),(-12.,.3961),(-4.,.4003),(-1.,.3989),(2.,.3927),(5.1,.3889),(8.,.3853),
+        (10.7,.3867),(13.,.3813),(15.3,.3797),(16.9,.3767),(18.03,.3737),(18.71,.3791),(19.07,.3957),(19.53,.3967),
+        (19.97,.3797),(20.73,.3761),(22.3,.3787),(25.,.3837),(31.,.3871)),196.,haze=.47,sky=.1,seed=5,detail=.55,
+        woods=('39505c','4c6468'))
+    bd.put(porta(),'Porta Westfalica',*wiehen.crest(18.03),haze=.37,paint=True,scale=.87)
+    bd.put(bd.tv_tower(4.1,pods=1,wide=1.3),'Jakobsberg',*wiehen.crest(20.73),haze=.4,paint=True)
+    farms = ridge('Ravensberger Hügelland',((-31.,.4113),(-6.,.4121),(-3.,.4107),(.0,.4051),(2.7,.4003),(5.3,.4041),
+        (8.1,.3977),(10.9,.3947),(13.7,.3999),(16.7,.3947),(20.1,.3979),(24.,.3931),(31.,.3961)),163.,haze=.31,
+        sky=.1,seed=8,detail=.55,woods=('6f8a4c','b3a75c'),lights=(120,-3.,23.))
+    for u,h,a in ((2.31,6.1,.3),(3.17,5.5,1.1),(9.61,6.3,.7),(10.73,5.7,1.7),(11.91,6.2,.1),(14.57,5.6,1.3)):
+        bd.put(bd.turbine(h,angle=a,tone='b7bbc0'),'Windrad',*farms.crest(u),haze=.17,paint=True)
+    osning = ridge('Teutoburger Wald',((-31.,.3577),(-26.,.3613),(-22.3,.3667),(-19.3,.3691),(-17.31,.3673),(-15.1,.3733),
+        (-12.7,.3757),(-10.3,.3831),(-8.1,.3861),(-6.1,.3937),(-4.3,.4017),(-2.7,.4087),(-1.1,.4147),(.7,foot),(31.,foot)),
+        144.,haze=.19,seed=12,detail=.65,woods=('2d4a37','587341'))
+    bd.put(bd.tv_tower(5.7,pods=2,pod=.57,wide=1.9,tone='c4bdb2'),'Hünenburg',*osning.crest(-17.31),haze=.1,paint=True)
 
 
 def horizon():
-    teutoburger_wald()
-    cityscape()
+    ranges()
+    landmarks()
+    rng = Random(1843)
+    bielefeld.fill(kinds=lambda x,d: zone(rng,x,d),where=lambda x,d: d>42.7,fit=True,
+                   walls=('f0e6d0','e8d3ab','f3efe6','dcb88f','cd9270','e4dccb','b8694c'),
+                   roofs=('b2553a','9b4835','a75b42','5f606a','6e5650'),floors=(3,3,4,4,5),
+                   roof=('gable','hip','gable','mansard'),old=('gabled','gable','gabled'),rise=.44,
+                   lit=.4,glow=.8,lamps=4,slabs=(5,6,8),paving='a39a90',lawn='7b9152',
+                   crops=('8fa052','cbb767','a9a957','74904e','d3c184'))
+    bielefeld.stats()
 
 
 lots = []

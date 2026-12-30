@@ -389,8 +389,9 @@ def natural_height(x,d):
     base=yard-.062-front*.132+slope*(.154*sin(.48*d+.14*x)+.147*sin(.33*x))
     upland=hill*hill*(3-2*hill)*(3.158+.23*sin(.28*x+.11*d))
     upland+=far*(undulation+.159*sin(.173*d+.51*x)+.382*exp(-.083*(x+8.46)**2))
-    crest=max(0,d-55.31)
-    return base+upland-crest*crest*.087
+    # A brow behind the farm, nearer on the right, where the land falls into the valley.
+    fall=max(0,d-32.7+1.3*(exp(x-2.5)-1)/(exp(x-2.5)+1))
+    return base+upland-fall*fall*.087
 
 
 # Stagger the farmstead along the contours. The threshing barn sits at the
@@ -470,36 +471,23 @@ def plot(i):
         d=boundary(x,i)*(1-k/50)+boundary(x,i+1)*k/50
         return field(x,d)
     ob=grid_mesh('Contour field',200,50,vertex,pastures)
-    patterns=[(2,0),(0,0),(2,0),(0,1),(1,2),(3,3)]
+    patterns=[(2,0),(0,2),(1,0)]
     for face in ob.data.polygons:
         face.material_index=patterns[i][face.index>=5000]
 
 
-for i in range(6): plot(i)
+for i in range(3): plot(i)
 
 
-def canopy(j,k):
-    # Use a continuous mass at the back of the woods. Sparse individual
-    # crowns remain visible on the skyline and along the field margins.
-    x=j*.17-34
-    d=49.174+k*.107+.71*sin(x*.671)
-    edge=min(1,min(k,84-k)*.107)
-    h=.147+.041*sin(14*x-9*d)+.053*sin(17*d+11*x)+.025*cos(31*x+21*d)
-    return field(x,d,edge*(h+.133)-.057)
-
-
-grid_mesh('Forest canopy',400,84,canopy,pastures[3])
-
-# Parallel harvesting passes along the contours of both barley fields.
-for parcel,side in [(3,1),(4,-1)]:
-    for n in range(42):
-        def wheel_marks(j,k):
-            t=(n+.363+(k-.5)*(.47 if n%5 else .75))/42
-            cut=2.56*sin((parcel+t)*1.093)
-            x=cut+side*(.106+j*.512)
-            d=boundary(x,parcel)*(1-t)+boundary(x,parcel+1)*t
-            return field(x,d,.013)
-        grid_mesh('Stubble rows',64,1,wheel_marks,'Stubble' if n%5 else 'Furrow')
+# Parallel harvesting passes along the contours of the barley field.
+for n in range(42):
+    def wheel_marks(j,k):
+        t=(n+.363+(k-.5)*(.47 if n%5 else .75))/42
+        cut=2.56*sin((2+t)*1.093)
+        x=cut-(.106+j*.512)
+        d=boundary(x,2)*(1-t)+boundary(x,3)*t
+        return field(x,d,.013)
+    grid_mesh('Stubble rows',64,1,wheel_marks,'Stubble' if n%5 else 'Furrow')
 
 grid_mesh('Farm pasture',336,275,
           lambda i,j:field(-36+i*72/336,-79+(79+boundary(-36+i*72/336,0))*j/275),
@@ -677,21 +665,18 @@ def hedge_clear(x,d,r):
 
 
 rng.seed(8591)
-for i in range(3580):
-    x=rand(-32,32)
-    d=rand(49.47,56.95)+.51*sin(x*.692)
-    r=rand(.064,.141)
-    crown(field(x,d,.154),r,r*rand(1.127,1.619),5)
-for i in [2,3,4,5]:
-    for j in range(315):
-        x=-31.5+j*.201
-        if sin(.539*x+2.12*i)<-.154: continue
-        d=boundary(x,i)+rand(-.33,.33)
-        r=rand(.105,.222)
-        if i==2 and not hedge_clear(x,d,r): continue
-        crown(field(x,d,.065),r,r*rand(.8,1.43),5)
-        if rand(0,1)<.17:
-            crown(field(x,d,.276),.18,rand(.14,.311),5)
+# As many draws as the wood that stood on the ridge, which leaves the trees of the farm as they were.
+rng.getrandbits(32*207640)
+for j in range(315):
+    x=-31.5+j*.201
+    if sin(.539*x+4.24)<-.154: continue
+    d=boundary(x,2)+rand(-.33,.33)
+    r=rand(.105,.222)
+    if not hedge_clear(x,d,r): continue
+    crown(field(x,d,.065),r,r*rand(.8,1.43),5)
+    if rand(0,1)<.17:
+        crown(field(x,d,.276),.18,rand(.14,.311),5)
+rng.getrandbits(32*34002)
 for x,d,h in [(-7.21,30.45,4.376),(-6.02,30.91,4.273),(-4.83,30.32,4.387),
               (13.12,25,4.944),(14.49,26.1,4.88),(15.61,26.9,4.33)]:
     tree(x,d,h,True,True)
@@ -740,10 +725,476 @@ for x,d,h,f in [(-10.16,-4.57,1.113,0),(-9.91,-5.27,1.08,0),
                 (6.803,-10.408,.904,0),(8.541,-8.648,.773,0),(11.4,-6.212,1.367,1),
                 (12.46,-5.931,.902,0),(13.041,-5.589,.792,0),(-15.74,-6.33,1.113,0)]:
     thicket(x,d,h,f)
+if wide:
+    # Fruit trees along the field edges, out of the portrait picture.
+    for x,d,h in [(-30.3,21.6,2.3),(-28.2,22.3,2.6),(-26.1,22.9,2.2),(-24,23.4,2.5),(-21.9,23.8,2.1),
+                  (17.4,25.2,2.4),(19.3,24.1,2.1),(21.2,23.1,2.5),(23.2,22,2.3),(25.2,21.1,2.6),(27.2,20.1,2.2)]:
+        tree(x,d,h)
 foliage_mesh=woods.flush('Orchard canopies')
 foliage_mesh.data.polygons.foreach_set('use_smooth',[True]*len(foliage_mesh.data.polygons))
 still_spray.flush('Summer leaves')
 leaf_spray.flush('Wind • Poplar leaves')
+
+
+# Harvest behind the tanks: round bales, a tractor on its way to the farm and a few cows.
+group('11  •  Harvest')
+surface('Straw','dcb65f',texture=('a57f38',(9,9,14),.06))
+surface('Tractor green','3f7a35',.4)
+surface('Fender yellow','e2b32f',.45)
+surface('Tyres','2f302e',.8)
+surface('Red coat','9a4f2c',.7)
+surface('White coat','efe6d8',.75)
+surface('Muzzle','4a3a33',.7)
+harvest=Batch(['Straw','Tractor green','Fender yellow','Tyres','Smoked pane','Red coat','White coat','Muzzle','Larch','Zinc'])
+STRAW,GREEN,YELLOW,TYRE,PANE,RED,WHITE,DARK,PLANK,METAL=range(10)
+
+
+def axes(p,q,m):
+    """Axes of something that stands between two points of the slope: metres ahead, left and up."""
+    ahead=(q-p).normalized()
+    left=up.cross(ahead).normalized()
+    over=ahead.cross(left)
+    base=p.lerp(q,.5)
+    return lambda a,b,h: base+(ahead*a+left*b+over*h)*m
+
+
+def crate(at,a,b,h,tone,taper=1.):
+    k=len(harvest.vs)
+    harvest.vs.extend(at(a[i]*(1 if j==0 else taper)+(0 if j==0 else (1-taper)*(a[0]+a[1])/2),b[n],h[j])
+                      for j in (0,1) for i,n in ((0,0),(1,0),(1,1),(0,1)))
+    for f in ((0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(4,5,6,7)):
+        harvest.fs.append(tuple(k+i for i in f))
+        harvest.ids.append(tone)
+
+
+def drum(at,a,b,h,r,w,tone,cap=None,n=14):
+    """A wheel or a bale. Its axis points to the left."""
+    k=len(harvest.vs)
+    harvest.vs.extend(at(a+r*cos(2*pi*i/n),b+side*w/2,h+r*sin(2*pi*i/n)) for side in (1,-1) for i in range(n))
+    for i in range(n):
+        harvest.fs.append((k+i,k+(i+1)%n,k+n+(i+1)%n,k+n+i))
+        harvest.ids.append(tone)
+    harvest.fs.extend((tuple(k+i for i in reversed(range(n))),tuple(k+n+i for i in range(n))))
+    harvest.ids.extend([tone if cap is None else cap]*2)
+
+
+bales=[(-29,31.4),(-26.4,32.3),(-23.7,31),(-21,32.1),(-18.4,31.7),(-15.8,32.5),(-10.4,32),(-8.8,31.2),
+       (-10.7,9.2),(-9.8,12.4),(-20.4,13.6),(-23.2,11.2),(-24.6,15.7),(-18.6,17.4),
+       (10.2,16.4),(11.7,17.5),(12.9,15.8),(17.2,17.6),(19.4,15.3),(21.8,17.9)]
+for i,(x,d) in enumerate(bales):
+    a=.4+2.4*i%pi
+    r=.24
+    at=axes(field(x-.2*cos(a),d-.2*sin(a),-.01),field(x+.2*cos(a),d+.2*sin(a),-.01),1.)
+    drum(at,0,0,r*.96,r,.41,STRAW,n=16)
+
+
+def on_lane(d):
+    """The point where the tractor lane reaches this depth behind the tanks."""
+    a,b=(min((abs(lane(i/40)[1]-e),i/40) for i in range(12*40,(len(knots)-3)*40+1))[1] for e in (d-.35,d+.35))
+    return verge(a,-.05,.075),verge(b,-.05,.075)
+
+
+# The tractor is 4.4 m long at the scale of the barns, and pulls a flat trailer with bales.
+at=axes(*on_lane(19.4),.31)
+for a,b,r,w in ((0,.9,.88,.55),(0,-.9,.88,.55),(2.45,.85,.6,.42),(2.45,-.85,.6,.42)):
+    drum(at,a,b,r,r,w,TYRE)
+    for side in (-1,1): drum(at,a,b+side*w*.51,r,r*.55,.03,YELLOW,n=10)
+crate(at,(-.35,2.9),(-.3,.3),(.55,1.05),TYRE)
+crate(at,(.95,3.1),(-.42,.42),(1.,1.75),GREEN)
+crate(at,(3.1,3.16),(-.34,.34),(1.05,1.6),TYRE)
+crate(at,(-.55,1.),(-.75,.75),(1.1,1.6),GREEN)
+crate(at,(-.5,.95),(-.72,.72),(1.6,2.6),PANE,.86)
+crate(at,(-.62,.95),(-.8,.8),(2.6,2.76),GREEN,.94)
+for side in (-1,1): crate(at,(-.95,.75),(.62*side,1.18*side) if side>0 else (-1.18,-.62),(1.66,1.8),GREEN,.7)
+crate(at,(1.35,1.45),(.44,.54),(1.7,2.75),TYRE)
+at=axes(*on_lane(17.87),.31)
+crate(at,(3.1,4.9),(-.07,.07),(.62,.75),TYRE)
+crate(at,(-3.2,3.1),(-1.2,1.2),(.95,1.12),PLANK)
+for a in (-1.9,-.8,2.1):
+    for b in (-1,1): drum(at,a,b,.45,.45,.34,TYRE)
+for a in (-3.15,3.05): crate(at,(a-.04,a+.04),(-1.2,1.2),(1.12,2.3),METAL)
+for a in (-2.35,-.85,.65,2.15): drum(at,a,0,1.12+.74,.74,2.2,STRAW)
+drum(at,-1.6,0,3.1,.74,2.2,STRAW)
+drum(at,-.1,0,3.1,.74,2.2,STRAW)
+
+
+def cow(x,d,turn,coat,grazing=True,m=.31):
+    """Red pied cattle with white heads, 2.4 m long."""
+    c,s=cos(turn),sin(turn)
+    at=axes(field(x-.3*c,d-.3*s,-.02),field(x+.3*c,d+.3*s,-.02),m)
+    n=8
+    k=len(harvest.vs)
+    rings=((-1.2,.12,1.18),(-1.12,.34,1.12),(-.75,.44,1.04),(-.1,.47,.98),(.5,.43,1.03),(.95,.33,1.16),(1.2,.16,1.26))
+    harvest.vs.extend(at(a,.86*r*cos(2*pi*i/n),h+1.12*r*sin(2*pi*i/n)) for a,r,h in rings for i in range(n))
+    for j in range(len(rings)-1):
+        for i in range(n):
+            harvest.fs.append((k+j*n+i,k+j*n+(i+1)%n,k+(j+1)*n+(i+1)%n,k+(j+1)*n+i))
+            pale=i in (5,6) or sin(1.7*j+2.1*i+9*x)>.55
+            harvest.ids.append(WHITE if pale else coat)
+    for a in (-.92,.82):
+        for b in (-.24,.24): crate(at,(a-.085,a+.085),(b-.075,b+.075),(0,.78),WHITE)
+    if grazing:
+        crate(at,(1.05,1.5),(-.15,.15),(.72,1.35),coat)
+        crate(at,(1.35,1.72),(-.13,.13),(.2,.82),WHITE)
+        crate(at,(1.42,1.74),(-.12,.12),(.12,.2),DARK)
+    else:
+        crate(at,(1.02,1.45),(-.15,.15),(1.1,1.7),coat)
+        crate(at,(1.3,1.92),(-.14,.14),(1.38,1.72),WHITE)
+        crate(at,(1.92,2.),(-.12,.12),(1.38,1.62),DARK)
+    crate(at,(-1.26,-1.2),(-.03,.03),(.55,1.25),coat)
+
+
+for x,d,turn,coat,grazing in ((9.7,9.4,2.7,RED,True),(11.1,11.2,.35,RED,False),(12.3,9.3,3.5,DARK,True),(12.1,13,2.9,RED,True),
+                              (10.1,12.8,.2,DARK,True),(14.6,10.6,3.,RED,True),(17,12.6,.5,RED,True),(18.6,9.7,2.6,DARK,False),(20.3,12.1,3.3,RED,True)):
+    cow(x,d,turn,coat,grazing)
+harvest.flush('Bales, tractor and cattle')
+
+
+group('12  •  Valley and wooded hills')
+# The farm stands on a spur. Behind its brow the land falls into a valley with a village, and all of that
+# is painted on the sky. p and v are frame metres right of and above the middle of the portrait picture.
+# The landscape view spreads p, so that the same things show between the trees of the farm.
+import backdrop as bd
+from bisect import bisect
+from random import Random
+from city_kit import city_parts
+from civic import lathe, rings
+land=Random(4711)
+bd.air(dawn='c0a8b4',day='9fc0dd',evening='b7a5ab',dusk='75668b',night='24335e')
+lens=bd.Lens()
+spread,grown=(1.165,1.08) if wide else (1.,1.)
+mist,low_sky=(42.,.03,69.,.2),.12
+# The fields lie on a plane seen from 150 m above it. Its horizon is far above the picture, because the far
+# side of the valley leans towards the viewer.
+height,zoom,vanish,centre=150.,145.,12.2,1.
+crest=((-30,6.3),(-22,6.55),(-15.5,6.3),(-11.4,5.95),(-8.1,5.7),(-5,6.05),(-1.6,6.42),(1.6,6.45),(4.6,6.08),(7.6,5.75),
+       (10.6,5.68),(14,6.05),(18,6.45),(23,6.2),(30,6.3))
+
+
+def ease(points,p):
+    k=min(len(points)-1,max(1,bisect([a for a,_ in points],p)))
+    (a,b),(c,e)=points[k-1],points[k]
+    t=min(1,max(0,(p-a)/(c-a)))
+    return b+(e-b)*t*t*(3-2*t)
+
+
+def valley(p,v,lift=0.):
+    """Ground of the valley at p and v, as x, d, z and the model size of a real metre."""
+    s=max(-.12,(v-1.)/(ease(crest,p)-1.))
+    d=41+27*min(1.,s)+30*max(0.,s-1)
+    m=grown*(vanish-v)/height
+    fold=.17*sin(.74*p+3.3*s+.4)+.09*sin(1.6*p-4.2*s+1.9)+.035*sin(3.7*p+9*s)
+    v+=fold*sin(pi*min(1.,max(0.,s)))**.7-max(0.,s-1)*9
+    x,z=lens.at(p*spread,.5-v/lens.rise,d)
+    m/=lens.scale(d,z)
+    return x,d,z+lift*m,m
+
+
+def acre(a,b):
+    """p and v of a place in the fields, a metres right and b metres away."""
+    return centre+a*zoom/b,vanish-height*zoom/b
+
+
+def matter(tone,**options):
+    return bd._matter(tone,mist,low_sky,**options)
+
+
+def lay(batch,tone,na,nb,vertex):
+    k=len(batch.vs)
+    batch.vs.extend(vertex(i/na,j/nb) for j in range(nb+1) for i in range(na+1))
+    for j in range(nb):
+        for i in range(na):
+            q=k+j*(na+1)+i
+            batch.fs.append((q,q+1,q+na+2,q+na+1))
+            batch.ids.append(tone)
+
+
+def smooth(name,batch):
+    ob=batch.flush('Valley • '+name)
+    ob.data.polygons.foreach_set('use_smooth',[True]*len(ob.data.polygons))
+    return ob
+
+
+# The ground goes on far below the brow, for the tabs that look over it.
+sheet=Batch([matter('83964a',grain=.9)])
+lay(sheet,0,420,96,lambda a,b: xyz(*valley(-28+56*a,-2.2+(ease(crest,-28+56*a)+2.2)*(b*1.045)**.7)[:3]))
+smooth('Talgrund',sheet)
+
+# Strips of stubble, maize, clover and plough. Every block of fields has a direction of its own.
+crops=('e4bb5c','d9a94a','eccb78','93ab45','769638','587934','86603d','a07a50','b9bd60')
+fields=Batch([matter(tone,grain=2.6) for tone in crops])
+road=((-4,2100),(8,2260),(24,2480),(36,2680),(52,2860),(74,3010),(112,3160),(168,3310),(212,3470),(262,3680))
+hedges=[]
+
+
+def corner(i,j):
+    b=(2130,2320,2510,2720,2940,3150,3370,3610,3900)[j]
+    return 118*i+.16*(b-2900)+30*sin(2.1*i+1.7*j),b+44*sin(1.3*i+.8*j)
+
+
+def parcel(quad,strips,turned):
+    (a,b),(c,e),(f,g),(h,i)=quad
+    last=None
+    for k in range(strips):
+        last=tone=land.choice([t for t in (0,0,1,1,2,2,3,4,5,5,6,8) if t!=last])
+        def vertex(u,w):
+            t=(k+.04+.92*u)/strips
+            u,w=(w,t) if turned else (t,w)
+            u,w=.015+.97*u,.03+.94*w
+            p,v=acre((a*(1-u)+c*u)*(1-w)+(h*(1-u)+f*u)*w,(b*(1-u)+e*u)*(1-w)+(i*(1-u)+g*u)*w)
+            return xyz(*valley(p,min(v,ease(crest,p)),2.4 if tone==5 else .7)[:3])
+        lay(fields,tone,3,18 if turned else 12,vertex)
+
+
+for j in range(8):
+    for i in range(-7,7):
+        quad=[corner(i,j),corner(i+1,j),corner(i+1,j+1),corner(i,j+1)]
+        if abs(acre(*quad[0])[0])>28: continue
+        turned=land.random()<.4
+        parcel(quad,land.randint(4,7) if turned else land.randint(6,11),turned)
+        hedges.append((quad[0],quad[1]))
+        if land.random()<.5: hedges.append((quad[0],quad[3]))
+smooth('Flur',fields)
+
+
+# Hedges, copses and avenues. Crowns are lumps of a few faces, with their own light and shade.
+leaf_tones=('4b6532','5f7b38','7a9145','3d5631','8d8a45')
+groves=Batch([matter(tone,grain=3.4) for tone in leaf_tones])
+def lump(x,d,z,r,h,tone):
+    k=len(groves.vs)
+    for a in range(5):
+        w=pi*(a/4-.5)
+        for b in range(7):
+            c=b*2*pi/7+.4*a
+            g=land.uniform(.82,1.14)
+            groves.vs.append(xyz(x+r*g*cos(w)*cos(c),d+r*g*cos(w)*sin(c),z+h*sin(w)*(g if 0<a<4 else 1)))
+    for a in range(4):
+        for b in range(7):
+            i,j=k+7*a+b,k+7*a+(b+1)%7
+            groves.fs.append((i,j,j+7,i+7))
+            groves.ids.append(tone)
+
+
+def baum(p,v,tall,girth,tone=None,low=.18,lumps=2):
+    """A tree or a bush of so many real metres."""
+    x,d,z,m=valley(p,v)
+    for n in range(lumps):
+        r=girth*m/2*(1 if n==0 else land.uniform(.55,.8))
+        h=tall*m*(1-low)/2*(1 if n==0 else land.uniform(.6,.85))
+        lump(x+(land.uniform(-.7,.7)*girth*m/2 if n else 0),d-.2*r*n,z+low*tall*m+h,r,h,
+             land.choice((0,0,1,1,2)) if tone is None else tone)
+
+
+def off_road(a,b,gap=9.):
+    return all(abs(a-(c+(f-c)*(b-e)/(g-e)))>gap for (c,e),(f,g) in zip(road,road[1:]) if e<=b<=g)
+
+
+def clear(p,v):
+    return ((p-3.8)/2.75)**2+((v-4.82)/.56)**2>1 and ((p-.1)/2.)**2+((v-5.18)/.34)**2>1
+
+
+for (a,b),(c,e) in hedges:
+    n=round(((c-a)**2+(.2*(e-b))**2)**.5/4.6)
+    keep=land.uniform(.45,.95)
+    for k in range(n):
+        t=(k+land.random())/n
+        x,y=a+(c-a)*t,b+(e-b)*t
+        p,v=acre(x,y)
+        if v>ease(crest,p)-.04 or not clear(p,v) or not off_road(x,y) or land.random()>keep: continue
+        big=land.random()<.16
+        baum(p,v,land.uniform(8,12) if big else land.uniform(2.6,4.6),land.uniform(6.5,9.5) if big else land.uniform(4,6.5),
+             None,.2 if big else 0.,2 if big else 1)
+for a,b in [(c+(f-c)*t/9,e+(g-e)*t/9) for (c,e),(f,g) in zip(road,road[1:]) for t in range(9)]:
+    p,v=acre(a,b)
+    if not clear(p,v): continue
+    for side in (-1,1):
+        q,_=acre(a+7.5*side,b)
+        baum(q,v,land.uniform(6,7.6),land.uniform(5.6,7.),land.choice((1,1,2,4)),.28)
+# Woods on the crest, thick and thin.
+for k in range(1500):
+    p=land.uniform(-27,27)
+    top=ease(crest,p)
+    if sin(.9*p+.7)+.7*sin(2.3*p+2.)<.25: continue
+    v=top-abs(land.gauss(0,.11))
+    if clear(p,v): baum(p,v,land.uniform(9,14),land.uniform(7,11),land.choice((0,0,3,3,1)),.08,1)
+smooth('Hecken und Haine',groves)
+
+
+def way(name,points,width,mat,lift):
+    """A road through the fields, given in metres."""
+    path=[tuple(.5*(2*q+(r-p)*t+(2*p-5*q+4*r-s)*t*t+(3*q-p-3*r+s)*t**3) for p,q,r,s in zip(a,b,c,e))
+          for a,b,c,e in zip(points[:1]+points,points,points[1:],points[2:]+points[-1:]) for t in (k/10 for k in range(10))]
+    vs=[xyz(*valley(*acre(a+side*width/2,b),lift)[:3]) for a,b in path for side in (-1,0,1)]
+    mesh('Valley • '+name,vs,[(i,i+1,i+4,i+3) for i in range(len(vs)-3) if i%3<2],mat,True)
+
+
+way('Landstraße',road,7.5,matter('b9a994'),1.1)
+
+surface('Dorffenster','4b453d',.4)
+surface('Hoflicht','55564f',.6)
+for name,tone,glow in (('Dorffenster','ffb765',dict(night=3.2,dusk=2.8,dawn=1.2,evening=.7,day=0.)),
+                       ('Hoflicht','ffc27a',dict(night=6.,dusk=4.8,dawn=1.4,evening=.3,day=0.))):
+    bs=material(name).node_tree.nodes['Principled BSDF']
+    bs.inputs['Emission Color'].default_value=color(tone)
+    for f,phase in moments:
+        key(bs.inputs['Emission Strength'],'default_value',glow[phase],f)
+
+
+def haus(b,at,p,q,w,l,eave,ridge,turn=0.,wall='efe3cd',roof='a34a30',lit=0,solar=False,hip=0.):
+    """A house in real metres, p to the right of `at` and q behind it. The ridge runs along w."""
+    x,d,z,m=at
+    c,s=cos(turn),sin(turn)
+    def corner(u,v,h): return x+(p+u*c-v*s)*m,d+(q+u*s+v*c)*m,z+h*m
+    def loop(a,e,h): return [corner(i*a/2,j*e/2,h) for i,j in ((-1,-1),(1,-1),(1,1),(-1,1))]
+    rings(b,[loop(w,l,-4.),loop(w,l,eave)],wall)
+    e=loop(w+1.,l+1.2,eave-.3)
+    r=[corner(-w/2-.5+hip,0,ridge),corner(w/2+.5-hip,0,ridge)]
+    b.face([e[0],e[1],r[1],r[0]],roof)
+    b.face([e[2],e[3],r[0],r[1]],roof)
+    for i,j,o,side in ((1,2,1,1),(3,0,0,-1)):
+        if hip: b.face([e[i],e[j],r[o]],roof)
+        else: b.face([corner(side*w/2,-side*l/2,eave),corner(side*w/2,side*l/2,eave),corner(side*w/2,0,ridge-.2)],wall)
+    if solar:
+        def slope(u,t): return corner(u*w,-(l/2+.6)*(1-t),eave-.3+(ridge-eave+.3)*t+.25)
+        for k in range(solar):
+            u,v=((k+.04)/solar-.5)*.94,((k+.96)/solar-.5)*.94
+            b.face([slope(u,.12),slope(v,.12),slope(v,.9),slope(u,.9)],'27406b')
+    for j in range(lit):
+        # On the side that faces the viewer, which is the gable of a house that stands end on.
+        a=((j+.5)/lit-.5)*(l if turn>.8 else w)*.8
+        low,high=.34*eave,min(.34*eave+1.9,eave-.3)
+        wall_at=(lambda u,h: corner(-w/2-.1,-u,h)) if turn>.8 else (lambda u,h: corner(u,-l/2-.1,h))
+        b.face([wall_at(a+u,h) for u,h in ((-.85,low),(.85,low),(.85,high),(-.85,high))],'Dorffenster')
+
+
+def stand(parts,name,p,v,size,turn=0.,sink=.1,**options):
+    x,d,z,_=valley(p,v)
+    options.setdefault('haze',bd.mix((mist[1],),(mist[3],),min(1,max(0,(d-42)/27))**.75)[0])
+    return bd.put(parts,name,x,d,z-sink*size,turn,paint=True,sky=low_sky,scale=grown*size/lens.scale(d,z),**options)
+
+
+# The village: farmhouses round a church with a slate spire.
+b=city_parts()
+sites=[]
+for k in range(2400):
+    r,t=land.random()**.55,land.uniform(0,2*pi)
+    p,v=3.8+2.6*r*cos(t),4.82+.47*r*sin(t)
+    y=height*zoom/(vanish-v)
+    if abs(p-4.15)<.5 and -.17<v-4.8<.1 or not off_road((p-centre)*y/zoom,y,7.): continue
+    if any(abs(p-q)<.47 and abs(v-w)<.11 for q,w in sites): continue
+    sites.append((p,v))
+    haus(b,valley(p,v),0,0,land.uniform(9,14.5),land.uniform(7.5,9.5),land.uniform(4.8,6.6),land.uniform(9.,11.6),
+         land.choice((-.45,-.2,.3,1.2,1.35)),land.choice(('f6ecda','ece0c6','faf3e4','e2cda8','c9947a')),
+         land.choice(('a35a41','94503b','b0694c','8a4a3a','7b5148','a86245')),land.randint(1,3))
+bd.veil(b,.07,0.,low_sky).draw('Valley • Dorf',0,0,0)
+stand(bd.church(1.95,wall='cream',roof='slate',cap='slate',head='spire',slim=1.1),'Dorfkirche',4.15,4.74,1.,.8,haze=.06,flood=.35)
+for p,v in sites:
+    baum(p+land.choice((-1,1))*land.uniform(.26,.45),v+land.uniform(-.05,.07),land.uniform(5,8.5),land.uniform(4.5,7))
+for k in range(56):
+    t=land.uniform(0,2*pi)
+    baum(3.8+2.85*cos(t)*land.uniform(.95,1.1),4.82+.53*sin(t)*land.uniform(.92,1.1),land.uniform(6,10),land.uniform(5.5,8.5))
+smooth('Dorfgärten',groves)
+
+# The second farm: dairy barns with solar roofs, silage clamps, two silos and the herd outside.
+b=city_parts()
+at=valley(.05,5.12)
+haus(b,at,-22,0,46,17,5.,10.,.12,'d9cdb8','6b4a40',3,solar=7)
+haus(b,at,24,16,44,17,5.,10.,.12,'c9b394','6b4a40',2,solar=7)
+haus(b,at,33,-16,17,11,5.6,11.,.12,'f1e7d4','a34a30',3)
+x,d,z,m=at
+for k in range(2):
+    lathe(b,x+(-50-7*k)*m,d+6*m,[(z-2*m,2.9*m),(z+15*m,2.9*m),(z+17.5*m,.6*m)],'6f8f7c',12)
+for k,(tone,w) in enumerate((('e9e6df',30),('3f4240',26),('e9e6df',24))):
+    haus(b,at,-30+34*k,-26,w,9,1.8,3.6,.12,'b7ada0',tone)
+bd.veil(b,.1,0.,low_sky).draw('Valley • Aussiedlerhof',0,0,0)
+b=city_parts()
+for k in range(26):
+    p,v=2.35+land.gauss(0,.4),5.5+land.gauss(0,.05)
+    x,d,z,m=valley(p,v)
+    m*=1.5
+    coat=land.choice(('f3ede2','f3ede2','8a4a2c','33302e'))
+    b.block(x,d,z+1.05*m,2.1*m,.7*m,.8*m,coat)
+    b.block(x+land.choice((-1,1))*1.25*m,d,z+land.choice((.5,1.3))*m,.6*m,.35*m,.4*m,coat)
+    b.block(x,d,z+.4*m,1.6*m,.5*m,.7*m,coat)
+bd.veil(b,.1,0.,low_sky).draw('Valley • Milchkühe',0,0,0)
+
+# A castle tower on its cone of basalt, wind turbines on the ridge and the hills behind them.
+def foot(v): return .5-v/lens.rise
+def range_of(points): return [(p*spread,h) for p,h in points]
+berg=bd.hills('Burgberg',range_of([(-28,.15),(3.1,.15),(4.7,.7),(5.9,1.6),(6.7,1.95),(7.5,1.7),(8.9,.85),(10.9,.2),(28,.15)]),
+              d=80,foot=foot(5.15),haze=.16,woods=('4c6340','6b7f49'),seed=5,spread=3.4)
+for k in range(420):
+    u,t=land.gauss(6.7,1.7)*spread,land.uniform(.05,.8)
+    x,d,z=berg.slope(u,t)
+    if abs(u/spread-6.85)<.62 and t<.2: continue
+    r=land.uniform(.12,.2)*grown
+    lump(x,d-.1,z+.7*r,r,r*land.uniform(.9,1.3),land.choice((0,0,1,3,3)))
+smooth('Burgwald',groves)
+x,d,z=berg.crest(6.7*spread)
+bd.put(bd.tower(1.3*grown,.34*grown,wall='stone',cap='slate',head='tent',sides=16,storeys=4,share=.76,clock=False),'Bergfried',x,d,z-.1,
+       haze=.12,flood=.6,paint=True)
+bd.put(bd.castle(.62*grown,1.25*grown,wall='stone',roof='slate',towers=2,keep=False),'Burg',x+.55*grown,d-.5,z-.25,-.2,haze=.12,flood=.5,paint=True)
+wald=bd.hills('Göttinger Wald',range_of([(-28,1.15),(-20,1.4),(-14.5,1.05),(-11,.65),(-8.3,.36),(-6,.5),(-3,.38),(1,.25),(5,.45),(8.5,.9),(11.5,1.2),
+         (15,.85),(19,1.05),(28,.95)]),d=96,foot=foot(5.85),haze=.24,woods=('3a5644','6d8152'),seed=8,sky=.08,rugged=.5,canopy=.13)
+bd.hills('Solling',range_of([(-28,.95),(-21,1.25),(-16,1.35),(-12,.95),(-9,.6),(-6.5,.8),(-4,1.15),(-.5,1.25),(3,.95),(6,.7),(9,.85),(13,1.25),(17,1.5),
+         (22,1.25),(28,1.35)]),d=112,foot=foot(6.05),haze=.46,seed=12,sky=.16,rugged=.45,canopy=.09)
+harz=bd.hills('Harz',range_of([(-28,1.45),(-19,1.35),(-13,1.05),(-8.4,.75),(-5,.9),(-2,1.),(1.4,1.35),(4.1,1.85),(6.6,1.5),(9.5,1.2),(13,1.25),(17,1.5),(21,1.65),
+         (28,1.45)]),d=128,foot=foot(6.25),haze=.63,seed=19,sky=.3,mist=.1,rugged=.3)
+bd.put(bd.tv_tower(.5,tone='e4e0da'),'Brockenturm',*harz.crest(4.1*spread),haze=.55,paint=True)
+# Hamlets on the first slope, each with a church that shows from afar, among pale meadows.
+b=city_parts()
+for n,(p,t,h) in enumerate(((-6.55,.3,.62),(9.1,.36,.55),(-14.2,.34,.6),(15.9,.42,.6),(-22.5,.4,.6),(21.6,.4,.55))):
+    x,d,z=wald.slope(p*spread,t)
+    k=grown/lens.scale(d,z)
+    bd.put(bd.church(h*k,wall='cream',roof='slate',cap='slate',head='spire',slim=1.15),'Fernkirche',x,d-.3,z-.04*k,.5+.7*n,haze=.2,flood=.45,paint=True,sky=.08)
+    for j in range(12):
+        q,s=p+land.gauss(0,.42),t+land.gauss(.02,.045)
+        if abs(q-p)<.13: continue
+        x,d,z=wald.slope(q*spread,s)
+        haus(b,(x,d,z-.02*k,.0245*k),0,0,land.uniform(9,14),8,4.6,9.4,land.choice((-.4,.2,.5,1.2)),land.choice(('f3e8d4','e6d8bc')),
+             land.choice(('a35a41','8a4a3a')),1)
+bd.veil(b,.2,0.,.08).draw('Valley • Weiler',0,0,0).visible_shadow=False
+for k,(p,h) in enumerate(((-2.5,1.85),(-.7,1.68),(.95,1.52),(2.45,1.38),(-20,1.5),(-17.9,1.6),(15.4,1.45),(17.2,1.35))):
+    stand(bd.turbine(1.,angle=.35+1.31*k),'Windrad',p,ease(crest,p)-.03,h,haze=.1+.03*(k%4))
+
+# The power line comes out of the valley on the left and climbs over the ridge.
+def pylon(b,p,v,h):
+    x,d,z,_=valley(p,v)
+    k=grown*h/lens.scale(d,z)
+    at=lambda u,t: (x+u*k,d,z+t*k)
+    r=.0065*k
+    for s in (-1,1):
+        b.tube(at(.085*s,-.03),at(.03*s,.6),r,'3f4a4c',n=3)
+        b.tube(at(.03*s,.6),at(.008*s,1.),r,'3f4a4c',n=3)
+        for t,u in ((.62,.2),(.78,.15),(.92,.1)):
+            b.tube(at(0,t+.03),at(u*s,t),r*.8,'3f4a4c',n=3)
+            b.tube(at(0,t-.02),at(u*s,t),r*.8,'3f4a4c',n=3)
+    for j in range(7):
+        t,u=j*.09,(j+1)*.09
+        w=[.085-.055*q/.6 for q in (t,u)]
+        for s in (-1,1): b.tube(at(s*w[0],t),at(-s*w[1],u),r*.6,'3f4a4c',n=3)
+    return [at(s*u,t-.02) for t,u in ((.62,.2),(.78,.15)) for s in (-1,1)]+[at(0,1.)]
+
+
+b=city_parts()
+last=None
+for p,v,h in ((-19.5,3.5,3.3),(-14.6,4.2,2.6),(-11.1,4.75,2.05),(-8.75,5.12,1.62),(-7.,5.42,1.3),(-5.6,5.68,1.08),(-4.5,5.9,.9),(-3.6,6.08,.78)):
+    ends=pylon(b,p,v,h)
+    if last:
+        for a,c in zip(last,ends):
+            wire=[Vector(a).lerp(Vector(c),t/8)-up*(.34*h*t/8*(1-t/8)*1.4) for t in range(9)]
+            for q,r in zip(wire,wire[1:]): b.tube(q,r,.009,'5b6063',n=3)
+    last=ends
+bd.veil(b,.14,0.,low_sky).draw('Valley • Stromleitung',0,0,0).visible_shadow=False
+
+# Lamps in the village, at the farm and along the road, and more hamlets in the hills.
+b=city_parts()
+for p,v in ([(3.7+land.gauss(0,1.15),4.78+land.gauss(0,.2)) for k in range(30)]+[(-.25+land.uniform(-1.6,1.6),5.+land.uniform(-.12,.2)) for k in range(7)]
+            +[acre(a+(f-a)*t/3,e+(g-e)*t/3) for (a,e),(f,g) in zip(road[4:],road[5:]) for t in range(3)]):
+    x,d,z,m=valley(p,v)
+    r=max(.5*m,.024/lens.scale(d,z))
+    b.face([(x+i*r,d-.1,z+5.5*m+j*r) for i,j in ((-1,-1),(1,-1),(1,1),(-1,1))],'Hoflicht')
+b.draw('Valley • Laternen',0,0,0).visible_shadow=False
 
 
 # The field is planted on the diagonal, leaving a wedge of uncropped meadow
@@ -831,6 +1282,13 @@ for i in range(20):
         p=field(x+rand(-.081,.081),d+rand(-.097,.097))
         h=(4.485-.037*i+.054*j)*rand(.921,1.081)
         corn(p,h,(i+2*j)%4==0 or min(i,j)==0)
+if wide:
+    # Landscape sees further to the right, on the last tab as far as 26 m.
+    for i in range(12,28):
+        for j in range(15):
+            x,d=row(i,j)
+            if d<-52 or not extent+1<x<27 and i<20 or x>27: continue
+            corn(field(x+rand(-.081,.081),d+rand(-.097,.097)),(4.485-.037*i+.054*j)*rand(.921,1.081),(i+2*j)%4==0)
 maize_static.flush('Maize stand')
 maize_wind.flush('Wind • Silks and blades')
 
@@ -916,5 +1374,18 @@ for x,d,kind in [(-9.58,-62,1),(-8.07,-61,3),(-6.94,-63,3),(-5.23,-62,2),
     p=field(x,d)
     wildflowers(p,rand(1.063,1.606),kind,26)
     for j in range(6): tuft(p,rand(.411,.862),.695,23,0)
+if wide:
+    # The hay carries on past both edges of the landscape frame, thinning out.
+    rng.seed(9305)
+    for i in range(2300):
+        side=choose([-1,1])
+        x,d=side*(extent-.3+(7.6 if side>0 else 6.2)*rand(0,1)**1.15),rand(-46,-9.3) if i%7 else rand(-9.3,13)
+        if cornfield(x-.5,d-.5) or lane_distance(x,d)<1.132: continue
+        blotch=sin(.33*x+.72*d)+.72*sin(.435*x-.293*d)
+        h=rand(.191,.428)*(.91+.169*blotch)
+        p=field(x,d,-.037)
+        if i%6==0: tuft(p,h,rand(.316,.712),19,1 if blotch>.53 else 0)
+        else: grass(p,h,rand(.316,.712),19)
+        if i%31==0: wildflowers(p,h*1.46,choose([1,1,2,2,3]),8)
 meadow.flush('Hayfield')
 flowers.flush('Wind • Meadow flowers')

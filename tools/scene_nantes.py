@@ -5,14 +5,15 @@ The waterline is the common height datum for the entrance and both banks.
 """
 from math import radians
 from random import Random
-from city_districts import District, ridge
+from city_districts import District
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
-from hillside import aim_camera, color, foliage, key, lighting, moments
+from hillside import TreeSpan, aim_camera, color, foliage, key, lighting, moments
 
-incline=11.793
+incline=13.8
 distance=235.517
-eye=xyz(0,-distance*cos(radians(incline)),4.041+distance*sin(radians(incline)))
-aim_camera(eye,incline,sky_distance=342)
+eye=xyz(0,-distance*cos(radians(incline)),4.85+distance*sin(radians(incline)))
+aim_camera(eye,incline,sky_distance=480)
+import backdrop as bd  # reads the camera
 castle=(-1.367,1.643)
 axis=radians(27.1)
 deck=1.741
@@ -197,10 +198,11 @@ def height(u,v):
 def lawn(i,j):
     x=(i-107)*.491
     d=-116.312+j*.517
-    return xyz(x,d,height(*street(x,d))-.137*max(0,d-32.73)**1.471)
+    # It dips under the streets of the city, which start at 26 m.
+    return xyz(x,d,height(*street(x,d))-.137*max(0,d-26.1)**1.471)
 
 
-grid_mesh('Bank',214,316,lawn,'Lawn')
+grid_mesh('Bank',214,286,lawn,'Lawn')
 grid_mesh('Douves • remous',226,193,water,'Fjord')
 
 group('10  •  Les tours du châtelet')
@@ -310,7 +312,8 @@ front=-1.273
 panel(p,0,2.384,-.517,4.473,7.427,deck+.516,'Plinth')
 panel(p,0,2.384,deck-.114,4.477,7.434,.109,'Paving')
 for x,w,h,r in [(-.382,1.294,1.017,.539),(.846,.519,.749,.223)]:
-    vault(p,x,front,deck+h,w/2,r,w+.363,deck+1.821,7.416,'Coursed granite')
+    # The two faces and the piers between them each keep a plane of their own.
+    vault(p,x,front-.013+.011*w,deck+h,w/2,r,w+.363,deck+1.821,7.416,'Coursed granite')
     for s in (-1,1):
         panel(p,x+s*(w/2+.053),front-.033,deck,.126,.267,h,'Arch stone')
     archivolt(p,x,front-.131,deck+h,w/2,r,.144,.291,'White ashlar')
@@ -413,8 +416,9 @@ for i in range(5):
         panel(p,x,y,deck+.527,.433,.449,.144,'Pale stone')
 panel(p,(start+end)*.5,0,deck-.214,span+.401,3.137,.214,'Paving')
 panel(p,23.437,0,-.347,2.941,3.113,deck+.321,'Arch stone')
-panel(p,22.094,0,-.347,.627,3.113,deck+.309,'Coursed granite')
-panel(p,23.417,0,deck-.196,3.113,3.127,.197,'Paving')
+panel(p,22.094,0,-.347,.627,3.077,deck+.309,'Coursed granite')
+# The landing lies above the promenade's paving. Ground cover on top of it would bake it black.
+panel(p,23.417,0,deck-.196,3.113,3.127,.257,'Paving')
 for side in (-1,1):
     y=1.411*side
     for j in range(4):
@@ -525,7 +529,7 @@ residence(14.917,1.637,.301,10.771,6.433,7,True)
 p=city_parts()
 for x,y,r in [(10.427,-.157,2.057),(20.574,3.121,1.597)]:
     drum(p,x,y,r,4.151,28,False)
-    p.vertical(x,y,4.947,5.077,r+.091,'Paving',n=24)
+    p.vertical(x,y,5.089,5.171,r+.037,'Paving',n=24)
     for j in range(-3,4):
         a=j*pi/6
         X,Y=move(x,y,a,0,-r)
@@ -550,9 +554,16 @@ draw(p,'Couronne d’Or • escalier')
 group('14  •  Saint-Pierre-et-Saint-Paul')
 # The west front has a single tall tracery window between the two
 # flat-topped towers. The slate ridge rises almost as high as the towers.
-see=(-9.419,21.467)
+see=(-12.1,22.1)
 bearing=radians(38.619)
+grand=1.3
 p=city_parts()
+
+
+def eglise(p,name,u=0,v=0,a=0):
+    # Its towers stand 63 m tall, well above the castle.
+    ob=p.draw('Cathédrale • '+name,*move(*see,bearing,grand*u,grand*v),1.474*(1-grand),bearing+a)
+    ob.scale=(grand,)*3
 
 
 def lancet(p,x,y,z,w,h,n=2,lit=False):
@@ -606,30 +617,20 @@ for s in (-1,1):
 p.vertical(0,9.437,1.641,4.361,1.934,'White ashlar',n=12)
 p.vertical(0,9.437,4.187,6.367,.979,'Render',n=12)
 p.vertical(0,9.431,6.334,7.344,.991,'Grey slate',.071,n=12)
-p.draw('Cathédrale • massif occidental',*see,0,bearing)
+eglise(p,'massif occidental')
 for s in (-1,1):
     p=city_parts()
     for a in (-1,1):
         lancet(p,.457*s+a*.231,0,6.149,.329,1.343)
-    p.draw('Cathédrale • baies',*move(*see,bearing,s*2.211,.03),0,bearing+s*pi/2)
+    eglise(p,'baies',s*2.211,.03,s*pi/2)
     p=city_parts()
     for i in range(6):
         lancet(p,1.297+i*1.342,0,4.857,.733,1.286,3,i in (1,3))
-    p.draw('Cathédrale • claire-voie',*move(*see,bearing,s*.919,5.334-s*5.216),
-           0,bearing+s*pi/2)
+    eglise(p,'claire-voie',s*.919,5.334-s*5.216,s*pi/2)
 
-group('15  •  Toits d’ardoise')
-# A low skyline, with a gap above the little slate belfry.
-ridge('La Loire',613,56.314,-2.731,.881,.541,
-      ['537254','2c5549','3b553c','425c47','607749','71854b'],trees=317)
-ridge('Bouffay',1783,47.723,-1.297,.837,.383,
-      ['567348','354834','426537','506a37','6d9534','a0a93b'],trees=314)
-grid_mesh('Wooded ridge • Bouffay',133,23,
-          lambda i,j: xyz(i-66,33+j,1.183-.319*j-.071*max(0,j-14)**2),'Lawn')
-
+group('15  •  Rue Prémion')
 town=Random(1915)
-rim=District('Far mansards • Nantes',3261,.336)
-district=District('Cours Saint-Pierre',6378,.195)
+town.getrandbits(120832)  # keeps the houses of the Bouffay as they were
 corner=District('Rue Prémion',6143,.093)
 plasters=['white','cream','rose','Café crème','White ashlar','Pale stone',
           'Tuffeau','stone','sandstone','Render','brick','cream','white']
@@ -651,8 +652,6 @@ def avenue(city,x,X,d,s,h,z=deck-.223,a=0,local=False):
             angle+=axis-(pi if a>1 else 0)
         else:
             u,v=x+w*.5,y
-        rise_at_eave=.713 if abs(u)<15 and city in (district,rim) else 1.
-        H*=rise_at_eave
         floors=max(2,round(H/(s*.247)))
         count=max(3,round(w/(s*.247)))
         style=town.choice(['hip','gable','gable'])
@@ -662,29 +661,134 @@ def avenue(city,x,X,d,s,h,z=deck-.223,a=0,local=False):
                        trim_mat='Tuffeau',balconies=round(u)%3==0)
         else:
             city.house(u,v,z,w,L,H,floors,m,roof,angle,style=style,rise=L*.317,
-                       bays=count,dormers=city!=rim,chimneys=1)
+                       bays=count,dormers=True,chimneys=1)
         x+=w+town.uniform(.03,.231)
 
 
-for d,s,h,z in [(46.7,2.511,2.316,-2.571),(43.711,2.771,2.264,-1.763),
-                  (40.441,2.717,2.131,-1.036),(36.841,3.046,1.983,-.043)]:
-    avenue(rim,-55,55,d,s,h,z)
-for d in (33.614,30.714):
-    avenue(district,-49,-17.714,d,3.471,2.573)
-    avenue(district,-8.717,49,d,3.341,2.273)
-avenue(district,-44,-19.317,27.411,3.712,2.817)
-avenue(district,-5.334,11.137,26.467,3.616,2.374)
-avenue(district,11.711,48.517,27.118,3.891,2.693)
-avenue(district,-42.611,-19.334,23.217,4.381,3.227)
 # Streets along the outer lip of the moat.
 avenue(corner,-21.731,15.113,33.343,4.577,4.077,a=pi/2,local=True)
 avenue(corner,-14.716,17.811,32.316,4.657,4.061,a=-pi/2,local=True)
-group('16  •  Lieu Unique')
+group('16  •  La ville jusqu’à la Loire')
+# The entrance faces west-north-west, so the view runs south-east: the old town, the Loire,
+# the island with the towers of Beaulieu, the tiled roofs of the south bank and the vineyards.
+ville=bd.City('Nantes',1598,near=30.,far=108.,top=.3825,level=deck-.03,start=26.,turn=.34,
+              cell=(10.,8.4),storey=.64,pitch=.45,haze=(.02,.33),paint=88.)
+loire=[(64,41),(40,49),(20,54),(0,57.5),(-16,63),(-30,71.5),(-46,84),(-66,99),(-90,114)]
+ville.river(loire,26.)
+
+
+def rive(x,d):
+    """Metres beyond the river, 0 on the water, negative on the side of the castle."""
+    r,_,b=bd._apart(loire,x,d)
+    return max(0,r-13)*(1 if d>b else -1)
+
+
+ville.reserve(*move(*see,bearing,0,5.2*grand),5.7*grand,13.6*grand,bearing)
+for x,d in [(21.74,27.67),(23.82,23.38)]:
+    ville.reserve(x,d,5.1,4.7,axis-pi/2)
+ville.avenue([(3.6,37),(6.4,44),(12,72),(15.5,88)],2.2)
+ville.avenue([(18.5,34),(20.5,41),(26,68),(29,88)],2.)
+
+
+def tabarly(l,h):
+    # One steel pylon and two unequal fans of stays.
+    b=city_parts()
+    road,x=.2*h,-.18*l
+    b.block(0,0,road,l,.62,.05*h,'e4e8e8')
+    b.block(0,0,road+.035*h,l,.5,.02*h,'6b6a6c')
+    b.vertical(x,0,0,h,.042*h,'eef1f0',.02*h,8)
+    for k in range(1,11):
+        for end in (-.5*l,.4*l):
+            for y in (-.26,.26):
+                b.tube((x,.1*y,h*(.4+.056*k)),(x+(end-x)*k/10,y,road),.0052*h,'f6f3ec',n=3)
+    for t in (-.42,.3,.46):
+        b.block(t*l,0,.5*road,.2,.5,road,'b8b2a8')
+    for i in range(15):
+        b.block((i/14-.5)*.97*l,-.32,road+.08*h,.04,.04,.04,bd._spark('ffc27a',7.))
+    return b
+
+
+def quai(d):
+    return ville.base(d)-.45*ville.size(d)
+
+
+def afloat(p,name,x,d,a,**look):
+    # The water falls away with the distance, so long things are sheared along with it.
+    p.vs=[(u,v,z+quai(d+sin(a)*u)-quai(d)) for u,v,z in p.vs]
+    return bd.put(p,name,x,d,quai(d),a,haze=ville.air(d),sky=.1,**look)
+
+
+afloat(tabarly(29.,5.4),'Pont Éric-Tabarly',-25.,67.5,1.)
+for kind,l,u,t,a in [('tug',2.1,.6,.4085,2.7),('sail',1.3,1.5,.4,.5),('sail',1.4,-2.6,.4035,2.5),
+                     ('cruise',4.6,16.2,.4165,2.9),('tug',2.,-14.2,.399,2.6)]:
+    afloat(bd.ship(l,kind,hull='2f4a66'),'Loire • bateaux',*ville.spot(u,t),a)
+ville.put(bd.castle(3.4,8.2,style='palace',keep=False,towers=0,wall='Tuffeau',roof='Grey slate'),
+          -27.9,31.4,.12,name='Musée d’Arts')
+ville.put(bd.church(6.6,1,wall='Tuffeau',roof='Slate',cap='Pale stone',trim='Lime',pointed=True,clock=False),
+          *ville.spot(-21.6,.4395),.55,name='Saint-Clément',flood=.25)
+ville.put(bd.skyscraper(4.2,8.,2.3,style='ribbon',tone='e3ddd2',pitch=.36,storey=.42,podium=False,lit=.12),
+          *ville.spot(18.8,.439),-.16,name='Hôtel-Dieu')
+for u,t,h,w,l,a in [(-20.6,.4175,2.4,4.6,.9,.5),(-18.6,.4215,2.4,4.2,.9,.3)]:
+    ville.put(bd.skyscraper(h,w,l,style='slab',pitch=.3,storey=.3),*ville.spot(u,t),a,name='Malakoff')
+for u,t,h,w,l,a,look in [(2.4,.3912,3.7,1.4,1.2,.35,dict(style='slab',tone='efe7da')),
+                         (3.8,.3902,3.2,1.2,1.3,.2,dict(style='ribbon',tone='cfd3d2')),
+                         (5.5,.3908,2.9,1.5,1.1,.5,dict(style='fins',tone='e3d6c2')),
+                         (-1.7,.3905,1.9,2.8,.9,.42,dict(style='slab',tone='e2dacb')),
+                         (8.2,.391,1.9,2.6,.9,.25,dict(style='slab',tone='e9e2d5'))]:
+    ville.put(bd.skyscraper(h,w,l,pitch=.27,storey=.27,podium=False,lit=.2,**look),*ville.spot(u,t),a,name='Beaulieu')
+
+
+ville.put(bd.skyscraper(1.8,6.4,2.8,style='stone',tone='efe6d4',pitch=.45,storey=.45,podium=False),
+          -10.4,39.6,.3,name='Lieu Unique')
+
+
+def quartier(x,d):
+    r,u=rive(x,d),x*ville.lens.scale(d)
+    if r<=0:
+        if -7.5<u<10.5:
+            return 'field' if d>35 else None    # the roofs of the castle hide the rest
+        if u<0:
+            return 'old' if d<37 else 'field' if r>-15 else 'park'
+        return 'quarter' if d<33 else 'park'
+    return 'park' if r<5 and .2<u<1.6 else 'quarter'
+
+
+murs=('f3ead8','ebdfc6','f6f1e6','dfd0b7','ead6ba','d2c8b9','e0b8a0')
+for i in range(26):
+    x=-6.5+i*.93
+    ville.tree(x+.2*sin(9*i),44.-.23*x+.5*cos(7*i),.42+.13*sin(5*i))
+ville.fill(quartier,walls=murs,roofs=('4b566d','5a6580','434c62','6b7086','55607a'),
+           roof=('gable','hip','mansard'),old=('gable','hip','gable'),lit=.3,lamps=6,
+           crops=('7d9a55','8aa35c','6f8f4e'),where=lambda x,d: d<88)
+ville.stats()
+flot=bd._open_sea(40.,400.,(.03,.9),.2,'1d5a86',1.1,ville.lens,0.)
+for ob in bpy.data.objects:
+    if '• river' in ob.name:
+        ob.data.materials[0]=flot
+
+sud=bd.City('Rezé',1604,near=86.,far=108.,top=.3825,level=ville.base(86.),turn=.5,shrink=.7,start=80.,cell=(5.2,4.4),
+            storey=.33,pitch=.25,street=.36,haze=(.33,.42),paint=80.)
+sud.base,sud.plots=lambda d: ville.base(d)-.03,ville.plots
+for u,t,h in [(.9,.3855,2.7),(15.7,.3865,2.6),(-15.,.387,2.6),(6.9,.3845,2.2),(-3.1,.385,2.2)]:
+    sud.put(bd.church(h,1,wall='Tuffeau',roof='a65f49',cap='Slate',head='needle'),*sud.spot(u,t),.6,haze=.2)
+sud.fill(lambda x,d: 'quarter' if d<92 else 'villas',walls=murs,roofs=('a8674f','9a5a47','b5775a','6b7086'),
+         floors=(2,2,3),leafy=1.4,lit=.3,lamps=0,where=lambda x,d: d>84 and rive(x,d)>=0)
+vignes=bd.plain('Vignoble nantais',44,near=103.,far=152.,level=ville.base(103.),top=.3775,haze=(.36,.52),sky=.14,
+                paint=90.,crops=('7c8f4d','8d9a55','6f8748','b3a665','94a35c'))
+bd.hills('Coteaux de la Sèvre',[(-34,.3),(-24,.5),(-19,.34),(-14.5,.52),(-9,.3),(-4.6,.42),
+                               (-1,.24),(3.4,.36),(7,.5),(11,.3),(16,.46),(21,.28),(34,.5)],
+         d=158.,foot=.3782,haze=.4,detail=.7)
+bd.hills('Bocage vendéen',[(-34,1.),(-25,.78),(-17,.94),(-10,.72),(-4,.86),
+                          (1.4,.96),(6,.76),(12,.9),(18,.74),(24,.98),(34,.86)],
+         d=186.,foot=.3782,haze=.6,detail=.5,seed=3)
+
+group('17  •  Lieu Unique')
 surface('Biscuit blue','619eac',.431,.314,('1b536b',(.979,1.614,.883),.012))
 surface('Vermilion','d84632',.497,.219,('911521',(1.463,.747,.833),.011))
 # The former Lefèvre-Utile factory on the far side of the old riverbed.
 # Six windows, gilt ribs and a double lantern pick out the dome in wide.
-lu=(28.934,5.157)
+lu=ville.spot(-4.4,.4355)
+foot=ville.ground(*lu)-1.537*.9
 p=city_parts()
 p.vertical(0,0,1.537,4.983,1.213,'White ashlar',n=12)
 for h,r,m in [(2.211,1.266,'Pale stone'),(4.711,1.376,'Lime'),
@@ -724,7 +828,7 @@ for a in range(6):
 p.vertical(0,0,7.793,8.039,.396,'Biscuit blue',.133,n=10)
 p.vertical(0,0,8.023,8.247,.117,'Lantern',n=8)
 spigot(p,0,0,8.231,.473)
-draw(p,'Tour LU • lanterne',*lu)
+p.draw('Tour LU • lanterne',*lu,foot,axis).scale=(.9,)*3
 p=city_parts()
 for i in (-1,0,1):
     arch(p,.447*i,0,2.737,.343,1.491-.163*abs(i),.159,'Gallery glass',6)
@@ -733,9 +837,9 @@ oval(p,0,-.141,4.337,.101,.131,.211,'Gilt',9)
 for t in (-1,1):
     rail(p,0,-.108,4.317,t*.377,-.124,4.589,.064,'Leaf gold')
 rail(p,.156,-.134,4.494,.584,-.163,4.567,.031,'Leaf gold',5)
-draw(p,'Tour LU • la Renommée',*move(*lu,-axis,0,-1.247),0,-axis)
+p.draw('Tour LU • la Renommée',lu[0],lu[1]-1.122,foot,0).scale=(.9,)*3
 
-group('17  •  Cours et place Marc-Elder')
+group('18  •  Cours et place Marc-Elder')
 surface('Pavement','e2d4bf',.72,texture=('988876',(2.871,2.919,.539),.012))
 surface('Square','d8c7b1',.691,texture=('94897b',(3.474,3.614,.438),.016))
 surface('Asphalt','777d8d',.748,texture=('4e515b',(1.341,1.739,.346),.017))
@@ -756,7 +860,7 @@ def walkway(r):
     for i in range(23):
         t=i*pi/44
         line.append((15.807+r*sin(t),-12.414-r*cos(t)))
-    line.extend([(15.807+r,j) for j in (-8,-3,2,7,12,17)])
+    line.extend([(15.807+r,j) for j in (-8,-3,2,7,12,15)])
     return line
 
 
@@ -837,7 +941,7 @@ for s in (-1,1):
     rail(p,s*.174,-.171,.841,s*.181,-.196,.706,.044,'Patina')
 draw(p,'Place Marc-Elder • Anne de Bretagne',-2.754,-27.715,deck+.029,pi-.257)
 
-group('18  •  Les jardins des douves')
+group('19  •  Les jardins des douves')
 surface('Bark','6e5641',.797,texture=('382b25',(2.671,4.343,.384),.017))
 woods=Random(28653)
 plant=Random(15534)
@@ -894,6 +998,7 @@ def crownlet(c,r,h,shade,detail):
 
 
 def tree(x,d,z,h,spread=1,pine=False,tone=None,fine=False):
+    span=TreeSpan(x,d,z,leaves,branches)
     base=Vector((x,d,z-.121))
     fork=base+Vector((woods.uniform(-.037,.049),-.017,.507 if pine else .29))*h
     branches.tube(base,fork,.042*h,'Bark',.023*h,n=5)
@@ -912,15 +1017,25 @@ def tree(x,d,z,h,spread=1,pine=False,tone=None,fine=False):
             branches.tube(joint,tip,h*.009,'Bark',h*.004,n=4)
         r=h*woods.uniform(.173,.249)
         crownlet(xyz(*tip),r*spread,(.519 if pine else .967)*r,shade,fine)
+    span.finish()
 
 
 shade_pine=(0,6,2)
 
 
 
+# One stood twice, the others had grown into a wall.
+felled=[(31.227,7.619),(-29.394,-16.548),(-28.411,-53.765),(-26.054,-39.114),(13.414,-41.502)]
+
+
 def lime(u,v,h,spread=1,tone=None,fine=False):
     x,d,_=site(u,v)
+    stock=[(b,len(b.vs),len(b.fs)) for b in (leaves,branches)]
     tree(x,d,height(u,v),h,spread,tone=tone,fine=fine)
+    if any(abs(u-a)+abs(v-b)<.1 for a,b in felled):
+        # Cleared after it was drawn, so the dice of the other trees stay the same.
+        for b,n,m in stock:
+            del b.vs[n:],b.fs[m:],b.ids[m:],b.crown_faces[-1:]
 
 
 for x0,x1,d,h in [(-47,-18,20.614,3.131),(-41,-18,16.116,3.727),
@@ -963,7 +1078,7 @@ for u,v,h,t in [(-19.913,-25.813,4.467,1),(-21.816,-24.617,5.193,4),
     lime(u,v,h,.919,shades[t],True)
 flush()
 
-group('19  •  Le pont et ses réverbères')
+group('20  •  Le pont et ses réverbères')
 p=city_parts()
 lights=[]
 
@@ -986,7 +1101,7 @@ def reverbere(u,v,z,h=1.267):
 for side in (-1,1):
     for j in (0,2,4):
         reverbere(side*1.411,-start-bay*j,deck+.647,1.178)
-    for y in (-19.717,-11.73,-5.431,3.161,9.112):
+    for y in (-19.717,-11.73,-5.431,3.161,10.623):
         reverbere(side*27.221,y,deck,1.546)
 for pt in [(-7.99,-27.33),(-15.68,-27.611),(-22.314,-25.171),
            (8.611,-24.511),(16.331,-24.377),(-24.831,-19.317)]:
@@ -1004,10 +1119,10 @@ walkers=[(*site(u,v,deck+.017),n) for u,v,n in
 strollers('Marc-Elder • visiteurs',39147,walkers,visitors,scale=.469)
 walkers=[(*site(u,v,z),n) for u,v,z,n in [(-11.313,.751,4.436,2),
          (-9.361,.687,4.436,1),(-13.176,4.341,4.529,2),
-         (-13.164,10.334,4.529,3),(10.163,-1.277,5.076,2),(20.304,2.63,5.076,1)]]
+         (-13.164,10.334,4.529,3),(10.163,-1.277,5.171,2),(20.304,2.63,5.171,1)]]
 strollers('Chemin de ronde • visiteurs',28611,walkers,visitors,scale=.411)
 
-group('20  •  Nuit au musée')
+group('21  •  Nuit au musée')
 def flood(label,p,power,size,tint,target=None):
     light=lamp(label,p,power,size,tint,target)
     for frame,phase in moments:
@@ -1042,17 +1157,17 @@ for u,v,z,U,V,Z,w,col in [
         (-7.614,-3.413,6.117,-6.314,.314,5.661,37,'fff1c7'),
         (-10.717,-2.823,6.377,-8.133,1.776,5.739,37,'ffe3a6'),
         (-16.369,3.417,.616,-13.617,3.173,2.137,47,'ffc879'),
-        (-16.427,9.417,.611,-13.631,9.131,2.083,44,'ffcc7b'),
-        (26.381,1.717,3.693,28.917,5.047,6.241,47,'ffdaa7')]:
+        (-16.427,9.417,.611,-13.631,9.131,2.083,44,'ffcc7b')]:
     flood('Château • façades',xyz(*site(u,v,z)),w,1.116,col,xyz(*site(U,V,Z)))
 flood('Porte • passage',xyz(*site(-.327,-.679,2.643)),6.631,.363,'ffae53')
 for j in range(4):
     flood('Pont • arches',xyz(*site(-.971,-start-bay*(j+.5),.714)),4.793,.416,'ffad4f')
-for x,d,z,w in [(-12.731,16.517,3.817,71),(-8.719,18.761,4.671,54),
-                (-16.714,20.117,3.711,48)]:
-    flood('Saint-Pierre • portail',xyz(x,d,z),w,1.137,'ffebb3',xyz(*see,6.941))
+for x,d,z,w in [(-15.431,16.017,3.817,117),(-10.319,18.261,4.671,89),
+                (-20.114,20.117,3.711,79)]:
+    flood('Saint-Pierre • portail',xyz(x,d,z),w,1.137,'ffebb3',xyz(*see,8.4))
+flood('Tour LU • dôme',xyz(lu[0]+1.2,lu[1]-3.4,foot+2.9),41,1.116,'ffdaa7',xyz(*lu,foot+4.8))
 
-group('21  •  Maisons du Bouffay')
+group('22  •  Maisons du Bouffay')
 surface('Red timber','c54935',.743,texture=('792225',(.641,.317,.733),.017))
 surface('Blue timber','3f7893',.711,texture=('1d4558',(.481,.873,.619),.029))
 surface('Green timber','467069',.731,texture=('184945',(.549,.739,.814),.021))
@@ -1132,8 +1247,8 @@ def townhouse(u,v,a,w,L,n,wood,wall,timber):
 
 
 colours=['Blue timber','Red timber','Green timber','Rosewood']
-for u,v in [(-24.117,-30.641),(6.417,-28.411)]:
-    for i in range(4):
+for u,v,n in [(-24.117,-30.641,3),(6.417,-28.411,4)]:
+    for i in range(n):
         townhouse(u,v-3.913*i,-pi/2,3.791,4.771,3+i%2,
                   colours[i],['Render','Tuffeau','Café crème','Pale stone'][i],i in (1,3))
 for i in range(5):
@@ -1158,7 +1273,7 @@ for a,b,y,s,h in [(-51.171,-32.711,-33.237,5.531,4.477),
                   (-69.347,-17.417,-96.341,6.493,5.331),
                   (-71.361,-21.171,-107.811,6.391,5.831)]:
     avenue(nearby,a,b,y,s,h,a=0,local=True)
-group('22  •  Terrasses et mail')
+group('23  •  Terrasses et mail')
 def cafe_table(p,x,y,paint,detail):
     p.vertical(x,y,0,.317,.036,'Wrought iron',n=5)
     p.vertical(x,y,.299,.342,.251,'Canvas',n=9)
@@ -1213,13 +1328,13 @@ for u,v,n,a,paint in [(-17.741,-33.937,4,0,'Red timber'),(-3.817,-34.751,3,0,'Bl
         x,y=move(u,v,a,j*1.651,.351)
         flood('Terrasse • tables',xyz(*site(x,y,deck+.816)),3.871,.373,'ffca78')
 p=city_parts()
-for x,y in [(-16.371,-29.871),(-11.561,-29.873),(-6.334,-29.873),(-3.613,-31.317),
+for x,y in [(-14.971,-29.871),(-11.561,-29.873),(-6.334,-29.873),(-3.613,-31.317),
             (1.641,-32.761)]:
     seat(p,x/1.73,y/1.73)
 draw(p,'Jardins • bancs',0,0,deck+.044).scale=(1.73,)*3
 p=city_parts()
 lights=[]
-for u,v in [(-17.611,-31.217),(-6.361,-31.213),(1.691,-33.741),(-22.617,-37.861),
+for u,v in [(-17.611,-31.217),(-6.361,-31.213),(1.691,-33.741),(-21.217,-37.861),
             (-28.517,-41.137),(-18.341,-39.413),(-11.333,-40.327),(-2.631,-39.612)]:
     reverbere(u,v,deck,1.663)
 draw(p,'Place • lanternes')
@@ -1229,7 +1344,7 @@ strollers('Bouffay • au marché',476,
           [(*site(u,v,deck+.027),n) for u,v,n in
            [(-16.191,-30.617,2),(-14.716,-35.36,2),(-13.311,-32.43,3),
             (-9.314,-32.114,2),(-5.147,-31.931,2),(-7.441,-35.431,1),
-            (-2.341,-30.573,3),(.471,-31.319,1),(1.437,-38.711,2),(.413,-34.171,2)]],
+            (-2.341,-30.573,3),(.471,-31.319,1),(1.437,-38.711,2),(.713,-35.971,2)]],
           visitors,scale=.481)
 
 for i in range(5):
@@ -1253,7 +1368,7 @@ for u,U,v in [(-47.311,-7.143,-49.681),(-46.313,-12.333,-59.377),
         lime(x,v+plant.uniform(-.611,.611),plant.uniform(4.171,6.651))
     flush()
 
-group('23  •  Poterne de Bon Secours')
+group('24  •  Poterne de Bon Secours')
 p=city_parts()
 # The second, narrower bridge is seen through the limes in landscape.
 for i in range(7):
@@ -1300,7 +1415,7 @@ for i in range(7):
 flush()
 avenue(corner,8.961,15.714,-42.34,4.711,4.136,local=True)
 avenue(corner,27.714,43.167,18.943,4.317,4.316,a=-pi/2,local=True)
-group('24  •  Hortensias et roseaux')
+group('25  •  Hortensias et roseaux')
 vine=Random(12637)
 petals=Batch([foliage('Hortensia '+h,h) for h in
               ('224522','416421','677b29','779335','adc64c')])
@@ -1385,7 +1500,7 @@ for u,v in [(-14.611,-24.343),(-10.313,-24.417),(-6.937,-24.243),
         reeds.leaf(foot,tip,.047,a+pi/2,vine.choice((0,1,2,2,3)),.071)
 reeds.flush('Crown clusters • roseaux')['breeze']=.331
 
-group('25  •  Colverts')
+group('26  •  Colverts')
 for u,v,a,drake in [(-3.716,-7.914,-.911,True),(-4.433,-8.023,-.491,False),
                     (-4.999,-8.638,-.337,False)]:
     p=city_parts()
@@ -1401,7 +1516,7 @@ for u,v,a,drake in [(-3.716,-7.914,-.911,True),(-4.433,-8.023,-.491,False),
     oval(p,.226,0,.187,.061,.032,.022,'e79c24',7)
     draw(p,'Douves • colvert',u,v,0,a).scale=(1.21,)*3
 
-group('26  •  Un jardin de quartier')
+group('27  •  Un jardin de quartier')
 p=city_parts()
 patch(p,-33.133,-74.147,deck+.034,17.373,15.237,'Pavement')
 for u in (-37.811,-28.311):

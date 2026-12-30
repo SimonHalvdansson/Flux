@@ -1,5 +1,12 @@
 """Västra Hamnen, Malmö, with the Sound beyond the canal.
 
+The camera looks west-south-west, about 239 degrees, from the harbour past Turning Torso. On the left
+the shore runs from Ribersborg with its pier and bath house to the silos of Limhamn and Lernacken, with
+Malmöhus and Slottsmöllan behind the lawns. There the bridge begins. It crosses to Pepparholm, where the
+trains and cars go down into the tunnel. Behind it Lillgrund wind farm on the left, on the right flat
+Saltholm, Kastrup and the towers of Copenhagen, and the low line of Zealand with Stevns klint at the
+far left. The evening sun stands on the right.
+
 Tower and neighbourhood share an architectural scale. The distance out to
 the Øresund crossing is compressed, with a separate scale for the bridge.
 Position, railings, paths and planting follow the same two bank splines.
@@ -7,18 +14,20 @@ Position, railings, paths and planting follow the same two bank splines.
 from math import atan2, hypot, radians
 from random import Random
 from civic import frieze, lathe, rings, strollers
-from city_districts import District, ridge
+from city_districts import District
 from hillside import aim_camera, color, foliage, key, moments
 
 pitch = 9.25
 distance = 1.54*focus
 angle = radians(pitch)
-aim_camera(xyz(0,-distance*cos(angle),5.22+distance*sin(angle)),pitch,403)
+aim_camera(xyz(0,-distance*cos(angle),5.22+distance*sin(angle)),pitch,520)
+import backdrop as bd  # reads the camera above
+lens = bd.Lens()
 site_x,site_d = -3.009,4.911
 sea = -.537
 front = -121.
 outlet = 31.5
-horizon = 72.78
+horizon = 83.4
 
 
 def ease(t):
@@ -133,34 +142,27 @@ def landscape():
     shore()
     def waves(i,j):
         # Use the same ripple field in the narrow, sheltered canal and out
-        # to sea. Allocate more samples to the channel along the near rows.
-        d = front+(horizon-front)*j/834
-        t = (i-173.)/173.
+        # to sea. Rows and samples lie closer together in the channel.
+        d = front+(outlet-front)*j/657 if j<657 else outlet+(horizon-outlet)*(j-657)/143
+        t = (i-168.)/168.
         expand = ease((d-22.)/9.44)
         x = channel(d)+t*(8.046+expand*54.12)
         swell = .477*cos(.627*x+.418*d)+.637*sin(.347*x-.477*d)
         chop = .013*sin(5.471*d+1.317*x+swell)+.009*cos(3.913*x-4.528*d)
+        gust = sin(.173*x-.31*d+1.9*sin(.087*x+.141*d))
         a = .018*sin(2.19*d+.387*x+swell)+.008*cos(4.116*d-1.817*x)
-        return xyz(x,d,sea+(.8+.19*expand)*(a+chop))
+        return xyz(x,d,sea+(.8+.19*expand)*(a*(1.-.42*expand*(1.+gust))+(1.-expand)*chop))
     nt = material('Fjord').node_tree
     nt.nodes['Bump'].inputs['Distance'].default_value = .019
     nt.nodes['Principled BSDF'].inputs['Roughness'].default_value = .149
-    grid_mesh('Inlet',346,834,waves,'Fjord')
-    coast = District('Amager',743,.712)
-    def lowland(i,j):
-        x = (i-146)*.417
-        d = horizon-2.128+j*.426+.443*sin(x*.378)+.829*cos(x*.207)
-        z = sea-.371+ease(j*.39)*(.47+.066*cos(.773*x-.183*d))
-        return xyz(x,d,z)
-    grid_mesh('Shore turf',292,13,lowland,coast.tone('687670'))
-    ridge('Køge Bugt',391,74.67,-.513,.051,.754,('718579','5e6c72'),trees=26)
+    grid_mesh('Inlet',336,800,waves,'Fjord')
 
 
 # The scale here is independent of the canal. The four pylons taper
 # continuously, with symmetrical harps outside the two truss chords.
 sound = District('Öresundsbron',364,.151)
-bridge_x,bridge_d = 7.647,59.621
-crossing = radians(-9.78)
+bridge_x,bridge_d = 7.8,68.
+crossing = radians(14.)
 span = 9.463
 pier = span*.5
 tower_h = 203.5*span/490.
@@ -170,8 +172,14 @@ floodlit = surface('Broljus','566577',.667,glow=.131)
 floodlit.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = color('eef4ff')
 
 
+bay = 2.7                        # a span of the approach
+ashore = {-1: pier+9*bay, 1: pier+4*bay}
+
+
 def level(u):
-    return clearance+.101-.869*ease((abs(u)-pier)/66.842)
+    """Height of the roadway above the sea, down to the abutments at Lernacken and on Pepparholm."""
+    end = ashore[1 if u>0 else -1]
+    return clearance+.101-(clearance-.2)*ease((abs(u)-pier)/(end-pier))
 
 
 def deck(a,c):
@@ -231,6 +239,17 @@ def crossing_pier(x):
     sound.finish(b,bridge_x,bridge_d,sea,crossing)
 
 
+def train(u,cars):
+    """Öresundståg on the lower deck, seen through the truss."""
+    b = city_parts()
+    for i in range(cars):
+        a,c = u+i*1.16,u+i*1.16+1.1
+        for lo,hi,w,m in ((-.07,-.03,.2,'6d7780'),(-.03,.02,.204,gold),(.02,.045,.2,'cfd6da')):
+            row = [[(p,q,level(p)+z) for p,q in ((a,-w),(c,-w),(c,w),(a,w))] for z in (lo,hi)]
+            rings(b,row,m)
+    sound.finish(b,bridge_x,bridge_d,sea,crossing)
+
+
 def bridge():
     group('07  •  Flintrännan')
     for side in (-1,1):
@@ -238,12 +257,16 @@ def bridge():
         # Keep the main span open, with the first piers at the side spans.
         for i in range(2):
             deck(*sorted((side*pier*i/2,side*pier*(i+1)/2)))
-        for i in range(19):
-            u = pier+(i+1)*2.847
-            deck(*sorted((side*(u-2.847),side*u)))
-            if i:
+        for i in range(9 if side<0 else 4):
+            u = pier+(i+1)*bay
+            deck(*sorted((side*(u-bay),side*u)))
+            if u<ashore[side]-.1:
                 crossing_pier(u*side)
-    for u in (-18.93,-6.75,5.671,21.647):
+        b = city_parts()             # the abutment
+        b.block(side*(ashore[side]+.16),0,.02,.56,.74,.24,'a7a69f')
+        sound.finish(b,bridge_x,bridge_d,sea,crossing)
+    train(-22.1,5)
+    for u in (-18.93,-6.75,5.671,13.4):
         x,d = rotate(bridge_x,bridge_d,crossing,u,-.212)
         lamp_at('Farled',(x,d,sea+level(u)-.142),(x,d,sea-.31),
                 .726,.23,'ffc979')
@@ -821,8 +844,8 @@ def paving():
             d = front+(outlet-front)*j/441
             y = front+(outlet-front)*(j+1)/441
             for i in range(6):
-                u = .163+i*.34
-                v = u+.329
+                u = .163+i*.34 if i else .272
+                v = .492+i*.34
                 m = stone if i in (0,5) else r.choice(('c6b9a6','b5a596','cabead','d2c1b1'))
                 panel(b,[(edge(side,t,s),t,.018) for t,s in
                          ((d,u),(d,v),(y-.009,v),(y-.009,u))][::side],m)
@@ -1246,8 +1269,353 @@ def flowers():
                 bicycle(edge(s,y,.341),y,a,1.217,m)
 
 
+# Everything that stands in the Sound or on its near shore is modelled. Whatever lies behind the far edge
+# of the water belongs to the painted sky.
+def rounded(points):
+    for _ in range(3):
+        cuts = [(.75*p[0]+.25*q[0],.75*p[1]+.25*q[1]) for p,q in zip(points,points[1:])]
+        backs = [(.25*p[0]+.75*q[0],.25*p[1]+.75*q[1]) for p,q in zip(points,points[1:])]
+        points = [points[0],*(v for pair in zip(cuts,backs) for v in pair),points[-1]]
+    return points
+
+
+turf = sea+.19
+coast = rounded([(-62.,45.6),(-36.,48.5),(-28.,51.),(-23.5,54.),(-20.5,57.5),(-19.,61.),(-21.,64.),
+                 (-26.,66.5),(-35.,68.5),(-62.,70.)])
+sand = 'e2cc9c'
+meadow = '8f9f4e'
+plaster = 'efe8d8'
+tile = '9e4430'
+
+
+def inland(x,d):
+    """Distance from the water's edge, negative at sea. The coast bulges outwards all along."""
+    return min(((p-a)*(d-b)-(q-b)*(x-a))/hypot(p-a,q-b) for (a,b),(p,q) in zip(coast,coast[1:]))
+
+
+def beach():
+    def row(back,z):
+        found = []
+        for i,(x,d) in enumerate(coast):
+            (a,c),(p,q) = coast[max(0,i-1)],coast[min(len(coast)-1,i+1)]
+            k = back/hypot(p-a,q-c)
+            found.append((x-(q-c)*k,d+(p-a)*k,z))
+        return found
+    b = city_parts()
+    rows = [row(-.35,sea-.07),row(.3,sea+.075),row(.86,turf-.03)]
+    rings(b,rows[:2],'c4aa7c',False)
+    rings(b,rows[1:],sand,False)
+    b.face(rows[-1],meadow)
+    bd.put(b,'Ribersborg • strand',0,0,0,haze=.12)
+
+
+def gabled(b,x,y,w,l,h,rise,wall,roof,steps=0,base=0.):
+    """A house with its ridge along x, and stepped gables if wanted."""
+    b.block(x,y,base+h*.5,w,l,h,wall)
+    h += base
+    a,c,e,f = x-.5*w,x+.5*w,y-.54*l,y+.54*l
+    b.face([(a,e,h),(c,e,h),(c,y,h+rise),(a,y,h+rise)],roof)
+    b.face([(c,f,h),(a,f,h),(a,y,h+rise),(c,y,h+rise)],roof)
+    for s in (-1,1):
+        p = x+s*.5*w
+        b.face([(p,y-s*.5*l,h),(p,y+s*.5*l,h),(p,y,h+rise)],wall)
+        for i in range(steps):
+            t = 1.-i/steps
+            b.block(p,y,h+rise*(i+.62)/steps,.07,l*t,rise*1.24/steps,wall)
+
+
+def malmohus():
+    """The castle in its moat, low red wings between two squat gun towers."""
+    b = city_parts()
+    red = 'ad6350'
+    def oval(w,l,z):
+        return [(w*cos(i*pi/14),l*sin(i*pi/14),z) for i in range(28)]
+    rings(b,[oval(3.55,2.1,0.),oval(3.5,2.05,.03)],'6d8fa3')
+    rings(b,[oval(2.95,1.5,.0),oval(2.85,1.4,.1)],meadow)
+    gabled(b,.1,.55,2.9,.74,.78,.56,red,tile,5)
+    gabled(b,-1.35,-.3,1.5,.5,.46,.31,red,tile,4)
+    gabled(b,1.5,-.35,1.3,.5,.46,.31,red,tile,4)
+    b.block(0,-.62,.22,2.6,.12,.36,red)
+    for x,y in ((-2.05,-.66),(2.1,-.6)):
+        lathe(b,x,y,[(0,.6),(.72,.57),(.75,.63),(.8,.63)],red,16)
+        lathe(b,x,y,[(.8,.67),(1.42,.03)],tile,16)
+        for k in range(5):
+            a = -pi*(.14+.18*k)
+            b.block(x+.585*cos(a),y+.585*sin(a),.5,.07,.07,.1,'honey')
+    for k in range(9):
+        for z in (.3,.58):
+            b.block(-1.15+.31*k,.175,z,.09,.03,.13,'honey')
+    b.vertical(.1,.55,1.3,1.86,.014,'e9e4da',n=4)
+    b.face([(.11,.55,1.68),(.42,.53,1.67),(.42,.53,1.85),(.11,.55,1.86)],'d0392b')
+    b.face([(.11,.56,1.86),(.42,.54,1.85),(.42,.54,1.67),(.11,.56,1.68)],'d0392b')
+    return b
+
+
+def silos():
+    """Limhamn's cement silos, three wide ones and three slim ones."""
+    b = city_parts()
+    for i in range(3):
+        lathe(b,.72*i,0,[(0,.35),(1.78,.35),(1.86,.29)],'d9d3c7',14)
+        lathe(b,-.68-.4*i,.05,[(0,.19),(1.12,.19),(1.17,.15)],'c6bfb1',10)
+    b.block(.72,0,1.99,1.86,.32,.27,'aeb0ad')
+    b.block(1.5,0,1.1,.16,.24,2.2,'bcb9b1')
+    b.tube((-1.3,.05,1.2),(.1,0,2.),.045,'8b9196',n=4)
+    b.block(.2,-.66,.2,2.3,.6,.4,'c98a6c')
+    return b
+
+
+def bath_house():
+    """Ribersborgs kallbadhus on its piles, one open court on each side of the hall."""
+    b = city_parts()
+    for x in (-1.25,-.75,-.25,.25,.75,1.25):
+        for y in (-.62,.62):
+            b.vertical(x,y,-.09,.17,.024,'6a5543',n=4)
+    b.block(0,0,.18,2.72,1.42,.03,'a5825c')
+    for s in (-1,1):
+        for y in (-.56,.56):
+            gabled(b,s*.82,y,1.,.2,.24,.09,plaster,'6f8a7c',base=.19)
+        b.block(s*1.27,0,.31,.16,1.3,.24,plaster)
+        b.block(s*1.27,0,.45,.2,1.34,.04,'6f8a7c')
+        for k in range(4):
+            b.block(s*(.5+.21*k),-.665,.33,.06,.02,.08,'honey')
+    b.block(0,0,.36,.6,1.3,.36,plaster)
+    rings(b,[[(x*w,y*l,z) for x,y in ((-1,-1),(1,-1),(1,1),(-1,1))]
+             for z,w,l in ((.54,.35,.7),(.72,.1,.3))],'6f8a7c')
+    b.block(0,0,.78,.16,.3,.14,plaster)
+    b.block(0,-.66,.35,.18,.02,.18,'honey')
+    b.vertical(0,0,.84,1.16,.012,'e9e4da',n=4)
+    return b
+
+
+def ribersborg():
+    group('15  •  Ribersborg och Limhamn')
+    beach()
+    town = bd.City('Limhamn',1840,near=49.,far=67.6,level=turf,top=lens.see(0,67.6,turf)[1],turn=-.32,shrink=.8,
+                   cell=(4.3,3.3),storey=.2,pitch=.17,street=.28,haze=(.1,.2),start=46.)
+    town.avenue([(-20.2,61.),(-23.4,61.2),(-28.,62.),(-40.,63.6),(-62.,64.6)],.5,trees=False)
+    town.reserve(-32.3,52.6,7.,2.6,.2)
+    town.put(malmohus(),-32.3,55.2,.18,flood=.36,name='Malmöhus')
+    town.put(bd.windmill(2.),-27.7,55.3,-.35,flood=.35,name='Slottsmöllan')
+    town.put(bd.skyscraper(3.1,2.1,.46,style='slab',tone='9db9ca',pitch=.17,storey=.13,podium=False),
+             -37.9,58.6,.12,name='Kronprinsen')
+    town.put(bd.church(2.35,wall='brick',head='needle'),-25.7,59.4,.9,flood=.34,name='Limhamns kyrka')
+    town.put(silos(),-22.9,58.4,.1,name='Limhamns silor')
+    town.put(bd.crane(1.7,'slewing'),-20.6,58.9,.5,name='Limhamns hamnkran')
+    toll = city_parts()
+    toll.block(0,0,.33,.3,1.24,.045,'f2f0ea')
+    for y in (-.5,-.17,.17,.5):
+        toll.block(0,y,.16,.06,.05,.32,'8b9196')
+        toll.block(.1,y,.12,.05,.05,.1,'honey')
+    town.put(toll,-23.1,61.1,.05,name='Lernackens betalstation')
+    draw = Random(27)
+    def kind(x,d):
+        if inland(x,d) < 1.9:
+            return 'park'
+        if x > -25.5 and d < 61.:
+            return 'industry'
+        return draw.choice(('estate','estate','estate','quarter') if d < 59.5 else ('villas','quarter','villas','estate'))
+    town.fill(kinds=kind,where=lambda x,d: inland(x,d) > .8,fit=True,slabs=(4,5,6,8),lamps=0,
+              walls=('f1e9d8','e9dcc2','c98a6c','b96f51','efe6d6','d9c3a0'),roofs=('9b5140','7a6f68','b0634a'),
+              lawn='8a9a50',paving='b3a898',leafy=.8)
+    town.stats()
+    # The long pier over the shallow water.
+    b = city_parts()
+    (x,d),(p,q) = (-26.2,53.5),(-20.4,52.)
+    n = 12
+    for i in range(n):
+        u,v,s,t = (e+(f-e)*k/n for k in (i,i+1) for e,f in ((x,p),(d,q)))
+        rings(b,[[(u,v-.09,z),(s,t-.09,z),(s,t+.09,z),(u,v+.09,z)] for z in (.17,.205)],'b08d64')
+        for y in (-.07,.07):
+            b.vertical(s,t+y,-.09,.17,.018,'6a5543',n=4)
+        if i%3 == 1:
+            b.vertical(s,t+.08,.2,.43,.009,'54606b',n=4)
+            b.block(s,t+.08,.45,.045,.045,.045,'honey')
+    bd.put(b,'Ribersborg • brygga',0,0,sea,haze=.1)
+    bd.put(bath_house(),'Ribersborgs kallbadhus',-19.1,51.7,sea,-.25,haze=.1,flood=.4)
+    # Limhamn's harbour moles.
+    for x,d,l,a in ((-17.7,58.9,2.6,-.2),(-17.2,60.3,1.9,-.75)):
+        b = city_parts()
+        b.block(0,0,.03,l,.24,.2,'a39c92')
+        bd.put(b,'Limhamn • pir',x,d,sea,a,haze=.13)
+    bd.put(bd.lighthouse(.72),'Limhamn • pirfyr',-16.5,58.64,sea+.12,haze=.1)
+
+
+def isle(name,x,d,w,l,turn,h,haze,green,bushes,extra=None):
+    """A flat island. extra(b) adds roads and houses in its own metres."""
+    b,r = city_parts(),Random(bushes)
+    n = 40
+    wild = [1.+.07*sin(3*i*2*pi/n+1.)+.05*sin(7*i*2*pi/n) for i in range(n)]
+    def row(s,z):
+        return [(w*s*wild[i]*cos(i*2*pi/n),l*s*wild[i]*sin(i*2*pi/n),z) for i in range(n)]
+    rings(b,[row(1.02,-.06),row(.985,.05)],'bfae8d',False)
+    rings(b,[row(.985,.05),row(.93,.75*h),row(.72,h)],green)
+    for _ in range(bushes):
+        a,t = r.uniform(0,2*pi),r.uniform(.2,.88)
+        s = r.uniform(.07,.15)
+        lathe(b,w*t*cos(a),l*t*sin(a),[(.7*h,.7*s),(.7*h+.7*s,s),(.7*h+1.7*s,.3*s)],r.choice(('6d8243','56703c','7c8b4b')),6)
+    if extra:
+        extra(b)
+    bd.put(b,name,x,d,sea,turn,haze=haze)
+
+
+def tunnel(b):
+    """Road and railway across Pepparholm, down into the tunnel under Drogden."""
+    b.block(-1.7,-.12,.2,14.6,.34,.03,'77736f')
+    b.block(-1.7,.24,.2,14.6,.18,.03,'94826f')
+    for y in (-.36,.06,.4):
+        b.block(6.4,y,.27,1.7,.07,.2,'c9c3b7')
+    b.block(7.1,.02,.36,.5,.86,.09,'d8d2c6')
+    b.block(6.86,.02,.27,.03,.74,.12,'2c3238')
+
+
+def lillgrund():
+    """The 48 turbines of the wind farm, in staggered rows."""
+    b,r = city_parts(),Random(48)
+    for i in range(48):
+        column,line = i%8,i//8
+        x,d = -21.+1.98*column+.47*line+r.uniform(-.1,.1),74.1+1.42*line
+        h,a = 1.02,r.uniform(0,2.1)
+        b.tube((x,d,-.05),(x,d,h),.024,'c3cacd',.014,n=4)
+        b.block(x,d,h,.05,.1,.045,'c3cacd')
+        for k in range(3):
+            c,s = cos(a+k*2*pi/3),sin(a+k*2*pi/3)
+            at = lambda t,u: (x+t*c-u*s,d-.07,h+t*s+u*c)
+            blade = [at(.02,-.014),at(.17,-.024),at(.54,0.),at(.17,.014),at(.02,.014)]
+            b.face(blade,'cbd1d3')
+            b.face(blade[::-1],'cbd1d3')
+        if i%4 == 1:
+            b.block(x,d,h+.045,.035,.035,.035,ruby)
+    bd.put(b,'Lillgrund',0,0,sea,haze=.17)
+
+
+def shipping():
+    group('16  •  Trafiken på Sundet')
+    isle('Pepparholm',30.7,73.7,9.6,1.5,crossing,.2,.15,'7f9a48',60,tunnel)
+    isle('Saltholm',42.,79.4,12.,1.25,.03,.14,.22,'7d9750',34)
+    lillgrund()
+    for name,kind,l,x,d,a,hull in (
+            ('Containerfartyg','container',3.1,8.2,65.3,1.05,'35506e'),
+            ('Finlandsfärjan','ferry',2.7,-7.7,56.6,.12,'3b6796'),
+            ('Tankfartyg','cargo',2.7,19.2,61.2,.21,'9a3a2c'),
+            ('Tankfartyg på redden','cargo',2.3,25.4,66.4,.12,'2f4a42'),
+            ('Lotsbåt','tug',.62,13.4,57.,2.6,'d9572f'),
+            ('Bulkfartyg','cargo',2.2,-13.7,70.4,3.02,'4c4f58')):
+        bd.put(bd.ship(l,kind,hull=hull),name,x,d,sea,a,haze=.1+.004*(d-50.),
+               flood=.35 if kind=='ferry' else .09)
+    for x,d,l,a in ((-15.6,57.8,.7,.4),(-10.6,60.4,.6,2.6),(1.9,55.4,.8,.3),(4.4,59.6,.62,2.9),
+                    (16.6,55.8,.8,.5),(20.6,57.4,.66,2.7),(29.,60.2,.7,.2),(34.,63.6,.62,2.8)):
+        bd.put(bd.ship(l,'sail'),'Segel på Sundet',x,d,sea,a,haze=.1)
+
+
+def airliner(l):
+    """A narrow-body on its approach, nose towards +x."""
+    b = city_parts()
+    white,fin = 'f1f2f3','35598c'
+    b.tube((-.3*l,0,0),(.4*l,0,0),.055*l,white,n=8)
+    b.tube((.4*l,0,0),(.5*l,0,-.012*l),.055*l,white,.012*l,n=8)
+    b.tube((-.3*l,0,0),(-.5*l,0,.03*l),.055*l,white,.012*l,n=8)
+    def both(points,m):
+        b.face(points,m)
+        b.face([(x,y,z-.004*l) for x,y,z in points[::-1]],m)
+    for s in (-1,1):
+        both([(.1*l,s*.04*l,-.03*l),(-.12*l,s*.46*l,.01*l),(-.17*l,s*.46*l,.01*l),(-.09*l,s*.04*l,-.03*l)][::s],'d9dde0')
+        both([(-.38*l,s*.02*l,.03*l),(-.47*l,s*.17*l,.04*l),(-.51*l,s*.17*l,.04*l),(-.48*l,s*.02*l,.03*l)][::s],'d9dde0')
+        b.tube((.05*l,s*.16*l,-.055*l),(-.06*l,s*.16*l,-.055*l),.026*l,'8d969d',n=7)
+    for s in (-1,1):
+        b.face([(-.36*l,s*.004*l,.045*l),(-.46*l,s*.004*l,.2*l),(-.52*l,s*.004*l,.2*l),(-.48*l,s*.004*l,.045*l)][::s],fin)
+    b.block(.36*l,0,-.07*l,.016*l,.016*l,.05*l,'honey')
+    return b
+
+
+def copenhill():
+    """The waste-to-energy plant with a ski slope down its roof."""
+    b = city_parts()
+    side = [(-.62,0),(.4,0),(.4,.4),(.2,.42),(-.62,.1)]
+    for y,s in ((-.17,1),(.17,-1)):
+        b.face([(x,y,z) for x,z in side][::s],'aeb7bc')
+    for (x,z),(p,q) in zip(side[1:],side[2:]+side[:1]):
+        b.face([(x,-.17,z),(x,.17,z),(p,.17,q),(p,-.17,q)],'7f9b58' if p<.3 and q>0 else 'aeb7bc')
+    b.vertical(.31,.06,.36,.68,.035,'c3c9cc',n=8)
+    return b
+
+
+def zealand():
+    """The far coast in the painted sky, from the chalk cliffs of Stevns to the wind farm at Middelgrunden."""
+    # Close behind the edge of the water, where the sky card hangs in the app.
+    foot = lens.see(0.,horizon,sea)[1]+.0002
+    bd.hills('Själland',[(-31.,.2),(-22.,.24),(-16.,.27),(-10.5,.2),(-7.,.1),(-2.,.13),(3.,.11),(8.,.14),(18.,.17),(31.,.2)],
+             d=95.,foot=foot,haze=.6,skirt=0,woods=('41607c','5b7b95'),canopy=.02,seed=14)
+    bd.hills('Amager',[(-31.,0.),(7.6,0.),(8.7,.07),(13.,.12),(18.3,.13),(19.2,0.),(31.,0.)],
+             d=92.,foot=foot,haze=.47,skirt=0,canopy=.03,seed=21,lights=(34,8.6,18.4))
+    def place(u,h,d):
+        x,z = lens.at(u,foot-h/lens.rise,d)
+        return x,d,z
+    b,r = city_parts(),Random(41)
+    us = [-23.+.21*i for i in range(60)]
+    top = [(.2+.025*sin(1.9*u)+r.uniform(-.012,.012))*ease((-10.2-u)/2.6) for u in us]
+    for i in range(59):
+        for low,high,m in ((0.,.72,'f3efe4' if i%4 else 'dcd6c8'),(.72,1.12,'7f8f62')):
+            b.face([place(us[i],low*top[i],89.6),place(us[i+1],low*top[i+1],89.6),
+                    place(us[i+1],high*top[i+1],89.6),place(us[i],high*top[i],89.6)],m)
+    bd.put(b,'Stevns klint',0,0,0,haze=.4,paint=True)
+
+    def stand(parts,name,u,haze=.36,turn=0.,flood=0.,d=88.2,h=0.):
+        x,d,z = place(u,h,d)
+        bd.put(parts,name,x,d,z,turn,haze=haze,flood=flood,paint=True,scale=1./lens.scale(d,z))
+    b = city_parts()
+    for i in range(64):
+        u = r.uniform(11.,18.2) if i%5 else r.uniform(8.6,11.)
+        w,h = r.uniform(.12,.4),r.uniform(.12,.25)*(1. if u>11. else .6)
+        b.block(u-14.,r.uniform(-.2,.2),h*.5,w,.1,h,r.choice(('d8c6ab','c59a7c','b9806a','e3d9c8','cfc4b4')))
+        b.block(u-14.,0.,h+.01,w*1.02,.12,.03,r.choice(('9b5a47','7d6a63','6f8f83')))
+        for _ in range(2):
+            b.block(u-14.+r.uniform(-.4,.4)*w,-.27,h*r.uniform(.35,.8),.022,.01,.026,'honey')
+    stand(b,'Köpenhamn • hus',14.,.42)
+    b = city_parts()
+    for _ in range(54):
+        b.block(r.uniform(-22.,8.4),0,r.uniform(.02,.075),.02,.01,.013,'honey')
+    stand(b,'Själland • kustljus',0.,.3)
+    # Kastrup with its control tower, and the leaning towers in Ørestad.
+    b = city_parts()
+    b.block(0,0,.07,1.5,.12,.12,'cdd3d6')
+    b.block(-.3,-.07,.08,.6,.01,.05,'honey')
+    lathe(b,.52,0,[(0,.03),(.3,.026),(.33,.075),(.4,.085),(.43,.05)],'dfe2e2',10)
+    stand(b,'Kastrup',9.5)
+    b = city_parts()
+    for s in (-1,1):
+        rings(b,[[(s*(.13+.07*t)+x*.075,y*.05,.42*t) for x,y in ((-1,-1),(1,-1),(1,1),(-1,1))] for t in (0.,1.)],'cfd8dc')
+    b.block(0,0,.36,.3,.05,.03,'aebac0')
+    for x,w,h in ((-.62,.22,.3),(-.95,.16,.24),(.62,.14,.36),(.9,.2,.22)):
+        b.block(x,0,h*.5,w,.1,h,'9fb0ba')
+        b.block(x,-.06,h*.55,w*.7,.01,h*.5,'honey')
+    stand(b,'Ørestad',11.7)
+    stand(bd.tower(.82,.1,wall='brick',head='tent',share=.76),'Københavns Rådhus',13.1,flood=.8)
+    stand(bd.tower(.78,.11,wall='brick',head='tiers',cap='bronze',share=.6),'Vor Frelsers Kirke',13.9,flood=.8)
+    stand(bd.tower(.86,.15,wall='stone',head='helm',share=.6),'Christiansborg',14.75,flood=.8)
+    stand(bd.tower(.72,.1,wall='brick',head='needle',share=.5),'Nikolaj Kirke',15.5,flood=.6)
+    stand(bd.domed(.52,.42,wall='stone',cap='copper',portico=False),'Marmorkirken',16.3,flood=.8)
+    stand(copenhill(),'Copenhill',17.5)
+    b = city_parts()
+    for i in range(20):
+        t = i/19.
+        x,h,a = -2.2+4.6*t,.36-.05*sin(pi*t),r.uniform(0,2.1)
+        y = .5*sin(pi*t)
+        b.tube((x,y,0),(x,y,h),.011,'b4bcc0',.006,n=4)
+        for k in range(3):
+            c,s = cos(a+k*2*pi/3),sin(a+k*2*pi/3)
+            b.face([(x+p*c-q*s,y-.02,h+p*s+q*c) for p,q in ((0,-.007),(.05,-.012),(.17,0.),(.05,.008))],'bcc4c8')
+        if i%3 == 1:
+            b.block(x,y-.03,h+.02,.016,.01,.016,ruby)
+    stand(b,'Middelgrunden',21.1,.22)
+    for u,v,l,a in ((12.6,.4035,.62,pi-.5),(17.6,.387,.5,pi-.62)):
+        stand(airliner(l),'Inflygning mot Kastrup',u,.16,a,h=(foot-v)*lens.rise)
+
+
 landscape()
 bridge()
+ribersborg()
+shipping()
+zealand()
 turning_torso()
 footbridges()
 plaza()

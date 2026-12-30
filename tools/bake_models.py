@@ -13,10 +13,13 @@ import sys
 
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import model_layers as layers
+from render_memory import patiently
+import sightlines
 import surface_charts as charts
 
 SC = bpy.context.scene
@@ -44,10 +47,10 @@ class View:
         self.pivot = max(24., float((subject.y-self.eye[1])*self.cosine +
                                     (self.eye[2]-subject.z)*self.sine))
         self.near = self.pivot * .19
-        self.chart_height = layers.PARKS.get(self.site,1856) if self.city else 1216
+        self.chart_height = 1856 if self.city else 1216
         if self.site in ('wind', 'offshore', 'beacon', 'hydro'):
             self.chart_height = 800
-        if self.site in ('city', 'alpine', 'geothermal', 'csp', 'oslo'):
+        if self.site in ('city', 'alpine', 'geothermal', 'csp'):
             self.chart_height = 1536
         self.extent = 58 if self.city or self.site in ('offshore','wave') else 50
         self.rise = 58
@@ -91,8 +94,10 @@ def configure():
             if device.use:
                 SC.cycles.device = 'GPU'
                 # Keep OIDN on the rendering device for the full-size RGBA
-                # passes. Avoid a CPU readback for every row and light.
-                if kind == 'OPTIX' and hasattr(SC.cycles,'denoising_use_gpu'):
+                # passes. Avoid a CPU readback for every row and light. On
+                # Apple silicon it matches the CPU within two 8-bit steps and
+                # takes a fifth (ground) to half (tree rows) off each pass.
+                if kind in ('OPTIX','METAL') and hasattr(SC.cycles,'denoising_use_gpu'):
                     SC.cycles.denoising_use_gpu = True
         break
     SC.frame_set(211)
@@ -198,6 +203,32 @@ def grid_indices(nx, ny, dx, dy, *, keep_x=(), keep_y=()):
     return np.stack((a,b,c,a,c,d), axis=-1).reshape(-1,3)
 
 
+def needed_lines(xyz, seen, nx, ny, dx, dy, tolerance=.05, most=24_000):
+    """Columns and rows that a thinned height field needs to stay close to the ground as it was drawn.
+
+    A chord across the foot of a bank rises through the pavement beside it. What shows there is ground that lies
+    in the dark below the slabs. seen: which vertices any screen shows, most: triangles that a sheet may take."""
+    grid, seen = xyz.reshape(nx, ny, 3), seen.reshape(nx, ny)
+
+    def astray(grid, seen, step):
+        kept, line = np.append(np.arange(0, len(grid)-1, step), len(grid)-1), np.arange(len(grid))
+        i = np.clip(np.searchsorted(kept, line, 'right')-1, 0, len(kept)-2)
+        a, b = grid[kept[i]], grid[kept[i+1]]
+        way = b[..., :2]-a[..., :2]
+        t = ((grid[..., :2]-a[..., :2])*way).sum(2)/np.maximum((way**2).sum(2), 1e-9)
+        off = np.abs(a[..., 2]+(b[..., 2]-a[..., 2])*t-grid[..., 2])
+        off[kept] = 0.
+        return kept, np.where(seen, off, 0.).max(axis=1)
+
+    (columns, across), (rows, along) = astray(grid, seen, dx), astray(grid.transpose(1,0,2), seen.T, dy)
+    most = max(most, 2*(len(columns)-1)*(len(rows)-1))
+    while True:
+        x, y = np.flatnonzero(across > tolerance), np.flatnonzero(along > tolerance)
+        if 2*(len(columns)+len(x)-1)*(len(rows)+len(y)-1) <= most:
+            return tuple(x.tolist()), tuple(y.tolist())
+        tolerance *= 1.25
+
+
 def stone_indices(rows, stride, columns=20, bands=11):
     # Preserve the poles and silhouette of the original irregular stone.
     rings = (1+np.array(rows)[:,None]*columns+np.arange(0,columns,stride)[None,:])
@@ -236,6 +267,17 @@ def lava_indices(mesh):
         point += sides * rings + 2
     assert point == len(mesh.vertices) and face == len(mesh.polygons)
     return np.concatenate(result)
+
+
+def thinned(mesh, count):
+    """Simplify a fine sheet that was cut to its shores and is no regular grid any more."""
+    ob = bpy.data.objects.new('Thinned', mesh)
+    SC.collection.objects.link(ob)
+    modifier = ob.modifiers.new('Thinned', 'DECIMATE')
+    modifier.ratio = count/len(mesh.loop_triangles)
+    result = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(ob)
+    return result
 
 
 def surface(ob, view, layer):
@@ -312,9 +354,18 @@ def surface(ob, view, layer):
             # A chord across the hill exposes unlit parts of the walls.
             keep_x=range(91, 154)
             keep_y=range(236, 295)
-        tri = grid_indices(nx, ny, max(1, round(nx/steps[0])), max(1, round(ny/steps[1])),
-                           keep_x=keep_x, keep_y=keep_y)
+        dx, dy = (max(1, round(n/most)) for n,most in zip((nx,ny), steps))
+        if view.city and layer == 'land' and steps == (70, 92) and not keep_x and not keep_y:
+            within = np.abs(pos[:,:2]) < [view.extent*.5, view.rise*.5]
+            keep_x, keep_y = needed_lines(xyz, within.all(1) & (pos[:,2] > view.near), nx, ny, dx, dy)
+        tri = grid_indices(nx, ny, dx, dy, keep_x=keep_x, keep_y=keep_y)
     else:
+        if layer == 'water' and len(mesh.loop_triangles) > 40_000:
+            # Cologne cuts the Rhine to its two banks. The full tessellation of its
+            # ripples alone would fill most of the triangle budget of the phone.
+            mesh = thinned(mesh, 24_000)
+            xyz = charts.coordinates(ob, view.rotation, charts.vertices(mesh))
+            pos = view.project(xyz)
         tri = np.empty((len(mesh.loop_triangles),3),np.int32)
         mesh.loop_triangles.foreach_get('vertices',tri.ravel())
     # A vertex must survive if any adjacent triangle spans the safety margin.
@@ -373,7 +424,7 @@ def sea_glint(view, reflected, objects, label):
     for name in ('sun','flat'):
         reflected.visible_glossy = name == 'sun'
         render.filepath = str(view.out / (name+'_'+label+'.png'))
-        bpy.ops.render.render(write_still=True)
+        patiently(bpy.ops.render.render, write_still=True)
     for ob in visible:
         ob.hide_render = False
     render.use_border = False
@@ -401,6 +452,48 @@ def render_bounds(view, objects):
     return (lo, hi) if (lo < hi).all() and np.prod(hi-lo)<.95 else None
 
 
+def plant_samples(view, group):
+    """Attach cards to the actual crowns and outlets. Retain a sparse sample of the source positions."""
+    samples = []
+    for ob in group:
+        pos = view.project(charts.coordinates(ob, view.rotation))
+        samples.append(pos[::max(1,len(pos)//26000)].copy())
+    return np.concatenate(samples).astype(np.float32)
+
+
+def front_leaves(view, group):
+    """Distance to the nearest leaf for each pixel of a capture in centimetres, 0 between them.
+
+    The packer needs it to tell which leaves stand in front of a house in the painting, and which behind it.
+    """
+    size = np.array((view.extent, view.rise))*view.resolution
+    near = np.zeros(size.prod(), np.float32)
+    for ob in group:
+        mesh = ob.data
+        triangles = np.empty(3*len(mesh.loop_triangles), np.int32)
+        mesh.loop_triangles.foreach_get('vertices', triangles)
+        corner = view.project(charts.coordinates(ob, view.rotation))[triangles.reshape(-1,3)].astype(np.float32)
+        corner[:,:,2] = 1/np.maximum(corner[:,:,2], .05)
+        for point, _ in sightlines.spread(corner[:,:,:2], corner, .94/view.resolution):
+            x,y = np.floor(size/2 + point[:,:2]*(view.resolution,-view.resolution)).astype(int).T
+            inside = (x >= 0) & (y >= 0) & (x < size[0]) & (y < size[1])
+            np.maximum.at(near, y[inside]*size[0]+x[inside], point[inside,2])
+    leaf = near > 0
+    near[leaf] = np.clip(np.rint(100/near[leaf]), 1, 65535)
+    return near.reshape(size[::-1]).astype(np.uint16)
+
+
+def distances(view, groups):
+    """Add front_leaves() to passes that were rendered without them."""
+    separate_trees(view, groups)
+    for name, group in groups.items():
+        if group and layers.family(name) in ('leaves','flowers'):
+            before = np.load(view.out/(name+'.npy'))
+            if not np.array_equal(plant_samples(view, group), before):
+                raise ValueError(f'{view.site} has other plants than its passes')
+            np.savez_compressed(view.out/(name+'_depth.npz'), front_leaves(view, group))
+
+
 def capture(view, groups, *, passes=None):
     separate_trees(view,groups)
     camera = SC.camera
@@ -417,20 +510,16 @@ def capture(view, groups, *, passes=None):
     all_objects = [ob for group in groups.values() for ob in group]
     info = view.metadata()
     info['layers'] = []
+    info['rows'] = list(layers.TREE_ROWS.get(view.site, ()))
     leaves = [name for name in groups if layers.family(name)=='leaves']
     for layer in ('sky', 'water', 'land', 'panels', 'paving', 'rapids', *leaves, 'flowers', 'steam'):
         group = groups.get(layer)
         if not group:
             continue
         if layers.family(layer) in ('leaves','flowers','steam'):
-            # Attach cards to the actual crowns and outlets. Retain a sparse
-            # sample of the source positions for identifying separate plants.
-            samples = []
-            for ob in group:
-                xyz = charts.coordinates(ob, view.rotation)
-                pos = view.project(xyz)
-                samples.append(pos[::max(1,len(pos)//26000)].copy())
-            np.save(view.out/(layer+'.npy'), np.concatenate(samples).astype(np.float32))
+            np.save(view.out/(layer+'.npy'), plant_samples(view, group))
+            if view.city and not view.proof and layers.family(layer) != 'steam':
+                np.savez_compressed(view.out/(layer+'_depth.npz'), front_leaves(view, group))
         elif layer != 'sky':
             faces = [m for ob in group if ob.data.polygons and (m:=surface(ob, view, layer)) is not None]
             if not faces:
@@ -451,11 +540,11 @@ def capture(view, groups, *, passes=None):
                 # shadow behind at the start of its route.
                 ob.hide_render = True
         # Retain secondary rays so the water sees the boats and the
-        # terrain receives the trees' dappled shadows. At a shingle beach,
-        # expose the full strip under the swash. The reduced wave mesh can
+        # terrain receives the trees' dappled shadows. At a beach, expose
+        # the full strip under the swash. The reduced wave mesh can
         # uncover this strip, which the opaque sea otherwise bakes black.
         water_shadows = []
-        if layer == 'land' and view.site in ('nice', 'genoa'):
+        if layer == 'land' and view.city:
             for ob in groups['water']:
                 water_shadows.append((ob, ob.visible_shadow))
                 ob.visible_shadow = False
@@ -463,7 +552,7 @@ def capture(view, groups, *, passes=None):
         sun_strip = {'oil': 'Sun on swell', 'offshore': 'Sun on water'}.get(view.site)
         reflection = SC.objects[sun_strip] if layer == 'water' and sun_strip else None
         bounds = None
-        if layer not in ('sky','steam') and reflection is None:
+        if layer != 'sky' and (layer != 'steam' or view.city) and reflection is None:
             bounds = render_bounds(view, active)
         if bounds is not None:
             SC.render.use_crop_to_border = False
@@ -471,14 +560,15 @@ def capture(view, groups, *, passes=None):
             SC.render.border_max_x, SC.render.border_max_y = bounds[1]
             SC.render.use_border = True
         for label, frame in view.phases:
-            SC.cycles.samples = 6 if view.proof else (16 if layer=='sky' else 32)
+            # The denoiser evens out what is left. Ground and trees of a city also get the colours of its painting.
+            SC.cycles.samples = 6 if view.proof else (16 if layer=='sky' or view.city else 32)
             SC.frame_set(frame)
             # Leave the animated hide_render keys in Oil intact. Cycles
             # evaluates them again as soon as the render starts.
             if reflection is not None:
                 reflection.visible_glossy = False
             SC.render.filepath = str(view.out / (layer+'_'+label+'.png'))
-            bpy.ops.render.render(write_still=True)
+            patiently(bpy.ops.render.render, write_still=True)
             if reflection is not None:
                 if label != 'night' and (label != 'day' or view.site != 'oil'):
                     sea_glint(view, reflection, groups['architecture'], label)
@@ -491,19 +581,105 @@ def capture(view, groups, *, passes=None):
     (view.out/'view.json').write_text(json.dumps(info), encoding='utf8')
 
 
+# Cities whose painted fields run on below the modelled ones, in their shade: the name of the modelled fields.
+PLAINS = {'ravenna': 'Plain', 'zaanstad': 'Crop rotation'}
+
+
+def behind(view, groups):
+    """Mark the bare sky under the distant hills that nearer things hide in the picture.
+
+    Hills, plains and painted districts lie on one card far away. The last tab lifts the camera and
+    shows a little more of that card behind the city. The packer carries the colour of the hills down
+    over the marked part, so that no strip of bright sky opens there. Cells are .2 by .1 m.
+
+    A painted sea often runs on below the modelled one. It lies in the dark there, so everything from
+    the far edge of the modelled water down is marked as well.
+    """
+    # Smoke, clouds and northern lights are no part of the skyline. Real sky shows under them.
+    distant = [ob for ob in groups['sky'] if ob.name not in ('Sky', 'Afterglow')
+               and not any(word in ob.name for word in ('steam', 'pennacchio', 'northern lights', 'Wolkenbank'))]
+    if not distant or not (view.city or groups.get('water')):
+        return
+
+    def solid(objects):
+        verts, faces = [], []
+        for ob in objects:
+            start = len(verts)
+            verts.extend(charts.coordinates(ob, view.rotation).tolist())
+            faces.extend(tuple(start+i for i in face.vertices) for face in ob.data.polygons)
+        return BVHTree.FromPolygons(verts, faces)
+    card = solid(distant)
+    # In the country a painted sea or plain runs on below the modelled water, dark in its shade.
+    surface = None if view.city else solid(groups['water'])
+    if view.site in PLAINS:
+        surface = solid(ob for group in groups.values() for ob in group if ob.name.startswith(PLAINS[view.site]))
+    near = {ob.name for name, group in groups.items() if name not in ('sky','steam') for ob in group}
+    far = {ob.name for ob in groups['sky']}
+    graph = bpy.context.evaluated_depsgraph_get()
+    turn = view.rotation.to_3x3().transposed()
+    eye = Vector(view.eye.tolist())
+    origin = turn @ eye
+
+    def covered(ray):
+        """Whether something nearer than the card comes first."""
+        spot, ray = origin.copy(), (turn @ ray).normalized()
+        for _ in range(40):
+            hit, at, _, _, ob, _ = SC.ray_cast(graph, spot, ray)
+            if not hit or ob.name in far:
+                return False
+            if ob.name in near:
+                return True
+            spot = at+ray*.001
+        return True
+    columns, rows = round(view.extent/.2), round(view.rise/.1)
+    hidden = np.zeros((rows, columns), bool)
+    span = range(round((view.rise/2-20)/.1), round((view.rise/2+10)/.1))
+    for i in range(columns):
+        x = (i+.5)*.2-view.extent/2
+        rays = [Vector((x, view.focal*view.cosine+y*view.sine, y*view.cosine-view.focal*view.sine))
+                for y in (view.rise/2-(j+.5)*.1 for j in span)]
+        reach = [card.ray_cast(eye, ray)[3] for ray in rays]
+        painted = [distance is not None for distance in reach]
+        if True not in painted:
+            continue
+        if surface:
+            for k, ray in enumerate(rays):
+                shade = surface.ray_cast(eye, ray)[3]
+                if painted[k] and shade is not None and shade < reach[k]:
+                    hidden[span[k]:, i] = True
+                    break
+            continue
+        first, last = painted.index(True), len(painted)-painted[::-1].index(True)
+        for k in range(first, len(rays)):
+            # Beside the picture there is nothing to hide the lower edge of the hills.
+            if not painted[k] and (k >= last and abs(x) > 21.2 or covered(rays[k])):
+                hidden[span[k], i] = True
+        if hidden[span[-1], i]:
+            hidden[span[-1]+1:, i] = True
+    np.save(view.out/'hidden.npy', hidden)
+    print(f'Bare sky behind the city: {hidden[span[0]:span[-1]+1].sum()*.02:.1f} m2', flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out',type=Path,required=True)
     parser.add_argument('--proof',action='store_true')
     parser.add_argument('--mesh-only',action='store_true')
-    parser.add_argument('--only',choices=['surfaces','environment'])
+    parser.add_argument('--only',choices=['surfaces','environment','behind','depth'])
+    parser.add_argument('--passes',nargs='+',help='Render these layers of the environment again and keep the others')
     args = parser.parse_args(sys.argv[sys.argv.index('--')+1:])
     configure()
     view = View(args)
     groups = group_objects(view)
     print(view.site, view.metadata(), {k:len(v) for k,v in groups.items()}, flush=True)
+    if args.only == 'depth':
+        distances(view, groups)
+        return
     if args.only != 'surfaces':
-        capture(view, groups)
+        behind(view, groups)
+        if args.only == 'behind':
+            return
+        capture(view, groups, passes=args.passes)
         for group in groups.values():
             for ob in group:
                 ob.visible_camera = True

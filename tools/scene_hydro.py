@@ -1,15 +1,22 @@
-"""River station. Built with the shared helpers in landscapes.py."""
-from math import exp, radians
-from hillside import aim_camera, bevel, color
+"""River station in a Norwegian valley. Built with the shared helpers in landscapes.py.
+
+Above the dam the reservoir winds between a mountain farm and the penstocks of an upper power station.
+"""
+from math import exp, hypot, radians
+from random import Random
+from city_kit import city_parts
+from civic import rings
+from hillside import aim_camera, bevel, color, foliage
 
 # Lift above the spillways to see the impoundment between the crest and the
 # wooded bank. Keep the station windows clear at the standard portrait crop.
 distance, elevation = 187, 18.5
 angle = radians(elevation)
 aim_camera(xyz(0, -distance*cos(angle), 4.4+distance*sin(angle)), elevation, 348)
-for layer in sc.objects:
-    if layer.name.startswith('Valley '):
-        layer.parent = sc.objects['Sun and sky']
+import backdrop as bd
+import numpy as np
+for i in range(5):
+    bpy.data.objects.remove(sc.objects['Valley %d' % i])
 
 surface('Dam wall','bdb8aa',.73,texture=('807e75',(3,3,.48),.017))
 surface('Coping','d4cabc',.65,texture=('a39883',(3,4,2),.009))
@@ -62,17 +69,14 @@ group('09  •  Power station')
 def wall(x):
     return 3.53-.039*x*x
 
-def shoreline(x):
-    return 13.6-.069*x*x+.85*sin(.91*x)+.43*cos(1.53*x)
-
 def reservoir(i,j):
     x=(i-60)*.19
-    # Keep both ends underwater inside the concrete or the tree-covered
-    # bank. An overlong sheet shows through behind the woods at high tilt.
+    # Keep both ends underwater inside the concrete or the slopes beside
+    # the lake. An overlong sheet shows through behind them at high tilt.
     start=wall(x)+.94
-    d=start+(shoreline(x)+2.74-start)*j/48
+    d=start+(23.9-.052*x*x-start)*j/84
     return xyz(x,d,6.44+.011*sin(2*x+9*d)+.008*sin(2.4*x-16*d))
-grid_mesh('Reservoir',120,48,reservoir,'Fjord')
+grid_mesh('Reservoir',120,84,reservoir,'Fjord')
 
 def arch_band(z,h,front,back,m):
     # Continuous curved soffits and fascia avoid overlapping slab seams.
@@ -313,33 +317,7 @@ for i,x in enumerate(bays):
             rod(q-.077*direction,q+.077*direction,.023,'Brass',n=6)
     lamp('Inspection light',xyz(x,-1.57,3.55),7,.45,'ffcc87',xyz(x,-.7,4.31))
 
-# The reservoir curves away behind the crest. Keep the middle shoreline low
-# to reveal water between the parapet and the mixed clumps of distant trees.
-rng.seed(334)
 surface('Moss bank','6e8048',.84,texture=('293922',(1.03,.86,1.3),.028))
-def far_shore(x,s):
-    d=shoreline(x)+s
-    z=6.41+.34*(1-exp(-.85*s))+.13*sin(x*2.1+d)+.083*cos(.72*x-2*d)
-    return xyz(x,d,z)
-grid_mesh('Wooded shore',106,18,lambda i,j:far_shore(.25*i-13.25,j*.4-.74),'Moss bank')
-for i in range(89):
-    x=rand(-11.2,11.2)
-    r=rand(.12,.57)
-    p=far_shore(x,rand(-.18,.92))
-    rock(p-up*r*.35,(r,r*.84,.55*r))
-for i in range(246):
-    p=far_shore(rand(-10.1,10.1),rand(.03,3.94))
-    tuft(p-up*.072,rand(.18,.54),.35,29)
-for center,n in ((-8.5,13),(-5.3,14),(-2.3,18),(1.1,7),(4.17,16),(7.4,15)):
-    for j in range(n):
-        x=center+rand(-1.48,1.48)
-        h=rand(.67,2.13)+.079*abs(x)
-        p=far_shore(x,rand(.46,3.3))-up*.12
-        if j%6==3:
-            birch(p,h*.75,1.1)
-        else:
-            pine(p,h,1.26)
-leaves.flush('Birch canopy')
 
 # A floating safety boom bows gently towards the intakes. Use short amber
 # sleeves on the cable, each with one pale reflective band near its end.
@@ -432,3 +410,553 @@ for side in (-1,1):
     p=gorge(2.96,d)
     pine(p-up*.26,15.26-.41*side,1.14,True)
     planting(p-up*.09,.71,8)
+
+
+# --- The valley above the dam --------------------------------------------------------------------
+#
+# Laid out in the picture: `u` metres to the right of its centre and `v` metres above it. The shores of the
+# reservoir with the farm, the penstocks and the woods are modelled. The mountains belong to the painted sky.
+
+group('08  •  Upper valley')
+lens = bd.Lens()
+bd.air(dawn='c3a9b8', day='9dbfe0', evening='b3a0b8', dusk='6d6793', night='1f3159')
+LAKE = level+scale*(6.44-level)
+dice = Random(1907)
+bare = []       # (u, v, radius) that the woods keep away from
+
+
+def deep(v, z=LAKE):
+    """How far away level ground at the height z appears at v."""
+    return lens.d+(z-lens.z)*(focus*lens.c+v*lens.s)/(v*lens.c-focus*lens.s)
+
+
+def afloat(u, v):
+    """A place on the lake."""
+    return lens.x+u/lens.scale(deep(v), LAKE), deep(v), LAKE
+
+
+def metre(v):
+    """Model metres for one real metre. Whatever stands higher in the picture is drawn smaller."""
+    return .105-.0125*(v-4.5)
+
+
+class Slope:
+    """Ground seen from the dam, from the foot at `low` up to a crest at `high`.
+
+    line    (u, low, high, depth of the foot, gradient). Without a depth the foot is the shore of the lake.
+    calm    (u, v, u, v, width) strips without gullies, for a road or a pipe."""
+
+    def __init__(self, line, seed, relief=.8, calm=()):
+        u, low, high, near, steep = zip(*line)
+        self.us = np.linspace(u[0], u[-1], min(105, round((u[-1]-u[0])/.12)+1))
+        soft = lambda q: np.convolve(np.pad(np.interp(self.us, u, q), 2, 'edge'), (.1, .2, .4, .2, .1), 'valid')
+        self.low, self.high, steep = soft(low), soft(high), soft(steep)
+        self.high = self.high+np.minimum(.13, .3*(self.high-self.low))*bd._fractal(self.us*1.4, self.us*0+seed, seed, 3)
+        self.shore = shore = soft([q is None for q in near])
+        fixed = [(a, q) for a, q in zip(u, near) if q is not None] or [(0., 0.)]
+        foot = shore*deep(self.low)+(1-shore)*soft(np.interp(u, *zip(*fixed)))
+        # The crest lies where the line of sight meets a slope of this gradient.
+        sight = (focus*lens.s-self.high*lens.c)/(focus*lens.c+self.high*lens.s)
+        back = (lens.z+lens.d*sight-lens.at(self.us, .5-self.low/lens.rise, foot)[1]+foot*steep)/(sight+steep)
+        self.ts = np.linspace(0, 1, 37)
+        U, T = np.meshgrid(self.us, self.ts, indexing='ij')
+        V = self.low[:, None]+(self.high-self.low)[:, None]*T
+        rough = bd._fractal(U*.75, V*1.15+seed, seed, 4)+.55*np.abs(bd._fractal(U*1.5+seed, V*.7, seed+3, 3))
+        for a, b, c, e, r in calm:
+            t = np.clip(((U-a)*(c-a)+(V-b)*(e-b))/((c-a)**2+(e-b)**2), 0, 1)
+            rough = rough*(1-np.exp(-((U-a-t*(c-a))**2+(V-b-t*(e-b))**2)/r**2))
+        room = np.clip((self.high-self.low)/1.6, 0, 1)[:, None]
+        even = foot[:, None]+(back-foot)[:, None]*(1-(1-T)**(1+.5*np.minimum(1, steep/.35))[:, None])
+        # No gully may cut below the level of the lake.
+        self.D = np.where(shore[:, None] > .3, np.minimum(even+relief*room*rough*np.sin(pi*T)**.8, even+.7*np.maximum(0, deep(V)-even)),
+                          even+relief*room*rough*np.sin(pi*T)**.8)
+
+    def at(self, u, v, lift=0.):
+        i = min(max((u-self.us[0])/(self.us[1]-self.us[0]), 0), len(self.us)-1.001)
+        a, f = int(i), i-int(i)
+        low, high = ((1-f)*q[a]+f*q[a+1] for q in (self.low, self.high))
+        j = min(max((v-low)/max(.01, high-low), 0), 1)*(len(self.ts)-1.001)
+        b, g = int(j), j-int(j)
+        d = sum(self.D[a+m, b+n]*(f if m else 1-f)*(g if n else 1-g) for m in (0, 1) for n in (0, 1))
+        x, z = lens.at(u, .5-v/lens.rise, d)
+        return x, d, z+lift
+
+    def draw(self, name, mat, paint):
+        """paint(U, V, T) gives the shares of woodland, rock and mown grass."""
+        T = self.ts
+        U, V = np.meshgrid(self.us, T, indexing='ij')[0], self.low[:, None]+(self.high-self.low)[:, None]*T
+        top = lens.at(U, .5-V/lens.rise, self.D)
+        X, D, Z = top[0], self.D, top[1]
+        # Lead the foot below the water and the crest down behind itself.
+        rows = [(X[:, :1], D[:, :1]-.7, Z[:, :1]-.7), (X, D, Z), (X[:, -1:], D[:, -1:]+.7, Z[:, -1:]-.25), (X[:, -1:], D[:, -1:]+2.6, Z[:, -1:]-3.)]
+        X, D, Z = (np.concatenate([r[k] for r in rows], 1) for k in range(3))
+        n = X.shape[1]
+        ob = grid_mesh(name, len(X)-1, n-1, lambda i, j: xyz(X[i, j], D[i, j], Z[i, j]), mat)
+        tint = np.ones((*X.shape, 4))
+        for k, share in enumerate(paint(U, V, np.broadcast_to(T, U.shape))):
+            tint[:, 1:-2, k] = np.clip(share, 0, 1)
+            tint[:, 0, k], tint[:, -2:, k] = tint[:, 1, k], tint[:, -3:-2, k]
+        tint[..., 3] = self.shore[:, None]
+        ob.data.attributes.new('Cover', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', tint.astype(np.float32).ravel())
+        return ob
+
+
+def ground(name, haze, sky=.04):
+    """Pasture, forest floor, grey rock and hay stubble, with a pale rim where the lake was drawn down."""
+    mat = surface(name, '87a04b', .9, texture=('4d6a2f', (.95, .95, 1.6), .035))
+    g = bd._Graph(mat)
+    grass = g.bs.inputs['Base Color'].links[0].from_socket
+    cover = g.node('Attribute', attribute_name='Cover')
+    share = g.node('SeparateXYZ', cover.outputs['Color'])
+    speck = g.noise(3.4, 3.)
+    stone = g.blend(g.node('MapRange', g.noise(1.3, 4., (1, 1, 2.6)), .35, .62).outputs[0], color('5c5c5a'), color('a49f95'))
+    out = g.blend(g.math('MULTIPLY', share.outputs[0], .92), grass, g.blend(speck, color('23331c'), color('3d5228')))
+    out = g.blend(share.outputs[2], out, g.blend(speck, color('a99c4a'), color('c4b566')))
+    out = g.blend(g.node('MapRange', g.math('ADD', share.outputs[1], g.math('MULTIPLY_ADD', speck, .7, -.35)), .38, .62).outputs[0], out, stone)
+    height = g.math('ADD', g.node('SeparateXYZ', g.node('NewGeometry').outputs['Position']).outputs[2], g.math('MULTIPLY_ADD', speck, .08, -.04))
+    dry = g.math('MAXIMUM', g.node('MapRange', height, LAKE+.07, LAKE+.12).outputs[0], g.math('LESS_THAN', cover.outputs['Alpha'], .5))
+    out = g.blend(dry, g.blend(speck, color('8d8272'), color('c8bca6')), out)
+    g.set(g.bs.inputs['Base Color'], out)
+    return bd._fade(mat, haze, sky)
+
+
+HAZE = 13., .03, 34., .2
+near_ground = ground('Alpine meadow', HAZE)
+
+# The farm on the left lies in the evening sun. The slope sinks towards the gap where the sun comes up.
+seterlia = Slope((
+    (-21.5, 3.2, 8.0, 23.5, .4), (-18, 3.0, 7.7, 23.5, .4), (-15, 2.6, 8.1, 23.5, .42), (-12.5, 2.2, 7.6, 23, .4), (-10, 2.2, 7.4, 21, .38),
+    (-8.4, 2.9, 7.3, 19.4, .36), (-7.4, 2.7, 7.2, None, .36), (-6.6, 2.85, 7., None, .36), (-5.6, 3.5, 6.6, None, .33), (-4.8, 3.9, 6.2, None, .29),
+    (-4.2, 4.15, 5.85, None, .25), (-3.7, 4.4, 5.7, None, .22), (-3., 4.68, 5.66, None, .19), (-2.2, 5., 5.62, None, .16), (-1.5, 5.3, 5.52, None, .13), (-1.1, 5.44, 5.47, None, .1)),
+    4, .8, ((-5.6, 4.2, -2.6, 5.2, .9),))
+# On the right the pipes come down from the upper lake. The spur below them ends in a low point.
+rorgata = Slope((
+    (.1, 4.9, 4.93, None, .1), (.6, 4.82, 5.12, None, .14), (1.2, 4.75, 5.36, None, .17), (1.8, 4.7, 5.65, None, .24), (2.4, 4.62, 6., None, .32), (3.2, 4.45, 6.55, None, .43),
+    (3.7, 4.3, 6.85, None, .48), (4.1, 4.2, 7.1, None, .52), (4.8, 3.9, 7.7, None, .55), (5.6, 3.5, 8.2, None, .55), (6.6, 2.85, 8.7, None, .55),
+    (7.4, 2.7, 8.9, None, .54), (8.4, 2.9, 8.9, 19.4, .5), (10, 2.2, 8.6, 21, .46), (12.5, 2.2, 8.1, 23, .42), (15, 2.6, 8.4, 23.5, .44), (18, 3., 8.1, 23.5, .42), (21.5, 3.2, 8.6, 23.5, .44)),
+    11, .8, ((3.2, 4.9, 5.1, 7.5, .5), (4., 4.55, 5.2, 4.5, .5)))
+innsjo = Slope((
+    (-5., 5., 5.4, None, .1), (-3.7, 5.35, 5.78, None, .12), (-2.4, 5.6, 6., None, .13), (-1.2, 5.72, 6.15, None, .14), (0, 5.8, 6.2, None, .14), (1.4, 5.74, 6.25, None, .15),
+    (2.8, 5.6, 6.3, None, .15), (4.2, 5.25, 6.2, None, .14), (5.2, 5., 5.9, None, .12)), 23, .4)
+
+
+def fields(U, V, T):
+    """Mown strips around the farm, woods above them and rock along the gullies."""
+    n = bd._fractal(U*.8, V*1.2, 31, 3)
+    farm = np.exp(-(((U+4.1)/1.7)**2+((V-5.05)/.75)**2)**2)
+    open_ = np.maximum(farm, np.maximum(np.exp(-((U+12.6)/2.1)**2-((V-5.7)/.8)**2), np.exp(-((U+16.4)/1.9)**2-((V-6.3)/.7)**2)))
+    strips = (np.sin(9.*(U*.75+V*1.15)) > .1)*np.clip(3*open_-1.6, 0, 1)*np.clip((.95-T)*6, 0, 1)
+    return .95-1.5*open_+.5*n, .9*np.clip(n*1.4-.25, 0, 1)*(1-open_)+.7*np.clip((T-.86)*5, 0, 1)*np.clip(n+.1, 0, 1), .8*strips
+
+
+def forest(U, V, T):
+    n = bd._fractal(U*.8, V*1.2, 37, 3)
+    clear = np.maximum(np.exp(-((U-12.4)/1.6)**2-((V-6.)/.7)**2), np.exp(-((U-16.6)/1.6)**2-((V-6.6)/.6)**2))
+    clear = np.maximum(clear, .8*np.exp(-(((U-4.7)-.55*(V-5.4))/.8)**2))
+    return 1.-1.2*clear+.5*n, .95*np.clip(n*1.5-.2, 0, 1)*(1-clear), .5*clear*(np.sin(8*(U+V)) > .2)*(U > 9)
+
+
+seterlia.draw('Glacial valley', near_ground, fields)
+rorgata.draw('Glacial valley', near_ground, forest)
+innsjo.draw('Wooded shore', near_ground, lambda U, V, T: (.8+0*U, .3*np.clip(bd._fractal(U*1.3, V*2., 3, 3), 0, 1), 0*U))
+
+
+# --- Buildings. p(a, q, h) turns real metres to the right, inwards and up into the scene.
+
+def local(at, m, turn=0.):
+    (x, d, z), c, s = at, cos(turn), sin(turn)
+    return lambda a, q, h: (x+m*(a*c-q*s), d+m*(a*s+q*c), z+m*h)
+
+
+def solid(b, p, loops, mat, caps=True):
+    """Loft rectangles, each (height, width, depth) or (height, width, depth, right, inwards)."""
+    rows = []
+    for h, w, l, *off in loops:
+        a, q = (*off, 0., 0.)[:2]
+        rows.append([p(a+i*w/2, q+j*l/2, h) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    rings(b, rows, mat, caps)
+
+
+def panel(b, f, u, low, wide, tall, mat, out=.06):
+    """An opening on a wall. f(u, h, out) gives the points of that wall."""
+    b.face([f(u-wide/2, low, out), f(u+wide/2, low, out), f(u+wide/2, low+tall, out), f(u-wide/2, low+tall, out)], mat)
+
+
+for i, (tone, glow) in enumerate((('ffc672', 2.4), ('f5a552', 1.6), ('', 0.), ('', 0.))):
+    pane = surface('Farm window %d' % i, ('39434a', '39434a', '46525a', '2c343a')[i], .24, .1, glow=glow)
+    if glow:
+        pane.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = color(tone)
+
+
+def timber(b, at, m, turn, w, l, eave, wall, roof, *, lit=.7, trim='f3eee2', base=-3.4, bays=3, floors=1, door=None, gable=False, rise=None, stack=True):
+    """A Norwegian timber house with its ridge along the front. `gable` turns the end to the front."""
+    p = local(at, m, turn)
+    rise = rise or .36*(w if gable else l)+.4
+    if base < .3:
+        solid(b, p, [(base, w+.2, l+.2), (.3, w+.2, l+.2)], '8b8780')
+    solid(b, p, [(.3, w, l), (eave, w, l)], wall, base > .2)
+    along, across = (l, w) if gable else (w, l)
+    r = (lambda e, s, h: p(s, e, h)) if gable else (lambda e, s, h: p(e, -s, h))
+    for i in (-1, 1):
+        end = [r(i*along/2, -across/2, eave), r(i*along/2, across/2, eave), r(i*along/2, 0, eave+rise)]
+        b.face(end if i < 0 else end[::-1], wall)
+        rim = [r(e*(along/2+.5), i*(s*across/2+(.5 if s else 0)), eave+rise*(1-s)-(.36*s if s else 0)+.12) for e, s in ((-1, 1), (1, 1), (1, 0), (-1, 0))]
+        b.face(rim if i > 0 else rim[::-1], roof)
+        for e in (-1, 1):
+            x = e*(along/2+.52)
+            board = [r(x, i*(across/2+.5), eave-.25), r(x, 0, eave+rise+.14), r(x, 0, eave+rise-.42), r(x, i*(across/2+.5), eave-.75)]
+            b.face(board, trim or wall)
+            b.face(board[::-1], trim or wall)
+    walls = (lambda u, h, out: p(u, -l/2-out, h)), (lambda u, h, out: p(w/2+out, u, h)), (lambda u, h, out: p(-w/2-out, -u, h))
+    for f, span, n in zip(walls, (w, l, l), (bays, 2 if bays else 0, 2 if bays else 0)):
+        for k in range(floors):
+            for i in range(n):
+                u = ((i+.5)/n-.5)*span*.92
+                if f is walls[0] and k == 0 and door and i == n//2:
+                    panel(b, f, u, .3, 1.8, 2.7, trim)
+                    panel(b, f, u, .3, 1.2, 2.3, door, .12)
+                    continue
+                panel(b, f, u, 1.+2.7*k, 1.75, 1.85, trim)
+                panel(b, f, u, 1.22+2.7*k, 1.2, 1.4, 'Farm window %d' % (dice.choice((0, 0, 1)) if dice.random() < lit else dice.choice((2, 3))), .12)
+    if stack:
+        solid(b, r if gable else p, [(eave+rise-.8, 1., 1., .18*along, 0), (eave+rise+1.2, .9, .9, .18*along, 0)], '8d5a48')
+    return p
+
+
+def hay_barn(b, at, m, turn, w=7., l=6.):
+    """Dark logs on corner stones under a roof of turf."""
+    p = local(at, m, turn)
+    for a, q in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        solid(b, p, [(-3., .9, .9, .42*a*w, .42*q*l), (.7, .7, .7, .42*a*w, .42*q*l)], '8f8a82')
+    timber(b, at, m, turn, w, l, 3.4, '5d432f', '71813f', base=.5, bays=0, trim='4a3626', stack=False)
+    panel(b, lambda u, h, out: p(u, -l/2-out, h), 0, .5, 2., 2.4, '2b211a')
+
+
+def room(slope, u, v, r, lift=0.):
+    """A plot on a slope that the woods keep free."""
+    bare.append((u, v, r))
+    return slope.at(u, v, lift)
+
+
+# The mountain farm: white house, red barn, storehouse, old hay barns up the hill, hay on its racks and the flock.
+b = city_parts()
+timber(b, room(seterlia, -4.05, 4.92, .7), metre(4.9), .22, 11, 7.5, 5.6, 'f3eee2', '4a4f57', floors=2, door='2f5f73', lit=1.)
+p = timber(b, room(seterlia, -4.95, 5.12, .9), metre(5.1), .3, 19, 10, 5.4, '9a3022', '5d6168', bays=5, lit=.25)
+panel(b, lambda u, h, out: p(u, -5-out, h), 0, .3, 4.4, 4.3, 'f3eee2', .3)
+panel(b, lambda u, h, out: p(u, -5-out, h), 0, .5, 3.8, 3.9, '6f2419', .5)
+hay_barn(b, room(seterlia, -3.32, 5.02, .4), metre(5), -.2, 6.4, 5.6)
+hay_barn(b, room(seterlia, -5.62, 5.85, .45), metre(5.8), .3)
+hay_barn(b, room(seterlia, -4.7, 5.72, .45), metre(5.7), .1, 6.4)
+timber(b, room(seterlia, -2.72, 5.18, .4), metre(5.2), -.3, 8, 6, 3., 'b9782f', '71813f', lit=1.)
+for u, v, tone in ((-3.8, 5.36, 'b3a457'), (-3.45, 5.3, 'c2b266'), (-3.1, 5.25, 'b3a457')):
+    solid(b, local(seterlia.at(u, v), metre(v), .1), [(.3, 7., .4), (1.3, 7.6, 1.3), (2.1, 7.2, .5)], tone)
+for k in range(34):
+    u, v = (dice.uniform(-5.4, -4.5), dice.uniform(4.35, 4.85)) if k % 3 else (dice.uniform(-4.4, -3.6), dice.uniform(5.35, 5.65))
+    q = local(seterlia.at(u, v), 1.05*metre(v), dice.uniform(0, 6))
+    solid(b, q, [(.3, 1., .45), (.7, 1.3, .7), (1.15, 1.1, .5)], 'f1ebde')
+    solid(b, q, [(.8, .35, .3, .8), (1.25, .25, .25, .9)], '3b332f')
+# Two more holdings and their barns on wide screens.
+for u, v, turn in ((-12.6, 5.7, .15), (-16.3, 6.3, .1), (12.3, 6., -.15), (16.6, 6.6, -.1)):
+    land = seterlia if u < 0 else rorgata
+    timber(b, room(land, u, v, .9), metre(v), turn, 11, 7.5, 5.6, 'f3eee2', '4a4f57', floors=2, door='7a2f24', lit=1.)
+    timber(b, room(land, u-1.1, v+.12, .9), metre(v), turn-.2, 17, 9, 5.2, '8d2a20', '5d6168', bays=4, lit=.2)
+    hay_barn(b, room(land, u+1.15, v+.25, .5), metre(v), turn+.2)
+    hay_barn(b, room(land, u-.3, v+.7, .5), metre(v+.6), turn)
+bd.veil(b, .08).draw('Seter', 0, 0, 0)
+
+# The cabin on the point, with its boat.
+b = city_parts()
+at = room(rorgata, .95, 5.02, .5)
+timber(b, at, .1, .25, 9.5, 6.5, 3.2, '8d2a20', '71813f', door='f3eee2', lit=1.)
+q = local(afloat(.42, 4.86), .1, .9)
+solid(b, q, [(.35, 1.8, 9.), (.6, 1.8, 9.)], 'a58f73')
+for k in (-4, 0, 4):
+    solid(b, q, [(-2., 2., .3, 0, k), (1.1, 2., .3, 0, k)], '6a5a49')
+q = local(afloat(.05, 4.8), .13, .35)
+rings(b, [[q(4.6*a*s, 1.5*c*s, h) for a, c in ((-.5, -.35), (0, -.5), (.35, -.3), (.5, 0), (.35, .3), (0, .5), (-.5, .35))] for h, s in ((-.2, .8), (.7, 1.))], 'f1ece0')
+bd.veil(b, .07).draw('Cabin on the point', 0, 0, 0)
+
+# --- The upper power station --------------------------------------------------------------------
+
+works = city_parts()
+at = room(rorgata, 3.02, 4.66, .9, .1)
+p = timber(works, at, .105, -.12, 17, 9.5, 8.6, 'e9dcc0', '4a4f57', base=-4., bays=0, trim='d8cbb0', stack=False, rise=3.2)
+for k in range(5):
+    u = -6.4+3.2*k
+    front = lambda a, h, out: p(a, -4.75-out, h)
+    panel(works, front, u, 1.2, 2.3, 5.4, 'd8cbb0')
+    panel(works, front, u, 1.5, 1.8, 4.8, 'Farm window 0', .12)
+    panel(works, front, u, 1.5, .14, 4.8, '5a5a52', .18)
+    for h in (2.6, 3.8, 5.):
+        panel(works, front, u, h, 1.8, .13, '5a5a52', .28)
+for u in (-2.4, 2.4):
+    panel(works, lambda a, h, out: p(8.5+out, a, h), u, 1.5, 1.8, 4.8, 'Farm window 0')
+panel(works, front, 0, 7., 9., .9, '3f5f58', .1)
+solid(works, p, [(-4.5, 21, 5, 0, -6.6), (.1, 21, 5, 0, -6.6)], 'a7a299')
+bd.veil(works, .06, .16).draw('Upper power station', 0, 0, 0)
+
+pipes = city_parts()
+steel, block = '74a393', 'b7b1a5'
+top, foot_ = (5.02, 7.32), (3.3, 4.98)
+bare.extend((top[0]+(foot_[0]-top[0])*k/16, top[1]+(foot_[1]-top[1])*k/16, .34) for k in range(17))
+way = [rorgata.at(top[0]+(foot_[0]-top[0])*k/6, top[1]+(foot_[1]-top[1])*k/6) for k in range(7)]
+for k, (x, d, z) in enumerate(way):
+    for s in (-1, 0, 1):
+        if k:
+            i, j, h = way[k-1]
+            pipes.tube((i+.2*s, j-.05, h+.2), (x+.2*s, d-.05, z+.2), .078, steel, n=8)
+    pipes.block(x, d-.02, z-.3, .78, .24, .56, block)
+at = room(rorgata, 5.08, 7.42, .55)
+timber(pipes, at, .085, -.3, 11, 7, 5., 'd9d2c4', '4a4f57', bays=3, lit=1., base=-4., trim='b7b1a5', stack=False)
+bd.veil(pipes, .08).draw('Penstocks from the upper lake', 0, 0, 0)
+
+
+def pylon(b, at, tall, turn, mat='70777d'):
+    """A lattice tower with two arms. Returns the ends of the arms."""
+    x, d, z = at
+    c, s = cos(turn), sin(turn)
+    p = lambda a, q, h: (x+tall*(a*c-q*s), d+tall*(a*s+q*c), z+tall*h)
+    r = .012*tall
+    level_ = (0., .105), (.3, .068), (.55, .042), (.76, .026), (1., .008)
+    for (h, w), (k, e) in zip(level_, level_[1:]):
+        for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            b.tube(p(i*w, j*w, h), p(i*e, j*e, k), r, mat, n=3)
+        b.tube(p(-w, -w, h), p(e, -e, k), .7*r, mat, n=3)
+        b.tube(p(w, -w, h), p(-e, -e, k), .7*r, mat, n=3)
+    ends = []
+    for h, w in ((.72, .2), (.86, .15)):
+        for i in (-1, 1):
+            b.tube(p(0, 0, h+.05), p(i*w, 0, h), .8*r, mat, n=3)
+            b.tube(p(0, 0, h-.012), p(i*w, 0, h), .8*r, mat, n=3)
+            b.tube(p(i*w, 0, h), p(i*w, 0, h-.05), .8*r, 'c9d3d6', n=3)
+            ends.append(p(i*w, 0, h-.05))
+    return ends
+
+
+# The switchyard on its terrace beside the station, and the line that climbs over the shoulder.
+yard = city_parts()
+x, d, z = room(rorgata, 4.5, 4.42, .85)
+q = pad = local((x, d, z+.22), .1, -.1)
+solid(yard, q, [(-7., 19, 10), (0., 19, 10)], 'a7a299')
+for a in (-6, 0, 6):
+    for s in (-2.4, 2.4):
+        yard.tube(q(a+s, 2., 0), q(a+s, 2., 7.6), .022, '8d9499', n=4)
+    yard.tube(q(a-2.6, 2., 7.4), q(a+2.6, 2., 7.4), .024, '8d9499', n=4)
+    for s in (-1.6, 0, 1.6):
+        yard.tube(q(a+s, -.6, 0), q(a+s, -.6, 2.6), .02, '8d9499', n=4)
+        yard.tube(q(a+s, -.6, 2.6), q(a+s, -.6, 4.), .03, 'b9674a', n=5)
+        yard.tube(q(a+s, -.6, 4.), q(a+s, 2., 7.2), .008, '4a5055', n=3)
+for a in (-5.4, 5.):
+    solid(yard, q, [(0, 3.6, 2.4, a, -3.), (2.6, 3.6, 2.4, a, -3.)], '5f7178')
+    solid(yard, q, [(.3, 4.8, 1.5, a, -3.), (2.2, 4.8, 1.5, a, -3.)], '4d5d63')
+yard.block(*q(8.2, 3.6, 0), .035, .035, .6, '8d9499')
+yard.block(*q(8.2, 3.6, 6.), .1, .1, .05, bd._spark('ffd9a0', 10.))
+line = [[q(a, 2., 7.2) for a in (-6, -2, 2, 6)]]
+for (u, v), tall in zip(((5.65, 5.35), (6.25, 6.6), (6.85, 7.75), (7.55, 8.72)), (2.1, 1.85, 1.6, 1.4)):
+    line.append(pylon(yard, room(rorgata, u, v, .3, -.05), tall, -.35))
+for one, two in zip(line, line[1:]):
+    for (x, d, z), (i, j, h) in zip(one, two):
+        points = [(x+(i-x)*t, d+(j-d)*t, z+(h-z)*t-.28*4*t*(1-t)) for t in (0, .25, .5, .75, 1)]
+        for a, e in zip(points, points[1:]):
+            yard.tube(a, e, .009, '4a5055', n=3)
+bd.veil(yard, .08).draw('Switchyard and line', 0, 0, 0)
+
+
+# --- Roads, woods and stones ------------------------------------------------------------------------
+
+surface('Farm road', 'c2b69f', .85, texture=('948a78', (7, 7, 7), .012))
+bd._fade(material('Farm road'), HAZE, .04)
+
+
+def lane(slope, points, wide=.24):
+    """A road cut into a slope through (u, v). Level from side to side, with a low wall on the lower edge."""
+    way = bd._walk(points, .1)
+    bare.extend((u, v, .2) for u, v, _, _ in way[::2])
+    rows = []
+    for u, v, a, c in way:
+        x, d, z = slope.at(u, v, .05)
+        i, j, _ = slope.at(u+.05*a, v+.05*c)
+        n = hypot(i-x, j-d) or 1.
+        s, t = (j-d)/n*wide/2, (x-i)/n*wide/2
+        rows.append([(x+k*s, d+k*t, z+h) for k, h in ((-1, -.3), (-1, 0), (0, .01), (1, 0), (1, -.3))])
+    return grid_mesh('Road bed', len(rows)-1, 4, lambda i, j: xyz(*rows[i][j]), 'Farm road')
+
+
+lane(seterlia, ((-6.4, 3.35), (-5.4, 3.95), (-4.6, 4.3), (-3.9, 4.6), (-3.2, 4.92), (-2.5, 5.27), (-1.6, 5.44)), .22)
+lane(seterlia, ((-3.9, 4.6), (-4.5, 4.62), (-4.85, 4.75), (-4.4, 4.82), (-3.7, 4.86), (-3.5, 5.0)), .17)
+hairpins = ((3.6, 4.5), (4.1, 4.75), (5., 4.98), (5.4, 5.13), (5., 5.3), (4.25, 5.36), (3.98, 5.5), (4.3, 5.66), (5.3, 5.82), (5.8, 5.98), (5.4, 6.18), (4.8, 6.24),
+            (4.52, 6.38), (4.85, 6.54), (5.6, 6.68), (6., 6.86), (5.75, 7.05), (5.45, 7.2), (5.3, 7.35))
+lane(rorgata, hairpins, .19)
+b = city_parts()
+for land, u, v, turn, tone in ((rorgata, 4.75, 5.33, -.1, 'b8392a'), (seterlia, -4.35, 4.42, .6, '3c6f96')):
+    q = local(land.at(u, v, .07), .115, turn)
+    solid(b, q, [(.3, 4.4, 1.9), (1.05, 4.3, 1.9)], tone)
+    solid(b, q, [(1.05, 2.8, 1.7, -.2), (1.75, 2., 1.5, -.2)], '2f3a42')
+bd.veil(b, .07).draw('Cars on the hill road', 0, 0, 0)
+
+rng.seed(505)
+wood = Batch([bd._fade(foliage('Mountain spruce '+h, h), HAZE, .04) for h in ('17261f', '22362a', '2f4631', '40593a', '5f7a44', '86984c')])
+
+
+def spruce(at, tall):
+    """Overlapping tiers with ragged skirts."""
+    p, phase, shade = xyz(*at)-up*.08*tall, rand(0., 2*pi), choose([0, 0, 1, 1, 2])
+    for k in range(4):
+        tip, rim = p+up*tall*(.44+.187*k), []
+        for j in range(6):
+            a = j*pi/3+phase+.5*k
+            r = (.235-.047*k)*tall*rand(.74, 1.2)
+            rim.append(p+xyz(r*cos(a), r*sin(a), tall*(.12+.21*k+rand(-.05, .03))))
+        for j in range(6):
+            wood.face([rim[j-1], rim[j], tip], min(4, shade+(k > 1)+choose([0, 0, 1])))
+
+
+def birch(at, tall):
+    """A round crown of three clumps, light on top."""
+    p = xyz(*at)
+    for k in range(3):
+        a, r = 2.1*k+rand(0, 1), tall*rand(.17, .25)
+        q = p+xyz(.18*tall*cos(a), .18*tall*sin(a), tall*(.4+.17*k))
+        rows = [[q+xyz(r*g*rand(.85, 1.15)*cos(i*pi/3), r*g*rand(.85, 1.15)*sin(i*pi/3), r*h) for i in range(6)] for h, g in ((-.8, .5), (0, 1.), (.75, .6))]
+        for lo, hi, shade in zip(rows, rows[1:], (3, 4)):
+            for i in range(6):
+                wood.face([lo[i-1], lo[i], hi[i], hi[i-1]], shade)
+        wood.face(rows[-1], 5)
+
+
+def planted(slope, share, count, left, right, tall):
+    """Woods where share(u, v, t) allows them, clear of the buildings, the pipes and the roads."""
+    for _ in range(count):
+        u, t = rand(left, right), rand(.02, .985)
+        low, high = np.interp(u, slope.us, slope.low), np.interp(u, slope.us, slope.high)
+        v = low+(high-low)*t
+        if high-low < .12 or rand(0, 1) > share(u, v, t) or any(hypot(u-a, 1.1*(v-c+.3*r)) < r for a, c, r in bare):
+            continue
+        h = tall*rand(.6, 1.25)*(1-.1*(v-4.5))
+        # Keep the gaps open where the sun comes up and goes down.
+        for a, limit in ((-3.71, 6.12), (3.72, 7.42)):
+            if abs(u-a) < .75:
+                h = min(h, (limit-v)/.74)
+        if h > .16:
+            (birch if rand(0, 1) < .05 else spruce)(slope.at(u, v), h)
+
+
+near_ = lambda u, v, a, c, r, q: exp(-((u-a)/r)**2-((v-c)/q)**2)
+patchy = lambda u, v: float(bd._noise(u*.9, v*1.4, 77))
+planted(seterlia, lambda u, v, t: .95+.4*patchy(u, v)-1.5*near_(u, v, -4.1, 5.05, 1.9, .85)-1.4*near_(u, v, -12.6, 5.7, 2.2, .8)-1.4*near_(u, v, -16.4, 6.3, 2., .7), 3400, -20.5, -1.2, 1.)
+planted(rorgata, lambda u, v, t: .95+.4*patchy(u, v)-1.4*near_(u, v, 12.4, 6., 1.8, .7)-1.4*near_(u, v, 16.6, 6.6, 1.8, .6), 3600, .3, 20.5, 1.)
+planted(innsjo, lambda u, v, t: .8, 420, -4.6, 5., .75)
+wood.flush('Forest canopy')
+
+b = city_parts()
+for land, count, left, right in ((seterlia, 90, -6.4, -1.2), (rorgata, 110, .2, 6.4), (innsjo, 50, -4., 4.)):
+    for _ in range(count):
+        u = dice.uniform(left, right)
+        v = float(np.interp(u, land.us, land.low))+dice.uniform(-.02, .07)
+        x, d, z = land.at(u, v)
+        r, spin, flat = dice.uniform(.07, .24), dice.uniform(0, 6), dice.uniform(.5, .8)
+        loops = [[(x+r*g*dice.uniform(.82, 1.18)*cos(spin+k*pi/3.5), d+.8*r*g*dice.uniform(.82, 1.18)*sin(spin+k*pi/3.5), z+r*h*flat) for k in range(7)]
+                 for h, g in ((-.5, 1.), (.25, 1.05), (.75, .8), (1., .35))]
+        rings(b, loops, dice.choice(('b3a99c', '9b9388', '857f78')))
+bd.veil(b, .07).draw('Stones along the lake', 0, 0, 0)
+
+for name, at, power, size in (('Farmyard light', seterlia.at(-4.3, 4.72, .5), 9, .3), ('Barn light', seterlia.at(-4.9, 4.98, .6), 6, .3), ('Cabin light', rorgata.at(.8, 4.97, .3), 5, .25),
+                              ('Station light', rorgata.at(3., 4.55, .7), 12, .3), ('Switchyard light', pad(0, -4., 8.), 10, .3), ('Valve house light', rorgata.at(4.95, 7.3, .5), 6, .3)):
+    lamp(name, xyz(*at), power, size)
+
+
+# --- The painted mountains --------------------------------------------------------------------------
+
+def plane(name, d, foot, haze, line, **options):
+    return bd.mountains(name, [(u, v-foot) for u, v in line], d, .5-foot/lens.rise, haze=haze, **options)
+
+
+# Three planes. All leave the gaps open where the sun comes up on the left and goes down on the right.
+plane('Snøhorn', 132., 4.9, .52, (
+    (-31, 10.), (-27, 10.6), (-24, 11.), (-20.5, 9.9), (-18, 10.6), (-16, 10.), (-13.5, 10.2), (-11, 10.3), (-9.4, 9.9), (-8, 9.3), (-6.6, 8.5), (-5.8, 7.9), (-4.9, 6.9), (-4.2, 6.2),
+    (-3.6, 5.95), (-3.1, 6.3), (-2.3, 7.3), (-1.4, 8.2), (-.2, 8.6), (1.2, 8.9), (2.1, 8.4), (2.8, 7.7), (3.4, 7.2), (3.9, 7.15), (4.6, 7.7), (5.6, 8.6), (7, 9.3), (8.4, 9.2),
+    (10, 9.6), (11.4, 10.1), (12.8, 9.6), (15, 10.), (17.6, 10.6), (19, 10.1), (22, 10.8), (26, 10.), (31, 10.8)),
+    rock=('83869a', '5f6379'), cover=('6f7d74', '788470'), treeline=.2, snow=3.9, rugged=.85, mist=.35, sky=.25, seed=12, detail=.8, spread=7.)
+tind = plane('Tverrtind', 106., 4.7, .3, (
+    (-31, 9.6), (-26, 11.), (-22.5, 9.4), (-19.5, 10.6), (-17.3, 9.2), (-15, 10.7), (-13.2, 11.6), (-11.6, 10.), (-10.2, 8.8), (-8.8, 9.), (-7.6, 9.5), (-6.7, 8.7), (-5.8, 7.6), (-5, 6.8),
+    (-4.3, 6.05), (-3.6, 5.7), (-2.9, 6.1), (-2.2, 7.1), (-1.5, 8.4), (-.95, 9.35), (-.5, 9.8), (0, 9.25), (.5, 8.3), (1., 8.1), (1.6, 7.9), (2.3, 7.3), (3., 6.8), (3.7, 6.65), (4.5, 7.1),
+    (5.5, 7.9), (6.6, 8.9), (7.8, 9.7), (9., 9.5), (10.4, 8.5), (11.8, 8.9), (13.4, 10.6), (14.6, 11.4), (16.2, 10.), (18, 9.3), (20.5, 10.6), (24, 9.6), (31, 10.4)),
+    rock=('8a8580', '55545c'), cover=('4c6547', '65774b'), treeline=.38, snow=4.1, rugged=1., mist=.3, sky=.12, seed=5, spread=7.5)
+lia = plane('Skogåsen', 80., 4.5, .17, (
+    (-31, 8.4), (-26, 8.8), (-21, 7.9), (-18, 8.5), (-15.5, 7.8), (-13, 8.1), (-11, 8.4), (-9, 8.1), (-7.2, 7.5), (-5.8, 6.7), (-4.9, 6.1), (-4.2, 5.8), (-3.5, 5.7), (-2.6, 5.9), (-1.6, 6.2),
+    (-.5, 6.25), (.6, 6.3), (1.8, 6.4), (2.8, 6.6), (3.7, 6.75), (4.6, 7.3), (5.6, 8.), (6.8, 8.6), (8.6, 9.), (10.6, 8.6), (12.6, 8.1), (15, 8.7), (17.5, 8.2), (21, 8.9), (26, 8.5), (31, 9.)),
+    rock=('7a756f', '504d50'), cover=('2b4233', '56683f'), treeline=.82, rugged=.8, canopy=.05, mist=.2, sky=.06, seed=21, spread=4.2, lights=(16, -18., 18.))
+
+
+def upon(ridge_, u, t):
+    """A point between the vertices of a painted slope, t from 0 at the crest to 1 at the foot."""
+    us, points = ridge_.us, ridge_.points
+    i, j = (u-us[0])/(us[1]-us[0]), min(max(t, 0.), .999)*ridge_.rows
+    a, e = min(len(us)-2, max(0, int(i))), int(j)
+    i, j = i-a, j-e
+    return tuple((1-i)*((1-j)*points[a, e]+j*points[a, e+1])+i*((1-j)*points[a+1, e]+j*points[a+1, e+1]))
+
+
+def wash(name, ridge_, tone, share):
+    """Blend a colour into a painted slope. share(U, V) gives 0 to 1 over the picture."""
+    points = ridge_.points
+    T = .5-((points[..., 1]-lens.d)*lens.s+(points[..., 2]-lens.z)*lens.c)*focus/((points[..., 1]-lens.d)*lens.c-(points[..., 2]-lens.z)*lens.s)/lens.rise
+    k = np.clip(share(ridge_.us[:, None], (.5-T)*lens.rise), 0, 1).ravel()[:, None]
+    data = bpy.data.objects['Valley • '+name].data.attributes['Tint'].data
+    rgba = np.empty(4*len(data), np.float32)
+    data.foreach_get('color', rgba)
+    rgba = rgba.reshape(-1, 4)
+    rgba[:, :3] = rgba[:, :3]*(1-k)+np.array(color(tone)[:3])*k
+    data.foreach_set('color', rgba.ravel())
+
+
+# The horn above the lake keeps its snow down to the shoulders.
+wash('Tverrtind', tind, 'f4f3f6', lambda U, V: (V-8.75+.75*bd._fractal(U*2.1, V*1.6, 9, 4)+.3*(U+.5))/.16*(np.abs(U+.4) < 2.4))
+
+
+def cascade_down(b, ridge_, u, high, low, wide, mats_, sway=.05):
+    """A fall from a hanging valley: a narrow lip, then strands that spread and fray."""
+    n = 30
+    find = lambda v: min((abs(lens.see(*upon(ridge_, u, t))[1]-(.5-v/lens.rise)), t) for t in (k/120 for k in range(120)))[1]
+    d = min(upon(ridge_, u, find(high+(low-high)*k/6))[1] for k in range(7))-.6
+    for s, (off, size, start, end, mat) in enumerate(((-.46, .09, .43, .95, 1), (-.29, .13, .3, 1., 0), (-.08, .19, 0., 1., 0), (.12, .16, .12, .98, 0), (.3, .12, .34, 1., 0), (.47, .08, .46, .93, 1))):
+        edge = []
+        for k in range(n+1):
+            f = k/n
+            # It strikes a ledge on the way and spreads.
+            step = 1/(1+exp(-26*(f-.42)))
+            open_ = .16+.2*f+.64*step
+            mid = u+sway*(step-.2*f)+off*wide*open_+.008*sin(15*f+2.4*s)
+            half = .5*wide*size*(.75+.5*open_)*(1+.25*sin(19*f+3*s))*(start <= f <= end)
+            v = high+(low-high)*f
+            edge.append([(lens.at(q, .5-v/lens.rise, d-.05*s)[0], d-.05*s, lens.at(q, .5-v/lens.rise, d-.05*s)[1]) for q in (mid-half, mid+half)])
+        for k, ((a, c), (e, g)) in enumerate(zip(edge, edge[1:])):
+            if start <= k/n < end:
+                b.face([e, g, c, a], mats_[mat])
+
+
+# Woods climb the painted ridge behind the modelled ones and thin out towards the open fell.
+b, tones = city_parts(), []
+for tone in ('1d2d24', '294032', '3a5437'):
+    surface('Ridge spruce '+tone, tone, .9)
+    tones.append(bd._fade(material('Ridge spruce '+tone), .15, .05))
+for _ in range(5200):
+    u, t = dice.uniform(-23, 23), dice.uniform(.06, .8)
+    if dice.random() > .25+1.1*t+.6*float(bd._noise(u*.8, t*4., 61)) or (abs(abs(u)-3.7) < .7 and t < .3):
+        continue
+    x, d, z = upon(lia, u, t)
+    h, spin = dice.uniform(.16, .3)/lens.scale(d, z), dice.uniform(0, 6)
+    foot = [(x+.24*h*cos(k*pi/2+spin), d+.24*h*sin(k*pi/2+spin), z-.1*h) for k in range(4)]
+    for k in range(4):
+        b.face([foot[k], foot[(k+1) % 4], (x, d, z+h)], tones[(k+dice.randrange(2)) % 3])
+b.draw('Valley • ridge woods', 0, 0, 0).visible_shadow = False
+white = [surface('Foss • %d' % k, tone, .5) for k, tone in enumerate(('eaf3f6', 'c4d4dc'))]
+for mat in white:
+    bd._fade(mat, .2, .1)
+b = city_parts()
+for u, high, low, wide in ((.9, 8.32, 6.2, .27), (-6.35, 7.95, 7., .19), (12.3, 9.2, 8.1, .2), (-14.9, 9.7, 8., .22)):
+    cascade_down(b, tind, u, high, low, wide, white, .07)
+    wash('Tverrtind', tind, '35343c', lambda U, V: .8*np.exp(-((U-u-.05)/(.16+.1*(high-V)))**2)*np.clip((high+.12-V)/.2, 0, 1))
+b.draw('Valley • falls', 0, 0, 0).visible_shadow = False
+x, z = lens.at(.98, .5-6.2/lens.rise, 84.)
+bd.plume('fall mist', x, 84., z, .8, mouth=.3, lean=-.1, wide=.6, haze=.3, seed=4)

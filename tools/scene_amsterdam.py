@@ -1,17 +1,23 @@
-"""Amsterdam at the blue hour. One shared canal model for both views."""
+"""Amsterdam at the blue hour. One shared canal model for both views.
+
+The camera looks north-east up the canal to the Herengracht. Behind the gables lie the old
+town with the Westertoren on the left and the Oude Kerk on the right, Central Station at the
+head of the Damrak, the IJ and the polders of Waterland.
+"""
 
 from hillside import aim_camera, bevel, color, foliage
 
-# See through the vault to the three glowing cellar doors. The long
-# sightline fits the clock and the waterline together above the chart.
-incline = 9.3
-distance=318.
-aim_camera(xyz(0,-distance*cos(incline*pi/180),3.17+distance*sin(incline*pi/180)),incline,424)
+# High enough to look over the gables, and still through the vault to the three
+# glowing cellar doors. The clock and the waterline fit together above the chart.
+incline = 13.
+distance = 328.
+aim_camera(xyz(0,-distance*cos(incline*pi/180),7.3+distance*sin(incline*pi/180)),incline,575)
 
 rng.seed(1764)
 group('10  •  Herengracht')
 level = -1.5
-water(level,near=-159,far=8,setback=78)
+# The sheet ends under the quays.
+water(level,near=-140,far=8,setback=-82)
 # Sheltered water still picks up the breeze at the mouth of the canal.
 canal = bpy.data.objects['Inlet']
 canal.scale.z = .473
@@ -102,19 +108,47 @@ def piece(mat,vertices,faces):
     vs.extend(vertices)
     fs.extend(tuple(start+i for i in face) for face in faces)
 
+def around(p,axis,right,r,n):
+    across = axis.cross(right)
+    return [p+(right*cos(i*2*pi/n)+across*sin(i*2*pi/n))*r for i in range(n)]
+
+def sides(r,n):
+    """Slim rods are a few pixels wide. They need fewer sides, and no end faces."""
+    return min(n,4 if r < .03 else 5 if r < .055 else 6 if r < .09 else n),r > .06
+
 def line(a,b,r,mat,tip=None,n=7):
     v = b-a
+    n,capped = sides(max(r,tip or 0),n)
     axis = up if abs(v.z)<.95*v.length else xyz(1,0,0)
     right = v.cross(axis).normalized()
-    across = v.normalized().cross(right)
-    ring = [right*cos(i*2*pi/n)+across*sin(i*2*pi/n) for i in range(n)]
-    piece(mat,[p+e*rad for p,rad in [(a,r),(b,r if tip is None else tip)] for e in ring],
+    axis = v.normalized()
+    piece(mat,around(a,axis,right,r,n)+around(b,axis,right,r if tip is None else tip,n),
           [(i,(i+1)%n,(i+1)%n+n,n+i) for i in range(n)] +
-          [tuple(reversed(range(n))),tuple(range(n,2*n))])
+          ([tuple(reversed(range(n))),tuple(range(n,2*n))] if capped else []))
 
 def pipe(path,r,mat,n=6):
-    for a,b in zip(path,path[1:]):
-        line(a,b,r,mat,n=n)
+    """One tube along the path. It skips points that lie a few millimetres off a straight run."""
+    def off(p,a,b):
+        v = b-a
+        t = (p-a).dot(v)/max(1e-9,v.length_squared)
+        return (p-a-v*min(1,max(0,t))).length
+    kept,i = [path[0]],0
+    while i < len(path)-1:
+        j = i+1
+        while j+1 < len(path) and all(off(p,path[i],path[j+1]) < .006 for p in path[i+1:j+1]):
+            j += 1
+        kept.append(path[j])
+        i = j
+    n,capped = sides(r,n)
+    way = [(b-a).normalized() for a,b in zip(kept,kept[1:])]
+    right = way[0].cross(up if abs(way[0].z)<.95 else xyz(1,0,0)).normalized()
+    rings,m = [],len(kept)
+    for k,p in enumerate(kept):
+        axis = (way[max(0,k-1)]+way[min(m-2,k)]).normalized()
+        right = (right-axis*right.dot(axis)).normalized()
+        rings += around(p,axis,right,r,n)
+    piece(mat,rings,[(k*n+i,k*n+(i+1)%n,k*n+(i+1)%n+n,k*n+n+i) for k in range(m-1) for i in range(n)] +
+          ([tuple(reversed(range(n))),tuple(range((m-1)*n,m*n))] if capped else []))
 
 # These little glass bulbs and finials are only a few pixels across even
 # in the full bake. Share their low-resolution profile with the ironwork.
@@ -123,15 +157,15 @@ def finial(p,r,mat):
     fs = []
     for i in range(3):
         t = (i-1)*pi/4
-        for j in range(8):
-            a = j*pi/4
+        for j in range(6):
+            a = j*pi/3
             vs.append(p+xyz(cos(a)*cos(t),sin(a)*cos(t),sin(t))*r)
-            v = i*8+j+2
-            w = i*8+(j+1)%8+2
+            v = i*6+j+2
+            w = i*6+(j+1)%6+2
             if i == 0:
                 fs.append((0,w,v))
             else:
-                fs.append((v-8,w-8,w,v))
+                fs.append((v-6,w-6,w,v))
             if i == 2:
                 fs.append((1,v,w))
     piece(mat,vs,fs)
@@ -154,8 +188,11 @@ class Plot:
     def bar(self,x,d,z,w,l,h,mat):
         p = self(x,d,z)
         u,v,f = self.right*(w*self.scale/2),self.inward*(l*self.scale/2),up*(h*self.scale/2)
-        piece(mat,[p+i+j+k for i in (-u,u) for j in (-v,v) for k in (-f,f)],
-              [(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)])
+        # Nobody sees the underside, nor the back when the facade looks towards the camera.
+        faces = [(0,1,3,2),(4,6,7,5),(0,4,5,1),(1,5,7,3)]
+        if cos(self.angle+yaw) < .6:
+            faces.append((2,3,7,6))
+        piece(mat,[p+i+j+k for i in (-u,u) for j in (-v,v) for k in (-f,f)],faces)
 
     def wall(self,label,profile,d,depth,mat,edge=.008):
         n = len(profile)
@@ -393,15 +430,6 @@ def house(x,d,w,h,peak,wall,kind,angle=.32,z=.825,depth=5.65,floors=4):
     if d<-15:
         # The street slopes towards the water on both sides of the vault.
         L.bar(0,depth/2+.073,-.614,w-.014,depth,1.234,'Wharf')
-    # Courtyard windows on the reverse of the house for the orbiting view.
-    for i in range(floors):
-        v = (i+.497)*h/floors
-        for j in (-1,0,1):
-            u = j*w*.296
-            L.bar(u,depth+.092,v,w*.173,.073,h/floors*.666,'Capping')
-            L.bar(u,depth+.139,v,w*.146,.047,h/floors*.599,'Fanlight')
-            L.bar(u,depth+.17,v,.044,.041,h/floors*.604,ivory)
-            L.bar(u,depth+.17,v+h/floors*.066,w*.156,.041,.041,ivory)
     flank = shoulders(kind,w,peak)
     profile = [(-a,0),(a,0)]+[(u,h+v) for u,v in flank]
     profile.extend((-u,h+v) for u,v in reversed(flank) if u>.001)
@@ -492,15 +520,12 @@ group('10  •  Glazed shopfronts')
 for i,inputs in enumerate(lots):
     detail_house(*inputs,i)
 
-# Receding slate roofline and a Dutch belfry with gilded dials.
-group('10  •  Distant church')
-for i in range(-7,29):
-    x = -17.8+i*1.67
-    city_house(x,16+rand(-1.1,1.2),.74,1.76,2.8,rand(1.47,2.86),
-               wall=choose(('stone','brick','rose','blue')),roof=choose(('dutch','hip','gable')),
-               rot=.18,roof_h=rand(.451,.873),detail=0,chimney=i%3==1)
+# The belfry of the Oude Kerk. It grows around its clock, so the dial keeps its place.
 group('09  •  Clock tower')
-T = Plot(7.626,19.06,1.438,.24)
+grown = 1.8
+T = Plot(7.626,19.06,5.694-4.256*grown,.24,grown)
+def stem(a,b,r,mat,tip=None,n=7):
+    line(T(*a),T(*b),r*grown,mat,None if tip is None else tip*grown,n)
 T.box(0,0,2.38,1.748,1.88,5.609,'Merchant')
 T.box(0,0,5.51,1.287,1.31,1.038,lead)
 for u in (-.248,.248):
@@ -514,31 +539,29 @@ for z,w,h,m in [(3.551,2,.15,'Capping'),(4.836,1.89,.17,'Capping'),
     T.box(0,0,z-.3 if z>6 else z,w,w,h,m)
 for x in (-.584,.584):
     for d in (-.58,.58):
-        line(T(x,d,5.137),T(x,d,6.008),.104,'Capping',.071,8)
-        line(T(x,d,6.037),T(x,d,6.463),.071,gold,.019,8)
+        stem((x,d,5.137),(x,d,6.008),.104,'Capping',.071,8)
+        stem((x,d,6.037),(x,d,6.463),.071,gold,.019,8)
 for i in range(8):
     a = i*pi/4
     u,v = .416*cos(a),.416*sin(a)
-    line(T(u,v,6.151),T(u,v,6.953),.079,'Capping',.064,8)
-for h,k,r,t,m in [(6.52,6.829,.251,.245,iron),(7.23,7.342,.599,.577,ivory),
+    stem((u,v,6.151),(u,v,6.953),.079,'Capping',.064,8)
+for h,j,r,t,m in [(6.52,6.829,.251,.245,iron),(7.23,7.342,.599,.577,ivory),
                   (7.342,7.553,.49,.253,lead),(7.541,7.756,.25,.275,gold),
-                  (7.756,7.976,.275,.386,'Deep sapphire'),
-                  (7.976,8.176,.386,.23,'Deep sapphire'),
+                  (7.756,7.976,.275,.386,lead),(7.976,8.176,.386,.23,lead),
                   (8.176,8.283,.256,.132,gold),(8.283,8.553,.135,.03,lead),
                   (8.572,9.02,.033,.022,gold)]:
-    line(T(0,0,h-.3),T(0,0,k-.3),r,m,t,18)
-line(T(-.137,0,8.597),T(.137,0,8.597),.024,gold)
-ball(T(0,0,8.33),(.086,.086,.117),gold)
+    stem((0,0,h-.3),(0,0,j-.3),r,m,t,14)
+stem((-.137,0,8.597),(.137,0,8.597),.024,gold)
+ball(T(0,0,8.33),(.086*grown,.086*grown,.117*grown),gold)
 for loc,mat,r in [(-.959,'Capping',.49),(-1,gold,.45),(-1.056,iron,.398)]:
-    line(T(0,loc+.056,4.256),T(0,loc,4.256),r,mat,n=28)
+    stem((0,loc+.056,4.256),(0,loc,4.256),r,mat,n=28)
 for i in range(12):
     a = i*pi/6
-    line(T(.319*cos(a),-1.061,4.256+.319*sin(a)),
-         T(.377*cos(a),-1.061,4.256+.377*sin(a)),.019,'Strip',n=5)
+    stem((.319*cos(a),-1.061,4.256+.319*sin(a)),(.377*cos(a),-1.061,4.256+.377*sin(a)),.019,'Strip',n=5)
 for u,v in ((-.251,.164),(.172,.173)):
-    line(T(0,-1.078,4.256),T(u,-1.078,4.256+v),.026,'Strip')
-lamp('Belfry',T(.18,-.53,6.544),3.9,.312,'ffda94')
-lamp('Tower wash',T(.1,-1.74,3.85),34,.711,'ffcc83',T(0,-.94,5.839))
+    stem((0,-1.078,4.256),(u,-1.078,4.256+v),.026,'Strip')
+lamp('Belfry',T(.18,-.53,6.544),8.,.4,'ffda94')
+lamp('Tower wash',T(.1,-1.74,3.85),80,1.1,'ffcc83',T(0,-.94,5.839))
 
 # Stone quays. Step the two banks up to the slightly arched road.
 group('10  •  Quays')
@@ -569,8 +592,8 @@ def pavers(name,tone,shade,size):
 pavers('Setts','99594a','603e39',.29)
 pavers('Cobblestones','bfa895','775e52',.392)
 Q = Plot(0,-8,.825,.19)
-Q.box(0,21,-1.55,96,42,3.017,'Wharf')
-Q.box(0,21,-.037,96,42,.079,'Setts')
+Q.box(0,7,-1.55,96,14,3.017,'Wharf')
+Q.box(0,7,-.037,96,14,.079,'Setts')
 Q.box(0,0,0,18.8,.449,.202,'Capping')
 for i in range(-5,6):
     x = i*3.251+.426
@@ -612,7 +635,7 @@ for sign in (-1,1):
 
 def post(p,h,fat=.052):
     def section(a,b,r,k,mat=iron):
-        line(p+up*a*h,p+up*b*h,h*fat*r,mat,h*fat*k,10)
+        line(p+up*a*h,p+up*b*h,h*fat*r,mat,h*fat*k,7)
     section(0,.079,1.86,1.68)
     section(.079,.178,1.28,1.24)
     section(.178,.95,1,.78)
@@ -1355,12 +1378,12 @@ terrace(1,21.31,-94.45,1.605,[
     (4.94,6.43,2.13,'Charcoal','step'),(4.45,6.21,1.94,'Merchant','peak'),
     (5.13,5.26,1.76,'Coffee','bell'),(4.73,6.04,2.01,'Oxblood','neck')],corner=True)
 for side,x in ((-1,-33.16),(1,39.23)):
-    for j in range(10):
+    for j in range(8):
         d = -79.45-j*5.1
         city_house(x,d,bank_h(d),5.08,6.9,6.7+.66*sin(2.4*j+side),
-                   wall=('rose','brick','timber','redbrick')[j%4],
+                   wall='brick',
                    roof=('step','dutch','front')[j%3],rot=-side*pi/2,
-                   floors=3,bays=3,detail=1,roof_mat='slate')
+                   floors=3,bays=3,detail=0,roof_mat='slate')
 
 # A small handcart, turned slightly towards the water. The flower trays
 # lift out of the slatted bed and the red valance catches the late sun.
@@ -1424,46 +1447,479 @@ strollers('Canal walkers',8437,paths,['8c2931','485572','d28f37','1d3251','59656
 
 flush()
 
-# Two cross canals inland the roofscape tightens into smaller gables.
-# The lower ridge at the eastern bend leaves the gilded clock legible.
-from city_districts import District
+# The city beyond the gables, from the Herengracht to the polders across the IJ.
+import backdrop as bd
+from city_kit import city_parts
+from civic import frieze, lathe, rings
+from math import ceil, floor
 
-group('12  •  Binnenstad')
-slab(0,22.5,-.71,126,40,2.88,'Wharf')
-for i,(d,turn,veil) in enumerate(((10.74,-.119,.076),(22.83,.058,.126),(31.74,-.086,.22))):
-    block = District('Binnenstad • warehouses',1669+i,veil)
-    prng = block.rng
-    x = -47.
-    while x < 47:
-        w = prng.uniform(2.14,3.72)
-        mid = x+w/2
-        x += w+prng.uniform(.035,.176)
-        if i == 1 and abs(mid-7.61)<w/2+1.36:
-            continue
-        if i == 2 and abs(mid+10.45)<w/2+1.5:
-            continue
-        floors = prng.choice((3,4,4,4,5))
-        h = 6.819+.792*(floors-4)+.483*sin(mid*.467)+.27*cos(mid*1.1)
-        h -= .629*i+2.275*exp(-.086*(mid-7.61)**2)
-        style = prng.choice(('front','front','hip','gable'))
-        block.house(mid,d+.347*sin(mid*.452),.73,w,3.822,h,floors,
-                    prng.choice(('redbrick','timber','rose','brick','white','earth')),
-                    prng.choice(('slate','slate','tile','redtile','tile')),turn,
-                    style=style, dormers=i < 2, bays=3)
-    # At full orbit the far corners can see 55 m either side of
-    # the axis. Carry the last roof and ground courses past both edges.
-    for side,end in ((-1,-47.),(1,x)):
-        for j in range(3):
-            w = prng.uniform(3.46,4.73)
-            a = end+side*w*.5
-            h = prng.uniform(6.1,7.63)-i*.59
-            block.house(a,d+.316*sin(.8*a),.73,w,3.81,h,4,
-                        prng.choice(('brick','redbrick','timber','rose')),
-                        prng.choice(('slate','tile','zinc')),turn,
-                        style=prng.choice(('gable','hip','front')),bays=3)
-            end += side*(w+.13)
-    if i==2:
-        block.lantern(-10.45,d,.73,9.762,1.918,'brick','zinc',rot=-.19)
+surface('Emperor blue','2b66c0',.36,.22)
+surface('Dial blue','1b2540',.4,.2)
+GABLES = {
+    # The right half of each profile, as shares of the width and of the gable's height.
+    'step': [(.5,0),(.5,.22),(.375,.22),(.375,.45),(.25,.45),(.25,.68),(.125,.68),(.125,1)],
+    'neck': [(.5,0),(.5,.1),(.36,.26),(.25,.52),(.23,.94),(0,1.1)],
+    'bell': [(.5,0),(.48,.18),(.36,.38),(.26,.64),(.21,.94),(0,1.04)],
+    'spout': [(.5,0),(.09,.9),(.09,1.06)],
+}
+
+
+def behind(x):
+    """Back walls of the canal houses."""
+    if x < -17.2:
+        return -2.1-.211*(-18.1-x)
+    if x < 3.7:
+        return -2.1+.336*(x+17.2)
+    if x < 11.6:
+        return 4.9+.6*(x-3.7)
+    if x < 24.:
+        return 9.6-.745*(x-11.6)
+    return -.7-.255*(x-24.)
+
+
+class Gordel(bd.City):
+    """The kit's city with canal houses under white copings, and elms along the canals."""
+    elm = ()
+
+    def canal(self,points,width,elms=1.45,step=3.2):
+        """A canal through (x, d) points, between two rows of elms with crowns of the given radius."""
+        k = self.size(sum(d for _,d in points)/len(points))
+        self.river(points,width,trees=False)
+        for x,d,u,v in bd._walk(points,step*k):
+            for g in (-1,1):
+                if self.rng.random() < .88:
+                    r = elms*self.size(d)
+                    o = width/2+.85*r
+                    self.elm = (*self.elm,(x-g*v*o,d+g*u*o,r*self.rng.uniform(.8,1.15)))
+
+    def ring(self,j,width,elms=2.):
+        """A canal along row j of the street plan. The elms stand as high as the gables."""
+        c,s = cos(self.turn),sin(self.turn)
+        a,b = self.cell
+        way = []
+        for i in range(-150,151):
+            u,v = i*3.*c-(j+.5)*b*s,i*3.*s+(j+.5)*b*c
+            x,d = self.place(u,v)
+            if self.start-6 < d < self.far+6 and abs(x) < self.lens.reach(d)+8:
+                way.append((x,d))
+        k = self.size(sum(d for _,d in way)/len(way))
+        self.canal(way,width*k,elms,4.4)
+
+    def row(self,x,d):
+        u,v = self.plan(x,d)
+        return floor((v*cos(self.turn)-u*sin(self.turn))/self.cell[1])
+
+    def _house(self,e,n,u,c,bays,deep,floors,m,style):
+        rng,p,h = self.rng,m.pitch,m.storey
+        kind = style['roof'] if isinstance(style['roof'],str) else rng.choice(style['roof'])
+        if kind not in GABLES or m.k > 2 or n[1] < 0:
+            return super()._house(e,n,u,c,bays,deep,floors,m,dict(style,roof='gabled' if kind in GABLES else kind))
+        w,q = bays*p,deep*p
+        def at(s,t,z=0.):
+            return e[0]*(u+s)+n[0]*(c+t),e[1]*(u+s)+n[1]*(c+t),z
+        x,d,_ = at(w/2,q/2)
+        if not self.free(x,d,w,q,atan2(e[1],e[0])):
+            return
+        corners = (0,0),(w,0),(w,q),(0,q)
+        z = floor(min(self.ground(*at(*v)[:2]) for v in corners)/h)*h
+        eave = z+h*(floors+rng.uniform(.08,.3))
+        b,i = self.batch(d),rng.randrange(len(m.walls))
+        roof = rng.choice(m.roofs)
+        seen = [self.lens.see(*at(*v,eave)) for v in corners]
+        self.roofs.append((d,min(u for u,_ in seen),max(u for u,_ in seen),max(t for _,t in seen)))
+        for (s,t),(k,o) in zip(corners[:2]+corners[3:],corners[1:3]+corners[:1]):
+            b.add([at(s,t,z-1.4*h),at(k,o,z-1.4*h),at(k,o,eave),at(s,t,eave)],[(0,1,2,3)],m.walls[i])
+        rise = style['rise']*w
+        top,low = eave+rise,.12*h
+        b.face([at(0,q,eave-low),at(0,.1*h,eave-low),at(w/2,.1*h,top),at(w/2,q,top)],roof)
+        b.face([at(w,.1*h,eave-low),at(w,q,eave-low),at(w/2,q,top),at(w/2,.1*h,top)],roof)
+        tall = rise+.3*h
+        half = [(a*w,v*tall) for a,v in GABLES[kind]]
+        ring = [(w/2+a,v) for a,v in half]+[(w/2-a,v) for a,v in half[::-1] if a]
+        b.face([at(s,0,eave+v) for s,v in ring],m.plain[i])
+        # Farther back the copings thin out, or the skyline would flicker.
+        coping,k = (.17,.15,.1)[m.k]*h,.05*h
+        for (a,v),(r,y) in zip(half,half[1:]):
+            if kind == 'step' and abs(y-v) > 1e-6:
+                continue
+            for g in (-1,1):
+                if kind == 'step':
+                    edge = [(a+k,v+.5*coping),(r-k,v+.5*coping),(r-k,v-.6*coping),(a+k,v-.6*coping)]
+                else:
+                    edge = [(a+k,v),(r+k,y+.3*coping),(max(0.,r-.9*coping),y-.4*coping),(a-.9*coping,v)]
+                face = [at(w/2+g*s,-.04*h,eave+o) for s,o in edge]
+                b.face(face if g < 0 else face[::-1],white)
+        if kind == 'step':
+            b.face([at(w/2+s,-.04*h,eave+o) for s,o in ((-.15*w,tall-.5*coping),(.15*w,tall-.5*coping),
+                                                        (.15*w,tall+.6*coping),(-.15*w,tall+.6*coping))],white)
+        b.face([at(s,-.04*h,eave+o) for s,o in ((0,-.1*h),(w,-.1*h),(w,.06*h),(0,.06*h))],white)
+        # Attic hatch under the hoisting beam.
+        b.face([at(w/2+s,-.05*h,eave+o) for s,o in ((-.2*p,.3*h),(.2*p,.3*h),(.2*p,.95*h),(-.2*p,.95*h))],'smoke')
+        if rng.random() < .7:
+            b.block(*at(rng.choice((.3,.7))*w,q*rng.uniform(.4,.8),top-.2*h),.3*p,.3*p,1.1*h,rng.choice(self.stacks))
+
+
+def side(a,u,v):
+    """A point u along and v out from side a of a square tower. Side 0 looks towards the viewer."""
+    return u*cos(a*pi/2)+v*sin(a*pi/2),u*sin(a*pi/2)-v*cos(a*pi/2)
+
+
+def opening(b,a,out,u,z,w,h,mat):
+    pts = [(-w/2,0),(w/2,0)]+[(w/2*cos(i*pi/6),h-w/2+w/2*sin(i*pi/6)) for i in range(7)]
+    b.face([(*side(a,u+p,out),z+q) for p,q in pts],mat)
+
+
+def dial(b,a,out,z,r,face='Dial blue'):
+    for k,(size,mat) in enumerate(((1.,'Capping'),(.9,face))):
+        b.face([(*side(a,size*r*cos(i*pi/10),out+.012*(k+1)),z+size*r*sin(i*pi/10)) for i in range(20)],mat)
+    for i in range(12):
+        t = i*pi/6
+        b.face([(*side(a,r*(q*cos(t)-p*sin(t)),out+.04),z+r*(q*sin(t)+p*cos(t)))
+                for q,p in ((.62,-.045),(.82,-.045),(.82,.045),(.62,.045))],gold)
+    for t,l in ((.65,.46),(2.2,.66)):
+        b.face([(*side(a,r*(q*cos(t)-p*sin(t)),out+.045),z+r*(q*sin(t)+p*cos(t)))
+                for q,p in ((-.1,-.04),(l,-.04),(l,.04),(-.1,.04))],gold)
+
+
+def westertoren(h):
+    """Brick shaft, three grey stone tiers that step back, a red dial and the emperor's blue crown."""
+    b = city_parts()
+    w = .136*h
+    stone,pale = 'a59c8f','d3cabb'
+    b.block(0,0,.25*h,w,w,.5*h,'Merchant')
+    for i in (-1,1):
+        for j in (-1,1):
+            b.block(i*.47*w,j*.47*w,.25*h,.1*w,.1*w,.5*h,'Capping')
+    for z,t,o in ((.2,.01,1.08),(.36,.01,1.08),(.497,.022,1.18)):
+        b.block(0,0,z*h,o*w,o*w,t*h,'Capping')
+    for a in range(4):
+        for u in (-.13,.13):
+            opening(b,a,.505*w,u*w,.4*h,.15*w,.075*h,'smoke')
+        opening(b,a,.505*w,0,.26*h,.16*w,.05*h,'smoke')
+        opening(b,a,.505*w,0,.12*h,.16*w,.05*h,'smoke')
+    # Each tier: its floor, height and width.
+    for k,(z,t,s) in enumerate(((.508,.122,.84),(.642,.118,.65),(.772,.092,.47))):
+        s *= w
+        b.block(0,0,(z+.5*t)*h,.78*s,.78*s,t*h,stone)
+        for a in range(4):
+            if k:
+                opening(b,a,.4*s,0,(z+(.055 if k == 1 else .012))*h,.34*s,(t-(.07 if k == 1 else .03))*h,'curtain')
+            else:
+                opening(b,a,.4*s,0,(z+.02)*h,.4*s,(t-.04)*h,'8d8478')
+                b.face([(*side(a,.09*s*cos(i*pi/4),.41*s),(z+.06)*h+.11*s*sin(i*pi/4)) for i in range(8)],'Emperor blue')
+            for u in (-.31,.31,.45):
+                b.vertical(*side(a,u*s,.45*s),(z+.006)*h,(z+t-.008)*h,.05*s,pale,n=5)
+        b.block(0,0,(z+t-.002)*h,1.2*s,1.2*s,.017*h,pale)
+        b.block(0,0,(z+t+.01)*h,.98*s,.98*s,.012*h,lead)
+        for a in range(4):
+            q = side(a,.54*s,.54*s)
+            urn = 'Emperor blue' if k == 0 else pale
+            lathe(b,*q,[((z+t+.006)*h,.04*s),((z+t+.018)*h,.085*s),((z+t+.03)*h,.05*s)],urn,6)
+            lathe(b,*q,[((z+t+.03)*h,.05*s),((z+t+.045)*h,.012*s)],gold,5)
+    for a in range(4):
+        # The dials stand in square frames that break through the cornice.
+        b.block(*side(a,0,.29*w),.672*h,*((.4*w,.1*w) if a%2 == 0 else (.1*w,.4*w)),.062*h,pale)
+        dial(b,a,.345*w,.672*h,.19*w,'a3392c')
+    # The crown: a gilded circlet with points, and blue caps that close in an ogee.
+    r = .035*h
+    lathe(b,0,0,[(.876*h,.6*r),(.881*h,.95*r),(.893*h,.98*r)],gold,12)
+    for i in range(8):
+        a = i*pi/4+pi/8
+        e = [(1.02*r*cos(a+t),1.02*r*sin(a+t),z*h) for t,z in ((-.26,.891),(.26,.891),(0,.907))]
+        b.face(e,gold)
+    curve = [(.891,.86),(.901,1.),(.912,1.06),(.923,.98),(.933,.77),(.941,.5),(.949,.27),(.956,.16)]
+    lathe(b,0,0,[(z*h,q*r) for z,q in curve],'Emperor blue',16)
+    for i in range(8):
+        a = i*pi/4
+        for (z,q),(y,o) in zip(curve[1:],curve[2:]):
+            b.tube((1.01*q*r*cos(a),1.01*q*r*sin(a),z*h),(1.01*o*r*cos(a),1.01*o*r*sin(a),y*h),.07*r,gold,n=4)
+    lathe(b,0,0,[(.954*h,.12*r),(.96*h,.32*r),(.968*h,.32*r),(.974*h,.1*r)],gold,8)
+    b.tube((0,0,.97*h),(0,0,h),.06*r,gold,n=4)
+    b.face([(.05*r,0,.983*h),(.8*r,0,.98*h),(.8*r,0,.996*h),(.05*r,0,.994*h)],gold)
+    return b
+
+
+def keyser(h,plan=4):
+    """Hendrick de Keyser's towers: a brick shaft and cream lanterns that grow lighter towards the top.
+
+    plan 4 is the Zuiderkerk with its columns and red dials, 8 the stout old Montelbaanstoren.
+    """
+    b,t = city_parts(),pi/8
+    cream,shade = 'f3ecdc','cfc7b6'
+    def ring(rows,mat,n=8):
+        lathe(b,0,0,[(z*h,r*h) for z,r in rows],mat,n,t)
+    def columns(z,y,r,size):
+        for a in range(8):
+            b.vertical(r*h*cos(a*pi/4+t),r*h*sin(a*pi/4+t),z*h,y*h,size*h,cream,n=5)
+    def arches(z,y,r,width,mat):
+        for a in range(8):
+            c,s,o,q = cos(a*pi/4),sin(a*pi/4),r*h*cos(t)+.0015*h,.5*width*h
+            pts = [(-q,z*h),(q,z*h),(q,y*h-q),(.6*q,y*h-.25*q),(0,y*h),(-.6*q,y*h-.25*q),(-q,y*h-q)]
+            b.face([(o*c-u*s,o*s+u*c,v) for u,v in pts],mat)
+    if plan == 4:
+        w = .178*h
+        b.block(0,0,.25*h,w,w,.5*h,'Merchant')
+        for i in (-1,1):
+            for j in (-1,1):
+                b.block(i*.47*w,j*.47*w,.25*h,.1*w,.1*w,.5*h,'Capping')
+        for z,o,q in ((.2,1.06,.01),(.36,1.06,.01),(.482,1.07,.018),(.503,1.17,.018)):
+            b.block(0,0,z*h,o*w,o*w,q*h,'Capping')
+        for a in range(4):
+            opening(b,a,.505*w,0,.39*h,.3*w,.08*h,'Capping')
+            for u in (-.07,.07):
+                opening(b,a,.512*w,u*w,.397*h,.1*w,.062*h,'smoke')
+            for z in (.08,.25):
+                opening(b,a,.505*w,0,z*h,.16*w,.06*h,'smoke')
+            lathe(b,*side(a,.5*w,.5*w),[(.512*h,.045*w),(.53*h,.07*w),(.552*h,.012*w)],cream,5)
+        ring([(.51,.079),(.63,.077)],cream)
+        arches(.527,.61,.0795,.034,shade)
+        columns(.512,.63,.092,.0085)
+        ring([(.628,.106),(.645,.108),(.652,.08)],cream)
+        ring([(.65,.066),(.693,.064)],cream)
+        for a in range(4):
+            b.block(*side(a,0,.058*h),.672*h,*((.062*h,.018*h) if a%2 == 0 else (.018*h,.062*h)),.054*h,cream)
+            dial(b,a,.0675*h,.672*h,.025*h,'b8402f')
+        ring([(.693,.072),(.7,.072),(.708,.056)],'9aa0a4')
+        ring([(.705,.051),(.755,.049)],cream)
+        arches(.715,.746,.0515,.02,'smoke')
+        ring([(.753,.061),(.772,.061)],cream)
+        lantern = .772,.866,.032,.043
     else:
-        for x in (-32.61,-23.62,-14.91,-1.67,12.17,17.89,26.31,32.61):
-            city_tree(x,d+2.79,.73,prng.uniform(6.8,8.36),1.013)
+        ring([(0,.128),(.05,.122),(.502,.112)],'Merchant')
+        for z,r in ((.27,.12),(.375,.117)):
+            ring([(z,r),(z+.009,r)],'Capping')
+        arches(.4,.485,.1135,.05,'6d3a2c')
+        arches(.29,.33,.1165,.022,'Capping')
+        arches(.11,.155,.12,.024,'Capping')
+        ring([(.5,.122),(.518,.122)],cream)
+        w = .15*h
+        b.block(0,0,.557*h,w,w,.08*h,cream)
+        for a in range(4):
+            dial(b,a,.5*w,.558*h,.036*h,'23262c')
+        b.block(0,0,.602*h,1.14*w,1.14*w,.013*h,cream)
+        ring([(.608,.073),(.622,.058)],'9aa0a4')
+        ring([(.615,.057),(.714,.053)],cream)
+        arches(.642,.7,.0565,.024,'smoke')
+        ring([(.712,.067),(.747,.067)],cream)
+        arches(.722,.74,.067,.034,shade)
+        lantern = .747,.84,.027,.037
+    z,y,r,o = lantern
+    # An open lantern, a little cage and the vane.
+    ring([(z,.45*r),(y,.45*r)],'smoke',6)
+    columns(z,y,r,.0062)
+    ring([(y-.004,o),(y+.011,o),(y+.022,.55*o)],cream)
+    ring([(y+.02,.3*o),(y+.034,.62*o),(y+.05,.6*o),(y+.066,.2*o),(y+.08,.1*o)],cream)
+    lathe(b,0,0,[((y+.078)*h,.002*h),((y+.088)*h,.0105*h),((y+.098)*h,.002*h)],gold,6)
+    b.tube((0,0,(y+.09)*h),(0,0,h),.003*h,gold,n=4)
+    b.face([(.003*h,0,.985*h),(.03*h,0,.98*h),(.03*h,0,.996*h),(.003*h,0,.993*h)],gold)
+    return b
+
+
+def centraal(l):
+    """Central Station on its island: two clock towers beside the main hall, long wings, and the train shed."""
+    b = city_parts()
+    brick,trim,roof = 'b4573a','ecd6b0','4b566a'
+    wall = bd.facade(brick,.028*l,.034*l,pane=(.5,.62),frame=trim,lit=.6,glow=1.6)
+    b.block(0,.08*l,-.03*l,1.24*l,.52*l,.06*l,'Quay')
+    for x,w,d,z in ((0,1.,.09,.105),(0,.24,.12,.15),(-.46,.1,.12,.13),(.46,.1,.12,.13),(-.27,.07,.11,.125),(.27,.07,.11,.125)):
+        b.block(x*l,0,z*l/2,w*l,d*l,z*l,wall)
+        b.block(x*l,0,z*l,1.01*w*l,(d+.012)*l,.008*l,trim)
+        frieze(b,x*l,0,[(z*l,1.02*w*l,(d+.016)*l),((z+.45*d)*l,max(.02,w-d)*l,.004*l)],roof)
+    for s in (-1,1):
+        x = .087*s*l
+        b.block(x,-.068*l,.125*l,.05*l,.05*l,.25*l,brick)
+        for z in (.11,.16,.245):
+            b.block(x,-.068*l,z*l,.055*l,.055*l,.007*l,trim)
+        b.block(x,-.0945*l,.21*l,.036*l,.004*l,.036*l,'f6e2ac')
+        opening(b,0,.0945*l,x,.12*l,.018*l,.034*l,'honey')
+        frieze(b,x,-.068*l,[(.248*l,.058*l,.058*l),(.325*l,.006*l,.006*l)],roof)
+        for i in (-1,1):
+            for j in (-1,1):
+                lathe(b,x+i*.024*l,-.068*l+j*.024*l,[(.25*l,.007*l),(.283*l,.001*l)],trim,4)
+        b.tube((x,-.068*l,.32*l),(x,-.068*l,.355*l),.002*l,gold,n=4)
+    # The iron roof over the platforms runs along the water behind the building.
+    arc = [(.09*cos(i*pi/6),.05+.105*sin(i*pi/6)) for i in range(7)]
+    rows = [[((k/8-1)*.42*l,(.16+v)*l,z*l) for v,z in arc] for k in range(17)]
+    for k,(p,q) in enumerate(zip(rows,rows[1:])):
+        b.add(p+q,[(i,i+1,i+8,i+7) for i in range(6)],'9fb1bc' if k%2 else '7f95a3')
+    b.add(rows[0]+rows[-1],[tuple(range(7))[::-1],tuple(range(7,14))],'d5dde0')
+    return b
+
+
+def eye(l):
+    """The film museum across the IJ: white folds that rise to a prow over a band of glass."""
+    b = city_parts()
+    def fold(points,mat):
+        # Along the quay, out from it, and the height, which is drawn a third steeper.
+        b.face([(x*l,y*l,1.3*z*l) for x,y,z in points],mat)
+    white_,shingle = 'fdfbf6','dfe1e2'
+    glass = bd.facade('3c4b56',.021*l,.026*l,pane=(.94,.86),frame='71808a',glass=('2c3d49','7f9dac'),lit=.5,glow=1.7)
+    brow = (-.171,-.13,.096),(-.015,-.11,.13),(.31,-.07,.2),(.5,-.1,.196)
+    edge = (-.171,-.15,.077),(.152,-.16,.096),(.384,-.15,.123),(.476,-.13,.139)
+    back = (-.329,.05,.116),(-.07,.12,.149),(.18,.1,.199)
+    fold([*edge,brow[3],brow[2],brow[1],brow[0]],white_)
+    fold([brow[0],brow[1],brow[2],back[2],back[1],back[0]],'eef0f0')
+    fold([(-.415,-.06,.034),(-.348,-.09,.018),(-.213,-.12,.027),(-.335,-.1,.067),(-.329,-.1,.079),edge[0],brow[0],
+          back[0],(-.402,.0,.107),(-.482,-.02,.095),(-.5,-.03,.061)],shingle)
+    fold([(-.329,-.09,.08),(-.213,-.11,.024),(.06,-.11,.03),(.16,-.14,.097),edge[0]],glass)
+    fold([(.055,-.13,.033),(.268,-.12,.037),(.293,-.12,.085),edge[3],edge[2],edge[1]],white_)
+    fold([(.116,-.135,.038),(.246,-.135,.038),(.25,-.135,.075)],glass)
+    b.block(.03*l,-.02*l,.018*l,.52*l,.16*l,.036*l,glass)
+    b.block(.08*l,-.03*l,.002*l,.86*l,.3*l,.014*l,'cfcac0')
+    return b
+
+
+def adam(h):
+    """The former Shell tower: a pale grid turned over its plinth, with a lit crown."""
+    b = city_parts()
+    r = .15*h
+    b.block(0,0,.06*h,.56*h,.36*h,.12*h,'d4d2cc')
+    b.block(0,-.181*h,.07*h,.5*h,.006*h,.05*h,'honey')
+    wall = bd.facade('c3c9cf',.045*h,.042*h,pane=(.72,.6),frame='eef0f0',glass=('24364a','6d8ba4'),lit=.42,glow=1.5)
+    b.vertical(0,0,.12*h,.8*h,r,wall,n=4)
+    b.vertical(0,0,.8*h,.835*h,.8*r,'smoke',n=4)
+    b.vertical(0,0,.835*h,.95*h,1.1*r,wall,n=4)
+    b.vertical(0,0,.95*h,.962*h,1.14*r,'e8e6e0',n=4)
+    b.vertical(0,0,.962*h,1.*h,.6*r,'c9482f',n=4)
+    return b
+
+
+def nemo(l):
+    """The science museum rises from the harbour like the bow of a green ship."""
+    b = city_parts()
+    # Sections from the bow to the stern: position, height of the deck, half width at the foot and at the deck.
+    hull = [(-.6,.6,.0,.03),(-.5,.585,.05,.12),(-.36,.55,.12,.2),(-.1,.47,.17,.23),(.2,.36,.18,.23),(.5,.24,.17,.2)]
+    for (x0,z0,u0,v0),(x1,z1,u1,v1) in zip(hull,hull[1:]):
+        f0,f1 = (.26 if x == -.6 else .1 if x == -.5 else 0. for x in (x0,x1))
+        for g in (-1,1):
+            for lo,hi,tone in ((0.,.34,'2f7d6a'),(.34,.42,'cfe0d2'),(.42,1.,'57a78f')):
+                q = [(x*l,g*(u+(v-u)*t)*l,(f+(z-f)*t)*l) for x,z,u,v,f,t in
+                     ((x0,z0,u0,v0,f0,lo),(x1,z1,u1,v1,f1,lo),(x1,z1,u1,v1,f1,hi),(x0,z0,u0,v0,f0,hi))]
+                b.face(q if g < 0 else q[::-1],tone)
+        b.face([(x0*l,-v0*l,z0*l),(x1*l,-v1*l,z1*l),(x1*l,v1*l,z1*l),(x0*l,v0*l,z0*l)],'c4b196')
+    x,z,u,v = hull[-1]
+    b.face([(x*l,-u*l,0),(x*l,u*l,0),(x*l,v*l,z*l),(x*l,-v*l,z*l)],'57a78f')
+    b.block(.12*l,-.2*l,.05*l,.5*l,.03*l,.07*l,'honey')
+    b.block(0,0,-.02*l,1.05*l,.5*l,.05*l,'Quay')
+    return b
+
+
+def indiaman(l):
+    """The replica of the Amsterdam, a three-master with furled sails and a high stern."""
+    b = city_parts()
+    plan = ((-.5,-.3),(-.2,-.5),(.25,-.46),(.42,-.24),(.5,0),(.42,.24),(.25,.46),(-.2,.5),(-.5,.3))
+    sheer = (.24,.15,.14,.17,.2,.17,.14,.15,.24)
+    w = .27*l
+    for z0,z1,q,m in ((-.05,.4,.84,'2c2624'),(.4,.66,.95,'d9a545'),(.66,1.,1.,'6b4330')):
+        rings(b,[[(x*l*(1 if q == 1 or x < 0 else .97),y*w*q,k*l*z) for (x,y),k in zip(plan,sheer)] for z in (z0,z1)],m)
+    b.block(-.44*l,0,.25*l,.12*l,.6*w,.06*l,'d9a545')
+    for x,top in ((-.3,.68),(.02,.92),(.3,.76)):
+        b.vertical(x*l,0,.1*l,top*l,.016*l,'8a6238',.008*l,n=5)
+        for z,o in ((.42,.21),(.66,.16),(.86,.1)):
+            b.tube(((x-.6*o)*l,-.8*o*l,z*top*l),((x+.6*o)*l,.8*o*l,z*top*l),.022*l,'f1e8d6',n=5)
+        for g in (-1,1):
+            b.tube((x*l,0,.9*top*l),((x-.06)*l,g*.5*w,.13*l),.004*l,'5a4638',n=3)
+    b.tube((.45*l,0,.18*l),(.7*l,0,.34*l),.012*l,'8a6238',n=4)
+    return b
+
+
+def silodam(l):
+    """Housing on a pier in the IJ, stacked and coloured like a container ship."""
+    b = city_parts()
+    for i in range(7):
+        for j in range(4):
+            tone = ('c8543a','e3c15a','5d7f92','efe6d6','8a4a36','6f8f7a','d98a4a')[(i*3+j*5)%7]
+            b.block((i-3)*l/7,0,(j+.7)*.065*l,l/7.1,.16*l,.062*l,bd.facade(tone,.036*l,.065*l,lit=.4))
+    for i in range(6):
+        b.block((i-2.5)*l/6,0,-.02*l,.03*l,.12*l,.1*l,'8d8a86')
+    return b
+
+
+town = Gordel('Grachtengordel',1613,near=8.,far=100.,top=.432,level=.78,turn=.3,shrink=.42,cell=(18.,15.),
+              storey=1.5,pitch=1.,street=.9,warp=.1,haze=(.03,.42),start=-14.)
+white = bd._matter('efe6d6',town.haze,town.sky,shade=.92,grain=.8)
+
+
+def horizon():
+    def city(u,d,parts,turn=.3,**look):
+        """Stand a landmark at u in the frame, d metres away."""
+        town.put(parts,u/town.lens.scale(d,town.base(d)),d,turn,**look)
+    # The Damrak leads up to the station, the Singel to the EYE, the Oudeschans to the old harbour.
+    town.canal([(4.3,23.),(5.1,33.),(4.9,45.)],4.7)
+    town.canal([(4.9,45.),(4.,60.),(2.6,74.),(1.6,90.)],3.9)
+    town.canal([(-7.6,30.),(-9.4,42.),(-12.2,58.)],4.4)
+    town.canal([(-12.2,58.),(-15.6,72.),(-20.,90.)],3.6)
+    town.canal([(22.2,24.),(20.2,40.),(18.8,55.)],4.2)
+    town.canal([(18.8,55.),(19.4,70.),(20.6,92.)],9.5,elms=1.2)
+    canals = 2,5
+    for j in canals:
+        town.ring(j,5.6)
+    # The Oude Kerk behind its own belfry.
+    town.reserve(7.63,19.06,4.8,4.8,.24).reserve(7.4,12.,5.4,11.)
+    town.put(bd.church(16.,0,wall='brick',roof='slate',nave=.7),12.8,25.5,-1.1,name='Oude Kerk',haze=.03,flood=.15)
+    # Open squares in front of the towers keep their clocks in sight.
+    town.reserve(-15.4,12.5,5.6,19.).reserve(14.9,42.5,4.2,11.,-.05)
+    town.put(westertoren(15.4),-15.6,24.,.18,name='Westertoren',haze=.02,flood=.4)
+    town.put(bd.church(15.,0,wall='brick',roof='slate',nave=.6),-13.4,31.,-.5,name='Westerkerk',haze=.05,flood=.15)
+    city(-2.6,50.,bd.domed(6.9,4.5,wall='d9c7a4',cap='6f8680',wings=1.95,drum=.17),.12,name='Paleis op de Dam',haze=.12,flood=.35)
+    city(6.3,50.,keyser(9.8,8),.3,name='Montelbaanstoren',haze=.08,flood=.4)
+    city(4.8,79.,bd.domed(6.8,3.9,wall='9a7058',cap='56646f',wings=1.2,turrets=2,portico=False),.35,
+         name='Sint-Nicolaaskerk',haze=.16,flood=.35)
+    city(13.4,38.,keyser(12.6,4),.25,name='Zuiderkerk',haze=.05,flood=.4)
+    city(-15.6,42.,bd.church(10.4,2,wall='redbrick',roof='slate',cap='slate',head='spire',crossing='tower'),.7,
+         name='Posthoornkerk',haze=.1,flood=.3)
+    city(-11.4,60.,bd.church(8.4,0,wall='brick',roof='redtile',crossing='turret',nave=.5,cap='5d6a75'),.9,
+         name='Noorderkerk',haze=.14,flood=.2)
+    city(17.6,70.,bd.church(8.6,1,wall='brick',roof='slate',cap='slate',head='needle'),.8,name='Oostelijke kerk',haze=.2,flood=.3)
+    for x,d,r in town.elm:
+        town.tree(x,d,r)
+    def kinds(x,d):
+        if town.row(x,d) in canals:
+            return None
+        return 'old' if town.rng.random() < .82 or d < 40 else 'quarter'
+    town.fill(kinds=kinds,where=lambda x,d: behind(x)+1.5 < d < 85.,
+              old=('step','neck','bell','spout','neck','gable'),rise=.72,floors=(3,4,4,5),roof=('gable','hip','mansard'),
+              walls=('6b4034','8c4a36','54382f','a0563a','7a3f30','a58a72','5d4a40'),
+              roofs=('8c4a3a','a2553f','4a4f5c','5b5f6b','74504a','b0603f'),
+              lit=.34,lamps=5,apron=.5,leafy=.45)
+    town.stats()
+
+    bay = bd.water('Het IJ',near=84.,far=150.,level=town.base(84.)-.6,top=.404,haze=(.1,.36),glitter=2.)
+    noord = bd.plain('Waterland',31,near=150.,far=214.,level=bay.base(150.)+.1,top=.3945,haze=(.3,.6),paint=130.,fill=False)
+    def afloat(u,d,parts,turn=0.,**look):
+        bd.put(parts,look.pop('name'),u/bay.lens.scale(d,bay.base(d)),d,bay.base(d)+look.pop('lift',0.),turn,**look)
+    afloat(.5,93.5,centraal(17.),.05,name='Centraal Station',haze=.2,flood=.3,lift=.7)
+    afloat(8.,88.,nemo(6.6),.42,name='NEMO',haze=.14,flood=.25,lift=.2)
+    afloat(8.7,75.,indiaman(5.4),2.6,name='VOC-schip Amsterdam',haze=.08,lift=1.5)
+    afloat(-9.4,97.,silodam(7.),.2,name='Silodam',haze=.2,lift=.4)
+    for u,d,l,kind,turn,hull in ((4.6,112.,4.4,'ferry',.15,'2b5f9a'),(-1.6,122.,4.4,'ferry',3.3,'2b5f9a'),
+                                 (12.6,108.,10.,'cruise',.1,'f4f1ea'),(-7.9,112.,1.7,'sail',.5,None),
+                                 (7.4,118.,1.8,'sail',2.6,None),(-14.,122.,10.,'cargo',3.,'7a2f2a'),(5.9,132.,1.7,'sail',.2,None)):
+        look = dict(hull=hull) if hull else {}
+        afloat(u,d,bd.ship(l,kind,**look),turn,name=f'IJ {kind} {d:.0f}',haze=bay.air(d)*.7,paint=True)
+
+    def across(u,top,parts,turn=0.,**look):
+        x,d = noord.spot(u,top)
+        bd.put(parts,look.pop('name'),x,d,noord.ground(x,d),turn,paint=True,**look)
+    across(-5.,.4032,eye(9.),.1,name='EYE',haze=.12,flood=.4)
+    across(-3.2,.4026,adam(4.3),.5,name="A'DAM Toren",haze=.16,flood=.2)
+    across(-1.2,.4015,bd.windmill(2.6),.3,name="Molen d'Admiraal",haze=.24)
+    across(-11.2,.4028,bd.crane(5.2,'slewing',tone='6b7f8a'),.2,name='NDSM-kraan',haze=.22)
+    for u,turn in ((-15.6,.1),(-14.,.3)):
+        across(u,.402,bd.crane(4.,'harbour',tone='3c6e8f'),turn,name=f'Havenkraan {u}',haze=.3)
+    across(-18.4,.4,bd.chimney(5.,steam=2.4),name='Hemweg',haze=.34)
+    bd.put(bd.bridge(17.,1.7,'arch',tone='c9d0d2'),'Schellingwouderbrug',12.6/bay.lens.scale(147.,bay.base(147.)),147.,
+           bay.base(147.),-.12,haze=.34,paint=True)
+    for u,top,h in ((5.4,.3952,3.),(6.7,.3956,3.2),(8.3,.3951,2.9),(9.9,.3955,3.1),(17.2,.3956,3.2),(19.4,.3953,3.),
+                    (-9.6,.3952,3.),(-12.7,.3956,3.2),(-17.,.3952,3.),(-20.4,.3955,3.2)):
+        across(u,top,bd.turbine(h,angle=.4+u),.2,name=f'Windturbine {u}',haze=.4)
+    def shore(x,d):
+        if d > 163:
+            return noord.farmland(x,d)
+        return 'industry' if x < -26 else 'villas' if noord.rng.random() < .6 else 'estate'
+    noord.fill(kinds=shore,paving='93905a',lamps=0,glow=.12,leafy=.55,slabs=(3,4,5),
+               roofs=('a65a41','8c4c3a','74504a'),walls=('efe6d6','e6d3b0','d9b48e'))
+
+
+group('12  •  Grachtengordel tot Waterland')
+horizon()

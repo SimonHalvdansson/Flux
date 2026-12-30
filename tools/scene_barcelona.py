@@ -1282,7 +1282,7 @@ def street_trees(x, d, seed):
                   2 if near and d<0. else 1)
 
 
-def walkway(f, d, points, width, paths):
+def walkway(f, d, points, width, paths, height=.116):
     pairs = []
     for i, (x, v) in enumerate(points):
         ax, av = points[max(0, i-1)]
@@ -1291,7 +1291,7 @@ def walkway(f, d, points, width, paths):
         scale = width/max(.001, 2.*sqrt(u*u+w*w))
         pairs.append(((x+w*scale, v-u*scale), (x-w*scale, v+u*scale)))
     for (p0, q0), (p1, q1) in zip(pairs, pairs[1:]):
-        paving(f, d, [p0, p1, q1, q0], 'Garden walk', .116)
+        paving(f, d, [p0, p1, q1, q0], 'Garden walk', height)
     for (x0, y0), (x1, y1) in zip(points, points[1:]):
         dx, dy = x1-x0, y1-y0
         paths.reserve((x0+x1)/2, (y0+y1)/2, sqrt(dx*dx+dy*dy), width,
@@ -1310,7 +1310,7 @@ def garden(x, d, seed, sunny):
                             for j in range(27)], .439, paths)
         end = 1.26 if sunny else 0.
         walkway(ground, d, [(side*(end+(5.044-end)*j/13.), side*.436*sin(pi*j/13.))
-                            for j in range(14)], .446, paths)
+                            for j in range(14)], .446, paths, .111)      # below the bowed walks it crosses
     for i in range(32):
         a, b = 2*pi*i/32., 2*pi*(i+1)/32.
         band = [(rad*cos(theta), rad*sin(theta)) for theta, rad in

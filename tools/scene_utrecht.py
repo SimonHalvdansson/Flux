@@ -1,8 +1,10 @@
 """Utrecht. The Domtoren and Oudegracht, with cafés on the medieval wharves."""
-from math import cos, exp, pi, radians, sin, sqrt
+from math import cos, pi, radians, sin, sqrt
 from random import Random
 
 from city_districts import District
+from city_kit import city_parts
+from civic import lathe
 from country_homes import Frame, finish, haze, leaf
 from hillside import aim_camera, color, focus, foliage, key, moments
 
@@ -10,6 +12,7 @@ pitch, distance, target = 12.127, 231.471, 5.343
 angle = radians(pitch)
 aim_camera(xyz(0., -distance*cos(angle), target+distance*sin(angle)), pitch, 467.)
 sc['orbit_target'] = tuple(xyz(0., 0., target))
+import backdrop as bd
 origin, turn = (-2.789,.191), 26.191
 cs, sn = cos(radians(turn)), sin(radians(turn))
 high, low = 1.273, .183
@@ -585,7 +588,8 @@ def quays():
             grid_mesh(name,n,112,level,'Cobble' if at_quay else 'Pavement')
         for x,base,top,tint in ((channel,-.411,low,'Grey stone'),
                                 (edge,low-.01,high,'Wharf brick')):
-            for w,z,h,mat in ((.0,base,top-base,tint),(.051,top-.087,.088,'Pale courses'),
+            # The coping stands a little proud and the wall ends under it. Level with the paving they would flicker on the phone.
+            for w,z,h,mat in ((.0,base,top-base-.03,tint),(.051,top-.087,.1,'Pale courses'),
                               (.02,top-.163,.073,'Old stone' if x==channel else 'Spiegel')):
                 for near in (False,True):
                     frame = bend if near else city
@@ -721,61 +725,242 @@ def rondvaart():
     boot(city.child(-.117,-4.294,.0,-86.211,'Rondvaartboot'))
 
 
-def elevation(py,d):
-    return target+(py*(distance+d*cos(angle))-focus*d*sin(angle))/(
-        focus*cos(angle)+py*sin(angle))
+def stadskantoor(h):
+    """The city offices: two white slabs, shifted along each other and tied together by a bridge."""
+    b = city_parts()
+    wall = bd.facade('f4f2ee',.07*h,.05*h,pane=(1.1,.4),frame='ffffff',glass=('3f5268','8fa6ba'),lit=.42)
+    for x,d in ((-.21,-.07),(.21,.09)):
+        b.block(x*h,d*h,.5*h,.2*h,.46*h,h,wall)
+        b.block(x*h,d*h,1.004*h,.17*h,.4*h,.02*h,'c9cdd2')
+    b.block(.0,.01*h,.62*h,.24*h,.2*h,.1*h,wall)
+    b.block(.0,.0,.09*h,.78*h,.62*h,.18*h,wall)
+    return b
 
 
-def grade(x,d):
-    """Low-lying land. Keep the distant roofline behind the clock balcony."""
-    start = 26.137
-    t = min(1.,max(.0,(d-start)/29.))
-    k = focus/(distance+start*cos(angle)-(high-target)*sin(angle))
-    low = ((high-target)*cos(angle)+start*sin(angle))*k
-    u = x*focus/(distance+d*cos(angle))
-    p = 1.891+.093*sin(.463*u+.051*d)-.317*exp(-((u-2.511)*.241)**2)
-    return elevation((1.-t)*low+t*p,d)+t*(.073*sin(.79*x+.317*d)+.117*cos(.821*x-.417*d))
+def rabotoren(h):
+    """Two round towers of teal glass that lean on each other, which the city calls its binoculars."""
+    b = city_parts()
+    wall = bd.facade('5f9390',.05*h,.036*h,pane=(1.1,.66),frame='a9c4c0',glass=('2f6468','86b9b5'),lit=.4)
+    for x,d,top in ((-.15,.02,.84),(.13,-.02,1.)):
+        for z0,z1,r0,r1 in ((.0,.7*top,.158,.158),(.7*top,.93*top,.158,.146)):
+            b.vertical(x*h,d*h,z0*h,z1*h,r0*h,wall,r1*h,n=18)
+        b.vertical(x*h,d*h,.93*top*h,top*h,.146*h,'d3dad8',.12*h,n=18)
+    b.block(-.02*h,.03*h,.4*h,.2*h,.22*h,.8*h,wall)
+    b.block(.0,.0,.03*h,.95*h,.5*h,.06*h,'b9c0c0')
+    return b
+
+
+def tivoli(h):
+    """TivoliVredenburg, a glass box behind a grey screen of white discs, with a red edge under its roof."""
+    b = city_parts()
+    screen = bd.facade('50545b',.062*h,.054*h,pane=(.64,.64),frame='50545b',glass=('dcdedc','f6f5f0'),lit=.3,glow=.9)
+    glass = bd.facade('6f7980',.1*h,.07*h,pane=(.94,.9),frame='98a2a8',glass=('48565f','a3b3bb'),lit=.35)
+    b.block(.0,.0,.13*h,1.42*h,1.3*h,.26*h,glass)
+    b.block(.0,.02*h,.6*h,1.5*h,1.36*h,.7*h,glass)
+    b.block(.0,-.68*h,.62*h,1.56*h,.05*h,.76*h,screen)
+    b.block(.0,.02*h,.965*h,1.53*h,1.38*h,.035*h,'b23b2c')
+    b.block(.0,.0,.994*h,1.59*h,1.45*h,.024*h,'c6cacc')
+    b.block(.25*h,.2*h,1.03*h,.6*h,.5*h,.07*h,'aab0b4')
+    return b
+
+
+def neudeflat(h):
+    """The tower block on the Neude: white bands round a many-sided plan, a dark top floor and a mast."""
+    b = city_parts()
+    bands = bd.facade('eceae4',.1*h,.0665*h,pane=(1.1,.46),frame='f6f5f1',glass=('38424c','8f9ca7'),lit=.42)
+    plan = [(-.2,-.05),(-.12,-.16),(.14,-.18),(.21,-.08),(.21,.1),(.12,.17),(-.14,.17),(-.2,.07)]
+    def storeys(z0,z1,size,mats):
+        for i,(x,d) in enumerate(plan):
+            u,v = plan[(i+1)%8]
+            b.face([(size*x*h,size*d*h,z0*h),(size*u*h,size*v*h,z0*h),(size*u*h,size*v*h,z1*h),(size*x*h,size*d*h,z1*h)],
+                   mats[i%2])
+    storeys(.0,.925,1.,(bands,bands))
+    storeys(.925,.965,.92,('3b3f45','3b3f45'))
+    storeys(.965,.98,1.03,('d9d7d1','d9d7d1'))
+    b.face([(1.03*x*h,1.03*d*h,.98*h) for x,d in plan],'8f8a82')
+    b.block(-.13*h,.08*h,.99*h,.12*h,.14*h,.06*h,'70747a')
+    b.vertical(-.05*h,.02*h,.98*h,1.16*h,.004*h,'8f9499',n=4)
+    return b
+
+
+def postkantoor(h):
+    """The post office on the Neude: brown brick in two masses under steep roofs of dark glazed tiles."""
+    b = city_parts()
+    for x,d,w,l,z,top in ((-.12,.1,1.3,.98,.6,1.),(.52,-.06,.7,1.12,.54,.9)):
+        x,d,w,l,z,top = (v*h for v in (x,d,w,l,z,top))
+        b.block(x,d,.5*z,w,l,z,'8d6b4c')
+        for i in range(round(w/(.17*h))):
+            b.block(x-.5*w+(i+.5)*.17*h,d-.505*l,.5*z,.07*h,.02*h,.62*z,'honey' if i%3 else 'smoke')
+        b.block(x,d,z+.01*h,1.04*w,1.04*l,.03*h,'cdbb9b')
+        a,c = .53*w,.53*l
+        b.add([(x-a,d-c,z+.02*h),(x+a,d-c,z+.02*h),(x+a,d+c,z+.02*h),(x-a,d+c,z+.02*h),
+               (x-.45*a,d,top),(x+.45*a,d,top)],[(0,1,5,4),(1,2,5),(2,3,4,5),(3,0,4)],'62504c')
+        b.block(x+.2*w,d-.2*l,top-.1*h,.07*h,.09*h,.2*h,'8d6b4c')
+    return b
+
+
+def stellingmolen(h):
+    """Rijn en Zon, a tall brick tower mill. The stage from which the sails are set runs round its waist."""
+    b = city_parts()
+    lathe(b,0,0,[(.0,.15*h),(.45*h,.108*h),(.74*h,.076*h)],'b5663f',12)
+    lathe(b,0,0,[(.4*h,.112*h),(.455*h,.185*h),(.47*h,.185*h)],'4a4038',12)
+    lathe(b,0,0,[(.485*h,.187*h),(.497*h,.187*h)],'efe9dc',12)
+    lathe(b,0,0,[(.74*h,.088*h),(.79*h,.082*h),(.83*h,.05*h),(.845*h,.01*h)],'3f4a44',10)
+    for z,a in ((.12,-.3),(.12,.5),(.28,.1),(.6,-.1)):
+        r = (.15-.093*z)*h
+        b.face([(r*sin(a+u),-r*cos(a+u),(z+v)*h) for u,v in ((-.12,0),(.12,0),(.12,.06),(-.12,.06))],'efe9dc')
+    y,z = -.125*h,.775*h
+    b.tube((0,0,z),(0,y,z),.014*h,'iron',n=5)
+    for k in range(4):
+        a = .42+k*pi/2
+        def at(t,u):
+            return (t*cos(a)-u*sin(a))*h,y,z+(t*sin(a)+u*cos(a))*h
+        b.tube(at(0,0),at(.37,0),.0075*h,'efe9dc',n=4)
+        vane = [at(.07,.004),at(.37,.004),at(.37,.062),at(.07,.062)]
+        b.face(vane,'d8d2c4')
+        b.face(vane[::-1],'d8d2c4')
+    return b
+
+
+class Binnenstad(bd.City):
+    """A kit city whose canals carry the water of the Oudegracht."""
+    def _water(self, way, half, drop):
+        if not hasattr(self,'wet'):
+            self.wet = material('Fjord').copy()
+            self.wet.name = 'Oudegracht • haze'
+            bd._fade(self.wet,self.haze,self.sky)
+        def at(p, o):
+            x,d = p[0]-p[3]*o,p[1]+p[2]*o
+            return x,d,self.base(min(self.far,max(self.near,d)))-drop*self.size(d)
+        for p,q in zip(way,way[1:]):
+            if self.near<=p[1]<=self.far and self.near<=q[1]<=self.far:
+                self.batch(p[1],'river').face([at(p,-half),at(q,-half),at(q,half),at(p,half)],self.wet)
+
+
+def dakramen(town):
+    """Attic windows on the slopes that face the viewer. The roofs hide the lit fronts behind them."""
+    rng = Random(1122)
+    glows = []
+    for tone in ('ffb765','ffcf8c','ffa24f'):
+        mat = bd._spark(tone,4.6,town.haze,town.sky).copy()
+        mat.name = f'Distance • attic {tone}'
+        mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = color('a78d86')
+        glows.append(mat)
+    b = city_parts()
+    for d,left,right,eave in town.roofs:
+        if rng.random()>.78:
+            continue
+        k = town.size(d)
+        q = d-.95*k
+        x,z = town.lens.at(rng.uniform(.8*left+.2*right,.2*left+.8*right),eave-rng.uniform(.0014,.0046)*k,q)
+        w,h = .07*k**.6,.085*k**.6
+        b.face([(x-w,q,z-h),(x+w,q,z-h),(x+w,q,z+h),(x-w,q,z+h)],rng.choice(glows))
+    b.draw('Noordelijke binnenstad • dakramen',0.,0.,0.)
 
 
 def horizon():
-    rng = Random(1719)
-    surface('Weide','677440',.731,texture=('3c532b',(2.1,2.3,2.1),.039))
-    haze(['Weide'],27.,67.,.597)
-    def suburb(i,j):
-        x,d = (i-81)*.847,26.133+j*.931
-        return xyz(x,d,grade(x,d))
-    grid_mesh('Valley • Sticht',162,73,suburb,'Weide')
-    far = Frame('Valley • Grachtengroen')
-    for j in range(11):
-        dist = 28.541+3.337*j
-        town = District('Valley • Utrecht %d'%j,1345+j,.269+.039*j)
-        x = -57.441+rng.uniform(-1.713,1.91)
-        while x<57.:
-            w,b = rng.uniform(1.231,2.891),rng.uniform(1.281,2.191)
-            u,d = x+.5*w,dist+rng.uniform(-.159,.193)
-            gap = rng.uniform(.173,.461+.076*j)
-            x += w+gap
-            z = grade(u,d)-.394
-            h = rng.uniform(1.913,3.166)-.081*j
-            style = rng.choice(('front','hip','gable','front','gable'))
-            wall = rng.choice(('cream','brick','redbrick','white','brick','stone'))
-            roof = rng.choice(('slate','tile','redtile','slate','tile','redtile'))
-            town.house(u,d,z,w,b,h,3,wall,roof,rng.uniform(-.367,.313),
-                       style=style,rise=rng.uniform(.461,.794),bays=max(2,round(w*1.67)),
-                       chimneys=rng.randint(0,1))
-            if rng.random()<.671:
-                p = far.child(x-gap*.5,d,grade(x,d)-.287)
-                kind = rng.choice(('Linden','Elm'))
-                for k in range(6):
-                    a = k*2.399
-                    r = rng.uniform(.317,.651)
-                    p.lump(.469*cos(a),.469*sin(a),1.813-.151*k,r,.89*r,r*1.21,
-                           kind+' leaf %d'%rng.randint(1,5),rng,n=5)
-        if j in (2,7):
-            for u in ((-32.,-14.,17.,29.) if j==2 else (-39.,-7.91,24.,42.)):
-                q = u+rng.uniform(-2.137,2.071)
-                town.lantern(q,dist,grade(q,dist),rng.uniform(3.491,5.267),
-                             rng.uniform(.616,.889),'brick','slate',rot=rng.uniform(-.31,.313))
+    """North down the Oudegracht: the old town, the moat in its park, later quarters, polder and Heuvelrug."""
+    town = Binnenstad('Noordelijke binnenstad',1636,near=26.13,far=98.,top=.4315,level=high-.03,
+                      turn=radians(turn),shrink=.4,cell=(9.6,8.),storey=.74,pitch=.52,street=.6,
+                      warp=.15,haze=(.13,.48))
+    def stand(u,d,parts,rot=.3,view=0.,**look):
+        """Put a landmark at u in the frame, d metres away, with a low square of `view` metres before it."""
+        x = u/town.lens.scale(d,town.base(d))
+        if view:
+            town.reserve(x*(1.-.5*view/(d+226.)),d-.5*view,3.4,view)
+        town.put(parts,x,d,rot,**look)
+    def singel(x):
+        return 66.-.0065*x*x
+    # Past the market the canal runs straight away from the viewer, so that its water shows as far as the moat.
+    way = [(-15.3,25.),(-14.3,29.),(-13.1,33.),(-12.9,40.),(-13.2,50.),(-13.6,60.),(-14.1,72.),(-14.9,90.)]
+    for i,width in enumerate((3.8,3.6,3.3,2.95,2.6,2.2,1.8)):
+        town.river(way[i:i+2],width,trees=False)
+    for a,b in ((-64.,-16.6),(-11.1,64.)):
+        xs = [a+(b-a)*i/8. for i in range(9)]
+        town.river([(x,singel(x)) for x in xs],2.4,trees=False)
+    for i,(x,d,w) in enumerate(((-12.93,41.5,3.3),(-13.43,55.,2.7))):
+        k = town.size(d)
+        bd.put(bd.bridge(w+1.9*k,1.12*k,'stone',spans=1,width=1.3*k,stone='a8644c'),f'Oudegracht • brug {i+1}',
+               x,d,town.base(d)-.45*k,.03,haze=town.air(d))
+        town.reserve(x,d,w+3.*k,1.5*k)
+    for x,d,u,v in bd._walk(way,1.9):
+        k = town.size(d)
+        for s in (-1,1):
+            if d>27. and town.rng.random()<.84:
+                o = 1.35*k+1.95*k**.75
+                town.tree(x-s*v*o,d+s*u*o,k*town.rng.uniform(.72,1.))
+    # Zocher's park follows the moat: a belt of tall old trees between the old town and the later quarters.
+    for o,step,share in ((-3.1,.95,.95),(-1.9,1.3,.6),(2.6,1.2,.85),(4.2,1.5,.7)):
+        for i in range(round(104./step)):
+            x = -52.+i*step+town.rng.uniform(-.3,.3)
+            d = singel(x)+o+town.rng.uniform(-.5,.5)
+            # The mills and the water tower beyond the moat look out through gaps in the belt.
+            clear = all(abs(x*town.lens.scale(d)-u)>.66 for u in (-14.2,-.85,8.1))
+            if clear and town.rng.random()<share:
+                town.tree(x,d,town.rng.uniform(.72,1.16))
+    stand(-5.6,60.,bd.church(4.8,1,wall='brick',roof='slate',cap='5d6a75',head='spire',slim=1.15,nave=.7),.7,6.,
+          name='Jacobikerk',haze=.12,flood=.35)
+    stand(-.85,77.,stellingmolen(3.5),.3,8.,name='Molen Rijn en Zon',haze=.16,flood=.25)
+    stand(-3.65,43.5,neudeflat(4.3),.12,5.,name='Neudeflat',haze=.18,flood=.1)
+    stand(-1.9,46.,postkantoor(2.5),.2,5.,name='Postkantoor Neude',haze=.17,flood=.2)
+    stand(4.4,38.,bd.church(7.4,0,wall='brick',roof='slate',crossing='turret',cap='7d9a90',nave=.72),-1.05,5.,
+          name='Willibrordkerk',haze=.12,flood=.15)
+    stand(8.1,69.,bd.tower(3.2,.84,wall='brick',sides=16,top=1.4,head='tent',cap='5d6a75',clock=False),.2,6.,
+          name='Watertoren',haze=.18,flood=.25)
+    stand(14.6,56.,bd.church(4.8,1,wall='brick',roof='slate',cap='5d6a75',head='spire'),.8,6.,
+          name='Sint-Josephkerk',haze=.14,flood=.3)
+    stand(-11.2,50.,tivoli(2.5),.35,5.,name='TivoliVredenburg',haze=.12,flood=.2)
+    stand(-14.2,73.,bd.windmill(3.,wall='6f4a35'),.2,7.,name='Molen De Ster',haze=.2,flood=.25)
+    stand(-8.6,87.,stadskantoor(3.4),.2,7.,name='Stadskantoor',haze=.24,flood=.12)
+    stand(-17.2,84.,rabotoren(3.7),.1,7.,name='Rabotoren',haze=.26,flood=.1)
+    def kinds(x,d):
+        off = abs(d-singel(x)-.6)
+        if off<4.6:
+            return 'park' if off>3. else None
+        if d<singel(x):
+            return 'old' if town.rng.random()<.86 else 'quarter'
+        if d>83. and -7.<x*town.lens.scale(d)<13.:
+            return 'estate' if town.rng.random()<.5 else 'villas'
+        return 'quarter' if town.rng.random()<.45 else 'villas'
+    town.fill(kinds=kinds,old=('gable','gabled','gabled','hip'),roof=('gable','hip','gable'),rise=.44,
+              floors=(2,2,3,3),slabs=(3,4,5),lit=.46,glow=.8,lamps=2,leafy=.55,
+              walls=('b06c52','c08a6c','efe6d6','96584a','d8bc9c','f2ede2','b98a78'),
+              roofs=('cf6d50','d88463','bd5b45','74859a','66707c','8b8f96','7a6660'),
+              trees=('5f7c3e','789447','4c6c3a','8ca553'))
+    town.stats()
+    dakramen(town)
+    # The panes of the larger dormers come without haze and would stand out as black dots.
+    for ob in sc.objects:
+        if ob.name.startswith(town.name+' • blocks'):
+            for slot in ob.material_slots:
+                if slot.material.name=='Town • cool':
+                    slot.material = bd._veiled('cool',.34)
+
+    polder = bd.plain('Vechtstreek',45,near=98.,far=196.,level=town.base(98.)-.04,top=.4122,turn=.12,
+                      cell=(7.,15.),woods=.07,haze=(.28,.54),paint=84.,fill=False)
+    # The Amsterdam-Rhine canal draws a bright line towards the north-west, the Vecht lakes another across it.
+    polder.river([(-25.,92.),(-24.5,110.),(-22.5,135.),(-20.,165.),(-18.5,196.)],5.2,trees=False)
+    polder.river([(-14.,171.),(-6.,173.),(4.,172.),(13.,174.)],7.,trees=False)
+    def far(u,top,parts,rot=0.,**look):
+        x,d = polder.spot(u,top)
+        polder.reserve(x,d,1.,1.)
+        bd.put(parts,look.pop('name'),x,d,polder.ground(x,d),rot,paint=True,**look)
+    for u in (-13.4,-12.6):
+        far(u,.4175,bd.chimney(2.9 if u<-13. else 2.5,steam=1.6),name=f'Lage Weide {u}',haze=.42)
+    for u,h in ((-20.,2.8),(-18.3,2.9),(-10.6,2.8),(-6.9,2.6),(-4.6,2.7),(12.4,2.6),(17.8,2.7)):
+        far(u,.4152,bd.turbine(h,angle=.3+u),.2,name=f'Windmolen {u}',haze=.46)
+    for u,top,h in ((-3.7,.4172,1.5),(2.6,.4186,1.7),(9.6,.4166,1.4),(-15.6,.4178,1.6),(16.2,.4182,1.6)):
+        far(u,top,bd.church(h,1,wall='brick',roof='slate',cap='5d6a75',head='needle',storeys=2),.8,
+            name=f'Dorpskerk {u}',haze=.42)
+    far(5.6,.4142,bd.tv_tower(3.8,mast='b06a5c'),name='Zendtoren Hilversum',haze=.5)
+    def land(x,d):
+        kind = polder.farmland(x,d)
+        return 'villas' if kind=='village' else kind
+    polder.fill(kinds=land,paving='8fa062',lamps=0,glow=.1,leafy=.3,
+                crops=('86ab4a','98bc55','a9c862','74993f','b4c96c','c9c878'),
+                roofs=('b5654a','9c5644','7c5650'),walls=('efe6d6','e6d3b0','d9b48e'))
+    bd.hills('Utrechtse Heuvelrug',[(-24.,.1),(-14.,.08),(-6.,.1),(0.,.16),(4.,.3),(8.,.46),(12.,.58),(17.,.7),(21.,.62),(24.,.74)],
+             d=204.,foot=.4122,haze=.52)
 
 
 def flowerbox(f,w,rng):

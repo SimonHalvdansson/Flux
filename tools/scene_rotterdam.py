@@ -878,7 +878,8 @@ for u in [-1,1]:
         x = 11.714*j
         for p in range(8):
             street.block(x+(p-3.5)*.161,u*2.092,.769,.076,2.416,.039,tufa)
-        street.block(x,0,.771,1.247,.989,.032,walk)
+        if u > 0:
+            street.block(x,0,.771,1.247,.989,.032,walk)
 street.draw('Ground cover • fietspad',*origin,0,bearing)
 
 for j in range(-14,15):

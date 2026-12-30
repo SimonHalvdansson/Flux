@@ -1,12 +1,22 @@
-"""A late-autumn view over the Old Town to Edinburgh Castle."""
+"""A late-autumn view over the Old Town to Edinburgh Castle.
+
+The camera stands above Victoria Street and looks due west, bearing 270 degrees: the Half Moon Battery and
+the palace face it, the Royal Mile with St Giles' and the black steeple of the Tolbooth Kirk (The Hub) comes
+down on the right, and the south lies on the left. The sun sets left of the castle, as it does in November.
+Behind the rock, from the left: the Pentland Hills, the steeples of Bruntsfield and the West End, Corstorphine
+Hill, the New Town above Princes Street, the Firth of Forth with its bridges and the Ochil Hills.
+"""
 
 from hillside import aim_camera, color, foliage, key, moments, palettes
-from math import atan, hypot, tan
+from math import atan, hypot, sqrt, tan
 from random import Random
+
+import numpy as np
 
 # Look over the curved shopfronts to the battlements on Castle Rock.
 # The street, town houses and palace share the same 1:4 miniature scale.
 aim_camera(xyz(0,-188.179,60.782),15.8)
+import backdrop as bd   # reads the camera
 east_axis=xyz(1,0,0)
 north_axis=xyz(0,1,0)
 bend=-.317
@@ -185,57 +195,7 @@ def saltire(x,d,z,h,w=None):
          anchor+xyz(w*.517,0,h-w*.341))
 
 
-def ridges():
-    from mathutils.noise import noise
-    for layer in range(3):
-        # Soft interlocking shoulders with heather, shallow gullies and a few
-        # broken tree lines. The scale of the folds increases towards the town.
-        vs,fs,values=[],[],[]
-        # The hills are much farther away than the castle. Continue both
-        # shoulders past the phone crop so they stay behind it on an orbit.
-        count,rows=1781,18
-        def field(x,y):
-            return noise((x,y,layer*.936+13.91))
-        for i in range(count):
-            x=(i-(count-1)/2)/18.7
-            phase=x+2.89*layer
-            y=8.528-layer*1.089+.46*sin(phase*.317)+.196*cos(phase*.73)
-            y+=.81*field(.23*x,.18)+.277*field(.817*x,1.27)+.117*field(3.1*x,2.96)
-            y+=.51*exp(-((phase-8)/4)**2)
-            y+=(.015+layer*.039)*field(28*x,1.821)
-            for j in range(rows):
-                t=j/(rows-1)
-                z=y-t*4.24 if j<rows-1 else -12
-                offset=t*(.841*sin(.64*x+.81*layer)+.63*field(x*.19,t))
-                vs.append(back(x+offset,z,68-layer*9-4.76*t))
-                # Follow the descending drainage lines down the slope.
-                u=x+.472*z+.54*field(.665*x,.275*z)
-                fold=.41*field(.66*u,.44*z)+.245*field(1.89*u,.91*z)
-                grain=.151*field(4.11*u,3.1*z)+.095*field(8.6*u,7.2*z)
-                values.append(max(.46,1.+(fold+grain)*(.88+.17*layer)*(1-t)**2))
-                if i and j:
-                    k=i*rows+j
-                    fs.append((k-rows-1,k-1,k,k-rows))
-        mat=atmosphere('Range • Pentland %d'%layer,[(0,3+layer),(.82,4+layer),(1,5+layer)],1.143)
-        nt=mat.node_tree
-        em=next(n for n in nt.nodes if n.type=='EMISSION')
-        mist=nt.nodes.new('ShaderNodeVectorMath')
-        mist.operation='MULTIPLY'
-        for frame,phase in moments:
-            tint=(.892,1.,1.091)
-            if phase=='day':
-                tint=[(1.,1.,1.014),(1.27,1.06,.944),(1.636,1.145,.89)][layer]
-            key(mist.inputs[1],'default_value',tint,frame)
-        nt.links.new(em.inputs[0].links[0].from_socket,mist.inputs[0])
-        nt.links.new(mist.outputs[0],em.inputs[0])
-        hill=far_mesh('Pentland Hills',vs,fs,mat)
-        hill.parent=sc.objects['Sun and sky']
-        attr=hill.data.attributes.new('Hillside light','FLOAT','POINT')
-        attr.data.foreach_set('value',values)
-
-
 group('10  •  Castle Rock')
-ridges()
 def volcanic(name,warm,shade):
     # Deposit golden gorse on flatter shelves. The high-frequency erosion
     # field breaks up the transition independently of the rock mesh.
@@ -1335,40 +1295,61 @@ def high_kirk():
     detail.emit('Open stone crown')
 
 
-def west_kirk():
-    # A slender Gothic steeple balances the open crown of St Giles'
-    # on the other side of the wider view.
-    group('11  •  West Kirk')
-    tower=Front(-16.628,7.681,-2.51,.118)
-    dark=ashlar('Sooted ashlar','827969','615954','514841',.117)
-    tower.block(0,1.092,2.289,2.29,2.173,5.694,dark)
-    for z in (3.262,4.913,5.114):
-        tower.part(0,1.09,z,2.445,2.32,.136,cap)
-    for face in (tower,tower.end(-1,2.29,2.184),tower.end(1,2.29,2.184)):
+def tolbooth_kirk():
+    # The Hub at the head of the Royal Mile, just right of the castle and
+    # black with soot. Its spire is the tallest of the Old Town.
+    group('11  •  Tolbooth Kirk')
+    f=Front(10.3,4.35,-2.4,.12)
+    soot=ashlar('Sooted ashlar','625a53','48423e','35312f',.117)
+    spire=surface('Sooted spire','4a4644',.8,texture=('2c2a2b',(4.1,4.1,9.3),.017))
+    w,top=1.72,7.04
+    f.block(0,w/2,top/2-.21,w,w,top+.42,soot)
+    # The nave runs west, behind the tower.
+    f.block(0,w+1.9,1.71,2.93,3.84,3.86,soot)
+    detail.shape([f.p(x,d,z) for d in (w,w+3.87) for x,z in ((-1.57,3.6),(1.57,3.6),(0,5.31))],
+                 [(0,3,5,2),(4,1,2,5),(3,4,5)],slate)
+    for z,wide,size in ((2.61,.12,.11),(4.02,.19,.127),(6.83,.24,.104),(7.02,.31,.121)):
+        f.part(0,w/2,z,w+wide,w+wide,size,cap)
+    for face in (f,f.end(-1,w,w),f.end(1,w,w)):
         for side in (-1,1):
-            x=.411*side
-            face.part(x,-.037,4.076,.494,.112,1.012,recess)
-            for j in range(6):
-                face.part(x,-.11,3.631+j*.177,.524,.053,.061,dark)
+            x=.327*side
+            face.part(x,-.024,5.21,.373,.083,1.871,recess)
+            detail.shape([face.p(x-.186,-.066,6.14),face.p(x+.186,-.066,6.14),face.p(x,-.066,6.55)],[(0,1,2)],recess)
+            for j in range(8):
+                face.part(x,-.074,4.43+j*.224,.351,.053,.058,soot)
             for hand in (-1,1):
-                detail.beam(face.p(x+.244*hand,-.083,4.569),
-                            face.p(x,-.115,4.831),.053,cap)
-    for x in (-1.054,1.054):
-        for d in (.097,2.077):
-            p=tower.p(x,d,5.21)
-            detail.beam(p-up*4.736,p+up*.07,.183,dark,7)
-            detail.beam(p,p+up*1.344,.216,slate,7,.009)
-    p=tower.p(0,1.088,5.188)
-    for a,b,r,t,m in [(0,.38,1.072,.931,dark),(.38,.494,1.037,1.062,cap),
-                      (.494,1.16,.946,.787,dark),(1.16,1.243,.853,.839,cap),
-                      (1.243,4.927,.834,.039,slate),(4.926,5.483,.038,.023,gilt)]:
+                detail.beam(face.p(x+.193*hand,-.077,4.27),face.p(x+.193*hand,-.077,6.13),.039,cap,5)
+                detail.beam(face.p(x+.193*hand,-.077,6.12),face.p(x,-.077,6.573),.039,cap,5)
+        face.part(0,-.024,3.31,.411,.079,.914,recess)
+        for hand in (-1,1):
+            detail.beam(face.p(.213*hand,-.071,3.76),face.p(0,-.071,4.),.037,cap,5)
+        for j in range(7):
+            face.part((j-3)*.257,-.021,7.18,.129,.098,.221,cap)
+    for x in (-w/2,w/2):
+        for d in (0,w):
+            p=f.p(x,d,0)
+            detail.beam(p-up*.4,p+up*7.13,.187,soot,8)
+            detail.beam(p+up*7.13,p+up*7.24,.231,cap,8)
+            detail.beam(p+up*7.23,p+up*8.77,.187,spire,8,.012)
+    p=f.p(0,w/2,7.03)
+    for a,b,r,t,m in [(0,.241,.86,.827,cap),(.24,7.21,.797,.037,spire),(7.2,7.67,.031,.017,gilt)]:
         rod(p+up*a,p+up*b,r,m,t,n=8)
+    detail.beam(p+up*7.49-f.x*.154,p+up*7.49+f.x*.154,.021,gilt)
     for i in range(8):
-        radial=xyz(cos(i*pi/4),sin(i*pi/4),0)
-        detail.beam(p+up*1.236+radial*.837,p+up*4.938+radial*.037,.031,lead)
-    gable_window(tower,-2.627,.364,2.774,3.011,1.134)
-    lamp('West Kirk',tower.p(-.539,-2.432,2.788),15.61,1.463,'ffba76',p)
-    detail.emit('West steeple • finials and tracery')
+        ray=f.x*cos(i*pi/4)+f.d*sin(i*pi/4)
+        detail.beam(p+up*.24+ray*.801,p+up*7.21+ray*.039,.029,cap,5)
+    # Gabled lucarnes climb the four sides of the spire that face the town.
+    for z,size in ((.83,1.),(2.71,.63)):
+        r=(.797-.105*z)*.924
+        for i in range(4):
+            face=Front(0,0,0,f.a+i*pi/2)
+            face.o=p+up*z-face.d*r
+            face.part(0,.071,.31*size,.39*size,.27,.62*size,spire)
+            face.part(0,-.071,.29*size,.217*size,.031,.45*size,recess)
+            peak=[face.p(x*size,d,h*size) for d in (-.091,.3) for x,h in ((-.257,.6),(.257,.6),(0,1.05))]
+            detail.shape(peak,[(0,1,2),(0,2,5,3),(1,4,5,2)],cap)
+    lamp('Tolbooth Kirk',f.p(-.84,-2.61,4.1),29.6,1.21,'ffc690',f.p(0,.3,8.4))
+    detail.emit('Tolbooth steeple • finials and tracery')
 
 
 def old_town():
@@ -1669,14 +1650,24 @@ for ob in rock|{ivy}:
     ob.rotation_euler.rotate(crag_rotation)
 
 
+# The West End and the New Town, on ground that falls away behind the rock.
+# The November haze is greyer than the blue air of summer.
+bd.air(day='b3c1d2')
+town=bd.City('West End',1767,near=14.,far=104.,top=.45,level=-3.05,turn=.21,shrink=.4,cell=(10.8,8.2),
+             storey=.7,pitch=.44,street=.6,haze=(.0,.31),start=12.6)
+lens=town.lens
+
+
 # A continuous slope under the town. The cobbled close meets a retaining
-# wall above the gardens, then the ground rolls away towards the Pentlands.
+# wall above the gardens, then the ground rolls away to the New Town.
 def ground(x,d):
     b=(xyz(x,d,0)-market).dot(street_d)
     apron=market.z+2.334+.25*height(4*max(b,-11.875))+.047*min(b+11.875,0.)
     gardens=-2.041-.053*d+.471*sin(.26*x+.13*d)+.233*cos(.28*d-.17*x)
     t=min(1.,max(0.,(b-4.085)/6.114))
-    return apron+(gardens-apron)*t*t*(3-2*t)
+    lie=apron+(gardens-apron)*t*t*(3-2*t)
+    t=min(1.,max(0.,(d-7.4)/6.1))
+    return lie+(town.base(d)-.04-lie)*t*t*(3-2*t)
 
 
 town_start=set(sc.objects)
@@ -1690,7 +1681,7 @@ for j in range(193):
     for i in range(113):
         x=(i-56)*.712
         wall=(market.dot(street_d)+4.18-x*street_d.dot(east_axis))/street_d.dot(north_axis)
-        d=-63.4+(wall+63.4)*j/96 if j<96 else wall+(53.53-wall)*(j-96)/96
+        d=-63.4+(wall+63.4)*j/96 if j<96 else wall+(38.4-wall)*(j-96)/96
         vs.append(xyz(x,d,ground(x,d)))
         if i and j:
             k=len(vs)-1
@@ -1716,7 +1707,7 @@ for tile in (slate,*stone_roofs[3:]):
 sills_far=[lintel,cap,quoin]
 
 
-def terrace(a,b,count,floors,depth=2.41,skyline=False):
+def terrace(a,b,count,floors,depth=2.41,skyline=False,built=True):
     delta=b-a
     angle=atan2(delta.dot(north_axis),delta.dot(east_axis))
     length=delta.length
@@ -1734,25 +1725,26 @@ def terrace(a,b,count,floors,depth=2.41,skyline=False):
         roof=choose(['gable','gable','hip','step','front'] if not skyline else ['hip','gable'])
         wall=choose(town_stone)
         l=depth*rand(.877,1.104)
+        trim,tiles=choose(sills_far),choose(stone_roofs)
+        if not built: continue
         box(xyz(x,d,z-.561),(w,l,1.149),wall,.016,angle-yaw)
         city_house(x,d,z,w,l,h,wall,roof,angle,floors=n,bays=max(2,round(w/.641)),
-                   detail=0 if skyline else 2 if near else 1,door=not skyline,
-                   chimney=2 if w>2.71 else 1,trim_mat=choose(sills_far),
-                   roof_mat=choose(stone_roofs),dormers=round(w/.973) if not skyline else 0,
-                   slate_dormers=True)
+                   detail=2 if near else 1,chimney=2 if w>2.71 else 1,trim_mat=trim,
+                   roof_mat=tiles,dormers=round(w/.973),slate_dormers=True)
 
 
-# The pale Georgian terraces in the distance follow the uneven horizon.
+# The rows beyond the gardens now belong to the town of the backdrop. Only
+# their random numbers are drawn, which keeps every house below as it was.
 for x,d,end,y,count in [(-37,43,-23,39,6),(-22,38,-8,41,6),(-7,42,17,39,9),(18,39,36,45,7),
                          (-37,32,-15,29,8),(-12,31,9,34,9),(10,34,32,29,9)]:
-    terrace(xyz(x,d,0),xyz(end,y,0),count,[2,3,3],2.165,skyline=True)
+    terrace(xyz(x,d,0),xyz(end,y,0),count,[2,3,3],2.165,skyline=True,built=False)
 for x,d,end,y,count in [(-34,22,-18,25,7),(-34,15,-16,19,7),(-29,11,-18,13,5),
                          (17.41,24,32,21,6),(16,18,33,14,7),(17,10,32,11,6),
                          (-29,5,-21,3,3),(-20,3,-12,5,3),(14.31,5,29,3,6),
                          (-15.51,.56,-8.639,1.741,3),(16.12,-1.58,28.54,-4.2,5)]:
-    terrace(xyz(x,d,0),xyz(end,y,0),count,[3,3,4,4,5],2.263)
+    terrace(xyz(x,d,0),xyz(end,y,0),count,[3,3,4,4,5],2.263,built=d<13)
 high_kirk()
-west_kirk()
+tolbooth_kirk()
 primary()
 
 
@@ -1820,11 +1812,9 @@ def path(points,width):
             prev=edge
 
 
-for hand in (-1,1):
-    path([(hand*x,d) for x,d in [(37.,27.348),(24.2,26.471),(16.85,23.127),
-                                   (14.116,18.082),(14.872,11.921),(13.439,7.712),
-                                   (10.662,5.317),(5.21,3.81)]],1.037)
-    path([(hand*x,d) for x,d in [(14.776,13.832),(21.52,14.79),(34.37,12.47)]],.896)
+for hand,n in ((-1,6),(1,4)):
+    path([(hand*x,d) for x,d in [(13.2,26.4),(14.116,18.082),(14.872,11.921),(13.439,7.712),
+                                   (10.662,5.317),(5.21,3.81)][:n]],1.037)
 walk.emit('Garden walks')
 
 # At the foot of Victoria Street small canvas stalls face the open square.
@@ -1890,7 +1880,7 @@ foliage_batch=Details()
 wood=Details()
 
 
-def grove(p,h,w,tone):
+def grove(p,h,w,tone,foliage_batch=foliage_batch,wood=wood):
     fork=p+up*(h*.416)
     wood.beam(p-up*.19,fork,h*.034,bark,6,h*.024)
     for j in range(9):
@@ -1932,7 +1922,9 @@ for i in range(47):
     t=rand(.142,.512)
     p=on_rock(ledge(a,t)-xyz(.173*cos(a),.173*sin(a),.173))
     if abs(p.dot(east_axis))<3 and t>.28: continue
-    grove(p,rand(.741,1.728),rand(.416,.807),choose([0,1,4,4,5]))
+    kirk=abs(p.dot(east_axis)-10.1)<2.2 and p.dot(north_axis)<10.6
+    grove(p,rand(.741,1.728),rand(.416,.807),choose([0,1,4,4,5]),
+          *(Details(),Details()) if kirk else (foliage_batch,wood))
 # The short trees that root directly in rock fissures follow their ledge
 # in the mobile surface bake. Keep the taller park trees independent.
 wood.emit('Ledge scrub • stems')
@@ -1948,11 +1940,15 @@ for x,d,r,n in [(-20.88,7.39,1.63,6),(-12.47,9.173,2.48,14),(-7,4,2.4,10),
         a=rand(0,2*pi)
         radius=r*rand(.124,1.1)
         b,c=x+radius*cos(a),d+radius*sin(a)
+        # No tree grows through the walls of the Tolbooth Kirk.
+        kirk=abs(b-10.2)<2.1 and 3.2<c<10.4
         grove(xyz(b,c,ground(b,c)),rand(1.612,3.437),rand(.697,1.257),
-              choose([tone,tone,0,2,3,5]))
+              choose([tone,tone,0,2,3,5]),*(Details(),Details()) if kirk else (foliage_batch,wood))
+# These trees made way for the town. Drawing them on a spare sheet leaves
+# the random numbers, and with them the trees of the market, unchanged.
 for i in range(109):
     x,d=rand(-33,33),choose([28.1,36.73,47.58])+rand(-.794,.671)
-    grove(xyz(x,d,ground(x,d)),rand(1.184,2.696),rand(.537,1.11),choose([0,4,5]))
+    grove(xyz(x,d,0),rand(1.184,2.696),rand(.537,1.11),choose([0,4,5]),Details(),Details())
 for x,d in [(-16,-4.12),(-10.1,-3.29),(-7.23,1.319),(-2.47,1.519),(7.41,1.44),
             (9.267,-3.991),(14.3,-3.24),(-4.089,-12.74),(5.33,-13.85),(11.63,-12.87),
             (5.642,-19.026),(9.283,-18.681),(-3.471,-18.937),(3.02,-22.808),(12.34,-22.994),
@@ -1960,6 +1956,16 @@ for x,d in [(-16,-4.12),(-10.1,-3.29),(-7.23,1.319),(-2.47,1.519),(7.41,1.44),
             (24.35,-9.263),(27.247,-4.435),(-10.2,-23.901),(-3.381,-12.637)]:
     b,c=plan(on_street(x,d))
     grove(xyz(b,c,ground(b,c)),rand(2.18,3.42),rand(.84,1.3),choose([0,1,2,3,3,5]))
+# Princes Street Gardens below the north face of the rock, the slope of
+# Johnston Terrace on the south side and the limes of the Meadows.
+rng.seed(1902)
+for x,d,r,n in [(12.7,12.6,1.7,6),(15.6,13.6,1.1,4),(12.6,18.4,1.5,5),(15.5,19.7,1.1,4),
+                (12.2,23.8,1.6,5),(15.4,25.6,1.,3),(11.6,29.4,1.8,4),(-14.7,17.2,1.8,5),
+                (-13.8,22.6,1.6,4),(-22.8,18.4,3.1,7),(-27.6,19.1,3.1,7)]:
+    for j in range(n):
+        a,radius=j*2.4+rand(-.5,.5),r*sqrt((j+.6)/n)
+        b,c=x+radius*cos(a),d+1.15*radius*sin(a)
+        grove(xyz(b,c,ground(b,c)),rand(1.4,2.5),rand(.55,.92),choose([0,1,1,2,2,3]))
 wood.emit('Garden trunks')
 autumn_crowns=foliage_batch.emit('Copper beeches and limes')
 autumn_crowns['breeze']=.284
@@ -1976,6 +1982,362 @@ lamp('Palace wash',xyz(-3.53,2.114,11.639),71.4,3.719,'ffcc9c',xyz(-2.109,11.266
 for x,d in [(-.31,-9.18),(1.74,-6.86),(-2.911,-7.814),(-3.71,-13.43)]:
     p=paving(x,d)
     lamp('Market pool',p+up*1.887,3.981,1.193,'ffb366',p)
+
+
+near_town=set(sc.objects)-town_start
+
+# --- West of the castle -------------------------------------------------------
+# Degrees from due west: Hillend 73 and Scald Law 53 left, Barclay Church 37,
+# Heriot's 34, Murrayfield 12, Usher Hall 8 left, St Mary's 0, Clermiston
+# Tower 3, the Caledonian Hotel 4, the bridges 21 to 26, Fettes 34 and the
+# Ochils 28 to 48 right. A degree takes .27 m of the picture on the left and
+# .37 m on the right. What the rock would hide steps out beside it.
+
+
+def lancets(b,x,y,w,rows,mat='smoke'):
+    """Pairs of pointed openings on the four sides of a tower of width w."""
+    for z,h,n in rows:
+        for k in range(4):
+            for i in range(n):
+                bd._pane(b,x,y,k*pi/2,w/2+.012,(i-(n-1)/2)*.42*w,z,.24*w,h,mat,True)
+
+
+def spire(b,x,y,z,w,h,mat,pins=.3):
+    """An octagonal stone spire between four corner pinnacles."""
+    bd.lathe(b,x,y,[(z,.56*w),(z+.05*h,.49*w),(z+h,.012*w)],mat,8,pi/8)
+    for i in (-1,1):
+        for j in (-1,1):
+            bd.lathe(b,x+.44*w*i,y+.44*w*j,[(z-.12*h,.11*w),(z+.07*h,.11*w),(z+pins*h,.008*w)],mat,6)
+    b.vertical(x,y,z+.97*h,z+1.06*h,.018*w,'d9a441',n=4)
+
+
+def pitched(b,x,y,w,l,z,h,roof,wall,along=False):
+    """A gabled roof over a block, its ridge towards the viewer or along the street."""
+    if along:
+        ends=[[(x+i*w/2,y+j*l/2,z) for j in (-1,1)]+[(x+i*w/2,y,z+h)] for i in (-1,1)]
+        b.face([ends[0][0],ends[1][0],ends[1][2],ends[0][2]],roof)
+        b.face([ends[1][1],ends[0][1],ends[0][2],ends[1][2]],roof)
+        b.face([ends[0][1],ends[0][0],ends[0][2]],wall)
+        b.face([ends[1][0],ends[1][1],ends[1][2]],wall)
+    else:
+        ends=[[(x+i*w/2,y+j*l/2,z) for i in (-1,1)]+[(x,y+j*l/2,z+h)] for j in (-1,1)]
+        b.face([ends[0][0],ends[0][2],ends[1][2],ends[1][0]],roof)
+        b.face([ends[0][1],ends[1][1],ends[1][2],ends[0][2]],roof)
+        b.face(ends[0],wall)
+        b.face([ends[1][1],ends[1][0],ends[1][2]],wall)
+
+
+def st_marys():
+    """St Mary's Cathedral from the east: the spire of the crossing before the two of the west front."""
+    b=bd.city_parts()
+    wall,dark,roof='776c61','5d554f','56606b'
+    for x,y,w,l,h in ((0,0,1.04,5.2,1.55),(0,.2,3.1,.98,1.55)):
+        b.block(x,y,h/2,w,l,h,wall)
+        pitched(b,x,y,w*1.06,l*1.04,h,.78,roof,wall,along=w>l)
+    for x in (-.86,.86):
+        b.block(x,-.2,.5,.7,4.4,1.,wall)
+    for i in range(3):
+        bd._pane(b,0,0,0,2.612,(i-1)*.29,.42,.2,.86-.18*abs(i-1),'honey',True)
+    for x,y,w,z,h in ((0,.2,1.02,3.14,3.86),(-.98,2.6,.74,2.62,2.5),(.98,2.6,.74,2.62,2.5)):
+        b.block(x,y,z/2,w,w,z,dark)
+        for q in (.52,.76,1.):
+            b.block(x,y,q*z-.03,w*1.1,w*1.1,.07,wall)
+        lancets(b,x,y,w,((.55*z,.19*z,2),(.79*z,.17*z,2)))
+        spire(b,x,y,z,w,h,dark)
+    return b
+
+
+def usher_hall():
+    """A round front of pale stone under a low copper dome."""
+    b=bd.city_parts()
+    wall=bd.facade('c2b6a2',.52,1.25,pane=(.42,.62),lit=.6)
+    b.block(0,1.5,1.05,4.9,3.,2.1,wall)
+    b.block(0,1.5,2.17,5.1,3.2,.14,'d3c7b3')
+    bd.lathe(b,0,0,[(0,2.3),(2.2,2.3)],wall,24)
+    bd.lathe(b,0,0,[(2.2,2.46),(2.38,2.46),(2.38,2.2),(2.72,2.2),(2.72,2.28),(2.8,2.28)],'d3c7b3',24)
+    bd.lathe(b,0,0,[(2.8,2.18)]+[(2.8+1.02*sin(a),2.18*cos(a)) for a in (.28,.58,.9,1.2,1.42)],'copper',24)
+    bd.lathe(b,0,0,[(3.79,.3),(4.,.27),(4.16,.03)],'copper',10)
+    for k in range(5):
+        bd._pane(b,0,0,(k-2)*.42,2.32,0,.1,.42,.95,'honey')
+    return b
+
+
+def caledonian():
+    """The Caledonian Hotel, five floors of red sandstone with gables in the steep roof."""
+    b=bd.city_parts()
+    tone='a5553b'
+    wall=bd.facade(tone,.42,.58,pane=(.44,.62),frame='c08a6c',lit=.42)
+    for x,y,w,l,h in ((0,0,7.6,1.9,3.2),(-2.95,1.9,1.8,3.2,3.2)):
+        b.block(x,y,h/2,w,l,h,wall)
+        b.block(x,y,h+.03,w+.18,l+.18,.12,'b97456')
+        bd.frieze(b,x,y,[(h+.09,w+.05,l+.05),(h+.83,max(.2,w-.86),max(.2,l-.86)),
+                         (h+.97,max(.1,w-1.5),max(.1,l-1.5))],'59606b')
+    for x,w in ((-3.1,1.3),(-1.05,.98),(1.05,.98),(3.1,1.3)):
+        b.block(x,-.98,1.84,w,.16,3.68,wall)
+        bd.polygon(b,[(x-w/2,3.68),(x+w/2,3.68),(x+.3*w,4.06),(x,4.5),(x-.3*w,4.06)],-1.05,.2,tone)
+        bd._pane(b,x,0,0,1.075,0,3.62,.17*w,.36,'cool')
+    for i in range(9):
+        if i%3!=1: b.block((i-4)*.62,-.72,3.6,.24,.3,.4,tone)
+    for x in (-2.1,0,2.1):
+        b.block(x,.2,4.32,.52,.24,.56,'8d5140')
+    return b
+
+
+def register_house():
+    """West Register House on Charlotte Square, a tall green dome over a columned porch."""
+    return bd.domed(3.9,1.75,wall='bdb09c',cap='copper',wings=1.25,drum=.24)
+
+
+def fettes():
+    """Fettes College: a French chateau with a slim central steeple."""
+    b=bd.city_parts()
+    wall=bd.facade('b5a690',.3,.42,pane=(.42,.6),lit=.4)
+    tone,roof='b5a690','4d5662'
+    for x,y,w,l,h in ((0,0,5.4,1.,1.2),(-2.6,.1,1.1,1.5,1.42),(2.6,.1,1.1,1.5,1.42)):
+        b.block(x,y,h/2,w,l,h,wall)
+        pitched(b,x,y,w*1.02,l*1.08,h,.78,roof,tone,along=w>l)
+    b.block(0,-.12,1.5,.78,.96,3.,tone)
+    lancets(b,0,-.12,.8,((1.1,.5,2),(1.95,.7,2)))
+    bd.frieze(b,0,-.12,[(3.,.92,1.08),(3.42,.5,.62)],roof)
+    b.vertical(0,-.12,3.4,3.7,.2,tone,n=8)
+    bd.lathe(b,0,-.12,[(3.7,.3),(4.9,.02)],roof,8)
+    for x,y,h in ((-3.1,-.6,1.5),(-2.1,-.6,1.5),(2.1,-.6,1.5),(3.1,-.6,1.5),(-.46,-.62,2.9),(.46,-.62,2.9)):
+        b.vertical(x,y,0,h,.17,tone,n=8)
+        bd.lathe(b,x,y,[(h,.22),(h+.72,.01)],roof,8)
+    return b
+
+
+def heriots():
+    """George Heriot's: a square Renaissance palace, a turreted tower on every corner."""
+    b=bd.city_parts()
+    tone,trim,roof='a2937d','b9ab94','55606c'
+    wall=bd.facade(tone,.42,.72,pane=(.4,.56),lit=.42)
+    for x,y,w,l in ((0,-1.7,4.6,.9),(0,1.7,4.6,.9),(-1.85,0,.9,2.6),(1.85,0,.9,2.6)):
+        b.block(x,y,1.3,w,l,2.6,wall)
+        pitched(b,x,y,w,l,2.6,.5,roof,tone,along=w>l)
+    for i in (-1,1):
+        for j in (-1,1):
+            x,y=2.05*i,1.9*j
+            b.block(x,y,1.8,1.3,1.3,3.6,wall)
+            b.block(x,y,3.63,1.45,1.45,.12,trim)
+            b.block(x,y,3.78,1.05,1.05,.2,'717a80')
+            for u in (-1,1):
+                for v in (-1,1):
+                    q=x+.6*u,y+.6*v
+                    b.vertical(*q,3.,3.92,.17,tone,n=8)
+                    bd.lathe(b,*q,[(3.92,.21),(4.02,.2),(4.17,.09),(4.31,.015)],trim,8)
+    # The clock tower over the gate carries an eight-sided lantern.
+    b.block(0,-2.1,1.85,1.1,1.,3.7,tone)
+    b.vertical(0,-2.1,3.6,4.35,.47,trim,n=8)
+    for k in range(8): bd._pane(b,0,-2.1,k*pi/4+pi/8,.44,0,3.72,.19,.5,'smoke')
+    bd.lathe(b,0,-2.1,[(4.35,.56),(4.55,.52),(4.82,.31),(4.94,.13),(5.16,.11),(5.28,.015)],'6f8688',8)
+    return b
+
+
+def crescent(r=4.5,n=9,floors=4):
+    """A New Town crescent, open towards the viewer round its garden."""
+    b=bd.city_parts()
+    tone,roof='c3b6a1','58616c'
+    h,l=.56*floors,1.2
+    wall=bd.facade(tone,.36,.56,pane=(.42,.62),lit=.36)
+    def at(i,q): return q*cos((.05+.9*i/n)*pi),.86*q*sin((.05+.9*i/n)*pi)
+    for i in range(n):
+        p,q=at(i,r),at(i+1,r)
+        s,t=at(i,r+l),at(i+1,r+l)
+        m,o=at(i,r+l/2),at(i+1,r+l/2)
+        b.face([(*q,0),(*p,0),(*p,h),(*q,h)],wall)
+        b.face([(*s,0),(*t,0),(*t,h),(*s,h)],wall)
+        b.face([(*q,h),(*p,h),(*m,h+.36),(*o,h+.36)],roof)
+        b.face([(*s,h),(*t,h),(*o,h+.36),(*m,h+.36)],roof)
+        b.block((m[0]+p[0])/2,(m[1]+p[1])/2,h+.38,.26,.26,.5,'8f8171')
+    for i,flip in ((0,1),(n,-1)):
+        p,m,s=at(i,r),at(i,r+l/2),at(i,r+l)
+        b.face([(*p,0),(*s,0),(*s,h),(*m,h+.36),(*p,h)][::flip],tone)
+    b.face([(*at(i,.8*r),.05) for i in range(n+1)],'7c8a4b')
+    return b
+
+
+def forth_bridge(l=5.6,h=.78):
+    """Three double cantilevers of red steel tubes, joined by short girders, and the approach viaducts."""
+    b=bd.city_parts()
+    red,pier='b2402c','b9a88f'
+    w,road,arm,half=.16,.4*h,.127*l,.0155*l
+    step=2*(arm+half)+.066*l
+    centres=(-step,0,step)
+    for c in centres:
+        for y in (-w,w):
+            for s in (-1,1):
+                foot,top=(c+s*half,y,.02*h),(c+s*half,y*.42,h)
+                b.tube(foot,top,.04*h,red,.034*h,n=5)
+                upper=[(c+s*(half+arm*t),y*(.42+.2*t),h+(road+.13*h-h)*t) for t in (0,.25,.5,.75,1)]
+                lower=[(c+s*(half+arm*t),y*(1.-.42*t),.05*h+(road-.05*h)*(1-(1-t)**1.8)) for t in (0,.25,.5,.75,1)]
+                for a,q in zip(upper,upper[1:]): b.tube(a,q,.024*h,red,n=4)
+                for a,q in zip(lower,lower[1:]): b.tube(a,q,.034*h,red,n=4)
+                for k in range(4):
+                    b.tube(lower[k],upper[k+1],.02*h,red,n=3)
+                    b.tube(upper[k],lower[k+1],.014*h,red,n=3)
+            b.tube((c-half,y*.42,h),(c+half,y*.42,h),.026*h,red,n=4)
+            b.tube((c-half,y,.05*h),(c+half,y*.42,h),.018*h,red,n=3)
+            b.tube((c+half,y,.05*h),(c-half,y*.42,h),.018*h,red,n=3)
+        for s in (-1,1):
+            b.vertical(c+s*half,0,-.1*h,.05*h,.13*h,pier,.1*h,8)
+    end=step+arm+half
+    for a,q in ((-step,0),(0,step)):
+        m=(a+q)/2
+        for z in (road,road+.13*h):
+            b.block(m,0,z,.07*l,1.2*w,.026*h,red)
+    b.block(0,0,road+.03*h,2*end,.9*w,.035*h,'7b4a40')
+    for s,n in ((-1,6),(1,3)):
+        reach=.052*l*n
+        b.block(s*(end+reach/2),0,road+.02*h,reach,.8*w,.06*h,red)
+        for k in range(n+1):
+            b.block(s*(end+.052*l*k),0,road/2-.04*h,.022*h+.012*l,.9*w,road+.08*h,pier)
+    for k in range(25):
+        b.block((k/12-1)*end,-w*.7,road+.09*h,.012*l*.42,.02,.02,bd._spark('ffd08a',6.))
+    return b
+
+
+def queensferry(l=5.4,h=1.16):
+    """Queensferry Crossing: three slim white masts, each with a fan of white cables."""
+    b=bd.city_parts()
+    road,white=.3*h,'f3f2ee'
+    b.block(0,0,road,l,.09,.035*h,'dfe0de')
+    for i in (-1,0,1):
+        c=.255*l*i
+        b.vertical(c,0,-.05*h,h,.026*h,white,.014*h,n=6)
+        for s in (-1,1):
+            for k in range(1,9):
+                b.tube((c,0,h*(.56+.05*k)),(c+s*.0158*l*k,0,road),.0052*h,white,n=3)
+    for k in range(-5,6):
+        if abs(k)>3: b.block(.092*l*k,0,road/2,.012*l,.05,road,'d5d3cd')
+    b.block(0,-.02,h*1.01,.03,.03,.03,bd._spark('ff4a30',7.))
+    return b
+
+
+def coast(u):
+    """Where the town ends above the Firth, as a line in the picture."""
+    return float(np.interp(u,(4.5,6.,8.,12.,16.,23.,32.),(.45,.4565,.461,.4665,.4695,.4745,.479)))
+
+
+def beyond(x,d):
+    """The town leaves out Castle Rock, the gardens at its foot, the older rows and the Firth."""
+    u,top=lens.see(x,d,town.base(d))
+    if u>4.5 and top<coast(u): return False
+    if d<30 and ((x+.2)/14.6)**2+((d-14.4)/14.6)**2<1: return False
+    if 9<x<16.6 and d<30: return False
+    return d>(15.4 if x<0 else 13.)
+
+
+def district(x,d):
+    r=town.rng.random()
+    if ((x+30)/9)**2+((d-24)/5.5)**2<1: return 'park'                    # The Meadows
+    if x>0:
+        if d<43: return 'square' if r<.05 else 'quarter'                    # New Town
+        if d<49: return 'park' if r<.6 else 'quarter'                       # Water of Leith
+        return 'park' if r<.16 else 'villas' if r<.3 else 'quarter'
+    if d<48: return 'park' if r<.05 else 'quarter'
+    if d<66: return 'industry' if r<.1 else 'estate' if r<.17 else 'park' if r<.28 else 'quarter'
+    return 'villas' if r<.34 else 'park' if r<.5 else 'copse' if r<.62 else 'estate' if r<.7 else 'quarter'
+
+
+def west_end():
+    """The town, with the towers a local looks for."""
+    town.avenue([(17.1,13.),(16.9,20.),(16.6,28.),(16.4,34.)],2.1)          # Princes Street
+    town.avenue([(-15.4,16.),(-14.6,30.),(-13.8,44.)],1.5)                   # Lothian Road
+    town.put(st_marys(),*town.spot(-7.85,.4975),.1,name="St Mary's Cathedral",flood=.12,haze=.14,scale=1.22)
+    town.put(usher_hall(),*town.spot(-10.7,.5385),.2,name='Usher Hall',flood=.4,scale=.92)
+    town.put(caledonian(),*town.spot(12.1,.5145),.16,name='Caledonian Hotel',flood=.28,scale=.88)
+    town.put(bd.church(5.4,wall='a39581',cap='6d675f',roof='slate',head='tiers',slim=.9,nave=.62),
+             *town.spot(9.8,.5385),.5,name="St Cuthbert's",flood=.35,haze=.06)
+    town.put(bd.tower(4.5,.62,wall='b0a28e',head='pyramid',cap='8d8172',share=.8,clock=False),
+             *town.spot(14.3,.5025),.3,name="St George's West",flood=.2)
+    town.put(register_house(),*town.spot(15.6,.4985),.28,name='West Register House',flood=.4)
+    x,d=town.spot(19.3,.4965)
+    town.reserve(x,d-3.4,11.,5.,.08)
+    town.put(crescent(),x,d,.08,name='New Town crescent',flood=.12)
+    town.put(fettes(),*town.spot(18.,.4735),-.12,name='Fettes College',flood=.3,haze=.26,scale=.86)
+    town.put(bd.gasometer(2.4,tone='4e7391'),*town.spot(21.3,.4765),name='Granton gasholder')
+    town.put(bd.church(7.,wall='8a7e70',cap='7d7267',roof='slate',head='needle',slim=.74,nave=.5,clock=False),
+             *town.spot(-16.4,.5235),.4,name='Barclay Church',flood=.08,haze=.12)
+    town.put(bd.church(4.6,wall='9b8e7e',cap='6f675f',roof='slate',slim=.8,clock=False),
+             *town.spot(-13.2,.498),-.5,name='Palmerston Place Church')
+    x,d=town.spot(-12.,.467)
+    town.reserve(x,d-5.2,9.4,5.4,.2)
+    town.put(murrayfield(),x,d,.2,name='Murrayfield')
+    town.fill(district,walls=('bfad90','ad9b80','cbb997','9d8e79','b5a182','93877a','c4b391'),
+              roofs=('4c5663','58636f','444e5a','5f6871','515a62','676869'),roof=('gable','gable','hip'),
+              floors=(4,4,4,5),rise=.27,frame='d8ccb6',pane=(.44,.6),where=beyond,apron=.3,lit=.33,lamps=6,
+              trees=('b8862f','8d6a33','a85d2a','7f7a42','5f6a3a','7c6853'),leafy=1.15,slabs=(4,5,5),
+              paving='9d958b',lawn='7f8a4a',crops=('8b8c50','a08f55','767f49'))
+    town.stats()
+
+
+def murrayfield():
+    """The rugby ground, with a slim mast over each corner."""
+    b=bd.stadium(7.6,5.6,2.3,tone='aeb3b8',roof='cdd2d6',masts=0)
+    for i in (-1,1):
+        for j in (-1,1):
+            b.vertical(3.6*i,2.5*j,0,4.5,.06,'d8dade',n=5)
+            b.block(3.56*i,2.48*j-.05,4.5,.34,.08,.17,bd._spark('ffe9c4',3.2))
+    return b
+
+
+def firth():
+    """The Firth of Forth narrows on the left at Queensferry, where the bridges cross to Fife."""
+    near,far,top=92.,176.,.4412
+    level=lens.at(0.,.4765,near)[1]
+    sea=bd.water('Firth of Forth',near=near,far=far,level=level,top=top,deep='35596c',haze=(.06,.36),
+                 left=1.,glitter=.5)
+    def afloat(parts,name,u,d,turn,haze,**options):
+        return bd.put(parts,name,u/lens.scale(d,sea.base(d)),d,sea.base(d)-.02,turn,haze=haze,paint=True,**options)
+    afloat(queensferry(),'Queensferry Crossing',7.4,164.,-.1,.2,scale=3.)
+    afloat(forth_bridge(),'Forth Bridge',8.9,142.,-.14,.1,scale=2.5,flood=.4)
+    afloat(bd.ship(1.7,'cargo',hull='54332e'),'Tanker off Hound Point',19.6,158.,2.9,.12)
+    return sea
+
+
+def horizon():
+    """Long and smooth: the Pentlands fall away to the right, the Ochils stand beyond Fife."""
+    south=bd.mountains('Pentland Hills',[(-31,1.9),(-26,2.2),(-22.6,2.5),(-20.8,2.95),(-19.8,3.),(-18.8,2.42),
+                                         (-17.4,2.84),(-16.2,2.2),(-15.2,1.9),(-14.2,2.1),(-13.2,1.88),(-12.6,1.95),
+                                         (-11.8,1.38),(-10.8,1.45),(-9.8,1.12),(-8.4,.86),(-6.8,.6),(-5.,.42),(0,.24),
+                                         (4,.1),(6,-.3),(31,-1.5)],
+                       d=205.,foot=.4488,haze=.3,rugged=.42,treeline=.3,seed=11,soft=True,detail=.75,
+                       rock=('8a6d57','77704f'),cover=('5f7046','848650'),mist=.4)
+    # The dry ski slope at Hillend, a pale line that is lit after dark.
+    run,line,d=bd.city_parts(),[],south.points[0,0,1]-6.
+    for i in range(9):
+        t=.14+.085*i
+        u,top=lens.see(*south.slope(-20.5+.5*t,t))
+        line.append([(x,d,z) for x,z in (lens.at(u+w,top,d) for w in (-.05-.06*t,.05+.06*t))])
+    for k,((a,b),(p,q)) in enumerate(zip(line,line[1:])):
+        run.face([p,q,b,a],'b4b99c')
+        run.block(b[0]+.1,d-.1,b[2],.06,.02,.06,bd._spark('fff0d0',5.))
+    bd.put(run,'Hillend ski slope',0,0,0,haze=.22,paint=True)
+    wooded=bd.hills('Corstorphine Hill',[(-31,-1.5),(-11.2,-.5),(-9.8,.1),(-8.4,.5),(-7.,.78),(-5.6,.92),(-3,1.),(2,.9),
+                                         (4.4,.66),(5.6,.3),(6.6,-.2),(8.,-.8),(31,-2.)],
+                    d=121.,foot=.4497,haze=.17,seed=4,woods=('5b5a38','8a6d3a'),canopy=.1,detail=.65,
+                    lights=(60,-10.,5.))
+    bd.put(bd.tower(1.,.27,wall='8f8474',head='merlons',share=.86,clock=False,storeys=3),'Clermiston Tower',
+           *wooded.crest(-6.05),haze=.12,paint=True)
+    bd.hills('Fife',[(-31,-1.5),(3.,-.6),(5.4,.2),(7.2,.42),(8.6,.3),(10.4,.26),(12.4,.44),(14.4,.36),(16.6,.55),
+                     (18.8,.42),(21,.62),(24,.7),(31,.6)],
+             d=190.,foot=.4414,haze=.26,seed=9,woods=('6a6d46','8f8450'),canopy=.03,detail=.65,lights=(48,6.,23.))
+    # Dumyat rises steeply at the western end. Glens notch the long, level crest.
+    bd.mountains('Ochil Hills',[(-31,-2.),(3.4,-.6),(4.9,.3),(5.9,.98),(6.5,1.1),(7.2,.94),(8.2,1.26),(9.2,1.36),
+                                (9.8,1.26),(11.2,1.5),(12.6,1.6),(13.5,1.46),(14.6,1.55),(15.8,1.34),(17,1.3),
+                                (18,1.04),(19.6,.92),(21.4,.66),(24,.56),(31,.4)],
+                 d=232.,foot=.4412,haze=.44,rugged=.5,treeline=.22,seed=21,soft=False,detail=.7,
+                 rock=('8c7a63','7c7a5b'),cover=('6f7a52','8b8a5c'),mist=.3)
+
+
+group('12  •  West of the castle')
+# George Heriot's stands on its terrace where the slope climbs to Lauriston.
+box(xyz(-16.3,8.95,-1.5),(5.3,4.7,3.4),rampart,.02,.1-yaw)
+bd.put(heriots(),"George Heriot's",-16.3,8.95,.18,.1,flood=.25,scale=.92)
+west_end()
+firth()
+horizon()
 
 
 # A band of haar settles into the gardens beyond the castle. Use optical
@@ -2000,6 +2362,6 @@ def low_mist(mat):
     nt.links.new(blend.outputs[0],output.inputs['Surface'])
 
 
-fading={m for ob in set(sc.objects)-town_start if ob.type=='MESH' for m in ob.data.materials}
+fading={m for ob in near_town if ob.type=='MESH' for m in ob.data.materials}
 for mat in fading:
     low_mist(mat)

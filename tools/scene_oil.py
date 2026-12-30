@@ -3,7 +3,12 @@
 The rig and support boats stay at one scale in both camera views.
 """
 from math import radians
-from hillside import aim_camera, key, lift, moments, pitch, solar_position
+from random import Random
+import bpy
+import backdrop as bd
+from city_kit import city_parts
+from civic import lathe, rings
+from hillside import aim_camera, color, key, lift, moments, pitch, solar_position
 
 wide = 'wide' in args
 distance, target, horizon = (205.,4.08,37.) if wide else (228.,4.6,43.)
@@ -13,15 +18,17 @@ elevation = 14.
 tilt = radians(elevation)
 aim_camera(xyz(sightline,-distance*cos(tilt),target+distance*sin(tilt)),elevation,distance+87)
 sea = -1.44
-# The elevated eye sees over the old skyline. Carry the hazy bank and the
-# low sun up to the new waterline, keeping the glow clear of the headlands.
+# The sea of the model ends at `horizon`. The section 'Offing' paints the same water on behind it
+# up to a farther skyline, with a coast of its own in place of the plain ridge.
 edge_depth = distance+horizon*cos(tilt)-(sea-target)*sin(tilt)
-waterline = focus*(horizon*sin(tilt)+(sea-target)*cos(tilt))/edge_depth
+offing = horizon+(7.9 if wide else 8.3)
+lens = bd.Lens()
+skyline = lens.see(0.,offing,sea)[1]
+bpy.data.objects.remove(sc.objects['Valley 0'])
+# Carry the low sun up to the new waterline, keeping the glow clear of the coast.
 sun_z = solar_position('evening')[1]
-raise_by = waterline+.84-(sun_z-3.76*cos(pitch)-lift)
-sc.objects['Valley 0'].parent = sc.objects['Sun and sky']
-for layer,d in [('Valley 0',71),('Afterglow',79)]:
-    sc.objects[layer].delta_location.z = raise_by*(1+d/focus)/cos(pitch)
+raise_by = (.5-skyline)*lens.rise+.84-(sun_z-3.76*cos(pitch)-lift)
+sc.objects['Afterglow'].delta_location.z = raise_by*(1+79/focus)/cos(pitch)
 surface('Ochre jacket', 'ffb626', .53, .13, ('b77512', (6, 6, 1.4), .012))
 surface('Lifting gear', 'ffc743', .4, .17, ('df8212', (8, 8, 2), .006))
 surface('Vermilion', 'cf3b1b', .42, .19, ('832719', (5, 4, .8), .011))
@@ -54,19 +61,6 @@ gold, yellow, red, steel = 'Ochre jacket', 'Lifting gear', 'Vermilion', 'Catwalk
 silver, enamel = 'Stainless', 'Marine enamel'
 group('09  •  North Sea')
 water(sea,near=-134,far=horizon,setback=distance-focus+10)
-
-# The distant headlands enter the frame from opposite sides. Their crests
-# overlap the hazy skyline but never cover the sun.
-for side, edge, height, depth in [(-1,6.9,.4,horizon-1), (1,5.3,.62,horizon-1), (1,8.9,.35,horizon-2)]:
-    profile = []
-    for i in range(401):
-        u = i/400
-        x = side*(edge+u*(39-edge))
-        z = height*(1.7*sin(min(1,u*2.9)*1.57)+.17*sin(1.4*x)+.06*sin(4.6*x))
-        z+=height*min(1,u*8)*(.037*sin(8.3*x)+.022*sin(19*x)+.018*cos(39*x))
-        profile.extend([xyz(x,depth,sea-.15), xyz(x,depth,sea+z)])
-    far_mesh('Outer skerries', profile, [(i,i+2,i+3,i+1) for i in range(0,800,2)],
-             atmosphere('Sea haze', [(0,5),(1,6)], .63 if depth == horizon-2 else .86))
 
 # At this shallow grazing angle the horizon reflects well into the foreground.
 # This soft strip is visible to reflection rays alone.
@@ -683,3 +677,374 @@ for i in range(41):
             heath(p,rand(.571,.973))
         elif j%2==0:
             sea_oats(p,rand(.81,1.2))
+
+# Neighbours in the field. The model's sea ends at `horizon`. The same water runs on behind it up
+# to `offing`, painted on the sky, so that the other platforms and ships have a sea to stand in.
+# A real metre takes t/eye_height metres of the frame, where t is the distance down from the skyline.
+group('21  •  Offing')
+bd.air(dawn='b99fbb',day='a9c6e0',evening='b3a2bd',dusk='6f6592',night='22305c')
+crew = Random(77)
+eye_height, low_sky = 52., .12
+seam = (lens.see(0.,horizon,sea)[1]-skyline)*lens.rise
+
+
+def spot(u, t):
+    """Water at u and t, and the model size of a real metre there."""
+    near, far = -70., offing
+    for _ in range(40):
+        d = (near+far)/2
+        near, far = (d,far) if (lens.see(0.,d,sea)[1]-skyline)*lens.rise > t else (near,d)
+    k = lens.scale(d,sea)
+    return lens.x+u/k, d, t/eye_height/k
+
+
+def stand(parts, name, u, t, turn=0., scale=1., **options):
+    """Put something drawn in real metres on the water. Beyond the model's sea it is painted."""
+    x, d, m = spot(u,t)
+    options.setdefault('haze',.05 if t > seam else .1+.32*(1-t/seam))
+    return bd.put(parts,name,x,d,sea,turn,paint=t < seam,sky=low_sky,scale=m*scale,**options)
+
+
+def open_water(i, j):
+    """The swell of water() in landscapes.py, carried on beyond its edge."""
+    d = horizon-.6+(offing-horizon+.6)*j/110
+    x = lens.x+(i/330-1)*25.4/lens.scale(d,sea)
+    shear = .54*cos(x*.68+d*.33)+.42*sin(.51*x-.43*d)
+    gust = .68+.19*sin(.72*x+.6*d)+.13*sin(.33*x-.78*d)
+    z = .023*sin(.39*x+1.64*d+shear)+.012*sin(1.17*x-2.36*d+.81*sin(.48*d))
+    z += gust*(.008*sin(1.03*x+6.95*d+2*shear)+.004*sin(2.41*x-13.7*d+cos(x*2)+shear))
+    return xyz(x,d,sea-.02+z*1.38*(1-.007*d)*(1-.6*j/110))
+
+
+water_tone = material('Fjord').copy()
+water_tone.name = 'Offing'
+bd._fade(water_tone,(horizon,0.,offing,.34),.3)
+g = bd._Graph(water_tone)
+out = g.nt.nodes['Material Output'].inputs['Surface']
+place = g.node('NewGeometry').outputs['Position']
+x, d = (g.node('VectorMath',place,v,operation='DOT_PRODUCT').outputs['Value'] for v in ((C,-S,0.),(S,C,0.)))
+reach = g.math('ADD',g.math('MULTIPLY',g.math('SUBTRACT',d,lens.d),lens.c),(lens.z-sea)*lens.s)
+aside = g.math('SUBTRACT',g.math('DIVIDE',g.math('MULTIPLY',g.math('SUBTRACT',x,lens.x),focus),reach),solar_position('evening')[0])
+chop = g.node('TexNoise',g.node('CombineXYZ',g.math('MULTIPLY',x,1.3),g.math('MULTIPLY',d,5.2)).outputs[0],None,1.,3.,.6).outputs[0]
+# As wide and as bright as the model's track where the two meet, broken into glitter towards the skyline.
+aside = g.math('MULTIPLY',aside,aside)
+path = g.math('MULTIPLY',g.math('EXPONENT',g.math('MULTIPLY',g.math('MULTIPLY',aside,aside),-10.)),
+              g.math('MAXIMUM',g.node('MapRange',d,horizon,horizon+5.,.92,.3).outputs[0],
+                     g.node('MapRange',chop,.42,.6,0.,1.).outputs[0]))
+gold = g.node('Emission')
+for f,phase in moments:
+    key(gold.inputs[0],'default_value',dict(evening=(1.91,1.03,.454,1.),dawn=(1.11,.598,.28,1.)).get(phase,(.219,.129,.092,1.)),f)
+track = g.node('MixShader',g.math('MULTIPLY',path,g.daily(dict(evening=1.,dawn=1.,dusk=1.,day=0.,night=0.))))
+g.nt.links.new(out.links[0].from_socket,track.inputs[1])
+g.nt.links.new(gold.outputs[0],track.inputs[2])
+g.nt.links.new(track.outputs[0],out)
+grid_mesh('Valley • Nordsjøen',660,110,open_water,water_tone).visible_shadow = False
+
+
+def under(i, j):
+    """The far tab looks past the side edges of the model's water. Go on with the sea below it."""
+    d = horizon+2.6-7.6*j
+    return xyz(lens.x+(i/20-1)*27/lens.scale(d,sea),d,sea-.5)
+
+
+grid_mesh('Valley • Havflate',40,11,under,water_tone).visible_shadow = False
+
+# A snowy coast behind low islands, lowest where the sun goes down.
+foot = skyline+.0006
+bd.mountains('Øyene',[(-25,.42),(-20,.26),(-16.5,.4),(-13,.2),(-10.4,.3),(-9.,.1),(-7.4,.08),(-5.6,.24),(-3.,.12),(0,.06),(2.6,.16),
+    (5.,.08),(7.6,.26),(10,.4),(13,.2),(16.5,.46),(20,.3),(25,.4)],offing+4,foot,haze=.4,sky=.1,rugged=.8,treeline=.2,
+    cover=('4c5a55','5f6656'),rock=('7d7a84','5d5f70'),mist=.1,seed=6)
+bd.mountains('Kystfjell',[(-26,1.),(-21.6,1.42),(-18.3,.72),(-15.2,1.12),(-12.2,.62),(-10.2,.5),(-8.2,.24),(-6.4,.42),(-3.7,.98),(-1.4,.5),
+    (1.3,.7),(3.6,.42),(6.9,1.22),(9.9,.7),(12.8,1.06),(15.,.66),(18.2,1.5),(21.6,.8),(25,1.2)],offing+12,foot,
+    haze=.5,sky=.2,rugged=.72,spread=5.,treeline=.12,snow=.52,mist=.26,cover=('5a6676','667080'),rock=('6f7386','565d75'),seed=31)
+bd.mountains('Høyfjell',[(-27,1.5),(-23.6,1.3),(-18.4,1.62),(-14.,1.),(-12.,1.3),(-9.9,.5),(-8.2,.3),(-6.6,.5),(-5.2,1.02),(-2.2,.94),(-.4,1.12),
+    (2.4,.7),(4.4,1.06),(6.2,.9),(9.6,1.48),(12.,1.),(15.2,1.66),(18.,1.1),(21.4,1.6),(26,1.3)],offing+20,foot,
+    haze=.7,sky=.3,rugged=.6,spread=5.,treeline=.05,snow=.5,mist=.3,cover=('6a7488','727c8c'),rock=('7b8096','666d86'),seed=12)
+
+
+# Steelwork in real metres.
+def lattice(b, x, y, z0, z1, wide, top, bays, r, mat, long=None, sides=4):
+    """A braced tower, `wide` across at z0 and `top` at z1. long stretches it along y."""
+    def at(i, f):
+        a, w = (i+.5)*2*pi/sides, (wide+(top-wide)*f)/2/cos(pi/sides)
+        return x+w*cos(a), y+w*sin(a)*(long or 1.), z0+(z1-z0)*f
+    for i in range(sides):
+        b.tube(at(i,0),at(i,1),r,mat,n=5)
+        for k in range(bays):
+            f, g = k/bays, (k+1)/bays
+            b.tube(at(i,f),at(i+1,g),.55*r,mat,n=3)
+            b.tube(at(i+1,f),at(i,g),.55*r,mat,n=3)
+            b.tube(at(i,g),at(i+1,g),.55*r,mat,n=3)
+
+
+def lights(b, points, size=1.5):
+    for x,y,z in points:
+        b.block(x,y,z,size,.6*size,size,'Deck lights')
+
+
+def helideck(b, x, y, z, r):
+    lathe(b,x,y,[(z-1.4,.86*r),(z,r)],'c9c2b4',8,pi/8)
+    lathe(b,x,y,[(z,.94*r),(z+.3,.94*r)],'4f7f68',8,pi/8)
+    lathe(b,x,y,[(z+.3,.42*r),(z+.4,.42*r)],'efe9dc',10)
+
+
+def jib(b, x, y, z, reach, rise, mat):
+    b.vertical(x,y,z-9,z+3,1.7,mat,n=6)
+    b.block(x,y,z+3.6,5.,4.4,4.2,mat)
+    for s in (-1,1):
+        b.tube((x,y+s*1.4,z+4),(x+reach,y,z+4+rise),.65,mat,.45,4)
+    b.tube((x-1.5*(1 if reach > 0 else -1),y,z+12),(x+reach,y,z+4+rise),.3,'iron',n=3)
+    b.tube((x,y,z+4),(x-1.5*(1 if reach > 0 else -1),y,z+12),.6,mat,n=4)
+    b.tube((x+reach,y,z+4+rise),(x+reach,y,z+rise-14),.28,'iron',n=3)
+
+
+def cabins(b, x, y, z, w, l, floors):
+    """A white block of cabins with a row of windows on every floor."""
+    b.block(x,y,z+1.9*floors,w,l,3.8*floors,'e9e2d5')
+    b.block(x,y,z+3.8*floors+.5,w+1.6,l+1.6,1.,'a9adad')
+    n = round(w/3.6)
+    for k in range(floors):
+        for i in range(n):
+            if crew.random() < .74:
+                b.block(x+((i+.5)/n-.5)*w*.94,y-l/2-.1,z+3.8*k+2.2,1.7,.3,1.6,'Cabin window')
+        b.block(x,y-l/2-.15,z+3.8*k+.2,w,.3,.5,'b9b4a8')
+
+
+for name,tone,glow in (('Deck lights','ffd9a0',dict(night=6.4,dusk=5.2,dawn=1.8,evening=.6,day=0.)),
+                       ('Cabin window','ffc27a',dict(night=3.8,dusk=3.2,dawn=1.2,evening=.6,day=0.)),
+                       ('Flare','ff9a3c',dict(night=11.,dusk=10.,dawn=8.,evening=7.,day=5.))):
+    bs = surface(name,'5b6066' if name != 'Flare' else tone,.45).node_tree.nodes['Principled BSDF']
+    bs.inputs['Emission Color'].default_value = color(tone)
+    for f,phase in moments:
+        key(bs.inputs['Emission Strength'],'default_value',glow[phase],f)
+
+
+def field_centre():
+    """Quarters, a drilling platform and a flare tower in one line, linked by two bridges."""
+    b = city_parts()
+    ochre, rust, grey = 'd9992f', 'a83c26', '8b9198'
+    # Quarters
+    lattice(b,-78,0,-4,22,36,31,2,1.5,ochre,.8)
+    b.block(-78,0,23.4,42,30,3.2,ochre)
+    cabins(b,-75,2,25,31,20,6)
+    helideck(b,-90,-1,51.5,13)
+    for s in (-1,1):
+        b.tube((-92,s*7,50),(-86,s*7,40),.8,'c9c2b4',n=4)
+    b.vertical(-64,4,48,64,.6,'e9e2d5',n=4)
+    # Drilling and production
+    lattice(b,0,0,-4,22,52,45,2,1.8,ochre,.72)
+    for z in (23,32,41):
+        b.block(0,0,z,60,34,1.8,ochre)
+    for x,z,w,h,mat in ((-20,27.5,16,7.4,grey),(-1,27.5,17,7.4,rust),(18,27.5,15,7.4,'d8d0c1'),(-22,36.5,12,7.4,rust),
+                        (-6,36.5,14,7.4,'d8d0c1'),(12,36.5,16,7.4,grey),(-19,46.5,15,9.,'d8d0c1'),(5,47,21,10.,rust)):
+        b.block(x,0,z,w,30,h,mat)
+    lattice(b,5,0,52,101,15,5.5,5,.95,'3c4350')
+    b.block(5,0,102,8,7,2.4,'d9992f')
+    jib(b,-27,-8,50,-34,24,'e0a63a')
+    jib(b,26,8,50,33,30,'e0a63a')
+    for x in (-24,-20,24):
+        b.vertical(x,6,46,60,1.1,grey,n=6)
+    # Flare tower
+    lattice(b,67,0,-4,20,20,11,2,1.1,ochre,sides=3)
+    lattice(b,67,0,20,84,8,3.2,7,.7,'c9c2b4',sides=3)
+    b.block(67,0,21,15,12,1.6,ochre)
+    # Bridges
+    for a,c in ((-57,-30),(30,60)):
+        n = round((c-a)/7)
+        for z in (24.5,30.5):
+            for s in (-2,2):
+                b.tube((a,s,z),(c,s,z),.62,'c9b48a',n=4)
+        for i in range(n):
+            p, q = a+(c-a)*i/n, a+(c-a)*(i+1)/n
+            b.tube((p,-2,24.5 if i%2 else 30.5),(q,-2,30.5 if i%2 else 24.5),.5,'c9b48a',n=3)
+    lights(b,[(-98+6.5*i,-15.6,24) for i in range(7)]+[(-28+7*i,-17.6,z) for z in (24.6,33.6,42.6) for i in range(9)]
+           +[(-54+8*i,-2.6,31.6) for i in range(3)]+[(34+8*i,-2.6,31.6) for i in range(4)]
+           +[(5+s*5,-6,z) for s in (-1,1) for z in (62,76,90)]+[(67,-3,z) for z in (30,48,66)])
+    b.block(5,0,105,2.4,2.4,2.8,bd._spark('ff4a30',11.))
+    # The flame leans with the wind.
+    rows = [[(67+.32*(z-84)+r*cos(a),r*sin(a),z) for a in (k*pi/4 for k in range(8))]
+            for z,r in ((84.5,.9),(88,2.8),(92,3.1),(97,2.),(103,.2))]
+    rings(b,rows,'Flare')
+    return b
+
+
+def jack_up():
+    """A drilling rig that stands on three lattice legs."""
+    b = city_parts()
+    hull = [(-37,-25),(37,-25),(43,-14),(13,36),(-13,36),(-43,-14)]
+    rings(b,[[(x*s,y*s,z) for x,y in hull] for z,s in ((17,.94),(19,1.),(27,1.))],'a8412b')
+    rings(b,[[(x*1.01,y*1.01,z) for x,y in hull] for z in (25.6,27.2)],'e9e2d5')
+    for x,y in ((-31,-13),(31,-13),(0,25)):
+        lattice(b,x,y,-5,122,11,11,13,1.1,'5a6475',sides=3)
+        b.block(x,y,30,15,15,7,'a9adad')
+    lattice(b,0,-27,36,88,13,5,5,.9,'3c4350')
+    b.block(0,-22,31.5,24,26,9,'c65a32')
+    cabins(b,-4,9,27,34,12,3)
+    helideck(b,-46,6,43,12)
+    b.tube((-34,4,30),(-46,6,42),1.2,'c9c2b4',n=5)
+    jib(b,27,8,36,26,22,'e0a63a')
+    lights(b,[(-34+8.5*i,-26,27.5) for i in range(9)]+[(s*4,-32,z) for s in (-1,1) for z in (46,60,74)]+[(-31,-19,118),(31,-19,118),(0,19,118)])
+    b.block(0,-27,90,2.2,2.2,2.6,bd._spark('ff4a30',11.))
+    return b
+
+
+def tanker():
+    """A shuttle tanker with the loading station on its bow, which points to the right."""
+    b = city_parts()
+    plan = [(-120,-17),(-112,-21),(88,-21),(108,-14),(121,0),(108,14),(88,21),(-112,21),(-120,17)]
+    for (z,s),(w,q),mat in (((-3,.96),(4,.985),'7c2c22'),((4,.985),(15,1.),'b8452e'),((15,1.),(16.4,1.003),'efe8da')):
+        rings(b,[[(x*k,y*k,h) for x,y in plan] for h,k in ((z,s),(w,q))],mat)
+    rings(b,[[(x,y,z) for x,y in ((84,-20.6),(108,-13.4),(120,0),(108,13.4),(84,20.6))] for z in (16.2,21.5)],'b8452e')
+    b.block(102,0,26,13,14,9,'efe8da')
+    b.block(107,0,33,3,9,6,'e0a63a')
+    b.tube((104,0,34),(116,0,30),.9,'e0a63a',n=4)
+    b.block(-14,0,18.6,170,4,2.6,'8f6a4a')
+    for x in (-62,-34,-6,22,50,72):
+        b.block(x,0,18.3,3.,34,1.8,'a9694a')
+    jib(b,8,0,24,20,14,'e9e2d5')
+    b.vertical(66,0,16,46,.8,'efe8da',n=5)
+    cabins(b,-92,0,16,20,34,6)
+    b.block(-92,0,41,12,42,3.4,'efe8da')
+    b.block(-92,-21,41.2,10,.4,1.8,'Cabin window')
+    b.block(-107,0,32,11,14,20,'2f4a68')
+    b.vertical(-92,0,42,54,.7,'efe8da',n=4)
+    lights(b,[(-80+19*i,-17,18.6) for i in range(9)]+[(-92,0,55),(66,0,47),(106,-8,31)])
+    return b
+
+
+def supply_ship():
+    """A platform supply ship, bridge forward and cargo on the long deck. Its bow points to the left."""
+    b = city_parts()
+    plan = [(-44,0),(-37,-6.5),(-27,-9.6),(43,-9.6),(43,9.6),(-27,9.6),(-37,6.5)]
+    for (z,s),(w,q),mat in (((-3,.96),(1.2,.98),'7c2c22'),((1.2,.98),(6.5,1.),'c65a32'),((6.5,1.),(7.6,1.),'efe8da')):
+        rings(b,[[(x*k,y*k,h) for x,y in plan] for h,k in ((z,s),(w,q))],mat)
+    rings(b,[[(x,y,z) for x,y in ((-44,0),(-37,-6.5),(-27,-9.6),(-11,-9.6),(-11,9.6),(-27,9.6),(-37,6.5))] for z in (7.6,12.6)],'efe8da')
+    cabins(b,-21,0,12.4,17,17,3)
+    b.block(-22,0,26,13,18,3.2,'efe8da')
+    b.block(-22,-9.1,26.2,12,.3,1.5,'Cabin window')
+    b.block(-22,0,28,14.4,19,.8,'c65a32')
+    b.vertical(-20,0,28,41,.6,'efe8da',.4,5)
+    b.block(-20,0,37,1.,7,.6,'efe8da')
+    b.block(-12.6,0,20,4,9,8,'2f4a68')
+    tones = ('c8452c','2f6f8f','d9992f','e9e2d5','4f7f68')
+    for i in range(7):
+        for j in range(3):
+            if crew.random() < .8:
+                b.block(-4+6.7*i,(j-1)*5.4,9.2+.6*(j == 1),5.6,4.4,3.4,tones[crew.randrange(5)])
+    lights(b,[(-8+12*i,-9.9,8.2) for i in range(5)]+[(-20,0,42)],1.1)
+    return b
+
+
+def helicopter():
+    """A crew helicopter on its way to the rig, its nose to the right."""
+    b = city_parts()
+    rings(b,[[(x,.5*w*cos(a),z+.5*h*sin(a)) for a in (k*pi/4 for k in range(8))][::-1]
+             for x,w,h,z in ((-5.4,.8,1.,1.),(-3.,2.3,2.7,.3),(0,2.7,3.2,0),(3.6,2.6,3.,-.05),(5.3,1.8,1.9,-.35),(6.2,.4,.5,-.6))],'c8452c')
+    rings(b,[[(x,.5*w*cos(a),z+.5*h*sin(a)) for a in (k*pi/4 for k in range(8))][::-1]
+             for x,w,h,z in ((-12.4,.35,.45,1.6),(-9,.7,.8,1.3),(-5.2,1.,1.2,1.))],'efe8da')
+    b.block(3.9,-.02,.5,2.3,2.66,1.,'2b3b4a')
+    b.block(.1,-.02,.5,3.6,2.76,.7,'2b3b4a')
+    b.block(-12.5,0,2.5,1.5,.3,2.4,'c8452c')
+    b.block(-.4,0,1.9,3.8,1.5,.9,'c8452c')
+    b.vertical(-.2,0,2.2,3.2,.26,'3a3f45',n=5)
+    for a in (.25,.25+pi/2,.25+pi,.25+1.5*pi):
+        c, s = cos(a), sin(a)
+        b.add([(-.2+8.8*p*c-q*s,8.8*p*s+q*c,3.2+.5*p) for p,q in ((.06,-.3),(1.,-.34),(1.,.34),(.06,.3))],[(0,1,2,3),(3,2,1,0)],'3a3f45')
+    for x in (3.4,-1.6):
+        for s in (-1,1):
+            b.block(x,s*1.1,-1.7,.8,.3,.9,'3a3f45')
+    b.block(5.4,0,-1.1,.7,.7,.6,'Deck lights')
+    b.block(-12.6,0,3.9,.5,.5,.5,bd._spark('ff4a30',9.))
+    return b
+
+
+def trawler():
+    """A small stern trawler, about 27 m long, its bow to the right."""
+    b = city_parts()
+    plan = [(-13.,-3.2),(-12.4,-3.7),(5.,-3.9),(10.6,-2.2),(14.,0),(10.6,2.2),(5.,3.9),(-12.4,3.7),(-13.,3.2)]
+    def sheer(x):
+        return .018*max(0.,x+2)**2*.62
+    for (z,s),(w,q),mat in (((-1.,.84),(.7,.93),'7c2c22'),((.7,.93),(2.7,1.),'2d5f86'),((2.7,1.),(3.2,1.01),'efe8da')):
+        rings(b,[[(x*k,y*k,h+sheer(x)*(h > 1)) for x,y in plan] for h,k in ((z,s),(w,q))],mat)
+    b.block(4.2,0,5.2,6.4,5.4,4.4,'efe8da')
+    b.block(5.,0,8.5,4.4,4.6,2.4,'efe8da')
+    b.block(5.,0,8.8,4.6,4.8,1.,'2b3b4a')
+    b.block(5.,0,9.9,5.2,5.2,.35,'c8452c')
+    b.vertical(3.,0,9.8,16.5,.17,'e0a63a',.09,5)
+    for x in (-10.8,-9.2):
+        for s in (-1,1):
+            b.tube((x,s*3.,3.),(x+.8,s*2.2,10.),.2,'e0a63a',n=5)
+    b.tube((-10.,-2.4,9.9),(-10.,2.4,9.9),.24,'e0a63a',n=5)
+    b.tube((-10.,0,9.9),(3.,0,14.),.09,'3a3f45',n=3)
+    b.tube((14.,0,5.8),(3.,0,16.),.07,'3a3f45',n=3)
+    b.block(-6.,0,3.6,5.,4.6,1.4,'b98a3c')
+    lathe(b,-8.6,0,[(3.2,.9),(4.6,1.1),(5.4,.5)],'3f7a5a',8)
+    for x,y,z in ((5.,-2.8,7.2),(-9.4,-2.5,9.4),(3.,0,16.8)):
+        b.block(x,y,z,.45,.45,.45,'Deck lights')
+    return b
+
+
+def gulls(name, u, t, count):
+    """Gulls over the stern, larger than life so that they still read as birds."""
+    x, d, m = spot(u,t)
+    b = city_parts()
+    for i in range(count):
+        a, h = crew.uniform(-26,3), 6+17*crew.random()
+        v, turn, lift_ = crew.uniform(-5,5), crew.uniform(-.7,.7), crew.uniform(.12,.5)
+        w = crew.uniform(1.3,1.9)
+        c, s = cos(turn), sin(turn)
+        for side in (-1,1):
+            wing = [(0,-.22,0),(0,.3,0),(side*.5*w,.28,lift_*w),(side*w,-.12,lift_*w*.66),(side*.5*w,-.16,lift_*w)]
+            points = [(x+(a+p*c-q*s)*m,d+(v+p*s+q*c)*m,sea+(h+r)*m) for p,q,r in wing]
+            b.add(points,[(0,1,2,3,4),(4,3,2,1,0)],'f4f1ea')
+        b.block(x+a*m,d+v*m,sea+h*m,.24*m,1.1*m,.22*m,'f4f1ea')
+    b.draw(name,0,0,0)
+
+
+def wake(u, t, length, turn=0.):
+    """Broken water along both sides of a hull, spreading behind it."""
+    x, d, m = spot(u,t)
+    c, s = cos(turn), sin(turn)
+    for side in (-1,1):
+        def crest(i, j):
+            f = i/40
+            a = length*(.47-1.9*f)
+            v = side*(.02+.17*f**.8)*length+(j-1)*(.01+.03*f)*length+.16*sin(23*f)
+            h = (.026*exp(-((f-.05)/.09)**2)+.005)*length*(1-abs(j-1))+.03
+            return xyz(x+(a*c-v*s)*m,d+(a*s+v*c)*m,sea+h*m+.012)
+        foam_strip('Bow wave',40,2,crest,lambda f,v:sin(pi*v)*(.9-.8*f)*(.7+.3*sin(47*f)))
+
+
+# Portrait and landscape show different stretches of the same field.
+if wide:
+    stand(field_centre(),'Feltsenter',9.6,.86,.09,1.18,flood=.4)
+    stand(jack_up(),'Borerigg',-6.1,.68,.32,1.08,flood=.4)
+    stand(tanker(),'Bøyelaster',15.5,.5,-.1,1.05)
+    stand(supply_ship(),'Forsyningsskip',12.8,1.7,.16)
+    turbines = [((20.8*j-1810)/(10.4*j+104),1/(2+.2*j)) for j in range(8)]
+    boat = -12.6, 2.5
+else:
+    stand(field_centre(),'Feltsenter',7.15,.86,.09,1.16,flood=.4)
+    stand(jack_up(),'Borerigg',-6.,.68,.32,1.08,flood=.4)
+    stand(tanker(),'Bøyelaster',3.3,.48,-.1,1.05)
+    turbines = [(-4.5+.94*j,.42-.045*j) for j in range(5)]
+    boat = 7., 2.6
+stand(trawler(),'Tråler',*boat,.2,1.1)
+wake(*boat,30,.2)
+gulls('Måker',*boat,17)
+for j,(u,t) in enumerate(turbines):
+    b = bd.turbine(250,angle=.35+1.7*j,tone='b8bdc9')
+    b.vertical(0,0,-4,17,5.4,'e0a63a',5.4,8)
+    stand(b,'Hywind',u,t,.2,haze=.14+.03*j)
+u, top, size = (7.3,.38,.06) if wide else (-5.9,.386,.06)
+x, z = lens.at(u,top,offing-1)
+bd.put(helicopter(),'Helikopter',x,offing-1,z,.18,paint=True,haze=.08,sky=low_sky,scale=size/lens.scale(offing-1,z))
+
+# Villages along the shore, small enough to show only when their windows are lit.
+shore = city_parts()
+for _ in range(16):
+    middle = crew.uniform(-22,22)
+    for _ in range(crew.randint(4,9)):
+        x, z = lens.at(crew.gauss(middle,.5),skyline-crew.uniform(.02,.11)/lens.rise,offing+2)
+        shore.block(x,offing+2,z,*[crew.uniform(.024,.04)/lens.scale(offing+2,z)]*3,'Cabin window')
+shore.draw('Valley • Kystlys',0,0,0).visible_shadow = False

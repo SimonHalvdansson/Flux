@@ -3,19 +3,24 @@
 The arcades, provincial benches and rowing canal share a centre. Angles
 increase clockwise from the Royal Pavilion. Draw the bridges radially,
 with real vaults under the spans and a return channel along the chord.
+
+The view is to the east. The towers stand 154 degrees apart from north, so
+the Giralda is behind the left shoulder. The city beyond is El Porvenir and
+Nervión, then the long back of Los Alcores and the blue Sierra Sur.
 """
+from itertools import count as counter
 from math import atan2, hypot, radians, tan
 from mathutils.noise import noise
 from random import Random
-from city_districts import District
-from city_plots import fit_plot
+import numpy as np
 from civic import arch, archivolt, frieze, lathe, palm_stem, polygon, rings, strollers, tricolour
 from hillside import TreeSpan, aim_camera, color, foliage, key, moments
 
-incline=11.11
+incline=13.2
 distance=254
-eye=xyz(0,-distance*cos(radians(incline)),4.713+distance*sin(radians(incline)))
-aim_camera(eye,incline,sky_distance=389)
+eye=xyz(0,-distance*cos(radians(incline)),4.6+distance*sin(radians(incline)))
+aim_camera(eye,incline,sky_distance=560)
+import backdrop as bd
 centre=(20.937,-24.584)
 azimuth=radians(-33.92)
 radius=43.714
@@ -27,6 +32,14 @@ gate=3.933
 paving=.613
 half=pi/2
 bridges=tuple(map(radians,(-64.13,-16.913,16.913,64.13)))
+
+
+view=bd.Lens()
+
+
+def framed(x,d):
+    """Whether this place is ever in the picture. The last tab swings the near end sideways."""
+    return abs(x)<view.reach(d)+3.+.1*max(0.,-d)
 
 
 def move(x,d,a,u,v):
@@ -141,16 +154,26 @@ shader.inputs['Roughness'].default_value=.088
 shader.inputs['Metallic'].default_value=.473
 
 
-def canal(i,j):
-    x=i*.136-10.831
-    d=j*.132-48.311
+def canal(x,d):
     u=x+.638*cos(.57*d-.284*x)+.39*sin(.496*x+1.331*d)
     z=.011*cos(.361*u+1.888*d)+.007*sin(1.114*u-3.774*d)
     z+=.003*cos(.93*u+7.723*d)+.002*sin(2.336*u-15.29*d)
     return xyz(x,d,z)
 
 
-grid_mesh('Inlet',456,397,canal,'Fjord')
+def afloat(x,d):
+    """Whether the ring or the return channel comes this close to a point."""
+    u,v=x-centre[0],d-centre[1]
+    u,v=u*cos(azimuth)-v*sin(azimuth),u*sin(azimuth)+v*cos(azimuth)
+    return -breadth-.4<v<.4 and abs(u)<outer+.4 or v>-.4 and inner-.4<hypot(u,v)<outer+.4
+
+
+# Only the channel carries ripples, the paving hides the rest.
+cells=[(i,j) for i in range(262) for j in range(352)
+       if framed(.23*i-10.8,.149*j-48.3) and afloat(.23*i-10.7,.149*j-48.2)]
+corners={q:n for n,q in enumerate(dict.fromkeys((i+a,j+b) for i,j in cells for a,b in ((0,0),(1,0),(1,1),(0,1))))}
+mesh('Inlet',[canal(.23*i-10.8,.149*j-48.3) for i,j in corners],
+     [tuple(corners[i+a,j+b] for a,b in ((0,0),(1,0),(1,1),(0,1))) for i,j in cells],'Fjord',True)
 
 
 def ribbon(name,a,b,r,R,z,m,segments=144):
@@ -391,6 +414,8 @@ def wing(a,b,first):
     for j in range(12):
         t=a+(j+.5)*delta
         x,d,_=radial(t,radius,0)
+        if not framed(x,d):
+            continue
         detailed=abs(x)<27.631 and d> -29
         p=city_parts()
         i=first+j
@@ -416,8 +441,8 @@ def wing(a,b,first):
         lattice(p,0,-.229,1.133,w-.173,.346,7,'Warm stone','Cobalt',False)
         bench_panel(p,w,i,detailed)
         place(p,'Plaza • gallery and province',t,radius,paving+.024)
-        if j%2==0 or abs(x)<16:
-            lamp('Gallery',xyz(*radial(t,radius+.674,paving+2.652)),9,.338,'ffbb73')
+        if j%4==2 and x>-16.:
+            lamp('Gallery',xyz(*radial(t,radius+.674,paving+2.652)),27,.671,'ffbb73')
 
 
 palace_end=radians(11.472)
@@ -539,7 +564,8 @@ for j in range(5):
         doorway(p,x,1.432,z+.036,w,top-z-.226,'Lit window' if (i+j)%3 else 'Distant pane',True)
         for s in (-1,1):
             p.block(x+.684*s,.714,top-.218,.206,1.867,.128,'Beams')
-        lamp('Pavilion lamps',xyz(*local(x,front+.524,step_level+spring+.123)),15,.373,'ffc16b')
+        if (i+j)%2==0:
+            lamp('Pavilion lamps',xyz(*local(x,front+.524,step_level+spring+.123)),28,.473,'ffc16b')
     if j!=2:
         for s in (-1,1):
             doorway(p,x+s*.423,-.101,6.433,.566,.661,art.choice(panes),False)
@@ -687,8 +713,9 @@ def street_lamp(x,d,z,h,style='single',power=16,rot=0):
     double=style=='double'
     lamp_post(p,0,0,0,h,h*.559,double)
     p.draw('Plaza • street light',x,d,z,rot)
-    lamp('Plaza lantern',xyz(x,d,z+.812*h),power*(1.299 if double else 1),
-         h*(.239 if double else .119),'ffc57f')
+    if power:
+        # One light a little above the post serves several of its neighbours.
+        lamp('Plaza lantern',xyz(x,d,z+1.21*h),power,.337*h,'ffc57f')
 
 
 def pier(p,x,y,z,k,light=False):
@@ -754,14 +781,12 @@ for k,a in enumerate(bridges):
             z=over(x)
             light=j==2 or j in (0,4)
             pier(p,x,v,z,1 if light else .812,light)
-            if light:
-                lamp('Ceramic bridge lamps',xyz(*on_bridge(a,x,v,z+1.624)),12,.273,'ffc078')
+            if j==2 and s==(-1)**k:
+                lamp('Ceramic bridge lamps',xyz(*on_bridge(a,x,v,z+1.624)),62,.473,'ffc078')
     place(p,'Plaza • ceramic bridge',a,waterline,turn=half)
-    for s in (-1,1):
-        wash=lamp('Azure tiles',xyz(*on_bridge(a,2.114*s,2.979,.738)),24,1.304,'fff0c1',
-                  xyz(*on_bridge(a,1.583*s,1.151,1.683)))
-        wash.visible_glossy=False
-        lamp('Tile uplight',xyz(*on_bridge(a,3.716*s,.113,1.591)),7,.293,'ffc174')
+    wash=lamp('Azure tiles',xyz(*on_bridge(a,.114,3.679,.738)),58,2.104,'fff0c1',
+              xyz(*on_bridge(a,.083,1.151,1.583)))
+    wash.visible_glossy=False
 
 footpaths=[]
 for j,a in enumerate(bridges):
@@ -785,8 +810,9 @@ group('14  •  North and south towers')
 # The towers mark the ends of the crescent. The upper belfry is
 # open on four sides with slender paired columns below the copper cap.
 tower_r=radius+1.536
-for s in (-1,1):
-    a=s*half
+for a in (-half,half):
+    if not framed(*radial(a,tower_r,0)[:2]):
+        continue
     p=city_parts()
     p.block(0,0,3.967,5.821,5.821,8.149,'Carmona')
     p.block(0,0,8.879,4.984,4.989,2.269,'New brick')
@@ -846,6 +872,15 @@ def parapet_end(p,x,z,luminous):
         p.vertical(x,0,z+.776,z+.836,.026,'Gilt',n=4)
 
 
+canal_lights=counter()
+
+
+def canal_light(q):
+    """Each of these serves three of the lit piers."""
+    if next(canal_lights)%3==1:
+        lamp('Plaza • canal lamp',xyz(*q),34,.331,'ffbf72')
+
+
 def parapet_span(x,d,rot,L,n):
     p=city_parts()
     for j in range(n):
@@ -855,7 +890,7 @@ def parapet_span(x,d,rot,L,n):
         lit=0<j<n and j%3==1
         parapet_end(p,u,0,lit)
         if lit:
-            lamp('Plaza • canal lamp',xyz(*move(x,d,rot,u,0),paving+1.753),12,.221,'ffb867')
+            canal_light((*move(x,d,rot,u,0),paving+1.853))
     parapet_end(p,L,0,False)
     p.draw('Plaza • straight balustrade',x,d,paving+.039,rot)
 
@@ -869,6 +904,8 @@ for r in (inner-.124,outer+.124):
         L=2*r*sin(delta*.5)
         for j in range(n):
             t=a+(j+.5)*delta
+            if not framed(*radial(t,r,0)[:2]):
+                continue
             p=city_parts()
             lattice(p,0,0,0,L,.416,round(L/.207),'Cordovan marble','Azul',False)
             lit=0<j<n-1 and j%3==2
@@ -877,8 +914,7 @@ for r in (inner-.124,outer+.124):
                 parapet_end(p,L*.5,0,False)
             place(p,'Plaza • curved balustrade',t,r*cos(delta*.5),paving+.041)
             if lit:
-                lamp('Plaza • canal lamp',xyz(*radial(t-delta/2,r,paving+1.756)),
-                     11,.231,'ffc57e')
+                canal_light(radial(t-delta/2,r,paving+1.856))
 for s in (-1,1):
     turn=-azimuth+(pi if s==-1 else 0)
     for r,v in [(inner,-.031),(outer,-breadth-.112)]:
@@ -997,151 +1033,164 @@ for count,r0,r1,z,h in [(24,.716,2.411,.543,.451),(15,.324,1.433,.781,.863),
                 p.vertical(q.x+.041,q.y-.028,q.z,q.z+.064,.021,'Foam white',n=4)
         rings(p,rows,'Spray',False)
 p.draw('Plaza • central fountain',*fountain)
-for j in range(5):
-    a=j*2*pi/5
+for j in range(3):
+    a=j*2*pi/3-half
     lamp('Fountain',xyz(fountain[0]+.811*cos(a),fountain[1]+.811*sin(a),paving+.852),
-         4,.418,'b3d0f9',xyz(fountain[0],fountain[1],paving+1.931))
+         7,.418,'b3d0f9',xyz(fountain[0],fountain[1],paving+1.931))
 
-group('18  •  The skyline beyond the pavilion')
-# The Almohad shaft is seen in the notch between the end of the main
-# roof and the next pavilion. A Renaissance belfry and tiny bronze
-# vane stand out above the lower ochre roofs of the old city.
-brick('Giralda stone','e7c57d','b4844f',True)
-tile('Pale stucco','fff6dc','e5c699',.755,.029)
-tile('Yellow stucco','eec154','be833d',.717,.038)
-tile('Peach stucco','ffbc8e','d37858',.736,.017)
-tile('Coral stucco','e37d4b','b34832',.769,.022)
-tile('Hoops','6a7844','3e4837',.488,.553)
-tile('Clay pantiles','d97644','96402b',.746,.051)
-tile('Pale stone','e5c897','aa8052',.727,.063)
-tile('Honey stone','efa85d','bf7033',.723,.032)
-tile('Vane','795d38','352d28',.514,.584)
-cathedral=District('Plaza • Santa María',1241,.128)
-bell=(10.563,29.827,paving)
-angle=.283
-p=city_parts()
-p.block(0,0,2.724,1.778,1.778,5.591,'Giralda stone')
-p.block(0,0,6.872,1.231,1.231,.823,'Giralda stone')
-for z,w,h,m in [(.18,1.937,.111,'Pale stone'),(1.576,1.873,.09,'Pale stone'),
-                (4.911,1.812,.091,'Honey stone'),(5.264,1.921,.077,'Pale stone'),
-                (5.369,1.989,.074,'Honey stone'),(5.453,1.946,.063,'Pale stone'),
-                (6.419,1.967,.071,'Pale stone'),(6.512,2.039,.066,'Honey stone'),
-                (6.591,2.116,.074,'Pale stone'),(7.224,1.412,.089,'Pale stone')]:
-    moulding(p,0,0,z,w,w,h,m)
-for i in (-1,1):
-    for j in (-1,1):
-        x,d=.897*i,.897*j
-        p.block(x*.947,d*.947,5.953,.179,.172,1.029,'Warm stone')
-        lathe(p,x,d,[(6.661,.091),(6.722,.126),(6.881,.071),(6.949,.101)],'Hoops',7)
-        for s in (-1,0,1):
-            rod(p,x,d,6.933,x+.087*s,d+.084*s,7.213-.073*abs(s),.017,'Hoops')
-        knob(p,x*.695,d*.695,7.281,.328,'Vane')
-        marble(p,x*.447,d*.447,7.303,.458,.043,False)
-lathe(p,0,0,[(7.239,.494),(7.631,.513),(7.752,.491),(7.889,.392),(8.071,.176)],'Giralda stone',12)
-for h,r in [(7.201,.693),(7.614,.577),(7.737,.647),(8.047,.234)]:
-    p.vertical(0,0,h,h+.061,r,'Pale stucco',n=12)
-p.vertical(0,0,8.047,8.728,.021,'Vane',n=7)
-lathe(p,0,0,[(8.092,.041),(8.191,.127),(8.261,.128),(8.368,.059)],'Vane',10)
-p.vertical(0,0,8.335,8.612,.087,'Hoops',.051,n=6)
-p.vertical(0,0,8.601,8.694,.036,'Hoops',.051,n=6)
-p.tube((-.047,0,8.539),(.238,0,8.483),.029,'Vane',n=5)
-polygon(p,[(-.316,8.547),(-.117,8.579),(-.067,8.737),(-.244,8.682)],-.031,.031,'Hoops')
-cathedral.finish(p,*bell,angle)
-for j in range(4):
+group('18  •  The city to the east')
+town=bd.City('Sevilla',1929,near=30.,far=150.,top=.407,level=paving-.03,turn=-azimuth,shrink=.42,
+             cell=(12.2,10.4),storey=.76,pitch=.53,street=.8,haze=(.03,.36),start=-14.,paint=96.)
+
+
+def crescent(x,d):
+    return hypot(x-centre[0],d-centre[1])
+
+
+marks=[]
+
+
+def skyline(u,top,parts,turn=.3,ahead=6.,width=3.6,**look):
+    x,d=town.spot(u,top)
+    marks.append(u)
+    # Keep the houses in front of it from hiding its foot.
+    town.reserve(x*(1-.004*ahead),d-.62*ahead,width,ahead,.1)
+    town.put(parts,x,d,turn,**look)
+
+
+def palmera(p,x,d,z,h):
+    """A tall street palm. Its fronds are bent ribbons, the lowest of them dry and hanging."""
+    lean=quarters.uniform(-.05,.05)*h
+    p.tube((x,d,z-.1),(x+lean,d,z+.9*h),.024*h,'8d7256',.018*h,n=5)
+    tint=quarters.sample(('4c6b34','5f7f3c','7d9348','3d5a33'),2)
+    turn=quarters.uniform(0,1.)
+    for j in range(17):
+        a=turn+j*2.399
+        c,s=cos(a),sin(a)
+        rise,reach,drop=((.13,.15,-.02),(.07,.2,-.09),(-.02,.14,-.17))[min(2,j//6)]
+        row=[(x+lean+r*c*h,d+r*s*h,z+(.9+q)*h,w*h) for r,q,w in
+             ((.01,0,.008),(.45*reach,.8*rise+.02,.026),(.85*reach,.6*rise+.4*drop,.024),(reach,drop,.004))]
+        for P,R in zip(row,row[1:]):
+            p.face([(P[0]+s*P[3],P[1]-c*P[3],P[2]),(R[0]+s*R[3],R[1]-c*R[3],R[2]),
+                    (R[0]-s*R[3],R[1]+c*R[3],R[2]),(P[0]-s*P[3],P[1]+c*P[3],P[2])],tint[j%2])
+
+
+def laboral(h):
+    """The square water tower of the Universidad Laboral, with a belvedere under the vane."""
     p=city_parts()
-    for i in (-1,0,1):
-        x=i*.571
-        y=-.891
-        w=.478 if not i else .397
-        vault(p,x,y,6.104,w*.481,.246,.621,6.481,.146,'Honey stone',7)
-        archivolt(p,x,y-.041,6.117,w*.479,.247,.039,.068,'Pale stucco',7)
-        for s in (-1,1):
-            p.vertical(x+s*w*.564,y,5.417,6.129,.057,'Pale stone',n=6)
-        lathe(p,x,y+.082,[(5.821,.127),(5.881,.096),(6.012,.069)],'Vane',7)
-        p.vertical(x,y+.077,6.006,6.337,.021,'Vane',n=5)
-    for h in (1.78,2.563,3.362,4.169):
-        for s in (-1,1):
-            arch(p,s*.111,-.91,h,.164,.451,.129,'Recess',6)
-            archivolt(p,s*.112,-.947,h+.344,.095,.139,.032,.072,'Pale stucco',5)
-        p.block(0,-.913,h+.539,.541,.078,.046,'Pale stone')
+    w=.139*h
+    p.block(0,0,.385*h,w,w,.77*h,'c98d63')
+    for z,k,t in ((.012,1.5,.024),(.69,1.08,.014),(.775,1.18,.02),(.985,1.16,.022)):
+        p.block(0,0,z*h,k*w,k*w,t*h,'ead9ba')
+    p.block(0,0,.88*h,.62*w,.62*w,.2*h,'8a5c44')
     for i in (-1,1):
-        for k in range(7):
-            x=i*.564
-            z=2.293+.394*k
-            for t in (-1,1):
-                rod(p,x,-.912,z-.186,x+.177*t,-.912,z,.018,'Pale stone',4)
-                rod(p,x+.177*t,-.912,z,x,-.912,z+.192,.018,'Pale stone',4)
-    for k in range(13):
-        arch(p,(k-6)*.129,-.919,5.038,.087,.18,.049,'Umber',5)
-    for i in (-1,0,1):
-        arch(p,i*.323,-.632,6.781,.169,.281,.073,'Recess',5)
-    cathedral.finish(p,*bell,angle+j*half)
-
-# Only the high nave and pinnacles break through the rooftops.
-p=city_parts()
-p.block(-5.388,1.538,1.498,8.872,3.696,3.097,'Pale stone')
-p.block(-5.496,1.613,2.394,8.698,1.826,2.67,'Giralda stone')
-frieze(p,-5.47,1.613,[(3.716,8.832,1.912),(4.189,8.292,.128)],'Marble shade')
-for i in range(11):
-    u=-9.77+.858*i
-    p.block(u,-.281,1.614,.149,.22,3.373,'Pale stone')
-    rod(p,u,-.281,3.117,u,.721,3.743,.071,'Pale stone')
-    p.vertical(u,-.281,3.247,3.937,.134,'Pale stone',.013,n=6)
-    p.vertical(u,.697,3.629,4.318,.091,'Pale stone',.013,n=6)
-    if i<10:
-        arch(p,u+.42,.664,3.041,.467,.644,.217,'Indigo',6)
-cathedral.finish(p,*bell,angle)
-for x,d,u,h,power in [(8.073,28.631,10.112,6.37,39),(11.434,27.771,10.589,6.591,25),
-                      (9.393,28.219,10.31,8.121,21)]:
-    lamp('Giralda lights',xyz(x,d,h-2.014),power,1.113,'ffd18d',xyz(u,29.613,h))
-
-city=District('Plaza • the white city',879,.271)
-far=District('Plaza • Triana roofs',923,.393)
-town=Random(15343)
-walls=['Pale stucco','Pale stucco','Yellow stucco','White stucco','White stucco',
-       'Peach stucco','Coral stucco','White stucco','Marble shade']
-roofs=['Fired clay','Clay pantiles','Tile roof','Footing','Clay pantiles','Sandstone']
+        for j in (-1,1):
+            p.block(.42*i*w,.42*j*w,.88*h,.17*w,.17*w,.2*h,'c98d63')
+    for k in range(4):
+        for z in (.13,.27,.41,.55):
+            bd._pane(p,0,0,k*half,.503*w,0,z*h,.24*w,.085*h,'smoke',steps=3)
+    p.vertical(0,0,.99*h,1.09*h,.006*h,'Dark iron',n=4)
+    return p
 
 
-def skyline(X,U,d,h,L,section):
-    x=X
-    while x<U-1.381:
-        w=min(town.uniform(1.761,3.183),U-x)
-        H=h*town.uniform(.744,1.261)
-        q=town.choice(('hip','flat','gable','hip','flat'))
-        depth=d+town.uniform(-.097,.103)
-        wall,roof=town.choice(walls),town.choice(roofs)
-        turn=town.uniform(-.164,.177)
-        width,length=fit_plot(w,L,turn)
-        section.house(x+w/2,depth,paving,width,length,H,2 if H<2.43 else 3,
-                      wall,roof,turn,style=q,rise=town.uniform(.334,.611),
-                      bays=max(2,round(width/.663)),chimneys=1)
-        x+=w+town.uniform(.067,.167)
+quarters=Random(4129)
+# Nervión on the left, with the red bowl of Sevilla FC in front of the two office slabs.
+x,d=town.spot(-8.55,.437)
+town.hill(x,d,6.,.8)
+skyline(-8.55,.437,bd.stadium(5.2,4.4,1.5,tone='f0e6da',roof='b8403a'),.4,9.,5.4,name='Sánchez-Pizjuán',
+        haze=.1,flood=.22)
+for u,top,h in ((-6.75,.4155,4.8),(-8.05,.4115,4.6)):
+    skyline(u,top,bd.skyscraper(h,2.2,1.4,style='ribbon',tone='cdb79a',pitch=.2,storey=.25),
+            town.turn,name='Edificio Sevilla',haze=.17)
+skyline(-17.6,.4415,bd.church(5.6,1,wall='f0dcb8',trim='c26a45',roof='tile',cap='5f83a6',head='pyramid',crossing='dome',
+        storeys=3),.7,8.,name='San Bernardo',haze=.09,flood=.3)
+skyline(-19.9,.4135,bd.domed(3.4,3.2,wall='e6d6bd',cap='c0a26c',portico=False),.4,name='Palacio de Congresos',haze=.26,flood=.2)
+skyline(3.7,.4265,bd.church(4.4,1,wall='f2e6d0',trim='d39a5c',roof='tile',cap='5f83a6',head='pyramid',storeys=2,slim=.9),
+        -.6,7.,name='San Sebastián',haze=.12,flood=.3)
+skyline(4.7,.4165,bd.chimney(3.4,tone='b9714f',bands=None,lights=False),name='Hytasa',haze=.2)
+skyline(8.05,.4135,laboral(5.6),town.turn,name='Universidad Laboral',haze=.17,flood=.3)
+for u,top,h,w,tone in ((-11.8,.4165,3.6,2.,'e2c39c'),(-15.2,.4145,3.9,2.1,'d7a27a'),(1.2,.4115,3.3,1.9,'d9b48c'),
+                       (6.5,.4155,3.,2.2,'ead8b8'),(11.3,.4175,3.7,2.,'d7a27a'),(15.2,.4145,3.3,2.2,'ecdfc8'),
+                       (19.6,.4165,3.8,1.9,'dcbf98')):
+    skyline(u,top,bd.skyscraper(h,w,.62*w,style='slab',tone=tone,pitch=.2,storey=.24),town.turn,4.,
+            name='Nervión • torres',haze=.24)
 
 
-for d,h in [(40.136,1.364),(37.127,1.584),(34.137,1.927)]:
-    skyline(-58,58,d,h,2.137,far)
-for l,r,d,h in [(-57,1.141,30.734,1.927),(12.127,56,30.734,2.374),(-56,.613,26.811,2.294),
-                (7.113,58,26.531,2.417),(-56,5.238,22.736,2.899),(-56,-2.671,18.237,2.644),
-                (-56,-9.742,14.564,2.773),(-56,-16.131,10.763,2.667),(-56,-22.619,6.431,2.996),
-                (-56,-26.631,2.188,2.881),(-56,-30.172,-1.892,3.113),(-56,-31.691,-6.434,3.663),
-                (-56,-31.521,-13.346,3.683),(-56,-32.218,-20.114,4.249),
-                (-56,-31.136,-26.417,4.281),(-56,-30.628,-33.619,4.339)]:
-    skyline(l,r,d,h,2.638,city)
+def kinds(x,d):
+    if crescent(x,d)<61.:
+        # The avenue around the back of the galleries.
+        return None
+    if d>50. and -8.<town.lens.see(x,d,0)[0]<3.6:
+        # Low roofs only behind the towers and the flag of the pavilion.
+        return quarters.choice(('old','old','villas','old','park') if d<110. else ('villas','copse','field'))
+    if d<62.:
+        return quarters.choice(('old','old','villas','quarter','old','park'))
+    if d<104.:
+        return quarters.choice(('quarter','old','estate','quarter','old','park'))
+    return quarters.choice(('estate','quarter','old','industry','copse','field'))
 
-for j,(x,d,h) in enumerate([(-35.973,6.613,5.316),(-25.291,23.311,4.174),(-21.68,13.931,5.314),
-                           (-16.391,25.643,3.648),(-10.214,32.438,3.743),(20.799,31.462,3.737),
-                           (37.114,27.114,4.277),(45.624,34.618,3.473)]):
+
+# Palms along the streets and in the courtyards, in four steps of the haze.
+rows=[city_parts() for k in range(4)]
+for j in range(120):
+    d=quarters.uniform(-6.,34.) if j%3==0 else quarters.uniform(34.,94.)
+    x=quarters.uniform(-1,1)*town.lens.reach(d)
+    u=town.lens.see(x,d,0)[0]
+    if crescent(x,d)<56.5 or not town.plots.fits(x,d,.7,.7) or min(abs(u-m) for m in marks)<.7:
+        continue
+    town.reserve(x,d,.7,.7)
+    palmera(rows[min(3,max(0,int((d-6.)/22.)))],x,d,town.ground(x,d),4.4*town.size(d)*quarters.uniform(.8,1.15))
+for k,p in enumerate(rows):
+    bd.put(p,'Palmeras',0,0,0,haze=town.air(17.+22.*k),sky=.1)
+town.fill(kinds=kinds,where=lambda x,d:crescent(x,d)>55.5,rise=.2,roof=('flat','flat','hip'),
+          old=('flat','hip','gabled','flat'),walls=('f0e4cc','ecd3a0','f3ead8','dfb477','e8d6b4','cf8c60','e3c48e'),
+          roofs=('b5654a','bd7350','a55a43','c58a60'),trees=('4b6a3a','3a5835','6a7f41','55743a'),
+          crops=('b3a05c','8a9a52','c2ab6a','77884a'),lawn='7f8c4a',paving='bda888',leafy=1.15,cypress=.1,pines=.2,
+          lit=.35,lamps=6,glow=.7,slabs=(5,6,7,8))
+town.stats()
+# The long, low back of Los Alcores rises to Carmona on the left. The castle of
+# Alcalá closes it on the right, in front of the mountains between Osuna and Ronda.
+alcores=bd.hills('Los Alcores',[(-34,2.),(-24,2.15),(-19,2.3),(-15.6,2.36),(-13.4,1.9),(-10,1.6),(-6.6,1.5),(-4.8,1.32),
+                 (-3.,1.46),(0,1.18),(2.6,1.05),(4.6,1.34),(6.2,1.46),(7.8,1.1),(11,.86),(18,.8),(34,.9)],
+                 d=172.,foot=.4055,haze=.25,woods=('66743f','a08e56'),canopy=.05,seed=6,lights=60,detail=.72)
+bd.mountains('Sierra Sur',[(-34,.7),(-6,.8),(-2,.95),(0,1.1),(1.6,1.45),(2.8,1.3),(4.2,1.62),(5.4,1.5),(6.7,1.95),(7.5,1.8),
+             (8.5,2.5),(9.,2.3),(9.7,2.62),(10.7,1.95),(12.,2.2),(13.2,1.8),(14.8,2.05),(16.5,2.55),(17.8,2.1),(19.2,2.6),
+             (20.6,3.15),(22.,2.7),(34,2.2)],d=206.,foot=.4045,haze=.48,sky=.14,rugged=.7,rock=('8f8896','70708a'),
+             cover=('75827c','85896f'),treeline=.5,seed=9,detail=.66)
+
+
+def pueblo(name,u,wide,rows=4):
+    """White houses step down from the crest, with the tower of the parish above them."""
     p=city_parts()
-    p.block(0,0,h/2,1.266,1.261,h,'Yellow stucco' if j%2 else 'Coral stucco')
-    for i in (-1,1):
-        arch(p,i*.256,-.668,h-.983,.386,.754,.21,'Recess',6)
-        knob(p,i*.547,-.569,h+.189,.468,'Cobalt')
-    cornice(p,0,0,h-.023,1.349,1.348,'Pale stucco')
-    p.vertical(0,0,h+.201,h+1.144,.617,'Triana' if j%2 else 'Cobalt',.08,n=8)
-    p.vertical(0,0,h+1.124,h+1.427,.016,'Dark iron',n=5)
-    p.block(0,0,h+1.297,.172,.032,.031,'Dark iron')
-    city.finish(p,x,d,paving,.219 if j%2 else -.271)
+    for k in range(rows):
+        v=u-wide*quarters.uniform(.75,1.)
+        while v<u+.9*wide:
+            w=quarters.uniform(.4,.8)
+            x,d,z=alcores.slope(v+.3*w,.012+.03*k)
+            h=quarters.uniform(.2,.42)*(1.25-.6*abs(v-u)/wide)
+            p.block(x,d-.3,z,w,.6,2.*h,quarters.choice(('f3ead8','e6d0a8','f0e4cc','f3ead8')))
+            p.face([(x-.53*w,d-.66,z+h),(x+.53*w,d-.66,z+h),(x+.53*w,d-.2,z+h+.17),(x-.53*w,d-.2,z+h+.17)],
+                   quarters.choice(('b5654a','a55a43','c07a56')))
+            v+=.6*w*quarters.choice((1.05,1.1,1.6))
+    bd.put(p,name,0,0,0,haze=.25,flood=.12,paint=True)
+    bd.put(bd.tower(1.7,.38,wall='d8b48a',trim='f0e4cc',head='pyramid',cap='b5654a',clock=False),name,
+           *alcores.crest(u),.3,haze=.23,flood=.3,paint=True)
+
+
+pueblo('Carmona',-15.6,1.5,5)
+pueblo('El Viso',-6.9,.8,3)
+pueblo('Mairena',-3.1,.9,3)
+# Olive groves stand in rows on every other field of the long slope.
+olivar=city_parts()
+for i in range(240):
+    for k in range(9):
+        u,t=-26.+.216*i+.108*(k%2),.1+.082*k
+        if noise((.9*u+.31*k,1.7*k*.4,3.1))<-.04:
+            continue
+        x,d,z=alcores.slope(u,t)
+        olivar.vertical(x,d-.1,z-.1,z+.23,.22*quarters.uniform(.85,1.2),'66744a' if (i+k)%3 else '76825a',.12,n=6)
+bd.put(olivar,'Olivar',0,0,0,haze=.27,paint=True)
+bd.put(bd.castle(1.7,5.4,wall='c9a274',style='fort'),'Castillo de Alcalá',*alcores.crest(6.),.25,haze=.18,flood=.35,paint=True)
 
 group('19  •  Bitter oranges and cypresses')
 wood=Random(7189)
@@ -1150,6 +1199,62 @@ greens=['1b3e24','285335','46732e','61812d','96a92d','bfd63f',
         '476335','899737','aac451','d6ac3f','d99333','25453a','7fa441']
 crowns=Batch([foliage('Orange leaf '+str(j),m) for j,m in enumerate(greens)])
 branches=city_parts()
+
+
+cores=[]
+
+
+def shown(quads,ray,core=None):
+    """Draw a plant into a depth buffer along the ray. Returns the visible share of each leaf."""
+    away=ray/np.linalg.norm(ray)
+    side=np.cross((0.,0.,1.),away)
+    side/=np.linalg.norm(side)
+    axes=np.stack((side,np.cross(away,side)),1)
+    grid=np.array([(u,v) for u in (.12,.37,.63,.88) for v in (.12,.37,.63,.88)])
+    u,v=grid[:,:1],grid[:,1:]
+    p=np.einsum('kc,ncj->nkj',np.concatenate(((1-u)*(1-v),u*(1-v),u*v,(1-u)*v),1),quads)
+    near=p@away
+    free=np.ones(near.shape,bool)
+    if core:
+        q,s=(p-core[0])/core[1],away/core[1]
+        a,b,c=(s*s).sum(),q@s,(q*q).sum(-1)-1
+        free=~((c<0)|(b<0)&(b*b>a*c))
+    size=.146*np.median(np.linalg.norm(quads[:,2]-quads[:,0],axis=1))
+    cell=np.floor(p@axes/size).astype(int)
+    cell-=cell.min((0,1))
+    cell=cell[...,0]*(cell[...,1].max()+1)+cell[...,1]
+    front=np.full(cell.max()+1,-1e9)
+    np.maximum.at(front,cell[free],near[free])
+    return (free&(near>front[cell]-.6*size)).mean(1)
+
+
+def thin(batch,ahead=.17,beside=.45):
+    """Drop the leaves that others in the same plant hide. Crowns also get a dark heart."""
+    leaves=np.array([tuple(v) for v in batch.vs]).reshape(-1,4,3)
+    vs,ids,spans=[],[],[]
+    for k,(first,stop,root) in enumerate(batch.crown_faces):
+        quads,heart,core=leaves[first:stop],[],None
+        if cores:
+            centre,radii,tone=cores[k]
+            core=np.array(centre),np.array(radii)
+            heart=[[core[0]+core[1]*(sqrt(1-u*u)*cos(j*pi/4),sqrt(1-u*u)*sin(j*pi/4),u) for j in range(8)]
+                   for u in (-.93,-.41,.34,.93)]
+        x,y,z=eye-root
+        # The camera travels a little to either side.
+        left,front,right=(shown(quads,np.array((x*cos(a)-y*sin(a),x*sin(a)+y*cos(a),z)),core)
+                          for a in (-.1,0,.1))
+        keep=(front>ahead)|(np.maximum(left,right)>beside)
+        start=len(ids)
+        ids.extend(i for i,shows in zip(batch.ids[first:stop],keep) if shows)
+        vs.extend(map(tuple,quads[keep].reshape(-1,3).tolist()))
+        for a,b in zip(heart,heart[1:]):
+            for j in range(8):
+                vs.extend(tuple(map(float,v)) for v in (a[j],a[(j+1)%8],b[(j+1)%8],b[j]))
+                ids.append(tone)
+        spans.append((start,len(ids),root))
+    batch.vs,batch.fs=vs,[tuple(range(k,k+4)) for k in range(0,len(vs),4)]
+    batch.ids,batch.crown_faces=ids,spans
+    cores.clear()
 
 
 def spray(bud,r,h,shade,fine):
@@ -1193,9 +1298,8 @@ def shade_tree(x,d,z,h,spread=1,yellow=False):
         w=spread*(.477+sin((level+.1)*pi)*.47)*wood.uniform(.145,.229)
         tip=base+Vector((.026+w*cos(a),-.008+w*sin(a),.459+.429*level))*h
         joint=fork.lerp(tip,.462)+up*.034*h
-        if j%2==0 or fine:
-            branches.tube(fork,joint,h*.012,'Bark',h*.007,n=5)
-            branches.tube(joint,tip,h*.007,'Bark',h*.003,n=5)
+        if j%2==0:
+            branches.tube(fork,joint,h*.012,'Bark',h*.006,n=4)
         r=wood.uniform(.12,.167)*h
         spray(xyz(*tip),spread*r,r*1.077,shade,fine)
         if d< -47 and abs(x)<27:
@@ -1209,11 +1313,13 @@ def shade_tree(x,d,z,h,spread=1,yellow=False):
                 edge=side*r*twigs.uniform(.079,.164)
                 heart=bud.lerp(end,.497)+up*.081*r
                 crowns.face([bud,heart-edge,end,heart+edge],twigs.choice(shade))
+    cores.append((xyz(*(base+Vector((.026,-.008,.668))*h)),(.173*spread*h,.173*spread*h,.207*h),shade[0]))
     span.finish()
 
 
 def leaves_flush():
     global branches
+    thin(crowns)
     branches.draw('Laranjeiras • branches',0,0,0)
     branches=city_parts()
     crowns.flush('Laranjeiras')['breeze']=.342
@@ -1247,8 +1353,8 @@ def fruit_tree(x,d,z,h,planted=True):
         r=k*(.537+.329*sin((u+.171)*pi))*tree_rng.uniform(.837,1.072)
         tip=p+Vector((r*cos(t),r*sin(t),k*(1.497+1.163*u)))
         elbow=fork.lerp(tip,.581)+up*.091*k
-        branches.tube(fork,elbow,.039*k,'Bark',.027*k,n=5)
-        branches.tube(elbow,tip,.026*k,'Bark',.013*k,n=5)
+        if j<9:
+            branches.tube(fork,elbow,.039*k,'Bark',.021*k,n=4)
         a=k*tree_rng.uniform(.364,.519)
         spray(xyz(*tip),a,a*.973,shade,True)
         if j>=18:
@@ -1258,8 +1364,10 @@ def fruit_tree(x,d,z,h,planted=True):
             seed=tip+Vector((.913*a*cos(f),.913*a*sin(f),tree_rng.uniform(-.314,.151)*k))
             R=tree_rng.uniform(.053,.082)*k
             mat=tree_rng.choice(['Bitter orange','Golden rind','Bitter orange','Blood orange'])
-            lathe(oranges,seed.x,seed.y,[(seed.z+b*R,c*R) for b,c in
-                                         [(-.917,.449),(-.066,1.),(.889,.514)]],mat,5)
+            if (seed-tip).y<.1*a or tip.y-p.y<-.2*k:
+                lathe(oranges,seed.x,seed.y,[(seed.z+b*R,c*R) for b,c in
+                                             [(-.917,.449),(-.066,1.),(.889,.514)]],mat,5)
+    cores.append((xyz(*(p+Vector((0,0,2.05))*k)),(.76*k,.76*k,.68*k),shade[0]))
     span.finish()
 
 
@@ -1296,6 +1404,7 @@ fronds=Batch([foliage('Palm • '+h,h) for h in ['244323','385226','698634','93a
 def palm(x,d,z,h):
     # A feather palm. Each curved rib sweeps up out of the crown
     # before dropping, the paired leaflets hanging below the midrib.
+    span=TreeSpan(x,d,z,fronds)
     r=h*.029
     root=Vector((x,d,z-.044))
     tilt=Vector((grove.uniform(-.083,.091),grove.uniform(-.064,.036),1))*h
@@ -1330,6 +1439,7 @@ def palm(x,d,z,h):
                 mid=base.lerp(end,.421)+up*.179*w
                 q=out*(.211*w)
                 fronds.face([base,mid-q,end,mid+q],body if k%4 else tip)
+    span.finish()
 
 
 boulevard=[(-28.473,-28.61,7.334),(-31.474,-19.09,6.41),(-32.716,-3.697,6.218),
@@ -1346,6 +1456,7 @@ for t,r,h in [(-73.61,37.21,5.173),(-39.117,36.193,4.311),
               (13.774,36.632,3.797),(24.871,36.616,4.213),(39.3,36.143,3.842)]:
     palm(*radial(radians(t),r,paving),h)
 palms.draw('Plaza • feather palm trunks',0,0,0)
+thin(fronds)
 fronds.flush('Laranjeiras • fronds')['breeze']=.428
 
 # The park has two long walks crossing the avenue under the palms.
@@ -1360,6 +1471,7 @@ def planted(u,v):
     return min(abs(u-x) for x in hedge_u)<1.718 and min(abs(v-y) for y in hedge_v)<3.949
 
 
+park_lights=counter()
 for v in crossings:
     rectangle('Road bed',-116,93,v-1.314,v+1.314,paving+.037,'Pale walk')
     rectangle('Road bed',-116,93,v-.138,v+.138,paving+.061,'Rose gravel')
@@ -1382,7 +1494,7 @@ for u in avenues:
             height=grove.uniform(2.771,5.713)
             shade_tree(x,d,h,height,grove.uniform(.861,1.313),grove.random()<.129)
             if s>0 and grove.random()<.413:
-                street_lamp(*local(u+.977,v,paving+.029),1.673,power=21)
+                street_lamp(*local(u+.977,v,paving+.029),1.673,power=84 if next(park_lights)%5==2 else 0)
 leaves_flush()
 
 for row in (-22.971,-31.097,-37.411,-47.712,-53.112,-59.673,-75.111,-81.711,-93.473):
@@ -1400,21 +1512,18 @@ for row in (-22.971,-31.097,-37.411,-47.712,-53.112,-59.673,-75.111,-81.711,-93.
 leaves_flush()
 # Foliage between the city blocks, rising here and there to a slim
 # dark cypress behind the bright roofs of the provincial galleries.
-for d0,x0,x1 in [(32.54,-47,48),(28.78,-47,18),(24.621,-47,18),
-                 (20.513,-47,15),(16.411,-47,2.13),(12.641,-45,-4.617),
-                 (8.573,-41,-13.412),(4.311,-41,-18.61),(.154,-46,-22.813),
-                 (-4.174,-47,-26.639),(-9.619,-45,-27.431),(-16.741,-46,-28.117),
+for d0,x0,x1 in [(-9.619,-45,-27.431),(-16.741,-46,-28.117),
                  (-23.32,-46,-27.116),(-30.038,-46,-26.71),(-37.131,-43,-26.827),
                  (-45.473,-42,-23.67),(-51.171,-41,-23.617)]:
     x=x0
     while x<x1:
         x+=grove.uniform(1.293,2.687)
         d=d0+grove.uniform(-.116,.114)
-        if (0<x<12 and 27<d<33) or hypot(x-centre[0],d-centre[1])<49.314:
+        if crescent(x,d)<49.314:
             continue
         if any(hypot(x-u,d-v)<.959 for u,v,h in boulevard):
             continue
-        h=grove.uniform(1.473,2.473) if d>21 else grove.uniform(2.941,5.813)
+        h=grove.uniform(2.941,5.813)
         if d< -35:
             h*=1.169
         spread=grove.uniform(.813,1.216)
@@ -1567,20 +1676,20 @@ for i in range(17):
     routes.append((*local(r*cos(a),8.142+r*sin(a),paving+.137),visitors.choice((1,2,2,3))))
 strollers('Plaza • evening paseo',4117,routes,palette,.488)
 
-for t in (-85,-78,-71,-58,-51,-39,-32,-25,-10,-5,5,11,22,29,37,51,58,73,81):
+for j,t in enumerate((-85,-78,-71,-58,-51,-39,-32,-25,-10,-5,5,11,22,29,37,51,58,73,81)):
     a=radians(t)
     x,d,z=radial(a,39.863,paving+.024)
-    street_lamp(x,d,z,1.984,'double',22,-azimuth-a)
+    street_lamp(x,d,z,1.984,'double',112 if j%4==1 else 0,-azimuth-a)
 for i in range(18):
     u=-49.351+i*3.813
     if abs(u)<3.1:
         continue
     x,d,z=local(u,-17.941,paving+.021)
-    street_lamp(x,d,z,2.114,power=23,rot=-azimuth)
+    street_lamp(x,d,z,2.114,power=96 if i%4==1 else 0,rot=-azimuth)
 for i in range(8):
     a=2*pi*i/8+pi/8
     x,d,z=local(6.837*cos(a),8.142+6.837*sin(a),paving+.02)
-    street_lamp(x,d,z,2.141,'double',25,a-azimuth+half)
+    street_lamp(x,d,z,2.141,'double',88 if i%3==0 else 0,a-azimuth+half)
 
 
 def ceramic_seat(x,d,z,t):
@@ -1622,8 +1731,7 @@ for u,v,h,x,y,H,power,r,c in [
         (8.311,-4.112,1.379,7.283,-.713,4.892,56,1.171,'ffbe71'),
         (5.821,-4.524,4.666,6.411,-.644,6.923,48,1.317,'ffd28d'),
         (-5.433,-4.281,4.431,-6.718,-.63,6.891,51,1.314,'ffce84'),
-        (-2.961,-3.892,4.969,-1.911,-.411,7.818,45,.987,'ffd892'),
-        (2.916,-3.973,4.856,.578,-.372,7.744,51,1.611,'ffce7b')]:
+        (-.223,-3.941,4.913,-.667,-.392,7.781,96,1.911,'ffd38a')]:
     lamp('Plaza • Puerta de Castilla',xyz(*local(u,front+v,h)),power,r,c,
          xyz(*local(x,front+y,H)))
 for side in (-1,1):
@@ -1632,33 +1740,32 @@ for side in (-1,1):
                         (-1.611,3.941,8.711,9.872,12,'a0d9ff')]:
         lamp('Plaza • cupola',xyz(*local(x+u,front+v,h)),w,.895,m,
              xyz(*local(x,front+.911,H)))
-    a=side*pi/4
-    lamp('Plaza • doors',xyz(*radial(a,radius-7.216,1.291)),107,1.421,'ffbf75',
-         xyz(*radial(a,radius-.763,5.672)))
-    for t in (-.059,.059):
-        lamp('Plaza • stonework',xyz(*radial(a+t,radius-5.313,2.61)),36,1.127,'ffad63',
-             xyz(*radial(a+t,radius-1.217,5.591)))
-    for j in range(4):
-        a=side*half
-        t=azimuth+a+j*half+.341
-        x,d,z=radial(a,tower_r,.011)
-        for h,v,r,w,m in [(1.013,6.544,6.622,121,'ffc878'),(5.437,10.29,5.142,81,'ffa455'),
-                          (10.531,13.696,4.911,61,'ffc364'),(13.851,16.927,4.146,73,'b3d6ff')]:
-            lamp('Plaza • tower',xyz(x-r*sin(t),d-r*cos(t),h),w,1.529,m,xyz(x,d,v))
-for t in (-83,-71,-58,-38,-27,-16,17,27,37,53,62,74):
+# The front of the northern side pavilion is turned away from the view.
+lamp('Plaza • doors',xyz(*radial(pi/4,radius-7.216,1.291)),107,1.421,'ffbf75',
+     xyz(*radial(pi/4,radius-.763,5.672)))
+for t in (-.059,.059):
+    lamp('Plaza • stonework',xyz(*radial(pi/4+t,radius-5.313,2.61)),36,1.127,'ffad63',
+         xyz(*radial(pi/4+t,radius-1.217,5.591)))
+# Only the two faces of the northern tower that show from the park.
+for j in (0,1):
+    t=azimuth+j*half+.341
+    x,d,z=radial(-half,tower_r,.011)
+    for h,v,r,w,m in [(1.013,6.544,6.622,121,'ffc878'),(5.437,10.29,5.142,81,'ffa455'),
+                      (10.531,13.696,4.911,61,'ffc364'),(13.851,16.927,4.146,73,'b3d6ff')]:
+        lamp('Plaza • tower',xyz(x-r*sin(t),d-r*cos(t),h),w,1.529,m,xyz(x,d,v))
+for t in (-36,-20,20,33,58):
     a=radians(t)
-    lamp('Plaza • loggia',xyz(*radial(a,radius-4.316,1.461)),47,1.22,'ffb86e',
-         xyz(*radial(a,radius,4.723)))
+    lamp('Plaza • loggia',xyz(*radial(a,radius-5.716,1.461)),88,2.12,'ffb86e',
+         xyz(*radial(a,radius,4.423)))
 # Lower lights illuminate the oranges and the boat hulls while leaving
 # the reflections of the arcades intact in the water pass.
-for t,r in [(-79.4,24.067),(-25.91,25.711),(-3.971,23.377),(6.86,25.713)]:
+for t,r in [(-25.91,25.711),(6.86,25.713)]:
     x,d,z=radial(radians(t),r,.219)
     wash=lamp('Rowboat • lantern',xyz(x+.418,d-1.178,1.464),8,.83,'ffe0a3',xyz(x,d,z))
     wash.visible_glossy=False
-for t in (-71,-58,-46,-33,-23,-9,-2,5,11,22,32,43,53,71):
+for t in (-58,-23,5,32):
     x,d,z=radial(radians(t),31.89,paving)
-    lamp('Bitter orange',xyz(x+.641,d-1.283,z+.271),14,.994,'ffca7b',xyz(x,d,z+2.127))
-lamp('Bronze vane',xyz(9.621,27.244,6.692),17,1.227,'ffd79c',xyz(10.412,29.74,8.678))
+    lamp('Bitter orange',xyz(x+.641,d-1.883,z+.271),32,1.294,'ffca7b',xyz(x,d,z+2.127))
 lamp('Bandera',xyz(*local(1.731,front-.942,9.684)),13,.947,'ffe7c7',
      xyz(*local(.527,front+2.177,10.914)))
 
@@ -1672,6 +1779,7 @@ petal_rng=Random(471)
 def flowerbed(x,d,z,r,tone,shrub=1):
     # Irregular clumps, deep shadows in the centre and a ring of bracts
     # standing a little above the foliage at the sunward edge.
+    span=TreeSpan(x,d,z,petals,blossoms)
     for j in range(round(46*r*r)):
         a=j*2.399
         f=petal_rng.random()**.5
@@ -1691,6 +1799,7 @@ def flowerbed(x,d,z,r,tone,shrub=1):
                 t=k*2.4
                 v=xyz(cos(t)*.075,sin(t)*.075,.039+.006*k)
                 blossoms.leaf(spray,spray+v,.05,t+pi*.5,h if k%2 else tone+1,.035)
+    span.finish()
 
 
 # Rose-coloured sprays alternate with the clipped beds along the
@@ -1715,7 +1824,7 @@ for x,d,r,c in shrubs:
 for u in hedge_u:
     for v in hedge_v:
         x,d,z=local(u,v,paving+.011)
-        if d< -122 or abs(x)>45+.127*d:
+        if d< -113 or abs(x)>45+.127*d:
             continue
         p=city_parts()
         p.block(0,0,.071,2.71,7.133,.164,'Garden kerb')
@@ -1724,20 +1833,8 @@ for u in hedge_u:
         for j in (-1,0,1):
             X,D,h=local(u,v+j*1.813,z+.159)
             flowerbed(X,D,h,1.112,2*((j+int(u))%3),1.247)
+thin(petals,.25,.5)
 petals.flush('Laranjeiras • flower beds')['breeze']=.177
+thin(blossoms,.3,.6)
+blossoms.crown_faces=[]
 blossoms.flush('Trailing flowers')
-
-group('25  •  The hills')
-skyline_hills=District('Wooded ridge • Aljarafe',434,.629)
-tile('Faded hills','958f71','766c62',.892,.033)
-
-
-def hills(i,j):
-    x=.18*(i-351)
-    d=48.633+.411*j
-    z=-.439+.391*sin(x*.37+.767)+.412*sin(x*.135)+.298*noise((x*.376,d*.149,.873))
-    z+=1.132*exp(-((x-31.147)/13.186)**2)+.741*exp(-((x+16.296)/9.247)**2)
-    return xyz(x,d,z-.034*(j-11)**2)
-
-
-grid_mesh(skyline_hills.name,702,28,hills,skyline_hills.tone('Faded hills'))

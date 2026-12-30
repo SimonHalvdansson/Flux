@@ -7,15 +7,16 @@ curving footbridge. All the masonry is in the local axes of the building.
 from math import radians, sqrt, tau, atan2, hypot, exp
 from random import Random
 
-from city_districts import District,ridge
 from city_kit import city_bond, city_paving
-from city_plots import Plots, fit_plot
+from city_plots import Plots
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
 from hillside import aim_camera, color
 
-distance, pitch, focus = 253.687,7.176,4.386
+distance, pitch, focus = 253.687,10.,4.386
 aim_camera(xyz(0,-distance*cos(radians(pitch)),focus+distance*sin(radians(pitch))),
-           pitch,368.28)
+           pitch,480)
+import backdrop as bd
+lens=bd.Lens()
 sc['orbit_target']=tuple(xyz(0,0,focus))
 park=Random(1913)
 random,uniform,choose=park.random,park.uniform,park.choice
@@ -397,7 +398,7 @@ for s in [-1,1]:
         city_planter(*hall(x,-1.372),.829,1.086,.411,.236,mat=stone,rot=angle)
 for i in range(7):
     top=.8275-(i+1)*(.8275-.284)/7
-    court.block(0,-1.988-i*.189,(top+.198)/2,5.417,.19,top-.198,grey)
+    court.block(0,-1.988-i*.189,(top+.188)/2,5.417,.19,top-.208,grey)
     court.block(0,-1.998-i*.189,top-.018,5.433,.206,.036,pale)
 place(court,'Gartensaal • Freitreppe')
 
@@ -410,18 +411,18 @@ def lip(x):
 
 
 def height(x,d):
-    delta=d-lip(x)
-    return min(.249,.203*delta+.021)-.018*max(0,d-29)
+    return min(.249,.203*(d-lip(x))+.021)
 
 
 def lawn(i,j):
+    # The park ends on Friedrichswall, the first street of the city behind it.
     x=(i-96)*.827
-    d=lip(x)+.659*j
+    d=lip(x)+(15.1-lip(x))*j/34
     return xyz(x,d,height(x,d))
 
 
 surface('Wiese','919e44',.866,texture=('516a39',(2.043,2.16,1.262),.042))
-grid_mesh('Road bed',192,85,lawn,'Wiese')
+grid_mesh('Road bed',192,34,lawn,'Wiese')
 nt=material('Fjord').node_tree
 a,b=nt.nodes['Color Ramp'].color_ramp.elements
 a.color=color('22636b')
@@ -431,16 +432,21 @@ nt.nodes['Principled BSDF'].inputs['Roughness'].default_value=.083
 nt.nodes['Principled BSDF'].inputs['Metallic'].default_value=.436
 
 
+def breadth(d):
+    """Half the width of the picture at this depth, with room for the swing between the tabs."""
+    return lens.reach(d)+.1*max(0,-d)
+
+
 def ripple(i,j):
-    x=-72+i*.5
     # End behind the southernmost bend. Water below the lawn never
     # reaches the camera, but its projection would fill a third of a map.
     d=-99.92+j*.528
+    x=(i/75-1)*breadth(d)
     wave=sin(3.624*d-.58*x+.452*cos(x+.919*d))+.328*cos(4.481*d+x)
     return xyz(x,d,wave*.0066)
 
 
-grid_mesh('Inlet',288,206,ripple,'Fjord')
+grid_mesh('Inlet',150,206,ripple,'Fjord')
 
 
 group('17  •  Maschpark')
@@ -477,8 +483,8 @@ footpath('Maschteich',walk,1.242,n=122)
 apron=city_parts()
 for i in range(16):
     a,b=-2.472+i*.309,-2.472+(i+1)*.309
-    front=[(*hall(u,-3.116),.284) for u in (a,b)]
-    back=[(*walk(.5+(u-1.159)/83)[:2],.284) for u in (a,b)]
+    front=[(*hall(u,-3.116),.28) for u in (a,b)]
+    back=[(*walk(.5+(u-1.159)/83)[:2],.28) for u in (a,b)]
     apron.add(front+back,[(0,2,3,1)],'Leineweg')
 apron.draw('Ground cover • Freitreppe',0,0,0)
 for s in [-1,1]:
@@ -570,9 +576,14 @@ def edge(x):
     return -90.031-3.797*sin(x*.171)+1.447*sin(.498*x)
 
 
-grid_mesh('Road bed',107,28,lambda a,b:xyz((54-a)*1.236,edge((54-a)*1.236)-2.51*b,
-                                        min(1.1,b*.55)+.037),'Wiese')
-footpath('Südufer',lambda t:((t-.5)*105,edge((t-.5)*105)-9.372,1.177),1.803,n=98)
+grid_mesh('Road bed',68,14,lambda a,b:xyz((34-a)*1.236,edge((34-a)*1.236)-2.51*b,
+                                       min(1.1,b*.55)+.037),'Wiese')
+footpath('Südufer',lambda t:((t-.5)*78,edge((t-.5)*78)-9.372,1.177),1.803,n=73)
+
+
+def shown(x,d,h,r=1.):
+    """Whether a plant of this height and radius can enter the picture, with room for the tilt."""
+    return abs(x)-r<breadth(d) and lens.see(x,d,h)[1]<1.08
 
 
 group('18  •  Maschparkbrücke')
@@ -642,84 +653,360 @@ strollers('Über den Teich',1914,[(*crossing(t,w),n) for t,w,n in
                                  [(.21,.232,1),(.468,-.234,2),(.573,.16,3),(.856,-.071,2)]],
           ['324b63','fadaaf','b34626','393141'],.298,ground=bridge_level)
 
-# Lines of roofs above the beech canopy. A handful of taller buildings,
-# and the red brick Market Church to the west of the Rathaus.
 group('19  •  Innenstadt')
-walls=['c56f41','e3dac1','d1b497','d79059','b86144','e1cfaa','d6c2a8','c87b5b',
-       'ac5a3a','d7c6b8','efd4a6','be826b','f1dda9']
-roofs=[brick,tile,'b04024','93412c','604336','485064','5a514e','923516','c44726']
+# North of the town hall: the old town round the Market Church, the rebuilt centre, the station
+# with its television tower, then Linden, Herrenhausen and the plain that runs up to the heath.
 lots=Plots()
 lots.reserve(*hall(0,4.324),19.43,12.58,angle)
 for side in (-1,1):
     lots.reserve(*hall(side*11.15,5.51),2.763,14.21,angle,fixed=True)
-lots.reserve(*transform(-16.753,22.916,-.247,1.375,0),7.61,3.512,-.247)
-lots.reserve(10.826,26.588,1.77,1.77)
-lots.reserve(31.467,27.362,1.71,1.71)
-mitte=[(-33.12,35.59,4.733,8.416),(-26.373,34.271,3.026,7.196),
-       (15.13,33.622,4.114,7.196),(25.384,35.623,3.951,9.869),
-       (38.942,37.522,5.661,8.139)]
-for x,y,w,h in mitte:
-    lots.reserve(x,y,w+.157,.687*w+.157,.176)
-street_trees=[]
-for j,(d,haze) in enumerate([(14.391,.086),(19.567,.113),(24.731,.161),
-                             (30.344,.205),(36.012,.267),(42.914,.363)]):
-    row=District('Altstadt',1817+j,haze,spaced_dormers=True)
-    x=-52.537
-    while x<49.335:
-        w=uniform(3.016,5.391)
-        depth=uniform(2.87,4.143)
-        n=choose([3,4,4,5,6])
-        if j==0 and abs(x)<12.6:
-            n=3
-        h=n*uniform(.725,.916)+.074
-        u=x+w/2
-        gap=uniform(.099,.587)
-        x+=w+gap
-        if j in (1,2) and -21.37<u<-10.918:
-            continue
-        roof='flat' if random()<.283 else choose(['gable','front','hip'])
-        wall,cover,turn=choose(walls),choose(roofs),uniform(-.201,.207)
-        v=d+.588*sin(u*.157+j*.791)
-        width,b=fit_plot(w+min(.28,gap),depth,turn,.103)
-        if lots.reserve(u,v,width+.129,b+.136,turn):
-            row.house(u,v,-.181,width,b,h,n,wall,cover,turn,style=roof,
-                      dormers=j<3,bays=4,chimneys=j<3,roof_detail=j<3)
-        if j<3 and random()<.65:
-            street_trees.append((u+w*.319,v-depth/2-.571,uniform(2.796,4.816)))
+town=bd.City('Hannover',1241,near=15.,far=126.,start=13.4,top=.42,level=.215,turn=-.19,shrink=.36,
+             cell=(9.8,8.6),storey=.64,pitch=.46,street=.62,haze=(.03,.54),paint=81.)
+scale_at=town.lens.scale
+copper,copper_dark='6fa793','4f8877'
 
-west=District('Marktkirche',1352,.137)
-k=city_parts()
-k.block(1.857,0,2.747,6.351,3.126,5.673,'b05233')
-frieze(k,1.857,0,[(5.562,6.644,3.334),(7.632,6.431,.096)],'933924')
-for i in range(6):
-    x=i*.874+.079
-    arch(k,x,-1.579,2.083,.465,3.111,.461,'443544')
-    k.block(x-.354,-1.697,3.682,.17,.277,3.831,'ae5832')
-    polygon(k,[(x-.421,5.56),(x+.421,5.56),(x,6.719)],-1.561,.976,'ac5637')
-for z,w,h,m in [(3.605,2.41,7.476,'a54528'),(7.411,2.576,.233,'864228'),
-                (7.934,2.151,.864,'b95937'),(8.428,2.418,.173,'783527')]:
-    k.block(-1.176,0,z,w,w,h,m)
-for j in range(3):
-    x=-1.176+(j-1)*.444
-    arch(k,x,-1.219,5.263,.321,1.736,.282,'423338')
-disk(k,-1.176,-1.094,7.892,.368,'d4ab53')
-disk(k,-1.176,-1.143,7.892,.318,'423737')
-frieze(k,-1.176,0,[(8.443,2.308,2.317),(9.571,1.071,1.053),(11.606,.027,.028)],slate)
-finial(k,-1.176,0,11.473,.096,gilt)
-west.finish(k,-16.753,22.916,-1.791,-.247)
-east=District('Mitte',1946,.219)
-for x,y,w,h in mitte:
-    east.house(x,y,-.2,w,.687*w,h,10,choose(walls),'slate',.176,
-               style='flat',bays=6,roof_detail=True)
-east.lantern(10.826,26.588,.097,8.198,1.41,'b77648',patina,dome=False)
-east.lantern(31.467,27.362,.171,8.664,1.36,'a7683d',slate,dome=True)
-ridge('Leinetal',1207,56.293,.718,.416,.694,('51684c','485239'),trees=172)
-ridge('Calenberger Land',1802,73.491,1.051,.48,.791,('54643f','374a3d'),trees=127)
+
+def spot(u,d):
+    """The place at depth d that appears u metres right of the middle of the frame."""
+    return u/scale_at(d,town.ground(0,d)),d
+
+
+def cube(p,x,y,z0,z1,w,l,a,wall,lid):
+    """A turned box with windows on its walls and a plain roof."""
+    c,s=cos(a),sin(a)
+    ring=[(x+u*c-v*s,y+u*s+v*c) for u,v in ((-w/2,-l/2),(w/2,-l/2),(w/2,l/2),(-w/2,l/2))]
+    for k in range(4):
+        q,r=ring[k],ring[(k+1)%4]
+        p.face([(*q,z0),(*r,z0),(*r,z1),(*q,z1)],wall)
+    p.face([(*q,z1) for q in ring],lid)
+
+
+def market_church():
+    """St George and St James: a brick hall under one steep roof, and a tower that ends in four gables."""
+    p=city_parts()
+    red,dark,tiles='a4502f','7a3a26',bd._matter('a24a31',shade=.8,grain=2.6)
+    p.block(2.95,0,.95,4.3,2.9,1.9,red)
+    p.add([(x,y,z) for x in (.7,5.1) for y,z in ((-1.56,1.82),(1.56,1.82),(0,4.3))],[(0,3,5,2),(4,1,2,5)],tiles)
+    lathe(p,5.1,0,[(0,1.4),(1.9,1.4)],red,10)
+    lathe(p,5.1,0,[(1.82,1.55),(4.3,.03)],tiles,10)
+    for i in range(5):
+        bd._pane(p,1.38+.8*i,0,0,1.462,0,.38,.36,1.32,'cool',True)
+        p.block(.98+.8*i,-1.52,.92,.17,.24,1.84,dark)
+    for i,z in ((0,2.5),(1,2.5),(2,2.5),(3,2.5),(.5,3.2),(1.5,3.2),(2.5,3.2)):
+        # Hatches in the tiles, each as large as a house front.
+        p.block(1.6+.86*i,.03-1.56*(4.3-z)/2.48,z+.05,.17,.2,.2,dark)
+    p.block(2.9,0,4.3,4.4,.09,.09,dark)
+    w=1.86
+    bd._square(p,0,0,[(0,w*1.05),(1.9,w*1.05),(1.9,w),(6.1,w)],red)
+    for z in (1.9,3.1,4.35,6.04):
+        p.block(0,0,z,w*1.06,w*1.06,.1,dark)
+    for k in range(4):
+        a=k*pi/2
+        for u in (-.42,.42):
+            bd._pane(p,0,0,a,w/2+.012,u,4.52,.42,1.36,'cool',True)
+            bd._pane(p,0,0,a,w/2+.012,u,3.24,.3,.94,dark,True)
+        face=[bd._turned(0,0,a,.36*cos(i*pi/6),w/2+.03) for i in range(12)]
+        p.face([(*q,2.52+.36*sin(i*pi/6)) for i,q in enumerate(face)],'f0dfae')
+    # Four gables carry two crossing roofs, with a slim spire where they meet.
+    c,z,g=.96,6.09,1.62
+    tips=[bd._turned(0,0,k*pi/2,0,c) for k in range(4)]
+    corner=[bd._turned(0,0,k*pi/2,c,c) for k in range(4)]
+    for k in range(4):
+        p.face([(*corner[k-1],z),(*corner[k],z),(*tips[k],z+g)],red)
+        p.face([(*corner[k],z),(*tips[(k+1)%4],z+g),(0,0,z+g)],copper_dark)
+        p.face([(*corner[k],z),(0,0,z+g),(*tips[k],z+g)],copper_dark)
+        for u,h in ((-.34,.62),(0,1.06),(.34,.62)):
+            bd._pane(p,0,0,k*pi/2,c+.01,u,z+.1,.2,h,'e6cfae',True)
+    lathe(p,0,0,[(z+.7*g,.36),(z+g+.42,.36)],copper,8)
+    lathe(p,0,0,[(z+g+.38,.45),(z+g+.72,.2),(9.5,.012)],copper,8)
+    return p
+
+
+def old_town_hall():
+    """Brick Gothic beside the church, with stepped gables at both ends and two more along the front."""
+    p=city_parts()
+    red,trim='9c4a30','d9b48c'
+    p.block(0,0,.8,4.4,1.5,1.6,red)
+    p.add([(x,y,z) for x in (-2.2,2.2) for y,z in ((-.8,1.55),(.8,1.55),(0,2.7))],[(0,3,5,2),(4,1,2,5)],'8f3b2b')
+    for x,y,w,h,turned in ((-1.05,-.72,1.3,1.2,0),(1.05,-.72,1.3,1.2,0),(-2.2,0,1.6,1.4,1),(2.2,0,1.6,1.4,1)):
+        for i in range(5):
+            k,z=w*(1-.2*i),1.55+h*(i+.5)/5
+            p.block(x,y,z,*((.16,k) if turned else (k,.16)),h/5+.02,red)
+            p.block(x,y,z+h/10,*((.22,k+.04) if turned else (k+.04,.22)),.045,trim)
+    for i in range(8):
+        bd._pane(p,-1.86+.53*i,0,0,.757,0,.78,.26,.6,'honey' if i%3 else 'cool',True)
+        bd._pane(p,-1.86+.53*i,0,0,.757,0,.12,.28,.46,'cool',True)
+    for x in (-1.05,1.05):
+        for u in (-.3,0,.3):
+            bd._pane(p,x,0,0,.81,u,1.66,.17,.62 if u else .92,'e6cfae',True)
+    return p
+
+
+def palace():
+    """The Leineschloss, seat of the state parliament: a long pale front with a columned porch."""
+    p=city_parts()
+    tone,trim='e3d3b5','f3e7cf'
+    p.block(0,0,.9,7.4,1.9,1.8,tone)
+    p.block(0,0,1.82,7.56,2.06,.1,trim)
+    frieze(p,0,0,[(1.87,7.5,2.),(2.3,6.,.3)],'7b8087')
+    for i in range(15):
+        for z,h in ((.18,.42),(.78,.5),(1.4,.26)):
+            if abs(i-7)>2:
+                bd._pane(p,(i-7)*.49,0,0,.962,0,z,.2,h,'honey' if (3*i+round(7*z))%4==0 else 'cool')
+    p.block(0,-1.2,.21,2.6,.7,.42,trim)
+    for i in range(6):
+        p.vertical((i-2.5)*.44,-1.42,.42,1.74,.075,trim,n=7)
+    p.block(0,-1.2,1.82,2.6,.72,.18,trim)
+    polygon(p,[(-1.36,1.9),(1.36,1.9),(0,2.46)],-1.52,.7,trim)
+    return p
+
+
+def anzeiger():
+    """The newspaper tower of 1928: dark clinker in upright folds, touched with gold, under a green dome."""
+    p=city_parts()
+    wall=bd.facade('8d4530',.25,.35,pane=(.5,.74),frame='7a3a28',lit=.5)
+    cube(p,0,0,0,4.2,2.5,2.5,0,wall,'8d4530')
+    for k in range(4):
+        for i in range(10):
+            x,y=bd._turned(0,0,k*pi/2,(i-5)*.25,1.26)
+            p.block(x,y,2.16,.07,.07,4.32,'a9573a' if i%2 else 'c48a45')
+    lathe(p,0,0,[(4.2,1.12),(4.62,1.12),(4.62,1.2),(4.72,1.2)],'9a4d35',16)
+    lathe(p,0,0,[(4.72,1.12),(5.02,1.08),(5.4,.87),(5.68,.54),(5.8,.17)],copper,24)
+    lathe(p,0,0,[(5.78,.18),(6.02,.16),(6.14,.01)],copper_dark,8)
+    return p
+
+
+def telemoritz(h):
+    """The first television tower, a concrete shaft behind the station with a stack of open platforms."""
+    p=city_parts()
+    lathe(p,0,0,[(0,.04*h),(.1*h,.03*h),(.47*h,.023*h)],'d9d3c8',12)
+    lathe(p,0,0,[(.47*h,.04*h),(.62*h,.04*h),(.66*h,.018*h)],'e8e3da',12)
+    for z,r in ((.47,.066),(.505,.076),(.54,.076),(.575,.076),(.61,.066)):
+        lathe(p,0,0,[(z*h-.007*h,.6*r*h),(z*h,r*h),(z*h+.006*h,r*h)],'cdc6ba',14)
+    for i in range(6):
+        a,b=(.66+.34*k/6 for k in (i,i+1))
+        p.vertical(0,0,a*h,b*h,(.0135-.0017*i)*h,('c8503c','f1ece2')[i%2],(.0118-.0017*i)*h,n=6)
+    for z in (.47,.66,1.):
+        p.block(0,-.03*h if z<.5 else 0,z*h,*([.012*h]*3),bd._spark('ff4a30',9.))
+    return p
+
+
+def telemax(h):
+    """282 m on a square shaft: seven aerial platforms and a cube that hangs off to one side."""
+    p=city_parts()
+    pale='dcd8d0'
+    p.block(0,0,.33*h,.042*h,.042*h,.66*h,pale)
+    p.block(-.026*h,-.014*h,.435*h,.076*h,.076*h,.074*h,'e9e6df')
+    p.block(-.026*h,-.053*h,.437*h,.07*h,.004*h,.02*h,'honey')
+    for i in range(7):
+        p.block(0,0,(.482+.026*i)*h,.082*h,.082*h,.007*h,'c9c4ba')
+    for i,j in ((-1,-1),(1,-1),(1,1),(-1,1)):
+        p.tube((.017*h*i,.017*h*j,.66*h),(.008*h*i,.008*h*j,.86*h),.004*h,'c8503c',n=4)
+    for i in range(5):
+        p.block(0,0,(.68+.04*i)*h,(.034-.0038*i)*h,(.034-.0038*i)*h,.006*h,'f1ece2')
+    p.vertical(0,0,.86*h,h,.011*h,'c8503c',.009*h,n=8)
+    for z in (.48,.86,1.):
+        p.block(0,-.044*h if z<.5 else 0,z*h,*([.012*h]*3),bd._spark('ff4a30',9.))
+    return p
+
+
+def linden(h):
+    """The three warm brothers of Linden: boiler houses with shoulders, each under its own stack."""
+    p=city_parts()
+    p.block(0,.24*h,.11*h,2.3*h,.5*h,.22*h,'b7b0a5')
+    for i in (-1,0,1):
+        x=.68*i*h
+        p.block(x,0,.29*h,.36*h,.4*h,.58*h,'ded9d0')
+        p.block(x,0,.635*h,.24*h,.26*h,.13*h,'c9c3b9')
+        lathe(p,x,0,[(.7*h,.066*h),(h,.052*h)],'e6e2da',10)
+        lathe(p,x,0,[(.93*h,.058*h),(.96*h,.057*h)],'c2503a',10)
+        for s in (-1,1):
+            p.block(x+.13*s*h,-.204*h,.31*h,.03*h,.012*h,.5*h,bd._spark(('d8407e','ff5a3c')[i%2],2.4))
+        p.block(x,0,1.005*h,*([.022*h]*3),bd._spark('ff4a30',9.))
+    return p
+
+
+def nordlb():
+    """The bank by the Aegi: a glass court, and above it boxes stacked at odd angles."""
+    p=city_parts()
+    glass=bd.facade('8ca3b0',.2,.3,pane=(.92,.8),frame='c8d3d8',glass=('47667a','a4c1cd'),lit=.46)
+    for x,y,z0,z1,w,l,a in ((0,-1.5,0,1.7,5.4,.8,0),(-2.3,.5,0,1.7,.8,3.2,0),(2.3,.5,0,1.7,.8,3.2,0),
+                            (.1,.5,0,2.7,2.3,1.9,.1),(.1,.4,2.7,3.6,2.9,2.,-.32),(.0,.45,3.6,4.8,2.2,2.1,.34),
+                            (.25,.35,4.8,5.7,2.8,1.8,-.12),(-.1,.4,5.7,6.6,1.9,1.8,.3)):
+        cube(p,x,y,z0,z1,w,l,a,glass,'aebcc2')
+    return p
+
+
+def opera():
+    """Laves's court theatre: a columned porch before a sandstone block with a green roof."""
+    p=city_parts()
+    tone,trim='ead9b8','f6ead0'
+    p.block(0,0,.62,5.,2.5,1.24,tone)
+    p.block(0,.1,1.4,2.7,2.4,.42,tone)
+    p.block(0,0,1.25,5.12,2.6,.08,trim)
+    frieze(p,0,.1,[(1.61,2.86,2.56),(2.06,1.3,.3)],copper)
+    for s in (-1,1):
+        frieze(p,1.95*s,0,[(1.29,1.2,2.5),(1.46,.7,1.8)],copper)
+    for i in range(11):
+        bd._pane(p,0,0,0,1.262,(i-5)*.45,.66,.2,.42,'honey')
+    for i in range(8):
+        p.vertical((i-3.5)*.37,-1.72,0,1.06,.055,trim,n=6)
+    p.block(0,-1.6,1.12,2.9,.76,.12,trim)
+    return p
+
+
+def aegidien():
+    """St Giles lost its roof in 1943 and stays open to the sky as a memorial."""
+    p=city_parts()
+    tone,trim='c7b498','dccbb0'
+    bd._shaft(p,-2.35,0,0,3.3,1.15,tone,trim,3,pointed=True)
+    frieze(p,-2.35,0,[(3.3,1.25,1.25),(3.44,1.15,1.15),(3.7,.4,.4)],copper_dark)
+    p.block(.8,0,.03,4.6,1.7,.06,'7b8c55')
+    for y in (-.95,.8):
+        for i,top in enumerate((1.95,1.8,2.,1.66,1.86)):
+            # Empty pointed windows in what is left of the nave.
+            x=-1.45+.84*i
+            polygon(p,[(x+u,z) for u,z in ((0,0),(.2,0),(.2,1.02),(.42,1.42),(.64,1.02),(.64,0),
+                                           (.84,0),(.84,top),(0,top))],y,.15,tone)
+            p.block(x+.42,y+.075,.24,.5,.13,.48,tone)
+            p.block(x,y+.075,.98,.13,.3,1.96,trim)
+    for a in (-.9,0,.9):
+        p.block(2.86+.55*cos(a),.75*sin(a),.8,.2,.26,1.6,tone)
+    return p
+
+
+def along(way):
+    return [spot(u,d) for u,d in way]
+
+
+town.put(market_church(),*spot(-6.95,31.),-.1,name='Marktkirche',haze=.04,flood=.34)
+town.put(old_town_hall(),*spot(-7.4,19.3),-.12,name='Altes Rathaus',haze=.03,flood=.24)
+town.reserve(*spot(-7.3,16.9),6.2,1.5)
+town.put(anzeiger(),*spot(-8.55,45.),.2,name='Anzeiger-Hochhaus',haze=.1,flood=.2)
+town.put(bd.church(5.4,wall='c9b79a',cap=copper,head='needle'),*spot(-10.6,37.),.8,name='Kreuzkirche',flood=.3)
+town.put(palace(),*spot(-12.4,19.8),-.06,name='Leineschloss',haze=.03,flood=.3)
+town.put(bd.church(4.6,wall='a4502f',roof='7c4a40',cap=copper,head='spire'),*spot(-13.2,53.),.6,
+         name='Christuskirche',flood=.3)
+town.put(bd.skyscraper(4.3,2.,.9,style='stone',tone='e6dcc8',podium=False),*spot(-15.,58.),.3,
+         name='Conti-Hochhaus',haze=.15)
+town.put(linden(4.4),*spot(-18.3,72.),.12,name='Heizkraftwerk Linden',haze=.18)
+town.put(telemoritz(7.),*spot(5.2,58.),name='Telemoritz',haze=.14)
+town.put(bd.skyscraper(3.2,1.9,1.3,style='ribbon',tone='d9d3c7',podium=False),*spot(8.3,60.),.25,
+         name='Hochhaus am Raschplatz',haze=.16)
+town.put(bd.skyscraper(4.1,2.3,1.,style='slab',tone='e3ddd2',podium=False),*spot(11.3,63.),-.2,
+         name='Hochhaus Lister Tor',haze=.17)
+town.put(aegidien(),*spot(10.3,19.),-.1,name='Aegidienkirche',haze=.03,flood=.4,clear=.6)
+town.put(opera(),*spot(9.6,39.5),.1,name='Opernhaus',haze=.07,flood=.42)
+town.put(nordlb(),*spot(14.2,24.),.24,name='NORD/LB',haze=.05)
+town.put(telemax(9.8),*spot(18.7,84.),.5,name='Telemax',haze=.22)
+town.avenue([(-62,23.5),(-20,16.6),(16,15.6),(64,15.6)],1.9,trees=False)
+# Berliner Allee and Vahrenwalder Straße run north past the station, dead straight into the heath.
+town.avenue(along([(7.75,15.4),(7.6,24),(7.4,34),(7.1,44),(6.8,54),(6.55,64),(6.4,74),(6.3,84)]),2.7)
+town.river([(-84,20),(-52,21.5),(-38,25),(-31.5,33),(-31,44),(-34,55),(-42,64),(-60,70),(-90,73)],5.,trees=False)
+town.reserve(-46,19,38,8)
+bank=Random(1946)
+for _ in range(52):
+    town.tree(bank.uniform(-46,-26.5),bank.uniform(16.2,23),bank.uniform(.3,.6))
+# The front of the city meets the park without a hedge of its own.
+street_tree=town._street_tree
+town._street_tree=lambda x,d,m: street_tree(x,d,m) if d>22 else None
+# The lime avenue to the gardens of Herrenhausen.
+limes=along([(-13.6,64),(-14.7,83)])
+town.avenue(limes,2.6)
+
+
+def district(x,d):
+    u=x*scale_at(d,town.ground(0,d))
+    if abs(u)<3 and d<36:
+        return None
+    if u<-14.5 and d<27:
+        return 'park'
+    if 8<u<12.4 and 21<d<36:
+        return 'square'
+    if d<50:
+        return 'old' if -13.5<u<-3 and d<42 else 'quarter'
+    if -16.8<u<-11.6 and d>62 or u>12.2+.16*(74-d) and 50<d<79:
+        return 'copse'
+    if d<74:
+        return town.rng.choice(('quarter','quarter','quarter','villas','park'))
+    return town.rng.choice(('villas','park','quarter') if -7<u<4.5 else ('villas','estate','park'))
+
+
+town.fill(district,where=lambda x,d: d<82,floors=(3,4,4,5),roof=('gable','hip','flat','hip','flat'),
+          lit=.42,glow=.65,lamps=6,apron=.5,
+          walls=('f0e2ca','e6cfa8','d9a67c','b9674a','efe9de','d8c4a4','c98a66'),
+          roofs=('a9523b','8f4a3c','b9644a','6d6166','7f5a4e','a04c38'),crops=('5f7a42',),slabs=(4,5,5,7))
+town.stats()
+
+# Fields, woods and wind turbines up to a low, wooded skyline.
+land=bd.City('Norddeutsche Tiefebene',1866,near=79.,far=126.,level=0.,top=.42,turn=.16,shrink=.5,
+             cell=(6.4,8.),storey=.34,pitch=.27,street=.08,warp=.2,haze=(.26,.5),paint=79.)
+land.base=town.base
+land.spark=lambda *place: None  # no street lamps between the fields
+mesh('Valley • Tiefebene',[xyz(x,d,town.ground(0,d)-.1) for d in range(78,130,4) for x in (-90,90)],
+     [(2*i,2*i+1,2*i+3,2*i+2) for i in range(12)],bd._matter('86915a',land.haze,land.sky))
+draw=Random(1714)
+land.fill(lambda x,d: draw.choices(('field','copse','villas'),(.68,.26,.06))[0],
+          crops=('8f9c55','c9b36a','7a9350','b5a45e','a3a659'),paving='8d9160',lawn='7f8f55',
+          walls=('efe6d6','c98a66'),roofs=('a65a41','8c4c3a'),floors=(1,2,2),leafy=.7,lamps=0,glow=.05)
+for u,d,h in ((-13.4,108.,2.9),(-12.2,112.,2.8),(-10.9,106.,3.),(2.9,110.,2.7),
+              (4.,106.,2.9),(11.9,108.,2.9),(13.1,113.,2.7),(14.4,107.,3.)):
+    bd.put(bd.turbine(h,angle=draw.uniform(0,2),tone='eceae6'),'Tiefebene • Windrad',*spot(u,d),
+           town.ground(0,d),draw.uniform(-.4,.4),haze=.16,paint=True)
+bd.hills('Brelinger Berg',[(-34,.14),(-20,.2),(-13,.3),(-9,.46),(-6,.26),(0,.16),(6,.2),(11,.14),(18,.2),(34,.14)],
+         d=165.,foot=.4193,haze=.48,lights=16,seed=5)
+# The white heap of a potash mine. Its range dives below the fields on both sides.
+bd.mountains('Kalihalde',[(-34,-2),(14.5,-2),(14.7,0),(15.5,.56),(15.7,.62),(17.1,.78),(17.3,.74),
+                          (18.1,0),(18.3,-2),(34,-2)],
+             d=150.,foot=.4196,haze=.16,rugged=.34,treeline=0.,rock=('d3cbc8','8c8690'),seed=8,detail=.6)
+park.seed(1928)
 
 
 group('20  •  Am Wasser')
 # The old willows reach down and almost touch the lake. Clumps at
 # different distances are kept apart so the hanging strands can overlap.
+import numpy as np
+from hillside import TreeSpan
+
+
+def visible(quads,ray):
+    """Draw a plant into a depth buffer along the ray. Returns the visible share of each leaf."""
+    away=ray/np.linalg.norm(ray)
+    side=np.cross((0.,0.,1.),away)
+    side/=np.linalg.norm(side)
+    axes=np.stack((side,np.cross(away,side)),1)
+    u,v=(np.array(q)[:,None] for q in zip(*((a,b) for a in (.12,.37,.63,.88) for b in (.12,.37,.63,.88))))
+    p=np.einsum('kc,ncj->nkj',np.concatenate(((1-u)*(1-v),u*(1-v),u*v,(1-u)*v),1),quads)
+    near=p@away
+    size=.146*np.median(np.linalg.norm(quads[:,2]-quads[:,0],axis=1))
+    cell=np.floor(p@axes/size).astype(int)
+    cell-=cell.min((0,1))
+    cell=cell[...,0]*(cell[...,1].max()+1)+cell[...,1]
+    front=np.full(cell.max()+1,-1e9)
+    np.maximum.at(front,cell,near)
+    return (near>front[cell]-.6*size).mean(1)
+
+
+def thin(batch,ahead=.2,beside=.45):
+    """Drop the leaves that others in the same plant hide, also when the camera moves to the side."""
+    vs,fs,ids,spans=[],[],[],[]
+    points=np.array([tuple(v) for v in batch.vs])
+    eye=np.array(xyz(lens.x,lens.d,lens.z))
+    for first,stop,root in batch.crown_faces:
+        faces=batch.fs[first:stop]
+        quads=points[[(*f,f[-1])[:4] for f in faces]]
+        x,y,z=eye-np.array(root)
+        left,front,right=(visible(quads,np.array((x*cos(a)-y*sin(a),x*sin(a)+y*cos(a),z))) for a in (-.1,0,.1))
+        start=len(fs)
+        for face,tone,keep in zip(faces,batch.ids[first:stop],(front>ahead)|(np.maximum(left,right)>beside)):
+            if keep:
+                fs.append(tuple(range(len(vs),len(vs)+len(face))))
+                vs.extend(batch.vs[k] for k in face)
+                ids.append(tone)
+        spans.append((start,len(fs),root))
+    batch.vs,batch.fs,batch.ids,batch.crown_faces=vs,fs,ids,spans
+
+
 silk=Batch([foliage('Salix • '+tone,tone) for tone in
             ['445b20','647b29','90a244','92a83c','a3af3c','6b8a3e','41562f']])
 wood=city_parts()
@@ -728,6 +1015,9 @@ wood=city_parts()
 def willow(x,y,z,h,spread):
     # Rising trunks divide into arching boughs. Irregular curtains of
     # foliage on the outer branches hang under their own weight.
+    if not shown(x,y,z+h,.4*h):
+        return
+    span=TreeSpan(x,y,z,silk)
     phase=uniform(0,tau)
     wood.tube((x,y,z),(x+.042*h,y,.326*h+z),h*.036,'493826',h*.025,n=8)
     for i in range(9):
@@ -766,34 +1056,35 @@ def willow(x,y,z,h,spread):
             start=xyz(u+s*cos(t),v+s*sin(t),level+uniform(-.026,.044)*h)
             tip=start+xyz(.431*cos(t),.485*sin(t),uniform(-.487,.239))*h*.146
             silk.leaf(start,tip,h*.031,t+1.52,choose([2,4,4,3]),h*.03)
+    span.finish()
 
 
 trunks=Plots()
 
 
+def tree(x,d,z,h,width,blocks=None):
+    if shown(x,d,z+h,.3*h):
+        city_tree(x,d,z,h,width,twigs=False,blocks=blocks)
+
+
 def avenue(x,d,h,width):
-    # Keep a root circle free between the Rathaus, church and houses.
+    # Keep a root circle free beside the Rathaus and its paths.
     for dx,dy in ((0,0),(.71,0),(-.71,0),(0,-.728),(0,.728)):
         if lots.fits(x+dx,d+dy,h*.222,h*.222) and trunks.reserve(x+dx,d+dy,h*.222,h*.222):
-            city_tree(x+dx,d+dy,height(x+dx,d+dy)-.034,h,width,twigs=False,blocks=lots)
+            tree(x+dx,d+dy,height(x+dx,d+dy)-.034,h,width,lots)
             break
 
 
-for x,d,h in street_trees:
-    avenue(x,d,h,1.434)
 for x in [-37.4,-31.1,-24.8,-17.081,-13.411,12.322,16.217,22.17,27.493,32.148]:
-    avenue(x,lip(x)+3.786,uniform(2.892,5.128),1.338)
+    avenue(x,lip(x)+3.786,uniform(2.892,4.2),1.338)
+# Low enough that the roofs of the city rise behind them.
 for s in (-1,1):
     for j in range(3):
-        for i in range(9):
-            x=s*(12.666+2.94*i+uniform(-.771,.62))
-            d=uniform(.178,1.676)+j*3.292
-            avenue(x,d,uniform(3.114,5.891),uniform(1.217,1.475))
-    for j in range(6):
-        avenue(*hall(s*12.614,uniform(3.8,13.159)),uniform(2.816,4.997),1.157)
-    for j in range(7):
-        x,y=hall(s*(j*1.36+.493),11.49+uniform(-.457,.684))
-        avenue(x,y,uniform(2.181,4.231),1.142)
+        for i in range(7):
+            x=s*(13.1+3.6*i+1.2*(j%2)+uniform(-.771,.62))
+            avenue(x,uniform(.178,1.676)+j*4.4,uniform(2.4,3.5)-.25*j,uniform(1.217,1.475))
+    for j in range(4 if s>0 else 2):
+        avenue(*hall(s*12.614,3.8+3*j+uniform(-.6,.6)),uniform(2.3,3.1),1.157)
 
 for i,t,r,h in [(0,5.916,.837,4.312),(0,.211,.594,3.797),(0,4.952,.874,5.189),
                 (1,3.428,.805,4.39),(1,4.817,.851,4.161),(2,3.34,.556,3.438),
@@ -809,7 +1100,7 @@ for i in range(4):
         x,y,z=island(i,a,uniform(.377,.548))
         if i==2 and x<11:
             continue
-        city_tree(x,y,z-.03,uniform(1.945,4.383),uniform(1.091,1.261),twigs=False)
+        tree(x,y,z-.03,uniform(1.945,4.383),uniform(1.091,1.261))
         if j%3==1:
             x,y,z=island(i,a,.631)
             city_lamp(x,y,z,1.262,'classic',power=1.178)
@@ -826,28 +1117,24 @@ for x in range(-42,43,3):
     y=edge(x)
     if abs(x)>9 or random()<.4:
         u=x+uniform(-.821,.621)
-        city_tree(u,edge(u)-5.877,1.112,uniform(2.31,4.227),1.185,twigs=False)
+        tree(u,edge(u)-5.877,1.112,uniform(2.31,4.227),1.185)
     if x%2==0:
         a=atan2(edge(x+.3)-edge(x-.3),.6)
         city_lamp(*transform(x,y-9.372,a,-.436,.66),1.177,1.217,'globe',power=1.713)
         seat(*transform(x,y-9.372,a,.347,.67),1.177,a+pi)
     if abs(x)<23:
         u=x+uniform(-1.847,1.861)
-        city_tree(u,edge(u)-13.241+uniform(-1.43,1.511),1.112,uniform(3.148,4.943),1.057,twigs=False)
+        tree(u,edge(u)-13.241+uniform(-1.43,1.511),1.112,uniform(3.148,4.943),1.057)
 wood.draw('Maschpark • Äste',0,0,0)
+thin(silk)
 silk.flush('Crown clusters • Trauerweiden')
 
 
 group('21  •  Schwertlilien')
-for s in [-1,1]:
-    for i in range(6):
-        for j in range(2):
-            x,y=hall(s*(4.026+i*1.424),11.28+j*1.371)
-            avenue(x,y,uniform(4.569,5.984),uniform(.916,1.387))
-for i in range(37):
-    x=uniform(-36.88,36.88)
-    y=edge(x)-uniform(13.044,36.171)
-    city_tree(x,y,1.121,uniform(2.428,5.136),uniform(1.028,1.449),twigs=False)
+for i in range(16):
+    x=uniform(-31,31)
+    tree(x,edge(x)-uniform(13.044,21.),1.121,uniform(2.428,4.8),uniform(1.028,1.449))
+thin(leaves,.22,.5)
 fringe=Batch([foliage('Schilf • '+h,h) for h in
               ['696d32','4d703a','7e993b','a7984d','58492d','344c27','819545','f4b944']])
 garden=Batch([foliage('Rhododendron • '+h,h) for h in
@@ -858,7 +1145,10 @@ roots=city_parts()
 
 def reeds(x,y,z=.051,size=1.):
     h=uniform(.224,.717)*size
-    for i in range(29):
+    if not shown(x,y,h):
+        return
+    span=TreeSpan(x,y,z,fringe)
+    for i in range(23):
         a=tau*random()
         w=uniform(.078,.314)*size
         u,v=cos(a)*w,sin(a)*w
@@ -877,11 +1167,15 @@ def reeds(x,y,z=.051,size=1.):
             for i in range(6):
                 a=tau*i/6
                 fringe.leaf(t,t+xyz(.094*cos(a),.094*sin(a),.044),.043,a,7,.027)
+    span.finish()
 
 
 def shrub(x,y,z,r,tone=None):
     # Keep a dense, shaded core attached to the bank beneath the moving
     # sprays. The low waterside bushes stand on a particularly steep lip.
+    if not shown(x,y,z+r):
+        return
+    span=TreeSpan(x,y,z,garden)
     lathe(roots,x,y,[(z-r*.33,r*.29),(z+r*.269,r*.468),(z+r*.653,r*.283)],
           '29411e',7)
     hues=choose([[7,8,9,10],[12,10,13],[11,14,10],[12,8,7],[9,14,11]]) if tone is None else tone
@@ -903,6 +1197,7 @@ def shrub(x,y,z,r,tone=None):
                 b=.394+m*pi/2
                 p=c+xyz(cos(b)*.127,sin(b)*.127,.054)*r
                 garden.leaf(c,p,r*.089,b+pi/2,choose(hues),r*.035)
+    span.finish()
 
 
 for i in range(4):
@@ -943,11 +1238,13 @@ for i in range(80):
             shrub(x,y-uniform(3.178,5.144),.573,uniform(.568,1.143))
         if i%2==0:
             shrub(x,y-7.028,1.157,uniform(.377,.663),[10,11,12])
-for i in range(146):
-    x=uniform(-21.497,21.512)
-    y=edge(x)-uniform(11.48,32.296)
+for i in range(84):
+    x=uniform(-29.5,29.5)
+    y=edge(x)-uniform(11.48,19.8)
     shrub(x,y,1.011,uniform(.397,1.131),None if i%3 else [])
+thin(fringe)
 fringe.flush('Crown clusters • Schilf')
+thin(garden,.27,.5)
 garden.flush('Crown clusters • Rhododendron')
 roots.draw('Maschpark • Wurzelstöcke',0,0,0)
 

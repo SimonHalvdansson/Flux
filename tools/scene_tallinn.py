@@ -3,17 +3,28 @@
 The towers have their own foundations, galleries, loopholes and roofs.
 The road beneath Väike-Kloostri is continuous through the three openings.
 The view compresses the distances from the towers to Lai and the harbour.
+
+The camera looks north-east, at a bearing of about 45 degrees. St Olaf shows
+its tower end, and the town hall its south side with the spire at the far
+eastern gable. Behind them come Fat Margaret, Linnahall and the ferry quays,
+then the bay. The shore on the right runs from the song stage in Kadriorg to
+Pirita and out to the tip of Viimsi. One metre in the frame stands for about
+2.5 degrees of the real panorama. On that scale only the islands of Aegna and
+Naissaar stand closer to the middle than they are.
 """
-from math import atan2, hypot, radians
+from math import atan2, ceil, hypot, radians
 from random import Random
-from civic import lathe, polygon, rings, strollers, tricolour
-from city_districts import District, ridge
+from civic import frieze, lathe, polygon, rings, strollers, tricolour
+from city_districts import District
 from hillside import aim_camera, foliage, key, moments
 
 pitch = 9.817
 sight = radians(pitch)
 distance = focus*1.252
-aim_camera(xyz(0,-distance*cos(sight),4.686+distance*sin(sight)),pitch,373)
+aim_camera(xyz(0,-distance*cos(sight),4.686+distance*sin(sight)),pitch,480)
+import backdrop as bd
+import bmesh
+import bpy
 sea = -1.961
 oleviste = (1.562,15.321)
 church_axis = -.922
@@ -122,48 +133,64 @@ def street_z(x,d):
     return -1.427*coast
 
 
+def between(points,x):
+    """Straight lines through (x, d) points."""
+    for (a,b),(p,q) in zip(points,points[1:]):
+        if x<=p:
+            return b+(q-b)*max(0.,x-a)/(p-a)
+    return points[-1][1]
+
+
 def coast(x):
-    return 34.634+.819*sin(x*.437)+2.473*cos(x*.111)
+    # The quays, from the Seaplane Harbour to the road along the bay.
+    return between(((-60.,48.),(-29.,47.4),(-18.,46.1),(-9.,45.2),(2.,44.4),(12.,44.9),
+                    (26.,46.4),(36.,49.6),(60.,56.)),x)
+
+
+def shore(x):
+    # Open sea on the left. The beach comes from Kadriorg on the right and ends at Viimsi.
+    return between(((-60.,81.5),(-5.4,81.5),(-3.6,80.4),(4.,78.6),(12.,75.6),(20.,71.8),
+                    (28.,67.4),(36.,62.9),(44.,59.8),(60.,58.5)),x)
 
 
 def landscape():
     group('06  •  Tallinna laht')
+    # Rows of the ground meet where the slope of Lai begins and ends.
+    steps = [-114.+121.214*i/98 for i in range(98)]+[7.214+22.641*i/19 for i in range(20)]
     def ground(i,j):
-        x = (i-96)*.537
-        d = -114.+(coast(x)+114.)*j/314
+        x = (i-48)*1.074
+        d = steps[j] if j<118 else 29.855+(coast(x)-29.855)*(j-117)/12
         return xyz(x,d,street_z(x,d))
-    grid_mesh('Road bed',192,314,ground,earth)
+    grid_mesh('Road bed',96,129,ground,earth)
     b = city_parts()
-    for i in range(166):
-        x = (i-83)*.648
+    for i in range(96):
+        x = (i-48)*1.074
         d = coast(x)
-        q = x+.648
+        q = x+1.074
         v = coast(q)
         panel(b,[(x,d,sea-.371),(q,v,sea-.371),(q,v,-1.415),(x,d,-1.415)],grey)
         b.tube((x,d,-1.397),(q,v,-1.397),.107,corbel,n=6)
     b.draw('Sadama kai',0,0,0)
     def wave(i,j):
-        x = (i-151)*.392
-        d = coast(x)-.731+(water_end(x)+1.741-coast(x))*j/217
+        x = (i-88)*.662
+        d = coast(x)-.731
+        d += (shore(x)+.42-d)*(j/124)**1.13
         a = sin(.713*x+.267*d)+.44*sin(.419*x-2.117*d)
         chop = .014*sin(8.316*d+2.479*a+1.067*x)+.011*sin(3.817*x-4.513*d)
         ripple = chop+.018*cos(3.493*d+x*.421+1.763*cos(.751*x+.114*d))
         return xyz(x,d,sea+ripple)
-    def water_end(x):
-        return 73.547+2.263*sin(x*.153)+1.117*cos(x*.371)
     nt = material('Fjord').node_tree
     nt.nodes['Bump'].inputs['Distance'].default_value = .019
     nt.nodes['Principled BSDF'].inputs['Roughness'].default_value = .14
-    grid_mesh('Inlet',302,217,wave,'Fjord')
-    def low_bank(i,j):
-        x = (i-121)*.513
-        d = water_end(x)-.543+j*.316
-        z = sea-.314+ease(j*.298)*(.591+.128*cos(.861*x+.127*j))
-        return xyz(x,d,z)
-    forest = District('Viimsi poolsaar',612,.523)
-    grid_mesh('Shore turf',242,16,low_bank,forest.tone('56665a'))
-    ridge('Viimsi',853,81.327,-1.663,.351,.724,('48605a','638078'),trees=221)
-    ridge('Paljassaare',825,77.511,-1.634,.173,.537,('49573c','5c764f'),trees=196)
+    grid_mesh('Inlet',176,124,wave,'Fjord')
+    # The gulf goes on in the painted sky, behind the edge of the modelled water.
+    # It keeps the blue of the bay, with little of the pale sky above the horizon in it.
+    bd.water('Soome laht',near=74.,far=150.,level=sea-.05,top=.4118,deep='3f7ba3',haze=(0.,.08),sky=.05,glitter=.7)
+    for node in bpy.data.objects['Valley • Soome laht'].data.materials[0].node_tree.nodes:
+        if node.type=='MAP_RANGE' and abs(node.inputs['To Max'].default_value-.5)<.001:
+            node.inputs['To Min'].default_value,node.inputs['To Max'].default_value = .05,.27
+        if node.type=='MATH' and node.operation=='MULTIPLY' and abs(node.inputs[1].default_value-.34)<.001:
+            node.inputs[1].default_value = .08
 
 
 def point(x,z,r,h,t):
@@ -654,21 +681,23 @@ def ferry(x,d,a):
     b.vertical(1.417,0,1.528,2.221,.039,ivory,.016,n=6)
     b.block(1.417,0,2.013,.391,.13,.086,sail)
     b.vertical(1.417,0,2.237,2.291,.044,light,n=5)
-    bay.finish(b,x,d,sea,a)
+    bay.finish(b,x,d,sea,a).scale = (.86,)*3
 
 
 def shipping():
     group('09  •  Meri')
-    for x,d,k,a,m in ((-31.417,57.331,.633,.134,sea_blue),
-                      (-8.394,60.431,.779,-.191,sea_blue),(-5.951,67.118,.477,.237,sail),
-                      (8.135,65.723,.661,2.897,sea_blue),(11.718,58.941,.509,.223,red),
-                      (24.641,59.329,.737,-.234,sail),(37.174,58.427,.624,2.661,sail)):
+    for x,d,k,a,m in ((-29.4,60.1,.633,.134,sea_blue),(-19.3,66.4,.581,-.227,sail),
+                      (-14.1,57.6,.739,-.191,sea_blue),(-10.8,72.8,.431,.237,sail),
+                      (3.9,69.2,.507,2.897,sea_blue),(17.7,61.4,.561,.223,red),
+                      (26.9,58.7,.637,-.234,sail),(33.9,57.2,.584,2.661,sail)):
         yacht(x,d,k,a,m)
-    ferry(-22.617,61.837,.138)
+    # Out to the gulf and across to Helsinki.
+    ferry(-6.1,66.3,2.61)
 
 
-hall = (15.761,13.983)
-hall_axis = -.276
+# The arcade faces the square to the north. From here the hall turns its plain side to the viewer.
+hall = (10.8,13.3)
+hall_axis = -2.53
 raekoda = District('Tallinna raekoda',443,.086)
 
 
@@ -730,7 +759,8 @@ def town_hall():
     b.vertical(x,d,5.489,5.741,.146,iron,.081,n=8)
     old_thomas(b,x,d,6.727)
     raekoda.finish(b,*hall,street_z(*hall),hall_axis)
-    wash('Raekoda',(12.271,11.499,2.887),(12.66,14.267,3.776),77,3.861)
+    wash('Raekoda',(12.71,10.57,.683),(11.51,12.34,1.814),47,2.861)
+    wash('Raekoja torn',(14.31,14.83,4.713),(12.58,15.97,5.371),53,.987)
 
 
 gate_x,gate_d,gate_axis,_ = wall_frame(2)
@@ -859,7 +889,8 @@ def colonnade(plots,seed,y,x0,x1,angle,scale):
         a = angle+r.uniform(-.07,.07)
         x += w+r.uniform(.27,.613)
         candidate = (u,d,w,dep,a)
-        if d+1.627>min(coast(u-w*.5),coast(u+w*.5)):
+        if -9.4<u<1.3 and d>12.:
+            # The green slope between the last houses and the Great Coast Gate.
             continue
         if any(intersects(candidate,other) for other in plots):
             continue
@@ -890,11 +921,9 @@ def old_town(plots):
             (17.626,-9.,21.,-.147,.916),(17.433,20.,29.,.069,.941),
             (20.863,-23.,11.,.119,.91),(21.11,11.,41.,-.034,.843),
             (24.771,-15.,21.,.091,.813),(24.318,21.,42.,.017,.762),
-            (27.617,-27.,-3.,-.136,.787),(27.419,-6.,32.,.043,.753),
-            (30.283,-37.,39.,.012,.697),(33.33,-11.,14.,.053,.629),
             (10.283,-42.,-25.,.147,1.071),(15.56,-38.,-29.,-.322,1.061),
             (18.042,-36.,-21.,-.073,.887),(22.715,-41.,-14.,.161,.816),
-            (25.917,-42.,-23.,.018,.742),(17.417,31.,41.,-.174,1.))):
+            (17.417,31.,41.,-.174,1.))):
         colonnade(plots,459+i,d,x0,x1,a,k)
 
 
@@ -909,9 +938,11 @@ def paving():
     # Paved town behind the park. It comes up to the inner face of the wall.
     for i in range(-83,83):
         x = i*.53
+        # Grass begins at the foot of the slope by the Coast Gate.
+        end = 12.4 if -9.6<x<1.2 else 25.6
         def edge(u,j):
             start = .476+3.941*ease((u+4.231)/10.)
-            d = start+(coast(u)-start)*j/12.
+            d = start+(7.214-start)*j/4. if j<4 else 7.214+(end-7.214)*(j-4)/8.
             return (u,d,street_z(u,d)+.016)
         for j in range(12):
             panel(b,[edge(x,j),edge(x+.53,j),edge(x+.53,j+1),edge(x,j+1)],street)
@@ -1082,7 +1113,7 @@ def trees(plots):
             (9.07,0.293,3.348,'oak',2),
             (-4.551,8.97,3.751,'oak',1),
             (-7.61,10.621,3.44,'birch',1),
-            (8.467,12.237,3.14,'lime',1),
+            (17.467,13.237,3.14,'lime',1),
             (12.486,2.219,2.83,'lime',1),
             (16.271,2,3.182,'birch',1),
             (17.763,2.17,2.69,'oak',1),
@@ -1107,12 +1138,26 @@ def trees(plots):
         plots.append((x,d,h*.43,h*.43,0.))
     proposals = plots.copy()
     r = Random(143)
+    # The first picks of the series stand behind the wall. The rest of it plants the park.
+    behind = {1,2,7,11,12,14,15,19,22,26,33,37,45,46,47,49,51,59,61,68,69,74,89,93,94,96,
+              98,102,110,113,115,118,119,126,129,130,143,146,147}
+    for i in range(151):
+        x,d,h = r.uniform(-37.,37.),r.uniform(7.6,32.),r.uniform(2.261,3.497)
+        if i not in behind:
+            continue
+        kind = r.choice(('oak','oak','birch','lime'))
+        if .021<x<3.17 and 8.<d<14.:
+            h *= .421
+        if d<25. and not any(intersects((x,d,h*.241,h*.241,0.),p) for p in proposals):
+            tree(x,d,h,kind,0)
+            for group_of in (plots,proposals):
+                group_of.append((x,d,h*.56,h*.56,0.))
     for low,high,amount,ext,small,tall in (
-            (7.6,32.,151,37.,2.261,3.497),(-21.,3.,81,29.,2.31,4.873),
+            (-21.,3.,81,29.,2.31,4.873),
             (-54.,-19.,112,26.,2.519,4.916),(-101.,-51.,104,19.,2.834,4.87)):
         for _ in range(amount):
             x,d,h = r.uniform(-ext,ext),r.uniform(low,high),r.uniform(small,tall)
-            if d>coast(x)-1.023 or (abs(x)<10. and -24.<d<7.):
+            if abs(x)<10. and -24.<d<7.:
                 continue
             span = h*.241
             plot = (x,d,span,span,0.)
@@ -1120,8 +1165,6 @@ def trees(plots):
                 continue
             detail = int(-98.<d<6. and abs(x)<16.)
             kind = r.choice(('oak','oak','birch','lime'))
-            if .021<x<3.17 and 8.<d<14.:
-                h *= .421
             proposals.append((x,d,h*.56,h*.56,0.))
             spot = courtyard_tree(plots,x,d,h,kind)
             if spot is not None:
@@ -1399,6 +1442,437 @@ def kiosks():
         wash('Vabaõhukohvik',(x,d-.731,2.377),(x,d,0.),28.62,2.134,'ffb46c')
 
 
+# Everything between the old town and the horizon. The large buildings are drawn in
+# metres of the real ones and scaled down where they stand.
+paekivi = 'b3a896'
+
+
+def storeys(b,outline,lo,hi,wall,top):
+    """Walls and flat roof over a counterclockwise outline."""
+    for p,q in zip(outline,outline[1:]+outline[:1]):
+        b.face([(*p,lo),(*q,lo),(*q,hi),(*p,hi)],wall)
+    b.face([(*p,hi) for p in outline],top)
+
+
+def margareeta():
+    """Fat Margaret, 25 m across, and the Great Coast Gate on its left."""
+    b = city_parts()
+    lathe(b,0,0,[(-6,13.2),(0,13.),(15.4,12.4),(15.6,13.1),(19.6,13.1)],paekivi,28)
+    lathe(b,0,0,[(19.6,13.5),(20.3,13.5)],'cdbfa6',28)
+    lathe(b,0,0,[(20.3,13.),(26.4,1.4),(27.4,.3)],'a34c33',28)
+    for z,w,h,n in ((3.4,1.3,1.9,9),(9.2,1.5,2.2,11),(16.5,1.7,2.1,16)):
+        for i in range(n):
+            bd._pane(b,0,0,(i+.5)*2*pi/n,(12.95 if z>15 else 12.72)*cos(pi/28)+.08,0,z,w,h,'smoke')
+    # The passage has two pointed arches between the gun tower and a slender turret.
+    b.block(-18.5,2.5,6.5,13.,7.,16.,paekivi)
+    polygon(b,[(-25,14.4),(-12,14.4),(-12,16.2),(-18.5,21.6),(-25,16.2)],-1.3,.8,paekivi)
+    bd._pane(b,-18.5,2.5,0,3.64,0,-1.2,5.2,9.,'Laskeava',True)
+    bd._pane(b,-18.5,2.5,0,3.62,0,-1.5,6.4,10.2,'cdbfa6',True)
+    lathe(b,-26.6,1.,[(-6,4.6),(14.2,4.4),(14.5,5.),(17.4,5.)],paekivi,16)
+    lathe(b,-26.6,1.,[(17.4,5.7),(27.8,.25)],'b4492d',16)
+    for i in range(8):
+        bd._pane(b,-26.6,1.,i*pi/4,5.02,0,15.,1.,1.5,'smoke')
+    return b
+
+
+def linnahall():
+    """The city hall of 1980, a low stepped hill of limestone. The stairs lead up and over its roof."""
+    b = city_parts()
+    stone,edge = '978c7b','b0a592'
+    for n,(lo,hi,w,l) in enumerate(((0,8,176,120),(8,15,128,92),(15,22,88,66),(22,28,52,40))):
+        frieze(b,0,0,[(lo,w,l),(hi,w-9,l-9)],stone)
+        frieze(b,0,0,[(hi,w-7,l-7),(hi+1.1,w-7,l-7)],edge)
+        # Long dark openings below the terraces. The hall has been closed for years.
+        for s in (-1,1):
+            count = (5,4,2,1)[n]
+            for j in range(count):
+                wide = (w/2-22)/count
+                b.block(s*(20+wide*(j+.5)),-l/2+3.1,lo+.52*(hi-lo),.7*wide,2.2,2.6,
+                        'honey' if n==0 and j==3 else 'smoke')
+        for i in range(5-n):
+            for s in (-1,1):
+                b.block(s*(20+(w/2-26)*(i+.5)/(5-n)),-l/2+6.5,hi+2.7,1.1,1.1,1.4,bd._lantern())
+    for i in range(18):
+        b.block(0,-86+i*4.,.5*(i+1)*28.6/18,30,4.02,(i+1)*28.6/18,edge if i%2 else 'a29785')
+    for s in (-1,1):
+        x = 17*s
+        pts = [(x,-88,0),(x,-14,0),(x,-14,31),(x,-88,2.4)]
+        b.face(pts if s>0 else pts[::-1],stone)
+        b.face([(p+(-2 if s>0 else 2),q,z) for p,q,z in (pts[::-1] if s>0 else pts)],stone)
+        top = [(x,-88,2.4),(x,-14,31),(x-2*s,-14,31),(x-2*s,-88,2.4)]
+        b.face(top if s>0 else top[::-1],edge)
+    return b
+
+
+def katel():
+    """The old power station by the shore. Its brick chimney was the landmark of the port."""
+    b = city_parts()
+    b.block(0,0,8.5,34,22,17,paekivi)
+    b.block(0,0,17.6,35.4,23.4,1.2,'d2c6b1')
+    b.block(4,1,20.6,18,14,5,'8d989c')
+    b.block(-26,2,5.5,20,18,11,'c98d6c')
+    for i in range(5):
+        bd._pane(b,0,0,0,11.08,(i-2)*6.4,4,3.6,10,'honey' if i%2 else 'smoke')
+    n = 12
+    for i in range(n):
+        r = [5.4*(1-.46*(j/n)**.8) for j in (i,i+1)]
+        lathe(b,-20,14,[(74*i/n,r[0]),(74*(i+1)/n,r[1])],'b5674a' if i%4 else 'a65a41',14,caps=i==n-1)
+    lathe(b,-20,14,[(73.,3.5),(75.4,3.5)],'8d4a38',14)
+    return b
+
+
+def patarei():
+    """The sea fortress, a bent range of pale limestone three storeys high. Drawn at its final size."""
+    b = city_parts()
+    wall = bd.facade('d8ccb4',.24,.3,pane=(.42,.5),frame='c9bda6',lit=.16,haze=.05)
+    n,r = 8,11.
+    at = [(sin(a),-cos(a)) for a in ((i/n-.5)*.62 for i in range(n+1))]
+    for (a,c),(p,q) in zip(at,at[1:]):
+        front = [(a*r,(c+1)*r),(p*r,(q+1)*r),(p*(r-1),(q+1)*r-q),(a*(r-1),(c+1)*r-c)]
+        storeys(b,front,0,1.2,wall,'8f9599')
+        mid = [((x+u)/2,(y+v)/2,1.62) for (x,y),(u,v) in zip(front[:2],front[2:][::-1])]
+        b.face([(*front[0],1.2),(*front[1],1.2),mid[1],mid[0]],'8f9599')
+        b.face([(*front[2],1.2),(*front[3],1.2),mid[0],mid[1]],'8f9599')
+    return b
+
+
+def angaarid():
+    """The seaplane hangars of 1917, three square shells of thin concrete, each 36 m wide."""
+    b = city_parts()
+    n = 8
+    for i in (-1,0,1):
+        def at(p,q):
+            u,v = p/n-.5,q/n-.5
+            return 37*(i+u),37*v,5.4+6.2*(1-4*u*u)+5.6*(1-4*v*v)
+        for p in range(n):
+            for q in range(n):
+                b.face([at(p,q),at(p+1,q),at(p+1,q+1),at(p,q+1)],'d2cdc3')
+        for s,q in ((-1,0),(1,n)):
+            arch = [at(p,q) for p in range(n+1)]
+            gable = [(37*(i-.5),s*18.5,0),(37*(i+.5),s*18.5,0)]+arch[::-1]
+            b.face(gable if s<0 else gable[::-1],'b9b2a4')
+        glass = [(37*i-15,-18.7,0),(37*i+15,-18.7,0)]+[
+            (37*i+.81*37*(p/n-.5),-18.7,z-2.4) for p,z in ((p,at(p,0)[2]) for p in range(n,-1,-1))]
+        b.face(glass,'honey')
+        for k in range(1,6):
+            b.block(37*i-15+5*k,-18.9,5.,.5,.3,10.,'8f8b84')
+        b.block(37*i-0,-18.9,4.6,30,.3,.5,'8f8b84')
+        lathe(b,37*i,0,[(16.4,2.6),(18.6,2.6)],'cool',12)
+    for s in (-1,1):
+        end = [(55.5*s,37*(q/n-.5),5.4+5.6*(1-4*(q/n-.5)**2)) for q in range(n+1)]
+        outline = [(55.5*s,-18.5,0),(55.5*s,18.5,0)]+end[::-1]
+        b.face(outline if s>0 else outline[::-1],'b9b2a4')
+    return b
+
+
+def suur_toll():
+    """The steam icebreaker of 1914, 75 m long. The bow points to +x."""
+    b = city_parts()
+    plan = ((-37,-4.5),(-30,-8),(18,-8.6),(31,-5),(38,0),(31,5),(18,8.6),(-30,8),(-37,4.5))
+    rings(b,[[(u*r,v*r,z) for u,v in plan] for z,r in ((-3,.9),(5.4,1.))],'22282e')
+    for x,z,w,l,h in ((1,6.8,50,12,2.8),(3,9.5,38,10,2.6),(17,12.2,10,13.5,2.8)):
+        b.block(x,0,z,w,l,h,'f3ecdc')
+    for s in (-1,1):
+        b.block(1,s*6.05,6.9,44,.1,.8,'honey')
+    b.block(20.5,0,12.6,3.2,13.7,1.1,'honey')
+    for x in (-9,5):
+        lathe(b,x,0,[(10.8,2.1),(24,1.9)],'d9a95a',10)
+        lathe(b,x,0,[(24,2.),(27,1.9)],'22282e',10)
+    for x,h in ((26,31),(-26,27)):
+        b.vertical(x,0,5,h,.45,'c9a26a',.2,n=5)
+    return b
+
+
+def laev(x,d,turn,k,band,stack):
+    """A Helsinki ferry, 190 m long, with five decks of lit windows. The bow points to +x."""
+    b = city_parts()
+    step = .17
+    # The windows sit on a lattice that starts at the height of the scene's origin.
+    rise = ceil(sea/step)*step-sea
+    def plan(stern,bow,half):
+        return [(k*u,k*v) for u,v in ((stern,-half),(bow-27,-half),(bow-10,-.66*half),(bow,0),
+                                      (bow-10,.66*half),(bow-27,half),(stern,half))]
+    def loft(rows,m):
+        rings(b,[[(*p,z) for p in plan(*shape)] for z,*shape in rows],m)
+    white = 'f6f4ee'
+    loft(((-.2,-90,86,11.),(rise+.7*step,-94,92,14.4)),band)
+    loft(((rise+.7*step,-94,92,14.4),(rise+3*step,-95,99,15.)),white)
+    wall = bd.facade(white,.105,step,pane=(.62,.48),frame=white,glass=('2b3c4b','6f8ea6'),lit=.64,glow=1.7,haze=.06)
+    for n,(stern,bow,half) in enumerate(((-94,76,14.4),(-92,72,14.4),(-88,67,13.6),(-83,60,12.4),(-58,52,11.))):
+        storeys(b,plan(stern,bow,half),rise+(3+n)*step,rise+(4+n)*step,wall,'e4e0d6')
+    for s in (-1,1):
+        for u in range(-66,42,18):
+            b.block(k*u,s*k*15.2,rise+5.6*step,k*11,k*2.6,.09,'e0642f')
+        b.block(k*2,s*k*14.9,rise+2.1*step,k*160,.012,.028,stack)
+    b.block(k*42,0,rise+8.5*step,k*17,k*31,step,white)
+    b.block(k*44,0,rise+8.55*step,k*14,k*31.6,.45*step,'smoke')
+    lathe(b,-k*44,0,[(rise+7*step,k*9.4),(rise+10.4*step,k*8)],stack,12,stretch=.72)
+    lathe(b,-k*44,0,[(rise+10.4*step,k*8.2),(rise+10.9*step,k*7.8)],'2c3238',12,stretch=.72)
+    b.vertical(k*30,0,rise+8*step,rise+11.4*step,.02,white,.01,n=4)
+    for u in (-90,-20,30,70):
+        b.block(k*u,0,rise+(4.3 if abs(u)>60 else 8.4)*step+(.42 if u==30 else 0),.05,.05,.05,bd._spark('ffd9a0',7.))
+    bd.put(b,'Vanasadam • Laev',x,d,sea,turn,haze=.05,flood=.1)
+
+
+def terminal(b,x,d,w,tone):
+    """A long glass front below a wide white roof."""
+    z = -1.38
+    b.block(x,d,z+.35,w,1.3,.7,'cool')
+    for i in range(round(w/.52)):
+        b.block(x-w/2+.26+.52*i,d-.68,z+.33,.4,.04,.44,'honey' if i%3 else 'cool')
+    b.block(x,d-.12,z+.75,w+.5,1.9,.09,'f2efe6')
+    b.block(x-.3*w,d+.2,z+.95,.22*w,.8,.3,tone)
+
+
+def korgmaja(h,w,l,tone,glass,frame,pane=(.9,.56)):
+    """An office tower of Tornimäe. Calm bands of glass, few of them lit."""
+    b = city_parts()
+    p,q = .16,.2
+    wall = bd.facade(tone,p,q,pane=pane,frame=frame,glass=glass,lit=.13)
+    nx,ny,n = round(w/p),round(l/p),round(h/q)
+    w,l = nx*p,ny*p
+    storeys(b,[(-w/2,-l/2),(w/2,-l/2),(w/2,l/2),(-w/2,l/2)],0,n*q,wall,'7f8a90')
+    b.block(0,0,n*q+.09,.6*w,.6*l,.18,'9aa3a6')
+    b.lattice = p,q,nx,ny
+    return b
+
+
+def masts(name,x0,x1,d0,d1,count,seed):
+    """Yachts on their pontoons. Mostly masts at this distance."""
+    r = Random(seed)
+    b = city_parts()
+    rows = 3
+    for j in range(rows):
+        d = d0+(d1-d0)*j/(rows-1)
+        b.block((x0+x1)/2,d,.13,x1-x0,.16,.08,'b7a68c')
+        for i in range(count//rows):
+            x = x0+(x1-x0)*(i+r.uniform(.2,.8))/(count//rows)
+            y = d+r.choice((-.42,.42))
+            h = r.uniform(1.1,2.1)
+            b.block(x,y,.08,.17,.62,.18,r.choice(('f4f1e8','f4f1e8','2f5272','d9d2c2')))
+            b.vertical(x,y,.1,h,.017,'f1ede2',.011,n=3)
+            b.tube((x,y,.33),(x,y+.3,.36),.02,r.choice(('2f5272','f1ede2','8f3b30')),n=3)
+    bd.put(b,name,0,0,sea,0,haze=.05)
+
+
+def klooster():
+    """St Bridget at Pirita. The western gable still stands 35 m high before the roofless nave."""
+    b = city_parts()
+    stone = 'c2b59f'
+    polygon(b,[(-13,0),(13,0),(13,18.5),(9.4,23.6),(5.4,29.4),(0,35.5),(-5.4,29.4),(-9.4,23.6),(-13,18.5)],-1,2.,stone)
+    for x,z,w,h in ((0,9.4,4.4,13.6),(-7.2,8.4,2.4,8.4),(7.2,8.4,2.4,8.4),(0,24.6,1.8,4.6),(0,0,3.4,5.6)):
+        bd._pane(b,0,0,0,1.08,x,z,w,h,'69767d',True)
+    for s in (-1,1):
+        for j,h in enumerate((15.5,16.,14.,15.8,12.5,15.)):
+            b.block(s*12.2,6+9.3*j,h/2,1.8,9.3,h,stone)
+    polygon(b,[(-13,0),(13,0),(13,14),(8,12.4),(5,14.8),(-1,13.2),(-6,15.4),(-13,13.6)],56,1.8,stone)
+    return b
+
+
+def purjekeskus():
+    """The sailing centre of the Olympic regatta in 1980, white terraces at the mouth of the river."""
+    b = city_parts()
+    for x,y,z,w,l,h in ((0,0,4,124,30,8),(-14,4,11,88,22,6),(-30,6,17,46,16,6)):
+        b.block(x,y,z,w,l,h,'f1eee5')
+        b.block(x,y-l/2-.1,z+.4,w-4,.3,.42*h,'honey' if z<5 else 'smoke')
+    b.block(40,2,15,9,9,30,'f1eee5')
+    b.block(40,2,27,11,11,4,'smoke')
+    r = Random(1980)
+    for i in range(17):
+        x = -78+i*9.6+r.uniform(-3,3)
+        b.vertical(x,-24-r.uniform(0,9),-2,r.uniform(13,21),.5,'f4f1e8',.3,n=3)
+    return b
+
+
+def at_sea(name,found,parts,foot=.4142):
+    """Keep the parts of a painted range between two u values and set them down on the waterline.
+
+    The last tab looks down on the sea in front of it.
+    """
+    ob = bpy.data.objects['Valley • '+name]
+    rows = len(ob.data.vertices)//len(found.us)
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    away = []
+    for v in bm.verts:
+        x,d,z = found.points[v.index//rows,v.index%rows]
+        u,top = found.lens.see(x,d,z)
+        if not any(a<u<b for a,b,_ in parts):
+            away.append(v)
+        elif top>foot and any(a<u<b and wet for a,b,wet in parts):
+            x,z = found.lens.at(u,foot,d)
+            v.co = xyz(x,d,z)
+    bmesh.ops.delete(bm,geom=away,context='VERTS')
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+def lauluvaljak():
+    """The song stage of 1960, a shell hung between a high front arch and a low one, and its flame tower."""
+    b = city_parts()
+    n = 14
+    def arch(half,y,h,lean):
+        t = [2*i/n-1 for i in range(n+1)]
+        return [(half*q,y-lean*(1-q*q),h*(1-q*q)) for q in t]
+    rows = arch(37,-9,32,8),arch(35,1,20.5,4),arch(33,11,15.5,0),arch(32,19,14,0)
+    for p,q in zip(rows,rows[1:]):
+        for i in range(n):
+            roof = [p[i],p[i+1],q[i+1],q[i]]
+            b.face(roof,'e6e2d8')
+            b.face([(x,y,z-.9) for x,y,z in roof[::-1]],'cdb48f')
+    for p,q in zip(rows[0],rows[0][1:]):
+        b.tube(p,q,1.25,'f4f1ea',n=5)
+    # Tiers for the choirs, and the glazed back towards the sea.
+    for i in range(6):
+        b.block(0,-10+4.4*i,1.+1.1*i,54-2.6*i,4.5,2.+2.2*i,'b9aa92' if i%2 else 'a89a84')
+    polygon(b,[(x,z) for x,y,z in rows[3]],18.6,.8,'9fb0b8')
+    b.block(-49,6,21,3.4,5.6,42,'ece8de')
+    b.block(-49,6,43,6.4,7.4,2.2,'d9d4c8')
+    return b
+
+
+def sadam():
+    group('18  •  Sadam ja Pirita')
+    # The wooden houses of Kalamaja on the left, warehouses and new flats by the quays on the right.
+    linn = bd.City('Kalamaja ja sadam',1918,start=25.8,near=26.,far=50.,level=-1.4,top=.47,turn=.27,shrink=.92,
+                   cell=(8.4,7.),storey=.52,pitch=.42,street=.6,haze=(.03,.12))
+    linn.base = lambda d: street_z(0.,d)+.03
+    linn.put(margareeta(),-1.85,27.9,.1,name='Paks Margareeta',haze=.03,flood=.34,sink=.3,scale=.137)
+    linn.put(linnahall(),-5.9,48.4,.06,name='Linnahall',haze=.05,flood=.1,sink=.1,scale=.06)
+    linn.put(katel(),-11.3,41.6,.2,name='Kultuurikatel',haze=.06,flood=.12,scale=.062)
+    linn.put(angaarid(),-25.4,45.2,.14,name='Lennusadam',haze=.07,flood=.14,scale=.082)
+    linn.reserve(-15.9,43.6,7.4,2.4,.1)
+    bd.put(patarei(),'Patarei merekindlus',-15.9,43.2,-1.5,.1,haze=.06,flood=.12)
+    bd.put(suur_toll(),'Suur Tõll',-20.3,52.2,sea,.17,haze=.06,flood=.1,scale=.07)
+    laev(8.35,50.3,.16,.045,'b3262f','b3262f')
+    laev(20.6,51.2,pi+.23,.046,'2a5f9e','2a5f9e')
+    masts('Kalasadam • Mastid',-17.9,-12.6,47.4,50.6,57,77)
+    masts('Vanasadam • Mastid',12.5,16.4,46.9,49.3,24,78)
+
+    # Quays run out along the berths. The breakwaters end in a red and a green light.
+    b = city_parts()
+    for x,d,w,l in ((8.2,47.2,10.4,4.6),(20.6,48.4,9.6,4.),(-20.9,50.3,7.4,.8),(-24.3,48.6,.8,3.6),(-5.9,48.7,10.7,6.6)):
+        b.block(x,d,-1.72,w,l,.66,'a59c8d')
+        b.block(x,d-.02,-1.38,w+.1,l+.1,.05,'c9bfae')
+    terminal(b,11.3,45.9,3.8,'b3262f')
+    terminal(b,24.4,47.1,4.2,'2a5f9e')
+    for x,d,w in ((8.1,47.8,2.6),(22.6,48.9,2.4)):
+        b.block(x,d,-.75,.2,w,.2,'dfe4e4')
+    for x,d,w,a,tone in ((-12.6,55.4,8.4,.12,'e24a3a'),(15.8,57.4,7.4,-.16,'3fae74')):
+        c = city_parts()
+        c.block(0,0,-.06,w,.36,.42,'7f7a72')
+        end = -w/2+.3 if tone!='e24a3a' else w/2-.3
+        lathe(c,end,0,[(.1,.13),(.95,.09)],'f1ede2',8)
+        lathe(c,end,0,[(.95,.13),(1.14,.05)],tone,8)
+        c.block(end,0,1.02,.1,.1,.1,bd._spark('ff5a3c' if tone=='e24a3a' else '66ffb0',9.))
+        bd.put(c,'Lainemurdja',x,d,sea,a,haze=.07)
+    b.draw('Vanasadam • Kaid',0,0,0)
+
+    blue,pale = ('4b6377','6d889b'),('5d6c78','8596a2')
+    for x,d,h,w,l,tone,glass,frame in ((26.6,37.6,4.4,1.3,1.3,'8596a3',blue,'93a3ae'),
+                                       (28.4,38.2,4.4,1.3,1.3,'8596a3',blue,'93a3ae'),
+                                       (31.4,40.4,3.7,1.7,1.5,'c3c6c4',pale,'d3d5d1'),
+                                       (33.6,37.2,3.3,2.2,1.4,'cdbb9f',pale,'d9cab2')):
+        linn.reserve(x,d,w+.6,l+.6)
+        bd.put(korgmaja(h,w,l,tone,glass,frame),'Tornimäe',x,d,-1.45,.4,haze=.1)
+
+    def quarter(x,d):
+        r = linn.rng.random()
+        if x<-9:
+            # Low houses in front of the hangars.
+            return 'villas' if d>32 and x<-19 or r<.3 else 'old'
+        if d>39:
+            return 'square'
+        return 'quarter' if r<.55 else 'industry' if r<.8 else 'park'
+    def dry(x,d):
+        return d<coast(x)-1.6 and not -9.8<x<1.6
+    green = Random(21)
+    for i in range(26):
+        # Trees on the slope by the Coast Gate leave the tower in view.
+        x,d = green.uniform(-9.4,1.),green.uniform(19.,38.)
+        if hypot(x+2.4,(d-27.9)*.6)>3.1 and not (d<27. and -5.6<x<.6):
+            linn.tree(x,d,green.uniform(.5,.95))
+    linn.fill(quarter,where=dry,lit=.3,lamps=3,floors=(2,2,3),roof=('flat','hip','flat'),
+              walls=('e9dcc2','d8a07c','c9cfc6','b7674b','efe7d8','d9b98a','8fa3a6'),
+              roofs=('9c4a35','7d5146','8a9094','b06146'),rise=.42)
+    linn.stats()
+
+    # Beach, pine woods and villas along the bay.
+    pirita = bd.City('Pirita',1436,start=57.,near=78.,far=92.,level=sea+.25,top=.4095,turn=.36,shrink=.8,
+                     cell=(6.4,4.6),storey=.27,pitch=.23,street=.24,haze=(.2,.42),paint=80.)
+    # Stones by the water, sand only at Pirita, and the road along the bay with its lamps.
+    def stones(i,j):
+        x = -3.9+i*.6
+        return xyz(x,min(82.2,shore(x)+(-.5,0.,.25,.5)[j]),sea+(-.3,.02,.13,.2)[j])
+    def turf(i,j):
+        x = -3.9+i*.6
+        d = min(82.2,shore(x)+.4+j*1.65)
+        return xyz(x,d,pirita.base(d)-.03)
+    def beach(i,j):
+        x = 1.3+i*.45
+        k = sin(pi*i/30)**.4
+        d = shore(x)+(-.42*k,0.,.42,.42+.4*k,.42+.8*k)[j]
+        return xyz(x,d,max(sea+(-.2,.06,.17,.23,.25)[j],pirita.base(d)+.02 if j>1 else -9.))
+    def road(i,j):
+        x = 15.1+i*.7
+        d = shore(x)+.62+.42*j
+        return xyz(x,d,pirita.base(d)+.012)
+    grid_mesh('Shore',100,3,stones,bd._matter('9c968a',pirita.haze,pirita.sky,shade=.7))
+    grid_mesh('Wooded shore',100,5,turf,bd._matter('5f7746',pirita.haze,pirita.sky,shade=.7,grain=.9))
+    grid_mesh('Shore turf',30,4,beach,bd._matter('d6c39c',pirita.haze,pirita.sky,shade=.88))
+    grid_mesh('Service lane',50,1,road,bd._matter('8f8c88',pirita.haze,pirita.sky,shade=.86,pools=.5))
+    b = city_parts()
+    for i in range(33):
+        x = 15.2+i*.93
+        d = shore(x)+.56
+        b.block(x,d,pirita.base(d)+.13,.016,.016,.26,'6d7478')
+        b.block(x,d,pirita.base(d)+.28,.05,.05,.05,bd._lantern())
+    bd.put(b,'Pirita tee',0,0,0,haze=.14)
+    pirita.put(purjekeskus(),6.5,78.9,.12,name='Pirita purjekeskus',haze=.2,scale=.034)
+    pirita.put(klooster(),10.6,78.6,.3,name='Pirita klooster',haze=.18,flood=.3,scale=.046)
+    pirita.put(bd.tv_tower(2.45,pod=.54,wide=2.2,tone='ddd9d1'),13.9,79.7,name='Teletorn',haze=.2,flood=.2)
+    pirita.reserve(22.3,73.5,4.6,3.2,-.4)
+    pirita.put(lauluvaljak(),21.5,74.6,.72,name='Lauluväljak',haze=.13,flood=.22,scale=.042)
+    pirita.hill(47.,85.,15.,1.4,8.)
+    def bay_side(x,d):
+        r = pirita.rng.random()
+        if x>27 and d>shore(x)+9:
+            return 'estate' if r<.46 else 'villas' if r<.7 else 'field'
+        return 'villas' if r<(.3 if x<27 else .55) else 'field'
+    # Whole blocks stay behind the shore, not only their middle.
+    corners = [(p*cos(.36)-q*sin(.36),p*sin(.36)+q*cos(.36)) for p in (-3.4,3.4) for q in (-2.5,2.5)]
+    def inland(x,d):
+        return x>-3. and all(d+q>shore(x+p)+.9 for p,q in corners)
+    pines = Random(1407)
+    for i in range(11500):
+        x,d = pines.uniform(-3.6,51.),pines.uniform(60.,90.)
+        # The woods thin out towards the city on the right.
+        if (d>shore(x)+(1.3 if x>14 else .9) and pines.random()<min(1.,1.25-.022*max(0.,x-12.))
+                and pirita.plots.fits(x,d,.2,.2)):
+            pirita.tree(x,d,pines.uniform(.17,.221))
+    pirita.fill(bay_side,where=inland,lamps=0,leafy=.3,pines=.12,lit=.34,
+                slabs=(4,5,6),trees=('3c573a','4d6a42','2f4838','62754a'),paving='6d7a55',lawn='66784a',
+                walls=('efe4cf','dcb58d','d9d6ca','c98d6c'),roofs=('9c4f3a','75463a','7f8688'),
+                crops=('55703f','5f7746','4c653b'),glow=0.)
+    pirita.stats()
+    viimsi = bd.hills('Viimsi metsad',[(-31,-.4),(-3.6,-.4),(-2.6,.2),(-1.,.38),(2,.52),(6,.6),(9,.56),(13,.78),(17,.98),
+                              (21,.9),(25,1.18),(31,1.08)],d=99.,foot=.4136,haze=.44,seed=7,canopy=.12,detail=.7)
+    at_sea('Viimsi metsad',viimsi,((-3.7,-1.4,True),(-1.4,99.,False)))
+    # Low islands at the edge of the gulf. The lighthouse stands on the northern point of Naissaar.
+    isles = bd.hills('Saared',[(-31,-.4),(-20.8,-.4),(-20.2,.1),(-18.6,.32),(-15.4,.38),(-13.4,.3),(-12.5,.1),(-12.,-.4),
+                               (-9.5,-.4),(-9.,.1),(-8.2,.25),(-6.6,.28),(-5.7,.18),(-5.3,.08),(-4.9,-.4),(31,-.4)],
+                     d=162.,foot=.4136,haze=.36,seed=4,canopy=.07,detail=.7,mist=.05)
+    at_sea('Saared',isles,((-20.7,-12.1,True),(-9.4,-5.,True)))
+    b = city_parts()
+    lathe(b,0,0,[(0,.17),(1.3,.13)],'f1ece2',10)
+    lathe(b,0,0,[(1.3,.13),(2.1,.11)],'b8372c',10)
+    lathe(b,0,0,[(2.1,.16),(2.2,.16)],'3a3f44',10)
+    lathe(b,0,0,[(2.2,.1),(2.42,.1)],bd._spark('ffe0a4',14.),8)
+    lathe(b,0,0,[(2.42,.13),(2.62,.02)],'b8372c',8)
+    x,d,z = isles.crest(-13.2)
+    bd.put(b,'Naissaare tuletorn',x,d,z-.4,haze=.2,paint=True)
+
+
 landscape()
 walls()
 church()
@@ -1407,6 +1881,7 @@ town_hall()
 plots = landmarks()
 old_town(plots)
 paving()
+sadam()
 gardens(plots)
 squares(plots)
 trees(plots)

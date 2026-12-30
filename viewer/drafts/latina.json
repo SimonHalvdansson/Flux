@@ -1,0 +1,32 @@
+{
+ "catalog": {
+  "id": "latina",
+  "name": "Latina",
+  "description": "Buffaloes and canals below the Lepini hills",
+  "collection": "Cities",
+  "portraitBias": -0.18,
+  "landscapeBias": 0.118,
+  "landscapeShift": -0.044,
+  "perspectiveDistance": 190,
+  "water": true
+ },
+ "sky": {
+  "seed": 1194,
+  "sun_z": 12.364,
+  "sun_x": -6.5,
+  "tint": "86a5d4",
+  "evening": [
+   "73a0e2",
+   "ffbe83",
+   "fb9086",
+   17,
+   0.697
+  ],
+  "night": [
+   "123062",
+   "4e5283",
+   "9d6c73"
+  ],
+  "depth": 1.44
+ }
+}

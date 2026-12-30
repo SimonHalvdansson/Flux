@@ -1,0 +1,82 @@
+# City packs
+
+Flux has 347 scenes, 2.4 GB in all. A bundle may hold 500 MB in the app itself, so most cities are optional: the app ships a small preview of them, and Google Play delivers the pictures and 3D models when the user asks for a city (Play Asset Delivery, on demand).
+
+* **In the app:** the 8 houses, the 13 energy scenes and 8 cities (Stockholm, Oslo, Copenhagen, Amsterdam, Paris, London, Berlin, Helsinki).
+* **From Google Play:** the other 318 cities in 92 packs. A pack holds 1 to 5 neighbouring cities and is 8 to 36 MB large.
+
+[`app/src/main/assets/scene_packs.txt`](../app/src/main/assets/scene_packs.txt) is the only list. `settings.gradle` makes a module of every line, the app looks up there where a scene lives, and so do all Python tools through [`tools/scene_paths.py`](../tools/scene_paths.py). A scene that is not listed is part of the app.
+
+```
+app/src/main/assets/hillside/ID/                 scenes in the app (alpine: the folder hillside itself)
+app/src/main/assets/previews/ID.avif, ID-night.avif    small pictures of every optional city, 90 KB together
+scenes/PACK/src/main/assets/hillside/ID/         scenes in a pack
+scenes/pack.gradle                               the build script of all packs
+```
+
+## What the user sees
+
+1. The gallery shows an optional city with its preview and a button "Download · 20 MB". The index of cities has two parts, "On this phone" and "From Google Play".
+2. A panel names the size and the other cities of the pack, and asks. Nothing is fetched before that.
+3. The panel shows the progress. It can be hidden, and the download can be cancelled. Google Play may wait for Wi-Fi; the user can let it go on over mobile data.
+4. The preview fades into the full scene. "Use scene" and "Frame" appear, and a bin that removes the pack again, unless one of its cities is on the dashboard.
+
+After an update of the app, or on a new phone with a restored backup, the pack of the chosen city can be missing. The dashboard then shows the preview and fetches the pack again, without asking a second time, but only over an unmetered network.
+
+The code is in [`SceneStore.kt`](../app/src/main/java/io/github/simonhalvdansson/flux/SceneStore.kt) (where files are, downloads), [`SceneDelivery.kt`](../app/src/main/java/io/github/simonhalvdansson/flux/SceneDelivery.kt) (button and panel) and [`SceneGallery.kt`](../app/src/main/java/io/github/simonhalvdansson/flux/SceneGallery.kt). Open every file of a scene with `Context.openScene(path)`, never with `assets.open`.
+
+## Adding, moving and changing scenes
+
+```sh
+python tools/scene_paths.py                        # all packs with their scenes and sizes
+python tools/scene_paths.py aarhus                 # the folder of one scene
+python tools/scene_paths.py --move bergen no_west  # to another pack, a new one is created if needed
+python tools/scene_paths.py --move bergen app      # into the app
+python tools/scene_paths.py --sync                 # after editing the table by hand
+python tools/pack_previews.py bergen               # after its pictures changed, or when it became optional
+python tools/pack_previews.py --prune              # drop previews of scenes that are now in the app
+```
+
+`tools/register_scene.py` puts a new scene straight into the pack given with `--pack NAME`, see [`tools/HILLSIDE.md`](../tools/HILLSIDE.md).
+
+Keep in mind:
+
+* Google Play takes at most **100 packs** in one bundle. Put new cities into the pack of their region first.
+* A pack arrives as a whole. Stay below about 40 MB, or a single city becomes a long wait.
+* Moving a scene to another pack makes users who had it download it again.
+* The app itself should stay small. Every scene in it costs 5 to 10 MB for everybody. Google warns users on mobile data above 200 MB; today the app is about 290 MB, most of it the energy scenes (110 MB), the houses (88 MB) and the 8 cities (54 MB).
+
+`ScenePacksTest` checks the table, the folders, the previews and these limits.
+
+## Building
+
+```sh
+./gradlew :app:bundleRelease                     # the bundle for Google Play, with all packs
+./gradlew :app:bundleDebug -Ppacks=dk_aarhus     # quick: a bundle with one pack
+./gradlew :app:assembleDebug                     # an APK without packs: optional cities only show their preview
+./gradlew :app:assembleDebug -Pscenes=dk_aarhus,no_bergen   # an APK with the cities of these packs inside
+./gradlew :app:assembleDebug -Pscenes=all        # everything in one APK, 2.4 GB
+```
+
+After folders have moved, a build in an old checkout can stop with "Duplicate resources". Run `./gradlew :app:mergeDebugAssets --rerun` once.
+
+## Trying the downloads
+
+A plain APK can't download anything, because Google Play only serves apps it knows. [bundletool](https://developer.android.com/tools/bundletool) can stand in for it:
+
+```sh
+./gradlew :app:bundleDebug -Ppacks=dk_aarhus,gr_heraklion
+bundletool build-apks --local-testing --connected-device \
+    --bundle=app/build/outputs/bundle/debug/app-debug.aab --output=flux.apks --overwrite \
+    --ks=$HOME/.android/debug.keystore --ks-pass=pass:android --ks-key-alias=androiddebugkey
+bundletool install-apks --apks=flux.apks
+```
+
+The app then fetches its packs from a folder on the phone. This shows the whole path, but a download takes only a second, there is never a wait for Wi-Fi, and packs outside the bundle fail with a general error. The real thing needs an upload: [internal app sharing](https://support.google.com/googleplay/android-developer/answer/9303479) or an internal test track.
+
+## Before a release
+
+* Test one download from an internal track, also over mobile data and with an update from the version before.
+* The library brings a foreground service of the type `dataSync` that unpacks downloads. The Play Console asks what it is for: "Unpacks city scenes that the user has chosen to download".
+* Upload the bundle, not an APK. With all packs it is about 2.5 GB, so the upload takes a while.
+* Limits as of December 2026: 500 MB for the app itself, 1.5 GB per pack, 30 GB for all packs on demand, 100 packs ([Play Console Help](https://support.google.com/googleplay/android-developer/answer/9859372)).

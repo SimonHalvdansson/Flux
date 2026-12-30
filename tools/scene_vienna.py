@@ -4,15 +4,20 @@ The palace, gravel paths, basins and cut hedges share one gently rotated
 axis. Left and right of it the Viennese streets follow their own bearings.
 """
 from random import Random
-from math import hypot, atan, tau
-from hillside import aim_camera
-from city_districts import District, ridge
+from math import atan, hypot, log, tau
+from hillside import TreeSpan, aim_camera, camera
+from city_districts import District
 from city_kit import roof_light
 from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers
 
+# High enough to look over the roof of the palace to Favoriten and the Alps.
 setback = 293.
-slope = 10.55*pi/180.
-aim_camera(xyz(.35,-setback*cos(slope),1.64+setback*sin(slope)),10.55,524)
+tilt = 12.4
+slope = tilt*pi/180.
+aim_camera(xyz(.35,-setback*cos(slope),4.+setback*sin(slope)),tilt,600)
+camera.data.clip_end = 960
+import backdrop as bd
+
 turn = .052
 co, si = cos(turn), sin(turn)
 dice = Random(1977)
@@ -213,10 +218,12 @@ for i in [-2.02,-.687,.687,2.02]:
         u = i+.095*side
         for h,k,r in [(.29,2.37,.098),(2.598,5.071,.098)]:
             y = -3.231
-            p.vertical(u,y,h,k,r,trim,.087,n=8)
+            # The plinths and capitals of a pair overlap. Keep their faces 3 mm apart.
+            e = .0015*side
+            p.vertical(u,y,h,k-.01,r,trim,.087,n=8)
             for base in [h,k-.198]:
-                p.block(u,y,base+.08,r*2.4,r*2.28,.16,trim)
-            p.vertical(u,y,k-.16,k,.131,cast,.145,n=8)
+                p.block(u,y+e,base+.08+e,r*2.4,r*2.28,.16,trim)
+            p.vertical(u,y,k-.16,k+e,.131,cast,.145,n=8)
     p.block(i,-3.237,2.541,.402,.42,.114,trim)
 for side in [-1,1]:
     b = city_parts()
@@ -271,12 +278,11 @@ for i,(a,b) in enumerate([('d34050','832935'),('ffead3','ffbb79'),('ff7759','c12
     surface('Floribunda '+str(i),a,.61,texture=(b,(25,23,15),.006))
 # The garden floor carries the gravel and the bands of roses. The box
 # borders retain their profile right down to the inside of each scroll.
-# The gravel ends under the third block. Extending it under the painted
-# Wienerwald would place it in front of the hills on the live depth pass.
-grid_mesh('Road bed',26,32,lambda i,j:xyz(-72+5.6*i,-185+7*j,-.036),'Schönbrunn gravel')
+# The gravel ends behind the palace, where the streets of the city take over.
+grid_mesh('Road bed',26,28,lambda i,j:xyz(-72+5.6*i,-185+6.86*j,-.036),'Schönbrunn gravel')
 lawn, border, blooms, clipped = (city_parts() for _ in range(4))
 for direction in (-1,1):
-    lawn.block(direction*29.6,-55,-.021,28,132,.027,'Mown velvet')
+    lawn.block(direction*29.6,-58,-.021,28,126,.027,'Mown velvet')
     lawn.block(direction*13.72,-81.5,-.022,2.86,152,.052,'Raked paths')
 lawn.block(0,-89,-.017,3.53,166,.038,'Raked paths')
 lawn.block(0,-27.9,-.008,33.25,3.56,.032,'Raked paths')
@@ -330,7 +336,8 @@ def scroll(sx, sy, start, end):
                 return (sx*(mid+corner*x),v+sd*side*y)
             path = [pos(j*2.63*pi/46) for j in range(47)]
             ribbon(border,path,.22,-.067,.32,'Box')
-            ribbon(lawn,path,.856,.031,.067,'Broderie')
+            # The bed runs a little past both ends of the hedge.
+            ribbon(lawn,[pos(-.008),*path[1:-1],pos(2.63*pi+.008)],.856,.031,.067,'Broderie')
             for k in range(79):
                 # Space the roses by distance along the spiral. A uniform
                 # angle crowds the centre and leaves the outer arc bare.
@@ -509,9 +516,49 @@ for s in [-1,1]:
     for q in [-1,1]:
         for i in [5.41,9.15]:
             walks.append((*garden(i*s,pool+q*4.3),-.036,dice.randint(1,3)))
+# More of them on the main axis, along the side walks and round the lower pool.
+for x,y,n in ((.62,-13.9,2),(-.84,-25.,2),(1.2,-30.6,3),(-.46,-40.2,2),(.94,-52.6,2),(-1.12,-57.3,1),(.31,-61.8,3),(1.08,-71.2,2),
+              (-13.2,-13.4,2),(13.5,-19.2,1),(-13.9,-29.8,3),(13.1,-37.4,2),(-13.4,-46.2,2),(13.8,-55.1,2),(-13.3,-63.7,1),(13.2,-66.5,3),
+              (-6.4,-80.9,2),(6.3,-85.6,3),(-5.1,-89.7,2),(3.3,-91.4,2),(-1.9,-97.6,3),(1.4,-101.9,2),(9.6,-98.9,2),(-10.7,-99.8,3)):
+    walks.append((*garden(x,y),.004,n))
 strollers('Sunday visitors',783,walks,['733933','258088','686061','344252','e9c05e','fff1de'],.388)
 
 group('14  •  Kastanienallee')
+def alley_tree(x, y, z, h, spread):
+    """A street tree seen from farther away: fewer and larger leaves on the same branches."""
+    x, d = garden(x,y)
+    span = TreeSpan(x,d,z,leaves)
+    r = Random(round(x*371)+round(d*1531)+round(h*79)).uniform
+    trunk = city_parts()
+    root = xyz(x,d,z)
+    fork = Vector((r(-.028,.028)*h,0,.406*h))
+    trunk.tube((0,0,0),fork,.026*h,'Bark',.014*h,5)
+    for i in range(9):
+        a = 2.4*i+r(-.19,.19)
+        end = fork+Vector((cos(a),sin(a),0))*((.137 if i<5 else .079 if i<8 else .016)*spread*h)
+        end.z += h*(.146+.041*i)
+        trunk.tube(fork,end,.012*h,'Bark',.004*h,3)
+        for j in range(5):
+            t = a+2.4*j
+            twig = end+Vector((cos(t),sin(t),0))*(r(.028,.084)*h*spread)
+            twig.z += r(.013,.09)*h
+            bud = root+xyz(*twig)
+            core = root+xyz(*fork.lerp(end,r(.62,.97)).lerp(twig,.71))
+            for k in range(6):
+                q = t+tau*k/6
+                leaves.leaf(core,bud+Vector((spread*cos(q),spread*sin(q),.44*sin(2*q)))*(.066*h),
+                            .038*h,q+1.57,(0,2,4,1)[k%4],.028*h)
+            for k in range(13):
+                # Leaves all round the spray. The lower ones hang and stay in the shade.
+                q, up_ = t+2.399*k+r(-.5,.5), r(-1.2,1.3)
+                v = Vector((spread*cos(q),spread*sin(q),up_)).normalized()
+                foot = bud+v*(r(.012,.056)*h)
+                tip = foot+(v+Vector((r(-.5,.5),r(-.5,.5),-.35)))*(r(.03,.044)*h)
+                leaves.leaf(foot,tip,r(.013,.02)*h,q+1.5,2 if up_<-.38 else (0,1,2,3,4)[int(r(0,4.99))],.01*h)
+    span.finish()
+    return trunk.draw('Town • street tree',x,d,z)
+
+
 # One allée of clipped lime trees on each side, taller chestnuts behind.
 # The last curves of the path are seen when the chart is folded away.
 avenue = city_parts()
@@ -528,7 +575,10 @@ for sign in [-1,1]:
     for j in range(25):
         x=sign*randf(17.979,18.869)
         y=1.28-j*4.416+randf(-.312,.312)
-        city_tree(*garden(x,y),-.016,randf(4.76,7.06),1.116)
+        if j<13:
+            alley_tree(x,y,-.016,randf(4.76,7.06),1.116)
+        else:
+            city_tree(*garden(x,y),-.016,randf(4.76,7.06),1.116)
     avenue.block(sign*16.775,-82,.215,.47,168,.61,'Tejo')
     avenue.block(sign*20.016,-77,.666,.681,164,1.421,'Box')
     avenue.block(sign*19.907,-73,.032,3.074,160,.048,'Raked paths')
@@ -544,33 +594,8 @@ for sign in [-1,1]:
 build(avenue,'Belvedere • clipped lime avenue')
 
 group('15  •  Wien')
-# Streets of the Gürtel. Leave a strip for the belfries in each street
-# behind the palace as the warm red and slate roofs fade into the haze.
 walls = ['ochre','cream','rose','stone','sandstone','white','cream','white']
 roofs = ['redtile','tile','slate','tile','zinc','redtile','slate']
-for i,(y,base,count,haze) in enumerate([(13.3,-.16,4,.175),(26.8,-.036,5,.272),
-                                      (40.5,-.263,5,.345),(54.1,-.891,4,.499)]):
-    row = District('Landstraße • block '+str(i),1882+i,haze,spaced_dormers=True)
-    u = -62
-    while u < 62:
-        w = randf(4.267,8.423)
-        d = y+randf(-.775,.81)+.463*sin(.26*u)
-        h = (count+randf(-1.8,.487))*(1.173 if i==0 else 1.09)
-        depth = randf(3.37,5.43)
-        bearing = .144*sin(.136*u+i)+randf(-.072,.061)
-        width = (w-.149-depth*abs(sin(bearing)))/cos(bearing)
-        row.house(u+w*.5,d,base,width,depth,h,count,pick(walls),pick(roofs),bearing,
-                  style='hip',rise=randf(.76,1.457),bays=dice.randrange(5,9),
-                  dormers=i<2 and dice.random()<.56,chimneys=dice.randrange(1,3))
-        u += w+randf(.101,1.4)
-    # Parish spires, a distant green cupola and fragments of two finials.
-    for x,ht,w in [[(-23,8,1.4),(36,9,1.7)],[(9.5,10.53,3.95),(-19.12,9.,1.39)],
-                   [(-9.201,11.37,1.686),(-6.563,11.37,1.686),(25.,9.2,2.992)],
-                   [(-31.,9.94,2.831),(18.4,9.721,1.463)]][i]:
-        row.lantern(x,y-6.74,base,ht,w,'cream','copper' if w>1.68 else 'slate',dome=w>2.4)
-    if i==0:
-        for j in range(9):
-            city_tree(*garden(-15.32+3.83*j,randf(4.16,5.831)),-.091,randf(2.82,6.33),1.311)
 # Beyond the garden wall the rows turn towards the tramway. Build blocks
 # all the way down the side streets so an oblique view has a proper edge.
 streets, corners = city_parts(),city_parts()
@@ -610,10 +635,11 @@ def villa_attic(x,y,side,w,depth,h,rise,gable,bay):
 
 for i in [-1,1]:
     row = District('Wieden • villas',468+i,.072,spaced_dormers=True,roof_course=.104)
-    streets.block(i*39.64,-75,-.009,36,168,.081,'Vienna streets')
-    streets.block(i*22.293,-75,.023,1.302,168,.09,stonework)
+    streets.block(i*39.64,-77,-.009,36,164,.081,'Vienna streets')
+    # These end with the road bed. On the streets of the city kit they would bake them black.
+    streets.block(i*22.293,-76.05,.023,1.302,165.9,.09,stonework)
     for k in [-1,1]:
-        streets.block(i*(24.14+.179*k),-75,.039,.025,168,.014,'zinc')
+        streets.block(i*(24.14+.179*k),-76.05,.039,.025,165.9,.014,'zinc')
     for j in range(6):
         d = -125.457+23.14*j
         # Stop one bay short where the street meets the transverse rows.
@@ -650,9 +676,9 @@ for i in [-1,1]:
             for j0 in range(4):
                 if 2.71+j0*4.945>span: continue
                 if centre<48 and j>=2 and j0%2==0:
-                    city_tree(*garden(i*(centre+4.477),d+2.12+j0*5.12),.026,randf(3.39,5.28),.874)
+                    alley_tree(i*(centre+4.477),d+2.12+j0*5.12,.026,randf(3.39,5.28),.874)
                 if centre<30 and j>=2:
-                    city_tree(*garden(i*21.578,d+2.71+j0*4.945),-.041,randf(3.65,5.13),1.016)
+                    alley_tree(i*21.578,d+2.71+j0*4.945,-.041,randf(3.65,5.13),1.016)
                     city_lamp(*garden(i*22.684,d+1.872+j0*4.98),.068,1.441,power=1.547)
     for j in range(74):
         x,y = (23.411 if j%2 else 24.683)*i,-129+1.754*j+randf(-.88,.91)
@@ -662,12 +688,252 @@ for i in [-1,1]:
                pick(['753d36','404e6a','90724d','white','iron']))
 build(streets,'Ground cover • tram lines')
 build(corners,'Garden • promenade')
-ridge('Wienerwald',2462,71.,3.37,1.047,.587,('576e5c','375357'),trees=188)
-ridge('Kahlenberg',2463,91.,3.741,2.31,.791,('7e91be','40547a'),trees=87)
+
+# Behind the palace the camera looks almost due south: across the Schweizergarten and
+# the main station to Favoriten. On the left stand the Arsenal and, far out on the plain
+# of the Vienna Basin, its wind farms. On the right the last limestone Alps end in the
+# Schneeberg, right where the sun goes down in winter.
+group('16  •  Favoriten')
+bd.air(evening='a9a4c4')
+lens = bd.Lens()
+favoriten = bd.City('Favoriten',1874,start=6.,near=12.,far=118.,top=.3985,level=-.1,turn=.24,shrink=.3,
+                    cell=(12.6,10.2),storey=.82,pitch=.6,street=.8,haze=(.03,.42),sky=.08,paint=76.)
+
+
+def stand(u, top, make, bearing=0., **look):
+    """Set a landmark by its place in the frame. make(k) gets the metres per frame metre there."""
+    x,d = favoriten.spot(u,top)
+    favoriten.put(make(1/lens.scale(d)),x,d,bearing,**look)
+
+
+def arsenal(w):
+    """The brick fortress of the Arsenal, with battlements and the dome of its museum."""
+    b = city_parts()
+    brick = bd.facade('c47d58',.026*w,.05*w,pane=(.42,.62),frame='ecc49a',lit=.2)
+    copper, sand, tile = 'copper','ecc49a','c47d58'
+    def crenels(x, y, z, a, c):
+        n, m = max(3,round(a/(.034*w))), max(2,round(c/(.034*w)))
+        for q in range(n):
+            for e in (-1,1):
+                b.block(x+((q+.5)/n-.5)*a,y+e*c/2,z+.009*w,.5*a/n,.012*w,.018*w,sand)
+        for q in range(m):
+            for e in (-1,1):
+                b.block(x+e*a/2,y+((q+.5)/m-.5)*c,z+.009*w,.012*w,.5*c/m,.018*w,sand)
+    for x,a,c,h in ((-.24,.33,.17,.13),(.24,.33,.17,.13),(-.45,.12,.23,.2),(.45,.12,.23,.2),(0,.17,.22,.235)):
+        b.block(x*w,0,h*w/2,a*w,c*w,h*w,brick)
+        b.block(x*w,0,h*w-.012*w,(a+.012)*w,(c+.012)*w,.018*w,sand)
+        crenels(x*w,0,h*w,(a+.004)*w,(c+.004)*w)
+        if c>.2:
+            for i in (-1,1):
+                for j in (-1,1):
+                    lathe(b,(x+i*a/2)*w,j*c*w/2,[(0,.017*w),((h+.045)*w,.017*w),((h+.045)*w,.022*w),((h+.08)*w,.002*w)],tile,6)
+    lathe(b,0,0,[(.23*w,.078*w),(.3*w,.078*w)],tile,8,pi/8)
+    for a in (0,pi/4,pi/2,3*pi/4):
+        for r in (-.073*w,.073*w):
+            b.vertical(r*cos(a),r*sin(a),.25*w,.29*w,.011*w,'cool',n=4)
+    lathe(b,0,0,[(.3*w,.086*w),(.335*w,.076*w),(.37*w,.052*w),(.392*w,.022*w),(.41*w,.016*w),(.44*w,.002*w)],copper,16)
+    return b
+
+
+def station(w, l, h):
+    """The main station. Its white roof is folded into diamonds, each with a skylight."""
+    b = city_parts()
+    nx, ny = 9, 3
+    a, c = w/nx, l/ny
+    for i in range(nx):
+        for j in range(ny):
+            x, y = (i+.5)*a-w/2, (j+.5)*c-l/2
+            hi, lo = h*(1.+.16*((i+j)%2)), .86*h
+            mids = [(x,y-c/2,hi),(x+a/2,y,hi),(x,y+c/2,hi),(x-a/2,y,hi)]
+            for k,(s,t) in enumerate(((1,-1),(1,1),(-1,1),(-1,-1))):
+                b.face([mids[k],(x+s*a/2,y+t*c/2,lo),mids[(k+1)%4]],'f2ede2')
+            b.face([(x+.62*(q-x),y+.62*(r-y),z+.02*h) for q,r,z in mids],'cool')
+            b.face(mids,'dcd7cd')
+    for i in range(nx+1):
+        for y in (-l/2,l/2):
+            b.vertical(i*a-w/2,y,0,.86*h,.02*h,'zinc',n=4)
+    glass = bd.facade('b9bfc2',.16*h,.3*h,pane=(.86,.7),frame='dfe2e0',glass=('3c5264','9ab4c2'),lit=.6)
+    b.block(0,.1*l,.4*h,.96*w,.7*l,.8*h,glass)
+    b.block(-.18*w,-.5*l,.3*h,.5*w,.1*l,.6*h,glass)
+    for i,x in enumerate((-.3,.06,.36)):
+        # Two Railjets and a local train wait in front of the glass.
+        b.block(x*w,-.62*l,.1*h,.26*w,.05*l,.17*h,('a32a2c','b7302e','e8e4dc')[i])
+    return b
+
+
+def twins(h):
+    """The Wienerberg towers, two glass slabs at an angle with bridges between them."""
+    b = city_parts()
+    skin = bd.facade('8ea6b4',.052*h,.036*h,pane=(.9,.72),frame='b9c8d0',glass=('4c6c84','a3c0d0'),lit=.4)
+    for x,y,a,q in ((-.115,0,.13,1.),(.125,.05,-.2,.91)):
+        c, s = cos(a), sin(a)
+        base = [(x*h+(u*c-v*s)*h,y*h+(u*s+v*c)*h) for u,v in ((-.095,-.05),(.095,-.05),(.095,.05),(-.095,.05))]
+        for p,r in zip(base,base[1:]+base[:1]):
+            b.face([(*p,0),(*r,0),(*r,q*h),(*p,q*h)],skin)
+        b.face([(*p,q*h) for p in base],'8f9aa2')
+        b.block(x*h,y*h,q*h+.012*h,.1*h,.05*h,.03*h,'8f9aa2')
+    for z in (.3,.52,.74):
+        b.tube((-.03*h,0,z*h),(.05*h,.04*h,z*h),.014*h,'dfe5e8',n=4)
+    b.block(.02*h,-.02*h,.04*h,.6*h,.2*h,.08*h,skin)
+    return b
+
+
+def campus(w, h):
+    """Four rounded office buildings of the Erste Campus behind white fins."""
+    b = city_parts()
+    skin = bd.facade('d9d4c8',.05*w,.17*h,pane=(.62,.74),frame='f4f0e6',glass=('3f5667','93adba'),lit=.45)
+    for x,y,a,c,q in ((-.3,0,.2,.13,.86),(.02,.09,.19,.12,1.),(.32,0,.18,.13,.8)):
+        ring = [(x*w+a*w*cos(k*tau/14)*(1+.12*cos(2*k*tau/14+x*9)),y*w+c*w*sin(k*tau/14)) for k in range(14)]
+        for p,r in zip(ring,ring[1:]+ring[:1]):
+            b.face([(*p,0),(*r,0),(*r,q*h),(*p,q*h)],skin)
+        b.face([(*p,q*h) for p in ring],'c9c7bf')
+        b.block(x*w,y*w,q*h+.05*h,.12*w,.07*w,.1*h,'a9a9a4')
+    return b
+
+
+# The Schweizergarten lies between the palace and the railway. Its lawns and the
+# Gürtel keep the view open to the Arsenal, on the left, and to the main station.
+gurtel = [(-74.,31.),(-40.,38.),(-16.,41.9),(6.,43.),(30.,41.8),(74.,34.)]
+favoriten.reserve(lens.x-3.6,42.2,33.,11.6,.03)
+favoriten.avenue(gurtel,2.7,trees=False)
+stand(-6.05,.4485,lambda k: arsenal(4.9*k),.12,name='Arsenal',flood=.16,haze=.08)
+stand(-7.95,.4335,lambda k: bd.tv_tower(3.2*k,tone='d3cdc2',pods=3,pod=.76,wide=1.5),name='Funkturm Arsenal',haze=.15)
+for u in (-7.,-5.1):
+    x,d = favoriten.spot(u,.4525)
+    lamp('Arsenal • floodlight',xyz(x,d,favoriten.ground(x,d)+.3),46,.8,'ffc488',xyz(x,d+3.4,favoriten.ground(x,d)+2.4))
+# Apartments and offices around the main station.
+for u,top,h,w in ((-3.3,.4475,1.42,.42),(-2.8,.4455,1.62,.42),(-2.3,.447,1.3,.42)):
+    stand(u,top,lambda k: bd.skyscraper(h*k,w*k,.42*k,style='slab',pitch=.24,storey=.3),.24,name='Parkapartments',haze=.08)
+stand(-.95,.4495,lambda k: campus(2.*k,.62*k),.1,name='Erste Campus',haze=.07)
+stand(2.1,.4485,lambda k: station(4.4*k,2.5*k,.7*k),.05,name='Hauptbahnhof',haze=.07)
+stand(4.8,.4475,lambda k: bd.skyscraper(3.2*k,.95*k,.6*k,style='ribbon',tone='e4dfd4',pitch=.2,storey=.25),.2,name='ÖBB-Turm',haze=.08)
+for u,top,h,w in ((5.66,.446,2.75,.54),(6.12,.447,2.1,.52),(5.4,.449,1.35,.46)):
+    stand(u,top,lambda k: bd.skyscraper(h*k,w*k,.56*k,style='glass',tone='93a3b0',pitch=.2,storey=.25),.32,name='The Icon',haze=.08,clear=0.)
+# Belvedere 21, a steel pavilion on stilts in the park, with its slim tower.
+x,d = favoriten.spot(-4.25,.4595)
+b = city_parts()
+b.block(0,0,.95,2.5,1.7,.9,bd.facade('4d5358',.31,.45,pane=(.84,.8),frame='6a7075',glass=('5f7f92','b7cad2'),lit=.7))
+b.block(0,0,1.44,2.6,1.8,.1,'3f4448')
+b.block(0,0,.25,1.5,1.,.5,'cool')
+for i in (-1,1):
+    for j in (-1,1):
+        b.block(i*1.05,j*.68,.27,.09,.09,.54,'3f4448')
+b.block(2.1,.2,1.5,.34,.34,3.,'c9c4b8')
+favoriten.put(b,x,d,.2,name='Belvedere 21',haze=.05)
+
+# Favoriten: the domes of St Anthony, the brick water tower and the Wienerberg.
+stand(1.,.4265,lambda k: bd.church(2.6*k,2,wall='f1dfc0',roof='slate',head='dome',crossing='dome',slim=.95,nave=.6),.1,name='Antonskirche',flood=.45,haze=.14)
+stand(10.6,.4235,lambda k: twins(2.75*k),.1,name='Twin Towers Wienerberg',haze=.2)
+stand(13.1,.4265,lambda k: bd.tower(2.2*k,.56*k,wall='b96b48',trim='e9cfa6',head='tent',cap='7d8f86',share=.68,clock=False,top=1.28,sides=16),name='Wasserturm Favoriten',flood=.2,haze=.16)
+for i,(u,h) in enumerate(((-4.95,1.15),(-4.5,.92),(-4.1,1.3))):
+    stand(u,.4125,lambda k: bd.skyscraper(h*k,.36*k,.36*k,style=('stone','slab','glass')[i],pitch=.13,storey=.16),.3,name='Monte Laa')
+# Gasometers, a power station and the dome in the Central Cemetery on the far left.
+for i in range(4):
+    stand(-20.8+1.24*i,.4285-.0008*i,lambda k: bd.gasometer(1.3*k),.3,name='Gasometer',flood=.18,haze=.18)
+stand(-15.6,.4115,lambda k: bd.domed(1.7*k,1.2*k,wall='efe8da',cap='copper',turrets=4,wings=1.05,portico=False),.3,name='Friedhofskirche',flood=.35,haze=.25)
+for u,top,h,head in ((-11.6,.4315,2.1,'spire'),(.7,.4155,1.4,'needle'),(15.6,.4345,2.4,'spire'),(19.2,.418,1.6,'helm')):
+    stand(u,top,lambda k: bd.church(h*k,1,wall='c98d6a' if h>2 else 'efe3cb',head=head,roof='slate',cap='copper'),.7,name='Pfarrkirche',flood=.2 if h>2 else .35)
+for i,(u,h) in enumerate(((-14.4,1.4),(-13.5,1.55),(-12.7,1.35),(-11.8,1.5),(-10.8,1.4),(-10.1,1.5),(-9.2,1.35),
+                         (-3.9,1.3),(-3.1,1.45),(-2.4,1.25),(-1.5,1.4),(-.6,1.3))):
+    stand(u,.4005,lambda k: bd.turbine(h*k,angle=.4+1.7*i,tone='a3a8b6'),.2,name='Windpark',haze=.08)
+
+# Two old roads lead out of the city, to Laxenburg on the right and to Simmering on the
+# left. Terraces line them all the way, and their lamps point to the horizon at night.
+chance = Random(1100)
+rows = [(city_parts(),limit,air) for limit,air in ((62.,.17),(77.,.25),(103.,.36))]
+
+
+def terrace(way, width, side):
+    """Houses along one side of a road through (x, d) points, smaller with the distance."""
+    d = way[0][1]+chance.uniform(3.6,5.)
+    while d < 101:
+        k = favoriten.size(d)
+        (x0,d0),(x1,d1) = next(leg for leg in zip(way,way[1:]) if d <= leg[1][1])
+        a = atan2(d1-d0,x1-x0)
+        c, v = cos(a), sin(a)
+        w, deep, rise = chance.choice((4,5,6))*.6*k, 2.5*k, .95*k
+        h = (chance.choice((3,4,4,5))*.82+.15)*k
+        off = side*((width/2+.62)*k+deep/2)
+        x, y = x0+(x1-x0)*(d-d0)/(d1-d0)-v*off, d+w/2*v+c*off
+        # A side street or a garden now and then.
+        d += w*v+(.02 if chance.random()<.84 else 1.1*k)
+        if not favoriten.plots.reserve(x,y,w,deep,a):
+            continue
+        z = favoriten.ground(x,y)
+        def at(i, j, t):
+            return x+i*w/2*c-j*deep/2*v, y+i*w/2*v+j*deep/2*c, z+t
+        b = next(batch for batch,limit,_ in rows if y < limit)
+        tone = chance.choice(('f1e2c3','e4cfa2','dcc6a4','efe9dc','d2c6b3','e2bb92'))
+        tile = chance.choice(('a9583f','8f4c39','7a5e52','74767c','9c5140'))
+        # Windows in the same steps of size as in the blocks behind.
+        step = .8**round(log(k)/log(.8))
+        skin = bd.facade(tone,.6*step,.82*step,lit=.34)
+        ring = [(-1,-1),(1,-1),(1,1),(-1,1)]
+        for m,n in zip(ring,ring[1:]+ring[:1]):
+            b.face([at(*m,-.6*k),at(*n,-.6*k),at(*n,h),at(*m,h)],skin)
+        for m in (-1,1):
+            b.face([at(-m,-1.08*m,h-.05*k),at(m,-1.08*m,h-.05*k),at(m,0,h+rise),at(-m,0,h+rise)],tile)
+            b.face([at(m,-m,h),at(m,m,h),at(m,0,h+rise)],tone)
+
+
+for places,width in (((7.7,47.),(7.45,60.),(7.4,80.),(7.05,100.),(6.95,116.)),2.6),(((-10.9,44.),(-10.7,60.),(-10.9,80.),(-10.4,100.),(-10.3,116.)),2.4):
+    way = [(lens.x+u/lens.scale(d),d) for u,d in places]
+    favoriten.avenue(way,width)
+    for side in (-1,1):
+        terrace(way,width,side)
+for i,(b,limit,air) in enumerate(rows):
+    bd.put(b,f'Favoriten • terraces {i+1}',0,0,0,haze=air,sky=.08,paint=limit>76)
+
+
+def district(x, d):
+    u = (x-lens.x)*lens.scale(d)
+    r = chance.random()
+    if -10.4<u<8.8 and d<(54 if u<4.2 else 45):
+        return 'park'
+    if d>99:
+        return ('field','field','copse','village','park')[int(5*r)] if u<3 else ('estate','villas','park','copse')[int(4*r)]
+    if d>76:
+        if -14<u<-8:
+            return 'copse' if r<.6 else 'villas'
+        return ('quarter','estate','villas','quarter','park')[int(5*r)]
+    return 'park' if r<.08 else 'square' if r<.12 else 'quarter'
+favoriten.fill(kinds=district,floors=(4,4,5,5),roof=('gable','hip','gable','mansard'),leafy=.8,lit=.3,lamps=5,
+               walls=('f1e2c3','e4cfa2','dcc6a4','efe9dc','d2c6b3','e2bb92','c9cdbd'),
+               roofs=('a9583f','8f4c39','7a5e52','b0664a','74767c','87665a','9c5140'),
+               trees=('4d6a3a','68823f','3d5a37','7c8b48'),slabs=(3,4,5,6),crops=('9caa60','c7b970','b2b064','7f985a'))
+favoriten.stats()
+# Trams and cars on the Gürtel.
+b = city_parts()
+for i in range(74):
+    x = -62+1.68*i+chance.uniform(-.3,.3)
+    if chance.random()<.42:
+        continue
+    d = next(q+(e-q)*(x-p)/(r-p) for (p,q),(r,e) in zip(gurtel,gurtel[1:]) if x<=r)
+    k = favoriten.size(d)
+    d += (.44 if i%2 else -.44)*k
+    z = favoriten.ground(x,d)+.06
+    if i%11==5:
+        # A red and white tram, three cars long.
+        for q in (-1,0,1):
+            for z0,h,m in ((.05,.36,'c22f2b'),(.41,.3,'honey'),(.71,.12,'f0ebe0')):
+                b.block(x+1.62*q*k,d,z+(z0+h/2)*k,1.54*k,.5*k,h*k,m)
+    else:
+        b.block(x,d,z+.16*k,1.02*k,.44*k,.24*k,('3d4a5c','c9c6be','8f2f2c','e9e5da','2e3338')[i%5])
+        b.block(x-.05*k,d,z+.35*k,.56*k,.4*k,.16*k,'cool')
+b.draw('Favoriten • traffic on the Gürtel',0,0,0)
+
+bd.hills('Leithagebirge',[(-34,.7),(-23,.8),(-19.5,1.05),(-15,.8),(-11,.55),(-7,.42),(-3,.3),(1,.36),(4,.42),(8,.5),(34,.5)],
+         d=176.,foot=.3978,haze=.5,sky=.12,seed=4,detail=.7)
+# From left to right: Wechsel, Rax and the long back of the Schneeberg.
+bd.mountains('Schneeberg',[(-34,.02),(-1.,.02),(.4,.4),(1.6,.76),(2.6,.84),(3.6,.66),(4.4,.95),(5.1,1.1),(5.75,1.5),(6.25,1.7),(6.75,1.64),(7.4,1.84),
+                           (8.05,1.7),(8.6,1.24),(9.5,1.12),(10.6,.96),(11.8,.72),(13.4,.94),(15,.7),(17,.8),(20,.62),(34,.5)],
+             d=218.,foot=.3975,haze=.4,sky=.1,rugged=.75,snow=.98,treeline=.36,seed=9,detail=1.)
+bd.hills('Anninger',[(-34,.02),(10.6,.02),(12.2,.45),(13.8,.8),(15.2,.7),(16.8,1.15),(18.8,.95),(20.6,1.32),(22.6,1.05),(34,1.)],
+         d=160.,foot=.3983,haze=.34,sky=.06,seed=6,detail=.7)
 
 
 # Warm floodlighting on the masonry and a colder pool of light catching
-# the fountain. The belfries beyond the palace keep their softer silhouettes.
+# the fountain. The city beyond the palace keeps its softer lights.
 for side in (-1,1):
     for x,d,h,power in [(5.88,-4.35,2.38,28),(10.57,-5.31,3.16,49),(14.99,-5.5,3.05,33)]:
         lamp('Belvedere • garden flood',xyz(*garden(x*side,d),.563),

@@ -1,27 +1,60 @@
-"""Dresden. From the Elbe embankment to the old stone bell above Neumarkt."""
-from math import atan2, ceil, cos, exp, hypot, pi, radians, sin, sqrt
+"""Dresden. From the Elbe embankment to the old stone bell above Neumarkt.
+
+The view leads south by west, about 190 degrees. Upstream, with Loschwitz and Saxon Switzerland,
+is on the left. The opera and the Zwinger are on the right, the Ore Mountains straight ahead.
+In front lie the Elbe meadows of the Neustadt on a summer evening: the open-air cinema, a beer garden at
+the head of the bridge, a balloon being filled and the Golden Rider, a gravel spit with anglers below the
+bridge, and a paddle steamer, a ferry, a raft and canoes on the river."""
+from math import atan2, ceil, cos, pi, radians, sin, sqrt
 from random import Random
 
-from mathutils import noise
+import numpy as np
+from mathutils import Vector
 
-from city_districts import District
+from city_kit import city_parts
+from civic import arch as opening, frieze, lathe, rings
 from country_homes import Frame, finish, haze, leaf
-from hillside import aim_camera, color, focus, foliage, key, moments
+from hillside import Batch, TreeSpan, aim_camera, color, foliage, key, moments
 
 
 pitch, distance, target = 10.897, 231.431, 4.83
 angle = radians(pitch)
 aim_camera(xyz(0., -distance*cos(angle), target+distance*sin(angle)), pitch, 467.)
 sc['orbit_target'] = tuple(xyz(0., 0., target))
+import backdrop as bd
 origin, turn = (-.821,-.134), -5.417
 cs, sn = cos(radians(turn)), sin(radians(turn))
 city = Frame('Terrassenufer', *origin, .0, turn)
 quay, high = .437, 1.467
-church = city.child(3.317,9.171,high,17.43,name='Frauenkirche')
 
 
-def world(x, d):
-    return origin[0]+cs*x-sn*d, origin[1]+sn*x+cs*d
+class Scaled(Frame):
+    """A frame whose axes are not one metre long. Bars and poles become thinner or thicker with it."""
+    def child(self,*args,**named):
+        f = super().child(*args,**named)
+        f.__class__, f.size = Scaled, self.size
+        return f
+
+    def beam(self,a,b,width,depth,mat):
+        super().beam(a,b,width*self.size,depth,mat)
+
+    def tube(self,a,b,radius,mat,end=None,n=7):
+        super().tube(a,b,radius*self.size,mat,None if end is None else end*self.size,n)
+
+    def light(self,name,at,watts,radius,tone='ffbc71',toward=None):
+        super().light(name,at,watts*self.size**2,radius*self.size,tone,toward)
+
+
+def scaled(f,size):
+    f = f.child()
+    f.x, f.d, f.z = (size*axis for axis in (f.x,f.d,f.z))
+    f.__class__, f.size = Scaled, size
+    return f
+
+
+bond = city.child(3.317,9.171,high,17.43,name='Frauenkirche')
+# The bell stands 91 m tall, twice as high as the Academy beside it. Its cross ends just below the cards.
+church = scaled(bond,1.08)
 
 
 def ashlar(name, warm, cool, mortar, frame, course, brick=False):
@@ -64,9 +97,9 @@ def ashlar(name, warm, cool, mortar, frame, course, brick=False):
 ashlar('Quay wall','c8ac85','8b705c','806755',city,.104)
 ashlar('Fortress wall','d8bf9c','977964','947961',city,.127)
 ashlar('Pillnitz stone','f8d8a5','d5b58c','b49572',city,.094)
-ashlar('Old blocks','8f7056','413933','625041',church,.086)
-ashlar('Bähr sandstone','f9d9aa','d7ad79','c19a6f',church,.083)
-ashlar('Reclaimed stone','ebc793','b78c65','ad865d',church,.083)
+ashlar('Old blocks','8f7056','413933','625041',bond,.086)
+ashlar('Bähr sandstone','f9d9aa','d7ad79','c19a6f',bond,.083)
+ashlar('Reclaimed stone','ebc793','b78c65','ad865d',bond,.083)
 for name,tone,shade in (
         ('Porcelain','fffcf3','f1e5d6'), ('White lime','f8eee6','e4d7cb'),
         ('Cold lime','eee8e2','bfbebd'), ('Limestone','fff1d3','d7bc9f'),
@@ -298,12 +331,12 @@ def elbe():
     bs.inputs['Metallic'].default_value = .259
     tree.nodes['Bump'].inputs['Distance'].default_value = .014
     def ripple(i,j):
-        x,d = (i-171)*.291,17.164-(538-j)*.259
+        x,d = i-50.,1.9-(207-j)*.27
         swell = .713*sin(.791*x+.519*d)+.617*cos(.913*x-.631*d)
         z = .0097*sin(1.076*x+3.781*d+swell)+.0061*cos(.947*x-5.894*d+.671*swell)
         z += .0036*sin(.694*x+9.418*d+swell)
         return xyz(x,d,z)
-    grid_mesh('Elbe',342,538,ripple,'Fjord')
+    grid_mesh('Elbe',100,207,ripple,'Fjord')
 
 
 def rail(f,w,h,n,mat='Cast iron',cap=None):
@@ -475,7 +508,7 @@ def nave():
         if k!=2:
             surviving_blocks(p,w,34,rng,.166,((.0,.39),(-.58,.34),(.58,.34)))
             for s in (-1,1):
-                p.light('Neumarkt',(1.211*s,-.476,.33),3.641,.217,'ffcd8c',
+                p.light('Neumarkt',(1.211*s,-.476,.33),5.2,.217,'ffcd8c',
                         (.879*s,.0,2.477))
 
 
@@ -522,7 +555,7 @@ def bell_dome():
         oculus(u.child(z=.116,d=-.074),.083,.091,'Hollow','Carving')
         pediment(u.child(d=-.021,z=.26),.299,.097,'Carving','Carved stone',False)
         if cos(a)>.0:
-            f.light('Kuppel',radial(2.236,s,4.777),3.471,.333,'ffce83',
+            f.light('Kuppel',radial(2.236,s,4.777),5.6,.333,'ffce83',
                     radial(1.471,s,5.94))
     # Dark re-used blocks are set into the rounded courses, rather than decals.
     for j in range(12):
@@ -579,13 +612,20 @@ def lantern():
         q.line([(.0,.0,.374),(.083*s,.0,.461),(.0,.0,.547)],.016,'Gold leaf',n=5)
 
 
+def edge(x):
+    """How far back the pavement of the terrace reaches. The city of the backdrop takes over there."""
+    for end,d in ((-23.,8.2),(-12.,10.2),(.2,9.4),(6.8,13.2),(12.9,9.6),(21.4,15.),(26.6,11.2)):
+        if x<end:
+            return d
+    return 17.6
+
+
 def river_walls():
-    # The quay and the bastion end at the edge of the rear hillside.
     f = city.child(name='Road bed')
-    far = 26.137
-    f.face([(x,d,high) for x,d in (
-        (-57.,1.503),(57.,1.503),(57.,(far-origin[1]-57.*sn)/cs),
-        (-57.,(far-origin[1]+57.*sn)/cs))],'Pavement')
+    ends = (-57.,-23.,-12.,.2,6.8,12.9,21.4,26.6,57.)
+    for a,b in zip(ends,ends[1:]):
+        d = edge(.5*(a+b))+2.5
+        f.face([(a,1.503,high),(b,1.503,high),(b,d,high),(a,d,high)],'Pavement')
     q = city.child(name='Festung')
     q.box(.0,1.361,-.329,109.,4.637,1.514,'Quay wall')
     paver(f,.0,.846,quay,109.,3.589,'Pavement')
@@ -659,7 +699,7 @@ def paddle_housing(f):
         f.box(k*.771,-.16,.401,.151,.117,.041,'Varnish')
 
 
-def steamer_hull(f):
+def steamer_hull(f,strakes=('Hull red','Tar','Wheel green','White paint','Varnish','Paddle trim','Gold leaf')):
     # A long, shallow iron hull. The forefoot and the elliptical stern each
     # have their own tangent. The sheer is almost level around the wheel boxes.
     sections = ((-5.174,.037,.314),(-5.066,.266,.311),(-4.849,.449,.296),
@@ -674,8 +714,7 @@ def steamer_hull(f):
         rings = [[(x*k,r*s*a,z) for k,a,z in shape] for s in (-1,1)]
         if last:
             for j,side in enumerate(rings):
-                for i,tone in enumerate(('Hull red','Tar','Wheel green','White paint',
-                                         'Varnish','Paddle trim','Gold leaf')):
+                for i,tone in enumerate(strakes):
                     face = [last[j][i],side[i],side[i+1],last[j][i+1]]
                     f.face(face[::-1] if j else face,tone)
             f.face([last[0][-1],rings[0][-1],rings[1][-1],last[1][-1]],'Deck')
@@ -694,12 +733,18 @@ def steamer_hull(f):
 
 
 def excursions():
+    """One of the old steamers lies at her berth below the terrace."""
+    paddle_steamer(city.child(.784,-3.453,.0,-1.376,name='Raddampfer'),Random(1879))
+
+
+def paddle_steamer(f,rng,under_way=False):
     """A restored Elbe paddle steamer with a glazed saloon and awnings aft."""
-    rng = Random(1879)
-    f = city.child(.784,-3.453,.0,-1.376,name='Raddampfer')
-    steamer_hull(f)
+    if under_way:
+        steamer_hull(f,('Hull red','Wheel green','White paint','White paint','Paddle trim','White paint','Varnish'))
+    else:
+        steamer_hull(f)
     f.box(-.261,.0,.321,8.17,1.044,.171,'Wheel green')
-    for s in (-1,1):
+    for s in (-1,) if under_way else (-1,1):
         g = f.child(d=.811*s,z=.196,turn=180. if s>0 else .0)
         paddle_housing(g)
         for x in (-3.919,-3.337,-2.761,-2.166,-1.611,-1.129,
@@ -715,6 +760,10 @@ def excursions():
         g.box(.0,.0,.834,w+.083,1.096,.039,'Deck')
         for s in (-1,1):
             q = g.child(d=.473*s,turn=180. if s>0 else .0)
+            if under_way and s>0:
+                # Only the rail shows on the side away from the viewer.
+                rail(q.child(d=-.063,z=.841),w,.197,n,'Fan casing','Paddle trim')
+                continue
             q.box(.0,-.006,.58,w-.059,.031,.324,'Varnish')
             for j in range(n):
                 u = ((j+.5)/n-.5)*(w-.077)
@@ -733,6 +782,9 @@ def excursions():
     f.box(-.36,.0,1.249,1.286,.817,.041,'Saloon rail')
     stack = f.child(-.393,.0,1.249)
     for a,b,r,tone in (
+            (.0,.171,.216,'Wheel green'),(.13,1.31,.163,'Black paint'),(.87,1.03,.171,'Fan casing'),
+            (.84,.872,.176,'Paddle trim'),(1.028,1.06,.176,'Paddle trim'),
+            (1.29,1.34,.187,'Black paint'),(1.338,1.352,.155,'Tar')) if under_way else (
             (.0,.171,.216,'Wheel green'),(.13,.821,.167,'Fan casing'),
             (.823,1.18,.169,'Black paint'),(.819,.857,.177,'Saloon rail'),
             (1.136,1.196,.191,'Black paint'),(1.19,1.209,.163,'Tar')):
@@ -772,7 +824,18 @@ def excursions():
                        (4.71,1.59,('White paint','Pennant'))):
         f.tube((x,.0,.313),(x-.071,.0,z),.016,'Mast',.011,n=6)
         f.lump(x-.071,.0,z,.031,.031,.037,'Gold leaf',n=6)
-        flag(f.child(x-.071,.0,z-.026),.397,.199,colors)
+        if not under_way:
+            flag(f.child(x-.071,.0,z-.026),.397,.199,colors)
+    if under_way:
+        # A fine evening: the decks are full, everybody stands at the rail to wave across.
+        for x in (-4.62,-4.31,-4.02,-3.62,-2.71,-2.2,-1.86,1.33,1.62,2.03,2.32,2.66,3.02,3.52,3.93,4.22):
+            for s in (-1,1):
+                if rng.random()<.72:
+                    deck = .331 if abs(x)>3.75 else .853
+                    visitor(f.child(x+rng.uniform(-.07,.07),s*(.35 if abs(x)>4. else .45),deck,turn=(180. if s>0 else .0)+rng.uniform(-30.,30.)),rng,.23)
+        for x in (-2.9,2.4):
+            f.light('Dampfer',(x,-.75,.9),.75,.2,'ffc37c')
+        return
     for x in (-3.647,-1.933,1.663,3.177):
         f.light('Dampfer',(x,-.397,.746),.267,.119,'ffc37c')
 
@@ -1107,50 +1170,41 @@ def linden(f,h,r,rng,close=False):
     """Multi-stemmed street trees, the high edge catching the last of the light."""
     crown = f.child(name='Crown clusters • Brühlsche Terrasse')
     birch = rng.random()<.29
-    bark = 'Lime tree' if birch else 'Trunk'
+    bark,family = ('Lime tree','Birch') if birch else ('Trunk','Lime')
     lean = (rng.uniform(-.149,.172),rng.uniform(-.142,.186),h*.612)
     # The trunk stands on the bank. Its fork travels with the leaves so
     # that the dark, shaded twigs stay inside the canopy during a tilt.
     elbow = (.714*lean[0],.714*lean[1],h*.409)
     f.tube((.0,.0,-.117),elbow,h*.037,bark,h*.024,n=6)
-    crown.tube(elbow,lean,h*.025,bark,h*.019,n=6)
-    count = 15 if close else 9
+    first = len(crown.parts.faces)
+    crown.tube(elbow,lean,h*.025,bark,h*.019,n=5)
+    count,fans = (14,28) if close else (9,20)
     summer = rng.choice((0,0,1,1,2))
     start = rng.random()*2.*pi
-    detail = Random(round(7637*h+151*r))
     for i in range(count):
         t = (i+.5)/count
         a = start+i*2.399
         radius = rng.uniform(.474,.841)*r*(1.-.617*t)
-        x = lean[0]+radius*cos(a)
-        d = lean[1]+radius*sin(a)
+        x,d = lean[0]+radius*cos(a),lean[1]+radius*sin(a)
         z = h*(.504+.413*t)+rng.uniform(-.053,.054)
-        size = rng.uniform(.431,.761)*r*(1.-.293*t)
-        if t<.497:
-            crown.tube(elbow,(x,d,z),.021*h,bark,.008*h,n=5)
-        tone = min(6,summer+int(2.841*t)+rng.randint(0,2))
-        mat = ('Birch' if birch else 'Lime')+' leaf %d'%tone
-        crown.spray(x,d,z,.917*size,.836*size,.971*size,mat,rng,close=close)
-        if close:
-            for j in range(13):
-                q = a+j*2.393
-                p = (x+size*.714*cos(q),d+size*.693*sin(q),z+rng.uniform(-.141,.127))
-                if j%3==0:
-                    v = size*rng.uniform(.297,.516)
-                    crown.lump(*p,v,v*.913,v*.826,mat,rng,n=5,bands=2)
-                leaf(crown,p,rng.uniform(.091,.164),.043,q,rng.uniform(-.161,.106),mat)
-            if r>.743:
-                # Broken, sunlit edges on the crowns beside the tramway.
-                for j in range(6):
-                    q = a+2.399*j
-                    phi = detail.uniform(-.491,1.267)
-                    radius = .873*size*cos(phi)
-                    p = (x+radius*cos(q),d+.89*radius*sin(q),z+.856*size*sin(phi))
-                    shade = min(6,max(0,tone+detail.choice((-1,0,0,1))+int(phi>.371)))
-                    paint = ('Birch' if birch else 'Lime')+' leaf %d'%shade
-                    v = size*detail.uniform(.191,.394)
-                    crown.lump(*p,v,.833*v,v,paint,detail,n=5,bands=2)
-                    leaf(crown,p,.983*v,.414*v,q,.463*v,paint)
+        size = rng.uniform(.49,.77)*r*(1.-.293*t)*(1. if close else 1.1)
+        if t<.497 and close:
+            crown.tube(elbow,(x,d,z),.021*h,bark,.008*h,n=4)
+        # A shaded heart closes each cluster. Fans of tilted leaves break its outline, with the
+        # palest new growth on top.
+        tone = summer+int(2.841*t)+rng.randint(0,2)
+        crown.lump(x,d,z,.47*size,.45*size,.47*size,'%s leaf %d'%(family,min(4,max(0,tone-1))),rng,n=5)
+        for j in range(fans):
+            q = a+j*2.399
+            v = 2.*(j+rng.uniform(.1,.9))/fans-1.
+            u = size*rng.uniform(.5,.78)
+            base = x+u*sqrt(1.-v*v)*cos(q),d+u*sqrt(1.-v*v)*sin(q),z+u*v
+            hue = tone+round(1.5*v)+rng.choice((-1,0,0,1))
+            for k in (-1,0,1):
+                long = size*rng.uniform(.25,.48)
+                leaf(crown,base,long,.44*long,q+k*.95,size*(.33*v+rng.uniform(-.25,.2)),
+                     '%s leaf %d'%(family,min(6,max(0,hue+(k==0)))))
+    crown.finish_crown(first)
 
 
 def terrace_steps(f,width,rng):
@@ -1196,7 +1250,7 @@ def bastion(f,a,b,rng):
                     -.153,.11,'Moulding')
             for t in (-1,1):
                 p.box(t*.369,-.104,.373,.137,.117,.069,'Carved stone')
-            if j%2==0:
+            if j%3==0:
                 p.light('Kasematten',(.0,-.239,.341),.396,.117,'ffac51',(.0,.0,.446))
     g = f.child((a+b)*.5,1.526,high)
     g.box(.0,.0,.033,w,.173,.081,'Buff')
@@ -1246,17 +1300,17 @@ def promenade():
             continue
         bollard(f.child(x,-.893,quay))
         if (x+1)%4==0:
-            lamp(f.child(x-.184,-.693,quay),.673,x%3==0,abs(x)<18.)
+            lamp(f.child(x-.184,-.693,quay),.673,x%3==0,x%8==7 and abs(x)<18.)
     # Pale parasols and folding chairs to either side of the main stairs.
     for start,n,d,z in ((-6.946,5,.301,quay),(6.913,4,.4,quay),
                         (-4.268,4,2.659,high),(7.069,3,2.563,high),
                         (10.351,3,2.621,high),(-16.83,3,2.583,high)):
         for j in range(n):
             p = f.child(start+j*.983,d+rng.uniform(-.134,.141),z,turn=rng.uniform(-71.,71.))
-            parasol(p,rng.choice(('Sail','Sail','Canvas','Butter')),.432,rng,j%2==0)
+            parasol(p,rng.choice(('Sail','Sail','Canvas','Butter')),.432,rng,j%3==0)
     rietschel(f.child(9.687,2.351,high))
-    for x in (-21.,-17.747,-11.017,-8.347,-6.511,.813,4.876,9.133,13.17,17.13,19.81):
-        lamp(f.child(x,1.883,high),.823,True,abs(x)<22.)
+    for i,x in enumerate((-21.,-17.747,-11.017,-8.347,-6.511,.813,4.876,9.133,13.17,17.13,19.81)):
+        lamp(f.child(x,1.883,high),.823,True,i%2==0)
     for x in (-22.,-19.,-14.976,-8.311,-6.768,-5.117,-.071,1.539,5.613,8.737,13.214,17.974,20.946):
         bench(f.child(x,2.091,high))
     for x,d,n in ((-18.861,1.971,4),(-11.85,2.936,3),(-7.286,2.367,3),(-5.34,2.793,2),
@@ -1282,110 +1336,13 @@ def promenade():
             (24.671,2.727,2.714,1.217)):
         q = f.child(x,d,high)
         profile(q,((.0,.24),(.044,.241),(.056,.214)),'Granite',10,closed=True)
-        linden(q,h,r,rng,True)
+        linden(q,h,r,rng)
     for x,d,h in ((-19.419,.123,1.717),(-13.164,.017,1.541),(-8.71,.174,1.671),
                   (-1.662,.513,1.146),(5.371,.277,1.312),(11.177,.379,1.767),
                   (14.716,.43,1.234),(17.977,.061,1.761),(20.877,.333,1.339)):
         q = f.child(x,d,quay)
         q.box(.0,.0,.036,.381,.381,.091,'Granite')
-        linden(q,h,h*.311,rng,True)
-
-
-def elevation(py,d):
-    """Convert a desired skyline elevation into the level of the distant land."""
-    return target+(py*(distance+d*cos(angle))-focus*d*sin(angle))/(
-        focus*cos(angle)+py*sin(angle))
-
-
-def grade(x,d):
-    start = 26.137
-    t = min(1.,max(.0,(d-start)/36.))
-    k = focus/(distance+start*cos(angle)-(high-target)*sin(angle))
-    low = ((high-target)*cos(angle)+start*sin(angle))*k
-    u = x*focus/(distance+d*cos(angle))
-    p = 1.487+.251*sin(.547*u+.087*d)-.424*exp(-((u-2.13)*.279)**2)
-    py = (1.-t)*low+t*p
-    return elevation(py,d)+t*(.141*sin(.69*x+.917*d)+.123*cos(.71*x-.47*d))
-
-
-def elbtal():
-    """The city recedes into the hollow between the Elbe hills."""
-    rng = Random(1206)
-    for i,name,base,tone,d,level in (
-            (0,'Elbtal','729064','405f3d',86.,3.066),
-            (1,'Saxon ridge','6c8295','4f617a',127.,3.457),
-            (2,'Sandstone hills','8a9dbe','717ca2',171.,3.881)):
-        surface(name,base,.831,texture=(tone,(1.341,1.276,1.46),.077))
-        haze([name],24.,d+14.,.439+.087*i)
-        def fold(a,b):
-            u = (a/483.-.5)*74.
-            t = 1.-b/23.
-            depth = d-21.*t+1.743*sin(u*.514+1.091*t)
-            w = u+.41*sin(4.*t+u*.491)
-            broad = .319*sin(.344*w+i*.81)+.311*cos(.79*w-i*1.617)
-            dip = exp(-((u-1.91)*.257)**2)
-            crag = .167*noise.fractal((w*1.916,3.231*t,4.273*i),.841,2.197,4)
-            trees = .123*noise.noise((w*7.691,11.73*t,1.717*i))
-            py = level-.941*dip+(broad+crag+trees)*(.381+.62*(1.-dip))-1.817*t-2.837*t*t
-            z = elevation(py,depth)
-            x = u*(distance+depth*cos(angle)-(z-target)*sin(angle))/focus
-            return xyz(x,depth,z)
-        grid_mesh('Valley • %s'%name,483,23,fold,name)
-    def bank(i,j):
-        x,d = (i-87)*.871,26.129+j*.941
-        return xyz(x,d,grade(x,d))
-    grid_mesh('Valley • Elbtal floor',174,84,bank,'Elbtal')
-    far = Frame('Valley • Bürgergärten')
-    for j in range(9):
-        dist = 29.477+4.711*j
-        block = District('Valley • Vorstadt %d'%j,1206+j,.304+j*.046)
-        x = -59.441+rng.uniform(-1.814,1.771)
-        while x<59.:
-            w = rng.uniform(1.373,3.677)
-            b = rng.uniform(1.474,2.394)
-            u,d = x+.5*w,dist+rng.uniform(-.473,.563)
-            x += w+rng.uniform(.391,1.117)
-            z = grade(u,d)-.861
-            h = rng.uniform(1.731,2.967)
-            style = rng.choice(('hip','gable','gable','front'))
-            wall = rng.choice(('cream','rose','ochre','sage','stone','white'))
-            roof = rng.choice(('tile','redtile','tile','slate','zinc'))
-            block.house(u,d,z,w,b,h,3,wall,roof,rng.uniform(-.244,.171),
-                        style=style,rise=rng.uniform(.377,.761),bays=max(3,round(w*1.66)),
-                        chimneys=rng.randint(0,1),dormers=j<3)
-            if rng.random()<.713:
-                p = far.child(x-.27,d,grade(x,d))
-                for k in range(5):
-                    a = k*2.399
-                    r = rng.uniform(.394,.776)
-                    p.lump(.46*cos(a),.46*sin(a),1.776-.187*k,r,r,r,
-                           'Lime leaf %d'%rng.randint(1,5),rng,n=5)
-        for u in (-52.13,-31.71,14.76,41.61):
-            if j not in (2,6):
-                continue
-            q = u+rng.uniform(-6.133,5.913)
-            z = grade(q,dist)
-            block.lantern(q,dist,z,4.737,.799,'stone','copper',dome=j==2)
-    town = District('Altstadt • Kleine Gassen',1694,.236)
-    for j,start in enumerate((16.776,20.261,23.491)):
-        x = -41.871
-        while x<41.:
-            w,b = rng.uniform(1.637,3.461),rng.uniform(1.437,2.291)
-            u = x+.5*w
-            v = start+rng.uniform(-.206,.233)
-            x += w+rng.uniform(.176,.391)
-            bx,d = world(u,v)
-            if d>24.714 or (j==0 and -6.741<u<.417):
-                continue
-            h = rng.uniform(1.693,2.653)
-            if abs(bx-3.47)<3.119 or abs(bx+7.314)<2.393:
-                h -= .269
-            a = rng.uniform(-.071,.076)
-            wall = rng.choice(('cream','white','stone','rose','sandstone','ochre'))
-            roof = rng.choice(('tile','tile','redtile','slate','zinc'))
-            town.house(bx,d,high,w,b,h,4,wall,roof,radians(turn)+a,
-                       style=rng.choice(('hip','gable','front')),bays=max(3,round(1.9*w)),
-                       rise=rng.uniform(.453,.817),chimneys=rng.randint(0,1),dormers=True)
+        linden(q,h,h*.311,rng)
 
 
 def copper_hood(f,r,h,tone='Green copper',detail=False):
@@ -1401,8 +1358,9 @@ def copper_hood(f,r,h,tone='Green copper',detail=False):
 
 
 def kreuzkirche():
-    """The darker Altmarkt clock tower appears behind the Academy."""
-    f = city.child(-2.934,15.511,high,turn=7.9,name='Kreuzkirche')
+    """The darker church on the Altmarkt. Its tower stands over the west door, on the right."""
+    x,d = town.spot(4.95,.4745)
+    f = scaled(Frame('Kreuzkirche',x,d,town.ground(x,d),84.),.85)
     f.box(.0,1.161,1.683,4.304,3.633,3.369,'Old blocks')
     hip(f.child(d=1.196,z=3.321),4.477,3.789,1.179,'Lead')
     g = f.child(d=-.789)
@@ -1708,11 +1666,7 @@ def old_town():
              'Seafoam','Cream paint','Baroque rose','Limestone','Pale blue')
     tops = ('Dark tile','Russet tile','Maroon','Clay','Lead','Grey seams')
     for a,b,d,h,depth,count,fine in (
-            (-38.41,-22.68,5.68,3.721,3.491,5,True),(-37.07,-22.613,9.273,3.313,2.693,5,False),
-            (-36.174,-7.031,12.271,3.121,2.477,11,False),(-6.787,.064,11.761,2.887,2.121,3,True),
-            (.491,12.286,13.694,2.66,2.037,5,False),
-            (6.751,12.99,7.399,2.773,2.573,3,True),(6.829,12.707,10.636,2.963,2.683,2,True),
-            (21.841,34.38,13.566,3.419,2.164,5,False),(29.867,38.414,6.716,3.419,3.17,3,True)):
+            (-38.41,-22.68,5.68,3.721,3.491,5,True),(6.751,12.99,7.399,2.773,2.573,3,True)):
         xs = [a]+[a+(b-a)*i/count+rng.uniform(-.269,.266) for i in range(1,count)]+[b]
         for j,(u,v) in enumerate(zip(xs,xs[1:])):
             w = v-u-.111
@@ -1721,6 +1675,8 @@ def old_town():
             mat = rng.choice(tints)
             roof = rng.choice(tops)
             town_house(p,w,depth,z,max(3,round(w/.533)),mat,roof,rng,fine)
+    # Italienisches Dörfchen, the low pavilion between the river and the opera.
+    town_house(f.child(33.7,5.1),7.4,1.8,1.35,11,'Butter','Lead',rng,False)
     for x,d,h,r in (
             (-35.21,3.113,2.817,.961),(-32.38,2.937,2.117,.771),
             (-30.061,2.131,2.733,1.169),(-26.317,2.831,1.641,.637),
@@ -1730,14 +1686,13 @@ def old_town():
             (-11.579,7.881,3.496,1.014),(-10.711,10.131,3.314,.871),
             (-6.251,9.163,2.671,1.107),(-5.187,8.829,2.736,.843),
             (-2.979,8.377,2.426,.931),(.941,5.811,2.241,.813),
-            (.351,9.393,1.936,.647),(6.119,8.396,2.771,.719),
             (8.371,5.741,1.981,.634),(13.317,5.241,2.171,.697),
             (13.421,8.853,2.641,1.014),(17.171,3.216,1.896,.737),
             (20.787,4.377,2.379,.849),(27.431,4.275,2.179,.719),
             (28.977,4.577,2.441,.912),(30.02,2.917,3.053,1.177),
             (32.717,3.197,2.717,.966),(34.927,2.697,2.447,.793),
             (33.496,4.269,2.796,.837)):
-        linden(f.child(x,d),h,r,rng,True)
+        linden(f.child(x,d),h,r,rng)
 
 
 # The road across the Elbe continues into a gentle bend on the Neustadt side.
@@ -1800,7 +1755,7 @@ def arch_span(g,width,rng):
             g.light('Brückenbogen',(.0,-1.627,.537),3.416,.493,'ffb86c',(.0,-.96,1.237))
 
 
-def arch_pier(g):
+def arch_pier(g,lit):
     g.box(.0,.0,.511,.661,1.987,1.884,'Quay wall')
     for s in (-1,1):
         p = g.child(d=.957*s)
@@ -1816,7 +1771,7 @@ def arch_pier(g):
             p.box(x,-s*d,1.554,.107,.131,.173,'Pillnitz stone')
             arc.append((x,-s*d,1.633))
         p.line(arc,.051,'Carved stone',n=5)
-        lamp(p.child(d=.239*s,z=1.479),.838,False,s<0)
+        lamp(p.child(d=.239*s,z=1.479),.838,False,lit and s<0)
 
 
 def crossing():
@@ -1825,17 +1780,17 @@ def crossing():
     t = .0
     for j,w in enumerate(spans):
         p = f.child(t)
-        arch_pier(p)
+        arch_pier(p,j%2==0)
         arch_span(p.child(.5*w),w,rng)
         t += w
-    arch_pier(f.child(t))
+    arch_pier(f.child(t),False)
     f.box(length+2.21,.0,.417,5.003,2.074,2.084,'Fortress wall')
     # The surface, kerbs, rails and overhead wires all follow the same alignment.
     g = f.child(name='Road bed')
     for i in range(-3,172):
         a,b = .69*i,.69*(i+1)
         for u,v,z,tone in (
-                (-1.021,-.637,.0,'Pavement'),(-.643,.643,.0,'Ash grey'),
+                (-1.021,-.637,.0,'Pavement'),(-.637,.637,.0,'Ash grey'),
                 (.637,1.021,.0,'Pavement')):
             g.face([road(a,u,z),road(b,u,z),road(b,v,z),road(a,v,z)],tone)
         for s in (-1,1):
@@ -1858,7 +1813,7 @@ def crossing():
                 (28.46,4),(31.337,2),(37.17,2),(46.826,3),(50.71,2),(54.671,1)):
         s = rng.choice((-1,1))
         for j in range(n):
-            visitor(f.child(*road(t+.227*j,.836*s),turn=rng.uniform(-134.,-57.)),rng)
+            visitor(f.child(*road(t+.227*j,.836*s),turn=rng.uniform(-134.,-57.)),rng,.201+.115*max(.0,min(1.,(t-16.)/38.)))
 
 
 def streetcar():
@@ -1910,107 +1865,1610 @@ def streetcar():
     f.box(-1.943,.0,.847,.039,.387,.024,'Tar')
 
 
+def ease(t):
+    t = min(1.,max(.0,t))
+    return t*t*(3.-2.*t)
+
+
 def shore(x):
-    return -49.781+.031*x+1.117*sin(.144*x-.013)+.573*cos(.472*x-.873)
+    """The water's edge. On the left the meadow reaches out into the river, for the open-air cinema."""
+    return 9.5*ease((1.-x)/14.)-49.781+.031*x+1.117*sin(.144*x-.013)+.573*cos(.472*x-.873)
 
 
 def bank_level(x,d):
-    t = max(.0,shore(x)-d)
-    dist = abs(course(x,d)[1])
-    drift = min(1.,max(.0,dist-1.357))
-    # A raised stone abutment blends into the verge beneath the tramway.
-    u = max(.0,min(1.,(t-1.713-.523*drift)/(1.196+1.593*drift)))
-    h = .527+(high-.527)*u*u*(3.-2.*u)
-    fade = min(1.,max(.0,(t-4.477)/2.121))
-    return h+fade*drift*(.183*sin(.33*x+.417*d)+.077*cos(.63*x-.491*d))
+    """A path by the water, then a slope flat enough to be seen from behind, and the causeway of the road."""
+    t = shore(x)-d
+    if t<.0:
+        return .5*max(-1.1,t)-.02
+    side = ease((abs(course(x,d)[1])-1.36)/2.6)
+    # Level ground for the rows of the cinema, so that they stand clear of each other.
+    flat = 6.*ease((-5.-x)/4.)
+    s = min(1.,max(.0,(t-2.6-flat)/(10.6-.6*flat)))
+    h = .44*ease(t/1.1)+.06*ease((t-1.1)/1.2)-.02+(high-.48)*.5*(s+ease(s))
+    h += ease((t-3.-flat)/4.)*(.15*sin(.33*x+.417*d)+.07*cos(.63*x-.491*d))
+    dam = .547*ease(t/1.1)-.02+(high-.527)*ease((t-1.713)/1.196)
+    return dam+(h-dam)*side
+
+
+class Figure:
+    """A number in a material, so that the plan of the meadow reads like plain arithmetic."""
+    def __init__(self,tree,socket):
+        self.tree,self.socket = tree,socket
+
+    def do(self,op,*rest,clamp=False):
+        n = self.tree.nodes.new('ShaderNodeMath')
+        n.operation,n.use_clamp = op,clamp
+        for slot,v in zip(n.inputs,(self,*rest)):
+            if isinstance(v,Figure):
+                self.tree.links.new(v.socket,slot)
+            else:
+                slot.default_value = v
+        return Figure(self.tree,n.outputs[0])
+
+    def __add__(self,v): return self.do('ADD',v)
+    def __sub__(self,v): return self.do('SUBTRACT',v)
+    def __mul__(self,v): return self.do('MULTIPLY',v)
+    __radd__,__rmul__ = __add__,__mul__
+    def __rsub__(self,v): return self*-1.+v
+
+    def below(self,edge,soft=.03):
+        """1 below the edge, 0 above it, with a soft change of the given width."""
+        return ((edge-self)*(1./soft)).do('ADD',.5,clamp=True)
+
+    def above(self,edge,soft=.03):
+        return 1.-self.below(edge,soft)
+
+    def near(self,middle,half,soft=.05):
+        return (self-middle).do('ABSOLUTE').below(half,soft)
+
+
+class Plan:
+    """Draws on the ground: x and d of the city frame, and the distance t from the water."""
+    def __init__(self,ob,places):
+        self.tree = ob.data.materials[0].node_tree
+        ob.data.attributes.new('Plan','FLOAT_VECTOR','POINT').data.foreach_set('vector',[v for p in places for v in p])
+        n = self.tree.nodes.new('ShaderNodeAttribute')
+        n.attribute_name = 'Plan'
+        self.place = n.outputs['Vector']
+        split = self.tree.nodes.new('ShaderNodeSeparateXYZ')
+        self.tree.links.new(self.place,split.inputs[0])
+        self.axes = [Figure(self.tree,s) for s in split.outputs]
+        self.shader = self.tree.nodes['Principled BSDF']
+        self.tone = self.shader.inputs['Base Color'].links[0].from_socket
+
+    def scaled(self,x,d):
+        n = self.tree.nodes.new('ShaderNodeVectorMath')
+        n.operation = 'MULTIPLY'
+        self.tree.links.new(self.place,n.inputs[0])
+        n.inputs[1].default_value = (x,d,.0)
+        return n.outputs[0]
+
+    def noise(self,x,d,detail=2.):
+        n = self.tree.nodes.new('ShaderNodeTexNoise')
+        self.tree.links.new(self.scaled(x,d),n.inputs['Vector'])
+        n.inputs['Scale'].default_value,n.inputs['Detail'].default_value = 1.,detail
+        return Figure(self.tree,n.outputs[0])
+
+    def flowers(self,x,d):
+        """The distance to the nearest of many scattered points, and random figures of that point."""
+        n = self.tree.nodes.new('ShaderNodeTexVoronoi')
+        self.tree.links.new(self.scaled(x,d),n.inputs['Vector'])
+        n.inputs['Scale'].default_value = 1.
+        split = self.tree.nodes.new('ShaderNodeSeparateColor')
+        self.tree.links.new(n.outputs['Color'],split.inputs[0])
+        return Figure(self.tree,n.outputs['Distance']),[Figure(self.tree,s) for s in split.outputs]
+
+    def curve(self,figure,points):
+        """A smooth course through the given points, as one figure of another."""
+        (a,b),(low,top) = ((min(v),max(v)) for v in zip(*points))
+        n = self.tree.nodes.new('ShaderNodeFloatCurve')
+        line = n.mapping.curves[0].points
+        for i,(u,v) in enumerate(sorted(points)):
+            u,v = (u-a)/(b-a),(v-low)/(top-low)
+            if i in (0,1):
+                line[i].location = u,v
+            else:
+                line.new(u,v)
+        n.mapping.update()
+        self.tree.links.new(((figure-a)*(1./(b-a))).socket,n.inputs['Value'])
+        return Figure(self.tree,n.outputs[0])*(top-low)+low
+
+    def paint(self,tone,share):
+        n = self.tree.nodes.new('ShaderNodeMixRGB')
+        self.tree.links.new(share.socket,n.inputs[0])
+        self.tree.links.new(self.tone,n.inputs[1])
+        n.inputs[2].default_value = color(tone)
+        self.tone = n.outputs[0]
+
+    def finish(self):
+        self.tree.links.new(self.tone,self.shader.inputs['Base Color'])
+
+
+# The lay of the land on the Neustadt side, in the frame of the city.
+stage_at,stage_turn = (-12.55,-44.75),radians(15.)
+rider_at = 12.1,-74.3
+garden = 1.15,5.75,-61.7,-55.2
+balloon_at = 1.3,-80.3
+descent = ((-52.,4.4),(-55.,2.4),(-58.5,.1),(-62.,-.9),(-66.,-2.3),(-71.,-5.4),(-76.,-8.6),(-81.,-9.9),(-88.,-10.6),(-100.,-9.6))
+slant = ((-58.,24.5),(-62.,22.6),(-66.,19.3),(-70.,14.8),(-74.,10.9),(-78.,8.3),(-83.,7.3),(-89.,8.1),(-101.,10.4))
+
+
+def cycleway(x):
+    """Metres of lawn between the water and the riverside cycle path."""
+    return 6.1+1.1*sin(.21*x+.6)+.5*sin(.47*x)
+
+
+def unmown(x,d,t):
+    """How far the grass at a place has been left to flower: above 0 it stands long. Works for numbers and in the material."""
+    wave = lambda v: v.do('SINE') if isinstance(v,Figure) else sin(v)
+    clear = lambda a,b,r,s: ((x-a)*(x-a)*(1./r**2)+(d-b)*(d-b)*(1./s**2))*.5-.5
+    swell = wave(.55*x+.31*d+.7)*.4+wave(.38*x-.52*d+2.)*.36+wave(.17*x+.11*d)*.24+.05
+    return smallest(swell,(t-14.5-1.7*wave(.31*x))*.3,clear(4.4,-79.6,4.9,2.6),clear(*rider_at,2.9,2.7),clear(-4.4,-65.6,2.6,2.),clear(-7.9,-81.6,2.2,1.4))
+
+
+def smallest(first,*rest):
+    for v in rest:
+        first = first.do('MINIMUM',v) if isinstance(first,Figure) else min(first,v)
+    return first
+
+
+def meadow_ground():
+    """One rolling surface, with everything that is mown, trodden or in flower painted on it."""
+    surface('Elbwiesen','8fae52',.849,texture=('5d7a35',(2.4,3.6,6.),.05))
+    rows = [-1.1,-.5,.0,.3,.6,.9,1.2,1.7,2.2,2.7]+[3.2+.62*i for i in range(16)]
+    rows += [rows[-1]+1.09*(i+1) for i in range(76-len(rows))]
+    places = []
+    def turf(i,j):
+        x,t = (i-62)*.8,rows[75-j]
+        d = shore(x)-t
+        places.append((x,d,t))
+        return city.p(x,d,bank_level(x,d))
+    p = Plan(grid_mesh('Road bed',124,75,turf,'Elbwiesen'),places)
+    x,d,t = p.axes
+    fine,broad = p.noise(3.3,3.3),p.noise(.21,.27,3.)
+    rough = (fine-.5)*.3
+    # Hay meadow where the ground is left alone, mown stripes where people lie on the grass.
+    lawn = t+broad*7.-(x*.31).do('SINE')*1.7
+    long = (unmown(x,d,t)+(fine-.5)*.5).above(.04,.22)
+    patch = p.noise(.37,.55,2.)
+    p.paint('abc166',patch.above(.53,.16)*.6)
+    p.paint('6b8f3e',patch.below(.43,.14)*.55)
+    p.paint('9db85a',((x*.8+d)*2.9).do('SINE').above(.0,.6)*broad.above(.5,.1)*.3)
+    p.paint('bcae62',long*(fine*.7+.25))
+    p.paint('637d31',long*p.noise(8.,2.6).below(.47,.1)*.6)
+    for size,share,radius,tones in ((4.6,.42,.23,('fffaf0','ffd84d','fffaf0')),(3.1,.34,.21,('d8412f','7f6cc0','f6c83e')),(4.4,.2,.2,('fffaf0','ffe27a','fffaf0'))):
+        away,(a,c,e) = p.flowers(size,size)
+        where = long if share>.2 else lawn.above(9.,2.)*(1.-long)
+        for k,tone in enumerate(tones):
+            p.paint(tone,away.below(radius,.1)*where*c.above(1.-share,.01)*a.above(k/3.,.01)*a.below((k+1)/3.,.01))
+    # Paths of sandy gravel with a trodden margin, the paler asphalt of the cycle path.
+    abs_ = lambda v: v.do('ABSOLUTE')
+    along = t-((x*.21+.6).do('SINE')*1.1+(x*.47).do('SINE')*.5+6.1)
+    down = (x-p.curve(d,descent))*.86
+    over = (x-p.curve(d,slant))*.72
+    inland = t.above(5.,.3)
+    for way,half,tone,limit in ((down,.33,'d6c4a0',inland),(over,.31,'d6c4a0',inland),(along,.36,'c9beae',None),(t-1.85,.62,'dccdb0',None)):
+        way = abs_(way+rough*.25)
+        share = lambda s: s*limit if limit else s
+        p.paint('95894f',share(way.below(half+.12,.24)*.75))
+        p.paint(tone,share(way.below(half,.05)))
+        p.paint('b3a180',share(way.below(half,.05)*fine.below(.45,.14)*.4))
+    # Gravel under the chestnuts, trodden grass in front of the stage, setts round the Golden Rider.
+    x0,x1,d0,d1 = garden
+    yard = (x+rough).above(x0,.12)*(x+rough).below(x1,.12)*(d+rough).above(d0,.12)*(d+rough).below(d1,.12)
+    p.paint('d3bf97',yard)
+    p.paint('ab9670',yard*fine.below(.47,.15)*.5)
+    def ring(at):
+        a,b = x-at[0],d-at[1]
+        return (a*a+b*b).do('SQRT')
+    house = ring((stage_at[0]+.9,stage_at[1]-3.1))+rough*3.
+    p.paint('c2b078',house.below(3.1,1.4)*(.45+fine*.45))
+    pit = ring(rider_at)
+    p.paint('8f8757',pit.below(1.98,.3)*.7)
+    p.paint('d9c8ab',pit.below(1.84,.05))
+    p.paint('98886f',(pit*3.4).do('FRACT').below(.13,.07)*pit.below(1.84,.05)*.65)
+    p.finish()
+
+
+# --- Life on the meadows and on the river ---
+# Near things are built in real metres and reduced to the scale of the place where they stand:
+# .21 of the model's metres to the metre on the river, .26 at the lower edge of the picture.
+
+idle = Random(1206)
+coats = ('f6efe1','c93f30','2c6096','e6ae3a','3f8068','dd8f9c','5f6f92','eadcbd','b64f72','37476a','86acc2','df7139','fbf7ec','7a9a4a')
+trousers = ('2a3648','473d3a','4d5d5b','5d4637','7083a0','cbb68f','d8ccb2')
+skins = ('ecb089','e0a47a','c98c62','ecb089','8c5b43')
+hairs = ('4b362b','2e2722','c9a27b','8a5a35','d8c39a','a69e96','4b362b')
+
+surface('Rubber','25272c',.7)
+surface('Steel','a9b0b2',.45,.5)
+surface('Bright timber','c99a5f',.66,texture=('8d6135',(9.,1.6,3.),.004))
+surface('Dark timber','6d4a31',.72,texture=('3e2a1e',(9.,1.6,3.),.005))
+surface('Stage black','23262d',.62)
+surface('Stage canvas','f8f4ea',.6,texture=('ddd6c6',(3.,3.,3.),.003),glow=.1)
+surface('Cloth red','c23a2b',.63,texture=('94281e',(7.,7.,3.),.004),glow=.05)
+surface('Cloth cream','fff4d8',.6,texture=('ead3a4',(7.,7.,3.),.004),glow=.09)
+surface('Boat white','f7f2e7',.42,.08)
+surface('Boat blue','2a5a92',.45,.1)
+surface('Ferry yellow','f4bf2c',.43,.05)
+surface('Raft grey','8b9298',.58)
+surface('Raft orange','e8682a',.55)
+surface('Bulb','ffd68a',.31,glow=5.4)
+for name,tone in (('Wash white','eef5f3'),('Wash pale','b2d0d6'),('Wash thin','789fae')):
+    surface(name,tone,.5)
+
+
+def evening_glass(name,glass,light,rough=.24,**levels):
+    """Panes and pictures that keep their own colour by day and light up from dusk."""
+    shader = surface(name,light,rough,.1,glow=1.).node_tree.nodes['Principled BSDF']
+    shader.inputs['Base Color'].default_value = color(glass)
+    for frame,phase in moments:
+        key(shader.inputs['Emission Strength'],'default_value',levels[phase],frame)
+
+
+evening_glass('Cabin pane','3b6072','ffb056',day=.01,evening=.12,dusk=1.1,night=1.05,dawn=.12)
+evening_glass('Hatch pane','6f7f7c','ffb75e',day=.05,evening=.6,dusk=1.5,night=1.5,dawn=.4)
+# A scene of the film: evening sky, the low sun, hills one behind the other and a sail.
+film = (('Film sky','8fa9c4','5b86d8'),('Film glow','e6c3a6','ff9a4e'),('Film sun','f7ead2','fff0b4'),('Film hills','7d8ba6','6a4c96'),
+        ('Film woods','4f5f78','2c2f63'),('Film lake','9fb4c6','e07a55'),('Film sail','f2ece0','ffe3ba'))
+for name,glass,light in film:
+    evening_glass(name,glass,light,.5,day=.04,evening=.62,dusk=1.15,night=1.2,dawn=.35)
+# The balloon glows from its burner after dark.
+silk = tuple('Ballon '+name for name in ('red','orange','yellow','cream','green','blue'))
+for name,tone in zip(silk,('c93f30','e87a2c','f5c43b','fdf0cf','3d8a72','2c6096')):
+    evening_glass(name,tone,tone,.6,day=.02,evening=.05,dusk=.26,night=.28,dawn=.05)
+# Flat colours need few texels. The houses behind keep their share of the texture.
+for name,share in (('Rubber',.3),('Steel',.4),('Bright timber',.6),('Dark timber',.6),('Stage black',.4),('Stage canvas',.5),
+                   ('Cloth red',.6),('Cloth cream',.6),('Boat white',.6),('Boat blue',.5),('Ferry yellow',.5),('Raft grey',.4),
+                   ('Raft orange',.5),('Cabin pane',.6),('Wash white',.3),('Wash pale',.3),('Wash thin',.3)):
+    material(name)['bake_density'] = share
+
+
+def scale_at(d):
+    """What a metre measures at this distance. Near things are drawn larger than the lens would have them."""
+    return .21+.055*ease((-34.-d)/46.)
+
+
+class Plot(city_parts):
+    """Axes of its own inside a shared batch: x ahead or right, d to the left or away, z up, at scale k."""
+    def __init__(self,into,x=0.,d=0.,z=0.,turn=0.,k=1.):
+        super().__init__()
+        self.into,self.origin,self.k = into,(x,d,z),k
+        self.c,self.s = k*cos(turn),k*sin(turn)
+
+    def where(self,x,d,z=0.):
+        u,v,w = self.origin
+        p = u+self.c*x-self.s*d,v+self.s*x+self.c*d,w+self.k*z
+        return self.into.where(*p) if isinstance(self.into,Plot) else p
+
+    def add(self,vs,fs,m):
+        u,v,w = self.origin
+        self.into.add([(u+self.c*x-self.s*d,v+self.s*x+self.c*d,w+self.k*z) for x,d,z in vs],fs,m)
+
+    def strip(self,rows,m,closed=False):
+        n = len(rows[0])
+        self.add([p for row in rows for p in row],
+                 [(j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i)
+                  for j in range(len(rows)-1) for i in range(n if closed else n-1)],m)
+
+    def pipe(self,path,r,m,n=3):
+        for a,b in zip(path,path[1:]):
+            self.tube(a,b,r,m,n=n)
+
+    def sleeve(self,a,b,r,m,tip,n=4):
+        """A limb without ends: they are hidden in the body, the hand or the ground."""
+        p,q = Vector(a),Vector(b)
+        axis = (q-p).normalized()
+        side = axis.orthogonal().normalized()
+        other = axis.cross(side)
+        disc = [side*cos(i*2.*pi/n)+other*sin(i*2.*pi/n) for i in range(n)]
+        self.strip([[p+u*r for u in disc],[q+u*tip for u in disc]],m,True)
+
+
+def drawn(b,name):
+    """Set a batch down in the axes of the city."""
+    return b.draw(name,*origin,.0,radians(turn))
+
+
+def on_grass(b,x,d,turn=0.,k=1.,lift=0.):
+    return Plot(b,x,d,bank_level(x,d)+lift,turn,k*scale_at(d))
+
+
+def afloat(b,x,d,turn=0.,k=1.):
+    return Plot(b,x,d,0.,turn,k*scale_at(d))
+
+
+def glow_at(name,q,p,watts,radius,tone='ffbf74',toward=None):
+    city.light(name,q.where(*p),watts,radius,tone,toward and q.where(*toward))
+
+
+def rounds(q,rows,m,n=4,lid=True):
+    """An upright round body through rings of (x, d, z, radius along x, radius along d), from below."""
+    disc = [(cos(2.*pi*i/n),sin(2.*pi*i/n)) for i in range(n)]
+    q.strip([[(x+a*c,d+b*s,z) for c,s in disc] for x,d,z,a,b in rows],m,True)
+    if lid:
+        x,d,z,a,b = rows[-1]
+        q.face([(x+a*c,d+b*s,z) for c,s in disc],m)
+
+
+def spindle(q,rows,m,n=6):
+    """A round body that lies along x, through rings of (x, d, z, half width, half height), from the tail."""
+    disc = [(cos(2.*pi*i/n),sin(2.*pi*i/n)) for i in range(n)]
+    q.strip([[(x,d+a*c,z+b*s) for c,s in disc] for x,d,z,a,b in rows],m,True)
+    x,d,z,a,b = rows[-1]
+    q.face([(x,d+a*c,z+b*s) for c,s in disc],m)
+
+
+def folk(q,x,d,z,turn,pose='stand',h=1.75,coat=None,legs=None,hat=None,hands=None,r=idle):
+    """Somebody who stands at height z, or sits on an edge or on the ground at that height, looking along turn."""
+    f = Plot(q,x,d,z,turn,h*r.uniform(.93,1.06))
+    coat,legs,skin = coat or r.choice(coats),legs or r.choice(trousers),r.choice(skins)
+    w = 0. if pose=='stand' else -.42
+    step = r.uniform(-.1,.1)
+    for s in (-1,1):
+        if pose=='stand':
+            f.sleeve((s*step,s*.055,0),(0,s*.05,.48),.042,legs,.06)
+        elif pose=='ride':
+            f.sleeve((0,s*.055,.03),(.2,s*.06,-.12+.1*s),.052,legs,.04)
+            f.sleeve((.2,s*.06,-.12+.1*s),(.06,s*.06,-.42+.1*s),.04,legs,.03)
+        else:
+            f.sleeve((0,s*.055,.045),(.25,s*.07,.05),.056,legs,.046)
+            f.sleeve((.25,s*.07,.07),(.47,s*.09,.035) if pose=='ground' else (.28,s*.065,-.2),.043,legs,.03)
+    rounds(f,[(0,0,w+.44,.08,.104),(0,0,w+.6,.068,.09),(.005,0,w+.77,.074,.126),(0,0,w+.835,.034,.05)],coat,lid=False)
+    for i,s in enumerate((-1,1)):
+        a,b,g = hands[i] if hands else (r.uniform(.03,.2),s*.145,.5)
+        f.sleeve((0,s*.122,w+.79),(a,b,w+g),.035,coat if r.random()<.6 else skin,.025,3)
+    rounds(f,[(.012,0,w+.81,.034,.036),(.02,0,w+.9,.06,.056),(.014,0,w+.96,.046,.043)],skin,lid=False)
+    rounds(f,[(-.014,0,w+.88,.06,.06),(-.004,0,w+.955,.066,.063),(0,0,w+1.005,.03,.03)],hat or r.choice(hairs))
+    return f
+
+
+def guest(q,x,d,z,turn,h=1.75,r=idle,arms=False,coat=None):
+    """The part of a seated person that shows above a table, a bench or a gunwale, or from behind."""
+    f = Plot(q,x,d,z,turn,h*r.uniform(.93,1.06))
+    coat = coat or r.choice(coats)
+    rounds(f,[(0,0,0,.09,.105),(0,0,.32,.074,.128),(0,0,.41,.035,.05)],coat,lid=False)
+    if arms:
+        for s in (-1,1):
+            f.tube((0,s*.122,.36),(r.uniform(-.05,.2),s*r.uniform(.12,.2),.07),.035,coat,.026,3)
+    rounds(f,[(.015,0,.4,.047,.045),(.018,0,.52,.052,.048)],r.choice(skins),lid=False)
+    rounds(f,[(-.012,0,.47,.06,.06),(0,0,.59,.034,.034)],r.choice(hairs))
+    return f
+
+
+def onlooker(q,x,d,z,turn,h,r):
+    """Coat and hair of somebody in a full row, seen from behind."""
+    f = Plot(q,x,d,z,turn,h*r.uniform(.93,1.06))
+    rounds(f,[(0,0,0,.09,.115),(0,0,.33,.075,.125),(0,0,.42,.03,.045)],r.choice(coats),lid=False)
+    rounds(f,[(0,0,.41,.05,.05),(0,0,.52,.062,.06),(0,0,.61,.03,.03)],r.choice(hairs))
+
+
+def lying(q,x,d,z,turn,r=idle,h=1.75):
+    """Somebody stretched out in the grass, head at +x."""
+    f = Plot(q,x,d,z,turn,h)
+    skin,coat,legs = r.choice(skins),r.choice(coats),r.choice(trousers)
+    for s in (-1,1):
+        f.sleeve((-.5,s*.07,.03),(-.04,s*.05,.055),.035,legs,.055)
+        f.sleeve((.3,s*.12,.05),(.5,s*.17,.04),.03,skin,.024,3)
+    spindle(f,[(-.1,0,.06,.09,.055),(.3,0,.065,.12,.06),(.4,0,.06,.05,.04)],coat,5)
+    spindle(f,[(.41,0,.06,.045,.045),(.48,0,.07,.055,.058),(.55,0,.065,.03,.035)],r.choice(hairs),5)
+
+
+def dog(q,x,d,z,turn,tone,k=.95):
+    f = Plot(q,x,d,z,turn,k)
+    spindle(f,[(-.36,0,.42,.05,.05),(-.3,0,.42,.11,.11),(.12,0,.42,.12,.14),(.3,0,.5,.07,.09),(.42,0,.68,.08,.09),(.66,0,.66,.035,.035)],tone,5)
+    for a in (-.26,.2):
+        for s in (-1,1):
+            f.tube((a,s*.07,.38),(a+.02,s*.07,0),.034,tone,.026,3)
+    f.tube((-.34,0,.46),(-.54,0,.7),.028,tone,.012,3)
+
+
+def bicycle(q,x,d,z,turn,tone,rider=None,lean=.1,k=1.08):
+    """A bicycle on its stand, or with somebody in the saddle."""
+    f = Plot(q,x,d,z,turn,k)
+    lean = 0. if rider else lean
+    p = lambda a,b,s=0.: (a,s+lean*b,b)
+    for c in (-.53,.53):
+        for e in (-.025,.025):
+            ring_ = [[p(c+a*cos(i*pi/4.),.345+a*sin(i*pi/4.),e) for i in range(8)] for a in (.27,.36)]
+            f.strip(ring_[::1 if e>0 else -1],'Rubber',True)
+    for a,b,r in (((-.53,.345),(-.06,.3),.024),((-.06,.3),(-.2,.88),.028),((-.06,.3),(.36,.78),.03),
+                  ((-.12,.55),(.34,.86),.026),((-.53,.345),(-.15,.7),.022),((.53,.345),(.32,1.05),.028)):
+        f.tube(p(*a),p(*b),r,tone,n=3)
+    f.tube(p(.27,1.08,-.27),p(.27,1.08,.27),.024,'Rubber',n=3)
+    f.block(*p(-.22,.93),.28,.17,.08,'Rubber')
+    if rider:
+        folk(f,-.2,0,.97,0,'ride',1.7,rider,hands=((.27,-.13,.49),(.27,.13,.49)))
+
+
+def shade_of(q,x,d,z,r,h,tones,n=8):
+    """A parasol."""
+    q.vertical(x,d,z,z+h,.05,'Dark timber',n=4)
+    for i in range(n):
+        a,c = i*2.*pi/n+.2,(i+1)*2.*pi/n+.2
+        e,f = ((x+r*cos(t),d+r*sin(t)) for t in (a,c))
+        m = tones[i%len(tones)]
+        q.face([(*e,z+.8*h),(*f,z+.8*h),(x,d,z+1.03*h)],m)
+        q.face([(*e,z+.71*h),(*f,z+.71*h),(*f,z+.8*h),(*e,z+.8*h)],m)
+
+
+def spark(q,x,d,z,r,m='Bulb'):
+    """A small light, hanging from z."""
+    q.add([(x,d,z),(x,d,z-2.*r),*((x+.9*r*cos(t*pi/2.),d+.9*r*sin(t*pi/2.),z-r) for t in range(4))],
+          [(0,2+t,2+(t+1)%4) for t in range(4)]+[(1,2+(t+1)%4,2+t) for t in range(4)],m)
+
+
+def garland(q,a,b,sag,n,r=.12):
+    """Bulbs on a wire between two points."""
+    a,b = Vector(a),Vector(b)
+    at = lambda t: a.lerp(b,t)-Vector((0.,0.,4.*sag*t*(1.-t)))
+    q.pipe([at(i/6.) for i in range(7)],.022,'Rubber')
+    for i in range(n):
+        spark(q,*at((i+.5)/n),r)
+
+
+def bloom(q,x,d,z,r,m):
+    """One round flower head or a clipped tuft."""
+    q.add([(x,d,z+.8*r),(x,d,z-.8*r),*((x+r*cos(i*pi/2.+9.*z),d+r*sin(i*pi/2.+9.*z),z) for i in range(4))],
+          [(0,2+i,2+(i+1)%4) for i in range(4)]+[(1,2+(i+1)%4,2+i) for i in range(4)],m)
+
+
+def park_seat(q,x,d,z,turn,long=2.):
+    """A bench whose sitters look along turn."""
+    f = Plot(q,x,d,z,turn-pi/2.)
+    for i in range(3):
+        f.block(0,-.18+.18*i,.45,long,.14,.06,'Bright timber')
+    for i in range(2):
+        f.block(0,-.34-.04*i,.66+.2*i,long,.05,.14,'Bright timber')
+    for s in (-1,1):
+        f.block(s*long*.38,-.05,.2,.08,.5,.42,'Stage black')
+
+
+def cloth(name,q,p,long,high,turn,paint,n=6):
+    """A flag with its hoist at p, blown out along turn. paint gives the colour of a square."""
+    b = city_parts()
+    f = Plot(b,*q.where(*p),turn,q.k)
+    def at(i,j):
+        t = i/n
+        return long*t,.075*long*t*sin(6.6*t+.8*j/n),-high*j/n-.12*long*t*t
+    for i in range(n):
+        for j in range(n):
+            f.face([at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)],paint(i,j))
+    drawn(b,name)['breeze'] = 1.
+
+
+def german(i,j): return ('25272c','c3322b','f0b52f')[j//2]
+def saxon(i,j): return 'f8f3e8' if j<3 else '2f7a48'
+def dresden_colours(i,j): return '2a2a2c' if j<3 else 'f0b52f'
+
+
+def hull(q,plan,lines,floor,deck,rake=lambda u,w: 0.):
+    """Bow at +x. plan lists (x, half beam), lines run up from the keel as (share of the beam, height, strake above)."""
+    lines = [(k,z if callable(z) else (lambda u,z=z: z),m) for k,z,m in lines]
+    rows = [[[(u+rake(u,z(u)),s*k*b,z(u)) for u,b in plan] for s in (-1,1)] for k,z,_ in lines]
+    for a,b,(_,_,m) in zip(rows,rows[1:],lines):
+        q.strip([a[0],b[0]],m)
+        q.strip([b[1],a[1]],m)
+        for i in (0,-1):
+            q.face([a[0][i],b[0][i],b[1][i],a[1][i]][::-1 if i else 1],m)
+    k = lines[-1][0]
+    q.strip([[(u+rake(u,floor),s*k*b,floor) for u,b in plan] for s in (-1,1)],deck)
+
+
+def outline(L,B,full=.16,fine=2.3,stern=.3,round_=.1):
+    """Half the beam at t, from -.5 at the stern to .5 at the bow."""
+    def half(t):
+        if t>full:
+            return B/2.*max(.03,1.-((t-full)/(.5-full))**fine)**.78
+        return B/2.*(1.-stern*(max(0.,round_-.5-t)/round_)**2)
+    return half
+
+
+def wash(name,x,d,turn,L,B,n=50,k=1.,bow=1.,trail=1.,wheels=False,wide=1.):
+    """White water at the stem, two waves that open out and a churned trail, in slivers that thin out astern."""
+    b,r = city_parts(),Random(round(100*L+n))
+    q = Plot(b,x,d,0.,turn)
+    laid = []
+    def sliver(u,v,t,l,w,a):
+        # Slivers that cross lie at heights of their own.
+        taken = {h for p,s,e,h in laid if (p-u)**2+(s-v)**2<(l+e)**2}
+        level = next(h for h in range(99) if h not in taken)
+        laid.append((u,v,l,level))
+        w *= wide
+        c,s,z = cos(a),sin(a),.034+.0044*level
+        q.face([(u-l*c,v-l*s,z),(u+w*s,v-w*c,z),(u+l*c,v+l*s,z),(u-w*s,v+w*c,z)],
+               ('Wash white','Wash pale','Wash thin')[min(2,max(0,int(3.*t)))])
+    for s in (-1,1):
+        for i in range(n):
+            t = (i+.8*r.random())/n
+            e = (1.-.45*t)*r.uniform(.7,1.3)*k
+            sliver((.47-(.95+.6*trail)*t)*L,s*B*(.24+1.35*t**.85)*bow+r.uniform(-.14,.14)*t*B,1.1*t,.42*e,(.034+.02*t)*e,
+                   pi-s*atan2(1.35*B*bow,1.6*L))
+        if wheels:
+            for i in range(n//2):
+                t = r.random()
+                e = (1.-.4*t)*r.uniform(.6,1.2)*k
+                sliver((-.03-.5*t)*L,s*B*(.62+.16*t+r.uniform(-.13,.13)),.9*t,.4*e,.06*e,r.uniform(-.12,.12))
+    for i in range(round(1.6*n)):
+        t = r.random()**1.5
+        e = (1.-.35*t)*r.uniform(.6,1.25)*k
+        sliver(-.49*L-.9*trail*L*t,B*r.uniform(-.34,.34)*(1.+.5*t),t*r.uniform(.6,1.25),.38*e,.05*e,r.uniform(-.1,.1))
+    foam = drawn(b,name)
+    foam.visible_shadow = foam.visible_glossy = False
+
+
+def elbe_ferry(q,r):
+    """The small passenger ferry from bank to bank: yellow and white, glazed all round, with an open deck aft."""
+    L,B = 15.5,5.
+    half = outline(L,B,.18,2.4,.35,.14)
+    top = lambda u: 1.05+.35*max(0.,2.*u/L)**2
+    plan = [(t*L,half(t)) for t in (-.5,-.46,-.3,0.,.18,.3,.4,.46,.5)]
+    hull(q,plan,[(.75,-.5,'Hull red'),(.94,.18,'Black paint'),(.975,.42,'Ferry yellow'),(.99,lambda u: top(u)-.16,'Boat white'),
+                 (1.,top,'Boat white'),(.94,top,'Boat white'),(.93,.7,'')],.7,'Deck',lambda u,w: 1.6*w*max(0.,2.*u/L-.5)**2)
+    q.block(.9,0,1.75,7.4,3.7,2.1,'Boat white')
+    for s in (-1,1):
+        for i in range(7):
+            u = -2.3+1.03*i
+            pts = [(u-.42,s*1.875,1.35),(u+.42,s*1.875,1.35),(u+.42,s*1.875,2.5),(u-.42,s*1.875,2.5)]
+            q.face(pts if s<0 else pts[::-1],'Cabin pane')
+        for i in range(3):
+            v = -1.15+1.15*i
+            pts = [(.9+s*3.725,v-.46,1.35),(.9+s*3.725,v+.46,1.35),(.9+s*3.725,v+.46,2.5),(.9+s*3.725,v-.46,2.5)]
+            q.face(pts if s>0 else pts[::-1],'Cabin pane')
+        q.block(-5.2,s*1.5,1.12,3.2,.5,.1,'Bright timber')
+        for u in (-6.2,-5.4,-4.6):
+            if r.random()<.8:
+                guest(q,u,s*1.5,1.17,-s*pi/2.,1.7,r)
+        for u in (-6.7,-3.5):
+            q.vertical(u,s*1.95,.7,2.9,.05,'Boat white',n=4)
+    q.block(-.9,0,2.92,12.6,4.5,.18,'Ferry yellow')
+    q.block(-.9,0,3.03,12.,4.,.06,'Boat white')
+    q.block(3.,0,3.5,1.5,1.9,.9,'Boat white')
+    for s in (-1,1):
+        q.face([(3.+s*.765,-.8,3.2),(3.+s*.765,.8,3.2),(3.+s*.765,.8,3.8),(3.+s*.765,-.8,3.8)][::s],'Cabin pane')
+        q.face([(2.4,s*.965,3.2),(3.6,s*.965,3.2),(3.6,s*.965,3.8),(2.4,s*.965,3.8)][::-s],'Cabin pane')
+    q.block(3.,0,4.02,1.8,2.2,.12,'Ferry yellow')
+    q.vertical(2.2,0,3.06,5.6,.06,'Boat white',n=4)
+    q.vertical(2.2,0,5.6,5.85,.13,'Bulb',n=5)
+    for u,v,a in ((5.4,.8,.2),(5.6,-.9,-.3),(-7.,.2,pi),(-3.9,-.2,.4)):
+        folk(q,u,v,.7,a,r=r)
+    q.vertical(-7.6,0,1.,3.3,.05,'Boat white',n=4)
+    return -7.6,0,3.3
+
+
+def motor_yacht(q,r):
+    """A white cabin cruiser on its way to the marina."""
+    L,B = 11.5,3.7
+    half = outline(L,B,.02,2.2,.12,.3)
+    top = lambda u: .95+.55*max(0.,2.*u/L)**2
+    hull(q,[(t*L,half(t)) for t in (-.5,-.3,0.,.14,.27,.36,.43,.47,.5)],
+         [(.7,-.45,'Hull red'),(.9,.14,'Boat blue'),(.93,.3,'Boat white'),(1.,top,'Boat white'),(.94,top,'Boat white'),(.93,.6,'')],
+         .6,'Deck',lambda u,w: .5*w*max(0.,2.*u/L-.2)**2)
+    def box_(z0,z1,w0,w1,a0,a1,b0,b1,m):
+        low = [(a0,-w0,z0),(b0,-w0,z0),(b0,w0,z0),(a0,w0,z0)]
+        high_ = [(a1,-w1,z1),(b1,-w1,z1),(b1,w1,z1),(a1,w1,z1)]
+        q.strip([low,high_],m,True)
+        q.face(high_,m)
+    box_(.7,1.55,1.45,1.35,-1.9,-1.8,3.5,2.9,'Boat white')
+    box_(1.55,2.35,1.33,1.15,-1.8,-1.7,2.8,1.1,'Cabin pane')
+    q.block(-.4,0,2.41,4.5,2.7,.12,'Boat white')
+    q.vertical(-1.3,0,2.46,3.8,.05,'Boat white',n=4)
+    q.vertical(-1.3,0,3.8,3.98,.09,'Bulb',n=5)
+    q.block(3.7,.2,1.33,1.3,1.5,.1,'Cloth cream')
+    lying(q,3.7,.25,1.4,0.,r)
+    for u,v,a in ((-3.2,.6,.1),(-3.6,-.7,.4),(-4.6,.2,.2)):
+        guest(q,u,v,.95,a,r=r)
+    q.vertical(-5.6,0,.9,2.6,.04,'Boat white',n=4)
+    return -5.6,0,2.6
+
+
+def raft(q,r):
+    """A rubber raft, drifting: a party of nine with a parasol, a crate of beer and two paddles at work."""
+    L,B = 5.6,2.5
+    path = [(L*.5*cos(a)*(1. if abs(cos(a))<.8 else 1.04),(B*.5)*(1. if sin(a)>0 else -1.)*abs(sin(a))**.55)
+            for a in (2.*pi*i/22 for i in range(22))]
+    for ring_,z,m in ((.27,.16,'Raft grey'),(.24,.5,'Raft orange')):
+        rows = []
+        for j in range(6):
+            t = 2.*pi*j/6
+            rows.append([(u*(1.+ring_*cos(t)/2.6),v*(1.+ring_*cos(t)/1.25),z+ring_*sin(t)) for u,v in path])
+        for a,b in zip(rows,rows[1:]+rows[:1]):
+            q.strip([a,b],m,True)
+    q.face([(u*.9,v*.82,.2) for u,v in path],'Raft grey')
+    for u in (-1.2,.1,1.35):
+        q.tube((u,-.9,.42),(u,.9,.42),.2,'Raft grey',n=6)
+    for i,(u,v,a) in enumerate(((-2.1,.75,-1.2),(-2.1,-.75,1.),(-1.15,1.02,-pi/2.),(-1.1,-1.02,pi/2.),(.1,1.04,-1.8),(.2,-1.04,1.4),(1.3,1.,-2.2),(1.4,-.98,2.),(2.35,.1,pi))):
+        guest(q,u,v,.72,a,r=r,arms=True)
+    for v in (-1.,1.):
+        q.tube((.3,v*1.05,1.35),(.9,v*2.2,.12),.03,'Bright timber',n=3)
+        q.block(.93,v*2.25,.05,.2,.34,.04,'Ferry yellow')
+    q.block(-.55,.05,.42,.42,.32,.34,'Boat blue')
+    q.block(-.55,.05,.62,.36,.26,.08,'e6ae3a')
+    shade_of(q,.65,0.,.3,1.25,2.3,('Cloth red','Cloth cream'))
+    for i in range(7):
+        t = i/6
+        q.face([(-2.6+4.9*t,-1.24,1.02),(-2.35+4.9*t,-1.24,1.02),(-2.47+4.9*t,-1.27,.76)],('c93f30','e6ae3a','2c6096','fbf7ec')[i%4])
+    q.tube((-2.7,-1.2,1.04),(2.7,-1.2,1.04),.015,'Rubber',n=3)
+
+
+def canoe(q,tone,crew=2,r=idle):
+    """An open canoe on tour, with the bags amidships."""
+    L,B = 5.1,.98
+    plan = [(t*L,B/2.*max(.04,1.-abs(2.*t)**2.4)**.85) for t in (-.5,-.46,-.37,-.24,-.08,.08,.24,.37,.46,.5)]
+    rim = lambda u: .36+.3*abs(2.*u/L)**4
+    hull(q,plan,[(.55,-.14,tone),(.92,.06,tone),(1.,rim,'Bright timber'),(1.03,lambda u: rim(u)+.05,'Bright timber'),
+                 (.86,lambda u: rim(u)+.05,'Bright timber'),(.8,.08,'')],.08,'Bright timber')
+    seats = (-1.55,1.45) if crew==2 else (-1.6,.1,1.5)
+    for i,u in enumerate(seats):
+        q.block(u,0,.3,.22,.74,.05,'Dark timber')
+        guest(q,u,0,.33,0.,r=r,arms=False)
+        e = (-1)**i
+        q.tube((u+.2,-e*.05,1.18),(u+.55,e*.92,-.05),.025,'Bright timber',n=3)
+        q.block(u+.56,e*.95,0.,.2,.1,.4,'Bright timber')
+        for s in (-1,1):
+            q.tube((u+.02,s*.2,.92),(u+.26,e*(.12+.2*(s==e)),.95-.22*(s==e)),.05,skins[0],.04,3)
+    q.block(-.2 if crew==2 else -.75,0,.3,.8 if crew==2 else .5,.6,.42,'2f6a55')
+    q.block(.45 if crew==2 else .75,.05,.27,.4,.5,.34,'c93f30')
+
+
+def rowing_boat(q,tone,load=False):
+    L,B = 4.3,1.5
+    half = outline(L,B,.0,2.2,.4,.45)
+    top = lambda u: .42+.2*max(0.,2.*u/L)**2
+    hull(q,[(t*L,half(t)) for t in (-.5,-.3,0.,.2,.35,.45,.5)],
+         [(.6,-.16,tone),(.88,.08,tone),(1.,top,'Bright timber'),(1.02,lambda u: top(u)+.06,'Bright timber'),
+          (.88,lambda u: top(u)+.06,'Bright timber'),(.8,.12,'')],.12,'Deck')
+    for t in (-.3,.05,.3):
+        q.block(t*L,0,.34,.25,B*(.8 if t<.2 else .6),.06,'Bright timber')
+    if load:
+        q.block(-.9,.1,.4,.5,.4,.3,'2f6a55')
+
+
+def swan(q,x,d,turn,k=1.9):
+    f = Plot(q,x,d,0.,turn,k)
+    spindle(f,[(-.42,0,.24,.02,.02),(-.33,0,.17,.1,.07),(-.12,0,.12,.17,.14),(.1,0,.1,.155,.125),(.26,0,.12,.07,.08)],'fbf8f0',7)
+    f.pipe([(.2,0,.14),(.31,0,.25),(.29,0,.41),(.275,0,.55),(.32,0,.63),(.39,0,.62)],.04,'fbf8f0',5)
+    f.tube((.38,0,.625),(.51,0,.58),.034,'dc6c39',.008,5)
+
+
+def duck(q,x,d,turn,drake,k=1.5):
+    f = Plot(q,x,d,0.,turn,k)
+    spindle(f,[(-.3,0,.12,.015,.015),(-.18,0,.07,.09,.07),(.03,0,.06,.105,.085),(.19,0,.075,.045,.055)],'b5a996' if drake else '6d5a45',6)
+    f.tube((.14,0,.08),(.18,0,.23),.04,'2c6149' if drake else '5a4936',.05,5)
+    f.tube((.18,0,.225),(.31,0,.2),.032,'e4ab3a',.018,4)
+
+
+def gull(q,x,d,z,turn,k=1.25):
+    """A gull on stretched wings."""
+    f = Plot(q,x,d,z,turn,k)
+    spindle(f,[(-.3,0,.02,.02,.02),(-.1,0,0,.08,.07),(.14,0,.02,.07,.07),(.26,0,.04,.04,.04)],'fbf8f0',5)
+    f.tube((.26,0,.04),(.36,0,.02),.02,'e4ab3a',.006,3)
+    for s in (-1,1):
+        for (u0,v0,w0),(u1,v1,w1),b0,b1,m in (((.1,.05,.04),(.14,.36,.16),.2,.18,'fbf8f0'),((.14,.36,.16),(-.1,.78,.1),.18,.04,'aab2ba')):
+            f.face([(u0,s*v0,w0),(u0-b0,s*v0,w0),(u1-b1,s*v1,w1),(u1,s*v1,w1)][::s],m)
+
+
+def heron(q,x,d,z,turn,k=1.15):
+    """A grey heron, standing still in the shallows."""
+    f = Plot(q,x,d,z,turn,k)
+    for s in (-1,1):
+        f.tube((0,s*.05,.5),(.02,s*.06,-.1),.016,'6b6252',n=3)
+    spindle(f,[(-.34,0,.52,.02,.02),(-.12,0,.58,.1,.09),(.1,0,.64,.1,.11),(.2,0,.7,.05,.06)],'8f9ba6',6)
+    f.pipe([(.18,0,.7),(.24,0,.86),(.16,0,1.),(.22,0,1.12)],.035,'dfe2e2',4)
+    f.tube((.2,0,1.12),(.52,0,1.08),.03,'d9a441',.008,4)
+
+
+def river_buoy(q,tone='c23a2b'):
+    """A fairway buoy that leans in the current."""
+    lean = lambda z: .34*z
+    for z0,z1,r0,r1 in ((-.5,.55,.8,.8),(.55,.75,.8,.25),(.75,2.2,.22,.18),(2.2,2.9,.5,.5),(2.9,3.05,.5,.1)):
+        q.tube((lean(z0),0,z0),(lean(z1),0,z1),r0,tone,r1,9)
+    q.tube((lean(1.1),0,1.1),(lean(1.6),0,1.6),.26,'fbf7ec',.25,9)
+
+
+def heading(x,line):
+    """The direction of a line d = line(x) towards larger x."""
+    return atan2(line(x+.05)-line(x-.05),.1)
+
+
+def bikeway(x):
+    return shore(x)-cycleway(x)
+
+
+def level_in(q,x,d):
+    """Height of the ground under a point of a frame, in the frame's own metres."""
+    u,v,_ = q.where(x,d)
+    return (bank_level(u,v)-q.where(0,0,0)[2])/q.k
+
+
+def street(t,v=.0):
+    """A place on the roadway in the frame of the city, and the direction towards Neustadt."""
+    a = radians(-105.7)
+    (x,d,_),(u,w,_) = road(t,v),road(t+.05,v)
+    return (23.116+x*cos(a)-d*sin(a),2.386+x*sin(a)+d*cos(a),atan2(w-d,u-x)+a)
+
+
+def open_air_cinema():
+    """The summer nights on the bank: screen and stage under a steel arch, rows of benches up the meadow."""
+    b = city_parts()
+    q = on_grass(b,*stage_at,stage_turn,.86)
+    r = Random(1991)
+    z0 = min(level_in(q,x,d) for x in (-15,0,15) for d in (-3,7))
+    q.block(0,2.,.45+.5*z0,27.,9.4,1.9-z0,'Stage black')
+    q.block(0,2.,1.46,27.4,9.8,.12,'Dark timber')
+    n = 18
+    arc = lambda i,k,d: (16.*k*cos(pi*i/n),d,-.4+15.6*k*sin(pi*i/n))
+    rear = [arc(i,.985,6.6) for i in range(n+1)]
+    q.face(rear,'Stage black')
+    for i in range(n):
+        q.face([arc(i,1.,7.2),arc(i+1,1.,7.2),arc(i+1,1.,-3.2),arc(i,1.,-3.2)],'Stage canvas')
+        q.face([arc(i,.988,-3.),arc(i+1,.988,-3.),arc(i+1,.988,6.8),arc(i,.988,6.8)],'Raft grey')
+        for k in (1.012,.93):
+            q.tube(arc(i,k,-3.5),arc(i+1,k,-3.5),.15,'Steel',n=4)
+        q.tube(arc(i,1.012 if i%2 else .93,-3.5),arc(i+1,.93 if i%2 else 1.012,-3.5),.1,'Steel',n=3)
+    # The picture: sky, afterglow, the low sun, two ranges of hills, a lake with a sail.
+    w,h,low = 9.6,8.4,2.7
+    q.block(0,.3,low+.5*h,2.*w+.7,.3,h+.7,'Stage black')
+    def picture(pts,m,layer):
+        q.face([(x*w,.1-.045*layer,low+h*z) for x,z in pts],m)
+    picture([(-1,0),(1,0),(1,1),(-1,1)],'Film sky',0)
+    picture([(-1,.3),(1,.3),(1,.66),(.3,.74),(-.4,.7),(-1,.6)],'Film glow',1)
+    picture([(.36+.105*cos(a),.66+.12*sin(a)) for a in (2.*pi*i/14 for i in range(14))],'Film sun',2)
+    picture([(-1,.3),(1,.3),(1,.52),(.72,.62),(.45,.5),(.1,.55),(-.25,.44),(-.6,.6),(-1,.5)],'Film hills',3)
+    picture([(-1,.26),(1,.26),(1,.4),(.55,.36),(.2,.41),(-.3,.34),(-.7,.42),(-1,.38)],'Film woods',4)
+    picture([(-1,0),(1,0),(1,.29),(-1,.29)],'Film lake',5)
+    picture([(-.55,.14),(-.2,.14),(-.26,.09),(-.49,.09)],'Film woods',6)
+    picture([(-.4,.16),(-.12,.16),(-.4,.66)],'Film sail',6)
+    picture([(-.43,.16),(-.43,.6),(-.56,.16)],'Film sail',6)
+    for s in (-1,1):
+        for i in range(6):
+            q.block(s*(11.7+.1*i*(i>3)),-2.6-.12*i*(i>3),10.4-.72*i,1.5,.8,.62,'Stage black')
+        q.block(s*12.,-2.6,2.5,2.2,1.2,2.1,'Stage black')
+        for i in range(4):
+            spark(q,s*(4.+3.*i),-3.5,arc(0,.93,0)[2]+15.6*.93*sqrt(1.-((4.+3.*i)/14.88)**2)-.05,.2)
+    q.block(0,-1.9,1.75,3.4,1.2,.5,'Stage black')
+    drawn(b,'Filmnächte • Bühne')
+    glow_at('Leinwand',q,(0,-2.5,6.),4.6,.5,'ffc894',(0,-14.,1.5))
+
+    b = city_parts()
+    q = on_grass(b,*stage_at,stage_turn,.86)
+    rows = 10
+    for j in range(rows):
+        R = 26.+1.75*j
+        for part in (-1,0,1):
+            for k in (-1,0,1):
+                a = (part*.98+k*.31)*8.6/R
+                x,d = R*sin(a),13.2-R*cos(a)
+                z = level_in(q,x,d)
+                f = Plot(q,x,d,z,a)
+                f.block(0,0,.4,2.56,.42,.1,'Bright timber')
+                f.block(0,0,.17,.14,.3,.36,'Stage black')
+                for i in range(4):
+                    if r.random()<(.86 if j<7 else .66)-.12*abs(part):
+                        onlooker(f,-.95+.63*i,.0,.46,pi/2.+r.uniform(-.25,.25),1.75 if r.random()<.88 else 1.3,r)
+    for x,d,a in ((-4.35,-17.5,pi/2.),(4.45,-22.,-pi/2.),(4.3,-26.4,pi/2.),(-4.3,-31.3,pi/2.),(-4.9,-31.7,1.2)):
+        folk(q,x,d,level_in(q,x,d),a+r.uniform(-.2,.2),r=r)
+    # White peaked tents with drinks and popcorn, bulbs from mast to mast round the rows.
+    for x,d,a in ((-15.2,-24.5,.5),(-13.3,-30.3,.35),(14.6,-27.2,-.45)):
+        f = Plot(q,x,d,level_in(q,x,d),a)
+        for u in (-1.9,1.9):
+            for v in (-1.9,1.9):
+                f.vertical(u,v,-.6,2.5,.07,'Boat white',n=4)
+        f.strip([[(e*u,e*v,z) for u,v in ((-2.1,-2.1),(2.1,-2.1),(2.1,2.1),(-2.1,2.1))] for e,z in ((1.,2.3),(1.,2.65),(.5,3.4),(.16,4.4),(.02,5.2))],'Stage canvas',True)
+        f.block(0,-1.7,.55,3.6,.5,1.1,('Cloth red','Boat blue','Ferry yellow')[int(abs(x))%3])
+        f.block(0,-1.7,1.14,3.8,.66,.07,'Boat white')
+        f.block(0,1.7,1.2,3.6,.06,2.,'Stage black')
+        for u in (-1.2,-.4,.4,1.2):
+            spark(f,u,-1.75,2.4,.13)
+        folk(f,-.5,-.9,0,-pi/2.,r=r)
+        folk(f,.6,-2.7,0,pi/2.,r=r)
+        folk(f,.1,-3.1,0,pi/2.+.3,r=r)
+    masts = []
+    for x,d in ((-15.6,-6.5),(-14.2,-17.),(-11.,-34.),(0.,-35.6),(11.4,-34.),(14.8,-19.),(16.2,-7.)):
+        z = level_in(q,x,d)
+        q.vertical(x,d,z-.4,z+5.2,.08,'Dark timber',.06,5)
+        masts.append((x,d,z+5.1))
+    for a,c in zip(masts,masts[1:]):
+        garland(q,a,c,.75,12,.13)
+    drawn(b,'Filmnächte • Reihen am Ufer')
+    glow_at('Lichterkette',q,(6.,-33.,6.5),2.4,.4,'ffc47e')
+    for i,(x,d,paint) in enumerate(((-18.4,-5.,dresden_colours),(-17.6,-10.5,saxon),(18.6,-6.,dresden_colours),(17.9,-12.5,saxon))):
+        b = city_parts()
+        f = on_grass(b,*q.where(x,d)[:2],0.)
+        f.vertical(0,0,-.3,8.,.07,'Boat white',.05,5)
+        drawn(b,'Filmnächte • Fahnenmast')
+        cloth('Filmnächte • Fahne',f,(0,0,7.9),2.9,1.5,-.35+.08*i,paint)
+
+
+def beer_garden():
+    """Long tables under chestnuts and bulbs, at the head of the bridge."""
+    x0,x1,d0,d1 = garden
+    b = city_parts()
+    r = Random(1516)
+    k = scale_at(.5*(d0+d1))
+    n = 0
+    for i in range(5):
+        for j in range(3):
+            if i==4 and j<2:
+                continue
+            x = x0+.85+1.45*j+.16*(i%2)
+            d = d0+.72+1.2*i+r.uniform(-.06,.06)
+            q = on_grass(b,x,d,r.uniform(-.08,.08))
+            q.block(0,0,.76,2.3,.62,.07,'Bright timber')
+            for v in (-.72,.72):
+                q.block(0,v,.45,2.3,.3,.06,'Bright timber')
+                q.block(0,v,.2,1.7,.06,.4,'Dark timber')
+                for u in (-.85,-.28,.28,.85):
+                    if r.random()<.68:
+                        guest(q,u,v,.48,(-pi/2. if v>0 else pi/2.)+r.uniform(-.4,.4),r=r)
+            q.block(0,0,.37,1.7,.08,.72,'Dark timber')
+            for u in (-.7,-.15,.5):
+                q.vertical(u,.12*(-1)**n,.8,.99,.06,'e9b04a',n=5)
+            if n%2==0:
+                shade_of(q,0,0,.76,1.75,2.4,('Cloth red','Cloth cream') if n%4 else ('Cloth cream','Cloth cream'))
+            n += 1
+    # The bar: a timber hut with a tiled roof, its hatch towards the tables.
+    q = on_grass(b,x0+1.35,d1-.3,.06)
+    q.block(0,0,1.3,7.4,3.6,3.,'Bright timber')
+    for u in (-2.3,0.,2.3):
+        q.face([(u-.95,-1.83,1.05),(u+.95,-1.83,1.05),(u+.95,-1.83,2.35),(u-.95,-1.83,2.35)],'Hatch pane')
+    q.block(0,-2.05,1.,7.2,.7,.1,'Boat white')
+    for z,m in ((2.85,'Russet tile'),(2.72,'Dark timber')):
+        pts = [(-4.1,-2.9,z),(4.1,-2.9,z),(4.1,0,z+1.75),(-4.1,0,z+1.75)]
+        q.face(pts if z>2.8 else pts[::-1],m)
+        pts = [(4.1,2.4,z),(-4.1,2.4,z),(-4.1,0,z+1.75),(4.1,0,z+1.75)]
+        q.face(pts if z>2.8 else pts[::-1],m)
+    for s in (-1,1):
+        q.face([(s*3.71,-1.8,2.6),(s*3.71,1.8,2.6),(s*3.71,0,4.35)][::s],'Bright timber')
+        q.face([(s*4.1,-2.9,2.72),(s*4.1,-2.9,2.85),(s*4.1,0,4.6),(s*4.1,0,4.47)][::-s],'Dark timber')
+    for i in range(9):
+        spark(q,-3.8+.95*i,-2.94,2.7,.12)
+    for u,v,a in ((-1.9,-3.1,pi/2.),(-1.2,-3.3,pi/2.+.3),(.4,-3.,pi/2.),(2.4,-3.2,pi/2.-.3)):
+        folk(q,u,v,level_in(q,u,v),a,r=r)
+    for x,d,a,tone in ((x0+2.3,d0+2.45,.4,'fbf7ec'),(x0+3.9,d1-1.5,-1.9,'fbf7ec')):
+        f = folk(on_grass(b,x,d),0,0,0,a,coat=tone,legs='2a3648',hands=((.3,-.12,.62),(.3,.12,.62)),r=r)
+        f.block(.32,0,.65,.2,.32,.03,'Steel')
+    tops = []
+    for x,d in ((x0+.05,d0+.1),(x1-.05,d0+.25),(x0+.05,d0+3.1),(x1-.05,d0+3.4),(x0+3.2,d1-.1),(x1-.1,d1-.5)):
+        q = on_grass(b,x,d)
+        q.vertical(0,0,-.3,4.9,.07,'Dark timber',.05,5)
+        tops.append(q.where(0,0,4.8))
+    q = Plot(b,0,0,0,0,k)
+    for i,j in ((0,1),(0,3),(2,1),(2,3),(2,4),(3,5),(4,5),(0,2),(1,3)):
+        garland(q,*[tuple(v/k for v in tops[e]) for e in (i,j)],.55,11,.13)
+    drawn(b,'Biergarten am Brückenkopf')
+    for x,d in ((x0+1.5,d0+1.9),(x0+3.2,d0+4.4)):
+        glow_at('Biergarten',on_grass(b,x,d),(0,0,4.6),1.9,.3,'ffc078')
+
+
+def balloon():
+    """A hot-air balloon being filled for the evening flight: the envelope on the grass, basket, fan and crew."""
+    b = city_parts()
+    r = Random(1783)
+    q = on_grass(b,*balloon_at,.16,.88)
+    ground = lambda x,d: level_in(q,x,d)
+    waist = ((0.,.17),(.06,.22),(.15,.4),(.27,.67),(.4,.88),(.52,.99),(.62,1.),(.72,.93),(.81,.77),(.89,.54),(.95,.32),(1.,.06))
+    m = 24
+    rows = []
+    for j,(t,w) in enumerate(waist):
+        x,R = 21.*t,7.6*w
+        ring_ = []
+        for i in range(m):
+            a = 2.*pi*i/m-pi/2.
+            puff = 1.+(.028 if i%2 else -.02)+.012*sin(5.*a+7.*t)
+            v = R*cos(a)*1.08*puff
+            z = R*(.5+.74*sin(a)*puff)
+            ring_.append((x+.5*sin(a)*w,v,max(.08,z)+ground(x,v)))
+        rows.append(ring_)
+    for j,(low,top) in enumerate(zip(rows,rows[1:])):
+        for i in range(m):
+            q.face([low[i],low[(i+1)%m],top[(i+1)%m],top[i]],silk[(i//2+j)%6 if 2<j<9 else (2 if i//2%2 else 3) if j>8 else (5 if i//2%2 else 3)])
+    q.face(rows[-1],silk[0])
+    # The basket lies on its side, its burner turned to the open mouth.
+    f = Plot(q,-3.9,0,ground(-3.9,0),0.)
+    f.block(-.7,0,.75,1.5,1.7,1.4,'Bright timber')
+    f.block(.06,0,.75,.12,1.84,1.54,'Dark timber')
+    f.face([(.125,-.7,.2),(.125,.7,.2),(.125,.7,1.3),(.125,-.7,1.3)],'Stage black')
+    for v in (-.75,.75):
+        for z in (.15,1.4):
+            f.tube((.1,v,z),(1.35,v*.6,.72+(z-.75)*.6),.05,'Steel',n=4)
+    f.block(1.4,0,.75,.24,1.,.8,'Steel')
+    for i in range(0,m,3):
+        q.tube((-2.5,.4*cos(2.*pi*i/m-pi/2.),ground(-2.5,0)+.75+.35*sin(2.*pi*i/m-pi/2.)),rows[0][i],.03,'Rubber',n=3)
+    f = Plot(q,-3.4,-3.3,ground(-3.4,-3.3),.75)
+    f.tube((-.3,0,.95),(.3,0,.95),.85,'Cloth red',n=10)
+    f.tube((.31,0,.95),(.33,0,.95),.72,'Stage black',n=10)
+    for s in (-1,1):
+        f.tube((0,s*.7,.4),(0,s*.95,0),.06,'Steel',n=4)
+    for x,v,a,hands in ((-.6,2.1,-.7,((.25,-.1,.95),(.3,.1,.8))),(-.7,-2.1,.6,((.25,-.1,.8),(.3,.1,.95))),(-5.4,-.6,.2,None),(-4.6,-4.,.9,None),
+                        (22.9,.4,pi,((.32,-.05,.62),(.36,.05,.6))),(13.,-10.4,1.4,None),(11.6,-10.9,1.7,None),(-1.6,5.6,-.6,None)):
+        folk(q,x,v,ground(x,v),a,hands=hands,coat='e87a2c' if hands else None,r=r)
+    for x,v,h in ((12.3,-10.5,1.2),(10.7,-11.2,1.3)):
+        folk(q,x,v,ground(x,v),1.55,h=h,r=r)
+    q.tube((21.4,0,ground(21.4,0)+.5),(22.6,.4,ground(22.6,.4)+1.05),.03,'fbf7ec',n=3)
+    # Van and open trailer of the crew.
+    for x,v,a in ((-10.4,3.9,.35),):
+        f = Plot(q,x,v,ground(x,v),a)
+        van(f,'f4efe4','e87a2c')
+        f = Plot(q,x-5.6*cos(a),v-5.6*sin(a),ground(x-5.6,v-2.),a)
+        f.block(0,0,.72,3.4,1.9,.12,'Steel')
+        for s in (-1,1):
+            f.block(0,s*.92,1.05,3.4,.07,.6,'Steel')
+            f.tube((-.2,s*.96,.34),(-.2,s*1.12,.34),.34,'Rubber',n=8)
+        f.block(1.68,0,1.05,.07,1.9,.6,'Steel')
+        f.tube((1.7,0,.6),(3.1,0,.5),.05,'Steel',n=4)
+        f.block(-2.,0,.42,.9,1.8,.06,'Steel')
+        f.block(.5,.1,1.05,1.3,1.1,.55,'2f6a55')
+    drawn(b,'Ballonstart auf den Elbwiesen')
+
+
+def van(q,tone,stripe):
+    q.block(-.35,0,1.35,4.3,1.95,1.7,tone)
+    q.strip([[(u,s*.975,z) for u,z in ((1.8,.5),(1.8,2.2),(2.15,1.5),(2.75,1.25),(2.75,.5))] for s in (-1,1)],tone)
+    for s in (-1,1):
+        q.face([(u,s*.975,z) for u,z in ((1.8,.5),(2.75,.5),(2.75,1.25),(2.15,1.5),(1.8,2.2))][::-s],tone)
+        q.face([(u,s*.99,z) for u,z in ((.75,1.35),(1.95,1.35),(1.75,2.),(.75,2.))][::-s],'Smoke glass')
+        q.block(-.9,s*.985,1.12,3.,.02,.22,stripe)
+        for u in (-1.6,1.75):
+            q.tube((u,s*.82,.36),(u,s*1.02,.36),.36,'Rubber',n=8)
+        q.block(2.76,s*.68,.88,.05,.36,.2,'Amber')
+    q.face([(2.12,-.85,1.56),(2.12,.85,1.56),(1.84,.85,2.14),(1.84,-.85,2.14)],'Smoke glass')
+
+
+def little_car(q,tone,roof='f4efe4'):
+    """One of the small two-stroke saloons that people here still take out on a fine evening."""
+    q.strip([[(u,s*y,z) for u,y,z in ((-1.72,.66,.35),(-1.76,.7,.62),(-1.62,.7,.86),(-.95,.7,.92),(.55,.7,.9),(1.55,.68,.82),(1.74,.66,.62),(1.72,.64,.35))]
+             for s in (-1,1)],tone)
+    for s in (-1,1):
+        side = [(-1.72,.66,.35),(1.72,.64,.35),(1.74,.66,.62),(1.55,.68,.82),(.55,.7,.9),(-.95,.7,.92),(-1.62,.7,.86),(-1.76,.7,.62)]
+        q.face([(u,s*y,z) for u,y,z in side][::-s],tone)
+        for u in (-1.1,1.12):
+            q.tube((u,s*.6,.29),(u,s*.735,.29),.29,'Rubber',n=8)
+            q.tube((u,s*.735,.29),(u,s*.75,.29),.15,'Steel',n=6)
+        q.face([(u,s*y,z) for u,y,z in ((-1.2,.69,.92),(.62,.69,.92),(.16,.56,1.36),(-.86,.56,1.36))][::-s],'Smoke glass')
+        q.tube((1.7,s*.46,.68),(1.78,s*.46,.68),.13,'Amber',n=6)
+        q.block(-1.765,s*.52,.66,.04,.2,.14,'Signal red')
+    q.face([(-1.2,.69,.92),(-1.2,-.69,.92),(-.86,-.56,1.36),(-.86,.56,1.36)],'Smoke glass')
+    q.face([(.62,-.69,.92),(.62,.69,.92),(.16,.56,1.36),(.16,-.56,1.36)],'Smoke glass')
+    q.block(-.35,0,1.385,1.14,1.18,.055,roof)
+    for s in (-1,1):
+        q.block(-.36,s*.66,1.12,.07,.05,.42,roof)
+    q.block(1.77,0,.4,.07,1.36,.12,'Steel')
+    q.block(-1.79,0,.4,.07,1.36,.12,'Steel')
+
+
+def golden_rider():
+    """The gilded king of the Neustadt, his horse rearing on a tall plinth, riding away from the old town."""
+    b = city_parts()
+    q = on_grass(b,*rider_at,-2.3,.98)
+    plinth = [(1.95,1.35,-.4),(1.95,1.35,.28),(1.65,1.05,.3),(1.65,1.05,.62),(1.42,.86,.64),(1.3,.74,.95),(1.15,.62,1.25),(1.1,.6,3.2),(1.36,.78,3.5),(1.36,.78,3.72)]
+    rings(q,[[(-x,-w,z),(x,-w,z),(x,w,z),(-x,w,z)] for x,w,z in plinth],'Pillnitz stone')
+    for s in (-1,1):
+        q.block(0,s*.61,2.2,1.5,.05,1.1,'Carved stone')
+    g,z = 'Gold leaf',3.72
+    f = Plot(q,-.1,0,z,0.,1.12)
+    # The horse stands on its hind legs, the tail touches the plinth.
+    path = ((-.78,.98,.3,.3),(-.62,1.02,.4,.42),(-.3,1.22,.38,.42),(.05,1.45,.36,.42),(.36,1.72,.36,.44),(.56,1.98,.28,.38),(.68,2.3,.19,.27),(.78,2.6,.15,.22),(.92,2.78,.13,.18))
+    rows = []
+    for i,(x,h,w,t) in enumerate(path):
+        (a,c),(e,d_) = (path[max(0,i-1)][:2],path[min(len(path)-1,i+1)][:2])
+        l = sqrt((e-a)**2+(d_-c)**2)
+        nx,nz = -(d_-c)/l,(e-a)/l
+        rows.append([(x+nx*t*sin(p),w*cos(p),h+nz*t*sin(p)) for p in (2.*pi*j/8 for j in range(8))])
+    f.strip(rows,g,True)
+    f.face(rows[0][::-1],g)
+    f.tube((.86,0,2.8),(1.32,0,2.5),.15,g,.09,6)
+    for s in (-1,1):
+        f.tube((.84,s*.08,2.9),(.86,s*.1,3.12),.05,g,.01,4)
+        f.pipe([(-.62,s*.26,.95),(-.36,s*.28,.52),(-.62,s*.28,.26),(-.52,s*.28,0)],.1,g,5)
+        f.pipe([(.5,s*.2,1.72),(.98,s*.22,1.78+.12*s),(1.02,s*.22,1.36+.12*s)],.08,g,5)
+    f.pipe([(-.95,0,1.14),(-1.22,0,.96),(-1.28,0,.45),(-1.12,0,.02)],.11,g,5)
+    # Rider in scale armour, wig and baton.
+    rounds(f,[(-.08,0,1.6,.26,.32),(-.1,0,1.9,.2,.24),(-.06,0,2.3,.22,.32),(-.06,0,2.48,.1,.12)],g,7)
+    rounds(f,[(-.04,0,2.46,.15,.17),(-.03,0,2.68,.17,.18),(-.03,0,2.86,.1,.1)],g,7)
+    for s in (-1,1):
+        f.pipe([(-.05,s*.26,1.66),(.24,s*.42,1.36),(.12,s*.44,.94),(.28,s*.44,.9)],.09,g,5)
+    f.pipe([(-.05,-.3,2.32),(.2,-.5,2.05),(.48,-.42,2.3)],.075,g,5)
+    f.tube((.4,-.46,2.2),(.62,-.36,2.55),.035,g,n=4)
+    f.pipe([(-.05,.3,2.32),(.12,.4,2.),(.42,.16,2.05)],.075,g,5)
+    r = Random(1732)
+    # A round bed, four benches and people who look up at him.
+    for i in range(60):
+        a,w = 2.399*i,3.1+1.15*((i*7)%10)/10.
+        x,d = w*cos(a),w*sin(a)*.94
+        bloom(q,x,d,level_in(q,x,d)+.2,.24,('c93f30','f5c43b','fdf0cf','6f8f3a','c93f30')[i%5])
+    for i in range(22):
+        a = 2.*pi*i/22
+        Plot(q,4.7*cos(a),4.5*sin(a),level_in(q,4.7*cos(a),4.5*sin(a)),a+pi/2.).block(0,0,.14,1.3,.2,.34,'Moulding')
+    for i in range(5):
+        a = .35+2.*pi*i/5
+        x,d = 7.2*cos(a),7.2*sin(a)
+        f = Plot(q,x,d,level_in(q,x,d),0)
+        park_seat(f,0,0,0,a+pi)
+        for e in ((-.5,.3),(.1,),(),(-.6,0.,.55),(.4,-.2))[i]:
+            folk(f,-e*sin(a+pi),e*cos(a+pi),.5,a+pi+r.uniform(-.2,.2),'sit',r=r)
+    for x,d,a in ((5.6,-2.2,2.7),(5.9,-1.2,3.),(-5.9,2.4,-.3),(3.2,-6.,1.9),(2.2,-6.3,1.6)):
+        folk(q,x,d,level_in(q,x,d),a,r=r)
+    bicycle(q,8.2,-2.9,level_in(q,8.2,-2.9),1.,'2c6096')
+    drawn(b,'Goldener Reiter')
+    glow_at('Goldener Reiter',q,(6.4,-4.2,.9),4.4,.3,'ffcb80',(.2,0,6.))
+
+
+def sun_leaves(label,tones,power):
+    """Foliage with a little light of its own, so that no crown near the viewer turns into a dark lump."""
+    result = [foliage(label+' '+tone,tone) for tone in tones]
+    for m,tone in zip(result,tones):
+        shader = m.node_tree.nodes['Principled BSDF']
+        shader.inputs['Emission Color'].default_value = color(tone)
+        for frame,phase in moments:
+            gain = dict(day=.24,evening=.44,dawn=.31,night=.02,dusk=.09)[phase]
+            key(shader.inputs['Emission Strength'],'default_value',power*gain,frame)
+    return result
+
+
+# Middle of the crown, half its width and half its height as shares of the tree, boughs, leaves on
+# each and their size, bark, then the tones from the shade up to the light. Blossom comes last.
+kinds = {
+    'Linde':    (.63,.255,.36,42,44,.030,'Lime tree',('3c5a22','4f7029','658434','809b3d','a0b34e')),
+    'Kastanie': (.60,.30,.36,48,42,.032,'Trunk',('355426','47692a','5c7f32','74933b','8fa849')),
+    'Birke':    (.60,.185,.385,32,34,.025,'Birch bark',('5d7d33','7a993f','95ae4c','b3c161','c9cf7c')),
+    'Pappel':   (.55,.105,.455,42,42,.021,'Lime tree',('3f6029','56772f','6e8d38','87a045','a4b557')),
+    'Blutbuche':(.60,.27,.36,42,42,.030,'Trunk',('4b2730','65333a','7f4244','99564c','b0715a')),
+    'Weide':    (.62,.30,.36,40,34,.034,'Lime tree',('5f7a35','7a9443','94ab52','adbd66','c5cd7f')),
+}
+surface('Birch bark','ddd5c6',.7,texture=('6d655c',(5.,5.,22.),.003))
+
+# Where the trees of the near bank stand, in loose groups of two or three kinds, and their height.
+grove = (
+    # Poplars and limes along the left edge, behind the benches of the cinema.
+    ('Pappel',-19.,-54.6,5.8),('Pappel',-18.1,-55.8,6.3),('Pappel',-19.9,-56.6,5.4),('Linde',-16.6,-58.,3.6),('Birke',-15.7,-59.1,2.8),
+    # The left meadow.
+    ('Linde',-7.6,-69.6,3.8),('Birke',-6.3,-70.9,3.),('Kastanie',-8.9,-71.3,3.3),
+    ('Linde',-14.9,-73.4,4.),('Blutbuche',-13.4,-75.4,3.5),('Birke',-15.7,-75.9,3.2),
+    ('Kastanie',-12.9,-86.4,4.2),('Linde',-11.,-88.,3.7),('Kastanie',-7.2,-91.2,4.4),('Linde',-5.2,-92.8,3.8),('Birke',-8.7,-92.4,3.2),
+    # Chestnuts round the beer garden.
+    ('Kastanie',.2,-55.4,3.3),('Kastanie',-.1,-59.8,3.6),('Kastanie',2.7,-53.3,3.1),('Kastanie',5.4,-53.7,2.8),
+    # Below, on either side of the balloon.
+    ('Linde',-.6,-90.4,3.8),('Birke',.9,-91.4,3.1),('Kastanie',12.1,-89.4,4.3),('Linde',14.1,-88.2,3.5),('Birke',10.6,-88.2,2.9),
+    # Poplars where the road turns, limes and a copper beech inside the bend.
+    ('Pappel',20.4,-67.,5.9),('Pappel',21.6,-68.2,5.4),('Pappel',19.5,-68.7,5.),('Linde',22.9,-69.8,3.5),
+    ('Linde',12.7,-63.4,3.2),('Blutbuche',14.5,-64.6,3.5),('Birke',11.6,-64.9,2.6),
+    # Right of the bridge: willows and birches by the water, poplars at the edge.
+    ('Weide',17.5,-53.6,3.6),('Birke',15.7,-54.4,3.),('Birke',19.2,-55.4,2.7),('Weide',27.2,-51.8,3.4),
+    ('Pappel',29.7,-55.4,5.7),('Pappel',31.,-56.4,6.2),('Pappel',28.6,-57.2,5.2),('Linde',26.6,-58.6,3.6),('Linde',32.1,-60.,3.9),
+    # The lower right corner.
+    ('Kastanie',19.2,-80.8,4.4),('Linde',21.2,-82.2,3.7),('Birke',17.7,-82.4,3.1),('Linde',24.9,-78.6,3.8),('Birke',26.4,-80.,3.2),('Blutbuche',29.2,-82.8,4.),
+    ('Linde',17.4,-87.4,3.8),('Kastanie',24.4,-87.6,4.5),('Linde',26.4,-89.2,3.8),('Linde',30.6,-71.4,3.6),('Birke',31.6,-72.8,3.),
+)
+# Flowering shrubs that tie the groups to the ground: place, height and the tones of their blossom.
+blossoms = {'rose':('dc3d5c','ed7588','ffb199'),'lilac':('9b7cc0','b99ad6','d9c3ea'),'white':('fff8e6','fdeed2','ffffff'),'gold':('f7bb36','ffda61','ffe797')}
+thicket = (
+    (-15.5,-60.2,.8,'rose'),(-17.6,-58.9,.9,None),(-6.9,-72.2,.8,'lilac'),(-8.,-72.4,.7,None),(-14.2,-77.2,.9,'white'),(-12.4,-77.,.7,'rose'),
+    (-11.8,-88.6,.9,'rose'),(-6.2,-93.4,.8,'white'),(-.8,-56.9,.6,'white'),(-.9,-61.2,.7,'rose'),(.1,-92.6,.9,'gold'),(13.2,-90.2,.9,'rose'),(11.2,-89.9,.7,None),
+    (13.4,-65.9,.7,'white'),(15.4,-65.6,.6,'gold'),(20.8,-70.1,.8,'gold'),(22.3,-71.2,.8,None),(18.4,-56.4,.7,'lilac'),(16.6,-55.6,.6,None),
+    (29.9,-58.4,.9,'rose'),(27.4,-59.8,.8,'white'),(20.2,-83.3,.9,'lilac'),(18.5,-83.6,.8,None),(25.7,-81.3,.9,'white'),(18.6,-88.6,.8,None),
+    (25.4,-90.,.9,'rose'),(30.,-73.6,.8,'lilac'),(27.9,-52.9,.6,None),
+)
+
+
+def near_tree(leaf,wood,x,d,h,kind,r):
+    """A tree of many small leaves on boughs in a loose shell. Little grows inside, where no light reaches."""
+    mid,wide,tall,boughs,per,size,bark,tones = kinds[kind]
+    foot = Vector((x,d,bank_level(x,d)))
+    root = city.p(*foot)
+    along = lambda v: city.x*v.x+city.d*v.y+city.z*v.z
+    span = TreeSpan(*city_place(x,d),foot.z,leaf)
+    fork = foot+Vector((r.uniform(-.025,.025),r.uniform(-.025,.025),mid-.7*tall))*h
+    wood.tube(foot-Vector((0,0,.05*h)),foot.lerp(fork,.12),.027*h,bark,.02*h,8)
+    wood.tube(foot.lerp(fork,.12),fork,.02*h,bark,.015*h,7)
+    for i in range(6):
+        a = 2.399*i+r.uniform(-.2,.2)
+        end = foot+Vector((.66*wide*cos(a),.66*wide*sin(a),mid+tall*(.13*i-.36)))*h
+        knee = fork.lerp(end,.5)+Vector((0,0,.02*h))
+        wood.tube(fork,knee,.01*h,bark,.007*h,3)
+        wood.tube(knee,end,.007*h,bark,.002*h,3)
+    spin = r.uniform(0,6.)
+    weeping = kind=='Weide'
+    for i in range(boughs):
+        t = 1.-2.*(i+.5)/boughs
+        if weeping:
+            t = abs(t)**.7
+        a = 2.399*i+spin
+        ring_ = sqrt(1.-t*t)*(1.-.22*max(0.,t))
+        f = r.uniform(.72,1.)
+        c = root+along(Vector((wide*f*ring_*cos(a),wide*f*ring_*sin(a),mid+f*tall*t)))*h
+        shades = (2,3,3,4,4) if t>.45 else (1,2,3,3,4) if t>-.1 else (0,1,1,2) if t>-.6 else (0,0,1)
+        if weeping:
+            # Long whips that hang from the dome almost to the grass.
+            fall = r.uniform(.62,1.)*(mid+f*tall*t-.12)
+            for j in range(per+12):
+                s = (j+r.random())/(per+12)
+                p = c+along(Vector((.05*cos(a)*sin(pi*s)+r.uniform(-.022,.022),.05*sin(a)*sin(pi*s)+r.uniform(-.022,.022),-fall*s)))*h
+                angle = r.uniform(0,2.*pi)
+                way = along(Vector((.35*cos(angle),.35*sin(angle),-1.)))
+                leaf.leaf(p,p+way*h*size*r.uniform(1.,1.5),.32*size*h,angle+pi/2.,r.choice((1,2,3,3,4) if s<.6 else (0,1,2,3)),0.)
+            continue
+        for j in range(per):
+            angle = r.uniform(0,2.*pi)
+            way = Vector((cos(angle),sin(angle),r.uniform(-.8,1.05)))
+            stem = c+along(way)*h*r.uniform(.006,.05+.1*wide)
+            tip = stem+along(way)*h*size*r.uniform(.75,1.1)-Vector((0,0,.006*h))
+            leaf.leaf(stem,tip,r.uniform(.4,.55)*size*h,angle+pi/2.,r.choice(shades),h*.008)
+        if kind=='Kastanie' and t>-.35 and r.random()<.8:
+            # The white candles stand upright on the outer twigs.
+            p = c+along(Vector((.05*cos(a),.05*sin(a),.02)))*h
+            for g in range(3):
+                e = g*pi/3.+spin
+                side = along(Vector((cos(e),sin(e),0.)))*.011*h
+                top = p+Vector((0,0,.062*h))
+                leaf.face([p-side,p+side,top],len(tones))
+    span.finish()
+
+
+def city_place(x,d):
+    """Camera-local place of a point in the frame of the city."""
+    return origin[0]+x*cs-d*sn,origin[1]+x*sn+d*cs
+
+
+def near_trees():
+    r = Random(1893)
+    leaves = {}
+    for kind,row in kinds.items():
+        palette = sun_leaves('Elbwiesen '+kind,row[-1],.5)
+        if kind=='Kastanie':
+            palette += sun_leaves('Elbwiesen Kerzen',('fbf3df',),.4)
+        leaves[kind] = Batch(palette)
+    wood = city_parts()
+    for kind,x,d,h in grove:
+        near_tree(leaves[kind],wood,x,d,h,kind,r)
+    drawn(wood,'Elbwiesen • Stämme')
+    tones = ('4a6a2c','6a8a38','8aa649','a5b95c')
+    colours = [c for row in blossoms.values() for c in row]
+    bush = Batch(sun_leaves('Elbwiesen Busch',tones,.45)+sun_leaves('Elbwiesen Blüte',colours,.3))
+    along = lambda v: city.x*v.x+city.d*v.y+city.z*v.z
+    for x,d,h,flower in thicket:
+        z = bank_level(x,d)
+        span = TreeSpan(*city_place(x,d),z,bush)
+        root = city.p(x,d,z)
+        for i in range(170 if flower else 240):
+            a,t = 2.399*i,(i+.5)/240
+            p = Vector((.95*sqrt(t)*cos(a),.72*sqrt(t)*sin(a),.98*sqrt(max(0.,1.-t))*r.uniform(.72,1.)))*h
+            w = r.uniform(0,2.*pi)
+            way = Vector((cos(w),sin(w),r.uniform(-.2,.9)))
+            s = root+along(p)
+            bush.leaf(s,s+along(way)*.15*h,.048*h,w+pi/2.,min(3,max(0,int(4.*p.z/h+r.uniform(-1.2,.8)))),.02*h)
+        if flower:
+            first = len(tones)+colours.index(blossoms[flower][0])
+            for i in range(110):
+                a,t = 2.399*i+1.,(i+.5)/110
+                p = Vector((.99*sqrt(t)*cos(a),.76*sqrt(t)*sin(a),1.02*sqrt(max(0.,1.-t))+.03))*h
+                s = root+along(p)
+                w = r.uniform(0,2.*pi)
+                side = along(Vector((cos(w),sin(w),r.uniform(-.2,.3))))*.055*h
+                up_ = along(Vector((-.4*sin(w),.4*cos(w),1.)))*.05*h
+                bush.face([s-side,s+up_,s+side,s-up_],first+r.randrange(3))
+        span.finish()
+    for kind,batch in leaves.items():
+        batch.flush('Crown clusters • Elbwiesen '+kind)['breeze'] = .34
+    bush.flush('Crown clusters • Elbwiesen Sträucher')['breeze'] = .3
+
+
+def hay_meadow():
+    """Tufts and flower heads where the meadow is mown late, clear of the paths, the blankets and the trees."""
+    r = Random(715)
+    grass = Batch(sun_leaves('Elbwiesen Halm',('5c7a31','7d9a42','a5b257','cdbb73','e0cf94'),.35)+
+                  sun_leaves('Elbwiesen Blume',('fff8e4','ffd84d','dd4433','7f72c4'),.3))
+    way = lambda d,line: float(np.interp(-d,[-v[0] for v in line],[v[1] for v in line]))
+    held = [(x,d,.62) for x,d,*_ in picnics]+[(x,d,.2) for _,x,d,_ in grove]+[(x,d,.5) for x,d,*_ in thicket]
+    n = 0
+    while n<1900:
+        x,d = r.uniform(-26.5,38.),r.uniform(-97.,-62.)
+        if unmown(x,d,shore(x)-d)<.12 or abs(course(x,d)[1])<1.7 or abs(x-way(d,descent))*.86<.62 or abs(x-way(d,slant))*.72<.56:
+            continue
+        if any((x-a)**2+(d-b)**2<c*c for a,b,c in held):
+            continue
+        n += 1
+        z = bank_level(x,d)
+        h = r.uniform(.2,.42)
+        tone = min(4,max(0,int(r.gauss(2.2,1.1))))
+        for k in range(4):
+            a = 2.4*k+r.random()
+            lean,tall = r.uniform(.15,.6),h*r.uniform(.6,1.)
+            foot = city.p(x+.05*cos(a),d+.05*sin(a),z-.03)
+            tip = city.p(x+(.05+lean*h)*cos(a),d+(.05+lean*h)*sin(a),z+tall)
+            grass.leaf(foot,tip,.022,a+pi/2.-radians(turn),max(0,min(4,tone+r.choice((-1,0,0,1)))),.02)
+            if k==0 and r.random()<.6:
+                s = .045
+                bud = 5+r.choice((0,0,1,1,2,3))
+                grass.face([tip+city.x*s,tip+city.d*s+city.z*.02,tip-city.x*s,tip-city.d*s+city.z*.03],bud)
+    grass.flush('Ground cover • Elbwiesen')
+
+
+# The gravel spit that low water lays bare below the bridge, from its hooked tip to the bank on the
+# right: middle line, half width and height.
+spit = ((18.9,-38.7,.1,.0),(19.5,-37.4,.42,.12),(20.8,-36.3,.8,.24),(22.9,-35.5,1.15,.33),(25.6,-35.2,1.5,.4),(28.6,-35.6,1.85,.46),
+        (32.,-36.6,2.2,.52),(36.,-38.2,2.6,.56),(41.,-40.6,3.,.6))
+
+
+def along_spit(s):
+    """Middle, half width, height and direction at s, counted in points of the list."""
+    i = min(len(spit)-2,int(s))
+    t = s-i
+    p,q,u,v = (Vector(spit[max(0,min(len(spit)-1,i+k))]) for k in (0,1,-1,2))
+    at = lambda t: .5*(2.*p+(q-u)*t+(2.*u-5.*p+4.*q-v)*t*t+(3.*p-u-3.*q+v)*t**3)
+    a,b = at(t),at(t+.02)
+    return a,atan2(b[1]-a[1],b[0]-a[0])
+
+
+spine = [along_spit(.1*i) for i in range(81)]
+
+
+def spit_level(x,d):
+    """Height of the gravel, below the water beside it."""
+    p = min((v for v,_ in spine),key=lambda v: (v[0]-x)**2+(v[1]-d)**2)
+    s = sqrt((p[0]-x)**2+(p[1]-d)**2)/p[2]
+    return p[3]-(p[3]+.02)*s**1.8 if s<1. else -.02-.34*(s-1.)*p[2]
+
+
+def gravel_spit():
+    """Pebbles, reeds and a willow bush, and the anglers who have rowed over."""
+    surface('Elbkiesel','cdbb96',.86,texture=('8f7d62',(7.,7.,7.),.03))
+    places = []
+    def ground(i,j):
+        p,a = spine[i]
+        s = 2.3*(j/14.-.5)
+        ragged = 1.+.09*sin(1.1*i+2.*(s>0))+.07*sin(.43*i)
+        x,d = p[0]-p[2]*s*ragged*sin(a),p[1]+p[2]*s*ragged*cos(a)
+        z = p[3]-(p[3]+.02)*abs(s)**1.8 if abs(s)<1. else -.02-.4*(abs(s)-1.)*p[2]
+        places.append((x,d,abs(s)))
+        return city.p(x,d,z+.03*sin(2.7*x+1.3*d)*sin(3.1*d)*max(0.,1.-abs(s)))
+    p = Plan(grid_mesh('Gravel',80,14,ground,'Elbkiesel'),places)
+    x,d,s = p.axes
+    fine = p.noise(5.,5.)
+    p.paint('8b7c62',(s+(fine-.5)*.3).above(.8,.14)*.8)
+    p.paint('e3d5b3',(s+(fine-.5)*.5).near(.55,.12,.16)*.6)
+    grass = (p.noise(.9,1.6,3.)+(x-27.)*.03-s*.22).above(.5,.09)
+    p.paint('8ba24f',grass*.85)
+    p.paint('6c8639',grass*fine.below(.47,.12)*.6)
+    p.finish()
+    b = city_parts()
+    r = Random(39)
+    at = lambda x,d,a=0.,k=1.: Plot(b,x,d,spit_level(x,d),a,k*scale_at(d))
+    def across(i,s):
+        """A place on the spit: i along its middle line, s from the river side (1) to the backwater (-1)."""
+        p,a = spine[i]
+        return p[0]-p[2]*s*sin(a),p[1]+p[2]*s*cos(a)
+    for i in range(52):
+        q = at(*across(r.randrange(8,72),r.uniform(-.95,.95)),r.uniform(0,3.))
+        s = r.uniform(.2,.6)
+        rounds(q,[(0,0,-.1,s,.7*s),(.02,0,.24*s,.9*s,.62*s),(.03,.02,.5*s,.5*s,.36*s)],r.choice(('b7a88c','cdbd9d','9c907d')),5)
+    # Three anglers with their rods out over the river, a folding chair, a green umbrella and the boat.
+    for i,s,a,pose in ((20,.5,2.,'stand'),(37,.45,1.6,'sit'),(52,.5,1.25,'stand')):
+        x,d = across(i,s)
+        q = at(x,d,a)
+        z = .42 if pose=='sit' else 0.
+        folk(q,0,0,z,0.,pose,coat=r.choice(('5c7345','6b6a4a','37476a')),hat=r.choice(('4a5a38','8a6a45')),hands=((.3,-.1,.62),(.34,.1,.66)),r=r)
+        if pose=='sit':
+            q.block(-.02,0,.38,.5,.5,.07,'2f6a55')
+            for s in (-1,1):
+                q.tube((-.25,s*.22,0),(.22,s*.22,.38),.03,'Steel',n=3)
+        q.pipe([(.5,0,1.05+.4*z),(2.6,.05,2.4),(4.6,.12,3.05)],.035,'Rubber')
+        q.tube((4.6,.12,3.05),(7.4,.2,-.1-spit_level(x,d)/q.k),.012,'fbf7ec',n=3)
+        q.block(-.7,.5,.2,.5,.34,.36,r.choice(('2c6096','3f8068')))
+    q = at(*across(38,.12))
+    shade_of(q,0,0,0,1.7,2.5,('4f7043','6f9450'))
+    q = at(*across(29,-.42),2.75)
+    rowing_boat(q,'2f6a55')
+    folk(at(*across(31,.1),.4),0,0,0,0.,r=r)
+    dog(at(*across(25,.1),.3),0,0,0,0.,'8a5a35')
+    # A fire of driftwood in a ring of stones, somebody on a log beside it.
+    q = at(*across(45,-.3),.3)
+    q.tube((-1.1,-.9,.2),(1.,-1.1,.2),.2,'a59a87',n=6)
+    folk(q,-.4,-1.,.4,pi/2.,'sit',r=r)
+    folk(q,.4,-1.,.4,pi/2.+.3,'sit',r=r)
+    for i in range(6):
+        a = i*pi/3.
+        rounds(q,[(.5*cos(a),.5*sin(a),0,.16,.16),(.5*cos(a),.5*sin(a),.2,.1,.1)],'9c907d',4)
+    rounds(q,[(0,0,0,.26,.26),(.03,0,.3,.16,.16),(.0,.03,.62,.03,.03)],'Amber',5)
+    for i,s,a in ((13,.1,.4),(9,-.2,2.6),(58,-.5,.2)):
+        q = at(*across(i,s),a)
+        spindle(q,[(-.36,0,.2,.02,.02),(-.12,0,.24,.11,.1),(.1,0,.28,.1,.11),(.22,0,.36,.05,.05)],'fbf8f0',5)
+        q.tube((.2,0,.36),(.36,0,.35),.03,'e4ab3a',.01,3)
+    heron(Plot(b,20.4,-38.2,-.04,.6,scale_at(-38.)),0,0,0,0.)
+    drawn(b,'Kiesbank • Angler')
+    reeds = Batch(sun_leaves('Elbwiesen Schilf',('6d7f3a','8f9a4a','b3ad62','cfc083'),.4))
+    # Reeds on the side of the backwater and in tufts along the near bank.
+    stands = [(*across(i,s),n,w) for i,s,n,w in ((26,-1.02,26,.4),(33,-1.05,40,.5),(41,-1.,34,.55),(56,-1.02,60,.8),(66,-1.,60,.9),(48,1.02,26,.45))]
+    stands += [(x,shore(x)+.05,n,w) for x,n,w in ((-24.4,40,.7),(-18.6,26,.5),(-3.6,30,.6),(11.,26,.5),(15.4,40,.8),(19.6,34,.6),(24.4,44,.9),(29.6,50,1.))]
+    for x0,d0,n,w in stands:
+        for j in range(n):
+            x,d = x0+r.gauss(0.,w),d0+r.gauss(0.,.13)
+            z = max(-.1,spit_level(x,d) if d>shore(x)+1.5 else bank_level(x,d))
+            for i in range(3):
+                a = r.uniform(0,2.*pi)
+                h = r.uniform(.36,.7)
+                p,tip = city.p(x,d,z-.03),city.p(x+.12*cos(a),d+.12*sin(a),z+h)
+                reeds.leaf(p,tip,.02,a,r.randrange(4),.0)
+    bush = Batch(sun_leaves('Elbwiesen Weidicht',('5f7a35','7a9443','94ab52','adbd66'),.45))
+    for i,s,h in ((55,-.5,1.5),(60,-.15,2.3),(63,-.55,1.7),(68,-.2,2.7),(72,-.5,2.1),(34,-.62,.9)):
+        x,d = across(i,s)
+        span = TreeSpan(*city_place(x,d),.1,bush)
+        for i in range(round(480*h)):
+            a,t = r.uniform(0,2.*pi),r.random()
+            p = Vector((.52*sqrt(t)*cos(a),.46*sqrt(t)*sin(a),.12+.88*(1.-t)**.6*r.uniform(.55,1.)))*h
+            w = r.uniform(0,2.*pi)
+            s = city.p(x+p.x,d+p.y,spit_level(x,d)+p.z)
+            bush.leaf(s,s+Vector((.5*cos(w),.5*sin(w),r.uniform(.1,1.)))*.17,.024,w,min(3,int(4.*p.z/h*r.uniform(.6,1.1))),.01)
+        span.finish()
+    reeds.flush('Crown clusters • Elbwiesen Schilf')['breeze'] = .5
+    bush.flush('Crown clusters • Elbwiesen Weidicht')['breeze'] = .34
+
+
+def on_the_river():
+    """What is under way between the old town and the meadows."""
+    def launched(name,build,x,d,a,k,*rest):
+        b = city_parts()
+        q = afloat(b,x,d,a,k)
+        p = build(q,*rest)
+        drawn(b,name)
+        return q,p
+    r = Random(1836)
+    x,d,a = -2.3,-15.4,19.
+    size = 1.03
+    f = scaled(city.child(x,d,.0,a,name='Raddampfer unter Dampf'),size)
+    paddle_steamer(f,Random(1926),True)
+    wash('Elbe • Kielwasser des Dampfers',x,d,radians(a),10.7,1.45,76,1.2,.8,.36,True,1.7)
+    u = -.54*size
+    bd.plume('Raddampfer unter Dampf',*city_place(x+u*cos(radians(a)),d+u*sin(radians(a))),2.6*size,1.75,mouth=.15,lean=-1.05,
+             wide=.2,haze=.05,seed=4,paint=False)
+    a = radians(-41.)
+    q,p = launched('Elbfähre',elbe_ferry,-17.4,-23.4,a,1.16,r)
+    cloth('Elbfähre • Flagge',q,p,1.7,1.05,pi-.5,saxon)
+    wash('Elbe • Kielwasser der Fähre',-17.4,-23.4,a,3.8,1.25,34,.75,.8,.6,False,1.4)
+    glow_at('Fähre',q,(-4.,0,2.4),1.1,.25,'ffc37c')
+    a = radians(187.)
+    q,p = launched('Motorboot',motor_yacht,27.2,-10.4,a,1.12,r)
+    cloth('Motorboot • Flagge',q,p,1.3,.8,.25,german)
+    wash('Elbe • Kielwasser des Motorboots',27.2,-10.4,a,2.7,.86,34,.66,1.,.9,False,1.5)
+    launched('Schlauchboot • Floßfahrt',raft,-1.7,-33.6,.38,1.3,r)
+    for x,d,a,tone,crew in ((21.6,-24.2,2.62,'c93f30',2),(24.1,-26.4,2.75,'2f6a55',3),(-10.8,-34.6,.33,'2c6096',2)):
+        launched('Kanu',canoe,x,d,a,1.2,tone,crew,r)
+        wash('Elbe • Kielwasser eines Kanus',x,d,a,1.3,.25,9,.32,.9,.7)
+    b = city_parts()
+    q = afloat(b,-23.6,-16.6,.3)
+    river_buoy(q)
+    for x,d,a in ((3.6,-43.2,2.5),(4.5,-43.9,2.9),(2.9,-44.4,2.2),(15.9,-41.6,.5),(17.,-42.2,.2),(30.6,-39.9,2.7),(31.5,-40.5,3.)):
+        q = afloat(b,x,d)
+        swan(q,0,0,a,r.uniform(1.7,2.))
+    for i,(x,d,a) in enumerate(((-5.2,-42.3,2.),(-4.8,-42.9,2.3),(-5.7,-42.9,1.8),(5.2,-44.9,2.6),(5.7,-45.2,2.4),(16.4,-43.6,.8),(27.9,-39.2,.3),(28.5,-39.6,.1),(27.5,-39.9,.6))):
+        duck(afloat(b,x,d),0,0,a,i%2==0)
+    for x,d,z,a in ((-9.8,-20.6,1.2,.5),(-6.6,-24.2,1.7,2.6),(6.9,-30.3,1.35,.3),(20.4,-31.6,1.5,2.4),(23.9,-32.6,1.1,.7),(-14.8,-31.4,1.9,.9)):
+        gull(Plot(b,x,d,z,0.,scale_at(d)),0,0,0,a)
+    drawn(b,'Elbe • Schwäne und Möwen')
+    wash('Elbe • Strömung an der Tonne',-23.6,-16.6,pi,.5,.3,7,.24,1.2,1.4)
+
+
+def landing_stage():
+    """A pontoon by the meadow, where the ferry and the canoes put in."""
+    x = -6.75
+    a = heading(x,shore)
+    n = (-sin(a),cos(a))
+    b = city_parts()
+    r = Random(77)
+    k = scale_at(-44.)
+    q = Plot(b,x+1.25*n[0],shore(x)+1.25*n[1],0.,a,k)
+    q.block(0,0,.2,13.,4.6,.9,'Steel')
+    q.block(0,0,.69,13.3,4.9,.12,'Bright timber')
+    for u in (-6.,-2.2,2.2,6.):
+        for v in (-2.65,2.65):
+            q.vertical(u,v,-1.,2.6 if v>0 else 1.6,.17,'Dark timber',n=6)
+            q.vertical(u,v,2.6 if v>0 else 1.6,2.75 if v>0 else 1.75,.2,'Boat white',.08,6)
+    # A shelter with a glowing pane, a ring and a lamp.
+    q.block(-3.4,.9,3.1,4.2,2.1,.16,'Paddle trim')
+    for u in (-5.3,-1.5):
+        for v in (0.,1.8):
+            q.block(u,v,1.9,.12,.12,2.4,'Boat white')
+    q.face([(-5.2,1.75,1.4),(-1.6,1.75,1.4),(-1.6,1.75,2.8),(-5.2,1.75,2.8)],'Hatch pane')
+    q.block(-3.4,1.4,1.2,3.4,.45,.08,'Bright timber')
+    for u in (-4.5,-3.7,-2.5):
+        folk(q,u,1.35,1.24,-pi/2.+r.uniform(-.3,.3),'sit',r=r)
+    for u,v,e,h in ((-.3,.6,1.8,1.75),(.5,.9,1.4,1.75),(1.3,.4,2.,1.2),(2.6,1.2,1.5,1.75),(3.3,.9,1.7,1.75),(4.6,-.6,.3,1.75),(5.3,.6,1.2,1.75)):
+        folk(q,u,v,.75,e,h=h,r=r)
+    bicycle(q,1.9,-1.6,.75,.2,'c93f30')
+    # Railed gangway from the path.
+    for u in (3.6,5.2):
+        q.pipe([(u,-2.3,1.8),(u,-6.8,3.5)],.05,'Steel')
+        for i in range(5):
+            q.vertical(u,-2.3-1.1*i,.7+.41*i,1.8+.41*i,.04,'Steel',n=3)
+    q.face([(3.6,-7.4,2.45),(5.2,-7.4,2.45),(5.2,-2.2,.78),(3.6,-2.2,.78)],'Bright timber')
+    canoe(Plot(q,-.5,3.6,-.05,.05,1.),'e6ae3a',2,r)
+    rowing_boat(Plot(q,5.4,3.9,-.05,.2,1.),'2c6096')
+    drawn(b,'Anleger Neustadt')
+    glow_at('Anleger Neustadt',q,(-3.4,.4,2.7),1.5,.2,'ffbf74')
+
+
+def blanket(q,wide,deep,tone,trim=None):
+    """A cloth on the grass. Its corners follow the slope."""
+    def sheet(w,d,lift,m):
+        q.face([(x*w/2.,y*d/2.,level_in(q,x*w/2.,y*d/2.)+lift) for x,y in ((-1,-1),(1,-1),(1,1),(-1,1))],m)
+    sheet(wide,deep,.1,tone)
+    if trim:
+        sheet(wide*.72,deep*.68,.14,trim)
+
+
+# Place, direction, how many people, the colours of the cloth and what lies beside it.
+picnics = (
+    (-4.2,-58.6,.4,4,'c93f30','f6efe1','dog'),(-2.7,-61.4,1.6,3,'2c6096','86acc2',''),(-8.4,-61.6,.3,3,'e6ae3a','f6efe1','bike'),
+    (-11.6,-64.4,1.1,2,'3f8068','f6efe1',''),(3.2,-66.4,.5,4,'dd8f9c','f6efe1','bike'),(1.4,-72.3,.2,3,'e6ae3a','c93f30','dog'),
+    (7.3,-70.6,2.,2,'86acc2',None,''),(12.6,-57.4,.7,3,'c93f30','f6efe1',''),(17.2,-59.4,1.4,4,'2c6096','f6efe1','bike'),
+    (20.9,-57.6,.2,3,'f6efe1','c93f30',''),(25.1,-61.9,.8,3,'3f8068','eadcbd','dog'),(27.8,-66.4,1.9,2,'c93f30','e6ae3a',''),
+    (15.6,-78.4,.4,3,'e6ae3a','f6efe1','bike'),(6.6,-86.2,1.2,3,'86acc2','f6efe1',''))
+
+
+def picnic(b,x,d,a,people,tone,trim,r,extra=''):
+    q = on_grass(b,x,d,a)
+    blanket(q,2.9+.5*(people>3),2.3,tone,trim)
+    for i in range(people):
+        e = i*2.*pi/people+r.uniform(-.3,.3)
+        u,v = 1.25*cos(e),.95*sin(e)
+        folk(q,u,v,.14+level_in(q,u,v),e+pi+r.uniform(-.5,.5),'ground',1.25 if i==people-1 and people>2 else 1.75,r=r)
+    q.block(.12,.1,.3,.5,.34,.28,'c98a45')
+    q.vertical(-.3,.22,.14,.5,.06,'2f6b58',.03,5)
+    if people>2:
+        # A lantern for later on.
+        q.vertical(.5,-.3,.14,.44,.1,'Bulb',n=5)
+        q.vertical(.5,-.3,.44,.5,.13,'Rubber',.04,5)
+    if 'dog' in extra:
+        dog(q,2.4,-.6,level_in(q,2.4,-.6),2.6,'d9c49b')
+    if 'bike' in extra:
+        bicycle(q,-3.1,.5,level_in(q,-3.1,.5),1.2,'2c6096')
+        bicycle(q,-3.5,.1,level_in(q,-3.5,.1),1.35,'c93f30')
+
+
+def flock(b,r):
+    """Sheep that keep the meadow short, with the shepherd and his dog."""
+    for i in range(24):
+        a,t = 2.399*i,sqrt((i+.6)/24)
+        x,d = -7.9+2.5*t*cos(a)+r.uniform(-.2,.2),-81.4+1.7*t*sin(a)+r.uniform(-.2,.2)
+        q = on_grass(b,x,d,r.gauss(.5,.7),1.12 if i%4 else .8)
+        wool = r.choice(('f4ecdb','eadfc8','f7f1e4','d9ccb1'))
+        spindle(q,[(-.62,0,.62,.08,.1),(-.5,0,.64,.27,.27),(-.1,0,.66,.33,.33),(.36,0,.68,.27,.28),(.5,0,.72,.12,.14)],wool,6)
+        grazing = r.random()<.65
+        f = Vector((.86,0,.26 if grazing else .98))
+        q.tube((.42,0,.74),f,.13,wool if i%5 else '4a3d33',.085,5)
+        q.tube(f,f+Vector((.17,0,-.12)),.09,'4a3d33' if i%3 else 'e6dac2',.05,5)
+        for u in (-.36,.3):
+            for s in (-1,1):
+                q.tube((u,s*.15,.45),(u,s*.15,-.03),.04,'4a3d33',n=3)
+    q = on_grass(b,-5.,-83.1,2.4)
+    folk(q,0,0,0,0.,coat='4d5a45',legs='473d3a',hat='6b5a40',hands=((.34,-.16,.62),(.06,.15,.5)),r=r)
+    q.tube((.6,-.3,-.05),(.6,-.3,1.75),.03,'Dark timber',n=3)
+    dog(on_grass(b,-5.7,-79.6,-2.7),0,0,0,0.,'2b2723')
+
+
+def ice_cream(b,r):
+    """A little van with an awning and a cone on its roof, and a queue that reaches the path."""
+    q = on_grass(b,-4.5,-65.4,.32)
+    q.block(-.2,0,1.32,3.9,1.95,1.75,'a9d6c6')
+    q.block(-.2,0,2.24,4.1,2.1,.1,'fff4dc')
+    q.block(2.1,0,1.,.9,1.9,1.1,'a9d6c6')
+    q.face([(1.76,-.86,1.56),(1.76,.86,1.56),(1.76,.86,2.1),(1.76,-.86,2.1)][::-1],'Smoke glass')
+    q.face([(-1.6,-.985,1.2),(.9,-.985,1.2),(.9,-.985,2.05),(-1.6,-.985,2.05)],'Hatch pane')
+    q.block(-.35,-1.12,1.14,2.7,.32,.07,'fff4dc')
+    for i in range(6):
+        u0,u1 = -1.75+.47*i,-1.28+.47*i
+        q.face([(u0,-1.95,1.98),(u1,-1.95,1.98),(u1,-.98,2.2),(u0,-.98,2.2)],'Cloth red' if i%2 else 'Cloth cream')
+        q.face([(u0,-1.95,1.8),(u1,-1.95,1.8),(u1,-1.95,1.98),(u0,-1.95,1.98)],'Cloth red' if i%2 else 'Cloth cream')
+    for u in (-1.35,1.75):
+        for s in (-1,1):
+            q.tube((u,s*.8,.34),(u,s*1.,.34),.34,'Rubber',n=8)
+    q.tube((-.9,0,2.3),(-.9,0,3.2),.06,'d9a45c',.34,7)
+    for z,k,m in ((3.32,.4,'f7b6c0'),(3.68,.31,'fff4dc'),(3.98,.2,'8a5a3c')):
+        rounds(q,[(-.9,0,z-.2,.6*k,.6*k),(-.9,0,z,k,k),(-.9,0,z+.22,.45*k,.45*k)],m,6)
+    for u,v,a,h in ((-.7,-1.75,pi/2.,1.75),(-.2,-2.5,pi/2.,1.3),(.3,-2.7,pi/2.+.2,1.75),(-.1,-3.5,pi/2.,1.75),(.2,-4.3,pi/2.-.2,1.2),(.7,-4.4,pi/2.,1.75),(-2.9,-2.6,-.6,1.75),(-2.3,-3.1,2.4,1.3)):
+        folk(q,u,v,level_in(q,u,v),a,h=h,r=r)
+    for u,v in ((2.9,-3.4),(4.6,-1.6)):
+        f = Plot(q,u,v,level_in(q,u,v))
+        f.vertical(0,0,0,.72,.05,'Steel',n=4)
+        f.vertical(0,0,.72,.78,.5,'Boat white',n=8)
+        shade_of(f,0,0,.7,1.35,1.75,('f7b6c0','Cloth cream'))
+        for a in (.4,2.6,4.5):
+            f.block(.95*cos(a),.95*sin(a),.42,.38,.38,.06,'Bright timber')
+            f.vertical(.95*cos(a),.95*sin(a),0,.4,.05,'Steel',n=3)
+            guest(f,.95*cos(a),.95*sin(a),.46,a+pi,r=r)
+
+
+def on_the_meadow():
+    """Who spends the evening on the Elbe meadows: along the water, on the cycle path and on the grass."""
+    r = Random(1896)
+    b = city_parts()
+    # Strollers on the path by the water, benches that look over at the old town.
+    for x,a,n in ((-23.2,0,2),(-20.4,pi,1),(-16.9,0,3),(-3.4,pi,2),(-1.2,0,2),(1.3,pi,1),(3.6,0,2),(5.,0,1),(12.2,pi,2),(13.7,0,2),(16.6,0,1),(19.,pi,3),(21.8,0,2),(24.2,pi,1),(26.9,0,2)):
+        d = shore(x)-1.8
+        q = on_grass(b,x,d,heading(x,shore)+a)
+        for i in range(n):
+            folk(q,r.uniform(-.3,.3),.62*(i-(n-1)/2.),0,r.uniform(-.15,.15),h=1.25 if i==2 else 1.75,r=r)
+    for x,seats in ((-21.7,(-.5,.2)),(-1.9,(-.6,0.,.55)),(2.5,(-.3,.35)),(14.8,(.1,)),(20.4,(-.55,-.05,.5)),(23.2,()),(25.6,(-.4,.3))):
+        q = on_grass(b,x,shore(x)-2.65,heading(x,shore)+pi/2.)
+        park_seat(q,0,0,0,0.)
+        for e in seats:
+            folk(q,0,e,.5,r.uniform(-.25,.25),'sit',r=r)
+    # Some sit in the grass on the edge, their feet towards the river.
+    for x,n in ((-24.6,2),(-9.6,2),(-.2,3),(4.2,2),(11.4,2),(17.8,2),(22.6,4),(28.3,2)):
+        for i in range(n):
+            u = x+.13*i
+            d = shore(u)-1.02
+            folk(on_grass(b,u,d,heading(u,shore)+pi/2.),0,0,.02,r.uniform(-.4,.4),'ground',r=r)
+    # The cycle path: riders both ways, two children behind their mother, runners.
+    for x,a,tone,coat in ((-21.2,0,'2c6096','e6ae3a'),(-3.2,0,'3f8068','c93f30'),(-2.55,0,'37476a','86acc2'),(3.1,pi,'e6ae3a','2c6096'),
+                          (12.6,0,'c93f30','fbf7ec'),(16.2,pi,'2c6096','df7139'),(21.7,0,'3f8068','f6efe1'),(26.1,pi,'37476a','e6ae3a')):
+        d = bikeway(x)+(.16 if a else -.16)
+        if abs(course(x,d)[1])<1.6:
+            continue
+        bicycle(on_grass(b,x,d,heading(x,bikeway)+a),0,0,0,0.,tone,coat)
+    for x,a in ((-17.6,0.),(-7.1,pi),(14.2,0.),(14.45,0.),(24.4,pi)):
+        folk(on_grass(b,x,bikeway(x),heading(x,bikeway)+a),0,0,0,0.,hands=((.22,-.13,.66),(.02,.14,.6)),r=r)
+    for x,d,a,n,tone,trim,extra in picnics:
+        picnic(b,x,d,a,n,tone,trim,r,extra)
+    for x,d,a in ((-1.6,-63.7,.5),(5.2,-64.6,2.4),(15.2,-61.7,.9),(22.9,-60.2,2.8),(10.2,-59.6,.3)):
+        q = on_grass(b,x,d,a)
+        lying(q,0,0,level_in(q,0,0)+.03,0.,r)
+    # Badminton, a football game and dogs with their people.
+    for x,d,a,h in ((-6.2,-65.1,.3,1.75),(-4.9,-64.8,3.4,1.75),(22.4,-63.6,.2,1.3),(23.1,-63.1,2.9,1.35),(23.4,-64.2,1.9,1.25),(24.,-63.5,3.6,1.75),(19.9,-62.2,.7,1.75),(9.3,-66.7,1.2,1.75)):
+        folk(on_grass(b,x,d,a),0,0,0,0.,h=h,hands=((.3,-.1,.85),(.05,.15,.6)) if h>1.7 else None,r=r)
+    bloom(on_grass(b,22.9,-63.7),0,0,.15,.15,'fbf7ec')
+    for x,d,a,tone in ((20.5,-62.5,.4,'8a5a35'),(8.8,-66.4,2.2,'2b2723'),(-9.4,-67.2,1.,'d9c49b')):
+        dog(on_grass(b,x,d,a),0,0,0,0.,tone)
+    # The kite lies ready in the grass, its tail laid out, the children wait for the wind.
+    q = on_grass(b,15.3,-56.3,.5,1.15)
+    tilt = lambda u,v,lift: (u,v,level_in(q,u,v)+lift)
+    for pts,m in ((((0,1.6),(-1.5,.3),(0,.1)),'c93f30'),(((0,1.6),(0,.1),(1.5,.3)),'f5c43b'),(((-1.5,.3),(0,-2.2),(0,.1)),'2c6096'),(((1.5,.3),(0,.1),(0,-2.2)),'3f8068')):
+        q.face([tilt(u,v,.12 if u else .42) for u,v in pts],m)
+    q.pipe([tilt(.25*sin(1.7*i),-2.2-.75*i,.06) for i in range(8)],.03,'fbf7ec')
+    for i in range(1,7):
+        u,v = .25*sin(1.7*i),-2.2-.75*i
+        q.face([tilt(u-.3,v-.1,.1),tilt(u-.3,v+.14,.12),tilt(u+.3,v-.1,.12),tilt(u+.3,v+.14,.1)],('c93f30','f5c43b','2c6096')[i%3])
+    for u,v,a,h in ((2.3,1.4,-2.4,1.3),(-2.2,.9,-.2,1.2),(4.6,2.2,-2.7,1.75),(5.1,1.3,-2.9,1.75)):
+        folk(q,u,v,level_in(q,u,v),a,h=h,r=r)
+    # Walkers on the two trodden ways, down to the lower meadow and across to the road.
+    for d,a,n in ((-60.3,0,2),(-68.2,pi,1),(-73.6,0,2),(-84.,pi,2)):
+        x = float(np.interp(-d,[-v[0] for v in descent],[v[1] for v in descent]))
+        q = on_grass(b,x,d,a-2.2)
+        for i in range(n):
+            folk(q,0,.62*(i-(n-1)/2.),0,r.uniform(-.2,.2),r=r)
+    flock(b,r)
+    ice_cream(b,r)
+    drawn(b,'Elbwiesen • Leben auf der Wiese')
+    # A tram ride away: small saloons on the causeway, one of them open to the evening.
+    b = city_parts()
+    for t,v,tone,way,roof in ((62.4,-.3,'8fb7c4',0.,'f4efe4'),(69.8,.31,'e9dcb8',pi,'e9dcb8'),(83.6,-.3,'d9a08a',0.,'f4efe4')):
+        x,d,a = street(t,v)
+        little_car(Plot(b,x,d,high+.055,a+way,.212),tone,roof)
+    drawn(b,'Kleine Zweitakter')
+
+
+def road_lights():
+    for i in range(2,23,2):
+        for s in (-1,1):
+            lamp(bridge.child(*road(55.391+1.721*i,.919*s)),.864,False,i%8==0)
+    for i,x in enumerate((-21.,-17.,-2.7,3.4,12.8,17.,21.2,25.4)):
+        lamp(city.child(x,shore(x)-2.35,bank_level(x,shore(x)-2.35)),.98,False,False)
 
 
 def near_bank():
-    rng = Random(1721)
-    surface('Elbwiesen','91ae56',.849,texture=('45562c',(3.,6.,11.),.086))
-    f = city.child(name='Königsufer')
-    def turf(i,j):
-        x = (i-112)*.526
-        d = shore(x)-.569*(156-j)
-        return city.p(x,d,bank_level(x,d))
-    grid_mesh('Field',224,156,turf,'Elbwiesen')
-    p = f.child(name='Road bed')
-    promenade = f.child(name='Marble tiles • Königsufer')
-    for j in range(224):
-        xa,xb = (j-112)*.526,(j-111)*.526
-        a,b = shore(xa),shore(xb)
-        for i in range(2):
-            z,t,tone = ((-.336,.511,'Quay wall'),(.511,.559,'Pale courses'))[i]
-            f.face([(xb,b,z),(xa,a,z),(xa,a,t),(xb,b,t)],tone)
-        f.face([(xa,a-.177,.557),(xb,b-.177,.557),(xb,b,.557),(xa,a,.557)],'Moulding')
-        p.face([(xa,a-1.763,.557),(xb,b-1.763,.557),(xb,b-.674,.557),(xa,a-.674,.557)],
-               'Pavement')
-        if abs(course(xa,a-.657)[1])>1.1:
-            for y in (.591,1.847):
-                promenade.face([(xa,a-y-.044,.549),(xb,b-y-.044,.549),
-                                  (xb,b-y+.044,.549),(xa,a-y+.044,.549)],'Pale courses')
-    for j in range(20):
-        x = (j-10)*3.514
-        d = shore(x)
-        if abs(course(x,d-.6)[1])<1.737:
-            continue
-        heading = atan2(shore(x+.31)-shore(x-.31),.62)
-        q = f.child(x,d-.349,.543,turn=180.+heading*180./pi)
-        bench(q)
-        if not j%3:
-            visitor(q.child(z=.073),rng,.203,True)
-        if j%2:
-            lamp(q.child(x=.631),.843,False,True)
-    for j in range(47):
-        x = rng.uniform(-29.,31.)
-        d = shore(x)-rng.uniform(.743,1.714)
-        if abs(course(x,d)[1])>1.789:
-            visitor(f.child(x,d,.559,rng.choice((-86.,81.))),rng)
-    # Groups of mature limes and young river birches frame the reflection.
-    for j in range(121):
-        d = rng.uniform(-106.731,-55.143)
-        x = rng.uniform(-31.774,29.419)+.097*(-d-41.)
-        if abs(world(x,d)[0])>29.:
-            continue
-        if abs(course(x,d)[1])<1.994 or d>shore(x)-4.137:
-            continue
-        h = rng.uniform(1.33,3.579)
-        linden(f.child(x,d,bank_level(x,d)),h,h*rng.uniform(.314,.439),rng,True)
-    for x in (-16.946,-14.371,-11.634,-4.817,-2.67,.544,3.136,5.263,13.071,16.831,19.273,22.734):
-        d = shore(x)-rng.uniform(2.379,3.873)
-        if abs(course(x,d)[1])>1.817:
-            h = rng.uniform(1.867,3.371)
-            linden(f.child(x,d,bank_level(x,d)),h,h*.363,rng,True)
-    for i in range(23):
-        p = 55.391+1.721*i
-        for s in (-1,1):
-            if i%2==1:
-                u,v,_ = road(p,1.614*s)
-                a = radians(-105.7)
-                x,d = 23.116+u*cos(a)-v*sin(a),2.386+u*sin(a)+v*cos(a)
-                linden(bridge.child(u,v,bank_level(x,d)),rng.uniform(1.917,2.817),.791,rng,True)
-            elif i>1:
-                lamp(bridge.child(*road(p,.919*s)),.864,False,i%4==0)
-    g = f.child(name='Ground cover • Elbwiesen')
-    for j in range(1734):
-        x = rng.uniform(-27.,38.)
-        d = rng.uniform(-97.,-51.)
-        if abs(course(x,d)[1])<1.24 or d>shore(x)-2.074:
-            continue
-        z = bank_level(x,d)
-        p = (x,d,z-.047)
-        h = rng.uniform(.117,.29)
-        a = rng.uniform(-pi,pi)
-        for k in range(5):
-            leaf(g,p,h*rng.uniform(.431,.917),h*.143,a+k*2.394,
-                 h*rng.uniform(.336,1.063),'Lime leaf %d'%rng.randint(2,6))
-        if not j%4:
-            mat = rng.choice(('White lime','Canary','Canary','Lilac','Carnation'))
-            for i in range(5):
-                u,a = h*.63,2.395*i
-                tip = (x+u*cos(a),d+u*sin(a),z+h)
-                g.face([(x-.033,d,z-.031),(x+.031,d,z-.023),tip],'Birch leaf 4')
-                g.lump(*tip,.039,.037,.051,mat,n=4,bands=2)
+    """The Elbe meadows of the Neustadt side on a summer evening."""
+    meadow_ground()
+    road_lights()
+    open_air_cinema()
+    beer_garden()
+    balloon()
+    golden_rider()
+    near_trees()
+    hay_meadow()
+    on_the_meadow()
+    gravel_spit()
+    landing_stage()
+    on_the_river()
 
 
 def launch(f,w,tone,house=False):
@@ -2079,6 +3537,291 @@ def landing():
     launch(f.child(2.613,-.883),1.917,'White paint')
 
 
+# The city behind the terrace: a flat basin by the river, then the slopes that climb towards the south.
+town = bd.City('Dresden',1206,near=16.,far=94.,top=.421,level=high-.03,turn=-.26,shrink=.4,cell=(9.2,7.6),
+               storey=.52,pitch=.4,street=.6,haze=(.03,.37),start=8.)
+lens = town.lens
+rising = np.polyfit((16.,24.,34.,46.,58.,70.,82.,94.),(.5042,.4837,.4636,.4487,.4386,.4312,.4253,.421),4)
+town.base = lambda d: town.level if d<16. else min(town.level,lens.at(.0,np.polyval(rising,min(d,94.)),d)[1])
+
+
+def meadow(d):
+    """The city ends here. To the left the Elbe comes down from Pirna between its meadows."""
+    return float(np.interp(d,(20.,24.,34.,46.,60.,80.,95.),(-60.,-36.,-28.,-25.5,-24.5,-24.,-23.4)))
+
+
+def beyond(x,d):
+    """Where the backdrop may build: behind the palaces of the terrace."""
+    x0,d0 = x-origin[0],d-origin[1]
+    return cs*d0-sn*x0>edge(cs*x0+sn*d0) and x>meadow(d)
+
+
+def district(x,d):
+    if ((x+16.)/9.5)**2+((d-55.)/8.)**2<1.:
+        return 'park'                       # Großer Garten
+    r = town.rng.random()
+    if d<28.:
+        return 'square' if r<.05 else 'old'
+    if d<50.:
+        blocks = .3 if x<-8. else .1
+        return 'estate' if r<blocks else 'park' if r<blocks+.08 else 'quarter'
+    if d<68.:
+        return 'villas' if x<-15. else 'estate' if r<.2 else 'park' if r<.3 else 'quarter'
+    if d<80.:
+        return 'villas' if r<.46 else 'park' if r<.7 else 'estate' if r<.8 else 'field' if r<.9 else 'quarter'
+    return 'villas' if r<.3 else 'copse' if r<.56 else 'field'
+
+
+def town_hall():
+    """Neues Rathaus: the clock tower with the golden man on its copper cap."""
+    b = city_parts()
+    wall,tone = bd.facade('dccba9',.36,.5,pane=(.46,.62),lit=.5),'d9c7a3'
+    for x,y,w,l,h in ((.0,1.3,6.,3.,1.8),(-2.4,-.3,1.3,1.1,2.),(2.4,-.3,1.3,1.1,2.)):
+        b.block(x,y,.5*h,w,l,h,wall)
+        frieze(b,x,y,[(h,w+.2,l+.2),(h+.75,w-.9,.14)],'8d4a3a')
+    b.block(.0,-.35,1.7,1.,1.,3.4,tone)
+    for a in (.0,pi/2.):
+        for u in (-.24,.0,.24):
+            x,y = (u,-.86) if not a else (.51,u-.35)
+            b.block(x,y,2.45,.11 if not a else .03,.03 if not a else .11,1.3,'smoke')
+    b.block(.0,-.35,3.43,1.24,1.24,.14,'efe2c6')
+    for x in (-.5,.5):
+        for y in (-.85,.15):
+            b.vertical(x,y,3.48,3.86,.12,tone,n=6)
+            lathe(b,x,y,[(3.86,.16),(4.02,.1),(4.12,.02)],'copper',6)
+    b.block(.0,-.35,3.84,.8,.8,.7,tone)
+    b.tube((.0,-.74,3.84),(.0,-.78,3.84),.26,'2f3b46',n=12)
+    b.tube((.39,-.35,3.84),(.43,-.35,3.84),.26,'2f3b46',n=12)
+    b.block(.0,-.79,3.92,.035,.02,.22,'Gilt')
+    b.block(.08,-.79,3.84,.18,.02,.035,'Gilt')
+    b.block(.0,-.35,4.22,.96,.96,.09,'efe2c6')
+    lathe(b,.0,-.35,[(4.26,.58),(4.46,.54),(4.66,.35),(4.78,.2)],'copper',8,pi/8.)
+    b.vertical(.0,-.35,4.76,5.,.14,'efe2c6',n=6)
+    lathe(b,.0,-.35,[(5.,.2),(5.08,.12),(5.12,.05)],'copper',8)
+    b.vertical(.0,-.35,5.1,5.42,.065,'Gilt',.05,6)
+    b.tube((.0,-.35,5.34),(.2,-.35,5.44),.03,'Gilt',n=4)
+    return b
+
+
+def main_station():
+    """Hauptbahnhof: three vaults under white membranes and the glass dome of the entrance."""
+    b = city_parts()
+    for y,w,h,l in ((-1.9,1.5,1.,8.4),(.0,2.3,1.6,9.6),(1.9,1.5,1.,8.4)):
+        arc = [(y+.5*w*cos(k*pi/8.),h*(.32+.68*sin(k*pi/8.))) for k in range(9)]
+        n = round(l/.8)
+        for i in range(n):
+            for j,tone in ((.0,'f6f3ec'),(.84,'9aa5ab')):
+                a,c = ((i+t)/n*l-.5*l for t in (j,.84 if not j else 1.))
+                b.add([(x,v,z) for v,z in arc for x in (a,c)],[(2*k,2*k+1,2*k+3,2*k+2) for k in range(8)],tone)
+        for s in (-1,1):
+            b.face([(s*.5*l,v,z) for v,z in arc[::s]],'honey')
+        b.block(.0,y,.16*h,l,w,.32*h,'dccba9')
+    b.block(-2.5,-3.,.6,2.4,1.1,1.2,'dccba9')
+    lathe(b,-2.5,-3.,[(1.2,.8),(1.45,.76),(1.7,.55),(1.86,.24),(1.9,.05)],'Academy glass',14)
+    return b
+
+
+def semper_opera():
+    """The curved front with the panther chariot above its porch, and the tall house of the stage."""
+    b = city_parts()
+    wall = bd.facade('dcc193',.46,.86,pane=(.6,.74),lit=.6)
+    for z0,z1,r in ((.0,1.72,2.9),(1.9,2.58,2.3)):
+        lathe(b,.0,.0,[(z0,r),(z1,r)],wall,28)
+        lathe(b,.0,.0,[(z1,r+.14),(z1+.17,r+.14)],'ead6ad',28)
+    lathe(b,.0,.0,[(2.75,2.36),(3.05,1.2)],'7f8c94',28)
+    b.block(.0,1.9,.95,7.4,2.5,1.9,wall)
+    b.block(.0,1.9,1.98,7.6,2.7,.16,'ead6ad')
+    b.block(.0,2.5,1.95,4.3,3.9,3.9,wall)
+    frieze(b,.0,2.5,[(3.9,4.6,4.2),(4.6,.16,3.7)],'75838c')
+    b.block(.0,-2.86,1.35,1.3,.6,2.7,'ead6ad')
+    opening(b,.0,-3.17,.9,.8,1.5,.4,'bronze',8)
+    for x in (-.36,-.12,.12,.36):
+        b.block(x,-3.02,2.92,.1,.42,.26,'bronze')
+        b.block(x,-3.24,3.1,.08,.1,.24,'bronze')
+    b.block(.0,-2.6,2.98,.4,.3,.5,'bronze')
+    return b
+
+
+def crown_gate():
+    """Kronentor, the gate of the Zwinger: the Polish crown on an onion of copper and gold."""
+    b = city_parts()
+    tone,trim = 'eddcb8','f7ecd3'
+    wall = bd.facade(tone,.42,1.1,pane=(.56,.74),lit=.6)
+    for s in (-1,1):
+        b.block(s*3.4,.0,.55,5.,.7,1.1,wall)
+        b.block(s*3.4,.0,1.17,5.1,.8,.12,trim)
+        for i in range(6):
+            b.block(s*(1.1+.9*i),-.3,1.36,.09,.09,.28,trim)
+    for z,w,h in ((.95,1.6,1.9),(2.5,1.2,1.)):
+        b.block(.0,.0,z,w,.72*w,h,tone)
+        b.block(.0,.0,z+.5*h,w+.2,.72*w+.2,.13,trim)
+        opening(b,.0,-.36*w-.01,z-.5*h,.5*w,.86*h,.25*w,'honey',8)
+    crown = ((3.06,.62),(3.2,.74),(3.45,.78),(3.7,.64),(3.88,.4),(4.02,.26),(4.14,.24))
+    lathe(b,.0,.0,crown,'3c6a5e',12)
+    for k in range(6):
+        a = k*pi/3.
+        for (z,r),(q,t) in zip(crown,crown[1:]):
+            b.tube(((r+.02)*sin(a),(r+.02)*cos(a),z),((t+.02)*sin(a),(t+.02)*cos(a),q),.045,'Gilt',n=4)
+    lathe(b,.0,.0,[(4.12,.34),(4.24,.36),(4.42,.3),(4.52,.1),(4.7,.03)],'Gilt',10)
+    return b
+
+
+def garden_palace():
+    """Palais im Großen Garten under its steep slate roof."""
+    b = city_parts()
+    wall = bd.facade('e4d2ad',.34,.42,pane=(.5,.64),lit=.4)
+    for x,w,l in ((.0,1.5,1.),(-1.,.9,1.5),(1.,.9,1.5)):
+        b.block(x,.0,.45,w,l,.9,wall)
+        frieze(b,x,.0,[(.9,w+.14,l+.14),(1.4,.5*w,.4*l)],'5f6b75')
+    return b
+
+
+def russian_church():
+    """The blue onions of the Russian church south of the station."""
+    b = city_parts()
+    b.block(.0,.0,.5,1.5,1.2,1.,'e9dcc2')
+    b.block(-1.,.0,.75,.6,.6,1.5,'e9dcc2')
+    for x,y,z,r in ((.0,.0,1.,.3),(-.5,-.4,1.,.18),(.5,-.4,1.,.18),(-.5,.4,1.,.18),(.5,.4,1.,.18),(-1.,.0,1.5,.24)):
+        b.vertical(x,y,z,z+1.7*r,.74*r,'f3ead8',n=8)
+        lathe(b,x,y,[(z+1.7*r,.8*r),(z+2.2*r,1.15*r),(z+2.8*r,.9*r),(z+3.5*r,.2*r),(z+4.2*r,.04*r)],'2f62a3',10)
+    return b
+
+
+def observatory():
+    """Beyer-Bau of the university, with the dome of its old observatory."""
+    b = city_parts()
+    wall = bd.facade('b26a4d',.3,.42,pane=(.42,.6),lit=.45)
+    b.block(.0,.0,.65,4.6,1.1,1.3,wall)
+    frieze(b,.0,.0,[(1.3,4.8,1.3),(1.75,4.1,.15)],'7a4538')
+    b.block(.9,-.2,1.25,.8,1.,2.5,wall)
+    b.block(.9,-.2,2.54,.94,1.14,.1,'e2d2b2')
+    lathe(b,.9,-.2,[(2.58,.4),(2.8,.38),(3.,.25),(3.08,.04)],'copper',10)
+    return b
+
+
+def power_station():
+    b = city_parts()
+    for x,y,w,l,h,tone in ((.0,.0,2.6,1.6,1.3,'c4cbd0'),(-1.9,.2,1.4,1.4,.8,'b6574a'),(1.9,.1,1.4,1.6,.9,'8fa0ab')):
+        b.block(x,y,.5*h,w,l,h,tone)
+        b.block(x,y,h+.04,w+.08,l+.08,.08,'e8e6df')
+    return b
+
+
+def blue_wonder(l=11.,h=1.8,w=.6,road=.56):
+    """The bridge of Loschwitz: chords that swing down from two pylons, all in pale blue steel."""
+    b = city_parts()
+    tone,a = '6f9dc2',3.*l/11.
+    def chord(x):
+        s = abs(x)
+        if s<a:
+            return road+.26+(h-road-.26)*(s/a)**1.8
+        return road+.06+(h-road-.06)*max(.0,1.-(s-a)/(.5*l-a))**1.4
+    b.block(.0,.0,road-.05,l,w,.1,tone)
+    b.block(.0,.0,road+.02,l,.76*w,.04,'9b9791')
+    xs = [l*(i/22.-.5) for i in range(23)]
+    for y in (-.5*w,.5*w):
+        for p,q in zip(xs,xs[1:]):
+            b.tube((p,y,chord(p)),(q,y,chord(q)),.045,tone,n=4)
+            b.tube((q,y,road),(q,y,chord(q)),.02,tone,n=3)
+            up,down = (p,q) if abs(p)>abs(q) and abs(p)<=a or abs(p)<abs(q) and abs(p)>=a-.01 else (q,p)
+            b.tube((up,y,chord(up)),(down,y,road),.017,tone,n=3)
+    for x in xs[1::3]:
+        b.block(x,-.6*w,road+.14,.05,.05,.05,'Lamp glass')
+    for x in (-a,a):
+        for y in (-.5*w,.5*w):
+            b.tube((x,y,road),(x,y,h+.12),.07,tone,.05,n=5)
+        b.block(x,.0,h,.12,w,.1,tone)
+        b.block(x,.0,.18,.6,1.3*w,.66,'c3ae8a')
+    return b
+
+
+def streets():
+    """The rest of Dresden, with the towers that rise from its roofs."""
+    town.avenue([(8.9,22.),(10.2,35.),(11.5,47.),(12.3,55.)],2.)               # Prager Straße
+    town.avenue([(-17.5,20.),(-18.2,33.),(-18.6,45.)],1.8)
+    town.avenue([(19.5,20.),(22.,35.),(25.5,52.),(30.,74.)],1.8)               # Budapester Straße
+    x,d = town.spot(4.95,.4745)
+    town.reserve(x-.9,d,5.6,4.4,-.1)
+    town.put(town_hall(),*town.spot(-1.75,.4655),.12,name='Neues Rathaus',flood=.4,scale=1.13)
+    town.put(main_station(),*town.spot(7.5,.4385),-.3,name='Hauptbahnhof',flood=.2)
+    town.put(bd.skyscraper(2.1,.8,11.,style='slab',tone='ece7dc',podium=False),9.1,41.,-.11,name='Prager Zeile')
+    for x,d in ((14.5,38.5),(15.1,43.5),(15.7,48.5)):
+        town.put(bd.skyscraper(2.1,2.9,.8,style='slab',tone='f1eee6',podium=False),x,d,-.1)
+    town.put(crown_gate(),27.,24.,-.3,name='Zwinger',flood=.4)
+    town.put(semper_opera(),32.6,11.6,-1.3,name='Semperoper',flood=.35)
+    town.put(bd.stadium(7.6,6.2,1.25,tone='d9d6cf',roof='f5f3ee'),*town.spot(-9.7,.4525),.3,
+             name='Rudolf-Harbig-Stadion')
+    town.put(garden_palace(),*town.spot(-11.8,.4415),.2,name='Palais im Großen Garten',flood=.3)
+    town.put(bd.church(2.9,2,wall='sandstone',head='helm'),*town.spot(-4.7,.4315),.5,name='Christuskirche',flood=.2)
+    town.put(bd.church(2.6,wall='sandstone',head='dome'),*town.spot(7.2,.4285),-.5,name='Lukaskirche',flood=.2)
+    town.put(russian_church(),*town.spot(5.8,.4315),.3,name='Russische Kirche',flood=.2)
+    town.put(observatory(),*town.spot(8.6,.4262),-.1,name='Universität',scale=.74)
+    x,d = town.spot(18.4,.4305)
+    town.put(power_station(),x,d,-.15,name='Kraftwerk Nossener Brücke')
+    for u,steam in ((-1.1,.0),(.0,1.5),(1.1,.0)):
+        town.put(bd.chimney(3.,steam=steam),x+u,d+1.4,name='Kraftwerk • Kamin')
+    town.fill(district,walls=('f1dfb6','e8c58c','efe6d8','dfa98c','c9d3d2','e9d3bd','d9c49a','efe2c4'),
+              roofs=('a8553f','8f4a3a','9c5f4b','5b616d','775248','6d6a70','b26a50'),roof=('hip','gable','mansard'),
+              old=('hip','mansard','gable'),floors=(2,3,3,4),where=beyond,apron=.3,lit=.34,lamps=4,leafy=1.05,
+              trees=('43602f','5d7a3c','36523a','78893f'),slabs=(4,5,5,6),paving='b3a493')
+    town.stats()
+
+
+def elbe_valley():
+    """Far left: the Elbe on its way from Pirna, the Blue Wonder and the slopes of Loschwitz."""
+    surface('Elbauen','86a057',.87,texture=('4c6a35',(.9,.8,1.),.02))
+    surface('Elbkies','cbbd98',.8)
+    haze(['Elbauen','Elbkies'],40.,100.,.3)
+    def lay(name,rows,lift,mat):
+        vs = [xyz(x,d,town.ground(x,d)+lift) for d,a,b in rows for x in (a,b)]
+        return mesh(name,vs,[(k,k+1,k+3,k+2) for k in range(0,len(vs)-2,2)],mat)
+    lay('Elbauen',[(d,-lens.reach(d)-2. if d<79. else -31.,meadow(d)+2.5) for d in range(20,96,3)],-.08,'Elbauen')
+    river = [(d,float(np.interp(d,(30.,40.,50.,60.,70.,80.,95.),(-41.,-38.5,-36.,-33.7,-31.7,-29.8,-27.4))),
+              float(np.interp(d,(30.,95.),(5.2,2.4)))) for d in range(30,96,5)]
+    lay('Elbufer',[(d,x-w-.5,x+w+.5) for d,x,w in river],-.055,'Elbkies')
+    lay('Elbe oberhalb',[(d,x-w,x+w) for d,x,w in river],-.03,'Fjord')
+    bd.put(blue_wonder(),'Blaues Wunder',-33.,64.,town.ground(-33.,64.)-.25,.06,haze=.12)
+    for k in range(30):
+        d = town.rng.uniform(26.,78.)
+        x = meadow(d)-abs(town.rng.gauss(.0,2.2))
+        town.tree(x,d,town.rng.uniform(.34,.6)*town.size(d))
+    slopes = bd.hills('Loschwitz',[(-34,2.),(-28,1.85),(-24,1.65),(-21,1.4),(-18.8,1.1),(-17.2,.72),(-15.8,.2),
+                                   (-14.6,-.4),(-12,-1.5),(31,-4.)],
+                      d=87.,foot=.4225,haze=.1,seed=8,woods=('3d5b3c','6d8449'),lights=(130,-25.,-15.8))
+    bd.put(bd.tv_tower(2.1,pods=1,pod=.6,wide=1.8,tone='ece7dd'),'Fernsehturm',*slopes.crest(-19.5),haze=.08,
+           paint=True)
+    vines = city_parts()
+    for left,n in ((-20.6,13),(-18.2,10)):
+        for i in range(n):
+            u = left+.11*i
+            (a,t),(b,q) = (lens.see(*slopes.slope(u+lean,share)) for lean,share in ((.0,.34),(-.12,.7)))
+            vines.add([(x,78.6,z) for x,z in (lens.at(v,top,78.6) for v,top in (
+                (b-.028,q),(b+.028,q),(a+.028,t),(a-.028,t)))],[(0,1,2,3)],'a5b05a')
+    bd.put(vines,'Weinberge',0,0,0,haze=.14,paint=True)
+
+
+def skyline():
+    """Gathered from some 130 degrees: Lilienstein and Königstein, the Hoher Schneeberg, then the long
+    crest of the Ore Mountains with the cone of the Geisingberg, and the Windberg above Freital."""
+    bd.mountains('Erzgebirge',[(-31,.25),(-14,.3),(-8,.45),(-5,.62),(-3,.72),(-1.8,.8),(-1.15,1.18),(-.6,.86),(1.5,.8),
+                               (3.6,.86),(5.4,.98),(7,1.08),(9,1.12),(10.4,1.26),(12.2,1.18),(14.5,1.24),(17,1.42),
+                               (19.4,1.3),(22,1.34),(26,1.1),(31,.9)],
+                 d=202.,foot=.416,haze=.4,rugged=.34,treeline=1.6,seed=3,cover=('3f5864','62787c'),detail=.7)
+    bd.mountains('Sächsische Schweiz',[(-31,.25),(-14.6,.2),(-13.9,.3),(-13.2,.52),(-13.05,.9),(-12.,.94),(-11.85,.54),
+                                       (-11.3,.3),(-10.9,.42),(-10.75,.66),(-9.75,.62),(-9.6,.4),(-9.2,.3),(-8.9,.46),
+                                       (-8.8,.8),(-8.3,.82),(-8.15,.5),(-7.8,.34),(-7.5,.46),(-7.4,.68),(-7.,.64),
+                                       (-6.85,.44),(-6.5,.5),(-6.3,1.),(-5.3,.86),(-5.1,.5),(-4.8,.55),(-4.6,1.04),
+                                       (-3.3,1.06),(-3.1,.6),(-2.4,.3),(-1.5,-.3),(31,-1.)],
+                 d=192.,foot=.4165,haze=.34,rugged=.3,treeline=.44,seed=5,rock=('a2948a','75707a'),
+                 cover=('4d6660','6f8068'),detail=.9)
+    bd.hills('Osterzgebirge',[(-31,-.6),(-10,-.2),(-7,.24),(-4.6,.4),(-3.6,.7),(-2.8,.42),(0,.46),(3,.5),(5,.68),(6.8,.82),
+                              (8.6,.6),(11.4,.62),(12.1,.96),(14.4,1.),(15.3,.66),(18,.8),(21,.98),(25,.8),(31,.6)],
+             d=150.,foot=.4165,haze=.25,seed=12,woods=('375443','6a8057'),detail=.7)
+    bd.hills('Südhöhe',[(-31,-.8),(-13,-.6),(-10.6,.1),(-8,.36),(-4.6,.5),(-1.5,.56),(1.6,.44),(4.6,.54),(7,.66),(10,.74),
+                        (13,.62),(16.5,.7),(20,.76),(24,.66),(31,.5)],
+             d=112.,foot=.4217,haze=.1,seed=15,woods=('3f6239','a3aa62'),lights=(330,-9.,23.),detail=.8)
+
+
 group('10  •  Neumarkt')
 nave()
 bell_dome()
@@ -2091,16 +3834,18 @@ academy()
 sekundogenitur()
 promenade()
 group('12  •  Altstadt')
-elbtal()
 kreuzkirche()
 albertinum()
 staendehaus()
 hofkirche()
 schloss()
 old_town()
+skyline()
+elbe_valley()
+streets()
 group('13  •  Augustusbrücke')
 crossing()
 streetcar()
-near_bank()
 landing()
+near_bank()
 finish()

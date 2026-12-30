@@ -1,18 +1,26 @@
 """Lund. A cobbled lane climbs past hollyhocks to Domkyrkan and Lundagård.
 
+The west front of the cathedral faces us and its choir lies in the east, 23.5 degrees left of
+the view, so the camera looks east-south-east, about 114 degrees. North is on the left: Lundagård
+with Kungshuset, the university and AF-borgen, then Allhelgonakyrkan, the hospital and the brick
+campus of LTH, MAX IV and ESS out in the fields. South is on the right: Liberiet, the market hall
+on Mårtenstorget, Stadshallen. Dalbyvägen runs out to Linero, the plain with its white churches
+and Romeleåsen. The evening sun stands on the right.
+
 Camera and architecture use the same miniature metres in both orientations.
-The ridge breaks into pasture, rape and winter wheat beyond the last roofs.
 """
 from math import ceil, hypot, radians, tan
 from random import Random
 from city_districts import District
+from civic import lathe, rings
 from hillside import aim_camera, foliage, key, moments
 
 angle = 11.2
 sight = radians(angle)
 distance = focus*1.065
 # The short dashboard needs a sliver of landscape between the finials and the time.
-aim_camera(xyz(0, -distance*cos(sight), 3.45+distance*sin(sight)), angle, 289)
+aim_camera(xyz(0, -distance*cos(sight), 3.45+distance*sin(sight)), angle, 480)
+import backdrop as bd  # reads the camera above
 
 
 def masonry(name, light, dark, course, *, brick=False):
@@ -365,140 +373,8 @@ def clump(b, x, d, z, r, height, tone, sides=7):
     b.add(vs,fs,tone)
 
 
-def farmstead(b, x, d, z, s, chapel=False):
-    for i, (u,v) in enumerate([(0,0),(.78,.48),(-.862,.318)]):
-        if chapel and i:
-            return
-        w = s*(1.16 if i == 0 else .68)
-        depth = s*.55
-        eave = s*(.463 if i == 0 else .392)
-        cx, cd = x+u*s, d+v*s
-        b.block(cx,cd,z+eave*.46,w,depth,eave*1.08,'white' if i == 0 else 'redbrick')
-        a, k = w*.534, depth*.57
-        vs = [(cx+p,cd+q,z+eave+t) for p in (-a,a)
-              for q,t in ((-k,0),(0,s*.294),(k,0))]
-        b.add(vs,[(0,3,4,1),(1,4,5,2)],'slate' if i==1 else 'redtile')
-        b.add(vs,[(0,1,2),(3,5,4)],'white' if i == 0 else 'redbrick')
-        for dx in (-.26,.26):
-            b.block(cx+dx*w,cd-depth*.5,z+.203*s,.113*s,.013*s,.198*s,'reveal')
-        if chapel:
-            b.block(x+.534*s,d,z+.54*s,.336*s,.425*s,1.098*s,'white')
-            for j in range(4):
-                b.block(x+.534*s,d,z+s*(1.126+.062*j),
-                        (.368-.084*j)*s,.437*s,.072*s,'redtile')
-            b.block(x+.534*s,d-s*.21,z+.893*s,.138*s,.02*s,.188*s,'reveal')
-
-
-def fields():
-    group('08  •  Vångar utanför Lund')
-    # Field boundaries meander through the same shared set of points. The
-    # first two parcels extend under the streets for the full orbit margin.
-    edges = [6.,25.,33.,38.2,42.4,47.8,52.5,56.6,59.8,62.5,65.3]
-    grain = ('e9b32e','dd933a','f2c443','d58e2e','ebb147','e4c264')
-    green = ('768f39','a3ab44','719342','9d9f31')
-    trees = ('33472e','44592e','506239','3a5437','697536')
-    def station(i,x):
-        return edges[i]+.73*sin(.186*x+i*1.3)+.39*cos(x*.34-i)+.14*sin(.713*x+3*i)
-
-    def height(x,d):
-        return -.219+.108*cos(.258*x+.137*d)+.066*sin(.487*x-.34*d)+.045*sin(x*.813+d*.744)
-
-    for j in range(len(edges)-1):
-        belt = District('Valley • Skåne '+str(j), 6123+j, .054+.00287*j*j)
-        b, r = city_parts(), belt.rng
-        x = -53.
-        while x < 53:
-            width = r.uniform(3.51,10.64)
-            tone = r.choice(grain if r.random() < .72 else green)
-            pitch = 1.931*sin(.881*j)
-            steps = ceil(width/.393)
-            vs, fs = [], []
-            for k in range(steps+1):
-                u = x+k*width/steps
-                for row in range(4):
-                    t = row/3
-                    a = u+pitch*t
-                    d = station(j,u)*(1-t)+station(j+1,u+pitch)*t
-                    vs.append((a,d,height(a,d)))
-                    if row and k:
-                        n = len(vs)-1
-                        fs.append((n-5,n-1,n,n-4))
-            b.add(vs,fs,tone)
-            if r.random() < .36:
-                # Parallel tramlines through the crop.
-                for i in range(1,steps):
-                    u = x+i*width/steps
-                    corners = []
-                    for row,du in [(0,0),(0,.051),(1,.051),(1,0)]:
-                        a = u+pitch*row+du
-                        d = station(j+row,a)
-                        corners.append((a,d,height(a,d)+.019))
-                    face(b,corners,'b38e41')
-            x += width
-
-        u = -52.
-        while u < 52:
-            u += r.uniform(.49,4.28)
-            count = r.randint(4,20)
-            size = (.48-.025*j)*r.uniform(.62,1.36)
-            for n in range(count):
-                u += r.uniform(.426,1.12)*size
-                d = station(j+1,u)+r.uniform(-.57,.46)
-                radius = size*r.uniform(.52,1.12)
-                h = radius*r.uniform(.91,2.29)
-                clump(b,u,d,height(u,d)-.091,radius,h,r.choice(trees),5)
-            if r.random() < .31 and 2 < j < 9:
-                farmstead(b,u+.33,d-.43,height(u,d)-.035,.803-j*.039)
-        if j==5:
-            for u in (-27.2,8.91,26.1):
-                d = station(j+1,u)-2.23
-                farmstead(b,u,d,height(u,d),.858,True)
-        # A thin, cool wooded lip makes the horizon continuous even beyond
-        # the field margins when the camera turns.
-        if j==len(edges)-2:
-            for i in range(498):
-                u = i*.207-51.5
-                d = station(j+1,u)
-                clump(b,u,d,height(u,d)-.131,r.uniform(.21,.49),
-                      r.uniform(.29,.56)+.18*sin(.42*u),r.choice(trees),6)
-        belt.finish(b,0,0,0)
-
-
-def distant_houses():
-    group('12  •  Lundagård to the fields')
-    for j, (d, size, haze) in enumerate([(17.,1.,.062),(21.,.894,.108),(24.5,.769,.137),
-                                        (27.8,.652,.17),(30.8,.55,.221),(33.6,.473,.26)]):
-        street = District('Eastern districts' if j<4 else 'Valley • Outer farms',1817+j,haze)
-        r = street.rng
-        b = city_parts()
-        x = -41
-        while x<41:
-            w = r.uniform(1.717,3.179)*size
-            depth = r.uniform(1.472,2.09)*size
-            h = r.uniform(1.056,2.038)*size
-            mid = x+w/2
-            base = d+.56*sin(x*.741+j)+.277*cos(x*.23-j)
-            rot = .349*sin(x*.256-d*.337)+r.uniform(-.223,.223)
-            walk = r.uniform(.126,.44) if r.random()<.68 else r.uniform(.83,1.893)
-            floors = 3 if h>1.574*size else 2
-            wall = r.choice(('ochre','redbrick','cream','rose','earth','white','sage','brick'))
-            tile = r.choice(('tile','redtile','redtile','tile','slate','Lund brick'))
-            if j<4:
-                street.house(mid, base, -.039, w, depth, h, floors, wall, tile, rot,
-                             style=r.choice(('gable','hip','front','gable')), rise=.468*depth,
-                             bays=r.randint(3,5), chimneys=1, dormers=j==0 and r.random()<.3)
-            else:
-                farmstead(b,mid,base,-.112,size*1.22)
-            for _ in range(r.randint(1,4)):
-                radius = size*r.uniform(.396,1.115)
-                clump(b,x+w+r.uniform(-.26,walk),base-.974,r.uniform(.038,.51)*size,
-                      radius,r.uniform(1.78,2.676)*radius,
-                      r.choice(('4a6222','819039','344a26','788139','505c23')))
-            x += w+walk
-        row = street.finish(b,0,0,0)
-        if j<4:
-            row.name = 'Linden canopy • east gardens'
-            row['breeze'] = .089
+# The park and the square lie north of the cathedral, on our left.
+UNIVERSITET = -14.6, 4.8, radians(8.5)
 
 
 surface('University white', 'fff3d9', .65, texture=('e2cbaa',(4,5,3),.006))
@@ -554,7 +430,7 @@ def university_sphinx(b, x, y, z):
 
 def university():
     group('10  •  Universitetshuset')
-    x, d, rot = 10.64, 5.04, radians(-10.5)
+    x, d, rot = UNIVERSITET
     white = 'University white'
     b = city_parts()
     b.block(0,1.351,1.482,10.112,2.702,2.98,white)
@@ -634,13 +510,13 @@ def university():
             b.tube(fountain(j/9),fountain((j+1)/9),.008,'Fountain spray',n=4)
     b.draw('Lundagård • fountain',*local(x,d,rot,0,-3.448),0,rot)
     # The hoist occupies exactly five of the sixteen units before the cross.
-    px, pd = local(x,d,rot,-3.683,-1.688)
-    rod(xyz(px,pd,0), xyz(px,pd,4.188), .022, white, .013, 8)
-    ball(xyz(px,pd,4.222),(.037,)*3,'Weather vane')
+    px, pd = local(x,d,rot,4.9,-2.2)
+    rod(xyz(px,pd,0), xyz(px,pd,5.288), .022, white, .013, 8)
+    ball(xyz(px,pd,5.322),(.037,)*3,'Weather vane')
     def silk(i,j):
         u, v = i/16, j/10
         wave = sin(u*9.76+v*.97)*(.31+u*.69)
-        return xyz(px+.959*u,pd+.165*u*wave,4.098-.626*(1-v)-u*(.23+wave*.08))
+        return xyz(px+.959*u,pd+.165*u*wave,5.198-.626*(1-v)-u*(.23+wave*.08))
     flag = grid_mesh('Lundagård • Svenska flaggan',16,10,silk,['Swedish blue','Swedish gold'])
     flag['breeze'] = 1.
     for panel in flag.data.polygons:
@@ -651,11 +527,25 @@ def university():
     for side in (-1,1):
         garden.block(side*3.383,-3.811,.02,3.105,4.769,.026,'Garden lawn')
     garden.draw('Ground cover • Lundagård',x,d,0,rot)
+    # Lawn and gravel under the limes between Kungshuset and the north aisle.
+    park = city_parts()
+    face(park,[(u,v,.02) for u,v in ((-5.5,1.35),(-2.55,1.75),(-4.8,7.),(-5.7,6.8))],'Garden paths')
+    for corners in (((-5.35,1.55),(-3.5,1.8),(-4.5,4.1),(-5.4,3.9)),((-5.42,4.4),(-4.55,4.6),(-5.,6.7),(-5.6,6.5))):
+        face(park,[(u,v,.032) for u,v in corners],'Garden lawn')
+    park.draw('Ground cover • Lundagård',0,0,0)
 
 
 def kings_house(x,d,rot):
     # The stepped brick ends of Kungshuset, seen over the lime trees.
     b = city_parts()
+    lathe(b,1.12,-.95,[(0,.64),(3.62,.64)],'Lund brick',20)
+    lathe(b,1.12,-.95,[(3.56,.71),(3.7,.71),(3.78,.66),(4.72,.03)],'Patina',20)
+    for z in (.92,1.85,2.78):
+        lathe(b,1.12,-.95,[(z,.67),(z+.06,.67)],'Cut stone',20)
+    for i,a in enumerate((.35,pi/2,2.79)):
+        f = Wall(b,1.12+.62*sin(a),-.95-.62*cos(a),a)
+        for j in range(3):
+            light_window(f,0,.42+j*.93+.14*i,.2,.46,'honey' if (i+j)%3 == 0 else 'smoke','Cut stone',.03,casing=False)
     b.block(0,0,1.475,2.061,4.354,2.951,'Lund brick')
     saddle(b,0,0,0,1.039,2.932,4.322,4.356,'redtile',14)
     for side in (-1,1):
@@ -674,6 +564,7 @@ def kings_house(x,d,rot):
                 light_window(g,i*.587,.239+j*.926,.317,.53,
                              'honey' if (i+j)%4==1 else 'smoke','Cut stone',.032,casing=False)
     b.draw('Kungshuset • crow steps',x,d,0,rot)
+    lamp('Wash on Kungshuset',xyz(*local(x,d,rot,2.7,-1.7),.6),9.,.7,'ffbe78',xyz(*local(x,d,rot,1.1,-.4),2.6))
 
 
 surface('Mortar bed', '847367', .85, texture=('554e4d',(9,9,7),.01))
@@ -897,9 +788,12 @@ def cottages():
                     i+side in (3,8),i,side)
 
 
+AF = -17.3, 12.4, radians(9)
+
+
 def borgen():
     group('10  •  AF-borgen')
-    x, d, rot = -12.587, 6.272, radians(11.4)
+    x, d, rot = AF
     wall = 'Lund brick'
     b = city_parts()
     b.block(0,0,1.461,8.267,2.638,2.922,wall)
@@ -971,9 +865,21 @@ def garden_wall(x,d,w,depth,rot):
         linden(p,q,2.566+.298*side,1 if side<0 else 2,detail=1,spread=.89)
 
 
+def taken(x, d):
+    """Plots of the university with its garden, AF-borgen and Palaestra."""
+    return -26.6 < x < -11.4 and 9.8 < d < 14. or -21.9 < x < -9. and -3.2 < d < 9.
+
+
+class Quarter(District):
+    """Leaves out the houses on those plots. The dice roll on, so that all the others stay as they are."""
+    def finish(self, parts, x, d, z, rot=0):
+        if not taken(x,d):
+            super().finish(parts,x,d,z,rot)
+
+
 def side_streets():
     group('12  •  Side streets and walled gardens')
-    street = District('Kvarteren',812,.014)
+    street = Quarter('Kvarteren',812,.014)
     r = street.rng
     stucco = ('Lime white','Celadon','Yellow limewash','Pale straw','Arpeggio pink',
               'Lund brick','Lund brick','Falun red','cream','ochre')
@@ -996,8 +902,9 @@ def side_streets():
             if 10.61 < mid < 17.61 and -17.1 < d < -11.7:
                 garden_wall(mid,back,width,depth,twist)
             elif elaborate:
-                city_house(mid,back,0,width,depth,h,wall,style,twist,floors=n,bays=bays,
-                           detail=1,roof_mat=mat,roof_h=.386*depth,dormers=2)
+                if not taken(mid,back):
+                    city_house(mid,back,0,width,depth,h,wall,style,twist,floors=n,bays=bays,
+                               detail=1,roof_mat=mat,roof_h=.386*depth,dormers=2)
             else:
                 street.house(mid,back,0,width,depth,h,n,wall,mat,twist,style=style,
                              rise=depth*.403,bays=bays,
@@ -1094,17 +1001,22 @@ def gardens(courts):
     group('12  •  Lindens, lilacs and courtyard orchards')
     r = Random(8283)
     for x,d,h in courts:
-        linden(x,d,h,r.randrange(4),spread=r.uniform(.736,1.13))
+        kind, spread = r.randrange(4), r.uniform(.736,1.13)
+        if not taken(x,d):
+            linden(x,d,h,kind,spread=spread)
     for i in range(58):
         x = r.uniform(-34,34)
         d = r.uniform(14.15,14.91) if i%3 else r.uniform(9.19,9.662)
         if 3<x<8 or -6<x<2 or abs(x)>28:
             continue
-        linden(x,d,r.uniform(2.461,4.769),r.randrange(4),spread=r.uniform(.79,1.149))
+        h, kind, spread = r.uniform(2.461,4.769), r.randrange(4), r.uniform(.79,1.149)
+        # The far row made way for the town beyond, some others for the park and the market.
+        if i%3 == 0 and not taken(x,d) and not 5<x<17:
+            linden(x,d,h,kind,spread=spread)
     for i,(x,d,h,spread) in enumerate([
-            (-5.35,-1.51,4.62,1.03),(-6.3,1.996,3.758,.939),(-7.37,5.33,4.387,1.158),
-            (-8.001,8.823,4.576,.957),(-9.72,2.036,3.819,.812),(-13.46,1.612,2.082,.89),
-            (-16.44,1.146,3.418,1.062),(-17.827,4.241,4.463,.972),
+            (-5.35,-1.51,4.62,1.03),(-6.3,1.996,3.758,.939),(-11.6,10.3,4.387,1.158),
+            (-6.1,10.6,4.576,.957),(-10.9,.3,3.4,.812),(-12.4,10.1,3.9,.89),
+            (-21.6,1.146,3.418,1.062),(-21.9,5.4,4.463,.972),
             (4.883,.757,3.312,.829),(4.536,4.342,3.899,.961),(2.59,7.873,4.296,.799),
             (15.184,2.38,3.611,.853),(16.371,.431,3.093,1.039),(16.825,4.543,4.374,.913),
             (8.941,9.532,4.69,.907),(14.64,9.611,4.95,1.017),(-5.171,11.977,4.127,1.074),
@@ -1251,7 +1163,7 @@ def hollyhock_lane():
         hollyhocks(b,x,d,h,r,r.choice(tints),7)
     for side in (-1,1):
         for i in range(15):
-            x, d = local(10.64,5.04,radians(-10.5),side*(2.011+i*.201),-5.947)
+            x, d = local(*UNIVERSITET,side*(2.011+i*.201),-5.947)
             hollyhocks(b,x,d,r.uniform(.219,.48),r,(4,5,6,11),3)
     blooms = stalks.draw('Adelgatan • hollyhocks',0,0,0)
     blooms['breeze'] = .165
@@ -1390,25 +1302,347 @@ def square():
     for x,d,a in [(-1.738,-2.172,.238),(3.966,-1.976,-.16),(-6.738,-1.554,.392),
                   (7.263,-.084,-.181),(12.736,-.524,-.184),(-13.918,2.476,.218)]:
         bench(x,d,a)
-    for x,d,tone,s in [(-12.326,.636,'Yellow limewash',1.),(-10.576,.536,'Falun red',.924),
-                       (-11.4,1.843,'Lime white',.871),(-3.697,-3.392,'Falun red',.81),
+    for x,d,tone,s in [(13.1,.35,'Yellow limewash',1.),(14.6,.75,'Falun red',.924),
+                       (13.9,-1.0,'Lime white',.871),(-3.697,-3.392,'Falun red',.81),
                        (-2.51,-3.954,'Lime white',.938)]:
         parasol(x,d,tone,s)
-    lamp('Wash on AF-borgen',xyz(-11.915,2.111,1.135),9.31,1.276,'ffba71',
-         xyz(-12.31,4.176,3.369))
-    lamp('Fountain lights',xyz(9.933,1.476,.414),1.62,.364,'ffd196')
+    lamp('Wash on AF-borgen',xyz(*local(*AF,.67,-3.2),2.1),12.,1.276,'ffba71',
+         xyz(*local(*AF,.28,-1.6),3.6))
+    lamp('Fountain lights',xyz(*local(*UNIVERSITET,-.046,-3.633),.414),1.62,.364,'ffd196')
 
 
-fields()
-distant_houses()
+# --- South of the cathedral ----------------------------------------------------------------
+
+def crow_steps(f, x, z, w, rise, n, relief, wall='Lund brick', cap='Cut stone', thick=.17):
+    """The stepped gables of Scania, on a wall that ends at z."""
+    h = rise/n
+    for j in range(n):
+        s = w*(1-j/n)
+        f.band(x,z+j*h-.004,s,h+.004,relief,wall,relief-thick)
+        f.band(x,z+(j+1)*h-.022,s+.05,.05,relief+.03,cap,relief-thick-.03)
+
+
+def round_window(f, x, z, w, h, relief, glass='honey'):
+    r = w/2
+    f.arch(x,z,r,h,relief+.004,'reveal')
+    f.arch(x,z+.04,.86*r,h-.04-.14*r,relief+.009,glass)
+    f.arc(x,z+h-r,r,.16*r,relief+.034,'Cut stone',relief,8)
+    f.band(x,z-.03,w*1.16,.05,relief+.05,'Cut stone',relief-.01)
+    f.band(x,z,.05*w,h-.2*r,relief+.02,'joinery')
+    f.band(x,z+h-r-.02,.84*w,.035,relief+.021,'joinery')
+
+
+def saluhallen(x, d, rot):
+    """The covered market on Mårtenstorget: brick, tall arched windows and three stepped gables."""
+    b = city_parts()
+    brick, w, deep, eave = 'Lund brick', 8.8, 2.9, 1.52
+    b.block(0,deep/2,eave/2,w,deep,eave,brick)
+    b.block(0,deep/2,.09,w+.09,deep+.09,.18,'Sockel')
+    saddle(b,0,deep/2,pi/2,deep/2+.1,eave,eave+1.06,w-.1,'Pan red')
+    f = Wall(b,0,0)
+    f.band(0,eave-.09,w+.05,.1,.05,'Cut stone',-.03)
+    for u,g,rise in ((0,2.7,1.5),(-3.45,1.9,1.12),(3.45,1.9,1.12)):
+        b.block(u,.42,(eave+.12)/2,g,1.1,eave+.12,brick)
+        saddle(b,u,1.,0,g/2-.05,eave+.1,eave+.1+.86*rise,1.9,'Pan red')
+        crow_steps(f,u,eave+.12,g,rise,6,.13)
+        f.band(u,eave+.05,g+.04,.07,.16,'Cut stone',.09)
+        f.arch(u,eave+.34*rise,.13*g/1.9,.4*rise,.136,'Cut stone')
+    for k in (-1,0,1):
+        round_window(f,k*.82,.16,.6,1.34 if k == 0 else 1.2,.13)
+        for side in (-1,1):
+            round_window(f,3.45*side+k*.57,.34,.38,.98,.13,'honey' if k else 'amber')
+    for side in (-1,1):
+        for k in range(3):
+            round_window(f,side*(1.62+.33*k+.02),.4,.25,.86,0.)
+        g = Wall(b,side*w/2,deep/2,side*pi/2)
+        crow_steps(g,0,eave,deep,1.3,6,.03)
+        for k in (-1,0,1):
+            round_window(g,k*.8,.34,.42,1.,.01)
+    lathe(b,0,deep/2,[(eave+.95,.3),(eave+1.42,.3)],'Cut stone',8,pi/8)
+    lathe(b,0,deep/2,[(eave+1.42,.38),(eave+1.56,.3),(eave+1.8,.1),(eave+2.2,.015)],'Patina',8,pi/8)
+    b.draw('Mårtenstorget • Saluhallen',x,d,0,rot)
+    for u in (-2.4,2.4):
+        lamp('Light on the market hall',xyz(*local(x,d,rot,u,-1.5),.5),6.4,.6,'ffcb8c',xyz(*local(x,d,rot,u,0),1.6))
+
+
+def liberiet(x, d, rot):
+    """The medieval library of the chapter, a small brick house with stepped gables."""
+    b = city_parts()
+    w, l, eave, rise = 1.72, 3.1, 1.5, 1.35
+    b.block(0,0,eave/2,w,l,eave,'Lund brick')
+    b.block(0,0,.08,w+.1,l+.1,.16,'Sockel')
+    saddle(b,0,0,0,w/2+.04,eave,eave+rise,l-.1,'Autumn red')
+    for turn in (0,pi):
+        f = Wall(b,l/2*sin(turn),-l/2*cos(turn),turn)
+        crow_steps(f,0,eave,w,rise,6,.03)
+        for u in (-.4,.4):
+            f.arch(u,.42,.17,.8,.036,'Cut stone')
+            f.arch(u,.46,.12,.7,.042,'amber')
+        f.arch(0,eave+.24,.15,.62,.036,'Cut stone')
+    for side in (-1,1):
+        f = Wall(b,side*w/2,0,side*pi/2)
+        for k in (-1,0,1):
+            f.arch(k*.86,.42,.18,.8,.012,'Cut stone')
+            f.arch(k*.86,.46,.13,.7,.018,'amber' if k else 'smoke')
+        for k in (-1.5,-.5,.5,1.5):
+            f.band(k*.9,0,.15,1.2,.13,'Lund brick',-.02)
+    b.draw('Domkyrkoplatsen • Liberiet',x,d,0,rot)
+
+
+def palaestra(x, d, rot):
+    b = city_parts()
+    white, w, deep, eave = 'University white', 4.3, 2.1, 1.95
+    b.block(0,deep/2,eave/2,w,deep,eave,white)
+    b.block(0,deep/2,eave+.05,w+.16,deep+.16,.1,'Cut stone')
+    saddle(b,0,deep/2,pi/2,deep/2+.02,eave+.1,eave+.44,w,'zinc')
+    b.block(0,.3,1.12,1.7,.84,2.24,white)
+    f = Wall(b,0,-.12)
+    pediment(f,0,2.36,1.84,.36,.05)
+    for k in (-1,0,1):
+        round_window(f,k*.5,.3,.34,1.36,.0)
+    f = Wall(b,0,0)
+    for side in (-1,1):
+        for k in range(2):
+            round_window(f,side*(1.18+.56*k),.46,.32,1.1,0.,'smoke' if k else 'honey')
+    b.draw('Universitetsplatsen • Palaestra',x,d,0,rot)
+
+
+def torgstand(x, d, rot, tone, r):
+    """A stall of the daily market with flowers, fruit and a striped awning."""
+    b = city_parts()
+    for u in (-.5,.5):
+        for v,h in ((-.27,.74),(.27,.93)):
+            b.vertical(u,v,0,h,.014,'timber',n=4)
+    for i in range(7):
+        a, c = ((i+t)/7*1.16-.58 for t in (0,1))
+        mat = tone if i%2 == 0 else 'Lime white'
+        face(b,[(a,-.4,.73),(c,-.4,.73),(c,.32,.98),(a,.32,.98)],mat)
+        face(b,[(a,-.4,.65),(c,-.4,.65),(c,-.4,.73),(a,-.4,.73)],mat)
+    b.block(0,-.05,.3,1.,.42,.05,'timber')
+    b.block(0,-.24,.17,.98,.03,.24,'Falun red')
+    for i in range(6):
+        clump(b,-.41+.164*i,-.07+.05*(i%2),.31,.075,.12,r.choice(('f53e64','ffc83d','7fa33a','e8742c','b03a5e','f7ead0')),5)
+    b.draw('Mårtenstorget • market stalls',x,d,0,rot)
+
+
+def market():
+    group('10  •  Mårtenstorget')
+    r = Random(1909)
+    saluhallen(11.1,7.3,radians(-7))
+    liberiet(5.9,9.6,.72)
+    for x,d,rot,tone in ((7.9,4.2,-.2,'Falun red'),(9.5,3.95,-.08,'bottle'),(11.1,3.65,-.16,'Yellow limewash'),
+                         (12.8,3.5,-.1,'Falun red'),(9.1,1.75,.1,'Yellow limewash'),(10.7,1.5,-.05,'Falun red')):
+        torgstand(x,d,rot,tone,r)
+    for x,d,angle,coat,hair,bag in ((8.6,3.1,2.6,'Pale straw','earth','Falun red'),(10.2,2.9,3.4,'Celadon','Wicker','bottle'),
+                                    (11.9,2.7,.4,'Arpeggio pink','earth','Falun red'),(8.1,1.2,-.7,'Falun red','Wicker','earth'),
+                                    (12.3,.9,1.3,'Yellow limewash','earth','bottle')):
+        student(x,d,angle,.78,coat,hair,bag,.7)
+
+
+# --- The town beyond -----------------------------------------------------------------------
+
+NEAR = 15.6
+lens = bd.Lens()
+town = bd.City('Östra Lund',1666,near=NEAR,far=76.,top=.4605,level=-.035,turn=.36,shrink=.42,cell=(9.,7.4),
+               storey=.55,pitch=.41,haze=(.03,.3))
+
+
+def on(u, top):
+    return town.spot(u,top)
+
+
+def village_church(h):
+    """Whitewashed, a broad west tower with stepped gables, red tiles. They stand all over the plain."""
+    b = city_parts()
+    w, l, t = .42*h, .86*h, .36*h
+    white, tile = 'f6f1e6', 'b2583f'
+    b.block(0,.18*h+l/2-.02*h,.19*h,w,l,.38*h,white)
+    def roof(y, w, l, z, rise):
+        b.add([(s*.54*w,y+e*l/2,z) for e in (-1,1) for s in (-1,1)]+[(0,y+e*l/2,z+rise) for e in (-1,1)],
+              [(0,4,5,2),(1,3,5,4),(0,1,4),(3,2,5)],tile)
+    roof(.18*h+l/2,w,l,.38*h,.25*h)
+    b.block(0,0,.33*h,t,t,.66*h,white)
+    roof(0,t*.9,t*.9,.66*h,.26*h)
+    for y in (-.47*t,.47*t):
+        for j in range(5):
+            b.block(0,y,(.66+.064*(j+.5))*h,t*(1-j/5),.05*h,.066*h,white)
+            b.block(0,y,(.66+.064*(j+1))*h,t*(1-j/5)+.02*h,.07*h,.014*h,tile)
+    for u in (-.09,.09):
+        b.block(u*h,-.5*t-.004*h,.53*h,.07*h,.014*h,.13*h,'smoke')
+    for k in range(3):
+        b.block(w/2,(.38+.22*k)*h,.2*h,.014*h,.08*h,.16*h,'honey')
+    return b
+
+
+def farm(s):
+    """Four white wings round a yard, tiled or thatched."""
+    b = city_parts()
+    for x,y,w,l,mat in ((0,-.42,1.,.24,'9a5f47'),(0,.42,1.,.24,'b2583f'),(-.4,0,.24,.66,'a98f63'),(.4,0,.24,.66,'b2583f')):
+        b.block(x*s,y*s,.08*s,w*s,l*s,.16*s,'f4eee1')
+        a, c = w*s*.52, l*s*.54
+        if w > l:
+            vs = [(x*s+p,y*s+q,.16*s+t) for p in (-a,a) for q,t in ((-c,0),(0,.15*s),(c,0))]
+        else:
+            vs = [(x*s-q,y*s+p,.16*s+t) for p in (-c,c) for q,t in ((-a,0),(0,.15*s),(a,0))]
+        b.add(vs,[(0,3,4,1),(1,4,5,2),(0,1,2),(3,5,4)],mat)
+    return b
+
+
+def max_iv(r):
+    """The storage ring of the synchrotron, a flat white ring in the fields."""
+    b = city_parts()
+    def ring(s, z):
+        return [(r*s*cos(k*pi/24),r*s*sin(k*pi/24),z*r) for k in range(48)]
+    rings(b,[ring(1.,0),ring(1.,.17)],'f2efe8',False)
+    rings(b,[ring(1.004,.07),ring(1.004,.11)],'honey',False)
+    rings(b,[ring(1.03,.17),ring(.98,.215),ring(.66,.215),ring(.62,.16)],'dfe3e4',False)
+    rings(b,[ring(.62,.16),ring(.62,0)],'e4e0d8',False)
+    b.block(1.5*r,.1*r,.09*r,.8*r,.36*r,.18*r,'e8e5de')
+    return b
+
+
+def ess(l):
+    """The spallation source: a long, low accelerator hall that ends in the high curved target hall."""
+    b = city_parts()
+    b.block(-.2*l,0,.016*l,.62*l,.034*l,.032*l,'dcdfe0')
+    b.block(-.2*l,-.03*l,.007*l,.64*l,.03*l,.014*l,'8f9c58')
+    for x,w,deep,h in ((.2,.2,.2,.075),(.345,.13,.26,.055),(.08,.1,.12,.042)):
+        shell = [(x*l+w*l*(k/12-.5),h*l*(.55+.45*sin(pi*k/12))) for k in range(13)]
+        for y,way in ((-deep*l/2,1),(deep*l/2,-1)):
+            b.face([(shell[0][0],y,0),(shell[-1][0],y,0)][::way]+[(u,y,z) for u,z in shell[::-1]][::way],'d3d8da')
+        b.add([(u*1.0,y,z+.002*l) for u,z in shell for y in (-deep*l/2-.006*l,deep*l/2+.006*l)],
+              [(2*k,2*k+1,2*k+3,2*k+2) for k in range(12)],'f0f1ee')
+        b.block(x*l,-deep*l/2-.003*l,.012*l,.8*w*l,.004*l,.01*l,'honey')
+    return b
+
+
+def water_tower(h):
+    """The tank on Lund's highest hill: a white drum on a ring of strong pillars."""
+    b = city_parts()
+    for k in range(12):
+        a = k*pi/6
+        b.vertical(.5*h*cos(a),.5*h*sin(a),0,.6*h,.05*h,'ece8df',n=5)
+    b.vertical(0,0,0,.6*h,.17*h,'d6d1c6',n=12)
+    lathe(b,0,0,[(.58*h,.56*h),(.64*h,.78*h),(.92*h,.8*h),(1.*h,.7*h),(1.02*h,.05*h)],'f6f3ec',28)
+    lathe(b,0,0,[(.7*h,.796*h),(.73*h,.798*h)],'b9b4a8',28,caps=False)
+    return b
+
+
+def campus(w, l, floors):
+    """A long brick institute with ribbons of windows and plant rooms on the roof."""
+    b = bd.skyscraper(.36*floors,w,l,style='ribbon',tone='a34f3a',pitch=.3,storey=.36,lit=.4,podium=False)
+    b.block(.2*w,0,.36*floors+.1,.3*w,.5*l,.2,'8d4333')
+    return b
+
+
+def stadshallen():
+    """The low modern hall and the old white town hall beside it on Stortorget."""
+    b = city_parts()
+    glass = bd.facade('d8d2c4',.34,.8,pane=(.86,.8),frame='6e675e',glass=('3f5560','a7bcc2'),lit=.7)
+    b.block(-1.7,0,.8,3.6,2.4,1.6,glass)
+    b.block(-1.7,.1,1.72,3.8,2.7,.22,'b8b2a6')
+    b.block(-1.5,.3,2.1,1.7,1.3,.6,'a5583f')
+    wall = bd.facade('f3ead6',.42,.8,pane=(.44,.56),lit=.5)
+    b.block(1.9,0,1.2,2.94,2.1,2.4,wall)
+    b.add([(1.9+s*1.56,e*1.14,2.4) for e in (-1,1) for s in (-1,1)]+[(1.9+s*.9,0,3.2) for s in (-1,1)],
+          [(0,1,5,4),(2,4,5,3)[::-1],(0,4,2),(1,3,5)],'5e6470')
+    b.block(1.9,-.2,3.35,.5,.5,.9,'f3ead6')
+    lathe(b,1.9,-.2,[(3.8,.4),(3.95,.34),(4.2,.12),(4.7,.02)],'copper',8,pi/8)
+    return b
+
+
+def tram(l):
+    b = city_parts()
+    for k in range(4):
+        b.block((k-1.5)*l/4,0,.075*l,.236*l,.09*l,.12*l,'f3f1ea')
+        b.block((k-1.5)*l/4,0,.09*l,.2*l,.094*l,.05*l,'honey')
+        b.block((k-1.5)*l/4,0,.03*l,.238*l,.092*l,.03*l,'3f7f6b')
+    return b
+
+
+group('08  •  Stan österut')
+town.reserve(*AF[:2],9.4,4.2,AF[2])
+town.reserve(11.6,14.6,6.,2.4,0.)
+# Left to right as they stand from north-east to south.
+for u,top,h,w,l in ((-13.8,.472,3.5,2.7,.9),(-12.2,.4695,3.,2.1,.9),(-13.,.4745,1.2,2.6,1.2)):
+    town.put(bd.skyscraper(h,w,l,style='slab',tone='d9ddd6',storey=.24,pitch=.26,lit=.5),*on(u,top),.16)
+town.put(bd.church(6.,1,wall='redbrick',trim='stone',roof='slate',cap='copper',head='needle',slim=.86,nave=.66),*on(-10.9,.474),-.5,flood=.3)
+town.put(bd.tower(3.4,1.1,wall='redbrick',head='dome',cap='copper',top=1.24,sides=16,storeys=3,clock=False,share=.62),*on(-9.1,.4665),.2,flood=.22)
+for u,top,w,l,floors,turn in ((-8.3,.463,2.6,.8,4,.3),(-6.9,.4655,2.2,.8,3,.3),(-7.1,.4622,1.,1.,7,.3),(-5.8,.463,2.,.8,4,.3),(-9.9,.4625,2.4,.8,3,.3)):
+    town.put(campus(w,l,floors),*on(u,top),turn)
+town.put(stadshallen(),*on(13.6,.489),-.2,flood=.12,scale=.9)
+town.avenue([on(4.6,.497),on(5.,.479),on(5.8,.468),on(6.4,.462)],1.05)
+
+
+def quarters(x, d):
+    """The old town, then villas and gardens, slabs of the sixties and workshops at the edge."""
+    u, top = x*lens.scale(d,town.base(d)), lens.see(x,d,town.base(d))[1]
+    pick = town.rng.choice
+    if -11. < u < -5.2 and top < .482:
+        return pick(('park','villas'))
+    if top > .487:
+        return 'old'
+    if top > .476:
+        return pick(('old','quarter','villas') if u > 0 else ('villas','villas','quarter','park'))
+    if u > 12.5:
+        return pick(('industry','villas','estate','copse'))
+    return pick(('estate','estate','villas') if 0 < u < 9.5 else ('villas','villas','estate','park','copse'))
+
+
+town.fill(kinds=quarters,walls=('f3e2bd','e7b98a','d98f6c','f4ecdd','b8573f','c96a4c','dcc39a'),
+          roofs=('b4573f','a24a37','c0654a','8c4437','6a5a5c'),old=('gable','gable','gabled'),
+          lamps=5,lit=.34,slabs=(3,3,4,6),leafy=1.1,apron=.5,trees=('4d6638','6b8245','3c5736','87954a'))
+town.stats()
+
+group('08  •  Vångar utanför Lund')
+PLAIN = 75.
+slatt = bd.plain('Skåneslätten',9,near=PLAIN,far=168.,level=town.base(PLAIN)-.05,top=.4105,turn=.3,cell=(19.,7.),paint=PLAIN-9,
+                 haze=(.07,.26),sky=.04,fill=False)
+
+
+def out(u, top):
+    return slatt.spot(u,top)
+
+
+slatt.put(ess(9.5),*out(-19.3,.4243),-.05,haze=.12)
+slatt.put(max_iv(1.65),*out(-18.4,.4372),0.,haze=.1)
+slatt.put(water_tower(1.3),*out(-16.9,.4335),0.,haze=.08)
+# The tram runs from the campus out to the two laboratories.
+slatt.avenue([out(-6.4,.4565),out(-9.4,.4465),out(-12.6,.4405),out(-15.6,.4345),out(-18.4,.4305)],.6,trees=False)
+slatt.put(tram(1.9),*out(-9.95,.4452),2.62,haze=.04)
+for u,top,h in ((-6.7,.4365,1.8),(4.7,.4265,1.75),(7.,.4445,2.3),(16.9,.4345,2.)):
+    slatt.put(village_church(h),*out(u,top),-.5,haze=.08,flood=.3)
+wind = Random(48)
+for u,top,h in ((12.6,.4215,4.),(13.9,.4195,3.9),(15.2,.421,4.),(16.4,.4192,3.8),(-5.9,.4185,3.4),(-7.6,.418,3.4),(-9.1,.4188,3.4)):
+    slatt.put(bd.turbine(h,angle=wind.uniform(0,2)),*out(u,top),.3,haze=.14)
+for u,top in ((-8.,.4292),(-5.6,.4505),(-4.9,.43),(5.,.4495),(8.6,.4375),(8.3,.4235),(11.4,.4395),(13.2,.4515),(14.4,.432),(19.4,.446),(20.4,.426),(-15.4,.4475),(-20.8,.4485)):
+    x, d = out(u,top)
+    slatt.put(farm(wind.uniform(1.1,1.5)),x,d,wind.uniform(-.5,.5),haze=.12)
+    # A row of pollard willows along the lane.
+    way = wind.choice((-1,1))
+    for k in range(9):
+        slatt.tree(x+way*(1.1+.5*k),d-.5+.12*k,.17)
+slatt.fill(kinds=lambda x,d: wind.choices(('field','copse','villas'),(.84,.1,.06))[0],paving='a89a63',lamps=0,glow=.12,leafy=.8,
+           crops=('f0b41f','d9921f','74963a','f4c936','56862f','c79a2c','93a83c'),
+           roofs=('b2583f','8c4c3a','74504a'),walls=('f4eee1','efe6d6','c9694c'))
+
+group('07  •  Romeleåsen')
+bd.hills('Skrylle',[(-31,.5),(-25,.34),(-20,.44),(-15,.5),(-11,.36),(-7,.2),(-2,.1),(3,.04),(31,.04)],d=176.,foot=.4102,haze=.24,seed=3,lights=10)
+bd.hills('Romeleåsen',[(-31,.1),(-12,.22),(-5,.42),(0,.66),(4,.98),(7.5,1.4),(10,1.62),(13,1.54),(16,1.34),(20,1.),(25,.62),(31,.4)],
+         d=190.,foot=.4102,haze=.4,woods=('3d5653','6f8a68'),rugged=.16,seed=8,lights=26)
+bd.hills('Linderödsåsen',[(-31,.95),(-24,1.08),(-17,.9),(-10,1.12),(-4,.98),(3,.9),(12,.8),(31,.7)],d=208.,foot=.4102,haze=.62,seed=5)
+
+
 group('11  •  Kyrkogatan')
-grid_mesh('Road bed',16,30,lambda i,j:xyz(i*6-48,j*4-90,-.004),'Gneiss flags')
+grid_mesh('Road bed',16,30,lambda i,j:xyz(i*6-48,j*(90+NEAR)/30-90,-.004),'Gneiss flags')
 cathedral()
 university()
-kings_house(5.71,11.73,.824)
+kings_house(-8.1,6.6,-.86)
 paving()
 cottages()
 borgen()
+palaestra(-22.4,11.6,.2)
+market()
 gardens(side_streets())
 hollyhock_lane()
 evening_walk()

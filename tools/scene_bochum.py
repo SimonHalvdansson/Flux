@@ -1,13 +1,14 @@
 """Bochum. Europaplatz, the Germania headframe and the park to the east.
 
 One local grid follows the museum axis. The two rows of houses bend away
-from that grid near the camera. The hills, civic buildings and planetarium
-are brought closer together than on a map of the city.
+from that grid near the camera. The museum turns its back to the east, so the
+picture looks over its halls to the Stadtpark, the Ruhrstadion on Castroper
+Straße and the Ardey hills. The distances are far shorter than on a map.
 """
 from math import atan2, hypot, radians
 from random import Random
 from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers
-from city_districts import District, ridge
+from city_districts import District
 from hillside import aim_camera, foliage, key, moments
 
 pitch = 11.447
@@ -18,6 +19,11 @@ turn = radians(-13.42)
 plan = .731,4.317
 level = .317
 facade_d = -7.284
+
+import backdrop as bd  # reads the camera above
+
+east = bd.City('Grumme',1843,start=3.,near=24.,far=93.6,level=-.28,top=.41,turn=.24,shrink=.42,
+               cell=(8.8,7.),storey=.56,pitch=.42,haze=(.02,.33))
 
 
 def rotate(x,d,a,u,v):
@@ -117,18 +123,15 @@ surface(bark,'603d24',.897,texture=('28221b',(7,9,.68),.029))
 
 
 def terrain(v):
-    return -1.591*ease((v-9.31)/21.)-.994*ease((v-24.)/12.)
+    return -1.591*ease((v-9.31)/21.)
 
 
 def landscape():
     group('06  •  Bochumer Rücken')
     def ground(i,j):
-        u,v = (i-122)*.513,-122.+.437*j
+        u,v = (i-31)*2.02,-106.+1.66*j
         return point(u,v,terrain(v))
-    grid_mesh('Road bed',244,358,ground,lawn)
-    ridge('Castrop',437,57.71,-1.927,.447,.774,('4f706f','6b7473'),trees=221)
-    ridge('Gerthe',615,48.73,-.847,.633,.547,('465b40','546d48'),trees=286)
-    ridge('Grumme',666,43.97,-.771,.697,.361,('304225','556238'),trees=211)
+    grid_mesh('Road bed',62,74,ground,lawn)
 
 
 # The sheave platforms are at 50 m and just over 62 m on the real frame.
@@ -658,11 +661,8 @@ def exhibits():
     banners()
 
 
-near = District('Gründerzeit',713,.043)
-town = District('Stadtparkviertel',617,.128)
-north = District('Bochumer Norden',414,.242)
-far = District('Castroper Straße',169,.399)
-distant = District('Hofstede',916,.527)
+near = District('Gründerzeit',713,.043,roof_course=.115,clear=(-40.,10.))
+town = District('Stadtparkviertel',617,.128,roof_course=.115,clear=(-66.,16.))
 walls = ('redbrick',brick,russet,'brick','white','rose','cream','sage','ochre',
          'stone',brick,'sandstone','white')
 roofs = ('slate','tile','redtile','slate','tile','zinc','slate')
@@ -703,40 +703,12 @@ def church():
     town.finish(b,*world(-19.479,7.413),terrain(7.413),turn-.179)
 
 
-def highrise(u,v,w,h,floors,paint,zone):
-    b = city_parts()
-    step = h/floors
-    rng = zone.rng
-    depth = w*.79
-    b.block(0,0,h*.5-.171,w,depth,h+.343,paint)
-    b.block(0,0,h+.171,w*.643,depth*.561,.381,nickel)
-    for i in range(floors):
-        z = i*step
-        b.block(0,0,z+.066,w+.067,depth+.073,.116,paint)
-        for j in range(6):
-            x = (j-2.5)*w/6.37
-            pane(b,x,-depth*.5-.016,z+.143,w/6.62,step-.153,
-                 rng.choice((glass,blue,blue,glass,warm,'cool')))
-    for side in (-1,1):
-        b.block(side*.477*w,0,h*.501,.136,depth+.153,h+.033,granite)
-    b.vertical(.011,.0,h+.314,h+.986,.026,dark,n=5)
-    zone.finish(b,*world(u,v),terrain(v)-.217,turn-.031)
-
-
 def roofscape():
     group('13  •  Hinter den Hallen')
     church()
-    highrise(-18.773,25.8,2.423,6.311,15,granite,far)
-    highrise(12.614,25.8,2.116,6.683,14,cream,far)
-    highrise(16.593,25.8,1.716,5.476,11,brick,far)
-    highrise(32.629,21.3,2.887,7.771,17,granite,north)
     r = Random(411)
     rows = (
-        (31.136,3.477,distant,((-54.,54.),)),
-        (25.8,3.316,far,((-54.,-21.),(-16.8,10.37),(18.227,54.))),
-        (21.3,3.371,north,((-54.,30.197),(34.773,54.))),
-        (16.747,3.161,north,((-54.,54.),)),
-        (12.249,3.064,town,((-54.,-26.5),(-17.61,54.))),
+        (12.249,3.064,town,((-54.,-26.5),(11.4,54.))),
         (8.64,2.793,town,((-54.,-26.5),(-17.61,-12.09),(11.891,19.187),(29.1,54.))),
         (3.813,3.53,town,((-54.,-26.16),(-17.737,-12.),(12.21,19.11),(29.3,54.))),
         (-1.12,3.541,near,((-54.,-13.727),(31.,54.))),
@@ -751,8 +723,6 @@ def roofscape():
                 style = r.choice(('front','gable','hip','flat','gable','hip'))
                 n = r.randint(3,6 if abs(u)>16. else 5)
                 h = r.uniform(.514,.676)*n
-                if v>28. and -14.<u<6.:
-                    h *= .74
                 roof = 'zinc' if style=='flat' else r.choice(roofs)
                 x,y = world(u+w*.5,v)
                 base = terrain(v+depth*.563)-.081
@@ -893,25 +863,47 @@ colors = {kind:[foliage(kind.title()+' • '+h,h) for h in shades]
           for kind,shades in tones.items()}
 
 
-def shoot(b,r,p,span,rise,leaves,n):
+# All crowns, stems and roses share three meshes. Every tree keeps its own root for the wind.
+crowns,stems,roses = city_parts(),city_parts(),city_parts()
+
+
+def gather(part,batch,u,v,z,a=0.):
+    """Add a finished part to one of the shared meshes at museum coordinates."""
+    x,d = world(u,v)
+    c,s = cos(turn+a),sin(turn+a)
+    first,k = len(batch.fs),len(batch.vs)
+    batch.vs.extend((x+p[0]*c-p[1]*s,d+p[0]*s+p[1]*c,z+p[2]) for p in part.vs)
+    batch.fs.extend(tuple(k+i for i in f) for f in part.fs)
+    slots = [batch.slots.setdefault(m,len(batch.slots)) for m in part.slots]
+    batch.ids.extend(slots[i] for i in part.ids)
+    if batch is not stems:
+        batch.crown_faces.append((first,len(batch.fs),xyz(x,d,z)))
+
+
+def beside(x,d,margin=1.):
+    """True where neither the tabs nor the tilt of the phone ever look."""
+    return d < -99. or abs(x) > east.lens.reach(d)+margin
+
+
+def shoot(b,r,p,span,rise,leaves,n,sides=7):
     """A folded branch tip with a solid shadow and small paired leaflets."""
     m = colors[leaves]
     rows = []
     for i,(z,width) in enumerate(((-1.,.117),(-.671,.691),(.014,1.),(.687,.713),(.967,.124))):
         row = []
-        for j in range(7):
-            a = j*pi*2/7+i*.514
+        for j in range(sides):
+            a = j*pi*2/sides+i*.514
             v = width*r.uniform(.877,1.174)
             row.append(p+Vector((span*v*cos(a),span*v*sin(a),rise*(z+.086*sin(4.*a)))))
+        if i in (0,4):
+            row = [p+up*rise*z]*sides    # both ends close in a point
         if i:
             prev = rows[-1]
-            for j in range(7):
-                vs = [prev[j-1],prev[j],row[j],row[j-1]]
+            for j in range(sides):
+                vs = ([prev[j],row[j],row[j-1]] if i==1 else [prev[j-1],prev[j],row[j]] if i==4 else
+                      [prev[j-1],prev[j],row[j],row[j-1]])
                 panel(b,vs,m[r.choice((i-1,i-1,i))])
-        else:
-            panel(b,row[::-1],m[0])
         rows.append(row)
-    panel(b,row,m[-1])
     for i in range(11+n*34):
         a = 2.399*i
         z = r.uniform(-.794,.986)
@@ -921,21 +913,17 @@ def shoot(b,r,p,span,rise,leaves,n):
         t = axis*.361*span*reach+up*rise*(z*.241+.127)
         u = Vector((-sin(a),cos(a),r.uniform(-.49,.581)))*span*.261
         k = r.choice((1,1,2,2,3,4)) if z<.0 else r.choice((1,2,3,3,4))
+        if reach*sin(a) > .26 and z < .8:
+            continue    # behind the tip, where no camera of the app goes
         panel(b,[end-t*.447,end-u,end+t,end+u],m[k])
-        for j in range(n):
-            q = end+t*.431+u*((j-.5)*.871)
-            panel(b,[q,q-u*.314+t*.396,q+t*.836,q+u*.331+t*.319],m[min(k+j,4)])
-
-
-def planted(batch,label,x,d,z):
-    zone = far if d>25. else north if d>18. else town if d>11. else None
-    if zone:
-        batch.slots = {zone.tone(m):i for m,i in batch.slots.items()}
-    ob = place(batch,'Linden canopy • '+label,x,d,z)
-    ob['breeze'] = .397
+        if n:
+            q = end+t*.431+u*(.6 if i%2 else -.6)
+            panel(b,[q,q-u*.42+t*.48,q+t,q+u*.44+t*.4],m[min(k+1,4)])
 
 
 def tree(x,d,h,species,detail=1,w=1.):
+    if beside(*world(x,d)):
+        return
     r = Random(round(x*124+d*531+h*239))
     b,c = city_parts(),city_parts()
     trunk = cream if species=='birke' else bark
@@ -952,19 +940,17 @@ def tree(x,d,h,species,detail=1,w=1.):
         if detail or i%2==0:
             c.tube(fork*(.831+.514*k),q,.017*h,trunk,.005*h,n=5)
         scale_h = h*r.uniform(.144,.204)
-        shoot(c,r,q,w*scale_h,scale_h*1.146,species,detail)
-    z = terrain(d)
-    place(b,'Baum • Stamm',x,d,z)
-    planted(c,'Stadtpark',x,d,z)
+        # The far side of the crown only has to close the outline.
+        shoot(c,r,q,w*scale_h,scale_h*1.146,species,0 if p.y>.55 and k<.6 else detail)
+    gather(b,stems,x,d,terrain(d))
+    gather(c,crowns,x,d,terrain(d))
 
 
 def behind():
     group('16  •  Gärten')
     r = Random(243)
     kinds = ('ahorn','birke','kastanie','linde','kastanie','ahorn','linde')
-    for d,intervals in ((33.586,((-56.,56.),)),(28.174,((-55.,55.),)),
-                         (18.991,((-54.,54.),)),(14.409,((-54.,54.),)),
-                         (10.456,((-51.,-26.8),(-17.4,47.))),
+    for d,intervals in ((10.456,((-51.,-26.8),(12.4,47.))),
                          (6.334,((-46.,-27.),(-17.6,-11.77),(12.4,19.6),(29.6,46.7))),
                          (1.341,((-46.,-26.1),(-17.3,-12.1),(30.,46.))),
                          (-3.576,((-46.,-14.7),(31.,46.))),
@@ -973,8 +959,6 @@ def behind():
             u = a+r.random()
             while u<end:
                 h = r.uniform(1.816,3.507)
-                if d>20.:
-                    h *= .87
                 tree(u,d+r.uniform(-.211,.169),h,r.choice(kinds),int(d<9.))
                 u += r.uniform(2.16,4.771)
     for x,d,h,kind in ((-12.97,-3.92,3.03,'kastanie'),(-13.64,.06,3.91,'linde'),
@@ -1067,30 +1051,6 @@ def allee():
                     d -= r.uniform(2.983,4.574)
 
 
-def westpark():
-    """The old steelworks water tank glints beyond the roofs."""
-    b = city_parts()
-    u,v = -14.921,33.753
-    for i in range(8):
-        a = i*pi/4
-        t = a+pi/4
-        x,y = .547*cos(a),.547*sin(a)
-        q,r = .547*cos(t),.547*sin(t)
-        b.vertical(x,y,-.271,3.479,.044,jade,n=6)
-        for j in range(3):
-            z = 1.137*j
-            b.tube((x,y,z),(q,r,z),.024,dark,n=5)
-            b.tube((x,y,z),(q,r,z+1.137),.017,jade,n=5)
-            b.tube((q,r,z),(x,y,z+1.137),.017,jade,n=5)
-        b.tube((x,y,3.42),(x*1.344,y*1.344,3.591),.043,jade,n=5)
-    lathe(b,0,0,[(3.186,.157),(3.557,.657),(3.719,.697),(4.697,.697),
-                 (4.789,.579),(4.921,.174),(4.979,.096)],germania,24)
-    for z,r in ((3.566,.809),(3.983,.711),(4.693,.724)):
-        b.vertical(0,0,z,z+.043,r,jade,n=24)
-    far.finish(b,*world(u,v),terrain(v),turn)
-    wash('Westpark',(u,v-1.176,1.116),(u,v,1.711),3.37,.491,'6bffff')
-
-
 def lantern(u,v,z,h,laneway=False):
     b = city_parts()
     w = h/1.243
@@ -1162,13 +1122,15 @@ def rambles():
 
 
 def rosebed(u,v,w,d,palette,z=.0,a=.0):
+    if beside(*world(u,v)):
+        return
     r = Random(round(u*714+v*521))
     b = city_parts()
     for i in range(round(14*w*d)+7):
         x,y = w*r.uniform(-.5,.5),d*r.uniform(-.5,.5)
         h = r.uniform(.157,.341)
-        shoot(b,r,Vector((x,y,h*.54)),.211,h*.631,'linde',1)
-        for j in range(12):
+        shoot(b,r,Vector((x,y,h*.54)),.211,h*.631,'linde',0,5)
+        for j in range(9):
             t = 2.399*j
             y0 = y+r.uniform(.091,.247)*sin(t)
             x0 = x+r.uniform(.091,.247)*cos(t)
@@ -1180,8 +1142,7 @@ def rosebed(u,v,w,d,palette,z=.0,a=.0):
             cap = p+Vector((0.,0.,.961*k))
             for q in range(6):
                 panel(b,[ring[q-1],ring[q],cap],m if q%2 else r.choice(palette))
-    ob = place(b,'Linden canopy • Rosenparterre',u,v,z,a)
-    ob['breeze'] = .193
+    gather(b,roses,u,v,z,a)
 
 
 def garden():
@@ -1266,6 +1227,320 @@ def corner(x,v,a,side,width,depth,storey,floors,style,rise,seed):
     place(b,'Eckladen',sx,sv,-.041,a+side*pi*.5)
 
 
+def planting():
+    """Hand the shared leaves and stems to Blender."""
+    crowns.draw('Linden canopy • Stadtpark',0,0,0)['breeze'] = .397
+    roses.draw('Linden canopy • Rosenparterre',0,0,0)['breeze'] = .193
+    stems.draw('Baum • Stamm',0,0,0)
+
+
+# The museum turns its back to the east. The Stadtpark climbs to the left of the
+# headframe, Castroper Straße runs out to the right of it, past the stadium.
+pond = -11.2,39.6,6.4,4.9
+summit_lawn = -10.2,54.8
+meadow = [(-39.,30.6),(-20.,27.),(-9.,24.8),(.4,25.2),(3.,33.),(1.8,44.),(.2,54.),(-5.,62.),
+          (-15.,65.),(-27.,63.),(-37.,55.),(-44.,43.)]
+east.hill(*summit_lawn,8.6,1.45,6.2)
+open_ground = east.ground
+pond_level = open_ground(*pond[:2])-.1
+
+
+def behind_museum(x,d):
+    return (d-plan[1])*cos(turn)-(x-plan[0])*sin(turn)
+
+
+def inside(x,d):
+    """True in the park, by counting the crossings of its outline."""
+    hit = False
+    for (a,b),(p,q) in zip(meadow,meadow[1:]+meadow[:1]):
+        if (b > d) != (q > d) and x < a+(p-a)*(d-b)/(q-b):
+            hit = not hit
+    return hit
+
+
+def shoreline(a,k=1.):
+    x,d,w,l = pond
+    k *= 1.+.1*sin(2.*a+.6)+.07*sin(3.*a-1.1)
+    return x+k*w*cos(a),d+k*l*sin(a)
+
+
+def bank(x,d):
+    """0 in the middle of the pond and 1 at the water's edge."""
+    p,q = (x-pond[0])/pond[2],(d-pond[1])/pond[3]
+    a = atan2(q,p)
+    return hypot(p,q)/(1.+.1*sin(2.*a+.6)+.07*sin(3.*a-1.1))
+
+
+def shore(x,d):
+    t = ease((1.85-bank(x,d))/.5)
+    return open_ground(x,d)*(1.-t)+(pond_level+.05)*t
+
+
+east.ground = shore
+
+
+def bismarck_tower(h):
+    """Three hexagonal terraces, a round shaft of Ruhr sandstone and a rotunda on the platform."""
+    b = city_parts()
+    stone,dark_stone = 'b8a27c','8d7b60'
+    k = h/34.
+    for z0,z1,r in ((-2.,2.6,13.8),(2.4,4.8,9.),(4.6,6.9,6.6)):
+        lathe(b,0,0,[(z0*k,1.03*r*k),(z1*k,r*k)],dark_stone if r > 10. else stone,6,.26)
+    lathe(b,0,0,[(6.6*k,5.*k),(8.*k,4.5*k),(24.*k,4.1*k)],stone,16)
+    lathe(b,0,0,[(24.*k,4.1*k),(25.2*k,5.1*k),(27.*k,5.1*k),(27.*k,4.6*k)],stone,16)
+    for i in range(12):
+        a = i*pi/6
+        b.block(4.35*k*cos(a),4.35*k*sin(a),20.8*k,.55*k,.55*k,4.4*k,dark_stone)
+    for i in range(8):
+        a = (i+.5)*pi/4
+        b.vertical(2.5*k*cos(a),2.5*k*sin(a),26.*k,31.4*k,.42*k,stone,n=5)
+    lathe(b,0,0,[(26.*k,1.5*k),(31.*k,1.5*k)],'5b5045',8)
+    lathe(b,0,0,[(31.2*k,3.2*k),(32.4*k,3.3*k),(33.2*k,2.4*k),(34.*k,1.1*k)],stone,12)
+    for z in (11.,15.,19.):
+        for a in (-1.9,-1.2):
+            x,y = 4.42*k*cos(a),4.42*k*sin(a)
+            b.block(x,y,z*k,.6*k,.6*k,1.9*k,dark)
+    return b
+
+
+def arena(w,l,h):
+    """Four straight stands under one roof, concrete ribs and a floodlight frame on every corner."""
+    b = city_parts()
+    def plot(s,z):
+        a,c,k = .5*w-s,.5*l-s,max(.14,.72-.3*s)
+        return [(x,y,z) for x,y in ((-a+k,-c),(a-k,-c),(a,-c+k),(a,c-k),
+                                    (a-k,c),(-a+k,c),(-a,c-k),(-a,-c+k))]
+    concrete,steel,white = 'cbc6bb','6d747b','ecebe6'
+    rings(b,[plot(.46,-.4),plot(.46,.0),plot(.2,.72*h)],concrete,False)
+    rings(b,[plot(.2,.72*h),plot(.2,.85*h)],'honey',False)
+    rings(b,[plot(.2,.85*h),plot(-.05,.86*h),plot(-.05,.93*h),plot(1.28,1.08*h)],white,False)
+    rings(b,[plot(1.28,1.08*h),plot(1.28,1.*h),plot(.32,.86*h)],steel,False)
+    rings(b,[plot(.32,.86*h),plot(1.62,.14*h)],'2f63b8',False)
+    b.face(plot(1.62,.14*h),'5d9444')
+    for n,long,side in ((15,w-1.7,0),(11,l-1.7,1)):
+        for i in range(n):
+            t = (i/(n-1)-.5)*long
+            for s in (-1,1):
+                if side:
+                    b.block(s*(.5*w-.16),t,.4*h,.3,.06,.86*h,white)
+                else:
+                    b.block(t,s*(.5*l-.16),.4*h,.06,.3,.86*h,white)
+    beam_light = bd._spark('eef4ff',7.)
+    for sx in (-1,1):
+        for sy in (-1,1):
+            x,y = sx*(.5*w-.12),sy*(.5*l-.12)
+            ax,ay = -sy*.707,sx*.707    # along the frame
+            nx,ny = -sx*.05,-sy*.05     # towards the pitch
+            for t in (-.3,.3):
+                b.vertical(x+t*ax,y+t*ay,.0,2.5*h,.042,white,n=4)
+            for z in (.9,1.3,1.62,2.05,2.48):
+                b.tube((x-.3*ax,y-.3*ay,z*h),(x+.3*ax,y+.3*ay,z*h),.03,white,n=4)
+            for i in range(3):
+                for z in (1.72,1.94,2.16,2.38):
+                    t = (i-1)*.18
+                    p = [(x+(t+u)*ax+nx,y+(t+u)*ay+ny,(z+v)*h) for u,v in
+                         ((-.07,-.07),(.07,-.07),(.07,.07),(-.07,.07))]
+                    b.face(p,beam_light)
+                    b.face([(q[0]-nx,q[1]-ny,q[2]) for q in p[::-1]],steel)
+    return b
+
+
+def express_hall(r):
+    """The low round theatre beside the stadium, with a line of blue light under its roof."""
+    b = city_parts()
+    lathe(b,0,0,[(-.3,r),(.62,r)],'d5d8dc',12,.2)
+    lathe(b,0,0,[(.62,1.03*r),(.74,1.03*r)],bd._spark('4f8dff',3.2),12,.2)
+    lathe(b,0,0,[(.74,1.05*r),(.86,1.04*r),(1.2,.34*r),(1.32,.3*r),(1.36,.05*r)],'3d4d66',12,.2)
+    b.block(0,-1.08*r,.24,.9*r,.4*r,.5,glass)
+    return b
+
+
+def university():
+    """Ranks of long concrete slabs on the southern ridge, with the shell of the main hall."""
+    b = city_parts()
+    wall = bd.facade('a8a398',.24,.125,pane=(1.,.46),lit=.34)
+    for y,z,xs in ((2.2,.66,(-3.3,-1.1,2.9)),(1.1,.33,(-4.2,-2.,2.,4.2)),(0.,.0,(-5.1,-2.9,1.2,3.4))):
+        for x in xs:
+            b.block(x,y,z+.36,1.72,.42,1.52,wall)
+            b.block(x+.3,y,z+1.17,.62,.3,.13,'8f8c85')
+    lathe(b,-.8,-.2,[(-.4,.62),(.1,.66),(.42,.34),(.5,.05)],'d9d4c8',10)
+    return b
+
+
+def planted_heap(w,l,h,steps,seed=1):
+    """A spoil heap with green banks and a gravel berm on every step."""
+    b,rng = city_parts(),Random(seed)
+    phase = [rng.uniform(0.,2.*pi) for _ in range(3)]
+    def ring(r,z):
+        out = []
+        for i in range(56):
+            a = i*pi/28
+            q = r*(1.+.05*sin(2.*a+phase[0])+.03*sin(3.*a+phase[1])+.018*sin(5.*a+phase[2]))
+            out.append((.5*w*q*cos(a),.5*l*q*sin(a),z))
+        return out
+    bankside = [bd._matter(t,shade=.76,grain=1.1) for t in ('6b8347','78894b','5c7842')]
+    r,step = 1.,.6/steps
+    rings(b,[ring(1.12,-.5*h),ring(1.,.0)],bankside[1],False)
+    for i in range(steps):
+        rings(b,[ring(r,h*i/steps),ring(r-.7*step,h*(i+1)/steps)],bankside[i%3],False)
+        r -= .7*step
+        rings(b,[ring(r,h*(i+1)/steps),ring(r-.3*step,h*(i+1)/steps)],bd._matter('b3a68e',shade=.86),False)
+        r -= .3*step
+    rings(b,[ring(r,h),ring(.7*r,1.1*h),ring(.02,1.14*h)],bd._matter('8d9458',shade=.8,grain=1.3))
+    return b
+
+
+def stadtpark():
+    """The boating pond with its jet, winding paths and the Bismarck tower on the highest lawn."""
+    group('20  •  Stadtpark im Osten')
+    rng = Random(1876)
+    look = dict(haze=east.haze,sky=east.sky)
+    grass = bd._matter('8b9f49',shade=.72,grain=.7,**look)
+    gravel = bd._matter('e0cfae',shade=.88,pools=.3,**look)
+    def turf(i,j):
+        x,d = -47.+1.06*i,19.4+1.06*j
+        low = .1 if bank(x,d) < 1.4 else .03 if inside(x,d) else .09
+        return xyz(x,d,shore(x,d)-low)
+    grid_mesh('Stadtpark • Wiesen',52,45,turf,grass)
+    b = city_parts()
+    edge = [[(*p,pond_level+z) for p in (shoreline(i*pi/40,k) for i in range(80))]
+            for k,z in ((1.,-.05),(1.,.03),(1.035,.05),(1.5,.05))]
+    b.face([(*shoreline(i*pi/40,1.01),pond_level) for i in range(80)],bd._wet(east.haze,east.sky,'2c5866'))
+    # Seen from above the outline runs counterclockwise, so the rows go outwards to face up.
+    rings(b,edge[2::-1],bd._matter('b9ad96',shade=.8,**look),False)
+    rings(b,edge[:1:-1],grass,False)
+    b.draw('Stadtpark • Gondelteich',0,0,0)
+
+    walks = [
+        [shoreline(i*pi/12,1.26) for i in range(25)],
+        [(4.4,24.6),(.6,26.8),(-2.6,30.),(-3.4,34.8)],
+        [(-10.8,46.4),(-14.6,49.),(-14.,52.8),(-12.,54.)],
+        [(-8.4,54.),(-5.2,55.4),(-1.6,52.2),(.8,47.4),(4.,46.)],
+        [(-19.4,40.4),(-25.2,42.8),(-31.8,40.6),(-41.,43.4)],
+        [(-17.8,34.8),(-23.6,31.8),(-31.,34.),(-37.6,31.8)],
+        [(-14.6,49.),(-21.6,54.6),(-29.6,52.2),(-38.,53.4)],
+        [(-10.6,56.6),(-12.2,60.4),(-18.,64.8)],
+        [(-3.4,38.),(-1.2,42.6),(-3.6,46.4),(-9.6,46.8)],
+    ]
+    for points in walks:
+        way = bd._walk(points,.9)
+        east._strip(way,-.34,.34,.045,gravel,'Wege')
+        for x,d,u,v in way[2::3]:
+            east.spark(x-.5*v,d+.5*u,1.)
+
+    parts = bismarck_tower(3.8)
+    x,d = summit_lawn
+    east.put(parts,x,d,.2,name='Bismarckturm',flood=.4,clear=.1)
+
+    # The jet of the pond is up to 22 m high.
+    b = city_parts()
+    spray = surface('Fontäne','eef5f7',.4,glow=.12)
+    x,d = pond[0]+1.5,pond[1]+.4
+    lathe(b,x,d,[(pond_level-.05,.04),(pond_level+1.1,.05),(pond_level+1.8,.1),
+                 (pond_level+2.15,.06),(pond_level+2.3,.01)],spray,7)
+    lathe(b,x,d,[(pond_level+1.95,.09),(pond_level+1.3,.15),(pond_level+.7,.12)],spray,9,caps=False)
+    lathe(b,x,d,[(pond_level+.005,.55),(pond_level+.05,.3)],spray,14)
+    for u,v,a,tone in ((-3.2,-.9,.3,'c8412f'),(-4.4,.8,-.5,'f0ece2'),(-1.6,-2.2,.9,'e8b440'),
+                       (3.6,-1.2,-.2,'f0ece2'),(2.6,2.3,.6,'3d73a8')):
+        hull = [(pond[0]+u+p*cos(a)-q*sin(a),pond[1]+v+p*sin(a)+q*cos(a)) for p,q in
+                ((-.3,-.12),(.22,-.12),(.42,0.),(.22,.12),(-.3,.12))]
+        rings(b,[[(*p,pond_level+z) for p in hull] for z in (-.02,.15)],tone)
+    b.draw('Stadtpark • Fontäne',0,0,0)
+
+    # Round rose garden between the pond and the rise.
+    b = city_parts()
+    middle = -6.2,48.8
+    for r,n,tones in ((.45,3,('e8b13c','f0e6cf')),(.95,8,('d8455a','ef8f9b','c23048','f2d9a0')),
+                      (1.45,12,('e8742f','d8455a','f0c9b8','b52c48'))):
+        for i in range(n):
+            a,c = (i+.16)*2.*pi/n,(i+.84)*2.*pi/n
+            quad = [(q*cos(t),q*sin(t)) for q,t in ((r-.11,a),(r+.11,a),(r+.11,c),(r-.11,c))]
+            z = shore(middle[0]+r*cos(a),middle[1]+r*sin(a))
+            rings(b,[[(middle[0]+p,middle[1]+q,z+h) for p,q in quad] for h in (-.25,.1)],
+                  bd._matter(rng.choice(tones),shade=.55,grain=6.,**look))
+    b.draw('Stadtpark • Rosengarten',0,0,0)
+    # The dairy bar by the water, a favourite café.
+    b = city_parts()
+    b.block(0,0,.3,1.5,.95,.8,'white')
+    for i in range(5):
+        pane(b,(i-2)*.27,-.485,.14,.19,.4,'honey')
+    rings(b,[[(s*x,s*y,z) for x,y in ((-.95,-.7),(.95,-.7),(.95,.7),(-.95,.7))]
+             for s,z in ((1.,.68),(1.02,.74),(.3,1.16))],'slate')
+    east.put(b,-1.6,35.,.25,name='Milchhäuschen',clear=.1)
+
+    everywhere = [p for points in walks for p in bd._walk(points,.9)]
+    crowd = []
+    for _ in range(4000):
+        if len(crowd) > 165:
+            break
+        x,d = rng.uniform(-45.,4.),rng.uniform(24.6,66.)
+        near_pond = bank(x,d)
+        if not inside(x,d) or near_pond < 1.12 or behind_museum(x,d) < 14.9:
+            continue
+        if 1.18 < near_pond < 1.36 or min(hypot(x-p[0],d-p[1]) for p in everywhere) < .72:
+            continue
+        if hypot(x-summit_lawn[0],d-summit_lawn[1]) < 1.9 or hypot(x-middle[0],d-middle[1]) < 2.1:
+            continue
+        if hypot(x+1.6,d-35.) < 1.5 or any(hypot(x-a,d-c) < 1.05 for a,c in crowd):
+            continue
+        # Open lawns between groups, and nothing tall between the museum and the water.
+        group_here = sin(.31*x+1.3)+sin(.37*d-.6)+.8*sin(.23*(x+d)+2.)
+        front = d < 35.6 and -20. < x < -3.
+        if rng.random() > (.16 if front else .95 if group_here > .35 else .13):
+            continue
+        r = rng.uniform(.6,1.02)*east.size(d)*(.5 if front else 1.)
+        if near_pond < 1.2 and d < pond[1]:
+            r *= .5
+        crowd.append((x,d))
+        east.tree(x,d,r)
+
+
+def horizon():
+    """The eastern districts and Castroper Straße, then the hills above the Ruhr."""
+    group('21  •  Nach Osten')
+    rng = east.rng
+
+    def quarter(x,d):
+        kind = rng.choice(('quarter','quarter','villas') if d < 38. else
+                          ('villas','quarter','villas','park','estate') if d < 58. else
+                          ('villas','estate','copse','industry','villas','quarter') if d < 76. else
+                          ('copse','villas','copse','park','villas'))
+        # Blocks of flats only at the sides, away from the towers of the skyline.
+        return 'villas' if kind == 'estate' and -10. < east.lens.see(x,d,.0)[0] < 11. else kind
+    east.avenue([(23.,20.),(16.4,29.),(13.2,39.),(12.9,50.),(13.2,62.),(10.6,76.),(4.,96.)],2.1)
+    east.put(arena(7.6,6.,1.2),8.,55.4,-.16,name='Ruhrstadion',flood=.3)
+    east.reserve(8.,50.8,9.6,3.6)
+    east.put(express_hall(2.),17.2,58.6,.2,name='Starlight-Halle')
+    east.put(bd.church(3.,1,wall='c4b28f',roof='4c5058',cap='4c5058',head='pyramid',nave=.85),
+             *east.spot(-3.6,.4215),.6,name='St. Vinzentius Harpen',flood=.25)
+    east.put(bd.headframe(2.7,tone='66756f'),*east.spot(8.5,.4165),.5,name='Robert Müser')
+    east.fill(quarter,walls=('f1ead8','ead9b6','dfe3dc','e8cfae','cfd8d2','dcbd9c','b4705a'),
+              roofs=('4b5561','5a6471','3f4954','6a5d5c','8d4d3e'),
+              trees=('4f6d35','67833d','3f5d33','86984a','7a4432'),floors=(3,3,4),leafy=.5,lit=.3,
+              lamps=0,slabs=(4,5,5,6),paving='a39a8e',apron=.5,
+              where=lambda x,d: behind_museum(x,d) > 15.2 and not inside(x,d))
+    east.stats()
+
+    def far(parts,name,u,top,d,a=0.,**look):
+        x,z = east.lens.at(u,top,d)
+        bd.put(parts,name,x,d,z,a,paint=True,**look)
+    bd.hills('Ardey',[(-31,.42),(-23,.3),(-14,.38),(-6,.3),(0,.42),(5,.75),(10,1.25),(15,1.7),(20,1.95),(26,1.7),(31,1.8)],
+             d=134.,foot=.4105,haze=.52,detail=.6)
+    ridge = bd.hills('Querenburg',[(-31,.0),(-4,.0),(3,.12),(8,.42),(12,.8),(16,1.),(21,.86),(31,.5)],
+                     d=112.,foot=.4115,haze=.3,detail=.6)
+    x,d,z = ridge.crest(15.6)
+    # The crest hides the foot of the slabs.
+    bd.put(university(),'Ruhr-Universität',x,d+1.4,z-.62,-.06,haze=.2,paint=True)
+    far(planted_heap(11.,9.,1.7,3,4),'Halde Schwerin',-13.8,.4105,106.,haze=.22)
+    b = city_parts()
+    for i in range(24):
+        a = i*pi/12
+        b.vertical(1.25*cos(a),1.*sin(a),.0,.62,.03,'c9ced3',n=4)
+    far(b,'Sonnenuhr',-13.8,.3905,106.,haze=.1)
+    for u,h in ((-19.3,3.2),(-17.6,2.9),(-9.9,2.6)):
+        far(bd.turbine(h,angle=.5*u),'Windrad',u,.4085,116.,haze=.3)
+
+
 landscape()
 frame()
 hall()
@@ -1281,6 +1556,8 @@ terraces()
 behind()
 park()
 allee()
-westpark()
 rambles()
 garden()
+planting()
+stadtpark()
+horizon()

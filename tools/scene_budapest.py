@@ -3,21 +3,32 @@
 The river has its own axes. u runs downstream, v runs from Buda towards
 Pest and v=0 is the outer edge of Parliament's central projection. All
 masonry, lamps, little boats and rails share this one coordinate system.
-"""
-from math import hypot, radians
-from random import Random
-from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers, tricolour
-from city_districts import District, ridge
-from hillside import aim_camera, foliage, key, moments
 
-pitch = 10.31
-distance = focus*1.277
+The camera looks east-north-east, about 55 degrees, across Pest to the hills
+of Gödöllő and the Mátra. Upstream the river bends away from the viewer
+behind Margaret Bridge. The near bank is the Víziváros: a brick church with
+glazed tiles, the tram along the quay and a street of steps down to it.
+"""
+from math import atan2, hypot, radians
+from random import Random
+from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers, tricolour
+from city_districts import District
+from hillside import TreeSpan, aim_camera, foliage, key, moments
+
+pitch = 13.5
+distance = focus*1.4
 sight = radians(pitch)
-aim_camera(xyz(0,-distance*cos(sight),1.78+distance*sin(sight)),pitch,301)
+aim_camera(xyz(0,-distance*cos(sight),.43+distance*sin(sight)),pitch,480)
+import backdrop as bd
+
 axis = radians(-35.3)
 river = -.789
 quay = -3.216
 buda = -41.974
+# Upstream of this corner the Pest quay turns away from the viewer.
+bend = -21.9
+town = bd.City('Pest',1896,start=-24.,near=15.,far=105.,level=-.03,top=.391,turn=axis,
+               cell=(9.8,8.3),storey=.48,pitch=.4,haze=(.04,.44),paint=75.)
 
 
 def rotate(x,d,a,u,v):
@@ -30,6 +41,17 @@ def bank(u,v):
 
 def place(b,label,u,v,z=0,a=0):
     return b.draw(label,*bank(u,v),z,axis+a)
+
+
+def local(x,d):
+    a,b = x+1.476,d-.179
+    return a*cos(axis)+b*sin(axis),b*cos(axis)-a*sin(axis)
+
+
+def seen(u,v,h):
+    """Whether something h tall enters the frame, with room for the tabs and the tilt."""
+    x,t = town.lens.see(*bank(u,v),h)
+    return -25.5 < x < 29. and t < 1.05
 
 
 def panel(b,vs,m):
@@ -268,7 +290,7 @@ def arcade(b,n,width,y,z,h,r,*,library=False):
         x = (i+.5)*bay-width/2
         head = list(reversed(ogive(x,spring,opening,rise)))
         polygon(b,head+[(x+bay*.5,z+h),(x-bay*.5,z+h)],y,.231,ashlar)
-        arch_stones(b,x,y-.043,spring,opening,rise,.056*bay,.277)
+        arch_stones(b,x,y-.043,spring,opening-.01,rise-.005,.056*bay,.277)
         lancet(b,x,y+depth,z+.075,opening*.927,h-.162,r.choice(panes),trim=False,pair=True)
         if library:
             b.block(x,y-.053,z+.187,bay+.037,.095,.048,carving)
@@ -497,26 +519,102 @@ def parliament():
     place(b,'Országház • grand staircase',0,0)
 
 
+def ground(d):
+    """The quays are level. Behind them Pest recedes with the kit's city."""
+    return town.base(d)-town.level
+
+
+def reach(d):
+    """The upstream quay on the Pest side, x at depth d."""
+    x,near = bank(bend,quay)
+    return x-.1414*(d-near)
+
+
+# The centre of the upstream reach, 12 m wide. It leaves the picture in front of the hills.
+course = [(reach(d)-6.06,d) for d in (-4.5,15.,40.,62.,80.)]+[(-50.,95.),(-70.,99.)]
+
+
+def danube(near,far):
+    """The swell of water(), on a grid that follows the frame. Beyond the bend it takes on haze."""
+    nt = material('Fjord').node_tree
+    nt.nodes['Bump'].inputs['Distance'].default_value = .042
+    nt.nodes['Principled BSDF'].inputs['Roughness'].default_value = .105
+    nx,nd = 112,round((far-near)/.3)
+
+    def ease(t):
+        t = min(1.,max(0.,t))
+        return t*t*(3-2*t)
+
+    def swell(x,d):
+        shear = .54*cos(x*.68+d*.33)+.42*sin(.51*x-.43*d)
+        gust = .68+.19*sin(.72*x+.6*d)+.13*sin(.33*x-.78*d)
+        z = .023*sin(.39*x+1.64*d+shear)+.012*sin(1.17*x-2.36*d+.81*sin(.48*d))
+        z += gust*(.011*sin(1.03*x+5.3*d+2*shear)+.005*sin(2.21*x-4.4*d+cos(x*2)+shear))
+        # Still at the joint with the far water, so that both edges are level.
+        return z*ease(abs(d-far)/3)
+
+    def wave(i,j):
+        d = near+(far-near)*j/nd
+        # The last tab looks past the near right corner.
+        x = (2*i/nx-1)*(town.lens.reach(d)+.08*max(0,-d))
+        return xyz(x,d,river+swell(x,d))
+    grid_mesh('Inlet',nx,nd,wave,'Fjord')
+
+    far_water = material('Fjord').copy()
+    far_water.name = 'Duna • haze'
+    bd._fade(far_water,(far,0.,town.far,town.haze[3]),town.sky)
+
+    def level(d):
+        return river+(town.base(d)-.76*town.size(d)-river)*ease((d-far)/5)
+
+    def upstream(i,j):
+        d = far+(town.paint+.6-far)*j/120
+        x = reach(d)-6.06+(i/16-.5)*12.7
+        return xyz(x,d,level(d)+.7*swell(x,d))
+    grid_mesh('Duna • felső ág',16,120,upstream,far_water)
+    way = [p for p in bd._walk(course,.5) if town.paint < p[1] < town.far]
+
+    def past_the_bend(i,j):
+        x,d,a,b = way[j]
+        o = (i/16-.5)*12.5
+        x,d = x+b*o,d-a*o
+        return xyz(x,d,level(d)+.7*swell(x,d))
+    grid_mesh('Valley • Duna',16,len(way)-1,past_the_bend,far_water)
+
+
+def river_wall(x,d,length,a,back):
+    b = city_parts()
+    b.block(0,.229*back,-.612,length,.493,1.142,'Danube ashlar')
+    b.block(0,.08*back,-.806,length,.246,.302,'Running rail')
+    b.block(0,.138*back,-.011,length,.389,.118,weathered)
+    b.draw('Rakpart • river wall',x,d,0,a)
+
+
 def shore():
     group('11  •  Danube')
-    water(river,-74,21.3,38)
-    for i,back in ((quay,1),(buda,-1)):
-        def vertex(j,k):
-            u = back*(j*4.39-75.04)
-            v = i+back*k*3.24
-            x,d = bank(u,v)
-            return xyz(x,d,ground(d))
-        grid_mesh('Road bed',35,27,vertex,'Pest paving' if back>0 else 'Buda paving')
-        b = city_parts()
-        b.block(0,.229*back,-.612,117,.493,1.142,'Danube ashlar')
-        b.block(0,.08*back,-.806,117,.246,.302,'Running rail')
-        b.block(0,.138*back,-.011,117,.389,.118,weathered)
-        place(b,'Rakpart • river wall',0,i)
+    x,d = bank(bend,quay)
+    danube(-74.,town.near+.5)
 
+    def pest(j,k):
+        v = quay+k*3.24
+        # The left edge follows the bend.
+        first = bend-.945*k*3.24
+        x,d = bank(first+(58.6-first)*j/18,v)
+        return xyz(x,d,ground(d))
+    grid_mesh('Road bed',18,4,pest,'Pest paving')
 
-def ground(d):
-    # Drop the last rows under the treeline. The quays stay level.
-    return -.168*max(0,d-18.75)-.338*max(0,d-35)
+    def castle_side(j,k):
+        x,d = bank(92.-j*1.6,buda-k*1.75)
+        return xyz(x,d,hill(d))
+    grid_mesh('Road bed',70,40,castle_side,'Buda paving')
+    river_wall(*bank((58.5+bend)/2,quay),58.5-bend,axis,1)
+    river_wall(*bank(0,buda),117,axis,-1)
+    end = town.near+.6
+    river_wall((x+reach(end))/2,(d+end)/2,hypot(reach(end)-x,end-d),atan2(end-d,reach(end)-x),-1)
+    b = city_parts()
+    for z,w,h,m in ((-.58,.86,1.18,'Danube ashlar'),(.05,.98,.14,weathered),(.2,.5,.2,ashlar),(.32,.58,.06,weathered)):
+        b.block(0,0,z,w,w,h,m)
+    b.draw('Rakpart • corner',x+.21,d+.1,0,.8)
 
 
 # The two masonry portals stand in the river. Continuous suspension chains
@@ -724,7 +822,7 @@ car_scale = (1.146,1.037,1.191)
 wire_z = .893*car_scale[2]
 
 
-def tram_body(u,turn):
+def tram_body(u,turn,v=track,k=1.):
     b = city_parts()
     yellow = 'Ganz yellow'
     # The chamfered front carries a dark route board, the rear vestibule
@@ -765,13 +863,13 @@ def tram_body(u,turn):
         b.block(x,0,.579,.219,.242,.072,'stone')
         for k in (-1,0,1):
             b.block(x+.057*k,0,.616,.021,.223,.011,'Running rail')
-    place(b,'Villamos • yellow carriage',u,track,.022,turn).scale = car_scale
+    place(b,'Villamos • yellow carriage',u,v,.022,turn).scale = [k*t for t in car_scale]
 
 
-def tram():
+def tram(u=tram_x,v=track,k=1.):
     group('10  •  Villamos')
-    tram_body(tram_x+.951*car_scale[0],0)
-    tram_body(tram_x-.951*car_scale[0],pi)
+    tram_body(u+.951*car_scale[0]*k,0,v,k)
+    tram_body(u-.951*car_scale[0]*k,pi,v,k)
     b = city_parts()
     for j in range(5):
         b.block((j-2)*.029,0,.336,.033,.371+.027*(j%2),.354,'Cast iron')
@@ -783,13 +881,13 @@ def tram():
         b.tube(start,elbow,.016,'Cast iron',n=5)
         b.tube(elbow,top,.016,'Cast iron',n=5)
     b.block(.591,0,.881,.046,.41,.021,'Cast iron')
-    place(b,'Villamos • gangway and pantograph',tram_x,track).scale = car_scale
-    lamp('Tram headlights',xyz(*bank(tram_x+2.043*car_scale[0],track),.271),.951,.146,'ffc571')
+    place(b,'Villamos • gangway and pantograph',u,v).scale = [k*t for t in car_scale]
+    lamp('Tram headlights',xyz(*bank(u+2.043*car_scale[0]*k,v),.271*k),.951*k*k,.146,'ffc571')
 
 
 def tramway():
     group('10  •  Pesti alsó rakpart')
-    for a,end in [(-44.,bridge-1.365),(bridge+1.365,47.)]:
+    for a,end in [(bend+.7,bridge-1.365),(bridge+1.365,47.)]:
         width = end-a
         b = city_parts()
         b.block(0,.246,.007,width,1.032,.019,'Concrete sleeper')
@@ -805,8 +903,8 @@ def tramway():
         b.block(bridge,track+.121*sign,.027,2.73,.019,.017,'Running rail')
         b.block(bridge,track+.493+.121*sign,.027,2.73,.019,.017,'Running rail')
     for line in (0,.493):
-        b.tube((-44.,track+line,wire_z),(47.,track+line,wire_z),.008,'Cast iron',n=4)
-    for i in range(-9,11):
+        b.tube((bend+.9,track+line,wire_z),(47.,track+line,wire_z),.008,'Cast iron',n=4)
+    for i in range(-4,11):
         u = 2.479+4.978*i
         if abs(u-bridge)<1.619:
             continue
@@ -821,6 +919,8 @@ def tramway():
 
 
 def standard(u,v,z,h,*,double=False,power=.96,turn=0):
+    if not seen(u,v,z+h):
+        return
     b = city_parts()
     m = 'Cast iron'
     lathe(b,0,0,[(0,.079),(.043,.071),(.078,.053),(.237,.042),(.261,.053),
@@ -845,8 +945,9 @@ def standard(u,v,z,h,*,double=False,power=.96,turn=0):
         lathe(b,x,0,[(.894,.099),(.923,.094),(.956,.041),(.997,.019)],m,6)
         b.vertical(x,0,.972,1.03,.023,gilt,.004,5)
     place(b,'Rakpart • gas lamps',u,v,z,turn).scale = (h,)*3
-    lamp('A pool of gold',xyz(*bank(u,v),z+.843*h),power*h*h*(4.8 if double else 3.1),
-         h*.182,'ffbd6d')
+    if power:
+        lamp('A pool of gold',xyz(*bank(u,v),z+.843*h),power*h*h*(4.8 if double else 3.1),
+             h*.182,'ffbd6d')
 
 
 def rail(a,b,v,m):
@@ -870,7 +971,7 @@ def stairs(u):
     b = city_parts()
     for i in range(12):
         top = .017-.066*i
-        b.block(0,-.061-i*.116,(top-.94)*.5,1.661,.152,top+.94,'Course cap')
+        b.block(0,-.061-i*.116,(top-.94)*.5,1.661-.01*(i%2),.152,top+.94,'Course cap')
     for sign in (-1,1):
         b.tube((sign*.858,-.044,.054),(sign*.858,-1.427,-.723),
                .081,weathered,n=4)
@@ -884,29 +985,30 @@ def stairs(u):
 def embankment():
     group('10  •  Danube promenade')
     p = city_parts()
-    for u in (-9.76,12.488,-23.978):
+    for u in (-9.76,12.488):
         stairs(u)
-    for a,b in [(-37.698,-24.878),(-23.078,-10.66),(-8.86,11.588),
+    for a,b in [(bend+.3,-10.66),(-8.86,11.588),
                 (13.388,bridge-1.468),(bridge+1.468,39.413)]:
         rail(a,b,quay+.096,'Cast iron')
-    for i in range(-39,44):
+    for i in range(-21,44):
         if abs(i-bridge)<1.48:
             continue
         u = i+.18*sin(2.721*i)
         p.block(u,quay-.016,-.494,.103,.131,.951,'Danube ashlar')
         for v in (-.048,.008):
             p.block(u,quay+v,-.138,.126,.076,.056,weathered)
-    for j in range(-10,13):
+    for j in range(-6,10):
         x = 1.742+j*3.733
         if abs(x-bridge)>1.533 and not 3.041<x<7.3:
             x += {-7:-.582,-3:-1.328,3:.611}.get(j,0)
             standard(x,quay+.326,.02,.839,power=.87)
     for side in (-1,1):
-        for k in (1,4,9,13,17,21,25,29,34,37):
+        for j,k in enumerate((1,4,9,13,17,21,25,29,34,37)):
             v = bridge_ends[0]+k*1.023
             if min(abs(v-t) for t in portals)>.841:
+                # Lanterns on the two sides take turns to light the deck.
                 standard(bridge+side*1.211,v,deck_z(v)+.072,
-                         .769,turn=pi/2,power=.81)
+                         .769,turn=pi/2,power=1.62*((j+(side>0))%2))
     for v,sign in [(bridge_ends[0],-1),(bridge_ends[1],1)]:
         rings(p,[[(bridge+x,v+sign*y,h+z) for x,z in
                   [(-1.271,-.168),(-1.271,0),(1.271,0),(1.271,-.168)]]
@@ -993,104 +1095,26 @@ def river_blocks():
     r = Random(1134)
     for side in (-1,1):
         edge = 12.831
-        for i in range(6 if side>0 else 8):
+        for i in range(6 if side>0 else 3):
             if side>0 and i==3:
                 edge += 3.535
             if i<3:
-                w = (2.293,2.405,1.991)[i] if side>0 else (2.758,2.961,2.695)[i]
+                w = ((2.293,2.405,1.991) if side>0 else (2.758,2.961,2.695))[i]
             else:
                 w = r.uniform(2.476,3.493)
             u = side*(edge+w/2)
             dep = r.uniform(1.814,2.416)
             v = r.uniform(1.716,2.237)
             h = r.uniform(1.924,2.503)
-            if side>0 or i<4:
-                pest_house(u,v,w,dep,h,(1,2,0,2,1,0)[i])
-            else:
-                x,d = bank(u,v)
-                near_blocks.house(x,d,ground(d),w,dep,h,4,r.choice(town_walls),
-                                  r.choice(town_roofs),axis,style='hip',bays=6,dormers=True)
+            pest_house(u,v,w,dep,h,(1,2,0,2,1,0)[i])
             edge += w+r.uniform(.079,.194)
 
 
-near_blocks = District('Lipótváros • blocks',707,.081)
-suburbs = [near_blocks,
-           District('Pest • inner district',708,.169),
-           District('Pest • roofs',709,.265),
-           District('Pest • rooftops in haze',710,.414)]
-
-
-def city_blocks():
-    group('12  •  Roofscape')
-    for row in range(15):
-        v = 5.317+3.211*row
-        r = Random(1637+row)
-        a = -.183+r.uniform(-1.07,1.07)
-        for side in (-1,1):
-            edge = a+side*.27 if row>=2 else side*12.632
-            while abs(edge)<51:
-                w = r.uniform(1.862,3.216)
-                u = edge+side*w*.5
-                edge += side*(w+r.uniform(.275,.719))
-                y = v+r.uniform(-.142,.146)
-                x,d = bank(u,y)
-                if d>37.6 or abs(x)>31.76+max(0,d)*.092:
-                    continue
-                if 11.21<y<21.61 and 2.147<u<10.44:
-                    continue
-                if row==2 and abs(u)<11.884:
-                    continue
-                if y<10.173 and u>19.397 and abs(u-bridge)<2.59:
-                    continue
-                depth = r.uniform(1.689,2.419)
-                z = ground(d+.52*hypot(w,depth))
-                k = int(d>8)+int(d>16)+int(d>25)
-                floors = r.randint(3,5)
-                h = r.uniform(1.387,2.296)-k*.138+ground(d)-z
-                angle = axis+r.uniform(-.086,.086)
-                roof_style = r.choice(('hip','hip','gable','flat','hip','gable'))
-                suburbs[k].house(x,d,z-.072,w,depth,h+.072,floors,r.choice(town_walls),
-                                 r.choice(town_roofs),angle,style=roof_style,
-                                 bays=r.randint(4,6),chimneys=r.randint(1,2),
-                                 rise=r.uniform(.401,.651),dormers=k<2 and r.random()<.46)
-    outskirts()
-
-
-def outskirts():
-    group('08  •  Beyond Pest')
-    h = ridge('Pest plain',2901,47.,-3.393,.56,.39,('51645f','475456'),trees=164)
-    ridge('Pest hills',2797,54.,-3.656,.552,.386,('585c79','516078'),trees=89)
-    ridge('Gödöllő',2907,61.,-3.841,.801,.566,('586491','596893'),trees=27)
-    district = District('Valley • distant terraces',887,.43)
-    r = district.rng
-    b = city_parts()
-    for d in (43.46,45.367,46.943):
-        x = -48.
-        while x<48:
-            w = r.uniform(.493,1.126)
-            y = d+r.uniform(-.339,.349)
-            z = h(x,y)-.388
-            tall = r.uniform(.834,1.748)
-            wall = r.choice(('e3bf9c','d7b18c','c39c83','bbc1bf','c3a49f'))
-            tiles = r.choice(('986453','765755','725558','75565f','995748'))
-            b.block(x,y,z+tall/2,w,.641,tall,wall)
-            frieze(b,x,y,[(z+tall,w+.061,.709),(z+tall+.183,w-.181,.073)],tiles)
-            for j in range(3):
-                pane(b,x+(j-1)*.29*w,y-.325,z+tall-.175,.096,.103,
-                     'honey' if r.random()<.193 else 'smoke')
-            x += w+r.uniform(.089,.717)
-    district.finish(b,0,0,0)
-
-
 def basilica():
-    """St Stephen's dome and its two square bell towers, above the eastern roofs."""
-    group('12  •  Lipótváros • Basilica')
-    district = District('Szent István-bazilika',315,.123)
+    """St Stephen's dome and its two square bell towers."""
     b = city_parts()
-    x,d = bank(6.177,16.067)
-    a = axis+.271
     m = 'eed6ae'
-    roof_m = '6b7e75'
+    roof_m = '5a6970'
     b.block(0,0,1.061,2.342,4.67,2.122,m)
     b.block(0,0,1.068,3.233,1.221,2.136,m)
     for z,h,t in ((.273,.157,weathered),(1.772,.076,ashlar),(2.149,.127,ashlar)):
@@ -1149,7 +1173,143 @@ def basilica():
             b.tube((r*cos(t),r*sin(t),z),(w*cos(t),w*sin(t),h),.021,'copper',n=4)
     bell(0,0,4.694,.358,.141)
     cross(0,0,5.191,.431)
-    district.finish(b,x,d,0,a)
+    return b
+
+
+def station():
+    """Nyugati, the iron hall of the Eiffel company between two brick towers."""
+    b = bd.hall(2.5,4.,1.75,wall='d8b48c',roof='6d7b84')
+    for side in (-1,1):
+        b.block(side*1.72,-1.35,.62,.98,1.3,1.24,'d2a079')
+        b.block(side*1.72,-1.35,1.26,1.08,1.4,.07,'ece0c6')
+        frieze(b,side*1.72,-1.35,[(1.29,.94,1.26),(1.78,.3,.34)],'66727a')
+        for i in (-1,0,1):
+            pane(b,side*1.72+i*.27,-2.01,.7,.15,.34,'honey')
+            pane(b,side*1.72+i*.27,-2.01,.14,.17,.38,'smoke')
+    return b
+
+
+def heroes():
+    """The Millennium column with its two colonnades."""
+    b = bd.column(1.95)
+    for side in (-1,1):
+        for i in range(6):
+            a = .35+i*.2
+            b.vertical(side*(.34+1.7*sin(a)),.95-1.1*cos(a),0,.62,.05,'stone',n=5)
+        b.tube((side*.92,-.08,.67),(side*1.93,.72,.67),.075,'ece4d4',n=4)
+    return b
+
+
+def horizon():
+    """Pest by true bearing from the Buda side. Angyalföld and Újpest lie on the left, the City Park
+    straight ahead, Zugló and the stadiums on the right. The river leaves on the far left. The MOL
+    tower stands to the south, beside the viewer, and stays out of the picture."""
+    group('12  •  Pest to the Mátra')
+
+    def along(u,d):
+        return u/town.lens.scale(d,town.base(d)),d
+
+    def skyline(u,d,parts,turn=.35*axis,**look):
+        town.put(parts,*along(u,d),turn,**look)
+
+    # Parliament with Kossuth tér, and the square at the head of the Chain Bridge.
+    town.reserve(*bank(0,5.6),26.9,14.6,axis)
+    town.reserve(*bank(bridge,6.6),4.8,5.6,axis)
+    # Only water between the quays, and only trees on Margaret Island.
+    town.river(course,12.,drop=1.)
+    for x,d,a,b in bd._walk(course,3.)[2:-2]:
+        town.reserve(x,d,11.3,3.6,atan2(-a,b))
+    island = reach(37.)-5.5,37.
+    town.island(*island,4.7,31.,.14,trees=0)
+    r = Random(1838)
+    for _ in range(78):
+        a,q = r.uniform(0,2*pi),sqrt(r.random())*.86
+        x,d = rotate(*island,.14,2.35*q*cos(a),15.5*q*sin(a))
+        if hypot(x-reach(33.)+5.6,d-33.) > .7:
+            town.trees.append((x,d,town.base(d)+.05,.48*town.size(d)*r.uniform(.8,1.35)))
+    town.put(bd.tower(2.7,.5,wall='e8dcc2',head='tent',cap='8f4d3c',sides=8,top=1.25,clock=False),
+             reach(33.)-5.6,33.,name='Margitszigeti víztorony',flood=.4)
+    x,d = reach(19.)+.5,19.
+    bd.put(bd.bridge(25.,1.05,'stone',width=1.5,stone='dcc899',spans=5),'Margit híd',
+           x-12.5*cos(.14),d-12.5*sin(.14),river,.14,haze=.07,flood=.35)
+    # The quay of Óbuda under the last arches. It comes into view when the picture tilts.
+    b = city_parts()
+    stone,paving = (bd._matter(t,town.haze,town.sky) for t in ('9f9282','a59a90'))
+    edge = [(d,-town.lens.reach(d)-2,reach(d)-12.1,town.base(d)-.04) for d in (15.2,17.,19.,21.5,24.)]
+    d,w,x,z = edge[0]
+    b.face([(w,d,-1.2),(x,d,-1.2),(x,d,z),(w,d,z)],stone)
+    for (d,w,x,z),(D,W,X,Z) in zip(edge,edge[1:]):
+        b.face([(x,d,z-1.2),(X,D,Z-1.2),(X,D,Z),(x,d,z)],stone)
+        b.face([(w,d,z),(x,d,z),(X,D,Z),(W,D,Z)],paving)
+    b.draw('Óbudai rakpart',0,0,0)
+    town.trees.extend((reach(15.7)-12.1-o,15.7,town.base(15.7)-.04,.42) for o in (.8,2.9,5.2,7.4))
+    x,d = reach(84.)-5.4,84.
+    bd.put(bd.bridge(10.,2.3,'stayed',tone='e8e5de',deck=.2),'Megyeri híd',
+           x,d,town.base(d)-.76*town.size(d),.12,haze=town.air(d),paint=True)
+
+    # Andrássy út runs along the line of sight to Heroes' Square.
+    town.avenue([along(4.6,d) for d in (19.,34.,52.,71.)],1.9)
+    skyline(4.6,73.2,heroes(),name='Hősök tere',flood=.5)
+    park = along(4.6,85.)
+    skyline(2.5,83.,bd.domed(1.75,2.2,wall='f0c869',cap='6f9a86',turrets=2,wings=1.9,portico=False),
+            name='Széchenyi fürdő',flood=.4)
+    skyline(6.5,81.,bd.castle(1.9,2.3,wall='d9c3a0',roof='a4543c'),.3,name='Vajdahunyad vára',flood=.35)
+
+    town.reserve(*along(7.3,22.5),4.2,7.,axis)
+    skyline(7.3,27.5,basilica(),axis+.271,name='Szent István-bazilika',flood=.55,scale=.94)
+    town.reserve(*along(2.3,30.5),3.2,8.,.35*axis)
+    skyline(2.3,36.5,station(),name='Nyugati pályaudvar',flood=.45)
+    town.reserve(*along(-6.8,34.),3.6,7.,.35*axis)
+    skyline(-6.8,40.,bd.church(4.,2,wall='e3d2ae',trim='f4ead4',roof='9a4f3c',cap='8f4a3a',head='pyramid',slim=1.05),
+            -.5,name='Lehel téri templom',flood=.5)
+    town.reserve(*along(15.1,12.5),3.6,5.,axis)
+    skyline(15.1,17.5,bd.church(4.3,2,wall='c98d62',trim='ead2a0',roof='8a5a48',cap='3f4650',head='onion',slim=1.1),
+            -.45,name='Dohány utcai zsinagóga',flood=.5)
+    town.reserve(*along(17.4,37.),2.6,7.,.35*axis)
+    skyline(17.4,43.,bd.hall(2.5,3.8,2.1,wall='dcc097',roof='74828a'),name='Keleti pályaudvar',flood=.45)
+    town.reserve(*along(13.4,49.),5.4,11.,.35*axis)
+    skyline(13.4,58.,bd.stadium(5.8,4.6,1.6,masts=0,tone='cfcac2'),name='Puskás Aréna')
+
+    office = dict(pitch=.14,storey=.16)
+    for u,d,h,w,l,style in ((-8.7,50.,3.1,1.1,.9,'glass'),(-9.9,53.,2.5,1.4,.8,'ribbon'),(-11.1,49.,3.4,1.,1.,'fins'),
+                            (-12.4,54.,2.9,1.,1.3,'glass'),(-13.6,50.,2.3,1.5,.9,'ribbon')):
+        skyline(u,d,bd.skyscraper(h,w,l,style=style,**office),name='Váci út')
+    skyline(-2.9,90.,bd.skyscraper(1.75,.7,.6,style='slab',tone='e5dccb',pitch=.1,storey=.11),name='Újpalotai víztoronyház')
+    skyline(-5.1,88.,bd.chimney(2.1,r=.062,steam=.9),name='Rákospalotai hulladékhasznosító')
+    for u in (-13.1,-12.5):
+        skyline(u,91.,bd.chimney(1.8,r=.06),name='Újpesti erőmű')
+
+    r = Random(1872)
+
+    def kinds(x,d):
+        u = x*town.lens.scale(d)
+        if hypot((x-park[0])/13.5,(d-park[1])/9.) < 1:
+            return 'park'
+        if d < 54.+.2*x:
+            return r.choice(('quarter',)*8+('square','park'))
+        if d < 70.:
+            return r.choice(('quarter','quarter','quarter','villas','industry' if x < 0 else 'park'))
+        # Panel housing in Újpalota and along Füredi út, gardens between them.
+        if -6. < u < -1. or 11. < u < 16. or u < -15.:
+            return r.choice(('estate','estate','park','villas'))
+        return r.choice(('villas','villas','industry' if u < 0 else 'park','quarter'))
+
+    town.fill(kinds=kinds,where=lambda x,d: local(x,d)[1] > 4.65 if x > reach(d)-6. else d > 18.,
+              walls=('ecd9b0','e2bf87','d8b08a','f0e4c8','cdbfa9','d7a488','c5cabd','e9cfa6'),
+              roofs=('85604f','9a6a52','6f5c52','6b6c74','7d766f','5f656c','8c7060'),floors=(4,5,5,5),
+              roof=('gable','hip','mansard'),rise=.3,slabs=(6,8),lit=.46,glow=1.1,lamps=5)
+    town.stats()
+
+    # The Mátra stands far behind the hills of Gödöllő. To its right lies the Great Plain.
+    bd.mountains('Mátra',[(-34,.5),(-24,.6),(-20.4,.75),(-18.4,1.3),(-17.1,1.1),(-14,.6),(-10,.5),(-7.6,.55),(-6,.8),
+                          (-4.5,1.02),(-2.6,1.34),(-1.4,1.22),(.2,1.5),(1.6,1.38),(3,1.52),(3.9,1.7),(4.8,1.46),(5.8,1.2),
+                          (7.2,.9),(9,.56),(11,.34),(16,.2),(34,.16)],d=205.,foot=.3875,haze=.69,sky=.27,rugged=.55,
+                 treeline=1.4,cover=('4f6258','66745a'),seed=5)
+    bd.hills('Gödöllői-dombság',[(-34,.8),(-24,.92),(-20,.7),(-16,.55),(-11,.66),(-8.6,.72),(-5.6,.76),(-2.5,.9),(1,1.),
+                                 (4,.86),(7,.84),(10.5,.74),(14,.66),(19,.58),(24,.5),(34,.45)],
+             d=180.,foot=.3885,haze=.5,sky=.1,seed=3)
+    bd.hills('Fóti-Somlyó',[(-34,.3),(-22,.36),(-14,.28),(-10.4,.34),(-8.9,.55),(-8.,.95),(-7.5,1.02),(-6.5,.62),(-4.4,.3),
+                            (0,.34),(6,.24),(13,.42),(20,.3),(34,.3)],d=160.,foot=.3897,haze=.42,seed=8,lights=60,spread=2.4)
 
 
 leaf_tones = (('35432e','526528','829034','a9b845','dfbd45'),
@@ -1159,8 +1319,7 @@ leaf_tones = (('35432e','526528','829034','a9b845','dfbd45'),
 for colors in leaf_tones:
     for tone in colors:
         foliage('Plane leaf '+tone,tone)
-leaf_haze = [District('Plane trees • inner Pest '+str(k),2182+k,.073+.071*k)
-             for k in range(4)]
+leaf_haze = District('Plane trees • Újlipótváros',2182,.073)
 surface('Plane bark','705744',.79,texture=('493b2d',(9.3,8.7,1.2),.012))
 
 
@@ -1189,6 +1348,8 @@ def leaf_clump(b,p,r,palette,rng,detail):
 
 
 def plane(u,v,h,shade,spread=1.,*,detail=1,well=False):
+    if not seen(u,v,1.1*h):
+        return
     x,d = bank(u,v)
     palette = ['Plane leaf '+tone for tone in leaf_tones[shade]]
     r = Random(round(771*u+569*v))
@@ -1197,15 +1358,16 @@ def plane(u,v,h,shade,spread=1.,*,detail=1,well=False):
         b.vertical(0,0,.006,.076,h*.147,weathered,n=12)
         b.vertical(0,0,.073,.083,h*.117,'earth',n=12)
     split = Vector((h*.019,0,h*.421))
-    b.tube((0,0,-.067),split,h*.022,'Plane bark',h*.017,8)
+    n = 5 if detail==2 else 3
+    b.tube((0,0,-.067),split,h*.022,'Plane bark',h*.017,n+2)
     for i in range(8):
         a = i*2.398+r.uniform(-.368,.368)
         radial = Vector((cos(a),sin(a),0))
         w = (.176 if i<4 else .113 if i<7 else .013)*h*spread
         bend = split.lerp(split+radial*w,.527)+up*h*r.uniform(.069,.183)
         top = split+radial*w+up*h*(.156+i*.038)
-        b.tube(split,bend,.013*h,'Plane bark',.008*h,5)
-        b.tube(bend,top,.008*h,'Plane bark',.003*h,5)
+        b.tube(split,bend,.013*h,'Plane bark',.008*h,n)
+        b.tube(bend,top,.008*h,'Plane bark',.003*h,3)
         for j in range(2 if detail>0 else 1):
             t = j*pi+r.uniform(-.289,.273)+a+1.248
             center = top+h*Vector((.054*cos(t),.054*sin(t),r.uniform(-.062,.047)))
@@ -1213,7 +1375,7 @@ def plane(u,v,h,shade,spread=1.,*,detail=1,well=False):
             leaf_clump(crown,center,radius,palette,r,detail)
     b.draw('Platanus • branches',x,d,ground(d))
     if d>8:
-        ob = leaf_haze[min(3,int((d-8)/6.5))].finish(crown,x,d,ground(d))
+        ob = leaf_haze.finish(crown,x,d,ground(d))
     else:
         ob = crown.draw('Plane trees • riverfront',x,d,ground(d))
     ob['breeze'] = .32
@@ -1222,8 +1384,7 @@ def plane(u,v,h,shade,spread=1.,*,detail=1,well=False):
 def trees():
     group('12  •  Plane trees')
     r = Random(27782)
-    for j,u in enumerate((-36.1,-33.4,-31.9,-29.6,-28.4,-25.7,-23.8,-22.7,
-                          -20.9,-19.3,-16.4,-14.5,-13.1,-11.72,-9.09,-7.73,
+    for j,u in enumerate((-22.7,-20.9,-19.3,-16.4,-14.5,-13.1,-11.72,-9.09,-7.73,
                           -5.393,-3.989,-2.583,1.957,3.476,4.896,6.452,8.892,
                           10.693,11.985,13.366,15.481,16.882,18.132,24.681,
                           25.796,27.228,29.676,31.336,32.779,35.983,37.423)):
@@ -1234,25 +1395,9 @@ def trees():
         for i in range(8):
             plane(side*(12.145+.11*cos(2*i)),.784+1.382*i,
                   r.uniform(1.124,1.939),i%3,r.uniform(.894,1.165))
-    for j in range(10):
-        v = 3.809+3.211*j
-        for i in range(27):
-            u = i*2.937-41.186+r.uniform(-.727,.727)
-            x,d = bank(u,v)
-            if abs(x)>30 or d>32.39 or abs(u)<12.85 and v<10.66:
-                continue
-            if 2.9<u<9.67 and 11.36<v<20.28 or abs(u-bridge)<2.386:
-                continue
-            plane(u,v,r.uniform(1.414,2.715),r.randrange(3),
-                  r.uniform(.742,1.144),detail=0)
-    for j,u in enumerate((3.621,5.764,9.418,11.234,14.035,16.229,17.736,18.721,
-                          26.285,28.468,30.671,33.658,35.383,37.361,40.718,
-                          43.493,45.758,49.671,51.927,54.65)):
-        plane(u,buda-r.uniform(.41,.844),r.uniform(1.714,2.671),
-              r.choice((0,0,1,2,3)),r.uniform(.89,1.133),detail=2,well=True)
-        if j%3:
-            plane(u+.714,buda-r.uniform(2.976,3.52),r.uniform(2.058,3.166),
-                  r.choice((0,1,1,2,3)),r.uniform(.937,1.32),detail=2,well=True)
+    # Jászai Mari tér, where the quay turns.
+    for u,v in ((-24.1,.55),(-25.2,1.98),(-23.05,3.71),(-26.6,3.84),(-28.1,5.6)):
+        plane(u,v,r.uniform(1.31,1.78),r.randrange(3),r.uniform(.84,1.09))
 
 
 surface('Packet blue','123954',.44,.39,('102839',(11,7,4),.004))
@@ -1335,13 +1480,6 @@ def excursion_boat(u,v,s,heading,*,canopy=True):
 surface('Café deck','b27e52',.68,texture=('76432a',(1,14,7),.006))
 
 
-def river_traffic():
-    group('13  •  Duna')
-    excursion_boat(2.27,-9.73,.868,.239)
-    excursion_boat(-17.044,-5.273,.658,pi,canopy=False)
-    excursion_boat(30.248,-19.274,1.076,pi-.123)
-
-
 surface('Bridge lion','ded2b8',.71,texture=('b09d87',(9.1,8.9,8.6),.009))
 
 
@@ -1399,12 +1537,710 @@ def lion(u,v,a,s):
     lamp_wash('Lion lights',(u+.665,v-.841,.457),(u,v,1.073),.683,5.581)
 
 
-surface('Promenade flags','d0c2aa',.77,texture=('a69789',(9,9,8),.008))
-surface('Promenade cobbles','898889',.81,texture=('73696a',(13,12,9),.014))
+# --- The river and the near bank -----------------------------------------------------------
+paint,wood = 'Gloss white','Café deck'
+surface('Broken water','cfdcdc',.31,.04)
+surface('Promenade flags','dccdb3',.77,texture=('b5a792',(9,9,8),.008))
+surface('Promenade cobbles','8d8c8c',.81,texture=('75706f',(13,12,9),.014))
+surface('Buda lawns','93b255',.78,texture=('668f3e',(2,2,1),.019))
+surface('Garden track','e0c794',.76,texture=('c0ae8f',(8,9,9),.014))
+for name,tone,shade in (('Zsolnay amber','dd9a35','b8701f'),('Zsolnay green','4b8a55','2c5f3c'),('Zsolnay cream','f6e8bd','d8c48e'),('Zsolnay rust','a8452c','7d2d1f')):
+    surface(name,tone,.36,.05,(shade,(9,9,9),.004))
+tiles = [city_pantiles(name,tone,shade,rib=.12,course=.075) for name,tone,shade in
+         (('Buda clay','cc6741','98432d'),('Buda old clay','b95a3f','83392a'),('Buda pale clay','d9835a','a5583a'))]
+stair = 9.5,-90.,.35
 
 
-def buda_quay():
-    group('14  •  Clark Ádám tér')
+def hill(d):
+    """The foot of Castle Hill: the houses next to the viewer stand on it."""
+    t = min(1.,max(0.,(-67.-d)/19.))
+    return 1.7*t*t*(3-2*t)
+
+
+def lane(u,v):
+    """The street of steps has its own axes. v runs down to the river, straight towards Parliament."""
+    return rotate(*stair[:2],stair[2],u,v)
+
+
+class Corner(city_parts):
+    """Local axes inside a shared set of parts."""
+    def __init__(self,into,x=0.,y=0.,z=0.,a=0.,k=1.):
+        super().__init__()
+        self.into,self.o,self.k = into,(x,y,z),k
+        self.c,self.s = cos(a)*k,sin(a)*k
+        self.size = k*getattr(into,'size',1.)
+
+    def at(self,u,v,w=0.):
+        x,y,z = self.o
+        p = x+self.c*u-self.s*v,y+self.s*u+self.c*v,z+self.k*w
+        return self.into.at(*p) if isinstance(self.into,Corner) else p
+
+    def add(self,vs,fs,m):
+        x,y,z = self.o
+        self.into.add([(x+self.c*u-self.s*v,y+self.s*u+self.c*v,z+self.k*w) for u,v,w in vs],fs,m)
+
+
+def on(b,u=0.,v=0.,z=0.,a=0.,k=1.):
+    """A frame along the river inside parts that are drawn at the origin."""
+    return Corner(b,*bank(u,v),z,axis+a,k)
+
+
+# People, legs, trunk and arms in units of the body's height, looking along x.
+crowd = Random(1896)
+skins = ('a36643','c1845a','ebad87','875644','dca07a')
+hairs = ('49342a','322a23','c9a279','6b4a30','8f8a84')
+coats = ('f4efe2','e9e4da','d3dfe6','8fb0c6','456981','b3383a','e58a9a','efbb68','f0d9a8','7d5a8c','3e7d68','d2603f','6fa3a8','9c1323')
+trousers = ('293445','443b3a','4a595f','594236','c9bda4','5b7a94','e4dccb')
+poses = {
+    'stand':([(0,.045,.48),(0,.055,0)],(0,.46,0,.81),[(0,.13,.79),(.04,.165,.47)]),
+    'walk':([(0,.04,.48),(.13,.045,0)],(0,.46,.01,.81),[(0,.13,.79),(.1,.16,.49)]),
+    'point':([(0,.045,.48),(0,.055,0)],(0,.46,0,.81),[(0,.13,.79),(.2,.14,.72)]),
+    'lean':([(0,.045,.48),(-.05,.055,0)],(0,.46,.1,.8),[(.09,.13,.78),(.27,.13,.6)]),
+    'sit':([(0,.06,.06),(.24,.08,.2),(.41,.08,.02)],(0,.02,-.06,.39),[(-.05,.13,.37),(.14,.13,.17)]),
+    'chair':([(0,.06,.27),(.25,.07,.27),(.26,.07,0)],(0,.25,-.03,.62),[(-.02,.13,.6),(.16,.12,.33)]),
+    'lie':([(0,.05,.05),(.46,.06,.04)],(0,.05,-.36,.07),[(-.33,.13,.07),(-.08,.18,.04)]),
+    'row':([(0,.06,.08),(.2,.08,.2),(.36,.08,.06)],(0,.04,-.05,.42),[(-.03,.13,.4),(.2,.08,.26)]),
+    'kneel':([(0,.05,.36),(.2,.06,.3),(.2,.06,.04)],(0,.34,.09,.72),[(.09,.12,.7),(.27,.07,.5)]),
+    'ride':([(-.13,.05,.53),(.07,.06,.4),(-.02,.06,.13)],(-.14,.5,.04,.83),[(.02,.13,.8),(.21,.12,.57)])}
+
+
+def person(f,u,v,w=0.,a=0.,pose='stand',h=.4,top=None,legs=None):
+    g = Corner(f,u,v,w,a,h*crowd.uniform(.93,1.07)/getattr(f,'size',1.))
+    leg,(x0,z0,x1,z1),(p,q) = poses[pose]
+    top,legs,skin = top or crowd.choice(coats),legs or crowd.choice(trousers),crowd.choice(skins)
+    for s in (-1,1):
+        k = s if pose=='walk' else 1
+        for i,j in zip(leg,leg[1:]):
+            g.tube((i[0]*k,i[1]*s,i[2]),(j[0]*k,j[1]*s,j[2]),.044,legs,n=4)
+        g.tube((p[0],p[1]*s,p[2]),(q[0]*(-k if pose=='walk' else 1),q[1]*s,q[2]),.03,skin,n=3)
+    t,e = Vector((x1-x0,0,z1-z0)).normalized(),Vector((x1,0,z1))
+    g.tube((x0,0,z0),e,.1,top,.122,n=6)
+    g.tube(e+t*.01,e+t*.15,.06,skin,.075,n=5)
+    g.tube(e+t*.125,e+t*.2,.084,crowd.choice(hairs),.05,n=5)
+
+
+def party(f,u,v,w,a,count,pose='walk',spread=.19):
+    """A few people side by side, a child among them now and then."""
+    for i in range(count):
+        t = (i-(count-1)/2)*spread
+        person(f,u-t*sin(a)+crowd.uniform(-.05,.05),v+t*cos(a)+crowd.uniform(-.05,.05),w,a+crowd.uniform(-.2,.2),pose,.26 if i==2 else .4)
+
+
+def chat(f,u,v,w,count,r=.2):
+    a = crowd.uniform(0,2*pi)
+    for i in range(count):
+        t = a+i*2*pi/count+crowd.uniform(-.3,.3)
+        person(f,u+r*cos(t),v+r*sin(t),w,t+pi,crowd.choice(('stand','stand','point')))
+
+
+def blanket(f,u,v,w,a,count=3):
+    m,s = crowd.choice((('c8402f','f4e6cf'),('3f7f96','f2ead6'),('e9b44c','fff3da'),('b65a7a','f6e2d8')))
+    g = Corner(f,u,v,w,a)
+    g.block(0,0,.006,.62,.5,.012,m)
+    for k in (-1,0,1):
+        g.block(.19*k,0,.0145,.05,.48,.005,s)
+    for k,(i,j) in enumerate([(-.19,.02),(.17,.08),(0,-.2)][:count]):
+        person(g,i,j,.018,crowd.uniform(0,2*pi),'lie' if k==1 and crowd.random()<.45 else 'sit')
+
+
+def dog(f,u,v,w,a,m='8a5a34',k=.2):
+    g = Corner(f,u,v,w,a,k)
+    g.tube((-.4,0,.5),(.35,0,.56),.16,m,.18,n=6)
+    for x in (-.32,.27):
+        for y in (-.09,.09):
+            g.tube((x,y,.48),(x+.02,y,0),.055,m,.04,n=3)
+    g.tube((.34,0,.68),(.72,0,.76),.14,m,.07,n=5)
+    g.tube((-.42,0,.6),(-.72,0,.86),.045,m,.02,n=3)
+
+
+def parasol(f,u,v,w,r,h,m,s=None):
+    f.vertical(u,v,w,w+h,.013,'e9e2d2',n=5)
+    ring = [(u+r*cos(k*pi/4),v+r*sin(k*pi/4)) for k in range(9)]
+    for k in range(8):
+        p,q,c = ring[k],ring[k+1],m if k%2 else s or m
+        f.face([(*p,w+h-.3*r),(*q,w+h-.3*r),(u,v,w+h+.02)],c)
+        f.face([(*p,w+h-.3*r-.045),(*q,w+h-.3*r-.045),(*q,w+h-.3*r),(*p,w+h-.3*r)],c)
+
+
+def table(f,u,v,w,count=3,cloth='fbf3e2',a=0.):
+    """A small round table with four chairs and a candle."""
+    f.vertical(u,v,w,w+.15,.016,'iron',n=5)
+    f.vertical(u,v,w+.145,w+.158,.13,cloth,n=9)
+    f.vertical(u+.03,v-.03,w+.158,w+.2,.018,bulb,.02,n=5)
+    for k in range(4):
+        t = a+k*pi/2
+        g = Corner(f,u+.235*cos(t),v+.235*sin(t),w,t+pi)
+        g.block(-.01,0,.082,.1,.11,.012,'7c5233')
+        g.block(-.062,0,.15,.012,.11,.07,'7c5233')
+        for j in (-.05,.05):
+            g.block(-.01,j,.038,.09,.008,.076,'iron')
+        if k<count:
+            person(g,-.02,0,0,0,'chair')
+
+
+def seat(f,u,v,w,a,count=2,l=.66):
+    """A bench looking along x."""
+    g = Corner(f,u,v,w,a)
+    g.block(0,0,.084,.13,l,.018,'8a5a35')
+    g.block(-.075,0,.165,.018,l,.075,'80502f')
+    for s in (-1,1):
+        g.block(-.02,.4*l*s,.038,.12,.024,.074,'iron')
+    for k in range(count):
+        person(g,-.01,(k-(count-1)/2)*.21+.03,0,crowd.uniform(-.3,.3),'chair')
+
+
+def bicycle(f,u,v,w,a,m,rider=True):
+    g = Corner(f,u,v,w,a,.38)
+    for x in (-.3,.3):
+        archivolt(g,x,-.01,.2,.15,.15,.034,.02,'2b2d33',9,0,2*pi)
+    for p,q in [((-.3,0,.2),(-.04,0,.18)),((-.04,0,.18),(-.14,0,.5)),((-.04,0,.18),(.23,0,.47)),
+                ((-.13,0,.45),(.23,0,.47)),((.3,0,.2),(.2,0,.57)),((.2,-.12,.57),(.2,.12,.57))]:
+        g.tube(p,q,.02,m,n=4)
+    g.block(-.15,0,.51,.13,.07,.03,'2b2d33')
+    if rider:
+        person(f,u,v,w,a,'ride')
+
+
+def bulbs(f,p,q,count,sag,r=.03):
+    """A string of bulbs that glow at night."""
+    last = p
+    for k in range(1,count+1):
+        t = k/count
+        now = tuple(i+(j-i)*t for i,j in zip(p,q))
+        now = (*now[:2],now[2]-4*sag*t*(1-t))
+        f.tube(last,now,.006,'iron',n=3)
+        if k<count:
+            lathe(f,now[0],now[1],[(now[2]-1.9*r,.4*r),(now[2]-r,r),(now[2]-.2*r,.4*r)],bulb,5)
+        last = now
+
+
+# --- Boats. The bow is at +u and the waterline at zero. ---
+foam = Random(610)
+cabin = ('Coach light','Coach light','cool','honey','curtain','honey')
+
+
+def hull(f,l,w,rows,bow=.3,stern=.8,sheer=0.,n=5):
+    """Shells stacked along the height: rows of (height and size pairs, colour)."""
+    side = [(-.5*l,.5*w*stern),(-.36*l,.5*w)]
+    side += [((.5-bow+bow*k/n)*l,.5*w*(1-(k/n)**2.1)) for k in range(n)]
+    shape = [(x,-y) for x,y in side]+[(.5*l,0)]+[(x,y) for x,y in side[::-1]]
+    for profile,m in rows:
+        rings(f,[[(x*k,y*k,z+sheer*max(0,x/l+.1)**2*(z>.05)) for x,y in shape] for z,k in profile],m)
+
+
+def wake(f,l,w,reach,power=1.):
+    """Two arms of broken water from the bow and a wash behind the stern."""
+    count = [0]
+
+    def fleck(x,y,a,long,wide):
+        count[0] += 1                                    # neighbours never share a level
+        c,s,z = cos(a),sin(a),.02+.03*(count[0]*.618034%1)
+        f.face([(x+i*c-j*s,y+i*s+j*c,z) for i,j in
+                ((-.5*long,0),(-.05*long,-.5*wide),(.5*long,0),(.05*long,.5*wide))],'Broken water')
+    n = round(17*power*reach**.5)
+    for s in (-1,1):
+        for k in range(n):
+            t = ((k+foam.random())/n)**1.35
+            y = s*(.5*w*min(1,.25+5*t)+.34*t*reach+foam.uniform(-.05,.05)*(1+4*t))
+            fleck(.47*l-t*reach,y,s*-.36+foam.uniform(-.12,.12),(.62-.34*t)*foam.uniform(.6,1.2)*w**.4,.1*(1-.62*t)*foam.uniform(.6,1.3))
+    n = round(30*power*reach**.5)
+    for k in range(n):
+        t = ((k+foam.random())/n)**1.2
+        fleck(-.5*l-t*reach,foam.gauss(0,.2*w*(1+1.1*t)),foam.uniform(-.16,.16),
+              (.66-.3*t)*foam.uniform(.5,1.2)*w**.4,(.13-.07*t)*foam.uniform(.6,1.4))
+
+
+def railing(f,x0,x1,y,z,h=.17,step=.3,m=paint):
+    """A rail on both sides of a deck."""
+    n = max(2,round((x1-x0)/step))
+    for s in (-1,1):
+        for t in (.55*h,h):
+            f.block((x0+x1)/2,s*y,z+t,x1-x0,.014,.014,m)
+        for k in range(n+1):
+            f.block(x0+(x1-x0)*k/n,s*y,z+.5*h-.004,.015,.015,h,m)
+
+
+def steamer(f,l=7.6,w=1.14):
+    """An old paddle steamer: varnished saloons, side wheels in fanned boxes, a tall funnel."""
+    hull(f,l,w,[([(-.14,.95),(.03,.985)],'8c2f28'),([(.025,.99),(.1,1.)],'20262c'),([(.095,1.),(.31,1.02)],paint),
+                ([(.3,1.035),(.33,1.035)],gilt),([(.325,.97),(.335,.96)],wood)],.3,.5,.25)
+    for x,a,n in ((-1.8,2.5,9),(1.4,1.7,6)):
+        f.block(x,0,.53,a,.8*w,.4,'9a5a34')
+        for s in (-1,1):
+            for k in range(n):
+                f.block(x+((k+.52)/n-.5)*(a-.1),s*(.4*w+.004),.56,(a-.1)/n-.07,.02,.2,foam.choice(cabin))
+    f.block(-.3,0,.748,5.6,1.06*w,.036,paint)
+    f.block(-.3,0,.773,5.5,1.02*w,.014,wood)
+    railing(f,-3.05,2.45,.52*w,.78)
+    f.block(0,0,.5,1.1,.9*w,.46,paint)
+    for s in (-1,1):
+        g = Corner(f,.05,s*(.5*w+.02),0,0 if s<0 else pi)
+        arc = [(.55*cos(k*pi/12),.3+.5*sin(k*pi/12)) for k in range(13)]
+        polygon(g,[(-.55,.06),(.55,.06)]+arc,-.32,.33,paint)
+        archivolt(g,0,-.335,.3,.44,.39,.06,.02,'Pest ruby',12)
+        for k in range(1,8):
+            a = k*pi/8
+            g.tube((.14*cos(a),-.33,.3+.13*sin(a)),(.4*cos(a),-.33,.3+.36*sin(a)),.022,'Pest ruby' if k%2 else 'Pest green',n=4)
+        g.tube((0,-.32,.3),(0,-.345,.3),.1,gilt,n=10)
+        g.block(0,-.33,.13,1.12,.03,.05,'20262c')
+    for z,h,r,m in ((.77,.14,.2,'20262c'),(.9,.6,.14,'e3b34c'),(1.49,.08,.146,'Pest ruby'),(1.56,.08,.146,paint),
+                    (1.63,.08,.146,'Pest green'),(1.7,.36,.14,'20262c'),(2.04,.04,.165,'20262c')):
+        f.vertical(-.42,0,z,z+h,r,m,n=12)
+    f.block(.62,0,.94,.5,.66,.34,'9a5a34')
+    f.block(.64,0,1.0,.49,.68,.14,'Coach light')
+    f.block(.62,0,1.125,.66,.8,.04,paint)
+    for x in (-2.9,-2.3,-1.7,-1.1):
+        for s in (-1,1):
+            f.vertical(x,s*.46*w,.78,1.24,.014,paint,n=4)
+    for k in range(6):
+        f.block(-2.96+.33*k+.165,0,1.25+.004*(k%2),.33,1.02*w,.024,'f7ecd2' if k%2 else 'c4513a')
+    for x,z in ((2.85,1.75),(-3.5,1.5)):
+        f.vertical(x,0,.34,z,.018,wood,.011,n=5)
+    bulbs(f,(2.85,0,1.72),(-.42,0,2.02),11,.12)
+    bulbs(f,(-.42,0,2.02),(-3.5,0,1.47),10,.12)
+    for x,y in ((-2.7,-.3),(-2.45,.25),(-2.1,-.36),(-1.75,.1),(-1.45,-.34),(-.95,-.4),(.1,-.42),(1.1,-.38),(1.35,-.3),(1.6,.2),(1.95,-.36),(2.2,.1),(2.75,-.1),(3.0,.08)):
+        person(f,x,y,.78 if x<2.5 else .4,-pi/2+crowd.uniform(-.7,.7),crowd.choice(('stand','lean','point')),.33)
+
+
+def hotel_ship(f,l=13.4,w=1.9):
+    """A long river cruiser: two rows of cabins below a sun deck."""
+    navy = '22365c'
+    hull(f,l,w,[([(-.14,.975),(.07,.99)],navy),([(.06,.992),(.115,.997)],'b3312b'),
+                ([(.105,.99),(.36,1.),(.5,1.004)],paint),([(.455,1.007),(.485,1.007)],navy)],.15,.84)
+
+    def house(x0,x1,y,z0,z1,m,rake=0.):
+        rings(f,[[(x0,-y,z),(x1-.34-r,-y,z),(x1-r,-.55*y,z),(x1-r,.55*y,z),(x1-.34-r,y,z),(x0,y,z)]
+                 for z,r in ((z0,0),(z1,rake))],m)
+    house(-.482*l,.392*l,.465*w,.49,.93,paint)
+    house(-.488*l,.4*l,.488*w,.925,.965,'e7e2d6')
+    house(-.482*l,.372*l,.462*w,.96,1.37,paint,.05)
+    house(-.49*l,.378*l,.492*w,1.365,1.41,navy)
+    house(-.485*l,.372*l,.474*w,1.4,1.418,wood)
+    for s in (-1,1):
+        for z,h,step,wide,out in ((.72,.27,.455,.3,.466),(1.17,.27,.455,.33,.462),(.3,.1,.62,.17,.502)):
+            for k in range(round(.82*l/step)):
+                f.block(-.462*l+.012+(k+.5)*step,s*(out*w+.004),z,wide,.022,h,foam.choice(cabin))
+    railing(f,-.475*l,.36*l,.47*w,1.415,.18,.5)
+    for z in (.72,1.17):
+        for y in (-.3,.03,.32):
+            f.block(.392*l-(.02 if z<1 else .285),y*w,z,.03,.24*w,.2,foam.choice(cabin))
+    for x in (-1.9,-.6,.7,2.):
+        for y in (-.4,.4):
+            f.vertical(x,y*w,1.41,1.84,.016,paint,n=4)
+    for k in range(4):
+        f.block(-1.9+1.3*k+(-.31 if k else 0),0,1.855+.004*k,1.28,.9*w,.03,'f3ead6' if k%2 else 'cfe0ea')
+    f.block(.262*l,0,1.52,.95,.62*w,.22,paint)
+    f.block(.262*l,0,1.7,.97,.63*w,.15,'Coach light')
+    f.block(.262*l,0,1.8,1.12,.72*w,.05,navy)
+    f.vertical(.25*l,.1,1.82,2.2,.014,paint,n=4)
+    f.block(.25*l,.1,2.22,.05,.05,.05,bulb)
+    for k in range(12):
+        g = Corner(f,-.465*l+.42*k,(-.26 if k%2 else .2)*w,1.42,-pi/2+.3)
+        g.block(.05,0,.05,.32,.14,.02,'e9dfc8' if k%3 else 'd98b5f')
+        g.tube((-.1,0,.06),(-.2,0,.17),.05,'e9dfc8' if k%3 else 'd98b5f',n=4)
+        if k%3!=1:
+            person(g,-.02,0,.05,0,'lie',.34)
+    for x,y,t in ((-1.3,-.36,-1.4),(-1.05,-.38,-1.8),(.2,-.25,1.),(1.4,-.4,-1.5),(1.62,-.38,-1.2),(2.5,-.36,-1.7),(-.2,.3,4.),(4.4,-.2,-.6),(4.5,.1,.2)):
+        person(f,x,y*w,1.42,t,crowd.choice(('stand','lean')),.34)
+    for k in range(7):
+        archivolt(Corner(f,-.44*l+k*.115*l,-.476*w,1.27),0,-.012,.21,.05,.05,.022,.02,'Life ring',8,0,2*pi)
+
+
+def restaurant(f,l=10.4,w=2.2):
+    """A retired ship at the near quay: a glazed saloon, tables on its roof and bulbs from mast to mast. The quay is at -y."""
+    hull(f,l,w,[([(-.16,.95),(.05,.985)],'7d2b27'),([(.045,.99),(.4,1.02)],'1d3a5c'),([(.395,1.03),(.44,1.03)],paint),
+                ([(.435,.97),(.445,.96)],wood)],.26,.72,.3)
+    f.block(-.45,0,.73,7.2,1.72,.6,paint)
+    for s in (-1,1):
+        for k in range(14):
+            f.block(-.45+(k-6.5)*.5,s*.864,.75,.4,.02,.36,'honey' if k%5 else 'amber')
+    f.block(-.45,0,1.052,7.6,2.12,.05,paint)
+    f.block(-.45,0,1.082,7.5,2.06,.014,wood)
+    railing(f,-4.2,3.3,1.04,1.09,.18,.34)
+    for k in range(7):
+        for s in (-1,1):
+            x = -3.75+1.05*k+.2*s
+            if not (k==6 and s>0):
+                table(f,x,.5*s,1.09,crowd.choice((2,3,3,4)),a=k*.7)
+                parasol(f,x+.02,.5*s+.02,1.09,.4,.62,*(('c4392f','fbf3e2') if (k+(s>0))%2 else ('fbf3e2','fbf3e2')))
+    f.block(3.0,.45,1.25,.4,.9,.32,'9a5a34')                    # the bar and its cook
+    f.block(3.0,.45,1.42,.48,1.,.03,paint)
+    person(f,2.68,.4,1.09,pi,'stand',top='fbf8f0')
+    for x,y,t in ((3.0,-.6,.4),(3.75,-.25,.2),(3.95,.2,1.),(-4.6,-.3,-2.),(-4.55,.35,3.),(1.6,-.02,pi),(-1.1,.02,0.)):
+        person(f,x,y,1.09 if -4.2<x<3.3 else .46,t)
+    masts = ((4.35,0,.5,2.35),(-.45,0,1.08,2.75),(-4.75,0,.45,2.25))
+    for x,y,z,h in masts:
+        f.vertical(x,y,z,h,.024,paint,.015,n=6)
+    for (x,_,_,h),(X,_,_,H) in zip(masts,masts[1:]):
+        for s in (-1,1):
+            bulbs(f,(x,0,h-.03),((x+X)/2,s*1.02,1.95),7,.05)
+            bulbs(f,((x+X)/2,s*1.02,1.95),(X,0,H-.03),7,.05)
+    for x in (1.95,-2.6):
+        for s in (-1,1):
+            f.vertical(x,s*1.02,1.08,1.96,.014,paint,n=4)
+    f.block(-3.1,-1.42,.62,.62,1.,.04,wood)                     # gangway
+    for s in (-1,1):
+        f.tube((-3.1+.3*s,-1.92,.84),(-3.1+.3*s,-.95,.84),.012,paint,n=4)
+    for x,X in ((4.2,4.9),(-4.7,-5.4)):
+        f.tube((x,-.75,.42),(X,-1.95,.92),.014,'d8cbb0',n=4)
+
+
+def river_bus(f,l=3.4,w=.96):
+    """The small white and yellow boat of the city's transport company."""
+    hull(f,l,w,[([(-.12,.9),(.05,.97)],'2b3a4c'),([(.045,.98),(.2,1.01)],paint),([(.195,1.02),(.27,1.03)],'Ganz yellow'),([(.265,.96),(.28,.95)],wood)],.34,.8,.3)
+    f.block(-.05,0,.47,1.9,.8,.4,paint)
+    f.block(-.05,0,.5,1.92,.814,.22,'Coach light')
+    for k in range(6):
+        for s in (-1,1):
+            f.block(-.05+(k-2.5)*.33,s*.409,.5,.035,.014,.24,paint)
+    f.block(-.15,0,.69,2.3,.92,.04,'Ganz yellow')
+    f.block(-.15,0,.717,2.2,.84,.02,paint)
+    f.block(.72,0,.8,.42,.5,.16,'Coach light')
+    f.block(.72,0,.895,.52,.6,.03,paint)
+    f.vertical(.5,0,.9,1.25,.012,paint,n=4)
+    f.block(.5,0,1.26,.04,.04,.04,bulb)
+    railing(f,-1.6,-1.05,.4,.28,.17,.2)
+    for x,y,t in ((-1.4,-.25,-1.6),(-1.2,.2,2.),(-1.5,.12,3.),(1.3,.05,.2),(1.25,-.18,-.6)):
+        person(f,x,y,.29,t,'stand',.32)
+
+
+def barge(f,l=10.,w=1.26):
+    """A long, low barge under way with gravel, the skipper's house aft."""
+    hull(f,l,w,[([(-.16,.96),(.03,.985)],'7a2d26'),([(.025,.99),(.24,1.)],'26333c'),([(.235,1.01),(.29,1.01)],paint),([(.285,.97),(.295,.96)],'5d6670')],.13,.9,.3)
+    for x,m in ((2.35,'d9b878'),(-.75,'b9a58c')):
+        f.block(x,0,.37,2.9,.96,.16,'4a5560')
+        for k in range(5):
+            lathe(f,x-1.1+.55*k,0,[(.44,.43),(.6,.24),(.7,.03)],m,8)
+    f.block(-3.5,0,.52,1.5,.9,.46,paint)
+    for s in (-1,1):
+        for k in range(4):
+            f.block(-4.05+.37*k,s*.454,.56,.2,.014,.16,foam.choice(cabin))
+    f.block(-3.5,0,.765,1.66,1.04,.03,'Pest ruby')
+    f.block(-3.15,0,.92,.56,.66,.28,'Coach light')
+    f.block(-3.15,0,1.07,.72,.8,.03,paint)
+    f.vertical(-3.75,0,.77,1.3,.014,paint,n=4)
+    f.block(-3.75,0,1.31,.045,.045,.045,bulb)
+    f.tube((3.9,0,.36),(4.1,0,.36),.13,'2b2f36',n=8)
+    person(f,-2.55,.2,.3,.3,'stand',.32,'d9612e')
+
+
+def shell(f,l,w,m,crew,step,top,cox=False):
+    """A racing shell. Its crew look aft."""
+    hull(f,l,w,[([(-.02,.86),(.045,1.),(.07,.88)],m)],.43,.08)
+    for k in range(crew):
+        x = (k-(crew-1)/2)*step+(.15 if cox else 0)
+        person(f,x,0,.03,pi,'row',.35,top,'2a3350')
+        s = 1 if k%2 else -1
+        f.tube((x-.1,.04*s,.17),(x+.09,.74*s,.035),.009,'e8dcc0',n=3)
+        f.block(x+.1,.78*s,.03,.06,.15,.012,'Pest ruby')
+    if cox:
+        person(f,-(crew-1)/2*step-.36,0,.03,0,'sit',.3,'f6cf52')
+
+
+def kayak(f,m,crew=1,top=None,canoe=False):
+    """A racing kayak with double blades, or a canoe whose paddlers kneel."""
+    l = 1.15+.42*(crew-1)
+    hull(f,l,.17,[([(-.04,.7),(.03,1.),(.065,.8)],m)],.46,.1)
+    for k in range(crew):
+        g = Corner(f,(k-(crew-1)/2)*.42-.05,0,0)
+        s = -1 if k%2 else 1
+        if canoe:
+            person(g,0,0,.03,0,'kneel',.36,top)
+            g.tube((.12,.03*s,.32),(.2,.16*s,-.02),.009,'c79a4e',n=3)
+            g.block(.2,.165*s,.02,.05,.012,.09,'c79a4e')
+        else:
+            person(g,0,0,.03,0,'row',.35,top)
+            g.tube((.13,-.27,.25),(.13,.27,.11),.009,'2b2d33',n=3)
+            for t,z in ((-1,.26),(1,.1)):
+                g.block(.13,.3*t,z,.05,.1,.013,'f4efe2')
+
+
+def launch(f,l=1.9):
+    """The coach's launch."""
+    hull(f,l,.62,[([(-.1,.86),(.05,.97)],'Pest ruby'),([(.045,.98),(.2,1.03)],paint),([(.195,.88),(.21,.86)],wood)],.44,.8,.3)
+    f.block(.12,0,.27,.2,.36,.14,paint)
+    f.block(.2,0,.39,.02,.4,.12,'Coach light')
+    f.block(-.98,0,.2,.14,.16,.3,'2b2d33')
+    person(f,-.2,-.1,.2,0,'stand',.36,'d9612e')
+    person(f,-.45,.12,.2,.5,'point',.38,'2d5f92')
+
+
+def rowing_boat(f,m='4c7a55'):
+    """An angler at anchor."""
+    hull(f,1.5,.5,[([(-.06,.84),(.1,1.),(.15,1.03)],m),([(.145,.9),(.152,.89)],wood)],.34,.8,.1)
+    for x in (-.36,.08):
+        f.block(x,0,.17,.1,.44,.02,'c99a63')
+    person(f,-.3,0,.17,.9,'chair',.38)
+    person(f,.15,.02,.17,2.6,'chair',.38)
+    f.tube((-.16,.1,.4),(.55,.85,.66),.007,'3b2f28',.003,n=3)
+
+
+def swan(f,u,v,a,k=1.):
+    g = Corner(f,u,v,0,a,k)
+    g.tube((-.15,0,.05),(.1,0,.07),.065,'fbf7ec',.075,n=7)
+    g.tube((-.14,0,.075),(-.26,0,.14),.055,'fbf7ec',.012,n=5)
+    g.tube((.09,0,.09),(.17,0,.25),.026,'fbf7ec',.018,n=5)
+    g.tube((.155,0,.262),(.225,0,.24),.026,'fbf7ec',.016,n=5)
+    g.tube((.222,0,.241),(.262,0,.228),.012,'e2743a',.005,n=3)
+
+
+def afloat(name,draw,u,v,a,k=1.,trail=None,**more):
+    """Put a boat on the river, with its wake if it is under way."""
+    b = city_parts()
+    f = on(b,u,v,river,a,k)
+    draw(f,**more)
+    if trail:
+        wake(f,*trail)
+    b.draw(name,0,0,0)
+    return f
+
+
+def colours(f,x,z,span=.34):
+    """The flag at the stern."""
+    p,q = f.at(x,0,0),f.at(x+1,0,0)
+    tricolour('Duna • ensign',p[0],p[1],f.at(x,0,z)[2],span,flag,atan2(q[1]-p[1],q[0]-p[0])+pi)
+
+
+def glow(name,f,x,y,z,power,size=.2,tone='ffc37c'):
+    lamp(name,xyz(*f.at(x,y,z)),power,size,tone)
+
+
+def river_traffic():
+    group('13  •  Duna')
+    excursion_boat(8.6,-5.9,.82,.2)
+    excursion_boat(-17.044,-5.273,.658,pi,canopy=False)
+    f = afloat('Duna • lapátkerekes gőzös',steamer,2.7,-13.6,.1,1.04,(7.6,1.7,6.5,1.1))
+    colours(f,-3.52,1.47)
+    glow('Steamer',f,-1.9,-.5,1.05,1.2)
+    f = afloat('Duna • szállodahajó',hotel_ship,32.8,-21.9,.03,1.,(13.4,1.9,5.,.9))
+    colours(f,-6.5,1.92,.42)
+    f.vertical(-6.5,0,.5,1.95,.014,paint,n=4)
+    for x in (-3.,2.4):
+        glow('Hotel ship',f,x,-1.25,.95,1.5,.3)
+    f = afloat('Duna • étteremhajó',restaurant,43.4,-40.45,0,1.)
+    for x in (-2.6,1.7):
+        glow('Restaurant ship',f,x,0,1.75,2.2,.3,'ffb866')
+    colours(f,-5.05,1.75,.4)
+    f.vertical(-5.05,0,.4,1.78,.016,paint,n=4)
+    afloat('Duna • vízibusz',river_bus,24.9,-10.9,pi+.06,1.05,(3.4,.96,4.4,1.1))
+    afloat('Duna • uszály',barge,-15.6,-11.9,pi+.03,1.,(10.,1.26,4.,.8))
+    afloat('Duna • nyolcas',shell,-6.,-28.,.22,1.12,(4.4,.2,2.2,.5),l=4.4,w=.2,m='fbf3e2',crew=8,step=.38,top='fbf8f0',cox=True)
+    # The flat-water racers train between the bridges, their coach a length behind them.
+    for u,v,a,m,crew,top,canoe in ((44.6,-29.3,pi+.24,'Pest ruby',4,'f4efe2',False),(47.4,-27.6,pi+.16,'f2efe4',1,'2d5f92',False),
+                                   (47.9,-31.2,pi+.3,'e9b53a',2,'c93f30',True),(50.6,-29.4,pi+.2,'3f8f7a',1,'e9b53a',False),
+                                   (42.4,-32.2,pi+.34,'f2efe4',1,'c93f30',True)):
+        afloat('Duna • kajakok',kayak,u,v,a,1.1,(1.15+.42*crew,.22,1.6,.35),m=m,crew=crew,top=top,canoe=canoe)
+    afloat('Duna • edzőmotoros',launch,53.4,-31.6,pi+.2,1.1,(1.9,.6,3.,.8))
+    afloat('Duna • horgászok',rowing_boat,13.2,-34.6,.7,1.05)
+    b = city_parts()
+    for u,v,a,k in ((5.6,-38.6,.5,1.1),(6.5,-38.,1.2,1.05),(4.4,-37.4,.1,1.1),(3.2,-38.9,2.4,1.),(27.8,-39.6,.3,1.1),(28.8,-39.9,2.7,1.05),(26.9,-38.8,1.,1.1)):
+        swan(on(b,0,0,river),u,v,a,k)
+    b.draw('Duna • hattyúk',0,0,0)
+    landing_stage()
+
+
+def landing_stage():
+    """The stop of the river bus: a pontoon with a shelter, a gangway and a few people waiting."""
+    b = city_parts()
+    f = on(b,9.6,-39.9,river)
+    f.block(0,0,.2,5.2,1.7,.5,'5d6670')
+    f.block(0,0,.46,5.3,1.8,.03,wood)
+    f.block(0,.92,.4,5.32,.05,.16,'Ganz yellow')
+    for x in (-1.,1.6):
+        for y in (-.45,.45):
+            f.vertical(x,y,.47,1.3,.022,paint,n=5)
+    f.block(.3,0,1.32,3.1,1.3,.05,'Ganz yellow')
+    f.block(.3,0,1.352,2.96,1.16,.02,paint)
+    f.block(.3,.46,.86,2.5,.02,.5,'Coach light')
+    for s in (-1,1):
+        f.block(-1.9+.33*s,-1.3,.98,.02,1.2,.02,paint)
+        f.vertical(2.5*s,.84,.45,1.1,.05,'2b3a4c',n=7)
+    f.block(-1.9,-1.4,.76,.7,1.5,.04,wood)
+    for x,y,t in ((-.6,-.1,1.2),(-.3,.1,1.7),(.5,-.2,2.2),(.9,.12,1.4),(1.3,-.15,1.9),(2.1,.3,1.5),(2.3,.1,.8),(-2.1,.4,1.6),(-1.9,-.7,1.4)):
+        person(f,x,y,.48,t,'stand')
+    b.draw('Duna • hajóállomás',0,0,0)
+
+
+# --- Szilágyi Dezső tér ---
+def glazed(b,p,q,r,s,nx,ny,turn=0):
+    """A pitch of coloured tiles from the eaves p q to the ridge r s: lozenges of cream and green on amber."""
+    p,q,r,s = map(Vector,(p,q,r,s))
+    def at(i,j):
+        return p.lerp(q,i/nx).lerp(s.lerp(r,i/nx),j/ny)
+    for i in range(nx):
+        for j in range(ny):
+            k,n = (i+j+turn)%6,(i-j)%6
+            m = 'Zsolnay cream' if 0 in (k,n) else 'Zsolnay green' if (k,n) in ((3,3),(2,4),(4,2),(2,2),(4,4)) else 'Zsolnay amber' if (k+n)%2 else 'Zsolnay rust'
+            b.face([tuple(at(i,j)),tuple(at(i+1,j)),tuple(at(i+1,j+1)),tuple(at(i,j+1))],m)
+
+
+def church(u,v):
+    """The brick church on the embankment: a cross of steep gables under glazed tiles and a needle of a spire."""
+    group('14  •  Szilágyi Dezső tér')
+    b = city_parts()
+    f = on(b,u,v)
+    eave,ridge,half,arm = 2.1,3.95,1.12,1.86
+    brick,trim = 'redbrick','Limestone relief'
+    f.block(0,0,.15,4.1,4.1,.3,weathered)
+    f.block(0,0,eave/2,2*half,2*arm,eave,brick)
+    f.block(0,0,eave/2-.01,2*arm,2*half,eave-.02,brick)
+    for a in range(4):
+        g = Corner(f,0,0,0,a*pi/2)
+        polygon(g,[(-half,eave-.02),(half,eave-.02),(0,ridge)],-arm,.22,brick)
+        if a>1:
+            continue
+        # The two gables that show: a tall traceried window between buttresses, a rose above it.
+        lancet(g,0,-arm,.62,.98,1.95,'Gold glass',pair=True)
+        for s in (-1,1):
+            lancet(g,.77*s,-arm,.72,.32,1.1,'honey')
+            g.block(1.08*s,-arm-.06,1.,.2,.2,2.,brick)
+            g.block(1.08*s,-arm-.07,2.03,.26,.26,.07,trim)
+            pinnacle(g,1.08*s,-arm-.06,2.05,.95,detail=False)
+            g.tube((1.24*s,-arm-.02,eave-.02),(0,-arm-.02,ridge+.12),.05,trim,n=4)
+        archivolt(g,0,-arm-.03,2.94,.2,.2,.06,.06,trim,16,0,2*pi)
+        g.tube((0,-arm-.02,2.94),(0,-arm+.05,2.94),.2,'Gold glass',n=14)
+        g.block(0,-arm-.012,.5,2*half,.04,.07,trim)
+        g.block(0,-arm-.012,eave+.01,1.9,.04,.06,trim)
+        g.vertical(0,-arm+.05,ridge+.1,ridge+.44,.035,trim,.01,5)
+    # Low chapels in the corners of the cross, each with a pointed cap.
+    for i in (-1,1):
+        for j in (-1,1):
+            x,y = 1.5*i,1.5*j
+            f.block(x,y,.7,.86,.86,1.4,brick)
+            f.block(x,y,1.41,.96,.96,.06,trim)
+            for a,(p,q) in enumerate((((-1,-1),(1,-1)),((1,-1),(1,1)),((1,1),(-1,1)),((-1,1),(-1,-1)))):
+                o = [(x+.48*m,y+.48*n,1.44) for m,n in (p,q)]
+                t = [(x+.02*m,y+.02*n,2.5) for m,n in (q,p)]
+                glazed(f,*o,*t,5,6)
+            for a in (0,pi/2):
+                g = Corner(f,x,y,0,a)
+                lancet(g,0,-.43,.45,.34,.72,'amber')
+    over = half+.13
+    for a in range(4):
+        g = Corner(f,0,0,0,a*pi/2)
+        # Both pitches of this arm, from the gable to the crossing.
+        for s in (-1,1):
+            e,t = (s*over,-arm-.06,eave-.1),(0,-arm-.06,ridge)
+            E,T = (s*over,0,eave-.1),(0,0,ridge)
+            glazed(g,*((e,E,T,t) if s>0 else (E,e,t,T)),12,13,2*a)
+        g.tube((0,-arm-.05,ridge),(0,0,ridge),.04,copper,n=5)
+    f.vertical(0,0,ridge-.35,ridge+.35,.2,copper,n=8)
+    lathe(f,0,0,[(ridge+.35,.26),(ridge+.42,.17),(ridge+1.75,.012)],copper,8)
+    # The tower: brick with stone corners, a clock, a belfry, then the tiled needle.
+    x,y,w,top = 2.75,1.55,1.16,3.85
+    f.block(x,y,.16,w+.16,w+.16,.32,weathered)
+    f.block(x,y,top/2,w,w,top,brick)
+    for z in (1.15,2.3,top-.05):
+        f.block(x,y,z,w+.08,w+.08,.07,trim)
+    for i in (-1,1):
+        for j in (-1,1):
+            f.block(x+.53*i,y+.53*j,1.6,.2,.2,3.2,brick)
+            f.block(x+.53*i,y+.53*j,3.22,.25,.25,.06,trim)
+            pinnacle(f,x+.5*i,y+.5*j,top,1.15,detail=False)
+    for a in range(4):
+        g = Corner(f,x,y,0,a*pi/2)
+        polygon(g,[(-.4,top-.02),(.4,top-.02),(0,top+.72)],-.53,.3,brick)
+        for s in (-1,1):
+            g.tube((.43*s,-.545,top-.02),(0,-.545,top+.78),.035,trim,n=4)
+        for t in (-1,1):
+            lancet(g,.2*t,-w/2,2.42,.26,1.0,'smoke')
+        lancet(g,0,-w/2,.5,.34,.6,'honey')
+        lancet(g,0,-w/2,1.32,.3,.8,'smoke')
+        g.tube((0,-.55,top+.2),(0,-.56,top+.2),.16,'opal',n=14)
+        archivolt(g,0,-.575,top+.2,.15,.15,.035,.03,trim,14,0,2*pi)
+    levels = 17
+    for j in range(levels):
+        (z0,r0),(z1,r1) = ((top+.05+3.75*t,.6*(1-t)+.012) for t in (j/levels,(j+1)/levels))
+        for i in range(8):
+            p,q = ((i+.5)*pi/4,(i+1.5)*pi/4)
+            m = 'Zsolnay cream' if j%4==3 else ('Zsolnay green','Zsolnay amber')[(i+j//4)%2] if j%4!=1 else 'Zsolnay rust'
+            f.face([(x+r0*cos(p),y+r0*sin(p),z0),(x+r0*cos(q),y+r0*sin(q),z0),(x+r1*cos(q),y+r1*sin(q),z1),(x+r1*cos(p),y+r1*sin(p),z1)],m)
+    lathe(f,x,y,[(top+3.72,.05),(top+3.8,.075),(top+3.88,.03),(top+4.2,.012)],gilt,8)
+    f.vertical(x,y,top+4.1,top+4.19,.06,gilt,n=8)
+    b.draw('Szilágyi Dezső téri templom',0,0,0)
+    lamp_wash('Brick church',(u+.6,v-5.2,.7),(u+.8,v+.2,2.6),1.6,62.,'ffc182')
+
+
+def builders_fountain(f,u,v):
+    """The master builder in medieval dress on the fountain of the square."""
+    lathe(f,u,v,[(0,1.),(.07,1.),(.08,.9),(.24,.86),(.27,.92),(.3,.92)],weathered,16)
+    lathe(f,u,v,[(.3,.8),(.305,.8)],'5f9fb4',16)
+    lathe(f,u,v,[(.3,.3),(.62,.26),(.66,.34),(.72,.34),(.74,.24),(1.05,.2),(1.1,.28),(1.15,.28)],ashlar,8)
+    g = Corner(f,u,v,1.15,-2.2)
+    for z,Z,r,R in ((0,.42,.13,.09),(.38,.62,.1,.13),(.63,.76,.06,.07),(.74,.83,.1,.03)):
+        g.vertical(0,0,z,Z,r,'Tarnished bronze',R,8)
+    g.tube((.03,.12,.58),(.18,.1,.36),.035,'Tarnished bronze',n=5)
+    g.tube((.2,-.02,.3),(.2,.2,.42),.02,'Tarnished bronze',n=4)
+    for k in range(4):
+        a = k*pi/2+pi/4
+        f.tube((u+.3*cos(a),v+.3*sin(a),.55),(u+.55*cos(a),v+.55*sin(a),.32),.02,'d8ecf0',.03,n=4)
+
+
+def bed(f,ring,tones,step=.2,height=.17):
+    """Flowers inside an outline in the frame f."""
+    xs,ys = zip(*ring)
+    n = len(ring)
+    y = min(ys)+step/2
+    while y<max(ys):
+        x = min(xs)+step/2
+        while x<max(xs):
+            u,v = x+wood_.uniform(-.4,.4)*step,y+wood_.uniform(-.4,.4)*step
+            inside = sum((ring[i][1]>v)!=(ring[(i+1)%n][1]>v) and u<(ring[(i+1)%n][0]-ring[i][0])*(v-ring[i][1])/(ring[(i+1)%n][1]-ring[i][1])+ring[i][0] for i in range(n))%2
+            if inside:
+                p = f.at(u,v)
+                blossom(xyz(p[0],p[1],hill(p[1])+.03),height,wood_.choice(tones))
+            x += step
+        y += step
+
+
+def square():
+    """The café on the square, the fountain, flower beds, and the walk along the quay."""
+    group('14  •  Kávéház a téren')
+    b = city_parts()
+    f = on(b)
+    builders_fountain(f,24.4,-54.9)
+    # A glazed pavilion with a striped awning. Its tables look back at the church and up to the castle.
+    g = on(b,31.2,-51.55,0)
+    g.block(0,0,.06,4.5,1.5,.12,weathered)
+    g.block(0,.05,.56,4.3,1.3,.9,paint)
+    for k in range(8):
+        g.block((k-3.5)*.53,-.61,.55,.42,.03,.72,('honey','amber','honey','cool')[k%4])
+    for k in range(2):
+        g.block(2.16,(k-.5)*.6,.55,.03,.44,.72,'honey')
+    g.block(0,.05,1.05,4.7,1.7,.09,'Pest green')
+    g.block(0,.05,1.13,4.2,1.2,.08,paint)
+    for k in range(17):
+        x = (k-8)*.27
+        g.face([(x-.135,-.8,1.),(x-.135,-1.5,.74),(x+.135,-1.5,.74),(x+.135,-.8,1.)],'c4392f' if k%2 else 'fbf3e2')
+        g.face([(x-.135,-1.5,.74),(x-.135,-1.5,.66),(x+.135,-1.5,.66),(x+.135,-1.5,.74)],'c4392f' if k%2 else 'fbf3e2')
+    for j,(v,n) in enumerate(((-53.75,5),(-54.95,6),(-56.15,5))):
+        for k in range(n):
+            u = 28.35+1.2*k+.6*(n==5)+crowd.uniform(-.1,.1)
+            table(f,u,v,.03,crowd.choice((2,3,3,4)),a=crowd.uniform(0,1.5))
+            parasol(f,u+.02,v+.02,.03,.47,.82,*(('c4392f','fbf3e2') if (j+k)%2 else ('fbf3e2','fbf3e2')))
+    for u,v,t in ((30.4,-53.1,-1.5),(33.7,-54.3,2.6),(29.5,-55.6,.4)):
+        person(f,u,v,.03,t,'walk',top='fbf8f0',legs='293445')
+    for (u,v),(U,V) in (((27.7,-52.9),(27.5,-57.)),((27.5,-57.),(35.2,-57.)),((35.2,-57.),(35.,-52.9))):
+        f.vertical(u,v,.0,1.62,.022,'iron',n=5)
+        bulbs(f,(u,v,1.6),(U,V,1.6),max(8,round(hypot(U-u,V-v)/.36)),.13)
+    f.vertical(35.,-52.9,0,1.62,.022,'iron',n=5)
+    b.draw('Kávéház • terasz',0,0,0)
+    glow('Café',f,31.2,-55.,1.5,3.4,.3,'ffbe73')
+
+
+def walk(d):
+    """Centre of the garden walk from the lower edge up to the café."""
+    return -4.7-1.1*cos((d+72.)/7.)
+
+
+def garden_edge(d):
+    """Where the lawn right of the walk meets the terraced garden and the house with the roof terrace."""
+    return min(-1.75,-4.45+.35*max(0.,-74.-d))
+
+
+def quayside():
+    """Paving, lawns, the tram line and the road, painted on the ground of the near bank."""
+    group('14  •  Bem rakpart')
     for side in (-1,1):
         lion(bridge+side*1.697,buda-1.413,0,1.)
         lion(bridge+side*1.873,-.36,pi,.792)
@@ -1413,194 +2249,351 @@ def buda_quay():
     for j in range(-4,10):
         u = bridge+2.233+j*3.17+{-3:.431,7:.592}.get(j,0)
         if abs(u-bridge)>1.42:
-            standard(u,buda-.314,.016,1.078,turn=0)
-    # Flagstones fan out from the bridge entrance. Individual setts are
-    # carried in the ground chart with the pale curb surrounding the plaza.
+            standard(u,buda-.314,.016,1.078,turn=0,power=.96*(j%3!=1))
     b,r = city_parts(),Random(2705)
-    b.block(bridge,buda-10.235,.007,2.604,19.191,.02,'Promenade cobbles')
-    b.block(bridge+6,buda-5.842,.008,57.,2.753,.021,'Promenade cobbles')
-    for side in (-1,1):
-        for x0,x1 in [(4.32,bridge-1.336),(bridge+1.336,54.718)]:
-            b.block((x0+x1)/2,buda-5.842+side*1.38,.026,x1-x0,.172,.051,'Course cap')
-        for y0,y1 in [(buda-4.455,buda-.657),(buda-19.882,buda-7.228)]:
-            b.block(bridge+1.356*side,(y0+y1)/2,.026,.132,y1-y0,.046,'Course cap')
-    for j in range(5):
-        y = buda-1.285-j*.561
-        for i in range(-19,48):
+    for j in range(4):
+        y = buda-.95-j*.561
+        for i in range(-19,60):
             x = bridge+i*.714+.365*(j%2)
-            if abs(x-bridge)<1.687:
-                continue
-            b.block(x,y,.011,.689,.536,.022,r.choice(('Promenade flags','Buda paving')))
-    for i in range(5):
-        b.block(bridge+(i-2)*.491,buda-3.784,.019,.243,.582,.009,'Promenade flags')
-    place(b,'Ground cover • Buda paving',0,0)
-
-
-surface('Buda lawns','9f9d48',.73,texture=('53763c',(2,2,1),.019))
-surface('Garden track','e0c794',.76,texture=('c0ae8f',(8,9,9),.014))
-surface('Wine petal','d92d48',.69,glow=.103)
-surface('Blush petal','ffc1ae',.64,glow=.221)
-
-
-def jardin(a,b,v0,v1,seed):
-    """A low lawn with a gravel border and two drifts of roses."""
-    r = Random(seed)
-    p = city_parts()
-    mid = (a+b)/2
-    width = b-a
-    front = (v0+v1)/2
-    dep = v1-v0
-    for z,m,offset in [(.011,'Garden track',.393),(.024,'Buda lawns',0)]:
-        block = []
-        for x,y,t in ((a,v0,pi),(b,v0,pi*1.5),(b,v1,0),(a,v1,pi*.5)):
+            if abs(x-bridge)>1.687:
+                at = [bank(x+s*.344,y+t*.268) for s,t in ((-1,-1),(1,-1),(1,1),(-1,1))]
+                b.face([(*p,.022) for p in at],r.choice(('Promenade flags','Buda paving','Promenade flags')))
+    patch(b,bank,bridge-1.3,bridge+1.3,-49.3,buda-.66,.024,'Promenade cobbles')
+    patch(b,bank,-14.,84.,-49.3,-47.15,.02,'Promenade cobbles')
+    for v in (-49.38,-47.07):
+        patch(b,bank,-14.,84.,v-.08,v+.08,.028,'Course cap')
+    # Two lines of rails in worn setts, level with the walk.
+    patch(b,bank,-14.,84.,-46.85,-45.2,.016,'Concrete sleeper')
+    for v in (-45.62,-46.25):
+        for s in (-1,1):
+            patch(b,bank,-14.,84.,v+.15*s-.022,v+.15*s+.022,.034,'Running rail')
+    patch(b,bank,12.,38.6,-61.5,-49.5,.02,'Promenade flags')
+    patch(b,bank,38.6,43.6,-55.6,-49.5,.02,'Promenade flags')
+    for u in (25.2,40.9):
+        for k in range(6):
+            patch(b,bank,u-.55,u+.55,-49.12+.33*k,-48.95+.33*k,.03,paint)
+    # Lawns with a gravel edge.
+    for at,u0,u1,v0,v1 in ((bank,34.9+.9,38.4,-54.9,-50.3),(bank,20.2,23.,-60.6,-57.),(bank,44.2,71.,-55.6,-50.3),(lane,-7.4,-2.5,9.4,19.6)):
+        patch(b,at,u0-.22,u1+.22,v0-.22,v1+.22,.03,'Garden track',1.2)
+        patch(b,at,u0,u1,v0,v1,.044,'Buda lawns',1.2)
+    # The garden between the old houses and the steps, on both sides of its walk.
+    rows = [-73.4-.8*i for i in range(30)]
+    for lo,hi,z,m in ((lambda d: -10.1,garden_edge,.026,'Garden track'),(lambda d: -9.9,lambda d: walk(d)-.7,.042,'Buda lawns'),
+                      (lambda d: walk(d)+.7,lambda d: max(walk(d)+.72,garden_edge(d)-.2),.042,'Buda lawns')):
+        for d,D in zip(rows,rows[1:]):
             for i in range(5):
-                theta = t+i*pi/8
-                q = .663+offset
-                block.append((x+(.663 if x==a else -.663)+q*cos(theta),
-                              y+(.663 if y==v0 else -.663)+q*sin(theta),z))
-        panel(p,block,m)
-    p.block(mid,front,.026,width,.413,.009,'Garden track')
-    p.block(mid,front,.028,.583,dep,.009,'Garden track')
-    place(p,'Ground cover • Danube garden',0,0)
-    for j in range(2):
-        x = mid+width*(j-.5)*.45
-        v = v1-.717 if j else v0+.73
-        b = city_parts()
-        lathe(b,x,v,[(.024,1.397),(.086,1.396)],'earth',14,stretch=.332)
-        place(b,'Ground cover • rose beds',0,0)
-        b = city_parts()
-        for i in range(117):
-            t = i*pi*2.39996
-            rr = sqrt(r.random())
-            u,y = x+1.33*rr*cos(t),v+.416*rr*sin(t)
-            top = (.246-.107*rr)*r.uniform(.799,1.236)
-            b.vertical(u,y,.044,top,.031,'Plane leaf 526528',.116,5)
-            b.vertical(u,y,top-.041,top+.011,.091,
-                       r.choice(('Wine petal','Blush petal','Wine petal','Plane leaf 829034')),
-                       .053,5)
-        place(b,'Terrace flowers • Buda roses',0,0)['breeze'] = .29
-
-
-def gardens():
-    group('14  •  Buda gardens')
-    r = Random(1164)
-    strips = [(8.26,18.473),(24.066,36.477),(38.416,48.268),(50.731,63.275)]
-    for i,(a,b) in enumerate(strips):
-        mid = (a+b)/2
-        jardin(a,b,-58.929,-51.161,i+713)
-        for j in range(5):
-            u = a+.453+(b-a-.913)*j/4
-            plane(u,-50.083,r.uniform(1.937,2.663),r.randrange(3),
-                  r.uniform(.918,1.127),well=True,detail=2)
-        clusters = [(.81,-52.048),(.412,-53.751),(.693,-56.184),(.396,-57.716),
-                    (.215,-53.442),(.317,-56.719),(.613,-56.914),(.727,-53.892),
-                    (.917,-57.682),(.926,-53.293),(.114,-51.889)]
-        for u,v in clusters:
-            x = a+(u if i%2 else 1-u)*(b-a)+r.uniform(-.143,.143)
-            y = v+r.uniform(-.114,.123)
-            plane(x,y,r.uniform(1.927,3.671),r.choice((0,0,1,2,2,3)),r.uniform(.797,1.214))
-        for side in (-1,1):
-            standard(mid+side*1.901,-50.464,.019,1.193,double=True)
-            standard(mid+side*2.961,-59.947,.017,1.227)
-
-
-surface('Buda pantile','c86744',.69,texture=('873c2a',(12,21,7),.014))
-surface('Vermilion tile','b9573c',.68,texture=('793327',(14,20,7),.009))
-surface('Clay and moss','a0705c',.76,texture=('744941',(15,13,8),.011))
-surface('Friary slate','5e6674',.61,texture=('323547',(6,14,8),.009))
-
-
-def buda_house(u,v,width,depth,h,a,seed):
-    """Low eaves on the near hillside. Chimney pots and the slight return
-    of each dormer are most apparent in the lower corners of the tall crop."""
-    r = Random(seed)
+                q = [(lo(e)+(hi(e)-lo(e))*k/5,e,hill(e)+z) for e,k in ((D,i),(D,i+1),(d,i+1),(d,i))]
+                b.face(q,m)
+    b.draw('Ground cover • Buda paving',0,0,0)
+    # The line keeps to the quay, its wires on arms from the kerb.
     b = city_parts()
-    tone = r.choice(('Buda pantile','Vermilion tile','Friary slate','Clay and moss',
-                     'Vermilion tile','Friary slate','Buda pantile'))
-    wall = r.choice(town_walls)
-    b.block(0,0,h/2,width,depth,h,wall)
-    for z,w,m in ((.143,.066,weathered),(h*.464,.072,ashlar),
-                  (h-.119,.081,weathered),(h-.03,.148,ashlar)):
-        b.block(0,0,z,width+w,depth+w,.085,m)
-    dx,dy = width/2,depth/2
-    rise = r.uniform(.967,1.441)
-    ridge_w = width-r.uniform(1.163,1.71)
-    peak = h+rise
-    frieze(b,0,0,[(h+.011,width+.296,depth+.28),(peak,ridge_w,.073)],tone)
-    b.block(0,0,peak+.009,ridge_w+.087,.117,.083,tone)
-    for side in (-1,1):
-        for end in (-1,1):
-            b.tube(((dx+.142)*side,(dy+.133)*end,h+.021),
-                   (ridge_w*.5*side,0,peak+.018),.047,tone,n=6)
-    for i in range(1,10):
-        t = i/10
-        w = (width+.297)*(1-t)+ridge_w*t
-        y = (dy+.141)*(1-t)+.037*t
-        z = h+.027+rise*t
-        b.block(0,-y,z,w,.028,.029,tone)
-    style = r.choice(('gable','arched','shed','bare','gable','shed'))
-    bays = r.choice((2,3,4)) if style!='bare' else 0
-    for i in range(bays):
-        x = ridge_w*((i+.5)/bays-.5)
-        y = -.692*dy
-        b.block(x,y,h+.414,.477,.728,.583,wall)
-        b.block(x,y-.371,h+.454,.293,.032,.342,r.choice(panes))
-        b.block(x,y-.388,h+.455,.024,.038,.359,carving)
-        if style=='gable':
-            polygon(b,[(x-.239,h+.69),(x+.239,h+.69),(x,h+.923)],y-.361,.716,ashlar)
-            frieze(b,x,y,[(h+.698,.626,.861),(h+.947,.047,.722)],'slate')
-        elif style=='arched':
-            arch(b,x,y-.367,h+.507,.47,.411,.229,ashlar,8)
-            archivolt(b,x,y-.414,h+.689,.206,.192,.061,.806,'Friary slate',8)
-        else:
-            b.block(x,y+.132,h+.73,.582,1.09,.079,'Friary slate')
-            b.block(x,y-.394,h+.68,.537,.063,.031,ashlar)
-    for side in r.choice(((-1,),(-1,1),(1,))):
-        x = side*dx*r.uniform(.376,.594)
-        y = r.uniform(.221,.591)
-        z = peak+r.uniform(.164,.531)
-        b.block(x,y,(z+h)/2,.364,.431,z-h,'brick')
-        b.block(x,y,z,.457,.493,.117,'Course cap')
-        for end in (-1,1):
-            b.vertical(x,y+end*.098,z+.043,z+.229,.071,'redbrick',n=8)
-            b.vertical(x,y+end*.098,z+.182,z+.244,.086,'brick',n=8)
-    for j in range(2):
-        z = h*(.093+.513*j)
-        for i in range(6):
-            x = width*(i-2.5)/6
-            pane(b,x,-dy-.005,z-.039,.386,.333*h,ashlar)
-            pane(b,x,-dy-.018,z,.312,.286*h,r.choice(panes))
-            b.block(x,-dy-.034,z+.143*h,.032,.039,.286*h,ashlar)
-            b.block(x,-dy-.036,z+.166*h,.312,.039,.023,ashlar)
-        for i in range(4):
-            y = depth*(i-1.5)/4
-            b.block(dx,y,z+.143*h,.042,.369,.316*h,ashlar)
-            b.block(dx+.022,y,z+.143*h,.044,.296,.288*h,r.choice(panes))
-    place(b,'Víziváros • dormers and chimneys',u,v,0,a)
+    f = on(b)
+    k = 1.16
+    for v in (-45.62,-46.25):
+        f.tube((-10.,v,wire_z*k),(70.,v,wire_z*k),.008,'Cast iron',n=4)
+    for i in range(12):
+        u = 1.6+5.6*i
+        if abs(u-bridge)>1.6:
+            f.vertical(u,-46.95,0,1.42,.034,'Cast iron',.022,6)
+            f.tube((u,-46.95,wire_z*k+.02),(u,-45.5,wire_z*k+.02),.018,'Cast iron',n=4)
+            f.tube((u,-46.95,1.4),(u,-45.8,wire_z*k+.03),.01,'Cast iron',n=4)
+    b.draw('Villamos • budai felsővezeték',0,0,0)
+    tram(35.4,-45.62,k)
+    # The stop at the foot of the steps.
+    b = city_parts()
+    f = on(b,41.6,-44.75)
+    f.block(0,.12,1.06,1.7,.6,.04,'Ganz yellow')
+    f.block(0,.36,.55,1.6,.02,.7,'Coach light')
+    for s in (-1,1):
+        f.vertical(.8*s,.36,0,1.05,.022,'Cast iron',n=5)
+        f.vertical(.8*s,-.1,0,1.05,.018,'Cast iron',n=5)
+    f.block(-.1,.22,.18,1.2,.14,.03,wood)
+    for x,y,t in ((-.4,.2,-1.6),(.1,.2,-1.4)):
+        person(f,x,y,.0,t,'chair')
+    for x,y,t in ((-1.2,-.1,-2.),(1.1,-.1,-1.),(1.45,.1,-1.4),(.55,-.2,-1.7),(-1.6,.1,-1.2)):
+        person(f,x,y,.02,t)
+    b.draw('Villamos • megálló',0,0,0)
 
 
-def buda_hill():
+def patch(b,at,u0,u1,v0,v1,z,m,step=2.4):
+    """A flat piece of paving or lawn that follows the ground."""
+    nu,nv = max(1,round((u1-u0)/step)),max(1,round((v1-v0)/step))
+    def p(i,j):
+        x,d = at(u0+(u1-u0)*i/nu,v0+(v1-v0)*j/nv)
+        return x,d,hill(d)+z
+    for i in range(nu):
+        for j in range(nv):
+            b.face([p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1)],m)
+
+
+# --- The street of steps and the houses ---
+def staircase():
+    group('14  •  Lépcső a Dunához')
+    b = city_parts()
+    f = Corner(b,*stair[:2],0,stair[2])
+    def slope(v):
+        return hill(lane(0,v)[1])
+    n,first,run = 57,-4.6,.5
+    for i in range(n):
+        v = first+run*i
+        z = slope(v+run/2)+.07
+        f.block(0,v+run/2,z-.3,3.9,run,.6,('Promenade flags','Course cap')[i%2])
+        f.block(0,v+.03,z+.004,3.86,.05,.01,'Danube ashlar')
+    def sweep(u,w,z0,z1,m,v0,v1,step=1.):
+        k = max(1,round((v1-v0)/step))
+        rings(f,[[(u-w/2,v,slope(v)+z0),(u-w/2,v,slope(v)+z1),(u+w/2,v,slope(v)+z1),(u+w/2,v,slope(v)+z0)]
+                 for v in (v0+(v1-v0)*j/k for j in range(k+1))],m)
+    end = first+run*n
+    for s in (-1,1):
+        sweep(2.06*s,.2,-.1,.36,'Danube ashlar',first,end)
+        sweep(2.06*s,.27,.36,.42,'Course cap',first-.03,end+.03)
+        for i in range(8):
+            v = first+1.4+3.6*i+(1.2 if s>0 else 0)
+            if v<end:
+                x,d = lane(2.06*s,v)
+                standard(*local(x,d),slope(v)+.42,1.12,turn=stair[2],power=.95*((i+(s>0))%2))
+    sweep(0,.03,.5,.53,'Cast iron',first+.2,end-.2)
+    for i in range(28):
+        v = first+.3+1.04*i
+        f.vertical(0,v,slope(v)+.05,slope(v)+.51,.014,'Cast iron',n=5)
+    b.draw('Lépcső • fokok és mellvéd',0,0,0)
+    b = city_parts()
+    f = Corner(b,*stair[:2],0,stair[2])
+    r = Random(77)
+    for i in range(20):
+        v,s = first+3.6+1.24*i,r.choice((-1,1))
+        party(f,s*r.uniform(.5,1.5),v,slope(v)+.075,(pi/2 if r.random()<.6 else -pi/2)+r.uniform(-.2,.2),r.choice((1,1,2,2,3)))
+    for u,v in ((-1.4,9.),(1.3,17.6)):
+        chat(f,u,v,slope(v)+.075,3)
+    dog(f,.9,12.3,slope(12.3)+.075,1.3)
+    b.draw('Lépcső • járókelők',0,0,0)
+
+
+def home(x,d,w,l,h,a,wall,roof,tile,rise=1.1,**more):
+    """A house whose floor lies on the lowest corner of its plot."""
+    look = dict(floors=max(2,round(h/.86)),bays=max(2,round(w/.92)),detail=2)
+    look.update(more)
+    z = min(hill(d+.5*(i*w*sin(a)+j*l*cos(a))) for i in (-1,1) for j in (-1,1))-.04
+    city_house(x,d,z,w,l,hill(d)+h-z,wall,roof,a,roof_h=rise,roof_mat=tile,seed=round(97*x-31*d),**look)
+
+
+def houses():
     group('14  •  Víziváros')
-    r = Random(1679)
-    for row in range(5):
-        v = -64.271-row*6.601
-        edge = 13.173+row*4.327
-        while edge<73.737:
-            w = r.uniform(4.236,5.621)
-            y = v+r.uniform(-.592,.728)
-            depth = r.uniform(3.832,4.196)
-            if edge<bridge+1.651 and edge+w>bridge-1.651:
-                edge = bridge+1.862
-            u = edge+w/2
-            x,d = bank(u,y)
-            edge += w+r.uniform(.504,1.139)
-            if abs(x)>23.121 or d< -109.077:
-                continue
-            height = r.uniform(1.794,2.582)+row*.337
-            buda_house(u,y,w,depth,height,r.uniform(-.064,.063),r.randrange(9999))
-            if r.random()<.712:
-                plane(u+r.uniform(-1.26,1.183),v+3.264,r.uniform(2.183,3.67),
-                      r.randrange(3),r.uniform(.813,1.121),detail=2)
+    clay,old,pale = tiles
+    # Rows along the river on the left, houses along the steps on the right.
+    for u,v,w,l,h,wall,roof,tile,more in (
+            (6.3,-53.6,4.4,3.6,2.5,'ochre','hip',old,{}),
+            (22.2,-66.9,4.1,3.9,2.3,'ochre','gable',clay,dict(dormers=3)),
+            (26.8,-66.4,4.4,3.7,2.7,'cream','hip',old,{}),
+            (31.4,-67.1,4.2,3.8,2.2,'rose','gable',pale,dict(dormers=2,shutters=True)),
+            (25.4,-73.2,4.6,3.9,2.5,'sage','hip',clay,{}),
+            (30.2,-73.5,4.3,3.8,2.9,'white','gable',old,dict(dormers=3)),
+            (35.1,-73.,4.6,3.7,2.1,'ochre','gable',clay,dict(dormers=0,shutters=True)),
+            (29.6,-79.8,4.4,3.9,2.4,'rose','hip',pale,{}),
+            (34.3,-79.7,4.2,3.9,2.8,'blue','gable',clay,dict(dormers=3)),
+            (39.1,-79.2,4.5,3.8,2.2,'cream','hip',old,{}),
+            (34.2,-86.4,4.6,4.,2.6,'ochre','gable',old,{}),
+            (39.2,-86.2,4.4,4.,2.4,'sage','hip',clay,{}),
+            (44.,-85.9,4.4,4.,2.6,'white','gable',pale,{})):
+        home(*bank(u,v),w,l,h,axis,wall,roof,tile,**more)
+    for u,v,w,l,h,wall,roof,tile,more in (
+            (4.7,2.4,4.6,4.2,2.5,'rose','gable',clay,dict(dormers=2)),
+            (4.7,7.2,4.4,4.2,2.9,'ochre','gable',old,dict(dormers=2,shutters=True)),
+            (4.7,11.7,4.2,4.1,2.4,'sage','gable',pale,dict(dormers=2))):
+        home(*lane(u,v),w,l,h,stair[2]-pi/2,wall,roof,tile,**more)
+    for u,v,w,l,h,wall,roof,tile in ((9.9,-1.,4.5,4.6,2.3,'cream','hip',old),(9.8,4.9,4.4,4.6,2.6,'white','gable',clay),
+                                     (14.7,1.2,4.4,4.6,2.4,'blue','hip',pale),(14.8,7.1,4.5,4.6,2.2,'ochre','gable',old),
+                                     (19.5,3.4,4.4,4.6,2.5,'rose','hip',clay),(4.8,-3.2,4.4,5.2,2.4,'cream','hip',clay)):
+        home(*lane(u,v),w,l,h,stair[2],wall,roof,tile)
+
+
+def roof_terrace(u,v):
+    """A flat roof next to the steps: tables under parasols, a pergola with bulbs and vines, guests at the parapet."""
+    group('14  •  Tetőterasz')
+    x,d = lane(u,v)
+    w,l,h = 5.4,5.4,2.2
+    home(x,d,w,l,h,stair[2],'cream','flat','Course cap',.1,shutters=True,bays=5)
+    top = hill(d)+h+.12
+    b = city_parts()
+    f = Corner(b,x,d,top,stair[2])
+    f.block(0,0,.03,w-.2,l-.2,.05,wood)
+    for s in (-1,1):
+        f.block(0,s*(l/2-.05),.13,w+.1,.14,.3,'cream')
+        f.block(0,s*(l/2-.05),.295,w+.18,.2,.05,'Course cap')
+        f.block(s*(w/2-.05),0,.128,.14,l-.2,.296,'cream')
+        f.block(s*(w/2-.05),0,.29,.2,l-.26,.05,'Course cap')
+    z = .056
+    for i,(p,q) in enumerate(((-1.75,-1.7),(-.5,-1.75),(.75,-1.7),(-1.15,-.55),(.15,-.5))):
+        table(f,p,q,z,(4,3,4,3,2)[i],a=i*.8)
+        parasol(f,p+.02,q+.02,z,.52,.86,*(('fbf3e2','fbf3e2') if i%2 else ('e9b44c','fbf3e2')))
+    # The pergola stands on the river side.
+    for p in (-2.35,-.85,.65):
+        for q in (.75,2.3):
+            f.vertical(p,q,z,1.05,.035,wood,n=5)
+    for q in (.75,2.3):
+        f.block(-.85,q,1.07,3.3,.07,.06,wood)
+    for k in range(9):
+        f.block(-2.4+.39*k,1.52,1.125,.05,1.8,.05,wood)
+    for q in (.75,1.52,2.3):
+        bulbs(f,(-2.35,q,1.02),(.65,q,1.02),9,.05)
+    f.block(-.85,1.95,.24,2.2,.3,.05,'c99a63')
+    f.block(-.85,2.16,.36,2.2,.06,.24,'c99a63')
+    f.block(-.85,1.3,.2,1.7,.36,.03,'c99a63')
+    for s in (-1,1):
+        f.block(-.85+.7*s,1.3,.11,.05,.3,.18,wood)
+        f.block(-.85+.9*s,1.95,.13,.06,.28,.2,wood)
+    for p in (-1.6,-1.1,-.4,.1):
+        person(f,p,1.95,z-.02,-pi/2+crowd.uniform(-.2,.2),'chair')
+    # The way up, a chimney, loungers.
+    f.block(1.95,1.75,.5,1.1,1.3,.95,'white')
+    f.block(1.95,1.75,.99,1.24,1.44,.06,'Course cap')
+    f.block(1.95,1.09,.38,.42,.03,.66,'honey')
+    f.block(1.7,2.1,1.3,.24,.24,.6,'brick')
+    f.block(1.7,2.1,1.62,.3,.3,.05,'Course cap')
+    for k,m in enumerate(('e9dfc8','d98b5f')):
+        g = Corner(f,1.55+.55*k,-.3,z,pi/2+.1)
+        g.block(.05,0,.07,.46,.2,.02,m)
+        g.tube((-.16,0,.08),(-.3,0,.22),.07,m,n=4)
+        person(g,-.02,0,.07,0,'lie')
+    for p,q,t in ((2.,-2.35,-1.4),(1.6,-2.32,-1.7),(-2.35,-.2,2.9),(-2.35,.15,3.3),(1.2,.55,2.),(1.45,.75,-2.4),(1.05,.85,-.8),(2.3,.6,.4)):
+        person(f,p,q,z,t,'lean' if abs(p)>2.2 or q<-2 else 'stand')
+    person(f,.1,.25,z,-1.4,'walk',top='fbf8f0',legs='293445')
+    for p,q in ((-2.4,-2.4),(2.4,-1.2),(-2.4,.6),(1.2,2.35),(2.4,.3)):
+        lathe(f,p,q,[(z,.12),(z+.24,.17),(z+.26,.17)],'terracotta',9)
+        at = f.at(p,q,z+.24)
+        bush(at[0],at[1],.26,bloom=wood_.choice((16,18,14)),z=at[2])
+    b.draw('Tetőterasz • vendégek',0,0,0)
+    # Vines on the pergola.
+    for k in range(26):
+        at = f.at(-2.4+3.1*wood_.random(),.7+1.7*wood_.random(),1.14)
+        spray(xyz(*at),.2,.07,vine,7,.16)
+    glow('Roof terrace',f,-.6,-.6,1.15,2.6,.25,'ffbe73')
+
+
+# --- Planes and gardens: a spray of small leaves at the end of every branch, the light ones on top ---
+tints = ('5f9240','86b44e','abcc62','cfe482','7fa565','a1c278','c0d892','e2edbe','4f8242','6ea553','92c068','b8d67e','5d8a48','fbf4e6','f2c9d2','8fae62',
+         'd8323c','f0923f','f0a7bb','f6cf52','b4cc6c')
+linden,platan,chestnut,vine = (0,1,2,3),(4,5,6,7),(8,9,10,11),(12,15,20,6)
+
+
+def leaf_tone(tone):
+    """Leaves of the near trees let more of the low sun through."""
+    m = foliage('Rakpart • '+tone,tone)
+    for node in m.node_tree.nodes:
+        if node.type=='MIX_SHADER':
+            node.inputs[0].default_value = .47
+    return m
+
+
+crowns = Batch([leaf_tone(h) for h in tints])
+twigs,wood_ = city_parts(),Random(5038)
+
+
+def spray(p,w,h,tint,n,size=.2):
+    """Leaves round the end of a branch, each about size metres long with two small ones beside it."""
+    for j in range(n):
+        a,u = 2.4*j+wood_.uniform(-.4,.4),wood_.uniform(-.9,1.)
+        out,side = xyz(cos(a),sin(a),0),xyz(-sin(a),cos(a),0)
+        end = p+out*w*sqrt(1-.8*u*u)*wood_.uniform(.72,1.08)+up*h*u
+        way = (out*.8+side*wood_.uniform(-.7,.7)+up*wood_.uniform(-.55,.45)).normalized()*size*wood_.uniform(.75,1.2)
+        shade = tint[1:] if u>.02 else tint[:2]
+        base,t = end-way,way.cross(up).normalized()*size*wood_.uniform(.2,.28)
+        mid = base.lerp(end,.5)+up*.07*size
+        crowns.face([base,mid-t,end,mid+t],wood_.choice(shade))
+        for s in (-1,1):
+            q = p.lerp(end,wood_.uniform(.45,1.1))
+            e = q+(out*.3+side*.5*s+up*wood_.uniform(-.3,.3)).normalized()*size*.72
+            t = (e-q).cross(up).normalized()*size*.17
+            m = q.lerp(e,.55)+up*.05*size
+            crowns.face([q,m-t,e,m+t],wood_.choice(shade))
+
+
+def tree(x,d,h,tint=platan,wide=1.,ends=46,n=9,low=.34):
+    """A broad crown of separate clouds on a forked trunk."""
+    z = hill(d)
+    row = TreeSpan(x,d,z,crowns,twigs)
+    twigs.tube((x,d,z-.05),(x,d,z+.45*h),.026*h,'Plane bark',.016*h,7)
+    for j in range(ends):
+        t,a = (j+.5)/ends,2.4*j+wood_.uniform(-.2,.2)
+        w = wide*h*.33*sin(pi*(.22+.71*t))*(1. if j%3 else .5)*wood_.uniform(.9,1.1)
+        c = x+w*cos(a),d+w*sin(a),z+h*(low+.04+(.87-low)*t)
+        if j%3==1:
+            twigs.tube((x,d,z+(low+.05)*h),c,.012*h,'Plane bark',.003*h,4)
+        spray(xyz(*c),.125*h*wide**.5,.1*h,tint,n,.045*h+.07)
+    for j in range(64):                                  # broad leaves in the shade close the gaps
+        a,t = 2.4*j,(j+.5)/64
+        w = .26*wide*h*sin(pi*(.16+.74*t))*wood_.uniform(.2,1.)
+        size = .052*h
+        p = xyz(x+w*cos(a),d+w*sin(a),z+h*(low+.06+(.8-low)*t))
+        out,side = xyz(cos(a),sin(a),0)*size,xyz(-sin(a),cos(a),wood_.uniform(-.5,.5))*.72*size
+        crowns.face([p-out,p-side+up*.4*size,p+out-up*.4*size,p+side+up*.4*size],wood_.choice(tint[:2]))
+    row.finish()
+
+
+def bush(x,d,r,tint=chestnut,bloom=None,z=None):
+    """A round shrub, in flower if bloom names a tint."""
+    z = hill(d) if z is None else z
+    row = TreeSpan(x,d,z,crowns)
+    for j in range(7):
+        a,w = 2.4*j,r*.66*sqrt((j+.3)/7)
+        spray(xyz(x+w*cos(a),d+w*sin(a),z+r*(.72-.5*(w/r)**2)),.44*r,.42*r,tint,8,.07+.14*r)
+    if bloom:
+        for j in range(round(20+60*r)):
+            a,e = 2.4*j,wood_.uniform(.1,1.35)
+            p = xyz(x+r*1.02*cos(a)*cos(e),d+r*1.02*sin(a)*cos(e),z+r*(.3+.86*sin(e)))
+            s,t = xyz(.045,0,0),xyz(0,.018,.04)
+            crowns.face([p-s,p-t,p+s,p+t],bloom)
+    row.finish()
+
+
+def blossom(p,h,bloom):
+    """A garden flower: three blades and two heads turned to the walk."""
+    for k in range(3):
+        a = wood_.uniform(0,pi)
+        s = xyz(cos(a),sin(a),0)
+        tip = p+up*h*wood_.uniform(.7,1.)+s*h*wood_.uniform(-.4,.4)
+        crowns.face([p-s*.016,p.lerp(tip,.55)+s*.03,tip,p.lerp(tip,.55)-s*.03],wood_.choice((1,2,9,10)))
+    for k in range(2):
+        q = p+up*h*wood_.uniform(.8,1.12)+xyz(wood_.uniform(-.06,.06),wood_.uniform(-.05,.05),0)
+        s,t = xyz(wood_.uniform(.034,.05),0,0),xyz(0,.022,wood_.uniform(.034,.05))
+        crowns.face([q-s,q-t,q+s,q+t],bloom)
+
+
+def planting():
+    group('14  •  Platánok')
+    for u,v,h,tint,wide in ((25.3,-43.5,2.5,platan,.95),(30.8,-43.6,2.8,platan,1.),(51.8,-43.5,2.6,platan,1.),(57.6,-43.6,2.8,platan,.95),(63.5,-43.5,2.6,platan,1.),
+                            (6.6,-43.5,2.5,platan,1.),(13.2,-43.6,2.4,platan,.9),(1.2,-43.5,2.6,platan,1.),
+                            (37.,-51.6,2.7,linden,.95),(36.7,-53.9,2.3,linden,1.),(46.6,-52.,2.8,platan,1.),(49.2,-54.3,2.5,linden,.95),(55.6,-51.4,2.9,platan,1.),(61.,-53.8,2.7,linden,1.),
+                            (21.1,-58.2,2.8,chestnut,1.05),(22.2,-60.,2.3,linden,.95),(26.4,-60.9,2.7,platan,1.),(12.2,-57.8,2.6,linden,1.)):
+        tree(*bank(u,v),h,tint,wide)
+    for u,v,h,tint in ((-3.9,17.6,2.3,linden),(-6.4,14.4,2.7,chestnut),(-3.6,11.4,2.1,linden),(7.4,15.8,2.5,platan),(12.4,10.6,2.7,linden),(12.2,4.1,2.4,chestnut)):
+        tree(*lane(u,v),h,tint)
+    for x,d,h,tint in ((-9.2,-74.8,2.7,linden),(-8.6,-78.4,2.3,platan),(-9.3,-84.4,2.9,chestnut),(-6.9,-88.6,2.4,linden),(-2.6,-81.6,2.6,platan),(-2.4,-88.3,2.4,linden),(-9.1,-92.,2.7,platan)):
+        tree(x,d,h,tint)
+    b = city_parts()
+    f = on(b)
+    rose,mixed = (16,16,18,14),(16,17,19,18,13)
+    bed(f,[(36.,-54.8),(38.3,-54.8),(38.3,-54.4),(36.,-54.4)],rose)
+    bed(f,[(44.4,-50.9),(53.6,-50.9),(53.6,-50.45),(44.4,-50.45)],mixed)
+    bed(f,[(57.4,-50.9),(66.,-50.9),(66.,-50.45),(57.4,-50.45)],rose)
+    ring = [(24.4+1.5*cos(k*pi/8),-54.9+1.5*sin(k*pi/8)) for k in range(17)]+[(24.4+1.12*cos(k*pi/8),-54.9+1.12*sin(k*pi/8)) for k in range(16,-1,-1)]
+    bed(f,ring,mixed,.17,.15)
+    g = Corner(b,*stair[:2],0,stair[2])
+    bed(g,[(-2.95,10.),(-2.55,10.),(-2.55,19.2),(-2.95,19.2)],mixed)
+    h = Corner(b)
+    for s,far in ((-1,(-75.,-81.,-86.,-94.)),(1,(-78.5,-83.,-84.5,-94.))):
+        for d0,d1 in (far[:2],far[2:]):
+            edge = [d0+(d1-d0)*k/8 for k in range(9)]
+            bed(h,[(walk(e)+.78*s,e) for e in edge]+[(walk(e)+1.12*s,e) for e in edge[::-1]],rose if s<0 else mixed)
+    for x,d,r_,bloom in ((-9.6,-80.9,.34,18),(-9.5,-82.,.3,13),(-9.4,-88.4,.36,13),(-7.2,-76.4,.3,18),(-2.3,-85.,.32,13),(-4.9,-95.2,.4,18)):
+        bush(x,d,r_,bloom=bloom)
+    for u,v,r_,bloom in ((-7.,18.8,.34,18),(-5.4,19.1,.3,13),(-7.1,10.4,.36,13),(-7.1,16.6,.3,None),(-5.2,9.9,.32,18)):
+        bush(*lane(u,v),r_,bloom=bloom)
+
+
+def finish_planting():
+    twigs.draw('Crown clusters • ágak',0,0,0)
+    crowns.flush('Crown clusters • rakpart')
 
 
 outfits = ('507795','f1bd4e','375756','f9ecdc','b53926','867452','b68d66',
@@ -1613,7 +2606,7 @@ def walkers():
     promenades = []
     for j in range(42):
         u = (j-21)*1.496+r.uniform(-.483,.414)
-        if abs(u-bridge)<1.497:
+        if abs(u-bridge)<1.497 or u<bend+.8:
             continue
         n = r.choice((1,2,2,3,3))
         # The outer walk lies between the railings and both tram tracks.
@@ -1634,20 +2627,51 @@ def walkers():
                 t = v+.211*i
                 bridge_paths.append((*bank(bridge+side*1.013,t),deck_z(t)+.079,1))
     strollers('Lánchíd • foot traffic',1124,bridge_paths,outfits,.256)
-    quay_paths = []
-    for j in range(24):
-        u = 7.772+j*1.913+r.uniform(-.31,.277)
-        if abs(u-bridge)<2.569:
-            continue
-        quay_paths.append((*bank(u,buda-1.879+r.uniform(-.289,.241)),
-                           .031,r.choice((1,2,2,2,3))))
-    for u,v,n in [(13.387,-53.19,2),(24.07,-59.72,2),(26.16,-59.82,1),
-                  (28.38,-55.11,2),(30.313,-54.09,3),(30.204,-57.44,2),
-                  (35.521,-54.983,2),(38.119,-54.816,2),(41.68,-55.05,3),
-                  (43.374,-51.809,2),(43.394,-57.286,1),(46.274,-55.11,2),
-                  (49.73,-59.97,3),(53.167,-55.118,1)]:
-        quay_paths.append((*bank(u,v),.046,n))
-    strollers('Buda • public gardens',7197,quay_paths,outfits,.347)
+
+
+def buda_life():
+    """People on the near bank: on the walk, the squares and the lawns."""
+    group('14  •  An afternoon in Buda')
+    b,r = city_parts(),Random(415)
+    f = on(b)
+    for j in range(30):
+        u = .8+j*2.05+r.uniform(-.5,.5)
+        if abs(u-bridge)>2.7:
+            party(f,u,-43.25-r.random()*1.25,.024,r.choice((0,0,pi))+r.uniform(-.15,.15),r.choice((1,2,2,2,3)))
+    for u in (10.4,16.3,27.9,33.7,37.4,48.6,54.6,60.6):
+        seat(f,u,-44.35,.022,pi/2,r.choice((1,2,2)))
+    for u,t in ((9.,0),(14.8,pi),(29.4,0),(33.,0),(47.2,pi),(56.,0)):
+        bicycle(f,u,-44.72,.024,t,r.choice(('c93f30','2d5f92','e9b53a','3f7f6a')))
+    for u,v,n in ((18.6,-56.4,3),(26.3,-51.6,3),(22.6,-52.6,2),(26.9,-58.6,3),(33.4,-58.7,4),(37.2,-56.9,2),(41.2,-52.8,3),(42.6,-51.,2),(15.6,-57.2,2),(30.2,-59.6,2)):
+        chat(f,u,v,.024,n)
+    for u,v,a,n in ((19.4,-54.6,.3,2),(20.6,-51.2,1.5,2),(24.9,-49.9,.1,2),(23.,-58.6,2.4,3),(28.6,-58.4,3.,2),(35.6,-59.6,.4,2),(39.6,-54.2,1.9,3),(40.9,-50.3,1.6,2),(38.9,-51.,.2,1),(31.9,-60.4,3.3,3),(17.,-59.6,.7,2),
+                    (25.2,-48.3,1.6,2),(40.9,-48.4,1.6,3)):
+        party(f,u,v,.028,a,n)
+    for u,v,a in ((26.6,-53.4,pi+.3),(22.2,-54.4,.2),(24.2,-57.3,pi/2),(44.05,-52.6,pi),(35.55,-52.4,pi)):
+        seat(f,u,v,.024,a,2)
+    for u,v,n in ((45.9,-53.9,3),(47.9,-52.6,2),(51.2,-52.4,3),(52.6,-54.4,2),(54.2,-53.4,3),(57.8,-52.6,3),(59.2,-54.6,2),(63.,-52.2,3),(65.,-54.2,2)):
+        blanket(f,u,v,.05,r.uniform(0,3),n)
+    for u,v,a in ((47.3,-54.6,1.),(56.2,-54.4,2.4),(34.5,-57.9,.4),(19.8,-43.9,.2)):
+        dog(f,u,v,.03,a,r.choice(('8a5a34','e9dfc8','3b332c')))
+    g = Corner(b,*stair[:2],0,stair[2])
+    for u,v,n in ((-5.2,12.6,3),(-4.4,15.4,2),(-6.2,17.4,3)):
+        at = lane(u,v)
+        blanket(g,u,v,hill(at[1])+.05,r.uniform(0,3),n)
+    h = Corner(b)
+    for x,d,n in ((-7.6,-81.,3),(-8.2,-86.4,3),(-7.4,-91.4,2),(-6.9,-78.9,2),(-3.1,-84.6,2),(-2.9,-91.,3)):
+        blanket(h,x,d,hill(d)+.05,r.uniform(0,3),n)
+    for d,a,n in ((-75.4,1.5,2),(-78.2,-1.6,2),(-81.6,1.4,3),(-85.,-1.7,1),(-87.6,1.5,2),(-90.6,1.6,3),(-93.6,-1.5,2)):
+        party(h,walk(d)+r.uniform(-.2,.2),d,hill(d)+.035,a,n)
+    for d,s in ((-79.8,-1),(-83.8,1),(-90.,-1)):
+        seat(h,walk(d)+.6*s,d,hill(d)+.035,0 if s<0 else pi,2)
+    dog(h,walk(-82.6)+.3,-82.6,hill(-82.6)+.035,1.5,'3b332c')
+    for d,a,n in ((-71.6,1.6,2),(-74.6,-1.5,3),(-79.6,1.5,2),(-84.,1.6,2),(-88.6,-1.6,1)):
+        party(h,-10.9+r.uniform(-.3,.3),d,hill(d)+.01,a,n)
+    bicycle(h,-10.6,-77.2,hill(-77.2)+.01,1.6,'2d5f92')
+    seat(g,-3.3,13.2,hill(lane(-3.3,13.2)[1])+.05,pi,2)
+    b.draw('Buda • járókelők',0,0,0)
+    for u,v,a,m,cab in ((5.4,-47.75,0,'e9e4da',False),(15.2,-48.75,pi,'b3383a',False),(29.6,-47.7,0,'Ganz yellow',True),(47.6,-48.75,pi,'3f6f8f',False),(56.4,-47.75,0,'e9e4da',False),(66.,-48.7,pi,'Ganz yellow',True)):
+        saloon('Rakpart • autók',*bank(u,v),.03,1.05,axis+a,m,taxi=cab)
 
 
 parliament()
@@ -1656,11 +2680,16 @@ chain_bridge()
 tramway()
 embankment()
 river_blocks()
-city_blocks()
-basilica()
+horizon()
 trees()
 river_traffic()
-buda_quay()
-gardens()
-buda_hill()
+quayside()
+church(15.6,-53.4)
+square()
+staircase()
+houses()
+roof_terrace(-6.3,3.4)
+planting()
+finish_planting()
 walkers()
+buda_life()

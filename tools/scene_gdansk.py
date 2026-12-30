@@ -7,14 +7,15 @@ the wooden hoist on the river side.
 """
 from math import atan2, hypot, radians
 from random import Random
-from city_districts import District, ridge
+from city_districts import District
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers, tricolour
 from hillside import aim_camera, color, foliage, key, lighting, moments
 
-incline=8.113
+incline=9.4
 distance=234.27
 eye=xyz(0,-distance*cos(radians(incline)),4.231+distance*sin(radians(incline)))
-aim_camera(eye,incline,sky_distance=334)
+aim_camera(eye,incline,sky_distance=480)
+import backdrop as bd
 gate=(1.914,5.762)
 axis=radians(35.739)
 scale=.331
@@ -464,7 +465,7 @@ def bank_top(x,v):
 def pavement(i,j):
     x=(i-109)*.589
     start=bank_top(x,bank)
-    return xyz(x,start+j/193*(max(44.713,start+2.11)-start),quay)
+    return xyz(x,start+j/76*(bank_top(x,30.417)-start),quay)
 
 
 def embankment(i,j):
@@ -483,7 +484,7 @@ def waves(i,j):
     return xyz(x,d,h)
 
 
-grid_mesh('Bank',218,193,pavement,'Quay paving')
+grid_mesh('Bank',218,76,pavement,'Quay paving')
 grid_mesh('Towpath',214,192,lambda i,j:embankment(214-i,j),'Towpath paving')
 grid_mesh('Motława • ripples',260,817,waves,'Fjord')
 for s,v in ((1,bank),(-1,island)):
@@ -1107,56 +1108,29 @@ for i in range(11):
              homes.choice(tiles),(i+1)%4,i<3)
 
 group('16  •  Główne Miasto')
-woods=['3e5b48','678442','365c44','466943','85994c','577e48']
-ridge('Kashubian hillside',6481,57.97,.642,.891,.449,woods,trees=731)
-ridge('Hagelsberg',4929,52.442,1.181,.957,.331,woods,trees=545)
-surface('Park','718657',.817,texture=('3f6041',(2.784,1.421,.954),.021))
-grid_mesh('Wooded ridge • beyond the walls',136,32,
-          lambda i,j: xyz(i-68,42.416+.762*j,.833-.076*max(0,j-12)**2),'Park')
-horizon=District('Far mansards • beyond the walls',4471,.334)
-rooftops=District('Old Town • tiled roofs',6612,.233)
-lane=District('Old Town • streets',3781,.144)
-town=Random(82633)
+# Looking north-west over the Main Town, whose streets all end at the river. The shipyard and
+# the bay close the view to the right, the wooded moraine of Oliwa to the left.
+town=bd.City('Główne Miasto',5173,start=-26.,near=14.,far=104.,top=.42,level=quay-.03,turn=axis,
+             cell=(11.2,9.),storey=.82,pitch=.49,shrink=.36,haze=(.04,.5))
 
 
-def rows(d,w,h):
-    x=-58.
-    urban=horizon if d>43 else rooftops if d>21 else lane
-    while x<58.:
-        W,L=w*town.uniform(.717,1.154),w*town.uniform(.611,.794)
-        X=x+W*.5
-        x+=W+town.uniform(.171,.564)
-        D=d+town.uniform(-.217,.276)
-        u,v=street(X,D)
-        if v<30.117: continue
-        if abs(X+4.816)<5.814 and 13.717<D<25.437: continue
-        H=h*town.uniform(.741,1.214)
-        a=town.uniform(-.213,.298)+.274
-        urban.house(X,D,quay-.213,W,L,H,town.choice([3,3,4]),town.choice(walls),
-                    town.choice(tiles),a,style=town.choice(['front','front','gable','hip']),
-                    rise=town.uniform(.217,.376)*L,bays=4,dormers=D<25 and W>4,
-                    chimneys=town.randrange(1,3))
+def quarters(x,d):
+    u,v=street(x,d)
+    if d>56 and x>3+.1*(d-56): return 'industry'
+    if abs(v-121)<9: return 'park'
+    if v<121: return 'old'
+    return town.rng.choice(('quarter','quarter','old','park') if d<87 else ('estate','quarter','copse'))
 
 
-for d,w,h in [(49.616,2.133,1.637),(46.871,2.414,1.693),(44.132,2.631,1.991),
-              (41.396,2.987,2.393),(38.336,3.274,2.618),(35.381,3.421,2.811),
-              (31.97,3.774,2.879),(28.172,3.854,3.187),(24.476,4.136,3.218),
-              (20.213,4.77,3.411),(15.811,4.976,3.873),(10.996,5.387,4.317),
-              (5.864,5.327,4.733),(.479,5.341,4.637),(-4.842,5.438,4.716),
-              (-10.643,5.931,5.381),(-16.314,5.716,5.873)]:
-    rows(d,w,h)
-for i,(x,d,H,w) in enumerate([(-43.613,7.517,7.831,1.317),(-35.172,17.284,6.716,1.33),
-                              (-25.637,12.187,6.611,1.111),(-14.137,32.274,5.011,.837),
-                              (1.411,34.146,4.983,.917),(13.471,31.741,4.866,.861),
-                              (22.143,39.842,5.171,.741),(34.114,37.846,5.147,.918)]):
-    rooftops.lantern(x,d,.712,H,w,town.choice(['Hanse brick','Terra','Szeroka • brick']),
-                     'Oxide',rot=.216,dome=i in (0,4,6))
+def ashore(x,d):
+    return street(x,d)[1]>28.7 and (d<84 or x<7.5-.3*(d-84))
+
 
 # The three parallel ridges of St Mary’s. A wide square western tower
 # and slim green turrets rise above the brick parapets of the transept.
-mary=(-3.932,20.871,.643)
+mary=(-6.5,28.)
 church_axis=radians(32.817)
-brick_scale=.105
+brick_scale=.124
 p=city_parts()
 for j in (-1,0,1):
     x=j*13.116
@@ -1211,11 +1185,11 @@ for j in range(14):
 for x in (-2.31,2.317):
     p.vertical(x,43.13,75.414,77.631,.241,'Brass',.106,n=5)
     oval(p,x,43.13,77.817,.443,.443,.476,'Leaf gold',6)
-ob=lane.finish(p,*mary,church_axis)
+town.reserve(*mary,67*brick_scale,112*brick_scale,church_axis)
+ob=bd.put(p,'Bazylika Mariacka',*mary,town.ground(*mary),church_axis,haze=.08,flood=.24)
 ob.scale=(brick_scale,)*3
 
-# Main Town Hall. The dial and gilt finial are picked up by the sun
-# but the copper spire is deliberately behind the river gables.
+# Main Town Hall. The dial and gilt finial are picked up by the sun.
 p=city_parts()
 panel(p,0,0,0,2.031,2.071,5.517,'Szeroka • brick')
 for s in (-1,1):
@@ -1244,7 +1218,41 @@ lathe(p,0,0,[(7.38,.471),(7.527,.539),(7.891,.263),(8.113,.267),
              (9.113,.051)],'Oxide',8)
 oval(p,0,0,9.116,.124,.124,.141,'Leaf gold',6)
 p.vertical(0,0,9.16,9.631,.068,'Leaf gold',.031,n=5)
-lane.finish(p,-18.477,17.881,.716,.331)
+hall=(-12.75,24.)
+town.put(p,*hall,.331,name='Ratusz Głównego Miasta',flood=.24,scale=1.12)
+
+
+def horizon():
+    """Churches, shipyard, towers, moraine and bay, from near to far."""
+    town.put(bd.church(11.,1,wall='b2583f',roof='c05a3c',head='helm'),*town.spot(-1.75,.459),axis+.2,
+             name='Kościół św. Katarzyny',flood=.3)
+    town.put(bd.church(5.8,1,wall='a9503a',roof='c4603f',head='pyramid',cap='b64a33'),*town.spot(5.1,.468),axis+.1,
+             name='Kościół św. Jana',haze=.13,flood=.2)
+    for u,top,h,tone,turn in ((5.9,.438,6.6,'2f7455',.5),(7.7,.44,7.4,'d9a12e',-.4),(9.,.436,6.4,'2f7455',2.7),
+                              (11.6,.436,6.2,'d9a12e',.3),(14.6,.434,5.8,'2f7455',2.9)):
+        town.put(bd.crane(h,'slewing',tone=tone),*town.spot(u,top),turn,name='Stocznia Gdańska • żuraw',haze=.2,flood=.2)
+    town.put(bd.stadium(6.2,5.2,1.7,tone='c98a34',roof='e0b469',masts=0),*town.spot(12.9,.426),.4,name='Stadion Letnica')
+    for u,top,h,w,crown in ((4.6,.4235,5.2,1.2,'slope'),(3.8,.4245,2.1,1.5,'flat'),(5.35,.4235,2.6,1.4,'notch')):
+        town.put(bd.skyscraper(h,w,style='glass',crown=crown),*town.spot(u,top),.5,name='Olivia Centre')
+    town.put(bd.skyscraper(3.8,2.,1.,style='slab',tone='7f9a86'),*town.spot(-10.4,.44),axis,name='Zieleniak')
+    town.hill(-23.,82.,9.,2.6,6.)
+    town.fill(quarters,walls=('b4553d','c98a6a','e6cfa6','d9b08c','b9c5b1','ead9c4','a9503a'),
+              roofs=('c9583a','b64a33','d0693f','9c4531','6d6a72'),old=('gabled','gabled','gable'),
+              rise=.6,lit=.36,where=ashore,lamps=5,apron=.5)
+    town.stats()
+    bay=bd.water('Zatoka Gdańska',near=80.,far=170.,level=town.base(80.)-.3,top=.3955,left=2.,haze=(.16,.46),glitter=3.5)
+    for u,top,ship,turn in ((10.2,.4015,bd.ship(6.4,'ferry'),.2),(6.7,.3985,bd.ship(1.7,'sail'),.4),
+                            (8.35,.403,bd.ship(1.9,'sail'),-.3),(13.3,.3985,bd.ship(8.,'container'),-.1),
+                            (18.,.401,bd.ship(6.,'cargo'),.1)):
+        bay.put(ship,*bay.spot(u,top),turn,name='Zatoka Gdańska • statek')
+    bd.hills('Mierzeja Helska',[(4,.02),(9,.07),(13,.05),(17,.11),(24,.08)],d=176.,foot=.3957,haze=.62)
+    bd.hills('Lasy Oliwskie',[(-24,2.3),(-19,2.7),(-14,2.1),(-9,2.4),(-5,1.9),(-1.5,1.6),(1.5,1.3),(4,1.55),(6,1.),
+                              (7.6,.5),(9,.1),(10,0),(24,0)],d=136.,foot=.419,haze=.47,lights=20)
+    bd.hills('Wzgórza Morenowe',[(-24,1.5),(-20,1.1),(-16,1.85),(-12,1.25),(-7,1.7),(-3,1.),(0,.7),(3,.95),(5,.6),
+                                 (6.4,.2),(7.4,0),(24,0)],d=118.,foot=.4195,haze=.26,canopy=.1,lights=50)
+
+
+horizon()
 
 group('17  •  Museum ship Sołdek')
 surface('Black hull','222733',.447,.441,('121920',(.74,3.483,2.116),.01))
@@ -1619,8 +1627,9 @@ for u,v,h,x,y,z,w,col in [
     flood('Motława • uplights',xyz(*site(u,v,h)),w,1.076,col,xyz(*site(x,y,z)))
 flood('Żuraw • passage',xyz(*site(-.317,-1.619,3.461)),9.6,.582,'ffa349')
 flood('Żuraw • timbers',xyz(*site(-.118,-7.716,4.311)),6.1,.579,'ffbe79')
-flood('Mariacka • west tower',xyz(-7.614,20.11,7.133),28,1.161,'ffce9e',xyz(-6.633,24.351,7.814))
-flood('Ratusz • spire',xyz(-19.437,15.681,7.843),17,.819,'f4efe2',xyz(-18.41,17.781,8.116))
+x,d=mary[0]-43.13*brick_scale*sin(church_axis),mary[1]+43.13*brick_scale*cos(church_axis)
+flood('Mariacka • west tower',xyz(x-1.4,d-5.2,8.1),34,1.161,'ffce9e',xyz(x,d,8.6))
+flood('Ratusz • spire',xyz(hall[0]-1.17,hall[1]-2.68,9.4),21,.819,'f4efe2',xyz(*hall,9.8))
 for u in range(-123,133,13):
     flood('Motława • washes',xyz(*site(u,bank-3.17,-1.254)),5.1,.746,
           'ffbc71',xyz(*site(u,bank+.127,-.391)))
@@ -1894,7 +1903,7 @@ for i in range(6):
         tree(x,d,z,H,1.172,(i+j)%6==1)
     if i%2: leaves_flush()
 
-district=District('Ołowianka • alleys',31842,.083)
+district=District('Ołowianka • alleys',31842,.083,clear=(-64.,24.))
 for i in range(13):
     for j in range(15):
         x,y=(j-7)*22.471,42.843-i*17.817

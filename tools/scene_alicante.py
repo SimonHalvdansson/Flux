@@ -14,7 +14,9 @@ from hillside import aim_camera, color, foliage, key, lighting, moments
 incline=11.714
 distance=246.733
 eye=xyz(0,-distance*cos(radians(incline)),5.217+distance*sin(radians(incline)))
-aim_camera(eye,incline,sky_distance=367)
+aim_camera(eye,incline,sky_distance=480)
+import backdrop as bd
+lens=bd.Lens()
 port=(.167,1.611)
 axis=radians(-28.67)
 quay=.472
@@ -121,12 +123,14 @@ def pavement(i,j):
     x=(i-62)*.971
     start=shore(x)
     d=start+j/83*(39.771-start)
-    return xyz(x,d,quay-.083*max(0,d-28.81)**1.576)
+    # The city beyond brings its own streets.
+    sink=ease((street(x,d)[1]-10.2)/.8)
+    return xyz(x,d,quay-.17*sink-.083*max(0,d-28.81)**1.576)
 
 
 def waves(i,j):
-    x=(i-191)*.313
-    d=-119.714+j/484*(shore(x)+119.953)
+    x=(i/90-1)*(22+21*j/324)
+    d=-119.714+j/324*(shore(x)+119.953)
     phase=.741*sin(.631*x+.281*d)+.649*cos(.671*x-1.412*d)
     h=.012*cos(.447*x+2.176*d+phase)+.009*sin(1.183*x-2.912*d+1.121*phase)
     h+=.006*sin(3.273*x+5.139*d+.713*sin(1.216*x))+.002*sin(9.61*d-2.11*x)
@@ -134,10 +138,10 @@ def waves(i,j):
 
 
 grid_mesh('Bank',124,83,pavement,'Paving')
-grid_mesh('Puerto • ripples',382,484,waves,'Fjord')
+grid_mesh('Puerto • ripples',180,324,waves,'Fjord')
 p=city_parts()
 panel(p,0,.126,-.798,126,.392,.713,'Coursed stone')
-panel(p,0,.031,-.126,126,.321,.126,'Cornice')
+panel(p,0,.031,-.114,126,.321,.126,'Cornice')
 panel(p,0,-.067,-.424,126,.109,.066,'Sandstone')
 draw(p,'Puerto • waterline')
 
@@ -375,41 +379,6 @@ p.draw('Santa Bárbara • bandera',*flag,.221)['breeze']=1.
 
 
 
-group('12  •  Serres alacantines')
-def haze(tone,opacity):
-    m=surface('Levante '+tone,tone,.86)
-    nt=m.node_tree
-    shader=nt.nodes['Principled BSDF']
-    shader.inputs['Specular IOR Level'].default_value=.124
-    tint=nt.nodes.new('ShaderNodeEmission')
-    tones=dict(dawn='dbb2c8',day='99b9df',evening='9a93a4',dusk='925f78',night='25355a')
-    for frame,phase in moments:
-        key(tint.inputs[0],'default_value',color(tones[phase]),frame)
-    mix=nt.nodes.new('ShaderNodeMixShader')
-    mix.inputs[0].default_value=opacity
-    nt.links.new(shader.outputs[0],mix.inputs[1])
-    nt.links.new(tint.outputs[0],mix.inputs[2])
-    nt.links.new(mix.outputs[0],nt.nodes['Material Output'].inputs['Surface'])
-    return m
-
-
-hills=Random(8629)
-for j,(d0,z0,m) in enumerate([(62.417,-2.026,haze('717999',.722)),(53.422,-1.624,haze('876d6e',.597))]):
-    jitter=[hills.uniform(-.051,.057) for i in range(961)]
-
-    def horizon(i,k):
-        x=(i-480)*.169
-        d=d0+(k-11)*.483
-        a=x+.174*(k-11)*cos(.367*x+.115*k)
-        h=z0+1.027*cos(.277*a+1.613*j)+.797*sin(.153*a+.734*j)
-        h+=.273*sin(.727*a+j)+.143*cos(1.473*a+3.141*j)+jitter[i]*exp(-.261*(k-11)**2)
-        h+=2.317*exp(-((x+18.113)/10.263)**2)+1.917*exp(-((x-26.611)/11.711)**2)
-        h-=1.143*exp(-((x-2.123)/8.419)**2)
-        h+=.726*noise(Vector((.392*a,.477*d,.862)))+.294*noise(Vector((.996*a,.598*d,6.748)))
-        return xyz(x,d,h-.053*(k-11)**2)
-
-    grid_mesh('Wooded ridge • Serra d’Aitana',960,15,horizon,m)
-
 group('13  •  Puertas y adarves')
 
 
@@ -495,7 +464,8 @@ def patch(p,x,y,z,w,L,m):
     p.add([(x+s*.5*w,y+t*.5*L,z) for s,t in ((-1,-1),(1,-1),(1,1),(-1,1))],[(0,1,2,3)],m)
 
 
-patch(p,0,.56,.007,116,1.061,'Pale paving')
+# From the back of the quay's cornice, which bakes black under a patch.
+patch(p,0,.643,.007,116,.895,'Pale paving')
 patch(p,0,1.71,.01,116,1.276,'Carriageway')
 for y in (1.096,2.324):
     patch(p,0,y,.017,116,.062,'Lime')
@@ -741,6 +711,8 @@ fronds=Batch([foliage('Palm • '+h,h) for h in ['244323','385226','698634','93a
 def palm(x,d,z,h):
     # A feather palm. Each curved rib sweeps up out of the crown
     # before dropping, the paired leaflets hanging below the midrib.
+    if abs(x)>lens.reach(d)+.6:
+        return
     r=h*.025
     close=abs(x)<18
     count=23 if close else 16
@@ -988,53 +960,6 @@ for i in range(-3,4):
     finial(p,u,-.327,2.537,.234)
 balcony(p,0,-.46,1.073,2.973,True,False)
 draw(p,'Ayuntamiento • torres',-.67,10.327)
-
-
-group('19  •  Santa Cruz')
-town=Random(5532)
-distant=District('Far mansards • l’Alacantí',7917,.447)
-far=District('Benacantil • terraces',7923,.227)
-old=District('El Barrio • casas',7927,.094)
-white=['Ivory','Limestone','Turrón','Linen','Lime','Salmon','Limestone','Blue wash','Pale stone']
-for i,d in enumerate((33.536,36.633,39.714)):
-    x=-52
-    while x<52:
-        w=town.uniform(1.437,3.217)
-        L=town.uniform(1.817,2.691)
-        H=town.uniform(2.071,3.948)
-        distant.house(x+w*.5,d,-.582,w,L,H,4,town.choice(white),'Paving',
-                      style='flat',bays=3,chimneys=0,trim='Cornice')
-        x+=w+town.uniform(.028,.116)
-
-
-def district(v,L,width):
-    u=-57.
-    while u<47:
-        w=town.uniform(.713,1.186)*width
-        x,d,z=site(u+w*.5,v+L*.5)
-        u+=w+town.choice((.071,.043,.107,.54))
-        if d>32.483 or abs(x)>46.2 or terrain(x,d)>1.964:
-            continue
-        if abs(x-cathedral[0])<3.147 and abs(d-cathedral[1])<2.916:
-            continue
-        neighborhood=far if d>21.717 or abs(x)>28.631 else old
-        style='hip' if town.random()<.271 else 'flat'
-        if -9<x<16 and 10<d<24:
-            floors=town.choice((2,3,3))
-            H=town.uniform(1.337,2.216)
-            m=town.choice(white)
-        else:
-            floors=town.choice((3,4,4,5))
-            H=floors*town.uniform(.618,.857)
-            m=town.choice(white+rendered)
-        H+=max(0,terrain(x,d)-.607)
-        neighborhood.house(x,d,quay-.042,w,L*town.uniform(.817,.983),H,floors,m,
-                           'Pantile' if style=='hip' else 'Paving',axis,style=style,
-                           chimneys=1 if style=='hip' else 0,trim='Cornice')
-
-
-for j in range(11):
-    district(11.471+j*3.691,3.132,3.284 if j<3 else 3.716)
 
 
 group('20  •  Puerto deportivo')
@@ -1337,10 +1262,15 @@ for i in range(601):
     if -1.74<x<9.43 and d>14.26 and orchard.random()<.69:
         continue
     h=orchard.uniform(.27,.756)
-    if orchard.random()<.17:
+    slim=orchard.random()<.17
+    spread=1 if slim else orchard.uniform(.921,1.34)
+    # The upper wards hide the north slope from every angle of the camera.
+    if d>21 and -3.2<x<13 and z+h<7.4:
+        continue
+    if slim:
         cypress(x,d,z,h*1.314)
     else:
-        olive(x,d,z,h,orchard.uniform(.921,1.34))
+        olive(x,d,z,h,spread)
     if len(crowns.vs)>78000:
         flush_grove()
 if crowns.vs:
@@ -1723,10 +1653,14 @@ def flood(label,p,power,size,tint,target=None):
 
 
 for pos in jetty_lights:
+    if abs(lens.see(*pos)[0])>21.5:
+        continue
     flood('Puerto • amarre',xyz(*pos),1.716,.274,'ffe9b9')
 for pos in lamps:
+    if abs(lens.see(*pos)[0])>21.5:
+        continue
     flood('Puerto • farola',xyz(*pos),4.627,.343,'ffb861')
-for u in range(-37,36,4):
+for u in range(-31,27,5):
     flood('Explanada • escaparates',xyz(*site(u,6.737,.517)),3.414,.418,'ffbd73')
 for x,d,z,X,D,Z,w,col in [
         (-1.071,14.583,8.164,2.114,17.737,8.814,44,'ffe2a8'),
@@ -1758,3 +1692,1382 @@ flood('Explanada • barra',xyz(*site(-3.621,4.141,.529)),2.871,.431,'ffae68')
 flood('Puerta del Mar • fuente',xyz(*site(1.376,5.816,.431)),7.811,.761,'64eaff')
 hook=move(*launch,heading,.584*hull_size,-.654*hull_size)
 flood('Puerto • llaüt',xyz(*site(*hook,2.531*hull_size-quay)),3.71,.257,'ffbc73')
+
+
+group('27  •  L’Alacantí')
+bd.air(evening='ab98b6',day='94b4da')
+ciutat=bd.City('Alacant',1248,start=-12.,near=32.,far=108.,top=.41,level=quay-.03,turn=axis,shrink=.4,
+               cell=(9.7,7.79),storey=.54,pitch=.42,street=.62,haze=(.03,.4),paint=78.)
+eixample=dict(walls=('f1e6d0','e6cc9f','dcae7c','f6f0e4','d99d78','e8d5b4','cf8f6c','efe2d2','e3bfa0'),
+              roofs=('c9774f','d08c62','b9694a'))
+
+
+def between(points,u):
+    """Read a line drawn in the frame, from (u, top) points."""
+    for (a,t),(b,s) in zip(points,points[1:]):
+        if a<=u<b:
+            return t+(s-t)*(u-a)/(b-a)
+    return points[0][1] if u<points[0][0] else points[-1][1]
+
+
+# What the castle hides, and where the streets end at the ridge and the beach.
+crest=[(-7.6,.47),(-5.3,.444),(-3,.415),(-.2,.397),(5.2,.4),(6.9,.417),(8.9,.44),(10.9,.472)]
+coast=[(13.4,.40),(13.6,.436),(14.6,.45),(18.2,.482),(20,.5),(22,.508),(26,.519)]
+
+
+def serra(x,d):
+    """Height of the Serra Grossa above the streets: a long bare back with a few gullies."""
+    a=-.34
+    u,v=cos(a)*(x-24.2)+sin(a)*(d-33.4),cos(a)*(d-33.4)-sin(a)*(x-24.2)
+    p,q=u/10.2,(v+.5*sin(.5*u))/(5.6 if v>0 else 4.7)
+    k=max(0,1-abs(p)**2.6)**.8*max(0,1-q*q)**1.25
+    cut=.5+.5*noise(Vector((.62*u,.21*v,3.7)))-.35*abs(sin(1.13*u+.5*v+1.4*noise(Vector((.3*u,.3*v,8.1)))))
+    return 3.5*k*(1+.09*sin(.9*u+.4))+.62*cut*(k*(1-k)*4)**.7
+
+
+def streets(x,d):
+    if street(x,d)[1]<12 or abs(x-3.4)<20 and d<34.5 and terrain(x,d)>.62:
+        return False
+    if any(serra(x+a,d+b)>.12 for a in (-2.4,0,2.4) for b in (-2,0,2)):
+        return False
+    z=ciutat.ground(x,d)
+    u,top=lens.see(x,d,z)
+    roof=lens.see(x,d,z+3*ciutat.size(d))[1]
+    if all(roof>between(crest,u+o)+.006 for o in (-3.4,-1.7,0,1.7,3.4)):
+        return False
+    return top>between(coast,u)
+
+
+def skyline(u,top,parts,angle=axis,ahead=5.,width=3.,**look):
+    """Stand a landmark at a place in the frame and keep its view clear."""
+    x,d=ciutat.spot(u,top)
+    ciutat.reserve(x*(1-.004*ahead),d-.6*ahead,width,ahead,.05)
+    ciutat.put(parts,x,d,angle,**look)
+    return x,d
+
+
+def gran_sol(h=7.2):
+    """The hotel on the Rambla, with its mural on the narrow walls."""
+    p,w,L=city_parts(),1.4,1.2
+    wall=bd.facade('eee4d2',.2,.21,pane=(.72,.5),frame='fbf4e6',glass=('2b3a48','8ba5b8'),lit=.36)
+    corner=[(-w/2,-L/2),(w/2,-L/2),(w/2,L/2),(-w/2,L/2)]
+    for k,(a,b) in enumerate(zip(corner,corner[1:]+corner[:1])):
+        p.face([(*a,0),(*b,0),(*b,h),(*a,h)],wall if k%2==0 else 'eee4d2')
+    p.face([(*q,h) for q in corner],'d9c9b2')
+    p.block(0,0,h+.13,.66*w,.7*L,.26,'e6d8c2')
+    p.vertical(0,0,h+.26,h+.8,.022,'c8503c',n=5)
+    paint=Random(97)
+    tones=('d9482f','f0a72c','2f6fa8','f6d15a','1f8a8c','c43a63','f3e6cf','28405f')
+    for s in (-1,1):
+        z=.7
+        while z<h-.3:
+            tall=paint.uniform(.24,.52)
+            cut=paint.uniform(-.16,.16)*L
+            for a,b in ((-.42*L,cut),(cut,.42*L)):
+                ring=[(s*(w/2+.012),y,q) for y,q in ((a,z),(b,z+paint.uniform(-.06,.06)),(b,z+tall),(a,z+tall))]
+                p.face(ring if s>0 else ring[::-1],paint.choice(tones))
+            z+=tall
+    p.lattice=.2,.21,6,3
+    return p
+
+
+def plaza_de_toros(r):
+    """The bullring: arcades outside, rows of seats below a tiled gallery and the ochre sand."""
+    p,n=city_parts(),28
+    h=.34*r
+    lathe(p,0,0,[(-1.6*h,r),(1.3*h,r)],'d99c5c',n,caps=False)
+    lathe(p,0,0,[(1.28*h,1.05*r),(1.5*h,.96*r),(1.32*h,.86*r)],'c9774f',n,caps=False)
+    lathe(p,0,0,[(1.4*h,.95*r),(.9*h,.95*r)],'f3ddb8',n,caps=False)
+    steps=6
+    for i in range(steps):
+        R,q=(.95-.45*i/steps)*r,(.95-.45*(i+1)/steps)*r
+        z,Z=(.9-.72*i/steps)*h,(.9-.72*(i+1)/steps)*h
+        lathe(p,0,0,[(z,R),(z,q)],'f3dcb2' if i%2 else 'e6c592',n,caps=False)
+        lathe(p,0,0,[(z,q),(Z,q)],'a8734b',n,caps=False)
+    lathe(p,0,0,[(.18*h,.5*r),(.3*h,.5*r),(.3*h,.47*r),(.05*h,.47*r)],'b0432f',n,caps=False)
+    p.face([(.47*r*cos(k*2*pi/n),.47*r*sin(k*2*pi/n),.06*h) for k in range(n)],'e2a44c')
+    for k in range(n):
+        a=(k+.5)*2*pi/n
+        c,s=cos(a),sin(a)
+        for z,q in ((.12*h,.4*h),(.72*h,.4*h)):
+            p.face([(1.004*r*c-e*s,1.004*r*s+e*c,z+v) for e,v in ((-.05*r,0),(.05*r,0),(.05*r,q),(-.05*r,q))],'7a4a35')
+        # The gallery opens towards the ring.
+        p.face([(.935*r*c-e*s,.935*r*s+e*c,z) for e,z in ((.065*r,.96*h),(-.065*r,.96*h),(-.065*r,1.26*h),(.065*r,1.26*h))],'7a4a35')
+    return p
+
+
+def ciutat_nova():
+    rng=Random(2207)
+    # The Tossal with San Fernando above the pines, west of the old town.
+    x,d=ciutat.spot(-9.2,.434)
+    ciutat.hill(x,d,5.4,3.,5.)
+    fort=bd.castle(1.55,3.3,style='fort',wall='e6bb82',keep=False)
+    lathe(fort,0,0,[(-2.,3.9),(-.8,2.9),(-.14,2.25),(.03,2.16)],'bf9a6c',22)
+    bd.put(fort,'Castell de Sant Ferran',x,d,ciutat.ground(x,d)-.06,.3,haze=.1,flood=.26,sky=.1)
+    ciutat.reserve(x,d,4.6,4.2)
+    for _ in range(330):
+        a,r=rng.uniform(0,6.283),rng.uniform(.3,1.)
+        X,D=x+6.6*r*cos(a),d-1.+6.4*r*sin(a)
+        if ciutat.plots.fits(X,D,.4,.4):
+            ciutat.tree(X,D,rng.uniform(.24,.44))
+    ciutat.reserve(x+.4,d-4.,10.5,14.)
+    skyline(-15.1,.436,bd.skyscraper(5.5,1.35,1.,style='slab',tone='efe3cd',pitch=.18,storey=.2,crown='steps'),axis,6.,3.,
+            name='Estudiotel Riscal',haze=.1)
+    skyline(-11.6,.4735,gran_sol(),axis+.12,2.,2.6,name='Gran Sol',haze=.04)
+    x,d=ciutat.spot(-5.1,.4275)
+    # It stands level with the highest ground around it, on the slope of the Tossal.
+    z=max(ciutat.ground(x+2.7*cos(a),d+2.7*sin(a)) for a in (0,.8,1.6,2.4,3.1,3.9,4.7,5.5))
+    ciutat.reserve(x,d,6.2,6.2)
+    bd.put(plaza_de_toros(2.7),'Plaça de Bous',x,d,z-.12,haze=.1,flood=.3,paint=True,sky=ciutat.sky)
+    for _ in range(70):
+        X,D=x*(1.02-.0045*rng.uniform(4,22))+rng.uniform(-3,3),d-rng.uniform(3.6,22.)
+        if ciutat.plots.fits(X,D,.4,.4):
+            ciutat.tree(X,D,rng.uniform(.2,.34))
+    ciutat.reserve(x*.95,d-12.5,6.8,20.)
+    skyline(-10.,.4555,bd.domed(2.5,2.3,wall='ecd0a2',cap='d9a25e',wings=1.7,portico=False,drum=.16),axis,3.,4.,
+            name='Mercat Central',haze=.08,flood=.25)
+    for u,top,h,w,tone in ((-19.8,.43,2.3,1.7,'dcb48a'),(-17.6,.424,2.1,1.7,'e9d8bd'),(-6.9,.4195,1.9,1.6,'e2c8a2'),
+                           (-3.2,.4185,1.8,1.5,'e9d5b6')):
+        skyline(u,top,bd.skyscraper(h,w,.62*w,style='slab',tone=tone,pitch=.17,storey=.2),axis,3.,2.4,name='Torres')
+    # Palm avenues run inland from the harbour.
+    ciutat.avenue([(-19.,28.),(-21.,46.),(-25.,70.),(-30.,100.)],1.5)
+
+    def kinds(x,d):
+        u=lens.see(x,d,0)[0]
+        if u>4:
+            return rng.choice(('quarter','villas','old','villas') if d>34 else ('quarter','old','quarter','quarter'))
+        if d<44:
+            return rng.choice(('quarter','quarter','old','quarter','square'))
+        return rng.choice(('estate','quarter','old','quarter','estate','park') if d<82 else ('estate','villas','quarter','villas','copse'))
+    ciutat.fill(kinds=kinds,where=streets,rise=.17,roof=('flat','flat','flat','hip'),old=('flat','hip','flat'),
+                floors=(3,4,4,5,5,6),slabs=(6,7,8,10),lit=.34,lamps=4,glow=.7,leafy=.75,cypress=.1,pines=.3,
+                trees=('56703c','41602f','71843f','5b7a45'),crops=('b99f62','a08f55','c7ad72'),lawn='8f8f52',
+                paving='c4ae96',apron=.5,**eixample)
+    ciutat.stats()
+
+
+def serra_grossa():
+    """The bare ridge between the old town and the beaches, with pines along its foot."""
+    def slope(i,j):
+        x,d=11.+i*.313,24.+j*.42
+        h=serra(x,d)
+        # Its flat margin sinks below the streets and the sea.
+        return xyz(x,d,ciutat.ground(x,d)-.3+h-1.6*(1-ease(h/.16)))
+    grid_mesh('Castle hill',84,44,slope,'Caliche')  # counts as land by this name
+    rng=Random(418)
+    for _ in range(420):
+        x,d=rng.uniform(12.,36.),rng.uniform(25.,42.)
+        h=serra(x,d)
+        if .1<h<rng.choice((.8,1.3,2.2,3.4)) and not ciutat.plots.fits(x,d,.1,.1) is None:
+            ciutat.trees.append((x,d,ciutat.ground(x,d)-.34+h,rng.uniform(.2,.42)*(1.1-.14*h)))
+
+
+def mar():
+    """The coast from the Serra Grossa to the towers of Benidorm."""
+    sea=bd.water('Mediterrani',near=12.,far=170.,level=-.05,top=.4105,left=12.,deep='1f6d96',haze=(.0,.2),sky=.12,glitter=0)
+    depth=lambda top: sea.spot(18.,top)[1]
+    scrub=('8d8455','b09a69')
+    bd.hills('Cap de l’Horta',[(-31,-.8),(7,.4),(9,.8),(13,1.),(16,.75),(18.4,.52),(20,.72),(21.4,.5),(22.4,.1),(22.9,-.4),(31,-.8)],
+             d=depth(.4475)+4.,foot=.4475,haze=.14,woods=scrub,seed=8,detail=.65,extent=25.5,lights=(110,9.,21.3))
+    bd.hills('Costa del Campello',[(-31,-.8),(7,.3),(9,.5),(13,.55),(16,.42),(18,.3),(19.6,.16),(20.4,-.4),(31,-.8)],
+             d=depth(.4245)+5.,foot=.4245,haze=.25,woods=scrub,seed=3,detail=.6,extent=25.5,lights=(70,9.,19.))
+    bd.hills('Serra Gelada',[(-31,-.6),(15,.1),(17.9,.16),(18.7,.42),(19.4,.72),(20.1,.55),(20.8,.68),(21.7,.3),(22.2,-.3),(31,-.6)],
+             d=164.,foot=.4118,haze=.36,woods=('8b7f62','9d8670'),seed=6,rugged=.5,soft=False,detail=.65,extent=25.5)
+
+    def at(u,top,lift=0.):
+        d=depth(top)
+        return u/lens.scale(d,sea.ground(0,d)),d,sea.ground(0,d)+lift
+    # The long sands of San Juan and the short ones below the castle.
+    p,sable=city_parts(),bd._lantern('e9cf9c',.0)
+    for sand in ([(11.6,.4262,.4235),(13.4,.4292,.4238),(15.4,.4296,.4238),(17.2,.4275,.424),(18.9,.4244,.4236)],
+                 [(18.2,.4935,.4885),(19.4,.4995,.4925),(20.8,.5075,.498),(22.6,.516,.506),(26,.53,.519)]):
+        for (u,a,b),(U,A,B) in zip(sand,sand[1:]):
+            p.face([at(u,a,.04),at(U,A,.04),at(U,B,.08),at(u,b,.08)],sable)
+    bd.put(p,'Platges',0,0,0,haze=.12,paint=True)
+    rng=Random(733)
+    p=city_parts()
+    faces=[bd.facade(t,.26,.24,pane=(.62,.5),lit=.42,frame='f6efe2',glass=('2c3f50','90aabb')) for t in ('f2e6d2','e8cfae','f7f2e8')]
+
+    def tower(u,top,w,h):
+        x,d,z=at(u,top)
+        k,wall=lens.scale(d,z),rng.choice(faces)
+        a,l,h=.5*w/k,.35*w/k,h/k
+        for (q,r),(s,t) in (((-a,-l),(a,-l)),((a,-l),(a,l)),((-a,l),(-a,-l))):
+            p.face([(x+q,d+r,z-.2),(x+s,d+t,z-.2),(x+s,d+t,z+h),(x+q,d+r,z+h)],wall)
+        p.face([(x-a,d-l,z+h),(x+a,d-l,z+h),(x+a,d+l,z+h),(x-a,d+l,z+h)],'d9cbb4')
+    for k in range(25):
+        tower(11.9+.27*k+rng.uniform(-.06,.06),.4236-.0004*abs(k-12)/12,rng.uniform(.14,.24),rng.choice((.22,.3,.34,.42,.5)))
+    for u,h in ((18.7,.8),(19.2,.55),(19.6,.62),(17.9,.5),(20.4,.4)):
+        tower(u,.4465,.2,h)                                      # Albufereta, El Barco the tallest
+    bd.put(p,'Sant Joan i l’Albufereta',0,0,0,haze=.16,paint=True)
+    p=city_parts()
+    for k in range(30):
+        t=rng.gauss(0,.6)
+        tower(17.2+t,.4119,rng.uniform(.05,.085),rng.uniform(.26,.6)*exp(-(t/.95)**2)+.08)
+    tower(17.02,.4119,.07,.86)
+    tower(17.34,.4119,.09,.8)
+    bd.put(p,'Benidorm',0,0,0,haze=.26,flood=.2,paint=True)
+    return sea
+
+
+def serres():
+    """Bare limestone from the Cid to the notch of Puig Campana, looking north."""
+    bare=dict(rock=('c08f70','7b6680'),cover=('7f7c55','98875f'))
+    bd.mountains('Peu de serra',[(-31,.9),(-24,.75),(-20,1.),(-17,.8),(-14.5,.6),(-11.5,.45),(-8,.62),(-4.5,.5),(-1.5,.3),(3,.25),
+                 (6.4,.42),(8.6,.62),(10.6,.8),(12.6,.55),(14.6,.4),(16.2,.2),(17.2,-.4),(31,-.8)],d=128.,foot=.4092,haze=.24,
+                 sky=.05,rugged=.4,soft=True,treeline=.7,seed=12,detail=.6,lights=(70,-20.,14.),**bare)
+    bd.mountains('Maigmó i Cabeçó d’Or',[(-31,.5),(-22,.6),(-15,.5),(-12.4,.9),(-10.8,1.3),(-9.6,1.62),(-8.8,1.45),(-7.8,2.),(-7.1,2.3),
+                 (-6.4,1.95),(-5.5,1.3),(-4.7,1.2),(-3.8,1.62),(-3.2,1.68),(-2.6,1.15),(-1.6,.62),(-.4,.42),(2.4,.36),(4.2,.5),
+                 (5.2,.95),(5.9,1.5),(6.5,1.72),(7.1,2.2),(7.8,2.36),(8.4,2.1),(9.2,1.98),(9.9,1.5),(10.7,1.05),(11.8,.6),(13.4,.3),
+                 (16.4,.1),(17.4,-.5),(31,-.8)],d=176.,foot=.409,haze=.32,sky=.07,rugged=1.05,treeline=.3,seed=4,detail=.92,**bare)
+    far=bd.mountains('Aitana i Puig Campana',[(-31,1.),(-21.6,.8),(-20.4,1.),(-19.4,1.62),(-18.9,1.66),(-18.3,1.38),(-17.6,1.38),(-17.1,1.7),
+                 (-16.6,1.52),(-15.6,.95),(-13,.7),(-9,.8),(-5,.7),(0,.5),(4,.5),(7,.9),(8.8,1.38),(9.8,1.5),(11.1,1.52),(12.,1.3),(12.7,.95),
+                 (13.4,1.5),(13.75,1.86),(13.95,1.86),(14.,1.5),(14.24,1.5),(14.3,1.9),(14.5,1.72),(14.8,1.62),(15.4,2.24),(15.8,1.95),(16.4,1.25),
+                 (17.,.65),(17.7,.2),(18.2,-.5),(31,-.8)],d=206.,foot=.4088,haze=.42,sky=.12,rugged=.75,treeline=.25,seed=9,detail=.92,**bare)
+    return far
+
+
+serra_grossa()
+ciutat_nova()
+mar()
+serres()
+
+
+group('28  •  Regata')
+def vela(u,top,a,L,paint,colour=None):
+    """A sloop under way, heeling a little. A coloured sail is a gennaker."""
+    x,d=u,-110.
+    while lens.see(0,d,0)[1]>top:
+        d+=.1
+    x=u/lens.scale(d)
+    p=city_parts()
+    plan=[(-.5,.1),(-.28,.145),(0,.16),(.24,.12),(.4,.06),(.5,.006)]
+    rings(p,[[(t*L*r,w*L*r,z*L) for t,w in plan]+[(t*L*r,-w*L*r,z*L) for t,w in plan[::-1]]
+             for z,r in ((-.03,.8),(.02,.93),(.06,.985))][::1],'Marina white')
+    rings(p,[[(t*L*r,w*L*r,z*L) for t,w in plan]+[(t*L*r,-w*L*r,z*L) for t,w in plan[::-1]]
+             for z,r in ((.06,.985),(.095,1.),(.1,.96))],paint)
+    p.face([(t*L*.97,-w*L*.97,.098*L) for t,w in plan]+[(t*L*.97,w*L*.97,.098*L) for t,w in plan[::-1]],'Teak')
+    p.block(.04*L,0,.12*L,.3*L,.13*L,.06*L,'Marina white')
+    mast,peak,boom=.1*L,1.42*L,.2*L
+    p.vertical(mast,0,.09*L,peak+.02*L,.011*L,'Lead',.006*L,n=5)
+    p.tube((mast,0,boom),(-.42*L,.07*L,boom),.008*L,'Lead',n=5)
+
+    def sheet(tack,clew,head,belly,m):
+        n=6
+        def at(i,j):
+            r,t=i/n,j/n
+            b=[a+(c-a)*t for a,c in zip(tack,clew)]
+            q=[a+(c-a)*r for a,c in zip(b,head)]
+            q[1]+=belly*L*sin(pi*t)*sin(pi*min(1,r*.85+.15))*(1-r)**.4
+            return q
+        for i in range(n):
+            for j in range(n):
+                p.face([at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j)],m if isinstance(m,str) else m[(i//2)%len(m)])
+    sheet((mast-.01*L,0,boom+.02*L),(-.41*L,.07*L,boom+.02*L),(mast-.015*L,0,peak),.09,'Linen')
+    if colour:
+        sheet((.56*L,.02*L,.14*L),(-.06*L,.24*L,.26*L),(mast+.02*L,.02*L,peak*.97),.3,colour)
+    else:
+        sheet((.48*L,0,.12*L),(.0,.09*L,.16*L),(mast+.02*L,0,peak*.86),.08,'Ivory')
+    lean=.17
+    p.vs=[(X,Y*cos(lean)+Z*sin(lean),Z*cos(lean)-Y*sin(lean)) for X,Y,Z in p.vs]
+    p.draw('Regata • veler',x,d,0,a)
+
+
+for args in [(-16.6,.662,.12,2.2,'Ultramarine'),(-12.3,.637,.2,2.1,'Signal red'),(-8.1,.7,.05,2.2,'Teal',('Red cloth','Linen')),
+             (-17.4,.775,.16,2.2,'Lead'),(14.2,.757,-.1,2.2,'Ultramarine',('Ultramarine','Linen','Lemon')),
+             (18.2,.715,.1,2.1,'Signal red'),(4.4,.80,.14,2.2,'Teal'),(-5.8,.862,.08,2.3,'Signal red')]:
+    vela(*args)
+
+
+group('29  •  La bocana')
+# The harbour mouth in front of the marina: the end of the breakwater with its green light, the
+# ferry to the island, fishermen, a sailing school and bathers. Boats and people are written in
+# real metres. A random stream of their own leaves the city as it was.
+import bmesh
+from mathutils import Matrix
+brisa=Random(1490)
+for label,tone,rough,metal,grain,share in (
+        ('Espuma','e6f2f0',.5,0,None,.3),
+        ('Espuma clara','a5ccd6',.5,0,None,.3),
+        ('Espuma fina','6ca5bc',.5,0,None,.3),
+        ('Escollera clara','f0e3ca',.82,0,('c4ae88',(1.9,2.3,2.7),.06),1.),
+        ('Escollera rubia','dcc49c',.82,0,('a98e66',(2.1,1.8,2.5),.06),1.),
+        ('Escollera gris','bdb19c',.84,0,('8b7f6b',(1.7,2.4,2.2),.06),1.),
+        ('Escollera mojada','8d7f66',.55,0,('5f5644',(2.3,2.1,2.9),.04),.7),
+        ('Verdín','57663f',.6,0,('39482d',(2.9,2.6,3.1),.04),.6),
+        ('Sombra de piedra','74674f',.9,0,None,.4),
+        ('Hormigón','ddd3c2',.8,0,('b8aa95',(1.1,1.3,2.),.018),1.),
+        ('Hormigón viejo','c4b8a5',.82,0,('998b77',(1.4,1.1,2.),.02),.8),
+        ('Verde faro','1e9561',.42,.05,None,1.),
+        ('Patente','a5402f',.5,.05,None,.5),
+        ('Patente azul','20507c',.5,.05,None,.5),
+        ('Cubierta azul','7d9fb4',.6,0,None,.6),
+        ('Barniz','b06a2f',.34,.05,('7d4420',(1.4,1.8,7.),.004),.8),
+        ('Turquesa','3aa9b4',.42,.05,None,.6),
+        ('Red de pesca','b8663a',.9,0,('7d4127',(3.1,2.7,3.3),.05),.6),
+        ('Red verde','4c7f74',.9,0,('2f554d',(3.1,2.7,3.3),.05),.6),
+        ('Amarillo','f3c23c',.5,.03,None,.5),
+        ('Neopreno','2c3640',.6,0,None,.5)):
+    surface(label,tone,rough,metal,grain)['bake_density']=share
+
+
+def fanal(name,glass,light,**levels):
+    """Glass with its own colour by day, lit from inside after sunset."""
+    m=surface(name,light,.3,.1,glow=1.)
+    bs=m.node_tree.nodes['Principled BSDF']
+    bs.inputs['Base Color'].default_value=color(glass)
+    for frame,phase in moments:
+        key(bs.inputs['Emission Strength'],'default_value',levels[phase],frame)
+    m['bake_density']=.6
+
+
+fanal('Camarote','22384a','ffad55',day=0.,evening=.05,dusk=1.,night=1.18,dawn=.06)
+fanal('Bombilla','fff0cf','ffd898',day=.35,evening=2.2,dusk=5.4,night=6.2,dawn=1.8)
+fanal('Luz verde','37a873','66ffb4',day=.3,evening=1.7,dusk=5.2,night=6.4,dawn=1.4)
+fanal('Luz roja','c23a2c','ff5a3c',day=.2,evening=1.2,dusk=4.2,night=5.,dawn=1.)
+shirts=('fbf6ea','d2452f','2f6aa3','f0b63c','3f8f80','e58c6c','e3d3b0','5b86ad','c65878','fbf6ea')
+slacks=('2c3a4d','e4d8c0','5a4a40','8f9fae','3d5d84','c9b48e')
+swimwear=('d2452f','23599b','f0b63c','1f3247','d95a80','2f9488','f08a3c','fbf8f0')
+tans=('e3a980','d49461','c27f56','a5663f','e9b890','85563c')
+locks=('3a2a24','2a2320','6b4731','a77c4e','8f8982','4a352b')
+wind=radians(40)                                       # from the sea, over the left shoulder
+
+
+def metro(d):
+    """Scale of a real metre: that of the marina at the marina, half as much again at the breakwater."""
+    return .33+.17*min(1.,max(0.,(-14.-d)/70.))
+
+
+def ripple(x,d):
+    """Height of the water, the same waves as above."""
+    phase=.741*sin(.631*x+.281*d)+.649*cos(.671*x-1.412*d)
+    return .012*cos(.447*x+2.176*d+phase)+.009*sin(1.183*x-2.912*d+1.121*phase)+.006*sin(3.273*x+5.139*d+.713*sin(1.216*x))
+
+
+class Parts(city_parts):
+    """A batch with strips, turned profiles and bent pipes."""
+    def strip(self,rows,m,closed=False):
+        n=len(rows[0])
+        self.add([v for row in rows for v in row],
+                 [(j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i)
+                  for j in range(len(rows)-1) for i in range(n if closed else n-1)],m)
+
+    def lathe(self,x,y,profile,m,n=8):
+        self.strip([[(x+r*cos(2*pi*j/n),y+r*sin(2*pi*j/n),z) for j in range(n)] for z,r in profile],m,True)
+
+    def pipe(self,path,r,m,n=4):
+        for u,v in zip(path,path[1:]):
+            self.tube(u,v,r,m,n=n)
+
+    def ring(self,x,y,z,r,m='Marina white',band='Life orange',axis=0,n=8):
+        """A lifebuoy that hangs on a wall across x, or across y with axis 1."""
+        rim=[(x+(r*cos(2*pi*i/n) if axis else 0),y+(0 if axis else r*cos(2*pi*i/n)),z+r*sin(2*pi*i/n)) for i in range(n+1)]
+        for i,(u,v) in enumerate(zip(rim,rim[1:])):
+            self.tube(u,v,.24*r,band if i%2 else m,n=5)
+
+    def loft(self,low,high,m,top=None):
+        """Walls between two outlines of (u, v) at heights w. top closes them."""
+        (a,z),(b,h)=low,high
+        self.strip([[(*p,z) for p in a],[(*p,h) for p in b]],m,True)
+        if top:
+            self.face([(*p,h) for p in b],top)
+
+
+class Spot(Parts):
+    """Axes of a boat or a deck inside a shared batch: u ahead, v to port, w up, at scale k.
+    pitch lifts the bow, heel the port side."""
+    def __init__(self,into,x=0.,y=0.,z=0.,turn=0.,k=1.,pitch=0.,heel=0.):
+        super().__init__()
+        self.into,self.at=into,(x,y,z)
+        c,s,a,b,e,f=cos(turn),sin(turn),cos(heel),sin(heel),cos(pitch),sin(pitch)
+        self.axes=[(k*(c*i-s*j),k*(s*i+c*j),k*h) for i,j,h in ((e,0,f),(-b*f,a,b*e),(-a*f,-b,a*e))]
+        self.scale=k*(into.scale if isinstance(into,Spot) else 1.)
+
+    def local(self,u,v,w=0.):
+        return tuple(o+u*i+v*j+w*h for o,i,j,h in zip(self.at,*self.axes))
+
+    def add(self,vs,fs,m):
+        self.into.add([self.local(*v) for v in vs],fs,m)
+
+    def where(self,u,v,w=0.):
+        """The same point in camera-axis metres."""
+        p=self.local(u,v,w)
+        return self.into.where(*p) if isinstance(self.into,Spot) else p
+
+
+def rounds(q,rows,m,n=5):
+    """An upright round body through rings of (u, v, w, radius along u, radius along v)."""
+    disc=[(cos(2*pi*i/n),sin(2*pi*i/n)) for i in range(n)]
+    bd.rings(q,[[(u+a*c,v+b*s,w) for c,s in disc] for u,v,w,a,b in rows],m)
+
+
+def spindle(q,rows,m,n=6):
+    """A round body that lies along u, through rings of (u, v, w, half width, half height)."""
+    disc=[(cos(2*pi*i/n),sin(2*pi*i/n)) for i in range(n)]
+    bd.rings(q,[[(u,v+a*c,w+b*s) for c,s in disc] for u,v,w,a,b in rows],m)
+
+
+# --- People ---
+
+def folk(q,u,v,w,turn=0.,pose='stand',tall=None,coat=None,legs=None,hat=None,hands=None,swim=None,brim=False,lean=0.,r=brisa):
+    """Somebody who stands at height w, sits on a seat of that height or on the ground, and looks along turn.
+    swim is the colour of what a bather wears."""
+    f=Spot(q,u,v,w,turn,tall or r.uniform(1.6,1.84),-lean)
+    skin=r.choice(tans)
+    if swim:
+        coat,legs=swim if r.random()<.45 else skin,skin
+    coat,legs=coat or r.choice(shirts),legs or r.choice(slacks)
+    z=0. if pose=='stand' else -.42
+    if pose=='stand':
+        step=r.uniform(-.09,.09)
+        for s in (-1,1):
+            f.tube((s*step,s*.055,0),(0,s*.05,.48),.037,legs,.056,5)
+    else:
+        for s in (-1,1):
+            f.tube((0,s*.055,.045),(.25,s*.07,.055),.053,legs,.044,5)
+            f.tube((.25,s*.07,.065),(.47,s*.09,.035) if pose=='ground' else (.28,s*.065,-.2),.042,legs,.031,5)
+    rounds(f,[(0,0,z+.44,.075,.098),(0,0,z+.58,.067,.087),(.006,0,z+.76,.071,.122),(0,0,z+.835,.034,.05)],coat)
+    if swim and coat==skin:
+        rounds(f,[(0,0,z+.41,.083,.106),(0,0,z+.55,.079,.1)],swim)
+    for i,s in enumerate((-1,1)):
+        x,y,h=hands[i] if hands else (r.uniform(.02,.17),s*.15,.51)
+        f.tube((0,s*.12,z+.79),(x,y,z+h),.032,skin if swim or r.random()<.5 else coat,.024,4)
+    rounds(f,[(.012,0,z+.82,.03,.032),(.02,0,z+.89,.056,.051),(.016,0,z+.96,.043,.04)],skin)
+    rounds(f,[(-.013,0,z+.88,.058,.059),(-.004,0,z+.955,.061,.059),(0,0,z+1.005,.028,.028)],hat or r.choice(locks))
+    if brim:
+        rounds(f,[(0,0,z+.93,.13,.125),(0,0,z+.952,.12,.115)],hat or 'e8d9b0',7)
+    return f
+
+
+def basker(q,u,v,w,turn,swim=None,prone=False,r=brisa):
+    """Somebody stretched out in the sun, head at +u."""
+    f=Spot(q,u,v,w,turn,r.uniform(1.62,1.8))
+    skin,swim=r.choice(tans),swim or r.choice(swimwear)
+    for s in (-1,1):
+        f.tube((-.5,s*.06,.035),(-.05,s*.05,.055),.03,skin,.05,5)
+        f.tube((.32,s*.12,.05),(.5 if prone else .12,s*.18,.04),.03,skin,.022,4)
+    spindle(f,[(-.1,0,.06,.09,.055),(.08,0,.06,.085,.055),(.1,0,.06,.09,.056)],swim)
+    spindle(f,[(.1,0,.06,.088,.055),(.3,0,.065,.12,.06),(.4,0,.06,.05,.04)],skin if r.random()<.6 else swim)
+    spindle(f,[(.41,0,.06,.045,.045),(.48,0,.07,.055,.058),(.55,0,.065,.03,.035)],r.choice(locks))
+
+
+def bather(b,x,d,turn,cap,k=None,r=brisa):
+    """Head, shoulders and arms at the surface."""
+    f=Spot(b,x,d,ripple(x,d)+.006,turn,1.7*(k or metro(d)))
+    skin=r.choice(tans)
+    spindle(f,[(-.34,0,-.05,.06,.04),(-.12,0,0,.13,.07),(.04,0,.01,.14,.075),(.12,0,0,.05,.05)],skin)
+    rounds(f,[(.17,0,.03,.045,.045),(.19,0,.1,.06,.055),(.18,0,.16,.045,.042)],skin,6)
+    rounds(f,[(.165,0,.11,.066,.06),(.165,0,.165,.058,.053),(.17,0,.2,.024,.022)],cap,6)
+    f.tube((.02,-.15,.03),(.34,-.24,.03),.034,skin,.025,4)
+    f.tube((.02,.15,.03),(.2,.33,.02),.034,skin,.025,4)
+
+
+def angler(q,u,v,w,turn,coat,pose='stand',tall=1.76,hat='e8d9b0',brim=True):
+    """An angler with the long rod of the breakwaters."""
+    f=folk(q,u,v,w,turn,pose,tall,coat,hat=hat,brim=brim,hands=((.24,-.05,.58),(.33,.05,.64)))
+    z=0. if pose=='stand' else -.42
+    f.pipe([(.12,0,z+.5),(.95,0,z+1.02),(1.75,0,z+1.45),(2.35,0,z+1.66)],.0115,'Neopreno',3)
+    spark(f,2.36,0,z+1.7,.03,'Luz verde')
+    return f
+
+
+# --- Hulls, lines and wakes ---
+
+def hull(q,plan,lines,sole,deck,rake=lambda u,w:0.):
+    """A hull with its bow at +u. plan lists (u, half beam) from the stern, lines run up from the keel as
+    (share of the beam, height, paint of the strake above)."""
+    sides=[[[(u+rake(u,z(u)),s*k*b,z(u)) for u,b in plan] for s in (-1,1)] for k,z,_ in lines]
+    for low,top,(_,_,m) in zip(sides,sides[1:],lines):
+        q.strip([low[0],top[0]],m)
+        q.strip([top[1],low[1]],m)
+        for i in (0,-1):
+            q.face([low[0][i],top[0][i],top[1][i],low[1][i]],m)
+    k=lines[-1][0]
+    q.strip([[(u+rake(u,sole(u)),s*k*b,sole(u)) for u,b in plan] for s in (-1,1)],deck)
+
+
+def sharp(L,B,full=2.6,fine=.76):
+    """Half beams of a boat that is pointed at both ends."""
+    return [(t*L,B/2*max(.03,1-abs(2*t)**full)**fine) for t in (-.5,-.485,-.45,-.38,-.26,-.1,.1,.26,.38,.45,.485,.5)]
+
+
+def moor(q,a,b,sag=.3,r=.028):
+    """A line that sags between two points."""
+    a,b=Vector(a),Vector(b)
+    q.pipe([a.lerp(b,i/5)-Vector((0,0,sag*sin(pi*i/5))) for i in range(6)],r,'Cordage',3)
+
+
+def foam(b,x,d,l,w,a,tone):
+    """One sliver of white water that rides on the ripples."""
+    c,s=cos(a),sin(a)
+    rim=[(x-l*c,d-l*s),(x+w*s,d-w*c),(x+l*c,d+l*s),(x-w*s,d+w*c)]
+    z=max(ripple(x,d),sum(ripple(*p) for p in rim)/4)+.012+.0005*(17*len(b.fs)%37)
+    b.face([(*p,z) for p in rim],('Espuma','Espuma clara','Espuma fina')[min(2,max(0,int(3*tone)))])
+
+
+def wake(name,x,d,turn,L,B,n=50,k=None,wide=1.,bow=1.,trail=1.25,bend=0.,gap=0.,churn=3.,reach=1.9):
+    """White water at the bow, two waves that open out and a churned trail. gap parts the hulls of a catamaran,
+    bend turns the course astern, in radians a length."""
+    b,r,k=Parts(),Random(round(100*L+n)),k or metro(d)
+    def sliver(u,v,t,l,w,a):
+        s=max(0.,-u)
+        g=bend*s/L
+        if bend and s:
+            u,h=-sin(g)*L/bend,-(1-cos(g))*L/bend
+            u,v=u-v*sin(g),h+v*cos(g)
+        foam(b,*move(x,d,turn,k*u,k*v),k*l,k*w,turn+a+g,t)
+    for s in (-1,1):
+        for i in range(n):
+            t=(i+.8*r.random())/n
+            e=(1-.4*t)*r.uniform(.6,1.3)*wide
+            sliver((.47-reach*t)*L,s*(gap+B*(.24+1.6*t**.85)*bow)+r.uniform(-.1,.1)*(.3+t)*B,1.15*t+r.uniform(-.05,.15),.95*e,(.05+.045*t)*e,pi-s*atan2(1.6*B*bow,reach*L)+r.uniform(-.06,.06))
+    for i in range(round(churn*n)):
+        t=r.random()**1.45
+        e=(1-.45*t)*r.uniform(.5,1.25)*wide
+        sliver(-.49*L-trail*L*t,(gap+.36*B)*r.uniform(-1,1)*(1+.5*t),1.2*t+r.uniform(-.12,.3),.7*e,.07*e,r.uniform(-.13,.13))
+    ob=b.draw(name,0,0,0)
+    ob.visible_shadow=ob.visible_glossy=False
+
+
+def banner(name,x,d,z,l,h,tones,turn=wind,n=6,across=False):
+    """A flag with its hoist at (x, d) and its top at z, blown out along turn."""
+    b,c,s=Parts(),cos(turn),sin(turn)
+    def at(i,j):
+        t=i/n
+        fold=.075*l*t*sin(6.6*t+.8*j/n)
+        return x+c*l*t-s*fold,d+s*l*t+c*fold,z-h*j/n-.12*l*t*t
+    for i in range(n):
+        for j in range(n):
+            b.face([at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)],tones[(i if across else j)*len(tones)//n])
+    b.draw(name,0,0,0)['breeze']=1.
+
+
+def cloth(q,tack,clew,peak,throat,belly,paint,n=5,m=4):
+    """A sail between four corners that fills along belly."""
+    t,c,p,h,belly=(Vector(e) for e in (tack,clew,peak,throat,belly))
+    def at(i,j):
+        a,b=i/n,j/m
+        return t.lerp(c,b).lerp(h.lerp(p,b),a)+belly*sin(pi*b**.8)*min(1.,.35+1.6*a)*(1-.35*a)
+    for i in range(n):
+        for j in range(m):
+            q.face([at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j)],paint(i,j))
+
+
+def set_of_sail(turn):
+    """The side to which a sail fills on this course, and the angle of its boom."""
+    lee=1. if sin(wind-turn)>0 else -1.
+    beta=abs(atan2(sin(wind+pi-turn),cos(wind+pi-turn)))
+    return lee,min(1.25,max(.2,.5*beta-.12))
+
+
+def gull(b,x,d,z,turn,k=.6):
+    """A gull on stretched wings."""
+    q=Spot(b,x,d,z,turn,k)
+    spindle(q,[(-.3,0,.02,.02,.02),(-.1,0,0,.08,.07),(.14,0,.02,.07,.07),(.26,0,.04,.04,.04)],'Marina white')
+    q.tube((.26,0,.04),(.36,0,.02),.02,'Amarillo',.006,4)
+    for s in (-1,1):
+        for (u0,v0,w0),(u1,v1,w1),b0,b1,m in (((.1,.05,.04),(.14,.36,.16),.2,.18,'Marina white'),((.14,.36,.16),(-.1,.78,.1),.18,.04,'b4bcc4')):
+            q.face([(u0,s*v0,w0),(u0-b0,s*v0,w0),(u1-b1,s*v1,w1),(u1,s*v1,w1)][::s],m)
+
+
+def perched(q,u,v,w,turn,k=1.):
+    """A gull at rest."""
+    f=Spot(q,u,v,w,turn,k)
+    spindle(f,[(-.34,0,.2,.02,.02),(-.12,0,.22,.1,.09),(.1,0,.25,.09,.1),(.2,0,.3,.04,.04)],'Marina white')
+    spindle(f,[(-.4,0,.24,.02,.02),(-.1,0,.3,.105,.05),(.06,0,.32,.06,.03)],'9aa5ae')
+    f.tube((.14,0,.28),(.2,0,.44),.055,'Marina white',.05,5)
+    f.tube((.22,0,.44),(.34,0,.42),.022,'Amarillo',.01,4)
+
+
+def shade_of(q,u,v,w,r,h,tones,n=8):
+    """A parasol."""
+    q.vertical(u,v,w-.05,w+h,.04,'Marina white',n=5)
+    for i in range(n):
+        a,c=i*2*pi/n+.2,(i+1)*2*pi/n+.2
+        e,f=((u+r*cos(t),v+r*sin(t)) for t in (a,c))
+        m=tones[i%len(tones)]
+        q.face([(*e,w+.8*h),(*f,w+.8*h),(u,v,w+1.02*h)],m)
+        q.face([(*e,w+.71*h),(*f,w+.71*h),(*f,w+.8*h),(*e,w+.8*h)],m)
+
+
+def spark(q,u,v,w,r,m='Bombilla'):
+    """A small light, hanging from w."""
+    q.add([(u,v,w),(u,v,w-2*r),*((u+.9*r*cos(t*pi/2),v+.9*r*sin(t*pi/2),w-r) for t in range(4))],
+          [(0,2+t,2+(t+1)%4) for t in range(4)]+[(1,2+(t+1)%4,2+t) for t in range(4)],m)
+
+
+def garland(q,a,b,sag,n,r=.085):
+    """Bulbs on a wire between two points."""
+    a,b=Vector(a),Vector(b)
+    at=lambda t:a.lerp(b,t)-Vector((0,0,4*sag*t*(1-t)))
+    q.pipe([tuple(at(i/6)) for i in range(7)],.012,'Neopreno',3)
+    for i in range(n):
+        spark(q,*at((i+.5)/n),r)
+
+
+# --- The breakwater ---
+
+mole=(8.3,-73.1,radians(-49.5))                         # the middle of its head, u runs towards the land
+crown,foot,top=1.9,4.25,1.5
+
+
+def boulder(q,u,v,w,r,rnd=brisa,tone=None):
+    """A quarried block, the hull of a few points, wet and green at the foot."""
+    bm,at=bmesh.new(),Vector((u,v,w))
+    a,b,c=r*rnd.uniform(.95,1.35),r*rnd.uniform(.75,1.05),r*rnd.uniform(.58,.85)
+    tilt=Matrix.Rotation(rnd.uniform(0,2*pi),3,'Z')@Matrix.Rotation(rnd.uniform(-.5,.5),3,'X')@Matrix.Rotation(rnd.uniform(-.4,.4),3,'Y')
+    for i in range(8):
+        bm.verts.new(at+tilt@Vector([e*(1 if i>>n&1 else -1)*rnd.uniform(.62,1.) for n,e in enumerate((a,b,c))]))
+    for i in range(5):
+        t=Vector([rnd.gauss(0,1) for _ in range(3)]).normalized()
+        bm.verts.new(at+tilt@Vector((a*t.x,b*t.y,c*t.z))*1.04)
+    bmesh.ops.convex_hull(bm,input=bm.verts[:])
+    tone=tone or rnd.choice(('Escollera clara','Escollera clara','Escollera clara','Escollera rubia','Escollera rubia','Escollera gris'))
+    wet=.16+rnd.uniform(-.03,.05)
+    def cut(ps,h):
+        low,high=[],[]
+        for i,j in zip(ps,ps[1:]+ps[:1]):
+            (low if i.z<h else high).append(i)
+            if (i.z<h)!=(j.z<h):
+                k=i.lerp(j,(h-i.z)/(j.z-i.z))
+                low.append(k)
+                high.append(k)
+        return low,high
+    for f in bm.faces:
+        ps=[p.co.copy() for p in f.verts]
+        middle=sum(ps,Vector())/len(ps)
+        if (ps[1]-ps[0]).cross(ps[2]-ps[0]).dot(middle-at)<0:
+            ps.reverse()
+        under,ps=cut(ps,-.09)
+        damp,ps=cut(ps,wet) if ps else ([],[])
+        green,damp=cut(damp,.4*wet) if damp else ([],[])
+        for part,m in ((green,'Verdín'),(damp,'Escollera mojada'),(ps,tone)):
+            if len(part)>2:
+                q.face([tuple(p) for p in part],m)
+    bm.free()
+
+
+def breakwater():
+    p=Parts()
+    q=Spot(p,mole[0],mole[1],0.,mole[2])
+    long=35.
+    # The core, the crown in cast lengths and the round head.
+    q.strip([[(u,v,w) for u in (0.,long)] for v,w in ((-foot+.25,-.6),(-crown,1.1),(crown,1.1),(foot-.25,-.6))][::-1],'Sombra de piedra')
+    q.lathe(0,0,[(-.6,foot-.25),(1.1,crown)],'Sombra de piedra',20)
+    n=12
+    for i in range(n):
+        a,b=1.2+i*(long-1.2)/n,1.2+(i+1)*(long-1.2)/n
+        q.block((a+b)/2,0,top-.21-.006*(i*i%3),b-a-.035,2*crown-.1,.42,('Hormigón','Hormigón viejo','Hormigón')[(i*i+i//3)%3])
+        for j in range(2):                             # a kerb to sit on, towards the open sea
+            u=a+(b-a)*(j+.5)/2
+            q.block(u,-crown+.2,top+.085,(b-a)/2-.12,.27,.21,'Hormigón viejo' if (i+j)%3 else 'Hormigón')
+    q.lathe(0,0,[(1.02,crown+.02),(top+.1,crown),(top+.12,crown-.03)],'Hormigón viejo',24)
+    q.face([((crown-.03)*cos(pi*i/12),(crown-.03)*sin(pi*i/12),top+.12) for i in range(24)],'Hormigón')
+    p.draw('Escollera • coronación',0,0,0)
+
+    # Quarried blocks on the slopes, larger and wetter towards the foot.
+    p,rnd=Parts(),Random(815)
+    q=Spot(p,mole[0],mole[1],0.,mole[2])
+    slope=lambda s:top-.12-(s-crown)*(top+.3)/(foot-crown)
+    for row,s in enumerate((2.12,2.66,3.24,3.82,4.3)):
+        step=.86+.05*row
+        r=(.43,.5,.54,.57,.52)[row]
+        for side in (-1,1):
+            if side>0 and row in (1,3):
+                continue
+            for i in range(round(long/step)):
+                u=(i+.5*(row%2)+rnd.uniform(-.2,.2))*step
+                e=s+rnd.uniform(-.13,.13)
+                boulder(q,u,side*e,slope(e)-.06+rnd.uniform(-.07,.1),r*rnd.uniform(.85,1.2),rnd)
+        m=round(pi*s/step)
+        for i in range(m):                             # round the head
+            t=pi/2+pi*(i+.5+rnd.uniform(-.2,.2))/m
+            e=s+rnd.uniform(-.13,.13)
+            boulder(q,e*cos(t),e*sin(t),slope(e)-.06+rnd.uniform(-.07,.1),r*rnd.uniform(.85,1.2),rnd)
+    for u,v,w in ((-5.1,-1.3,-.1),(-4.9,1.7,-.14),(2.2,-5.,-.12),(7.7,-5.05,-.1),(15.4,-5.1,-.12),(-3.3,-4.1,-.06)):
+        boulder(q,u,v,w,rnd.uniform(.4,.55),rnd)
+    # Two cast cubes with flat tops where anglers stand close to the water.
+    for u,v,w,a in ((4.55,-3.35,.32,.2),(-3.05,-1.95,.36,.5)):
+        Spot(q,u,v,w,a).block(0,0,0,1.15,1.05,.95,'Hormigón')
+    stones=BVHTree.FromPolygons([tuple(v) for v in p.vs],[tuple(f) for f in p.fs])
+    p.draw('Escollera • bloques',0,0,0)
+
+    b,rnd=Parts(),Random(77)
+    for i in range(190):                               # broken water at the foot, drawn out by the swell
+        if i%2:
+            t=pi/2+pi*rnd.random()
+            e=foot+rnd.uniform(.2,.6)
+            u,v=e*cos(t),e*sin(t)
+        else:
+            u,v=rnd.uniform(0,long),-foot-rnd.uniform(.2,.6)
+        x,d=move(*mole,u,v)
+        foam(b,x,d,rnd.uniform(.08,.24),rnd.uniform(.007,.016),rnd.uniform(-.35,.25),rnd.random())
+    ob=b.draw('Escollera • espuma',0,0,0)
+    ob.visible_shadow=ob.visible_glossy=False
+    return stones
+
+
+def green_light():
+    """The light at the end of the breakwater, green for those who come in from the sea."""
+    p=Parts()
+    q=Spot(p,mole[0],mole[1],top+.11,mole[2]+.35,metro(mole[1]))
+    q.lathe(0,0,[(0,1.62),(.5,1.55),(.55,1.4)],'Lime',16)
+    q.lathe(0,0,[(.55,1.4),(.56,1.)],'Hormigón',16)
+    body=lambda w:1.06-.056*w
+    for a,b,m in ((.5,2.55,'Verde faro'),(2.55,3.75,'Lime'),(3.75,5.35,'Verde faro')):
+        q.lathe(0,0,[(a,body(a)),(b,body(b))],m,16)
+    q.lathe(0,0,[(5.2,body(5.2)),(5.4,1.24),(5.55,1.28),(5.56,.5)],'Lime',16)
+    for i in range(12):                                # gallery rail
+        a,b=i*pi/6,(i+1)*pi/6
+        q.vertical(1.2*cos(a),1.2*sin(a),5.5,6.45,.026,'Marina white',n=3)
+        for w in (6.,6.45):
+            q.tube((1.2*cos(a),1.2*sin(a),w),(1.2*cos(b),1.2*sin(b),w),.026,'Marina white',n=3)
+    q.lathe(0,0,[(5.55,.62),(5.95,.62)],'Verde faro',12)
+    q.lathe(0,0,[(5.95,.55),(6.85,.55)],'Luz verde',10)
+    for i in range(5):
+        a=i*2*pi/5
+        q.vertical(.58*cos(a),.58*sin(a),5.95,6.85,.035,'Verde faro',n=4)
+    q.lathe(0,0,[(6.83,.74),(6.92,.76),(7.2,.52),(7.42,.14)],'Verde faro',12)
+    rounds(q,[(0,0,7.4,.1,.1),(0,0,7.52,.14,.14),(0,0,7.66,.08,.08)],'Lime',7)
+    q.vertical(0,0,7.6,8.7,.022,'Steel',n=4)
+    # A door towards the quay, two small windows and the ladder.
+    f=Spot(q,0,0,0,-2.05)
+    f.block(1.,0,1.5,.16,.78,1.85,'Lime')
+    f.block(1.05,0,1.46,.12,.6,1.7,'Teak')
+    f.block(.86,0,4.35,.2,.34,.5,'Camarote')
+    f.block(1.35,0,.42,.6,.9,.2,'Hormigón')
+    p.draw('Faro verde',0,0,0)
+    flood('Faro verde • linterna',xyz(*q.where(0,-1.,6.4)),12.,.3,'74ffbe')
+
+
+def ashore(q,u,v,turn=0.):
+    """Real metres on the crown of the breakwater."""
+    x,d=move(*mole,u,v)
+    return Spot(q,u,v,top+.004,turn,metro(d))
+
+
+def cat(q,u,v,w,turn,coat):
+    f=Spot(q,u,v,w,turn)
+    spindle(f,[(-.2,0,.12,.07,.09),(-.08,0,.15,.1,.14),(.08,0,.2,.07,.1),(.16,0,.28,.04,.05)],coat)
+    spindle(f,[(.1,0,.36,.05,.05),(.17,0,.36,.065,.06),(.24,0,.35,.035,.035)],coat,5)
+    for s in (-1,1):
+        f.tube((.15,s*.04,.4),(.15,s*.05,.48),.02,coat,.004,3)
+        f.tube((.1,s*.045,.16),(.13,s*.045,0),.022,coat,n=3)
+    f.pipe([(-.22,0,.08),(-.36,.1,.05),(-.42,.24,.05)],.022,coat,3)
+
+
+def bicycle(q,u,v,w,turn,paint,lean=.12):
+    """A bicycle on its stand."""
+    f=Spot(q,u,v,w,turn)
+    p=lambda x,z,y=0.:(x,y+lean*z,z)
+    for c in (-.53,.53):
+        f.strip([[p(c+a*cos(i*pi/5),.345+a*sin(i*pi/5),y) for i in range(10)] for a,y in ((.3,-.02),(.345,-.02),(.345,.02),(.3,.02))],'Neopreno',True)
+    for a,b,r in (((-.53,.345),(-.06,.3),.018),((-.06,.3),(-.2,.88),.022),((-.06,.3),(.36,.78),.024),((-.12,.55),(.34,.86),.02),((-.53,.345),(-.15,.7),.016),((.53,.345),(.32,1.05),.022)):
+        f.tube(p(*a),p(*b),r,paint,n=4)
+    f.tube(p(.27,1.08,-.27),p(.27,1.08,.27),.02,'Neopreno',n=4)
+    f.block(*p(-.22,.93),.27,.16,.07,'Teak')
+    f.block(*p(.5,.9),.3,.36,.24,'c49a63')
+
+
+def rod_rest(q,u,v,w,turn):
+    """Two rods left to fish for themselves."""
+    f=Spot(q,u,v,w,turn)
+    for s in (-.35,.35):
+        spark(f,2.52,s,3.6,.045,'Luz verde')
+        f.tube((0,s,0),(.12,s*.7,.95),.02,'Steel',n=3)
+        f.pipe([(-.35,s*.8,.1),(.12,s*.72,.98),(1.7,s*.9,2.9),(2.5,s,3.55)],.02,'Neopreno',3)
+    f.tube((.12,-.42,.9),(.12,.42,.9),.02,'Steel',n=3)
+
+
+def folding_chair(q,u,v,w,turn,m):
+    f=Spot(q,u,v,w,turn)
+    f.block(0,0,.4,.46,.5,.04,m)
+    f.face([(-.22,-.25,.42),(-.22,.25,.42),(-.36,.25,.92),(-.36,-.25,.92)][::-1],m)
+    f.face([(-.23,-.25,.42),(-.23,.25,.42),(-.37,.25,.92),(-.37,-.25,.92)],m)
+    for s in (-1,1):
+        f.tube((-.24,s*.24,0),(.22,s*.24,.4),.018,'Steel',n=3)
+        f.tube((.22,s*.24,0),(-.24,s*.24,.4),.018,'Steel',n=3)
+
+
+def on_the_breakwater(stones):
+    """Anglers, walkers and cats between the light and the land."""
+    def height(u,v):
+        """The top of the stones at a place beside the crown."""
+        x,d=move(*mole,u,v)
+        hit=stones.ray_cast(Vector((x,d,4.)),Vector((0,0,-1)))[0]
+        return hit.z if hit else 0.
+    p=Parts()
+    m=Spot(p,mole[0],mole[1],0.,mole[2])
+    for u in (4.4,11.6,18.8,26.):                      # lanterns along the harbour side
+        lamp_post(m,u,crown-.28,top,2.5,.95)
+    for u in (2.6,8.2,14.9,21.5,28.):                  # bollards
+        m.lathe(u,crown-.24,[(top,.12),(top+.17,.085),(top+.2,.13),(top+.27,.12),(top+.29,.0)],'Wrought iron',8)
+    q=ashore(m,2.05,1.35)
+    q.block(0,0,.6,.1,.1,1.2,'Marina white')
+    q.ring(-.09,0,1.05,.32)
+    # The camp of two old friends: parasol, chairs, a cool box and rods at rest.
+    q=ashore(m,3.35,-.55)
+    shade_of(q,0,0,0,1.45,2.35,('Linen','Sea blue'))
+    folding_chair(q,.55,-.5,0,-pi/2-.1,'Turquesa')
+    folding_chair(q,-.75,-.45,0,-pi/2+.2,'Red cloth')
+    folk(q,.55,-.5,.43,-pi/2-.1,'sit',coat='fbf6ea',hat='e8d9b0',brim=True)
+    q.block(-.1,.25,.2,.62,.4,.4,'Marina white')
+    q.block(-.1,.25,.43,.64,.42,.08,'Sea blue')
+    q.vertical(-.2,.25,.47,.72,.085,'Bombilla',.06,6)
+    q.lathe(1.25,-.9,[(0,.13),(.3,.17)],'Amarillo',8)
+    rod_rest(q,.2,-1.75,.0,-pi/2)
+    angler(q,-1.55,-1.65,.0,-pi/2-.2,'2f6aa3')
+    # Anglers on the kerb and on the cast blocks by the water.
+    angler(ashore(m,7.2,-crown+.22),0,0,.44,-pi/2+.25,'d2452f','sit')
+    folk(ashore(m,7.75,-crown+.22),0,0,.44,-pi/2-.1,'sit',tall=1.3,coat='f0b63c')
+    q=ashore(m,8.3,-1.1)
+    q.lathe(0,0,[(0,.13),(.3,.17)],'2f6aa3',8)
+    angler(Spot(m,4.6,-3.45,.8,-pi/2-.35,metro(mole[1])),0,0,0,0.,'3f8f80')
+    f=Spot(m,-3.15,-2.05,.84,pi+.55,metro(mole[1]))
+    angler(f,.15,0,0,0.,'e58c6c')
+    f.lathe(-.5,.55,[(0,.13),(.3,.17)],'d2452f',8)
+    angler(ashore(m,13.4,-crown+.22),0,0,.44,-pi/2-.2,'5b86ad','sit',hat='2f6aa3')
+    angler(ashore(m,17.6,-1.25),0,0,0,-pi/2+.3,'fbf6ea')
+    q=ashore(m,16.7,-1.05)
+    q.block(0,0,.17,.5,.34,.34,'Turquesa')
+    q.block(0,0,.36,.52,.36,.05,'Marina white')
+    # An evening walk to the light and back.
+    for u,v,t,coat,tall in ((6.1,.75,pi,'c65878',1.64),(6.05,.35,pi+.05,'fbf6ea',1.78),(10.3,.5,.1,'3f8f80',1.7),(10.55,-.05,.0,'f0b63c',1.18),
+                            (10.4,.95,-.1,'2f6aa3',1.8),(14.7,.3,pi-.1,'e3d3b0',1.74),(20.1,.55,0.,'d2452f',1.72),(20.2,-.1,.1,'fbf6ea',1.66),(24.3,.2,pi,'5b86ad',1.78)):
+        folk(ashore(m,u,v),0,0,0,t,coat=coat,tall=tall)
+    q=ashore(m,12.4,1.25)                              # a bench that looks out to sea
+    q.block(0,0,.45,1.9,.42,.06,'Teak')
+    q.block(0,.24,.78,1.9,.05,.32,'Teak')
+    for s in (-.75,.75):
+        q.block(s,.02,.21,.08,.4,.42,'Wrought iron')
+        q.block(s,.25,.62,.06,.06,.4,'Wrought iron')
+    folk(q,-.4,-.02,.48,-pi/2+.15,'sit',coat='e3d3b0',hat='8f8982')
+    folk(q,.25,-.02,.48,-pi/2+.05,'sit',coat='c65878',hat='d8d2c8')
+    bicycle(ashore(m,4.75,crown-.55),0,0,0,.15,'Turquesa')
+    bicycle(ashore(m,16.1,crown-.45),0,0,0,2.95,'Signal red')
+    bicycle(ashore(m,16.5,crown-.75),0,0,0,3.1,'2c3a4d')
+    q=ashore(m,9.1,crown-.6)                           # a net and pots left to dry
+    nets(q,0,0,0,.95,.7,.42,'Red verde',8)
+    for u,v,w in ((1.5,.1,0),(2.15,.2,0),(1.8,.14,.42)):
+        q.lathe(u,v,[(w,.3),(w+.38,.3),(w+.4,.0)],'Cordage',8)
+        q.lathe(u,v,[(w+.15,.31),(w+.2,.31)],'Red de pesca',8)
+    angler(ashore(m,21.1,-crown+.22),0,0,.44,-pi/2+.3,'c65878','sit')
+    cat(ashore(m,1.75,-1.2),0,0,.25,2.4,'d98a42')
+    cat(ashore(m,9.35,.4),0,0,0,-1.9,'3a332e')
+    cat(Spot(m,6.35,-2.75,height(6.35,-2.75)-.015,-1.2,.47),0,0,0,0.,'8f8a80')
+    for u,v,t in ((-4.1,.7,2.7),(-3.2,1.9,1.4),(9.9,-3.5,-2.2),(12.2,-4.1,-1.5),(17.3,-3.9,.6)):
+        perched(m,u,v,height(u,v)-.05,t,.62)
+    p.draw('Escollera • pescadores y paseantes',0,0,0)
+    flood('Escollera • farola',xyz(*m.where(11.5,crown-.55,top+2.)),46.,.34,'ffb765')
+
+
+# --- The ferry to the island ---
+
+def outline(low,high,t):
+    return [(a+(c-a)*t,b+(d-b)*t) for (a,b),(c,d) in zip(low,high)]
+
+
+def catamaran(q,r=brisa):
+    """Two slender hulls, a saloon behind a band of windows, a wheelhouse and a sun deck with benches and an awning."""
+    plan=[(-12.3,.98),(-9.5,1.06),(-4.,1.1),(1.5,1.08),(5.5,.93),(8.5,.64),(10.6,.34),(11.8,.13),(12.3,.03)]
+    sheer=lambda u:1.95+.45*max(0.,u/12.3)**2
+    rake=lambda u,w:.42*max(0.,w)*max(0.,u/12.3)**5
+    for s in (-1,1):
+        h=Spot(q,0,s*3.2)
+        hull(h,plan,[(.5,lambda u:-.75,'Patente azul'),(.86,lambda u:.05,'Patente azul'),(.89,lambda u:.24,'Marina white'),(.955,lambda u:.5*sheer(u),'Sea blue'),
+                     (.975,lambda u:.5*sheer(u)+.36,'Turquesa'),(.98,lambda u:.5*sheer(u)+.46,'Marina white'),(1.,sheer,'')],sheer,'Cubierta azul',rake)
+        h.pipe([(u+rake(u,1.8),1.02*b*s,sheer(u)-.12) for u,b in plan[:-1]],.06,'Neopreno',4)
+        h.block(7.6,0,sheer(7.6)+.05,.9,.62,.1,'Sea blue')
+        h.pipe([(9.4,-.2,sheer(9.4)),(9.4,-.2,sheer(9.4)+.3),(9.4,.2,sheer(9.4)+.3),(9.4,.2,sheer(9.4))],.05,'Steel',4)
+        rail=[(u+rake(u,2.),.86*b*s,sheer(u)) for u,b in plan if u>5.]
+        for a,b in zip(rail,rail[1:]):
+            h.tube((a[0],a[1],a[2]),(a[0],a[1],a[2]+.95),.03,'Steel',n=4)
+            h.tube((a[0],a[1],a[2]+.95),(b[0],b[1],b[2]+.95),.032,'Steel',n=4)
+            h.tube((a[0],a[1],a[2]+.5),(b[0],b[1],b[2]+.5),.022,'Steel',n=3)
+    # The bridge deck between the hulls.
+    q.loft(([(-11.9,-2.35),(8.1,-2.35),(8.1,2.35),(-11.9,2.35)],1.12),([(-11.9,-2.35),(9.3,-2.35),(9.3,2.35),(-11.9,2.35)],1.9),'Marina white','Cubierta azul')
+    q.face([(-11.9,-2.35,1.12),(-11.9,2.35,1.12),(8.1,2.35,1.12),(8.1,-2.35,1.12)],'Marina white')
+    q.tube((9.2,-2.3,2.75),(9.2,2.3,2.75),.032,'Steel',n=4)
+    for v in (-1.5,0,1.5):
+        q.vertical(9.2,v,1.9,2.75,.03,'Steel',n=4)
+    # The saloon.
+    low=[(-8.6,-4.05),(3.9,-4.05),(6.7,-2.5),(6.7,2.5),(3.9,4.05),(-8.6,4.05)]
+    high=[(-8.6,-3.92),(2.8,-3.92),(4.8,-2.3),(4.8,2.3),(2.8,3.92),(-8.6,3.92)]
+    level=lambda w,e=0.:[(u*(1+e*(u>0)*.02),v*(1+e*.006)) for u,v in outline(low,high,(w-1.9)/2.6)]
+    q.loft((level(1.9),1.9),(level(2.72),2.72),'Marina white')
+    q.loft((level(2.72,-1),2.72),(level(3.95,-1),3.95),'Camarote')
+    q.loft((level(3.95),3.95),(level(4.5),4.5),'Marina white')
+    for w,o in ((2.74,1),(3.93,1)):
+        a=[(*p,w) for p in level(w)]
+        q.pipe(a[:-1]+[a[-1]],.05,'Marina white',4)
+    for i,m in ((0,7),(1,2),(2,3),(3,2),(4,7)):        # mullions
+        a,b,c,d=level(2.72)[i],level(2.72)[i+1],level(3.95)[i],level(3.95)[i+1]
+        for j in range(m+(i==4)):
+            t=j/m
+            e=lambda p,s:tuple(o+(n-o)*t for o,n in zip(p,s))
+            q.tube((*e(a,b),2.72),(*e(c,d),3.95),.065,'Marina white',n=4)
+    for s in (-1,1):                                   # two waves of paint along the side
+        for ring,m in (([(-8.5,2.02),(3.3,2.2),(3.75,2.36),(-8.5,2.42)],'Sea blue'),([(-8.5,2.47),(1.6,2.44),(2.,2.5),(-8.5,2.66)],'Turquesa')):
+            q.face([(u,s*4.085,w) for u,w in ring][::-s],m)
+    q.block(-8.62,1.2,2.95,.06,.95,1.95,'Gallery glass')
+    # The sun deck on its posts, the rail with the passengers' elbows on it.
+    deck=[(-11.7,-4.2),(3.1,-4.2),(5.2,-2.45),(5.2,2.45),(3.1,4.2),(-11.7,4.2)]
+    q.loft((deck,4.44),(deck,4.6),'Marina white','Cubierta azul')
+    q.face([(*p,4.44) for p in deck[::-1]],'Marina white')
+    for s in (-1,1):
+        for u in (-11.4,-10.):
+            q.vertical(u,s*3.95,1.9,4.44,.06,'Marina white',n=5)
+    way=[(5.1,-2.4),(3.05,-4.1),(-11.6,-4.1),(-11.6,4.1),(3.05,4.1),(5.1,2.4),(5.1,-2.4)]
+    for a,b in zip(way,way[1:]):
+        n=max(1,round(hypot(b[0]-a[0],b[1]-a[1])/1.5))
+        for j in range(n):
+            t=j/n
+            q.vertical(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,4.6,5.65,.03,'Marina white',n=4)
+        for w,e in ((5.65,.04),(5.3,.022),(4.95,.022)):
+            q.tube((*a,w),(*b,w),e,'Marina white',n=4)
+    for u in (-2.2,-9.2):
+        for s in (-1,1):
+            q.ring(u,s*4.17,5.15,.36,axis=1)
+    for u in (-6.6,-5.2,-3.8):                         # life rafts in their drums
+        for s in (-1,1):
+            q.tube((u-.55,s*4.4,4.86),(u+.55,s*4.4,4.86),.27,'Marina white',n=8)
+            q.block(u,s*4.4,4.86,.1,.58,.58,'Sea blue')
+    # The wheelhouse, its roof, the radar mast.
+    low=[(.3,-1.95),(3.,-1.95),(4.3,-1.25),(4.3,1.25),(3.,1.95),(.3,1.95)]
+    high=[(.3,-1.75),(2.5,-1.75),(3.4,-1.05),(3.4,1.05),(2.5,1.75),(.3,1.75)]
+    level=lambda w:outline(low,high,(w-4.6)/2.4)
+    q.loft((level(4.6),4.6),(level(5.62),5.62),'Marina white')
+    q.loft((level(5.62),5.62),(level(6.62),6.62),'Camarote')
+    q.loft((level(6.62),6.62),(level(7.),7.),'Marina white')
+    for i,m in ((0,2),(1,1),(2,3),(3,1),(4,2)):
+        a,b,c,d=level(5.62)[i],level(5.62)[i+1],level(6.62)[i],level(6.62)[i+1]
+        for j in range(m+(i==4)):
+            t=j/m
+            q.tube((a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,5.62),(c[0]+(d[0]-c[0])*t,c[1]+(d[1]-c[1])*t,6.62),.06,'Marina white',n=4)
+    lid=[(-.2,-2.1),(2.8,-2.1),(3.95,-1.3),(3.95,1.3),(2.8,2.1),(-.2,2.1)]
+    q.loft((lid,6.98),(lid,7.14),'Sea blue','Marina white')
+    q.block(1.1,0,7.3,1.1,1.5,.3,'Marina white')
+    for s in (-1,1):
+        q.tube((.75,s*.62,7.4),(.35,s*.42,9.1),.055,'Marina white',n=5)
+        q.block(1.4,s*2.12,7.24,.3,.1,.2,'Luz roja' if s>0 else 'Luz verde')
+    q.tube((.35,-.75,9.1),(.35,.75,9.1),.05,'Marina white',n=5)
+    q.tube((.6,-.95,8.4),(.6,.95,8.4),.085,'Marina white',n=5)
+    q.vertical(.35,0,9.1,10.1,.03,'Marina white',n=4)
+    q.vertical(.35,0,10.1,10.3,.085,'Bombilla',n=6)
+    q.vertical(.35,.7,9.1,11.2,.014,'Marina white',n=3)
+    rounds(q,[(1.3,-.5,7.45,.2,.2),(1.3,-.5,7.75,.3,.3),(1.3,-.5,8.,.12,.12)],'Marina white',8)
+    # The awning.
+    span=[-3.55+7.1*i/6 for i in range(7)]
+    lift=lambda v:7.12-.28*(v/3.55)**2
+    for i in range(6):
+        u0,u1=-6.1+i*1.,-5.1+i*1.
+        m='Linen' if 0<i<5 else 'Sea blue'
+        q.strip([[(u0,v,lift(v)) for v in span],[(u1,v,lift(v)) for v in span]][::-1],m)
+        for s in (-1,1):
+            q.face([(u0,s*3.56,6.84),(u1,s*3.56,6.84),(u1,s*3.56,6.58),(u0,s*3.56,6.58)][::s],'Sea blue' if i%2 else 'Linen')
+    for u in (-6.,-3.1,-.25):
+        for s in (-1,1):
+            q.vertical(u,s*3.5,4.6,6.84,.04,'Marina white',n=5)
+        q.pipe([(u,v,lift(v)-.03) for v in span],.03,'Marina white',3)
+        q.vertical(u+.2,0,6.86,7.04,.09,'Bombilla',n=6)
+    q.tube((-11.6,0,4.6),(-12.1,0,8.1),.04,'Marina white',n=5)
+    for s in (-1,1):
+        garland(q,(-6.,s*3.62,6.55),(-.25,s*3.62,6.55),.05,8,.08)
+    # Benches and passengers.
+    for i,u in enumerate((-10.7,-9.2,-7.7,-5.1,-3.6,-2.1)):
+        for s in (-1,1):
+            q.block(u,s*2.1,4.99,.46,2.9,.07,'Turquesa')
+            q.block(u-.26,s*2.1,5.3,.06,2.9,.5,'Turquesa')
+            for e in (-1.2,1.2):
+                q.block(u-.05,s*2.1+e,4.8,.3,.06,.36,'Marina white')
+            for j in range(4):
+                if r.random()<.66:
+                    folk(q,u+.02,s*(.95+.76*j)+r.uniform(-.06,.06),5.04,r.uniform(-.45,.45),'sit',tall=r.choice((None,None,None,1.3)),brim=r.random()<.25)
+    for u,t in ((-11.2,1.4),(-8.4,1.7),(-6.4,1.5),(-5.9,1.8),(-.9,1.5),(1.6,1.3)):
+        folk(q,u,3.78,4.6,t,hands=((.24,-.13,.62),(.24,.13,.62)))
+    folk(q,3.9,2.2,4.6,.5,hands=((.05,-.2,1.02),(.24,.13,.62)))
+    folk(q,3.95,-.6,4.6,.1,tall=1.3)
+    folk(q,7.8,.9,1.9,.6,coat='fbf6ea',legs='2c3a4d',hands=((.25,-.05,.55),(.25,.08,.5)))
+    folk(q,-10.8,3.2,1.95,1.6,coat='fbf6ea',legs='2c3a4d')
+    folk(q,-9.7,2.9,1.95,1.9)
+
+
+# --- Boats of the coast ---
+
+def nets(q,u,v,w,a,b,h,m='Red de pesca',corks=9,r=brisa):
+    """A net thrown down in folds, with its corks."""
+    n=9
+    bd.rings(q,[[(u+a*k*r.uniform(.85,1.1)*cos(2*pi*i/n),v+b*k*r.uniform(.85,1.1)*sin(2*pi*i/n),w+h*(t+r.uniform(-.08,.08)*(0<t<1)))
+                 for i in range(n)] for t,k in ((-.1,1.),(.36,.95),(.7,.72),(.95,.36),(1.,.08))],m)
+    for i in range(corks):
+        c=i*2.399
+        k=.35+.6*i/corks
+        rounds(q,[(u+a*k*cos(c),v+b*k*sin(c),w+h*(1.12-k*k*.8)+z,e,e) for z,e in ((-.06,.02),(0,.075),(.06,.02))],'Amarillo' if i%3 else 'Linen')
+
+
+def fishing_boat(q,r=brisa):
+    """A wooden boat of the coast, sharp at both ends: nets forward, the wheelhouse amidships, a striped awning over the stern."""
+    L,B=10.4,3.5
+    plan=sharp(L,B,2.7,.74)
+    rim=lambda u:1.02+.66*abs(2*u/L)**2.3+.22*max(0.,2*u/L)**2
+    rake=lambda u,w:.2*w*(2*u/L)**5
+    hull(q,plan,[(.52,lambda u:-.5,'Patente'),(.85,lambda u:.04,'Patente'),(.88,lambda u:.17,'Marina white'),(.965,lambda u:rim(u)-.5,'Marina white'),(.985,lambda u:rim(u)-.42,'Sea blue'),
+                 (1.,lambda u:rim(u)-.13,'Amarillo'),(1.045,lambda u:rim(u)-.09,'Barniz'),(1.045,lambda u:rim(u)+.05,'Barniz'),(.93,lambda u:rim(u)+.05,'Marina white'),(.9,lambda u:.5,'')],
+         lambda u:.5,'Planking',rake)
+    q.pipe([(.462*L,0,-.4),(.5*L,0,.55),(.5*L+.36,0,1.75),(.5*L+.42,0,2.2)],.085,'Marina white',6)
+    rounds(q,[(.5*L+.42,0,2.14,.1,.1),(.5*L+.43,0,2.24,.15,.13),(.5*L+.44,0,2.42,.11,.1)],'Signal red',6)
+    q.pipe([(-.462*L,0,-.4),(-.5*L,0,.55),(-.5*L-.3,0,1.68)],.08,'Marina white',6)
+    fore=[(u,b) for u,b in plan if u>.2*L]
+    q.strip([[(u+rake(u,rim(u)),s*.9*b,rim(u)-.08) for u,b in fore] for s in (-1,1)],'Planking')
+    # The wheelhouse.
+    u,l,b,z=.55,2.3,1.95,.5
+    q.block(u,0,z+.6,l,b,1.2,'Marina white')
+    q.block(u,0,z+1.52,l-.06,b-.06,.66,'Camarote')
+    q.block(u,0,z+1.9,l+.02,b+.02,.14,'Marina white')
+    for s in (-1,1):
+        for i in range(4):
+            q.block(u+l*(i/3-.5)*.985,s*(b/2-.012),z+1.52,.12,.06,.68,'Marina white')
+        for i in (-1,0,1):
+            q.block(u+s*(l/2-.012),i*(b/2-.06),z+1.52,.06,.11,.68,'Marina white')
+        q.block(u,s*(b/2+.02),z+.42,l+.05,.05,.3,'Sea blue')
+    q.block(u,0,z+2.03,l+.5,b+.4,.12,'Sea blue')
+    q.block(u,0,z+2.11,l+.3,b+.2,.06,'Marina white')
+    q.ring(u-.2,-b/2-.08,z+.86,.27,axis=1)
+    q.ring(u-.2,b/2+.08,z+.86,.27,axis=1)
+    q.block(u+.5,.3,z+2.26,.7,.5,.26,'Life orange')
+    # Mast and derrick with the working lamps.
+    m=u+l/2+.55
+    q.vertical(m,0,.5,6.4,.085,'Barniz',.05,7)
+    q.tube((m,0,2.4),(m+2.3,.25,4.3),.05,'Barniz',.035,6)
+    q.tube((m+2.3,.25,4.3),(m,0,6.1),.014,'Rubber',n=3)
+    for e in ((5.,0,1.8),(-1.2,1.55,1.),(-1.2,-1.55,1.)):
+        q.tube((m,0,6.1),e,.014,'Rubber',n=3)
+    q.tube((m,-.6,5.3),(m,.6,5.3),.03,'Barniz',n=4)
+    for s in (-.55,.55):
+        q.vertical(m,s,5.05,5.25,.09,'Bombilla',.05,6)
+    q.vertical(m,0,6.4,6.58,.07,'Bombilla',n=6)
+    # The striped awning over the after deck.
+    half=lambda u:1.5-.5*((-1.-u)/3.9)**2
+    lift=lambda u,t:2.52-.06*(-1.-u)-.34*t*t
+    n=7
+    for i in range(n):
+        u0,u1=-.75-4.05*i/n,-.75-4.05*(i+1)/n
+        rows=[[(e,half(e)*t,lift(e,t)) for t in (-1,-.7,-.35,0,.35,.7,1)] for e in (u1,u0)]
+        q.strip(rows[::-1],'Sea blue' if i%2 else 'Linen')
+        for s in (-1,1):
+            e=[(u1,s*half(u1),lift(u1,1)),(u0,s*half(u0),lift(u0,1)),(u0,s*half(u0),lift(u0,1)-.24),(u1,s*half(u1),lift(u1,1)-.24)]
+            q.face(e[::s],'Sea blue' if i%2 else 'Linen')
+    for e in (-.9,-2.7,-4.7):
+        for s in (-1,1):
+            q.tube((e,s*min(half(e),1.42 if e>-3 else .8),.95),(e,s*half(e)*.99,lift(e,1)),.032,'Steel',n=4)
+    q.vertical(-2.6,0,2.2,2.42,.085,'Bombilla',n=6)
+    # Winch, crates, nets, fenders and the crew.
+    q.tube((3.05,-.62,1.5),(3.05,.62,1.5),.2,'Steel',n=8)
+    for s in (-.62,.62):
+        q.tube((3.05,s-.05,1.5),(3.05,s+.05,1.5),.31,'Pine green',n=9)
+    nets(q,3.95,.1,rim(3.95)-.1,.72,.6,.62)
+    nets(q,-1.35,-.75,.5,.62,.5,.6,'Red verde',7)
+    for x,y,h,c in ((-2.5,.85,.66,'2f6aa3'),(-2.5,.85,.95,'fbf6ea'),(-3.2,.75,.66,'f08a3c'),(1.95,-1.05,.66,'fbf6ea')):
+        q.block(x,y,h,.62,.42,.27,c)
+    for x in (-2.2,.6,2.9):
+        y=-(B/2*max(.03,1-abs(2*x/L)**2.7)**.74+.13)
+        q.tube((x-.02,y,.78),(x-.02,y+.02,rim(x)+.03),.016,'Cordage',n=3)
+        q.ring(x,y,.62,.26,'Rubber','Rubber',1)
+    folk(q,-4.05,.05,.5,.1,coat='2f6aa3',hat='2c3a4d',hands=((.1,-.16,.5),(-.18,.05,.46)))
+    folk(q,2.35,-.75,.5,.6,coat='f0b63c',legs='f0b63c')
+    folk(q,3.95,-.72,rim(3.9)-.08,1.2,'ground',coat='fbf6ea',hat='e8d9b0',brim=True)
+    folk(q,-2.7,-.6,.5,-.9,coat='d2452f')
+
+
+def lateen_boat(q,turn,r=brisa):
+    """A small llaüt with her lateen sail set, a man at the tiller and two at the rail."""
+    L,B=7.4,2.5
+    plan=sharp(L,B,2.5,.78)
+    rim=lambda u:.66+.46*abs(2*u/L)**2.2+.1*u/L
+    rake=lambda u,w:.26*(2*u/L)**3*(w-.2)
+    hull(q,plan,[(.4,lambda u:-.42,'Patente'),(.8,lambda u:.06,'Patente'),(.84,lambda u:.15,'Marina white'),(.97,lambda u:rim(u)-.3,'Sea green'),(1.,lambda u:rim(u)-.08,'Barniz'),
+                 (1.05,lambda u:rim(u)-.04,'Barniz'),(1.05,lambda u:rim(u)+.05,'Barniz'),(.92,lambda u:rim(u)+.05,'Barniz'),(.84,lambda u:.24,'')],lambda u:.24,'Planking',rake)
+    for part in ([(u,b) for u,b in plan if u>.18*L],[(u,b) for u,b in plan if u<-.22*L]):
+        q.strip([[(u+rake(u,rim(u)),s*.92*b,rim(u)-.05) for u,b in part] for s in (-1,1)],'Planking')
+    q.pipe([(.46*L,0,-.4),(.5*L,0,.45),(.5*L+.34,0,1.62)],.075,'Marina white',6)
+    rounds(q,[(.5*L+.35,0,1.58,.09,.09),(.5*L+.36,0,1.66,.14,.12),(.5*L+.37,0,1.82,.1,.09)],'Sea green',6)
+    q.pipe([(-.46*L,0,-.4),(-.5*L,0,.45),(-.5*L-.24,0,1.35)],.07,'Marina white',6)
+    q.block(-.5*L-.3,0,.35,.36,.07,1.3,'Sea green')
+    q.vertical(-.5*L-.24,0,1.36,1.62,.08,'Bombilla',.05,6)
+    q.tube((-.5*L-.28,0,1.12),(-2.5,.1,1.2),.032,'Barniz',n=4)
+    for u in (-1.5,.3,1.25):
+        q.block(u,0,.6,.28,2.05-.1*abs(u),.06,'Barniz')
+    lee,_=set_of_sail(turn)
+    q.tube((.6,0,.2),(.95,0,4.),.075,'Barniz',.05,6)
+    low,high,clew=Vector((3.75,.12*lee,1.2)),Vector((-2.4,.75*lee,8.3)),Vector((-2.9,1.7*lee,1.5))
+    yard=lambda t:low.lerp(high,t)+Vector((.14*sin(t*pi),0,.2*sin(t*pi)))
+    q.pipe([tuple(yard(t/7)) for t in range(8)],.055,'Barniz',5)
+    n,m=10,7
+    def at(i,j):
+        s,t=.01+.985*i/n,j/m
+        p=yard(s).lerp(clew,t)
+        return p+Vector((0,lee*5.2*t*(1-t)*(1-s)*(.25+s)*1.2,0))
+    for i in range(n):
+        for j in range(m-1):
+            q.face([at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)],'Linen' if i in (3,4) else 'Sailcloth')
+        q.face([at(i,m-1),at(i+1,m-1),tuple(clew)],'Linen' if i in (3,4) else 'Sailcloth')
+    q.tube(tuple(clew),(-2.6,.6*lee,.95),.02,'Cordage',n=3)
+    for s in (-1,1):
+        q.tube((.95,0,3.85),(-.3,s*1.14,.8),.018,'Cordage',n=3)
+    folk(q,-2.75,-.15*lee,.95,.1,'sit',coat='2f6aa3',hat='e8d9b0',brim=True,hands=((.1,-.2,.55),(-.1,.2,.55)))
+    folk(q,-.9,-.85*lee,.84,lee*pi/2,'sit',coat='fbf6ea')
+    folk(q,-.1,-.88*lee,.84,lee*pi/2+.2,'sit',coat='d2452f')
+
+
+# --- The sailing school ---
+
+def optimist(q,turn,paint,sail,two=False):
+    """A pram with a spritsail and one or two children in life vests. q has the size of the boat, 1.3 to the metre."""
+    plan=[(-1.15,.44),(-.55,.55),(.1,.565),(.7,.49),(1.12,.33)]
+    rim=lambda u:.36+.05*abs(u)
+    hull(q,plan,[(.6,lambda u:-.12+.16*max(0.,u)**2,'Marina white'),(.88,lambda u:.08+.05*max(0.,u),'Marina white'),(.96,lambda u:rim(u)-.17,paint),(1.,lambda u:rim(u)-.05,'Marina white'),
+                 (1.07,rim,'Marina white'),(.84,rim,'Linen'),(.8,lambda u:.13,'')],lambda u:.13,'Linen')
+    q.block(.72,0,.34,.1,.92,.05,'Barniz')
+    q.block(-.05,0,.29,.07,.9,.05,'Barniz')
+    lee,boom=set_of_sail(turn)
+    aft=lambda l,w,o=0.:(.74-l*cos(boom),lee*(l*sin(boom)+o),w)
+    q.tube((.74,0,.1),(.72,0,2.72),.03,'Steel',.022,5)
+    q.tube((.74,0,.62),aft(2.05,.66),.022,'Steel',n=4)
+    q.tube((.73,0,1.05),aft(1.42,3.18,-.1),.016,'Steel',n=4)
+    cloth(q,(.72,0,.72),aft(2.,.76),aft(1.4,3.14,-.1),(.72,0,2.6),(.3*lee*sin(boom),.3*lee*cos(boom),0),lambda i,j:sail if i==4 or (i==3 and j>1) else 'Linen')
+    folk(q,-.4,-lee*.42,.4,lee*pi/2,'sit',tall=1.08,coat='Life orange',legs='2c3a4d',lean=-.18)
+    if two:
+        folk(q,.12,-lee*.4,.4,lee*pi/2-.15,'sit',tall=1.02,coat='Amarillo',legs='2c3a4d',lean=-.12)
+    q.tube((-1.12,0,.36),(-.42,-lee*.12,.52),.02,'Barniz',n=3)
+    q.block(-1.2,0,.12,.05,.22,.62,'Barniz')
+
+
+def rowing_crew(q,paint):
+    """The long fixed-seat boat of the coast: four benches, eight oars at the catch and a coxswain."""
+    L,B=9.6,2.2
+    plan=sharp(L,B,2.3,.86)
+    rim=lambda u:.6+.42*abs(2*u/L)**2.4
+    rake=lambda u,w:.3*w*(2*u/L)**3
+    hull(q,plan,[(.45,lambda u:-.2,'Patente'),(.76,lambda u:.06,'Marina white'),(.95,lambda u:rim(u)-.24,paint),(1.,lambda u:rim(u)-.05,'Marina white'),(1.04,rim,'Barniz'),(.94,rim,'Linen'),(.72,lambda u:.14+.3*abs(2*u/L)**4,'')],
+         lambda u:.14+.3*abs(2*u/L)**4,'Planking',rake)
+    for e in (-1,1):
+        q.pipe([(e*.45*L,0,-.15),(e*.5*L,0,.4),(e*(.5*L+.4),0,1.24)],.05,paint,5)
+    for i,u in enumerate((2.35,1.05,-.25,-1.55)):
+        q.block(u,0,.46,.26,2.0-.12*abs(u),.05,'Barniz')
+        for s in (-1,1):
+            folk(q,u,s*.42,.48,pi,'sit',coat='Signal red' if paint=='Signal red' else 'fbf6ea',legs='2c3a4d',lean=.34,hands=((.36,-.07,.6),(.36,.07,.6)))
+            hand,lock=Vector((u-.95,s*.4,.98)),Vector((u-.52,s*1.08,.74))
+            at=lambda t:hand.lerp(lock,t)
+            q.tube(tuple(at(-.25)),tuple(at(3.6)),.032,'Linen',.026,4)
+            tip,end=at(3.55),at(4.3)
+            q.face([(tip.x-.07,tip.y,tip.z+.02),(tip.x+.07,tip.y,tip.z+.02),(end.x+.09,end.y,end.z),(end.x-.09,end.y,end.z)][::-s],paint)
+    folk(q,-3.35,0,.7,0.,'sit',coat='2c3a4d',hat='fbf6ea',lean=.1,hands=((.1,-.14,.5),(-.16,.1,.5)))
+    q.vertical(-.5*L-.36,0,1.26,1.46,.07,'Bombilla',.05,6)
+
+
+def skiff(q,paint,cover=None,oars=True):
+    """A small open boat at its mooring."""
+    L=4.8
+    plan=[(-2.4,.7),(-1.4,.84),(-.3,.875),(.7,.78),(1.5,.55),(2.05,.28),(2.4,.04)]
+    rim=lambda u:.56+.32*max(0.,u/2.4)**2
+    rake=lambda u,w:.3*w*max(0.,u/2.4)**4
+    hull(q,plan,[(.55,lambda u:-.22,'Patente'),(.86,lambda u:.07,'Marina white'),(.96,lambda u:rim(u)-.22,paint),(1.,lambda u:rim(u)-.05,'Barniz'),(1.05,rim,'Barniz'),(.9,rim,'Linen'),(.8,lambda u:.18,'')],lambda u:.18,'Planking',rake)
+    for u in (-1.1,.35):
+        q.block(u,0,.42,.3,1.46,.05,'Barniz')
+    if cover:
+        a=[(-2.2,.0),(-1.9,.42),(.9,.5),(1.7,.1)]
+        for s in (-1,1):
+            rows=[[(u,s*.92*(.84 if u<.5 else .72 if u<1. else .47),rim(u)+.03) for u,_ in a],[(u,0,rim(u)+.03+h) for u,h in a]]
+            q.strip(rows if s<0 else rows[::-1],cover)
+    elif oars:
+        for s in (-1,1):
+            q.tube((-1.7,s*.3,.5),(.9,s*.42,.52),.028,'Linen',n=4)
+            q.block(1.2,s*.43,.525,.62,.12,.025,paint)
+    q.block(-2.58,0,.72,.32,.3,.46,'Rubber')
+    q.block(-2.62,0,.2,.12,.12,.66,'Rubber')
+    moor(q,(2.55,0,.84),(5.1,.5,.2),.22,.018)
+    rounds(q,[(5.1,.5,-.3,.14,.14),(5.1,.5,-.05,.3,.3),(5.1,.5,.16,.3,.3),(5.1,.5,.34,.1,.1)],'Life orange',8)
+
+
+def inflatable(q):
+    """The instructor's boat."""
+    for s in (-1,1):
+        q.pipe([(-2.3,s*.84,.34),(1.1,s*.84,.36),(2.05,s*.54,.45),(2.5,0,.54)],.26,'Life orange',7)
+        q.tube((-2.7,s*.84,.33),(-2.3,s*.84,.34),.1,'Life orange',.26,7)
+        q.tube((-2.2,s*1.09,.4),(1.1,s*1.09,.42),.05,'Linen',n=4)
+    q.block(-.35,0,.22,4.1,1.3,.12,'8d979d')
+    q.block(.35,0,.66,.5,.62,.85,'Marina white')
+    q.face([(.6,-.3,1.08),(.6,.3,1.08),(.42,.28,1.45),(.42,-.28,1.45)],'Steel glass')
+    q.block(-.62,0,.5,.55,.6,.5,'Ultramarine')
+    q.block(-2.42,0,.74,.42,.36,.62,'Rubber')
+    q.block(-2.46,0,.2,.22,.18,.8,'Rubber')
+    q.pipe([(-1.95,-.72,.5),(-2.,-.68,1.75),(-2.,.68,1.75),(-1.95,.72,.5)],.035,'Steel',4)
+    q.vertical(-2.,0,1.78,1.96,.07,'Bombilla',.05,6)
+    folk(q,-.22,0,.27,.12,coat='d2452f',legs='2c3a4d',hat='fbf6ea',hands=((.26,-.1,.6),(.05,.2,1.02)))
+    folk(q,1.35,.1,.5,2.6,'sit',tall=1.36,coat='Life orange',legs='2c3a4d')
+
+
+# --- Bathers and paddlers ---
+
+def pedal_boat(q,paint,r=brisa):
+    """Two floats, two pairs of seats and a slide into the sea."""
+    for s in (-1,1):
+        spindle(q,[(-1.85,s*.68,.1,.12,.16),(-1.55,s*.68,.08,.28,.26),(1.15,s*.68,.08,.28,.26),(1.7,s*.68,.14,.2,.2),(1.95,s*.68,.22,.05,.05)],paint,7)
+    q.block(-.05,0,.38,3.,1.72,.1,'Marina white')
+    for u in (.25,-.75):
+        for s in (-1,1):
+            q.block(u,s*.42,.58,.5,.54,.3,'Marina white')
+            back=[(u-.24,s*.42-.26,.72),(u-.24,s*.42+.26,.72),(u-.42,s*.42+.25,1.28),(u-.42,s*.42-.25,1.28)]
+            q.face(back[::-1],'Marina white')
+            q.face([(x-.03,y,z) for x,y,z in back],paint)
+    for s in (-1,1):
+        q.block(1.02,s*.42,.6,.2,.3,.3,paint)
+    # The slide stands over the stern.
+    path=[(-1.2,2.02),(-1.55,1.92),(-2.,1.38),(-2.45,.72),(-2.9,.42)]
+    for s in (-1,1):
+        q.tube((-1.05,s*.24,.42),(-1.22,s*.24,2.),.03,'Steel',n=4)
+        q.tube((-1.75,s*.24,.42),(-1.7,s*.24,1.72),.03,'Steel',n=4)
+        side=[[(u,s*.29,w) for u,w in path],[(u,s*.29,w+.17) for u,w in path]]
+        q.strip(side if s<0 else side[::-1],'Sea blue')
+        q.strip([[(u,s*.33,w-.03) for u,w in path],[(u,s*.33,w+.17) for u,w in path]][::-s],'Sea blue')
+    q.strip([[(u,s*.29,w) for u,w in path] for s in (1,-1)],'Turquesa')
+    for w in (.8,1.2,1.6):
+        q.tube((-1.09,-.24,w),(-1.09,.24,w),.022,'Steel',n=3)
+    for s,c in ((-1,'d2452f'),(1,'2f9488')):
+        folk(q,.27,s*.42,.76,.05*s,'sit',swim=c,hat='e8d9b0' if s>0 else None,brim=s>0)
+    folk(q,-.73,.42,.76,.3,'sit',swim='f0b63c',tall=1.32)
+    folk(q,-1.33,0,2.06,pi,'sit',swim='23599b',tall=1.25,hands=((.1,-.3,.95),(.1,.3,.95)))
+
+
+def kayak(q,paint,coat,side=1,r=brisa):
+    """A sea kayak with its paddler, one blade in the water."""
+    spindle(q,[(u*2.4,0,.1+.18*u*u,.33*max(.05,1-u*u)**.7,.19*max(.15,1-u*u)**.5) for u in (-1.,-.8,-.5,-.15,.2,.55,.82,1.)],paint,7)
+    rounds(q,[(-.1,0,.24,.34,.26),(-.1,0,.33,.32,.24)],'Neopreno',8)
+    f=Spot(q,-.15,0,-.44,0.,1.76)
+    skin=r.choice(tans)
+    rounds(f,[(0,0,.42,.074,.1),(.01,0,.6,.066,.09),(.02,0,.77,.07,.122),(.015,0,.835,.034,.05)],coat)
+    rounds(f,[(.03,0,.82,.03,.032),(.035,0,.89,.055,.05),(.03,0,.96,.043,.04)],skin)
+    rounds(f,[(0,0,.88,.06,.06),(.01,0,.955,.063,.06),(.015,0,1.01,.03,.03)],r.choice(locks+('fbf6ea',)))
+    a,b=(.45,-1.05*side,1.05),(.5,1.05*side,.12)
+    q.tube(a,b,.024,'Neopreno',n=4)
+    for p,g in ((a,.12),(b,-.12)):
+        q.face([(p[0]-.1,p[1],p[2]),(p[0]+.1,p[1],p[2]),(p[0]+.08,p[1]*1.32,p[2]+g*1.1),(p[0]-.08,p[1]*1.32,p[2]+g*1.1)],'Amarillo')
+    for t in (-1,1):
+        f.tube((.02,t*.12,.79),(.3,t*.3,.62-.1*t*side),.03,skin,.022,4)
+
+
+def swimming_raft(q,r=brisa):
+    """A bathing platform on blue floats, with a ladder, a parasol and a flag."""
+    for v in (-1.9,0.,1.9):
+        q.tube((-3.4,v,.1),(3.4,v,.1),.38,'Sea blue',n=8)
+    q.block(0,0,.5,7.4,5.,.14,'Planking')
+    for i in range(15):
+        u=-3.44+.4914*i
+        q.block(u,0,.6-.004*(i*i%3),.45,5.1,.07,('Deck','Planking','Deck','Teak')[(i*i+i//2)%4] if i%7 else 'Planking')
+    for e in (-1,1):
+        q.block(0,e*2.6,.5,7.5,.09,.2,'Marina white')
+        q.block(e*3.78,0,.5,.09,5.2,.2,'Marina white')
+    for v in (-.95,-.35):                              # ladder
+        q.pipe([(3.3,v,.62),(3.3,v,1.55),(3.95,v,1.55),(4.,v,-.6)],.04,'Steel',5)
+    for w in (.05,.35):
+        q.tube((4.,-.95,w),(4.,-.35,w),.03,'Steel',n=4)
+    q.vertical(-3.3,2.2,.62,4.1,.045,'Marina white',.03,6)
+    q.vertical(3.35,2.25,.62,2.75,.045,'Marina white',n=5)
+    q.vertical(3.35,2.25,2.75,2.98,.09,'Bombilla',n=6)
+    garland(q,(-3.3,2.2,3.35),(3.35,2.25,2.7),.32,9)
+    q.ring(3.35,2.16,1.2,.3,axis=1)
+    shade_of(q,-1.9,.75,.63,1.55,2.3,('Amarillo','Linen'))
+    for u,v,a,c,e in ((-1.75,-.75,1.85,'d2452f',False),(.35,.95,1.45,'23599b',True),(1.25,1.,1.6,'f0b63c',False)):
+        q.block(u-.02*cos(a),v,.645,.78,1.95,.025,('Turquesa','Linen','d95a80')[int(abs(10*u))%3])
+        basker(q,u,v-.05,.66,a,c,e)
+    for u,a,c,h in ((-1.05,-pi/2-.1,'2f9488',1.3),(-.35,-pi/2+.15,'f08a3c',1.38),(2.2,-pi/2,'d95a80',None),(-2.9,-pi/2+.2,'1f3247',None)):
+        folk(q,u,-2.48,.66,a,'sit',swim=c,tall=h)
+    folk(q,.75,-1.35,.635,-2.,swim='23599b')
+    folk(q,2.45,-.65,.635,.05,swim='d2452f',hands=((.22,-.12,.62),(.22,.12,.62)))
+    folk(q,-.3,.35,.635,.4,'ground',swim='fbf8f0',hat='e8d9b0',brim=True)
+
+
+def buoy(b,x,d,k,m='Amarillo'):
+    rounds(Spot(b,x,d,ripple(x,d),0.,k),[(0,0,-.3,.14,.14),(0,0,-.05,.3,.3),(0,0,.16,.3,.3),(0,0,.34,.1,.1)],m,8)
+
+
+def afloat(name,x,d,turn,build,k=None,pitch=0.,heel=0.):
+    """Put one boat on the water. turn is in degrees."""
+    p=Parts()
+    q=Spot(p,x,d,0.,radians(turn),k or metro(d),pitch,heel)
+    build(q)
+    p.draw(name,0,0,0)
+    return q
+
+
+def at_sea():
+    # The ferry leaves the marina for the island and turns past the light.
+    x,d,turn=-.2,-42.,214
+    q=afloat('Catamarán de la isla',x,d,turn,catamaran)
+    wake('Estela • catamarán',x,d,radians(turn),24.6,2.2,90,None,1.25,1.5,.8,.62,3.2,4.6,1.55)
+    banner('Catamarán • bandera',*q.where(-12.1,0,8.05),.72,.46,('Red cloth','Lemon','Lemon','Red cloth'),wind)
+    flood('Catamarán • cubierta',xyz(*q.where(-3.4,2.6,6.4)),6.4,.32,'ffcf92')
+    # Fishermen on their way home, with the gulls behind them.
+    x,d,turn=-15.1,-45.3,16
+    q=afloat('Barca de pesca',x,d,turn,fishing_boat,pitch=.01)
+    wake('Estela • barca de pesca',x,d,radians(turn),10.4,3.5,44,None,.8,.85)
+    x,d,turn=19.2,-65.,14
+    afloat('Vela llatina',x,d,turn,lambda q:lateen_boat(q,radians(turn)),heel=-.09)
+    wake('Estela • vela llatina',x,d,radians(turn),7.4,2.5,24,None,.6,.85)
+    # A crew at the oars, and two small boats on their buoys off the breakwater.
+    x,d,turn=-25.7,-36.8,9
+    afloat('Remo • falucho',x,d,turn,lambda q:rowing_crew(q,'Signal red'),k=1.08*metro(d))
+    wake('Estela • falucho',x,d,radians(turn),9.6,2.2,24,None,.55,.9)
+    p=Parts()
+    for x,d,turn,paint,cover in ((25.,-56.4,214,'Turquesa',None),(22.6,-72.6,226,'Pine green','Sea blue')):
+        skiff(Spot(p,x,d,0.,radians(turn),metro(d)),paint,cover)
+    p.draw('Botes a la boya',0,0,0)
+
+    # The sailing school with its instructor.
+    p=Parts()
+    for x,d,turn,paint,sail,two in ((-17.0,-62.6,118,'Signal red','Red cloth',True),(-13.5,-61.3,152,'Sea blue','Sea blue',False),(-10.4,-68.5,22,'Pine green','Lemon',True),(-15.,-71.2,164,'Amarillo','Mandarin',False),
+                                    (-18.8,-72.3,30,'Turquesa','Turquesa',True),(-11.4,-77.1,104,'Signal red','Red cloth',False),(-22.8,-65.7,138,'Sea blue','Lemon',False)):
+        lee,_=set_of_sail(radians(turn))
+        optimist(Spot(p,x,d,0.,radians(turn),1.3*metro(d),.02,-.11*lee),radians(turn),paint,sail,two)
+    p.draw('Escuela de vela • flota',0,0,0)
+    x,d,turn=-14.2,-83.2,52
+    afloat('Escuela de vela • monitor',x,d,turn,inflatable,k=1.1*metro(d),pitch=.03)
+    wake('Estela • monitor',x,d,radians(turn),5.,1.9,26,None,.5)
+    p=Parts()
+    x,d=-18.6,-79.4
+    rounds(Spot(p,x,d,ripple(x,d),0.,metro(d)),[(0,0,-.3,.5,.5),(0,0,.1,.62,.62),(0,0,1.,.5,.5),(0,0,1.7,.16,.16)],'Mandarin',9)
+
+    # The bathing platform inside its yellow buoys.
+    x,d,turn=-1.9,-78.,-7
+    k=metro(d)
+    q=Spot(p,x,d,0.,radians(turn),k)
+    swimming_raft(q)
+    for u,v in ((-6.2,-5.6),(-2.9,-6.7),(.6,-7.1),(4.2,-6.8),(7.6,-5.7),(-7.4,-2.8)):
+        buoy(p,*q.where(u,v)[:2],.95*k)
+    for u,v,t,c in ((5.4,-1.5,2.9,'Signal red'),(-1.4,-4.2,.4,'Amarillo'),(1.9,-4.6,2.1,'Linen'),(4.9,1.5,3.6,'Sea blue'),(-5.6,.2,.2,'Mandarin'),(-4.4,-3.6,1.,'Linen')):
+        X,D=q.where(u,v)[:2]
+        bather(p,X,D,t,c,k)
+    f=Spot(p,*q.where(3.4,-5.2)[:2],.03,.5,k)          # an air bed
+    f.block(0,0,.08,2.,.8,.14,'d95a80')
+    f.block(.86,0,.17,.3,.74,.1,'Linen')
+    basker(f,-.05,0,.15,0.,'fbf8f0')
+    p.draw('Plataforma de baño',0,0,0)
+    banner('Plataforma de baño • bandera',*q.where(-3.3,2.2,4.05),.62,.4,('Sea blue','Linen'),wind,across=True)
+    p=Parts()
+    x,d,turn=2.4,-76.6,196
+    pedal_boat(Spot(p,x,d,0.,radians(turn),metro(d)),'Amarillo')
+    for x,d,turn,paint,coat,side in ((.9,-59.9,37,'Mandarin','2f6aa3',1),(2.9,-62.6,44,'Turquesa','fbf6ea',-1),(-5.6,-11.9,196,'Signal red','f0b63c',1),(-3.4,-10.9,204,'Amarillo','2f9488',-1)):
+        kayak(Spot(p,x,d,0.,radians(turn),metro(d)),paint,coat,side)
+    p.draw('Kayaks y patín',0,0,0)
+    for x,d,turn in ((.9,-59.9,37),(2.9,-62.6,44)):
+        wake('Estela • kayak',x,d,radians(turn),4.8,.7,10,None,.4)
+    p=Parts()
+    for x,d,z,t in ((-18.3,-46.6,2.7,15),(-19.9,-45.2,3.3,30),(-17.2,-44.4,3.9,-10),(-21.2,-47.4,2.2,20),(5.6,-69.,3.6,150),(14.9,-74.,4.3,35),(17.6,-82.,3.3,200)):
+        gull(p,x,d,z,radians(t))
+    p.draw('Gavines',0,0,0)
+
+
+stones=breakwater()
+green_light()
+on_the_breakwater(stones)
+at_sea()

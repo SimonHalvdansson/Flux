@@ -1,9 +1,9 @@
-"""Solar polder. Executed in the landscapes.py namespace."""
+"""Solar farm on the plains of Extremadura. Executed in the landscapes.py namespace."""
 
-from math import degrees, radians
+from math import atan, degrees, hypot, radians, sqrt
 from random import Random
 from country_homes import Frame, finish
-from hillside import aim_camera, color, key, moments, palettes, pitch
+from hillside import aim_camera, color, key, moments, palettes, sunset
 
 # Look down on a level polder. The higher, distant eye separates the panel
 # rows and lets both cameras show the arrays around the storage yard.
@@ -133,193 +133,456 @@ def ground(i,j):
 
 grid_mesh('Plain',8*half_width,depth_steps,ground,'Polder')
 
-# Keep the low willow silhouettes in the studio's backdrop layer. Light
-# changes gently across the woods instead of tracing mountain relief.
-# Carry the woods with the sky rig so the last row of crops always sits
-# in front of the trees when we step back to include the switchyard.
-rise = 2.31-centre_z
-far_edge = focus*(31*sin(angle)+rise*cos(angle))/(distance+31*cos(angle)-rise*sin(angle))
-tree_line = far_edge+3.76*cos(pitch)+.48
-# An elevated view looks past the last field. Continue the woods below
-# the horizon and out to both sides, keeping the original planting seed.
-wood_base = -12
-outer_woods = Random(735)
-sky_transform = sc.objects['Sky'].parent.matrix_world
-for layer in range(3):
-    canopies = Batch([atmosphere('Range • willow woods %s'%layer,
-                                 [(0,3+layer),(1,4+layer)],1.07)])
-    d = 62-layer*7
-    def line(t):
-        return (tree_line - layer*.092 + .043*sin(1.7*t+layer)
-                + .058*sin(3.7*t+8*layer) + .025*cos(7.6*t))
-    def skyline(x,z):
-        return sky_transform @ back(x,z,d)
-    for i in range(-600,1800):
-        x = -24+i*.04
-        canopies.face([skyline(x,wood_base),skyline(x+.04,wood_base),
-                       skyline(x+.04,line(x+.04)),skyline(x,line(x))],0)
-        if sin(.84*x+2*layer) > -.3:
-            z = line(x)
-            h = rand(.04,.12) if 0<=i<1200 else outer_woods.uniform(.04,.12)
-            canopies.face([skyline(x-.051,z-.08),skyline(x+.044,z-.04),
-                           skyline(x+.022,z+h*.86),skyline(x-.008,z+h),
-                           skyline(x-.035,z+h*.71)],0)
-    woods = canopies.flush('Low woods')
-    woods.visible_shadow = woods.visible_diffuse = woods.visible_glossy = False
-    light = woods.data.attributes.new('Hillside light','FLOAT','POINT')
-    light.data.foreach_set('value', [1 + .042*sin(v.co.dot(across)*2.67 + layer)
-                                     for v in woods.data.vertices])
+group('07  •  Dehesa and sierra')
+# Behind the farm the meadow rises to a brow with olives and holm oaks. The plain beyond it, with
+# a castle, a reservoir and three ranges, is painted on the sky.
+# One perspective covers both. A real metre takes t/eye_height metres of the frame, where t is
+# the distance down from the horizon, so every building is drawn in real metres.
+import backdrop as bd
+from city_kit import city_parts
+from civic import lathe, rings
+rng.getrandbits(32*55641)     # As many draws as the earlier hedges, which leaves the grass in front as it was.
+land = Random(735)
+bd.air(dawn='c79db0',day='a8c3e2',evening='b7a0b6',dusk='7d6790',night='2a3766')
+lens, eye_height, level = bd.Lens(), 36., 2.31
+horizon, sunrise = (.375,1.6) if portrait else (.349,5.9)
+sc.objects['Sun and sky'].location += xyz(0,sin(angle),cos(angle))*sunrise
+mist, low_sky = (18.,.0,106.,.5), .12
+vanish, fields_turn = 2.6, .62
+lake = -7.1, 1.22, 2.5, .24
 
 
-# Pasture and grain share parcel edges beneath the shelterbelts.
-borders = (18, 20.6, 22.83, 24.67, 26.57, 28.18, 29.61, 31)
-crops = [('d4ae5e','97713b'), ('97a657','566c33'), ('c8b165','897f3c'),
-         ('8b9651','556337'), ('bc8c62','916742')]
-field = Batch([veiled(surface('Polder • crop '+light, light,
-                              texture=(dark, (.71,.94,1), .004))) for light,dark in crops])
-for k, (near,far) in enumerate(zip(borders, borders[1:])):
-    shift = .73*(near-18)
-    x = -52
-    slope = .73*(far-near)
-    if not portrait:
-        field.face([plain(x+shift-19,near,-.05),plain(x+shift,near,-.05),
-                    plain(x+shift+slope,far,-.05),plain(x+shift+slope-19,far,-.05)],k%len(crops))
-    while x < 47:
-        length = rand(4.7,10.12)
-        field.face([plain(x+shift,near,-.05),plain(x+shift+length,near,-.05),
-                    plain(x+shift+length+slope,far,-.05),plain(x+shift+slope,far,-.05)],
-                   rng.randrange(len(crops)))
-        x += length
-    if not portrait:
-        field.face([plain(x+shift,near,-.05),plain(x+shift+19,near,-.05),
-                    plain(x+shift+slope+19,far,-.05),plain(x+shift+slope,far,-.05)],(k+2)%len(crops))
-field.flush('Crop rotation')
+def below(d):
+    return (lens.see(0.,d,level)[1]-horizon)*lens.rise
 
 
-clumps = Batch([veiled(surface('Polder • canopy '+tone,tone))
-                for tone in ('47563c','576134','77793b','90914b','53503a')])
+def knoll(x, d):
+    """The rise behind the farm, in model metres. Its back drops away behind the skyline."""
+    w = min(1.,max(0.,(d-19.8)/7.4))
+    hill = .95+.42*sin(.19*x+.6)+.3*sin(.43*x-1.1)+.12*sin(1.1*x+.4*d)
+    return w*w*(3-2*w)*hill-.34*max(0.,d-27.6)**2
 
 
-def shelterbelt(x, d, size, count, spacing, height):
-    # Small overlapping branch sprays break up the outline of each crown.
-    for i in range(count):
-        base = plain(x+i*spacing+rand(-.055,.055), d+rand(-.14,.14), -.052)
-        h = size*height*rand(.67,1.18)
-        w = size*rand(.12,.191)
-        trunk = across*.014*size
-        lean = across*rand(-.072,.072)*size
-        clumps.face([base-trunk,base+trunk,base+up*h*.85+lean],4)
-        alpha = rng.randrange(2)
-        for j in range(7):
-            t = j/6
-            spine = base + up*h*(.1+t*.8) + lean*t
-            spread = w*(.72+sin(pi*t)*.41-.47*t)
-            for q in range(7):
-                a = q*2*pi/7+j*.7
-                radial = (across*cos(a)+depth*sin(a))*rand(.66,1.1)*spread
-                side = (depth*cos(a)-across*sin(a))*spread*.49
-                tip = spine + radial + up*h*rand(.05,.14)
-                idx = alpha + (1 if t > .6 else 0) + (1 if q%3 == 1 else 0)
-                clumps.face([spine-up*h*.079,tip-side,tip+up*h*.067,tip+side],idx)
+lomas = ((-13.5,1.05,20.,3.4,.2),(-2.6,.72,13.,3.,.13),(6.4,1.02,40.,1.7,.17),(12.6,.82,24.,3.2,.17),
+         (1.4,.46,10.,2.6,.1),(-9.5,.5,14.,2.8,.1),(17.8,1.05,20.,2.6,.2),(-19.5,.7,22.,3.,.15),(9.,.42,16.,2.,.09))
 
 
-for hedge in [(-35,24.3,.84,15,.23,1),(-29,21.3,.84,22,.21,.91),
-              (-23,19.2,.96,14,.21,1.12),(-17,22.2,.59,17,.19,1), (-13,21.4,.45,14,.121,.64),
-              (-7.8,19.35,1.12,7,.344,1.21), (-6.2,19.15,.72,15,.21,.56),
-              (-3.8,22,.43,16,.106,1), (-.9,21.7,.65,14,.168,.85),
-              (1.6,19,.84,7,.29,.74), (3.2,18.9,.42,12,.152,.74),
-              (7.34,21,.85,11,.216,1.11), (9.88,21.3,.6,11,.126,.68),
-              (14.54,19.1,1.08,12,.27,1.09), (20.91,22.6,.74,21,.21,1.11),
-              (25.47,20.12,.67,24,.19,1.06),(32.31,23.1,1.18,13,.26,1.04)]:
-    shelterbelt(*hedge)
-# The last crops give way to an irregular riverbank. Scatter the same
-# branch sprays as the windbreaks in front of the edge of the plain.
-orchard = Random(571)
-field_state = rng.getstate()
+def loma(u, t):
+    """Height of the painted plain in real metres."""
+    p, q = eye_height*(u-vanish)/max(t,.05), 324/max(t,.05)
+    h = min(1.,t/.5)*(3.4*sin(p/66+q/91)+2.6*sin(p/37-q/120+1.)+2.*sin(q/52+p/190))
+    h += sum(a*exp(-((u-b)/w)**2-((t-c)/s)**2) for b,c,a,w,s in lomas)
+    shore = sqrt(((u-lake[0])/lake[2])**2+((t-lake[1])/lake[3])**2)
+    return h*min(1.,max(0.,(shore-1.)/.7))
 
 
-def willow(x, d, radius, height):
-    size = 5.4*radius
-    shelterbelt(x, d, size, 1, 0, height/size)
+def spot(u, t, distant=None, h=None):
+    """Ground at u and t, and the model size of a real metre there."""
+    distant = t < 2.12 if distant is None else distant
+    if distant:
+        d = 106-72*min(1.,t/2.7)**.62
+        h = loma(u,t) if h is None else h
+        x, z = lens.at(u,horizon+t*(1-h/eye_height)/lens.rise,d)
+    else:
+        near, far = -60., 31.
+        for _ in range(36):
+            d = (near+far)/2
+            near, far = (d,far) if below(d) > t else (near,d)
+        x = lens.x+u/lens.scale(d,level)
+        z = level+knoll(x,d)
+    return x, d, z, t/eye_height/lens.scale(d,z)
 
 
-x = -41
-while x < (42 if portrait else 59):
-    radius = orchard.uniform(.16, .52)
-    crest = .61 + .24*sin(.59*x) + .19*sin(1.33*x)
-    willow(x, 30.33 + .37*sin(.77*x), radius, (crest+radius)*orchard.uniform(.82, 1.36))
-    if orchard.random() < .37:
-        willow(x+.19, 29.52, .24, orchard.uniform(.28,.61))
-    x += radius*orchard.uniform(.56, 1.14)
+def lean(d):
+    """The painted plain falls away below the raised camera. Buildings on it lean back by as much."""
+    if d < 32:
+        return 0.
+    a, b = (lens.at(0.,horizon+2.7*max(0.,(106-v)/72)**(1/.62)/lens.rise,v)[1] for v in (d-.4,d+.4))
+    return atan((a-b)/.8)
 
-# The angled lines follow the parcels. Leave gaps for the access lanes.
-for start, d, count in [(-27, 27, 17), (-20, 23.5, 8), (-11, 24, 12),
-                        (-8, 26.8, 13), (-3, 27.9, 11), (1.25, 23, 8),
-                        (6.4, 24, 10), (16, 22.8, 11), (22, 26.6, 12)]:
-    for i in range(count):
-        y = .31*i
-        willow(start + .73*y + orchard.uniform(-.17,.17), d+y,
-               orchard.uniform(.13,.32), orchard.uniform(.39,1.12))
+
+def air(d):
+    a, p, b, q = mist
+    return p+(q-p)*min(1.,max(0.,(d-a)/(b-a)))**.75
+
+
+def campos(name, furrows=0.):
+    """Wheat, stubble, red fallow and pasture in long strips, from a coordinate in the mesh."""
+    mat = surface(name,'b99a56',.93)
+    g = bd._Graph(mat)
+    at = g.node('Attribute',attribute_name='Parcel').outputs['Vector']
+    cell = g.node('TexVoronoi',at,voronoi_dimensions='2D')
+    verge = g.node('TexVoronoi',at,voronoi_dimensions='2D',feature='DISTANCE_TO_EDGE')
+    for n in (cell,verge):
+        n.inputs['Scale'].default_value, n.inputs['Randomness'].default_value = 1., .62
+    pick = g.node('SeparateColor',cell.outputs['Color'])
+    ramp = g.node('ValToRGB',pick.outputs[0])
+    ramp.color_ramp.interpolation = 'CONSTANT'
+    stops = ((0.,'d3ad5b'),(.2,'b9a55a'),(.35,'8f974d'),(.5,'c99d60'),(.63,'a86a46'),(.74,'7d8a4a'),(.86,'d9c081'))
+    for k,(p,tone) in enumerate(stops):
+        e = ramp.color_ramp.elements[k] if k < 2 else ramp.color_ramp.elements.new(p)
+        e.position, e.color = p, color(tone)
+    wear = g.math('MULTIPLY',g.node('MapRange',g.noise(.6,4.),.3,.7,.86,1.1).outputs[0],
+                  g.node('MapRange',pick.outputs[1],0.,1.,.88,1.1).outputs[0])
+    if furrows:
+        drill = g.math('SINE',g.math('MULTIPLY',g.node('SeparateXYZ',at).outputs[0],88.))
+        wear = g.math('MULTIPLY',wear,g.math('MULTIPLY_ADD',g.math('MULTIPLY',drill,pick.outputs[2]),furrows,1.))
+    tone = g.node('VectorMath',ramp.outputs[0],operation='SCALE')
+    g.set(tone.inputs['Scale'],wear)
+    edge_share = g.node('MapRange',verge.outputs['Distance'],.011,.019,.6,0.).outputs[0]
+    g.set(g.bs.inputs['Base Color'],g.blend(edge_share,tone.outputs[0],color('77743f')))
+    return bd._fade(mat,mist,low_sky)
+
+
+def tierra(name, columns, lines, point, mat):
+    """A sheet of land. point(i, j) gives u, t and the place in the model."""
+    vs, parcel = [], []
+    c, s = cos(fields_turn), sin(fields_turn)
+    for j in range(lines+1):
+        for i in range(columns+1):
+            u, t, p = point(i,j)
+            t = max(t,.05)
+            a, b = eye_height*(u-vanish)/t, 324/t
+            vs.append(p)
+            parcel.extend(((a*c+b*s)/36+.06*sin(b/31),(b*c-a*s)/104+.05*sin(a/47),0.))
+    n = columns+1
+    fs = [(j*n+i,j*n+i+1,j*n+n+i+1,j*n+n+i) for j in range(lines) for i in range(columns)]
+    ob = mesh(name,vs,fs,mat,True)
+    ob.data.attributes.new('Parcel','FLOAT_VECTOR','POINT').data.foreach_set('vector',parcel)
+    return ob
+
+
+def near_land(i, j):
+    x, d = lens.x+(i/160*2-1)*(60 if portrait else 74), 18+12.6*j/26
+    return (x-lens.x)*lens.scale(d,level), below(d), xyz(x,d,level+knoll(x,d))
+
+
+def far_land(i, j):
+    # The first row reaches far down behind the farm, for the tabs that look past its sides.
+    u, t = -25.5+51*i/190, 2.7*(1-(j-1)/169)**1.6 if j else 14.
+    x, d, z, _ = spot(u,t,True)
+    return u, t, xyz(x,d,z)
+
+
+tierra('Crop rotation',160,26,near_land,campos('Campos de labor',.11))
+tierra('Valley • Llanos',190,170,far_land,campos('Llanos de Trujillo'))
+
+# The castle hill is nearer than the haze around it: dry grass with granite and scrub.
+hill_tone = surface('Cerro',"8f8455",.95,texture=('5d5f3c',(1.1,1.1,2.),.05))
+bd._fade(hill_tone,.12,low_sky)
+def hillside(i, j):
+    a, r = i*pi/24, (j/12)**.8*(1+.12*sin(3*i*pi/24+.6)+.07*sin(7*i*pi/24))
+    u, t = 6.4+2.35*r*cos(a), 1.03+.215*r*sin(a)
+    x, d, z, m = spot(u,t,True)
+    return xyz(x,d-.05,z+(1.6-1.4*r+(1-r)*1.4*sin(9*a)*sin(5*r))*m)
+grid_mesh('Valley • Cerro',48,12,hillside,'Cerro')
+
+
+# Three ranges close the plain, each a step paler, with a pass below the evening sun.
+foot = horizon+.0012
+bd.mountains('Sierra de Montánchez',[(-25,.6),(-18,.85),(-13.5,.52),(-10.2,.72),(-8.4,.36),(-6.9,.17),(-5.3,.4),(-3,.66),
+    (0,.42),(3,.64),(5.4,.3),(8.6,.5),(12,.92),(16,.6),(20,.95),(25,.5)],110,foot,haze=.36,sky=.08,rugged=.7,
+    treeline=.95,cover=('55613f','75734a'),rock=('9a8878','77685f'),mist=.2,seed=4,lights=(40,-22.,22.))
+bd.mountains('Villuercas',[(-25,1.05),(-20,1.35),(-15.5,.8),(-11.6,1.3),(-8.8,.74),(-7.1,.42),(-5.2,.92),(-2.4,1.2),(.5,.8),
+    (3.2,1.08),(5.2,.7),(8.6,1.25),(10.9,1.55),(14,1.),(18,1.5),(25,.9)],118,foot,haze=.5,sky=.15,rugged=.95,
+    treeline=.55,cover=('5f6a52','7a7a58'),rock=('9c8c86','776c72'),mist=.2,seed=9)
+bd.mountains('Gredos',[(-25,1.4),(-20.5,1.7),(-16.5,2.1),(-12.2,1.5),(-9.7,1.85),(-8.1,1.05),(-6.7,.62),(-4.7,1.35),
+    (-1.7,1.9),(1.4,1.45),(3.6,1.75),(6.2,1.35),(8.7,2.3),(11.6,1.6),(15.2,2.2),(19.2,1.5),(25,1.9)],126,foot,
+    haze=.64,sky=.24,rugged=1.15,treeline=.3,snow=1.3,mist=.16,seed=23)
+
+# The reservoir lies in the path of the low sun.
+shore = []
+for i in range(40):
+    a = i*pi/20
+    r = .92*(1+.17*sin(3*a+.4)+.1*sin(5*a+1.)+.05*sin(9*a))
+    x, d, z, _ = spot(lake[0]+lake[2]*r*cos(a),lake[1]-lake[3]*r*sin(a),True,.5)
+    shore.append(xyz(x,d,z))
+water_tone = bd._open_sea(40.,90.,(.0,.25),.1,'2f5c74',0.,lens,0.)
+g = bd._Graph(water_tone)
+out = g.nt.nodes['Material Output'].inputs['Surface']
+at = g.node('NewGeometry').outputs['Position']
+x, d = (g.node('VectorMath',at,tuple(v),operation='DOT_PRODUCT').outputs['Value'] for v in (across,depth))
+aside = g.math('SUBTRACT',g.math('DIVIDE',x,g.math('MULTIPLY',g.math('SUBTRACT',d,lens.d),lens.c/focus)),sunset-.1)
+chop = g.noise(1.,3.,(1.4,1.4,1.4))
+path = g.math('EXPONENT',g.math('MULTIPLY',g.math('MULTIPLY',aside,aside),-1.7))
+deep, gold = g.node('Emission'), g.node('Emission',color('ffc384'),1.9)
+for f,phase in moments:
+    key(deep.inputs[0],'default_value',color(dict(dawn='7886ab',day='5a94c4',evening='7a90b6',dusk='46557f',night='132347')[phase]),f)
+body = g.node('MixShader',.72,out.links[0].from_socket,deep.outputs[0])
+share = g.math('MULTIPLY',g.math('MULTIPLY',path,g.node('MapRange',chop,.36,.56,.25,1.).outputs[0]),
+               g.daily(dict(evening=.95,dawn=.8,dusk=.3,day=0.,night=0.)))
+g.nt.links.new(g.node('MixShader',share,body.outputs[0],gold.outputs[0]).outputs[0],out)
+mesh('Valley • Embalse',shore,[tuple(range(40))],water_tone).visible_shadow = False
+
+
+# Holm oaks, olives and the poplars along the stream, each crown flat below and uneven on top.
+crown_tones = ('3a482b','4b5a33','65713f', '66714f','818b62','a0a67a', '4c5c2f','667539','8a9048', '5d4b3b')
+groves = [bd._fade(surface('Copa '+tone,tone,.9),mist,low_sky) for tone in crown_tones]
+near_trees, far_trees = Batch(groves), Batch(groves)
+oak, olive, poplar = 0, 3, 6
+
+
+def tree(u, t, tall, wide, kind, distant=None, sides=9, sprays=34):
+    """A tree of the given height and width in real metres."""
+    x, d, z, m = spot(u,t,distant)
+    batch = far_trees if (t < 2.12 if distant is None else distant) else near_trees
+    h, r = tall*m, wide*m/2
+    trunk = across*.05*h
+    p = xyz(x,d,z)
+    batch.face([p-trunk,p+trunk,p+trunk*.7+up*h*.5,p-trunk*.7+up*h*.5],9)
+    for off,low,size in ((0.,.26,1.),(land.uniform(-.55,.55),.2,.72)):
+        q = p+across*off*r-depth*abs(off)*.5*r+up*low*h
+        loops = []
+        for f,g in ((0.,.6),(.2,.98),(.47,1.),(.74,.76),(.93,.38)):
+            loop = []
+            for i in range(sides):
+                a = (i+.5*f)*2*pi/sides
+                w = r*g*size*land.uniform(.86,1.12)
+                loop.append(q+across*w*cos(a)+depth*w*sin(a)+up*h*(1-low)*size*(f+land.uniform(-.04,.04)))
+            loops.append(loop)
+        for k,(a,b) in enumerate(zip(loops,loops[1:])):
+            for i in range(sides):
+                batch.face([a[i],a[(i+1)%sides],b[(i+1)%sides],b[i]],kind+((0,1,1,2) if i%3 else (0,0,1,2))[k])
+        batch.face(loops[-1],kind+2)
+        batch.face(loops[0][::-1],kind)
+        # Loose sprays break up the outline.
+        for i in range(sprays):
+            a, f = land.uniform(0,2*pi), land.uniform(.05,1.05)
+            g = r*size*sqrt(max(.05,1-(1.2*f-.32)**2))*land.uniform(.9,1.05)
+            v = q+across*g*cos(a)+depth*g*sin(a)+up*h*(1-low)*size*.96*f
+            side = (across*cos(a+1.4)+depth*sin(a+1.4))*r*land.uniform(.07,.13)
+            rise = up*h*land.uniform(.035,.075)+across*r*land.uniform(-.06,.06)
+            batch.face([v-side,v-rise,v+side,v+rise],kind+min(2,int(land.uniform(.3,1.)*(1+2*f))))
+
+
+road = [(26,3.42),(16,3.3),(11,3.16),(7.2,3.02),(4.2,2.92),(2.1,2.75),(.95,2.5),(.6,2.24),(.62,1.95)]
+far_road = [(.62,2.6),(.62,2.2),(.85,1.85),(1.6,1.58),(2.9,1.4),(4.1,1.29),(5.,1.23),(5.7,1.18)]
+
+
+def off_road(u, t, gap=.35):
+    return all(hypot(u-a,(t-b)*2.4) > gap for path in (road[1:],far_road[1:]) for (p,q),(v,w) in zip(path,path[1:])
+               for a,b in [(p+(v-p)*k/6,q+(w-q)*k/6) for k in range(7)])
+
+
+# An olive grove on the right hand slope, in rows that follow the fields.
+for i in range(-4,34):
+    for j in range(5):
+        t = 324/(116+7.4*j)
+        u = vanish+(8.2*i+3.*j)*t/eye_height
+        if 2.4 < u < (12.5 if portrait else 21) and off_road(u,t,.5) and (portrait or hypot(u-14.8,2*(t-2.7)) > 2.):
+            tree(u+land.gauss(0,.03),t,land.uniform(4.2,5.4),land.uniform(4.6,6.),olive,False)
+# Holm oaks stand along the brow and thinly over the pasture on the left.
+for i in range(44 if portrait else 62):
+    u = land.uniform(-15,15) if portrait else land.uniform(-24,24)
+    t = land.uniform(2.16,2.42)
+    if off_road(u,t,.5):
+        tree(u,t,land.uniform(6.5,10.),land.uniform(8.,12.5),oak,False)
+for i in range(30):
+    u, t = land.uniform(-21,-6.4), land.uniform(2.4,3.25)
+    if hypot(u+5.9,2*(t-2.7)) > 1.7 and abs(u+8.1) > .6:
+        tree(u,t,land.uniform(6.5,9.),land.uniform(8.,11.5),oak,False)
+
+# The plain: dehesa in loose groups, groves in rows and trees along the stream.
+stream = [(-5.6,1.27),(-3.9,1.36),(-2.2,1.24),(-.8,1.05),(.4,.9),(1.9,.8),(3.2,.68),(5.,.6),(7.6,.55),(10.4,.47),(14.,.45),(19.,.38),(25,.3)]
+for i in range(760):
+    t = .16+2.*land.random()**1.7
+    u = land.uniform(-25,25)
+    x, y = eye_height*(u-vanish)/t, 324/t
+    if sin(x/83+1.3)+sin(y/61+x/140)+.8*sin(x/37-y/48) < .35 or not off_road(u,t,.16):
+        continue
+    if hypot((u-lake[0])/lake[2],(t-lake[1])/lake[3]) < 1.2 or hypot((u-6.2)/2.2,(t-1.08)/.22) < 1.:
+        continue
+    tree(u,t,land.uniform(7,10.5),land.uniform(9,14),oak,True,6,8 if t > .7 else 0)
+for (a,b),(p,q) in zip(stream,stream[1:]):
+    n = round(9*hypot(p-a,3*(q-b))/max(.3,b))
+    for k in range(n):
+        f = (k+land.random())/n
+        tree(a+(p-a)*f,(b+(q-b)*f)*land.uniform(.98,1.02),land.uniform(9,17),land.uniform(5,8.5),poplar,True,5,6)
+for u0,t0,columns,lines in ((-12.6,.92,15,9),(-2.7,.7,15,8),(11.6,.94,16,9),(2.9,1.72,9,4),(-1.5,1.75,8,3),(15.9,1.6,10,5),(-15.8,1.7,10,4)):
+    for i in range(columns):
+        for j in range(lines):
+            t = 324/(324/t0+11*(j-lines/2))
+            tree(u0+10*(i-columns/2+.4*j)*t/eye_height,t,5.,6.4,olive,True,5,0)
+for i in range(46):
+    a, r = land.uniform(0,2*pi), land.uniform(.45,.98)
+    u, t = 6.4+2.3*r*cos(a), 1.03+.2*r*sin(a)
+    if abs(u-6.35) > 1.35 or t < 1.05:
+        tree(u,t,land.uniform(5,9),land.uniform(6,11),oak,True,6,4)
+far_trees.flush('Valley • Encinas y olivos')
+
+
+def way(points, width, name, mat, distant):
+    """A road with a level crown, through u and t."""
+    path = []
+    for k in range(len(points)-1):
+        a, b, c, e = points[max(0,k-1)], points[k], points[k+1], points[min(len(points)-1,k+2)]
+        for i in range(10):
+            f = i/10
+            path.append(tuple(.5*(2*q+(r-p)*f+(2*p-5*q+4*r-s)*f*f+(3*q-p-3*r+s)*f**3) for p,q,r,s in zip(a,b,c,e)))
+    path.append(points[-1])
+    real = [(eye_height*u/t,324/t) for u,t in path]
+    vs = []
+    for k in range(len(real)):
+        (a,b), (p,q) = real[max(0,k-1)], real[min(len(real)-1,k+1)]
+        n = hypot(p-a,q-b)
+        for side in (1,-1):
+            v, y = real[k][0]-side*width/2*(q-b)/n, real[k][1]+side*width/2*(p-a)/n
+            t = 324/y
+            x, d, z, m = spot(v*t/eye_height,t,distant)
+            vs.append(xyz(x,d,z+(.35*m if distant else .035)))
+    return mesh(name,vs,[(2*k,2*k+1,2*k+3,2*k+2) for k in range(len(real)-1)],mat,True)
+
+
+way(road,8.6,'Road bed',bd._fade(surface('Arcén','b9a582',.95),mist,low_sky),False)
+for v in way(road,6.6,'Farm lanes',bd._fade(surface('Carretera','8d8782',.9),mist,low_sky),False).data.vertices:
+    v.co.z += .02
+way(far_road,7.4,'Valley • Carretera',material('Arcén'),True)
+
+surface('Ventana','4b4a45',.4)
+surface('Farola','565a50',.6)
+for name,glow in (('Ventana',dict(night=3.4,dusk=3.,dawn=1.1,evening=.45,day=0.)),
+                  ('Farola',dict(night=5.6,dusk=4.6,dawn=1.4,evening=.35,day=0.))):
+    bs = material(name).node_tree.nodes['Principled BSDF']
+    bs.inputs['Emission Color'].default_value = color('ffb765')
+    for f,phase in moments:
+        key(bs.inputs['Emission Strength'],'default_value',glow[phase],f)
+
+
+def casa(b, at, p, q, w, l, eave, ridge, turn=0., wall='f4ecdd', roof='a8664a', lit=0, hip=0.):
+    """A house in real metres, p to the right of `at` and q behind it. The ridge runs along w."""
+    x, d, z, m = at
+    c, s, back = cos(turn), sin(turn), lean(d)
+    def corner(u, v, h):
+        v, w = (q+u*s+v*c)*m, p+u*c-v*s
+        return x+w*m, d+v*cos(back)+h*m*sin(back), z+h*m*cos(back)-v*sin(back)
+    def loop(a, e, h):
+        return [corner(-a/2,-e/2,h),corner(a/2,-e/2,h),corner(a/2,e/2,h),corner(-a/2,e/2,h)]
+    rings(b,[loop(w,l,-3.),loop(w,l,eave)],wall)
+    e = loop(w+.9,l+.9,eave-.2)
+    r = [corner(-w/2-.45+hip,0,ridge),corner(w/2+.45-hip,0,ridge)]
+    b.face([e[0],e[1],r[1],r[0]],roof)
+    b.face([e[2],e[3],r[0],r[1]],roof)
+    for (i,j,o),side in zip(((1,2,1),(3,0,0)),(1,-1)):
+        if hip:
+            b.face([e[i],e[j],r[o]],roof)
+        else:
+            u = side*(w/2+.02)
+            b.face([corner(u,-side*l/2,eave),corner(u,side*l/2,eave),corner(u,0,ridge-.2)],wall)
+    for j in range(lit):
+        u = ((j+.5)/lit-.5)*w*.84
+        low, high = .45*eave, min(.45*eave+1.6,eave-.4)
+        b.face([corner(u+a,-l/2-.08,h) for a,h in ((-.6,low),(.6,low),(.6,high),(-.6,high))],'Ventana')
+
+
+# A whitewashed cortijo around its courtyard, with a dovecote, sheds and a pair of cypresses.
+def cortijo(name, u, t, power):
+    x, d, z, m = spot(u,t)
+    m *= .8
+    at = x, d, z, m
+    b = city_parts()
+    casa(b,at,0,14,34,10,7.6,11.,0.,lit=6)
+    casa(b,at,-15,1,26,8,4.8,7.6,pi/2)
+    casa(b,at,15,1,26,8,4.8,7.6,pi/2)
+    casa(b,at,-15,-11.6,8.4,1.2,4.8,6.6)
+    for p,w in ((-6.6,9.),(6.6,9.)):
+        b.block(x+p*m,d-11.7*m,z+1.2*m,w*m,.7*m,3.6*m,'f4ecdd')
+    for p in (-2.4,2.4):
+        b.block(x+p*m,d-11.9*m,z+2.4*m,1.3*m,1.2*m,6.*m,'f4ecdd')
+    b.block(x,d-11.9*m,z+5.6*m,6.6*m,1.3*m,1.2*m,'a8664a')
+    b.block(x-15*m,d-12.4*m,z+2.*m,1.7*m,.2*m,3.*m,'Ventana')
+    b.block(x+15*m,d-12.*m,z+2.*m,2.6*m,.3*m,3.4*m,'5f4a38')
+    casa(b,at,31,10,22,12,5.2,8.6,-.12,'e9d9bd','a65a3c')
+    casa(b,at,-14.5,17,6.6,6.6,12.4,15.4,0.,hip=3.6,lit=1)
+    bd.veil(b,air(d),0.,low_sky).draw(name,0,0,0)
+    for p,q,h in ((22.6,-9,13.),(25.4,-10.5,11.),(-22.5,6,12.)):
+        cypress = xyz(x+p*m,d+q*m,z)
+        loops = [[cypress+(across*cos(a)+depth*sin(a))*r*m+up*f*h*m for a in (k*pi/3 for k in range(6))]
+                 for f,r in ((.05,.5),(.25,1.25),(.6,1.05),(1.,.06))]
+        for a,c in zip(loops,loops[1:]):
+            for k in range(6):
+                near_trees.face([a[k],a[(k+1)%6],c[(k+1)%6],c[k]],oak+k%2)
+    lamp(name,xyz(x+1.5*m,d-15.*m,z+5.4*m),power,.12,'ffb768')
+
+
+cortijo('Cortijo',-5.5,2.8,34.)
 if not portrait:
-    for x,d,count in ((34.6,19.6,23),(37.7,23.6,9),(44.6,26.5,12),(48.1,21.2,20),
-                      (-42.1,27.1,13),(-39.4,19.6,21),(-48.1,30.1,32)):
-        shelterbelt(x,d,1.04,count,.254,1.07)
-clumps.flush('Lowland windbreak')['breeze'] = .14
-rng.setstate(field_state)
+    cortijo('Finca',14.6,2.72,34.)
+near_trees.flush('Lowland windbreak')['breeze'] = .14
 
-# Gravel lanes follow the rectangular parcels to the barns.
-lanes = Batch([veiled(surface('Farm track','ab966f',texture=('64583b',(.8,1,1),.01)))])
-
-
-def lane(x, d, u, v, half_width):
-    edge = (depth*(u-x) - across*(v-d)).normalized() * half_width
-    p, q = plain(x,d,-.042), plain(u,v,-.042)
-    lanes.face([p-edge, q-edge, q+edge, p+edge], 0)
-
-
-lane(-50,22.78,61,22.78,.106)
-for x, d in [(-30,24.44), (-15.57,25.3), (-5.3,23.49), (4.63,27.41), (11.6,24.42), (28.,25.4)]:
-    lane(x-.73*(d-22.78),22.78,x,d,.077)
-if not portrait:
-    lane(39.6,22.78,41.36,25.19,.08)
-lanes.flush('Farm lanes')
-
-# Barn gables and their lit windows break the horizontal bands at night.
-stead = Batch([veiled(surface('Farm limewash','c8b39a')),
-               veiled(surface('Farm tile','7c5241')), 'Amber',
-               veiled(surface('Farm doors','4b594d')),
-               veiled(surface('Farm brick','a4583c')), veiled(surface('Farm slate','4d5061'))])
+# A lorry on the way to the plain, and retinto cattle between the oaks.
+x, d, z, m = spot(3.75,2.91)
+b = city_parts()
+b.block(1.6,0,2.55,11.2,2.5,2.9,'f0ebe0')
+b.block(1.6,-1.27,2.3,11.2,.06,.5,'b8442f')
+b.block(-5.7,0,1.9,2.5,2.4,2.5,'b8442f')
+b.block(-5.95,-.02,2.45,2.1,2.44,.9,'2c3a48')
+b.block(.6,0,.95,13.,2.2,.4,'3a3b3d')
+for p in (-5.6,-2.4,4.6,5.9):
+    b.tube((p,-1.25,.5),(p,1.25,.5),.52,'2a2a2c',n=8)
+for p,mat in ((-7.,'Ventana'),(7.25,'b8442f')):
+    for q in (-.8,.8):
+        b.block(p,q,1.3,.12,.4,.3,mat)
+bd.put(b,'Camión',x,d,z+.05,-.055,haze=air(d),sky=low_sky,scale=m)
 
 
-def barn(x,d,w,wall=0,roof=1):
-    p = plain(x,d,-.05)
-    angle = .284*sin(x+d)
-    u = (across*cos(angle)+depth*sin(angle))*w
-    v = (depth*cos(angle)-across*sin(angle))*(w*.51)
-    h = up*(w*.247)
-    e = h*1.61
-    stead.face([p,p+u,p+u+h,p+h],wall)
-    stead.face([p+v+u,p+v,p+v+h,p+v+u+h],wall)
-    stead.face([p+u,p+u+v,p+u+v+h,p+u+.5*v+e,p+u+h],wall)
-    stead.face([p+v,p,p+h,p+.5*v+e,p+v+h],wall)
-    stead.face([p+h,p+u+h,p+u+.5*v+e,p+.5*v+e],roof)
-    stead.face([p+.5*v+e,p+u+.5*v+e,p+u+v+h,p+v+h],roof)
-    q = p + .41*u - .008*v
-    stead.face([q,q+.223*u,q+.223*u+.87*h,q+.87*h],3)
-    for t in (.09,.23,.731,.871):
-        q = p + t*u + .35*h - .03*v
-        stead.face([q,q+.064*u,q+.064*u+.28*h,q+.28*h],2 if t<.5 else 3)
+def cow(b, u, t, turn, coat, distant=None):
+    x, d, z, m = spot(u,t,distant)
+    m *= 1.4
+    c, s = cos(turn)*m, sin(turn)*m
+    def part(p, q, h, w, l, tall):
+        k = len(b.vs)
+        b.block(0,0,z+h*m,w,l,tall*m,coat)
+        b.vs[k:] = [(x+(a+p)*c-(e+q)*s,d+(a+p)*s+(e+q)*c,v) for a,e,v in b.vs[k:]]
+    part(0,0,1.05,1.9,.64,.74)
+    down = land.random() < .6
+    part(1.14,0,.6 if down else 1.4,.6,.32,.34)
+    part(.92,0,.86 if down else 1.22,.4,.3,.5)
+    for p in (-.76,.7):
+        for q in (-.2,.2):
+            part(p,q,.34,.16,.14,.72)
 
 
-for farm in [(-31.7,24.1,2.17),(-29.3,24.53,2.04),
-             (-18.44,25.83,1.69,4,5),(-16.57,25.12,2.89),(-13.51,26.61,1.6,0,5),
-             (-6.27,23.41,2.18),(-4.11,25.03,1.56,4,5),(3.61,27.31,2.12,4,5),
-             (10.19,24.17,2.96,4,1),(13.48,24.72,1.47,0,5),(26.8,25.21,2.84),(29.91,24.63,1.94,4,5)]:
-    barn(*farm)
-if not portrait:
-    barn(40.37,25.11,2.83,4)
-    barn(43.46,24.17,1.73,0,5)
-stead.flush('Far farmsteads')
+b = city_parts()
+for u0,t0,count,coat in ((-.1,2.66,6,'7d3f24'),(-10.6,2.8,6,'7d3f24'),(-10.3,3.2,5,'2b2624'),(-15.2,2.7,7,'2b2624')):
+    for j in range(count):
+        cow(b,u0+land.gauss(0,.55),t0*land.uniform(.92,1.08),land.uniform(-.5,.5)+pi*land.randrange(2),coat)
+bd.veil(b,.06,0.,low_sky).draw('Vacas retintas',0,0,0)
+
+
+# The castle hill with its white town, and smaller villages farther out.
+def pueblo(name, places, haze):
+    b = city_parts()
+    for u,t in places:
+        casa(b,spot(u,t,True),0,0,land.uniform(8,14),land.uniform(7,10),land.uniform(4.6,8.),land.uniform(8.6,11.4),
+             land.uniform(-.6,.6),land.choice(('f6efe1','efe4d0','f4ecdd','e8d6b8')),land.choice(('a8664a','96583f','b98460','a87353')),
+             land.randrange(3))
+    return bd.veil(b,haze,0.,low_sky).draw('Valley • '+name,0,0,0)
+
+
+def stand(parts, name, u, t, turn=0., sink=0., **options):
+    x, d, z, m = spot(u,t,True,loma(u,t)-sink)
+    options.setdefault('haze',air(d))
+    ob = bd.put(parts,name,x,d,z,turn,paint=True,sky=low_sky,scale=m,**options)
+    ob.rotation_euler = (Matrix.Rotation(-lean(d),3,across) @ ob.rotation_euler.to_matrix()).to_euler()
+
+
+pueblo('Pueblo blanco',[(6.35+land.gauss(0,1.1),1.065+.235*land.random()**1.1) for j in range(118)],.14)
+stand(bd.castle(33,64,wall='b98f66',style='fort'),'Castillo',6.4,1.03,.3,2.4,flood=.9,haze=.16)
+stand(bd.church(36,wall='c9a985',roof='redtile',cap='slate',head='pyramid',slim=1.25),'Santa María',5.2,1.17,.85,flood=.8,haze=.14)
+for u,t,count in ((-1.4,.34,15),(10.8,.36,18),(-12.2,.4,20),(15.6,.5,22),(-17.4,.32,16),(2.6,.22,12),(20.4,.3,14)):
+    pueblo('Aldea',[(u+land.gauss(0,46)*t/eye_height,t*land.uniform(.93,1.07)) for j in range(count)],air(106-72*(t/2.7)**.62))
+    stand(bd.church(27,wall='cream',roof='redtile',cap='slate',head='pyramid'),'Iglesia',u,t,.7,flood=.5)
+
+# Street lamps in the villages, along the road and at the farms on the plain.
+b = city_parts()
+for u,t in ([(6.3+land.gauss(0,1.2),1.04+.26*land.random()) for j in range(26)]
+            +[(a+(p-a)*k/3,b0+(q-b0)*k/3) for (a,b0),(p,q) in zip(far_road[1:],far_road[2:]) for k in range(3)]
+            +[(v+land.gauss(0,.5),w*land.uniform(.92,1.08)) for v,w in ((-1.4,.34),(10.8,.36),(-12.2,.4),(15.6,.5),(-17.4,.32),(2.6,.22),(20.4,.3)) for j in range(6)]
+            +[(land.uniform(-24,24),land.uniform(.05,.3)) for j in range(46)]+[(land.uniform(-24,24),land.uniform(.3,1.5)) for j in range(22)]):
+    x, d, z, m = spot(u,t,True)
+    r = max(.4*m,.021/lens.scale(d,z))
+    b.face([(x-r,d-.05,z+5*m-r),(x+r,d-.05,z+5*m-r),(x+r,d-.05,z+5*m+r),(x-r,d-.05,z+5*m+r)],'Farola')
+bd.veil(b,.25,0.,low_sky).draw('Valley • Farolas',0,0,0).visible_shadow = False
 
 group('09  •  Storage yard')
 block(2,0,.025,21.9,24.4,.13,'Aggregate')
@@ -821,8 +1084,17 @@ def beam(p,q,w,m=0):
     truss.face([p-edge,p+edge,q+edge,q-edge],m)
 
 
-def pylon(x,d,h):
-    ground = plain(x,d,-.05)
+def arms(h):
+    """Where the conductors hang on a pylon of this height, from its foot."""
+    side = across*.94-depth*.342
+    for i in range(3):
+        for sign in (-1,1):
+            yield side*sign*h*(.19 if i==1 else .14)+up*h*(.771-.119*i)
+    yield up*h*1.064
+
+
+def pylon(x,d,z,h,least=0.):
+    ground = xyz(x,d,z)
     side = across*.94-depth*.342
     cross = depth*.94+across*.342
     def rung(t,s,k):
@@ -832,30 +1104,47 @@ def pylon(x,d,h):
         for sign in (-1,1):
             for k in (-1,1):
                 p=rung(i/8,sign,k)
-                beam(p,rung((i+1)/8,sign,k),h*.0032)
-                beam(p,rung((i+1)/8,-sign,k),h*.0013)
-                beam(p,rung((i+1)/8,sign,-k),h*.0014)
-                beam(p,rung(i/8,-sign,k),h*.0013)
+                beam(p,rung((i+1)/8,sign,k),max(least,h*.0032))
+                beam(p,rung((i+1)/8,-sign,k),max(least*.5,h*.0013))
+                beam(p,rung((i+1)/8,sign,-k),max(least*.5,h*.0014))
+                beam(p,rung(i/8,-sign,k),max(least*.5,h*.0013))
     for i in range(3):
         p = ground+up*h*(.81-.119*i)
         for sign in (-1,1):
             end = p+side*sign*h*(.19 if i==1 else .14)
-            beam(p,end,.0037*h)
-            beam(p+up*.075*h,end,.0027*h)
-            beam(end,end-up*.039*h,.007*h,1)
-            yield end-up*.039*h
-    beam(ground+up*h*.942,ground+up*h*1.064,.004*h)
-    yield ground+up*h*1.064
+            beam(p,end,max(least,.0037*h))
+            beam(p+up*.075*h,end,max(least*.7,.0027*h))
+            beam(end,end-up*.039*h,max(least,.007*h),1)
+    beam(ground+up*h*.942,ground+up*h*1.064,max(least,.004*h))
+    for hook in arms(h):
+        yield ground+hook
 
 
+# The line runs from the substation across the plain and shrinks towards the pass. The first
+# pylon stands behind the farm, the others are painted. Conductors change over where the sky begins.
+sky_card = 1.075*lens.pivot
+far_truss = Batch([bd._fade(surface('Torre '+tone,tone,.5),mist,low_sky) for tone in ('57636f','3f454d')])
+near_truss = truss
 previous = None
-for x,d in [(-57,26),(-41,26),(-24.7,25),(-8.62,22),(6.02,21),(20,24),(35,26),(50,26),(65,25)]:
-    stations = list(pylon(x,d,6.21))
+for k in range(-1,17):
+    t = 1/(.339+.2*k)
+    x, d, z, m = spot(vanish-3.62*t,t)
+    distant = t < 2.12
+    if k < 0:
+        stations = [xyz(x,d,z)+q for q in arms(40*m)]
+    else:
+        truss = far_truss if distant else near_truss
+        stations = list(pylon(x,d,z,40*m,.012/lens.scale(d,z) if distant else 0.))
     if previous:
         for p,q in zip(previous,stations):
-            def wire(t):
-                return p.lerp(q,t)-up*(q-p).length*.18*t*(1-t)
-            for k in range(18):
-                beam(wire(k/18),wire((k+1)/18),.0055)
+            def wire(f):
+                return p.lerp(q,f)-up*(q-p).length*.1*f*(1-f)
+            for i in range(20):
+                a, b = wire(i/20), wire((i+1)/20)
+                mid = (a+b)/2
+                deep = (mid.dot(depth)-lens.d)*lens.c-(mid.z-lens.z)*lens.s
+                truss = far_truss if deep > sky_card else near_truss
+                beam(a,b,.0055 if deep < sky_card else .0062/lens.scale(mid.dot(depth),mid.z))
     previous = stations
-truss.flush('Powerlines')
+near_truss.flush('Powerlines')
+far_truss.flush('Valley • Powerlines')

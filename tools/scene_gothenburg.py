@@ -1,8 +1,17 @@
-"""Göteborg. The four masts of Viking, across Lilla Bommen from the opera quay."""
-from math import atan2, cos, exp, hypot, pi, radians, sin, sqrt
+"""Göteborg. The four masts of Viking, across Lilla Bommen from the opera quay.
+
+The camera looks north by west, about 348 degrees: the opera lies in the west and so on the left,
+Läppstiftet on the right. Behind them the panorama from the top of Läppstiftet is folded into the
+picture in its true order, from Masthugget (225 degrees) round to Backa (8 degrees). The river
+mouth, the Älvsborg bridge, the crane of Eriksberg and the church of Masthugget stand up to 85
+degrees left of the axis in reality, Karlatornet 41 and Ramberget 32.
+"""
+from math import atan2, cos, hypot, pi, radians, sin, sqrt
 from random import Random
 
-from mathutils import noise
+import bpy
+from mathutils import noise, Vector
+import numpy as np
 
 from city_districts import District
 from city_plots import tramway
@@ -13,6 +22,8 @@ from hillside import aim_camera, color, foliage, key, moments
 pitch, distance, target = 13.637, 163.81, 3.116
 angle = radians(pitch)
 aim_camera(xyz(0., -distance*cos(angle), target+distance*sin(angle)), pitch, 427.)
+import backdrop as bd    # measures the frame with the camera above
+lens = bd.Lens()
 sc['orbit_target'] = tuple(xyz(0., 0., target))
 
 # Along the starboard quay, from the river mouth towards the head of the basin.
@@ -20,7 +31,6 @@ origin, turn = (-2.061,-2.429), 18.719
 cs, sn = cos(radians(turn)), sin(radians(turn))
 city = Frame('Lilla Bommen', *origin, .0, turn)
 quay = .333
-tide = 23.419
 
 
 def world(x, d):
@@ -332,24 +342,6 @@ def rail(f,w,h,n,mat='White paint',wood=False):
 
 def linden(f,h,r,rng,close=False):
     street_linden(f,h,r,rng,close,name='Göteborg')
-
-
-def harbour():
-    tree = material('Fjord').node_tree
-    cold,warm = tree.nodes['Color Ramp'].color_ramp.elements
-    cold.color,warm.color = color('0f3453'),color('396685')
-    bs = tree.nodes['Principled BSDF']
-    bs.inputs['Roughness'].default_value = .114
-    bs.inputs['Metallic'].default_value = .273
-    tree.nodes['Bump'].inputs['Distance'].default_value = .014
-    def ripple(i,j):
-        x = (i-171)*.264
-        d = riverbank(x)+.147-(499-j)*.223
-        swell = .711*sin(.746*x+.681*d)+.417*cos(1.413*x-.841*d)
-        z = .0124*sin(1.076*x+3.781*d+swell)+.0071*cos(.947*x-5.894*d+.671*swell)
-        z += .0046*sin(.794*x+11.718*d+swell)
-        return xyz(x,d,z)
-    grid_mesh('Göta älv',342,499,ripple,'Fjord')
 
 
 def curtain(f,lower,upper,z0,z1,mat,rng=None):
@@ -1036,115 +1028,270 @@ def shores():
         ensign(p.child(x,.461),1.829+.238*(j%2),.493)
 
 
-def riverbank(x):
-    basin = 7.643*exp(-((x+3.141)*.073)**2)+4.673*exp(-((x+2.611)*.213)**2)
-    return tide-.011-basin
+# --- Downriver and across the river ------------------------------------------------------
+# Land and water follow one curve to the horizon. Hisingen begins at Frihamnen and forms the
+# right-hand bank of the reach down to the sea, Masthugget and Majorna the left-hand bank.
+class Riverside(bd.City):
+    """A part of the town whose streets, trees and lamps end at a bank. The river itself is drawn below."""
+    def _river(self,*_):
+        pass
+
+    def quay(self,bank):
+        """bank runs with the water on its right-hand side."""
+        way = bd._walk(bank,.9)
+        return self.river([(x+4.*v,d-4.*u) for x,d,u,v in way],8.)
 
 
-def grade(x,d):
-    t = max(.0,d-riverbank(x)-1.411)
-    channel = .037*exp(-((x+2.947)*.151)**2)
-    return .263-(.224+channel)*t+.163*sin(.531*x+.089*d)*min(1.,t*.108)
+hisingen = Riverside('Hisingen',1621,near=20.,far=104.,top=.412,level=.25,turn=.34,shrink=.42,
+                     cell=(6.7,5.3),storey=.31,pitch=.25,street=.48,haze=(.05,.5),paint=54.,start=19.6)
+majorna = Riverside('Majorna',1868,near=20.,far=104.,top=.412,level=.25,turn=-.41,shrink=.42,
+                    cell=(5.7,4.5),storey=.31,pitch=.25,street=.44,haze=(.05,.5),paint=54.,start=12.)
+veil = hisingen.haze
+stonework = (bd._matter('9c8a80',veil,.1,shade=.72,grain=2.3),
+             bd._matter('d5c6b8',veil,.1,shade=.86))
+sea_road = 56.5     # the modelled river ends here, the painted one starts a little nearer
 
 
-def hisingen():
-    """A low break in the hills leaves the yards and the flag halyards legible."""
-    rng = Random(1917)
-    rim = Frame('Frihamnen • kajmur')
-    trees = Frame('Valley • orchards of Hisingen')
-    road = Frame('Road bed')
-    for k in range(342):
-        x = (k-171)*.264
-        u = x+.264
-        a,b = riverbank(x),riverbank(u)
-        rim.face([(x,a,-.169),(u,b,-.169),(u,b,.266),(x,a,.266)],'Granite embankment')
-        rim.face([(x,a,.246),(u,b,.246),(u,b,.276),(x,a,.276)],'Zinc')
-        road.face([(x,a,.263),(u,b,.263),(u,b+1.517,.263),(x,a+1.517,.263)],'Pavement')
-        if k%5==0:
-            rim.box(x,a,.043,.151,.177,.359,'Tar')
-    grid_mesh('Valley • Hisingen',126,47,
-              lambda i,j: xyz((i-63)*.847,riverbank((i-63)*.847)+1.447+1.184*j,
-                              grade((i-63)*.847,riverbank((i-63)*.847)+1.447+1.184*j)-.039),
-              'Pavement')
-    # Low workshops along the piers and a mixture of rendered houses behind.
-    for i in range(12):
-        district = District(('Frihamnen' if i<2 else 'Valley • Hisingen')+' %d'%i,
-                            1735+i,.291+.037*i)
-        x = -41.134+rng.uniform(-.491,.877)
-        while x<41.137:
-            w = rng.uniform(2.746,4.362) if i else rng.uniform(3.463,5.218)
-            b = rng.uniform(1.579,2.261)
-            u = x+.5*w
-            x += w+rng.uniform(.221,.467)
-            d = riverbank(u)+3.641+i*3.437+rng.uniform(-.137,.163)
-            z = grade(u,d)-.443
-            low = exp(-((u+3.461)*.137)**2)
-            h = rng.uniform(1.121,1.913)+min(i,5)*.031-.587*low
-            if i==0:
-                h *= .66
-            wall = rng.choice(('sage','cream','redbrick','white','stone','blue'))
-            roof = rng.choice(('slate','zinc','tile','zinc','slate'))
-            district.house(u,d,z,w,b,h+.443,2 if h<1.289 else 3,wall,roof,
-                           radians(rng.uniform(-6.,6.)),style=rng.choice(('hip','flat','gable')),
-                           rise=rng.uniform(.239,.453),bays=5,dormers=False,
-                           chimneys=rng.randint(0,2))
-            if i>2 and rng.random()<.049 and abs(u+3.461)>8.361:
-                district.lantern(u,d,z+h+.317,rng.uniform(1.134,2.116),w*.169,
-                                 rng.choice(('redbrick','cream','white')),
-                                 rng.choice(('slate','copper')),dome=rng.random()<.371)
-            if rng.random()<.437:
-                f = trees.child(u+.397*w,d-.416*b,z+h*.747)
-                for j in range(6):
-                    a = j*2.399
-                    r = rng.uniform(.247,.491)
-                    f.lump(.461*cos(a),.391*sin(a),.761-.094*j,r,r,1.071*r,
-                           'Lime leaf %d'%rng.randint(1,4),rng,n=5)
-    for k in range(26):
-        x = -33.751+2.671*k
-        if abs(x+3.347)<6.496:
-            continue
-        t = trees.child(x,riverbank(x)+1.739,.461)
-        for j in range(7):
-            a = j*2.397
-            r = rng.uniform(.236,.479)
-            t.lump(.376*cos(a),.369*sin(a),.694-.103*j,r,r,r,
-                   'Birch leaf %d'%rng.randint(1,4),rng,n=5)
+def frihamnen(x):
+    return float(np.interp(x,(-4.6,-4.5,-3.4,-.6,4.,10.,17.,25.7,61.),
+                           (22.7,21.2,20.3,20.2,20.8,21.6,22.5,23.35,23.9)))
 
 
-def ridges():
-    # A very distant wooded ridge closes the notch in the estuary when the
-    # camera rises. Keep its crest well below the cranes and the mast tops.
-    surface('Far headland','8496ac',.887,texture=('657e9f',(1.1,1.4,1.7),.031))
-    haze(['Far headland'],32.,132.,.747)
-    def distant(i,k):
-        u,t = (i-341)*.103,k/7.
-        d = 148.91+7.431*t
-        relief = noise.fractal((u*.61,t,19.31),.846,2.13,4)
-        py = 1.827+.081*sin(.914*u)+.124*cos(.436*u)+.213*relief-3.146*(1.-t)**2
-        dz = (py*(distance+d*cos(angle))-focus*d*sin(angle))/(focus*cos(angle)+py*sin(angle))
-        return xyz(u*(distance+d*cos(angle)-dz*sin(angle))/focus,d,target+dz)
-    headland = grid_mesh('Valley • Bohuslän',682,7,distant,'Far headland')
-    headland.visible_shadow = False
-    tones = (('829dba','5277a5'),('456b86','354968'),('375c59','223c51'))
-    for j,(lit,shade) in enumerate(tones):
-        name = 'Bohuslän ridge %d'%j
-        surface(name,lit,.833,texture=(shade,(1.71,2.04,3.02),.056))
-        haze([name],18.,81.,.656-j*.089)
-        def vertex(i,k):
-            u = (i-361)*.103
-            t = k/14.
-            d = 81.157-j*6.113+t*9.846
-            low = 3.334*exp(-((u+2.691)*.153)**2)+.891*exp(-((u-15.446)*.229)**2)
-            shape = .137*sin(.616*u+j*.956)+.306*cos(.217*u+.923*j)
-            folds = noise.fractal((u*.57,t*1.771,7.13*j),.836,2.09,4)
-            texture = noise.fractal((u*3.147,4.27*t,3.291*j),.789,2.412,4)
-            py = 4.173-.416*j-low+shape+.213*folds+.077*texture
-            py -= (1.-t)**1.527*3.416
-            dz = (py*(distance+d*cos(angle))-focus*d*sin(angle))/(focus*cos(angle)+py*sin(angle))
-            x = u*(distance+d*cos(angle)-dz*sin(angle))/focus
-            return xyz(x,d,target+dz)
-        hills = grid_mesh('Valley • '+name,722,14,vertex,name)
-        hills.visible_shadow = False
+def strand(d):
+    """The right-hand bank, from Lindholmen past Eriksberg to the open skerries."""
+    return float(np.interp(d,(21.,23.,27.,32.,38.,45.,53.,62.,70.,80.,92.,106.),
+                           (-4.6,-4.55,-4.1,-3.6,-3.35,-3.4,-3.75,-4.2,-4.2,-3.4,-1.,3.)))
+
+
+def landing(d):
+    """The left-hand bank with the rock of Masthugget."""
+    return float(np.interp(d,(6.,12.5,16.4,19.6,23.,28.,34.,40.,45.,50.,55.,62.,71.,84.,95.,106.),
+                           (-64.,-36.,-27.,-22.6,-19.6,-16.4,-13.9,-11.8,-9.9,-8.9,-8.9,-9.7,
+                            -11.4,-14.6,-19.,-25.)))
+
+
+def level(d):
+    """The river. It leaves the flat of the harbour in a long bend, so that its reflections change slowly."""
+    run = [d+k for k in range(-9,10)]
+    return sum(hisingen.base(v)-.25*hisingen.size(v) for v in run)/len(run)
+
+
+def low_light(g):
+    """Water at a shallow angle: the low sky, streaks of wind and the path of the evening sun."""
+    at = g.node('NewGeometry').outputs['Position']
+    x,d = (g.node('VectorMath',at,tuple(xyz(*v)),operation='DOT_PRODUCT').outputs['Value']
+           for v in ((1.,0.,0.),(0.,1.,0.)))
+    def grain(u,v,detail):
+        spot = g.node('CombineXYZ',g.math('MULTIPLY',x,u),g.math('MULTIPLY',d,v)).outputs[0]
+        return g.node('TexNoise',spot,None,1.,detail,.6).outputs[0]
+    share = g.node('MapRange',d,20.,104.,0.,1.).outputs[0]
+    shine = g.math('ADD',g.math('MULTIPLY',share,.31),
+                   g.node('MapRange',grain(.19,.67,5.),.32,.68,.11,.47).outputs[0])
+    tones = []
+    for k in (0,1):
+        tone = g.node('RGB')
+        for frame,phase in moments:
+            use = color('2b5c78',dict(day=1.04,evening=.83,dawn=.71,dusk=.31,night=.12)[phase])
+            key(tone.outputs[0],'default_value',bd._low_sky(phase) if k else use,frame)
+        tones.append(tone.outputs[0])
+    body = g.node('Emission',g.blend(shine,*tones),1.)
+    # The sun stands over the river mouth in the evening. Its path breaks up on the swell.
+    ray = g.math('DIVIDE',g.math('MULTIPLY',g.math('SUBTRACT',x,lens.x),bd.focus/lens.c),
+                 g.math('SUBTRACT',d,lens.d))
+    side = g.daily({p: bd.sunrise if p=='dawn' else bd.sunset for p in bd.lighting})
+    off = g.math('DIVIDE',g.math('SUBTRACT',ray,side),2.3)
+    band = g.math('EXPONENT',g.math('MULTIPLY',g.math('MULTIPLY',off,off),-1.))
+    chop = g.node('MapRange',grain(1.4,4.1,2.),.49,.66,0.,1.).outputs[0]
+    gold = g.node('Emission',color('ffcf96'))
+    g.set(gold.inputs[1],g.math('MULTIPLY',g.math('MULTIPLY',band,chop),
+                                g.daily(dict(evening=1.5,dusk=.12,dawn=.9,day=.08,night=.03))))
+    air = g.node('Emission')
+    for frame,phase in moments:
+        key(air.inputs[0],'default_value',bd._air(phase,.4),frame)
+    haze = g.math('MULTIPLY',g.math('POWER',share,.75),.43)
+    lit = g.node('AddShader',body.outputs[0],gold.outputs[0])
+    return d, g.node('MixShader',haze,lit.outputs[0],air.outputs[0]).outputs[0]
+
+
+def harbour():
+    """The basin, the river and its long reach between the two banks."""
+    mat = material('Fjord')
+    tree = mat.node_tree
+    cold,warm = tree.nodes['Color Ramp'].color_ramp.elements
+    cold.color,warm.color = color('0f3453'),color('396685')
+    bs = tree.nodes['Principled BSDF']
+    bs.inputs['Roughness'].default_value = .114
+    bs.inputs['Metallic'].default_value = .273
+    tree.nodes['Bump'].inputs['Distance'].default_value = .014
+    # The far reach turns away from the lens and would mirror the ground beyond the horizon.
+    g = bd._Graph(mat)
+    out = tree.nodes['Material Output'].inputs['Surface']
+    d,sheen = low_light(g)
+    share = g.node('MapRange',d,17.,45.,0.,1.,interpolation_type='SMOOTHSTEP').outputs[0]
+    tree.links.new(g.node('MixShader',share,out.links[0].from_socket,sheen).outputs[0],out)
+    mat.cycles.emission_sampling = 'NONE'
+    def ripple(x,d):
+        swell = .711*sin(.746*x+.681*d)+.417*cos(1.413*x-.841*d)
+        z = .0124*sin(1.076*x+3.781*d+swell)+.0071*cos(.947*x-5.894*d+.671*swell)
+        return xyz(x,d,level(d)+z+.0046*sin(.794*x+11.718*d+swell))
+    grid_mesh('Göta älv',252,190,lambda i,j: ripple(-33.264+.264*i,-17.6+.223*j),mat)
+    def reach(i,j):
+        d = 24.3+(sea_road-24.3)*(j/98.)**1.13
+        a,b = landing(d)-.7,strand(d)+.7
+        return ripple(a+(b-a)*i/72.,d)-xyz(0.,0.,.02*(1.-j/98.))
+    grid_mesh('Göta älv • farled',72,98,reach,mat)
+    # The painted sheet runs on behind the bridge to the horizon.
+    far = surface('Distance • Göta älv','2b5c78',.3)
+    g = bd._Graph(far)
+    tree = far.node_tree
+    tree.links.new(low_light(g)[1],tree.nodes['Material Output'].inputs['Surface'])
+    far.cycles.emission_sampling = 'NONE'
+    def open_sea(i,j):
+        d = 43.+61.*(j/44.)**1.2
+        a = lens.reach(d)
+        return xyz((i/24.-.5)*2.*a,d,level(d)-.09*max(0.,1.-(d-43.)/24.))
+    sheet = grid_mesh('Valley • Rivö fjord',24,44,open_sea,far)
+    sheet.visible_shadow = False
+
+
+def embankment(label,route,lift=.02):
+    """Granite walls with a pale coping along the water."""
+    f = Frame(label)
+    for (a,b),(x,d) in zip(route,route[1:]):
+        k,q = hisingen.size(b),hisingen.size(d)
+        p,r = hisingen.base(b)+lift*k,hisingen.base(d)+lift*q
+        f.face([(a,b,level(b)-.23),(x,d,level(d)-.23),(x,d,r),(a,b,p)],stonework[0])
+        n = hypot(x-a,d-b)
+        u,v = -(d-b)/n,(x-a)/n
+        f.face([(a-.03*u,b-.03*v,p+.018*k),(x-.03*u,d-.03*v,r+.018*q),
+                (x+.17*q*u,d+.17*q*v,r+.018*q),(a+.17*k*u,b+.17*k*v,p+.018*k)],stonework[1])
+        f.face([(a-.03*u,b-.03*v,p-.04*k),(x-.03*u,d-.03*v,r-.04*q),
+                (x-.03*u,d-.03*v,r+.018*q),(a-.03*u,b-.03*v,p+.018*k)],stonework[1])
+
+
+def crag(label,x,d,z,rx,rd,h,seed,*,flat=.36,heath=.42,tone='b39d92',n=26,m=8):
+    """A bare granite back, split by the ice, with heather in the hollows. Also returns its slope."""
+    rng = Random(seed)
+    phase = rng.uniform(0.,50.)
+    def slope(r,a):
+        wide = 1.+.23*noise.noise((1.3*cos(a)+phase,1.3*sin(a),phase))+.09*noise.noise((4.1*cos(a),4.1*sin(a)+phase,.7))
+        fall = max(0.,(r-flat)/(1.-flat))
+        step = .1*noise.noise((3.1*r*cos(a)+phase,3.1*r*sin(a),r*2.3))+.06*noise.noise((7.*r*cos(a),7.*r*sin(a)+phase,1.9))
+        return x+rx*r*wide*cos(a),d+rd*r*wide*sin(a),z+h*(1.-1.18*fall**1.35+step*(1.-r**6))
+    points,faces,slots = [xyz(x,d,z+h)],[],[]
+    for j in range(1,m+1):
+        points.extend(xyz(*slope((j/m)**.8,2.*pi*(i+.5*(j%2))/n)) for i in range(n))
+    def tint(row):
+        return int(rng.random()<heath*(1.-row/m)*1.5)
+    for i in range(n):
+        faces.append((0,1+i,1+(i+1)%n))
+        slots.append(tint(0))
+    for j in range(1,m):
+        lo,hi = 1+(j-1)*n,1+j*n
+        for i in range(n):
+            k = (i+1)%n
+            pair = ((lo+i,hi+i,lo+k),(lo+k,hi+i,hi+k)) if j%2 else ((lo+i,hi+i,hi+k),(lo+i,hi+k,lo+k))
+            faces.extend(pair)
+            slots.extend(tint(j) for _ in pair)
+    mats = [bd._matter(tone,veil,.1,shade=.64,grain=3.1,bump=.04),bd._matter('75804f',veil,.1,shade=.66,grain=3.4)]
+    ob = mesh(label,points,faces,mats,False,slots)
+    ob.visible_shadow = not label.startswith('Valley ')
+    return ob,slope
+
+
+def karlatornet(h):
+    """Four slim shafts that turn by a quarter of a circle about two thirds of the way up."""
+    b = bd.city_parts()
+    skin = bd.facade('c3c9cb',.105,.098,pane=(.74,.64),frame='edf0ee',glass=('3a5266','a9c3d2'),
+                     lit=.3,haze=None)
+    side = ((-1.,-1.),(-.13,-1.),(-.13,-.8),(.13,-.8),(.13,-1.))
+    plan = [(u*cos(a)-v*sin(a),u*sin(a)+v*cos(a)) for a in (0.,.5*pi,pi,1.5*pi) for u,v in side]
+    heights = [0.,.3,.54]+[.54+.017*k for k in range(1,17)]+[.9,1.]
+    last = None
+    for z in heights:
+        t = min(1.,max(0.,(z-.54)/.272))
+        turn = .5*pi*t*t*(3.-2.*t)
+        w = .073*h*(1.-.17*abs(sin(2.*turn))-.05*t)
+        row = [(w*(x*cos(turn)-y*sin(turn)),w*(x*sin(turn)+y*cos(turn)),z*h) for x,y in plan]
+        for j in range(20) if last else ():
+            k = (j+1)%20
+            b.face([last[j],last[k],row[k],row[j]],'5b6b79' if j%5 in (1,2,3) else skin)
+        last = row
+    b.face(last,'8d979d')
+    b.block(0.,0.,1.008*h,.08*h,.08*h,.016*h,'aeb7bb')
+    for s in (-1,1):
+        b.block(s*.05*h,-.05*h,1.012*h,*([.011*h]*3),bd._spark('ff4a30',9.))
+    return b
+
+
+def kuggen(h):
+    """The cogwheel of Lindholmen. Each floor overhangs the one below, in six reds and a green."""
+    b = bd.city_parts()
+    reds = ('c8402f','a52b2a','dd6238','8d2431','e2794a','b8352c','7d9150')
+    n = 18
+    for j in range(5):
+        r,z = h*(.43+.035*j),.2*h*j
+        for k in range(n):
+            a,c,e = (2.*pi*(k+t)/n for t in (0.,.5,1.))
+            p,q,s = (r*cos(a),r*sin(a)),(1.1*r*cos(c),1.1*r*sin(c)),(r*cos(e),r*sin(e))
+            for m,(v,w) in enumerate(((p,q),(q,s))):
+                b.face([(*v,z),(*w,z),(*w,z+.2*h),(*v,z+.2*h)],
+                       'cool' if (k+j)%3==0 and m else reds[(3*k+2*j+m)%7])
+    b.face([(1.05*r*cos(2.*pi*k/n),1.05*r*sin(2.*pi*k/n),h) for k in range(n)],'8a4038')
+    b.block(0.,0.,1.05*h,.4*h,.4*h,.1*h,'d8d3cb')
+    return b
+
+
+def masthugg_church(h):
+    """Hand-made red brick and red tiles, a copper spire. The choir in the east faces the harbour."""
+    b = bd.city_parts()
+    w,l = .3*h,.62*h
+    b.block(0.,.06*h,.11*h,w,l,.22*h,'redbrick')
+    b.block(0.,-.13*h,.11*h,1.62*w,.2*h,.22*h,'redbrick')
+    for x,y,a,c in ((0.,.06*h,w,l),(0.,-.13*h,.2*h,1.62*w)):
+        along = l==c
+        def at(u,v,z):
+            return (x+u,y+v,z) if along else (x+v,y+u,z)
+        o = .54*a
+        for s in (-1,1):
+            face = [at(s*o,-.51*c,.21*h),at(s*o,.51*c,.21*h),at(0.,.51*c,.4*h),at(0.,-.51*c,.4*h)]
+            b.face(face if (s>0)==along else face[::-1],'redtile')
+        for s in (-1,1):
+            face = [at(-.5*a,s*.5*c,.215*h),at(.5*a,s*.5*c,.215*h),at(0.,s*.5*c,.39*h)]
+            b.face(face if (s<0)==along else face[::-1],'redbrick')
+    bd.lathe(b,0.,-.25*h,[(0.,.13*h),(.2*h,.13*h)],'redbrick',6,pi/6)
+    bd.lathe(b,0.,-.25*h,[(.2*h,.145*h),(.34*h,.01*h)],'redtile',6,pi/6)
+    for k in range(4):
+        for s in (-1,1):
+            bd._pane(b,0.,.06*h,s*.5*pi,.5*w+.004*h,(k-1.5)*.13*h,.05*h,.045*h,.12*h,'honey')
+    x,y,q = .235*h,.31*h,.175*h
+    bd._square(b,x,y,[(0.,q),(.74*h,.93*q),(.755*h,1.03*q),(.77*h,1.03*q)],'redbrick')
+    for k in range(4):
+        for u in (-.24,0.,.24):
+            bd._pane(b,x,y,.5*pi*k,.475*q,u*q,.57*h,.15*q,.12*h,'cool')
+    bd._square(b,x,y,[(.77*h,1.05*q),(.82*h,.66*q),(.98*h,.03*q)],'copper')
+    b.tube((x,y,.97*h),(x,y,1.03*h),.006*h,'Gold leaf',n=4)
+    return b
+
+
+def nya_alvsborg(w):
+    """The island fortress in the river mouth: low granite bastions round a square tower."""
+    b = bd.city_parts()
+    stone,ring = '9b9490',[]
+    for k in range(5):
+        a = 2.*pi*k/5.+.3
+        for r,o in ((.4,-.36),(.56,-.13),(.56,.13),(.4,.36)):
+            ring.append((r*w*cos(a+o),.72*r*w*sin(a+o)))
+    for (x,y),(u,v) in zip(ring,ring[1:]+ring[:1]):
+        b.face([(x,y,0.),(u,v,0.),(.94*u,.94*v,.17*w),(.94*x,.94*y,.17*w)],stone)
+    b.face([(.94*x,.94*y,.17*w) for x,y in ring],'8c8f6d')
+    for x,y,l in ((-.2,.05,.3),(.24,.09,.24),(.04,-.13,.2)):
+        b.block(x*w,y*w,.22*w,l*w,.09*w,.12*w,'e8d9b6')
+        bd.frieze(b,x*w,y*w,[(.275*w,(l+.02)*w,.11*w),(.35*w,l*w,.012*w)],'a3503b')
+    bd._square(b,-.02*w,.1*w,[(.1*w,.17*w),(.5*w,.16*w)],stone)
+    bd._square(b,-.02*w,.1*w,[(.5*w,.18*w),(.57*w,.09*w)],'slate')
+    bd.lathe(b,-.02*w,.1*w,[(.56*w,.035*w),(.65*w,.035*w),(.72*w,.005*w)],'slate',6)
+    return b
 
 
 def hammerhead(p,h,rng):
@@ -1180,12 +1327,168 @@ def hammerhead(p,h,rng):
     p.lump(.371*h,.0,1.011*h,.027,.027,.031,'Signal red',n=6)
 
 
-def dockyards():
+def north_shore():
+    """Frihamnen and Ringön on the quay, Lindholmen at the bend and Kvillebäcken behind them."""
     rng = Random(1911)
-    for x,h,a in ((-24.617,4.717,143.),(-20.133,3.891,26.),(-13.334,4.676,-21.),
-                  (-10.814,4.031,-14.),(-8.531,3.484,23.)):
-        f = Frame('Frihamnen • kranar',x,riverbank(x)+.917,.269,a)
-        hammerhead(f,h,rng)
+    front = [(x,frihamnen(x)) for x in (-4.6,-4.5,-4.1,-3.4,-2.,-.6)]
+    front += [(1.4+1.9*k,frihamnen(1.4+1.9*k)) for k in range(20)]
+    embankment('Frihamnen • kajmur',[(strand(d),d) for d in range(56,22,-2)]+front)
+    embankment('Valley • Eriksberg • kajmur',[(strand(d),d) for d in range(104,55,-2)])
+    hisingen.quay([(strand(d),d) for d in range(104,22,-3)]+front)
+    paving = bd._matter('aa9d92',veil,.1,shade=.82,grain=.8,pools=.5)
+    def ground(i,j):
+        s,t = i/46.,j/26.
+        x = -4.55+46.*s**1.5
+        d = frihamnen(x)+t*(56.-frihamnen(x))
+        x += (strand(d)+4.55)*(1.-s)**4
+        return xyz(x,d,hisingen.ground(x,d)-.035)
+    grid_mesh('Northern shore',46,26,ground,paving)
+    def mark(i,j):
+        d = 45.+61.*j/30.
+        a = strand(d)
+        x = a+(lens.reach(d)+3.-a)*i/20.
+        return xyz(x,d,hisingen.ground(x,d)-.14*hisingen.size(d))
+    grid_mesh('Valley • Hisingen • mark',20,30,mark,paving).visible_shadow = False
+    # The pier behind the stern of Viking, with its sheds and one of the last luffing cranes.
+    f = Frame('Frihamnen • pir',1.43,18.03,.0,-3.)
+    f.box(.0,.0,-.17,2.31,5.1,.86,'Granite embankment')
+    f.box(.0,.0,.263,2.38,5.17,.034,'Pale courses')
+    for x,d,l in ((-.36,.41,1.94),(-.36,-1.55,1.53)):
+        q = f.child(x,d,.28)
+        q.box(.0,.0,.21,.93,l,.42,'Market brick')
+        q.prism([(-.49,.41),(.49,.41),(.0,.63)],-.5*l,l,'Market brick')
+        for s in (-1,1):
+            q.face([(.0,-.53*l,.665),(s*.53,-.53*l,.4),(s*.53,.53*l,.4),(.0,.53*l,.665)][::s],'Grey seams')
+        for k in range(5):
+            panel(q,(k-2)*.171,-.5*l-.006,.17,.117,.24,'Maroon' if k%2 else pane(rng,True))
+    for k in range(8):
+        f.box(1.08,-2.2+.63*k,.31,.06,.06,.09,'Cast iron')
+    for x,d,h,a in ((2.27,17.2,2.43,-17.),(10.37,22.7,2.63,-21.)):
+        hammerhead(Frame('Frihamnen • kranar',x,d,.27,a),h,rng)
+    put = hisingen.put
+    put(karlatornet(4.35),-.13,44.6,.52,name='Karlatornet')
+    for name,x,d,h,w,tone in (('Cassiopeja',-1.03,46.9,2.21,.55,'c9bfb0'),('Auriga',.79,47.6,1.79,.5,'a9b2b7'),
+                              ('Virgo',-1.81,45.1,1.27,.57,'b98a72')):
+        put(bd.skyscraper(h,w,.84*w,style='fins' if h>1.6 else 'stone',tone=tone,pitch=.115,
+                          storey=.11,podium=False),x,d,.52,name='Karlastaden • '+name)
+    put(kuggen(.63),-2.77,33.4,.3,name='Lindholmen • Kuggen',haze=.08)
+    put(bd.gantry(1.31,1.47,tone='e2641a',trolley='f3efe6'),-2.79,50.3,-.53,name='Eriksbergskranen',haze=.1)
+    # Backa kyrka: whitewashed, the choir on the right, a pyramid on the tower.
+    put(bd.church(2.33,1,wall='white',roof='5b4a4c',cap='4a4d57',head='pyramid',storeys=2),
+        9.17,30.7,-1.31,name='Backa kyrka',haze=.07,flood=.45)
+    hisingen.reserve(8.9,27.6,3.9,4.1)
+    for k in range(13):
+        hisingen.tree(7.31+.29*k+.21*(k%2),29.3-1.27*(k%3),.27+.05*(k%4))
+    for x,d,h in ((19.4,46.,1.72),(21.3,48.1,1.72),(23.2,50.2,1.72)):
+        put(bd.skyscraper(h,1.9,.42,style='slab',tone='d9cdbb',pitch=.14,storey=.145),x,d,.2,name='Backa • lameller %d'%x)
+    blocks = Random(1919)
+    def quarters(x,d):
+        if d<25.4 or (x>14. and d<32.):
+            return 'industry'
+        if x<6.:
+            return 'quarter' if d<37. else blocks.choice(('villas','villas','copse'))
+        if d<37.:
+            return blocks.choice(('quarter','quarter','villas','park'))
+        return blocks.choices(('quarter','villas','estate','copse'),
+                              (max(.0,7.-.1*d),3.,1.2,max(.3,.06*d-1.6)))[0]
+    hisingen.fill(quarters,walls=('efe3cd','dcbf93','c98463','e9e0d6','b4593f','cfc6bb','b7bfb8','f3ead9'),
+                  roofs=('8c4334','4a4f59','a2543f','5b606a','3f434d','7a3c33'),
+                  roof=('hip','gable','flat'),floors=(3,4,4,5),slabs=(5,6,8),leafy=.6,lamps=0,lit=.31,
+                  trees=('33513a','4b6b3c','2b4634','66813f'),
+                  where=lambda x,d: x>strand(d)-.6 and d>frihamnen(x)-.6)
+    hisingen.stats()
+
+
+def south_shore():
+    """Masthugget with its church on the rock, the ferries to Denmark and the wooden Majorna."""
+    embankment('Masthuggskajen • kajmur',[(landing(d),d) for d in range(12,57,2)])
+    embankment('Valley • Majnabbe • kajmur',[(landing(d),d) for d in range(56,105,2)])
+    majorna.quay([(landing(d),d) for d in range(9,105,3)])
+    paving = bd._matter('aa9d92',veil,.1,shade=.82,grain=.8,pools=.5)
+    majorna.hill(-22.,47.,9.,.93,8.).hill(-13.1,51.,3.3,.72,5.)
+    def ground(i,j):
+        d = 12.+44.*j/30.
+        b = landing(d)
+        x = b-(lens.reach(d)+5.+b)*i/18.
+        return xyz(x,d,majorna.ground(x,d)-.035)
+    grid_mesh('Shore',18,30,ground,paving)
+    def mark(i,j):
+        d = 45.+61.*j/30.
+        b = landing(d)
+        x = b-(lens.reach(d)+3.+b)*i/20.
+        return xyz(x,d,majorna.ground(x,d)-.14*majorna.size(d))
+    grid_mesh('Valley • Majorna • mark',20,30,mark,paving).visible_shadow = False
+    x,d = -10.35,50.2
+    z = majorna.base(d)
+    _,slope = crag('Masthugget • berget',x,d,z-.1,2.05,2.9,1.41,1914)
+    majorna.reserve(x,d,3.5,4.7)
+    bd.put(masthugg_church(1.87),'Masthuggskyrkan',x-.31,d+.1,z+1.21,.41,haze=.1,flood=.4)
+    for k in range(23):
+        majorna.trees.append((*slope(.7+.07*(k%4),1.35+.163*k),.15+.04*(k%3)))
+    majorna.put(bd.column(1.43,tone='a89c94',figure='4c6a62'),-14.1,49.4,name='Sjömanstornet',haze=.16)
+    # The ferry to Frederikshavn lies along the quay, another one is on her way out.
+    majorna.put(bd.skyscraper(.74,2.9,.7,style='ribbon',tone='ece8e0',pitch=.16,storey=.18,podium=False),
+                -19.3,25.6,1.05,name='Danmarksterminalen')
+    ferry = dict(hull='f4f1ea',tone='fbf9f4')
+    bd.put(bd.ship(3.5,'ferry',**ferry),'Stena Danica',-17.05,25.4,level(25.4),1.03,haze=.05)
+    bd.put(bd.ship(2.7,'ferry',**ferry),'Stena Jutlandica',-7.63,37.1,level(37.1),2.35,haze=.07)
+    for u,d,l,turn in ((-9.9,33.,.47,.5),(-5.1,30.4,.51,2.7),(-6.9,45.,.4,.3),(-4.2,41.,.4,2.2)):
+        bd.put(bd.ship(l,'sail'),'Segelbåt',u/lens.scale(d,level(d)),d,level(d),turn,haze=.06)
+    streets = Random(1870)
+    def quarters(x,d):
+        return 'industry' if x>landing(d)-2.6 and d<31. else streets.choices(('old','villas','copse','park'),
+                                                                            (5.,2.4,max(.3,.05*d-1.1),.7))[0]
+    majorna.fill(quarters,walls=('f0d58e','dfae5f','d3d7ad','f3e6cb','bf5f4d','c9b48e','e9c9a8','aebfae'),
+                 roofs=('8c4334','4f3936','454a54','9a4f3c','3a3e46','6d5a52'),roof=('gable','hip'),old=('gable',),floors=(3,3,3),
+                 leafy=.85,lamps=0,lit=.31,trees=('33513a','4b6b3c','2b4634','66813f'),
+                 where=lambda x,d: x<landing(d)+.6)
+    majorna.stats()
+
+
+def bohus(w):
+    """The border fortress on its rock, with the thick round tower that is called Fars hatt."""
+    b = bd.city_parts()
+    for x,y,l,q in ((0.,-.3,1.,.07),(0.,.3,1.,.07),(-.47,0.,.07,.6),(.47,0.,.07,.6)):
+        b.block(x*w,y*w,.13*w,l*w,q*w,.26*w,'bfb2a3')
+    for x,y,r,h in ((.07,.04,.17,.62),(-.47,-.3,.1,.36),(.47,-.3,.1,.33),(.47,.3,.09,.3)):
+        bd.lathe(b,x*w,y*w,[(0.,1.12*r*w),(.8*h*w,r*w),(h*w,r*w)],'cbbfb0',14)
+        bd.lathe(b,x*w,y*w,[(h*w,1.08*r*w),((h+.45*r)*w,.05*r*w)],'6c5f5e',14)
+    return b
+
+
+def outer_reach():
+    """The bridge, the skerries and the open Kattegat, all of it on the painted sky."""
+    def at(u,d):
+        return u/lens.scale(d,level(d)),d,level(d)
+    x,d,z = at(-4.53,62.)
+    bd.put(bd.bridge(6.5,2.31,'suspension',width=.25,tone='5f9a80',deck=.45),'Älvsborgsbron',
+           x,d,z,-.2,haze=.15,paint=True)
+    for k,(u,d,w,h) in enumerate(((-5.62,88.,.95,.16),(-5.05,97.,1.7,.2),(-3.72,79.,1.5,.17),(-3.05,86.,1.5,.3),
+                                  (-4.31,100.,1.3,.2),(-6.31,82.,1.3,.26),(-2.61,95.,2.2,.42),(-6.8,98.,2.4,.35),
+                                  (-7.9,93.,2.6,.45),(-3.45,99.,1.2,.23))):
+        x,d,z = at(u,d)
+        crag('Valley • skerry %d'%k,x,d,z-.03,w,.6*w,h,41+k,flat=.2,heath=.25,tone='c0a79c',n=14,m=5)
+    x,d,z = at(-3.72,78.7)
+    bd.put(nya_alvsborg(1.27),'Nya Älvsborg',x,d,z+.13,.2,haze=.27,paint=True)
+    x,d,z = at(-5.62,88.)
+    bd.put(bd.lighthouse(.83),'Skärgårdsfyr',x,d,z+.1,haze=.22,paint=True)
+    x,d,z = at(-4.63,92.)
+    bd.put(bd.ship(1.35,'container',hull='2f5878'),'Containerfartyg',x,d,z,3.,haze=.3,paint=True)
+    # Wooded rock on every side, and the opening to the sea between them.
+    bd.hills('Bohuslän',[(-24,.9),(-17,1.2),(-12,.85),(-9.7,.4),(-8.7,-.7),(-2.4,-.7),(-1.5,.35),(1,.7),(5,1.),
+                         (9,1.25),(12.7,1.55),(16,1.2),(20,1.6),(24,1.5)],152.,.4135,haze=.6,seed=5)
+    ridge = bd.hills('Angered',[(-24,.6),(-19,.95),(-14.5,.7),(-11,.45),(-8.9,.1),(-8.2,-.8),(-2.1,-.8),(-1.3,.2),
+                                (2,.4),(6,.55),(9.4,.8),(11.6,1.05),(13.4,.7),(15.7,.9),(19,1.15),(22,.95),(25,1.)],
+                     114.,.4155,haze=.36,woods=('35523f','6a7f4c'),seed=8)
+    bd.hills('Ramberget',[(-24,1.5),(-20.5,1.95),(-17.2,1.75),(-14.4,2.05),(-12.1,1.3),(-9.2,.4),(-7.6,.1),(-7.,-.9),(-2.75,-.9),
+                          (-2.45,.45),(-1.7,.5),(-.7,.62),(.05,.85),(.55,1.4),(1.1,1.72),(1.9,1.83),(2.8,1.77),(3.7,1.5),
+                          (5.1,1.),(7.3,.6),(10,.45),(16,.55),(24,.5)],
+             67.,.4245,haze=.17,woods=('2a4635','587040'),rock=('b39e92','877a7b'),treeline=.95,rugged=.42,
+             spread=3.6,canopy=.09,seed=3)
+    bd.put(bohus(1.5),'Bohus fästning',*ridge.crest(11.6),.25,haze=.35,flood=.4,paint=True)
+    for k,u in enumerate((17.3,18.,18.7,19.6,20.3)):
+        bd.put(bd.skyscraper(.62+.13*(k%2),1.15,.3,style='slab',tone='d9cdbb',pitch=.17,storey=.15),
+               'Hammarkullen %d'%k,*ridge.crest(u),.1,haze=.36,paint=True)
 
 
 def parasol(f,rng,r,cloth):
@@ -1396,7 +1699,7 @@ def lift_bridge():
             if a>2.:
                 for x in (6.11,10.166):
                     h = z+(x-a)/(b-a)*(t-z)
-                    p.box(x,s*.916,h*.5-.037,.246,.281,h+.111,'Quay concrete')
+                    p.box(x,s*.916,h*.5-.327,.246,.281,h+.691,'Quay concrete')
         if a<.0 and b<.0:
             p.box(-6.314,.0,.407,.271,2.237,.914,'Quay concrete')
     for j in range(16):
@@ -2015,9 +2318,9 @@ viking()
 group('13  •  Hamnfärjan')
 alvsnabben()
 group('14  •  Hisingen')
-hisingen()
-ridges()
-dockyards()
+north_shore()
+south_shore()
+outer_reach()
 group('15  •  Bommens kaj')
 harbour_houses()
 offices()
@@ -2034,3 +2337,15 @@ city_front()
 streets()
 square()
 finish()
+
+# Houses of the old town that stand more than a block outside the picture.
+for ob in [ob for ob in sc.objects if ob.name.startswith('Stadskärnan') and ob.type=='MESH']:
+    side = []
+    for corner in ob.bound_box:
+        x,y,z = ob.matrix_basis@Vector(corner)
+        x,d = bd.C*x-bd.S*y,bd.S*x+bd.C*y
+        u,top = lens.see(x,d,z)
+        k = lens.scale(d,z)
+        side.append((u/k,24.6/k,(top-1.03)*lens.rise/k))
+    if min(x-w for x,w,_ in side)>6. or min(-x-w for x,w,_ in side)>6. or min(v for *_,v in side)>6.:
+        bpy.data.objects.remove(ob)

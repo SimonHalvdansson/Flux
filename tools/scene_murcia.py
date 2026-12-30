@@ -1,17 +1,21 @@
-"""Murcia. The limestone towers and carved altarpiece of Plaza Belluga."""
-from math import atan2, ceil, cos, exp, hypot, pi, radians, sin, sqrt
-from random import Random
+"""Murcia. The limestone towers and carved altarpiece of Plaza Belluga.
 
-from mathutils import noise
+The front looks west-south-west (246 degrees) and stands turned by 22 degrees, so the camera looks
+due east. North is on the left, with the bell tower. The Segura comes from the right.
+"""
+from math import atan2, cos, pi, radians, sin, sqrt
+from random import Random
 
 from city_districts import District
 from country_homes import Frame, finish, haze, leaf
-from hillside import aim_camera, color, focus, foliage, key, moments
+from hillside import aim_camera, color, foliage, key, moments
 
 pitch, distance, target = 13.476, 211.437, 4.171
 angle = radians(pitch)
 aim_camera(xyz(0., -distance*cos(angle), target+distance*sin(angle)), pitch, 467.)
 sc['orbit_target'] = tuple(xyz(0., 0., target))
+import backdrop as bd
+
 origin, turn = (.874,.319), 21.986
 cs, sn = cos(radians(turn)), sin(radians(turn))
 high = .131
@@ -22,6 +26,11 @@ tower = church.child(-4.197,6.061,name='Torre de la Catedral')
 
 def world(x, d):
     return origin[0]+cs*x-sn*d, origin[1]+sn*x+cs*d
+
+
+def edge(x):
+    """Depth at which the turned old town ends and the city behind it begins."""
+    return min(16.2+.404*x,12.2)
 
 
 def ashlar(name, warm, cool, mortar, frame, course, brick=False):
@@ -806,7 +815,7 @@ def retablo_crown():
 
 def square():
     grid_mesh('Road bed',32,36,
-              lambda i,j:xyz((i-16)*4.1875,26.137-(36-j)*3.977,high),'Pavement')
+              lambda i,j:xyz((i-16)*4.1875,edge((i-16)*4.1875)-(36-j)*3.977,high),'Pavement')
     for i in range(8):
         width = 10.413-.14*i
         d = -1.571+i*.107
@@ -1214,114 +1223,9 @@ def cafe_fronts():
             panel(end,.0,-.477,-.137,.357,.076,cloth)
 
 
-def elevation(py,d):
-    """Convert a desired skyline elevation into the level of the distant land."""
-    return target+(py*(distance+d*cos(angle))-focus*d*sin(angle))/(
-        focus*cos(angle)+py*sin(angle))
-
-
-def grade(x,d):
-    start = 26.137
-    t = min(1.,max(.0,(d-start)/36.))
-    k = focus/(distance+start*cos(angle)-(high-target)*sin(angle))
-    low = ((high-target)*cos(angle)+start*sin(angle))*k
-    u = x*focus/(distance+d*cos(angle))
-    p = 1.333+.371*sin(.431*u+.039*d)-.484*exp(-((u+2.133)*.196)**2)
-    py = (1.-t)*low+t*p
-    return elevation(py,d)+t*(.141*sin(.69*x+.917*d)+.123*cos(.71*x-.47*d))
-
-
-def carrascoy():
-    """Ochre ridges folding down to orchard country."""
-    for i,name,base,tone,d,level in (
-            (0,'Huerta','97a05c','4a7134',83.,3.039),
-            (1,'Cresta del Gallo','a89275','665e53',114.,3.576),
-            (2,'Sierra de Carrascoy','978292','79657b',157.,4.131)):
-        surface(name,base,.851,texture=(tone,(1.341,1.276,1.46),.094))
-        haze([name],27.,d+13.,.271+.114*i)
-        def fold(a,b):
-            u = (a/572.-.5)*74.
-            t = 1.-b/21.
-            depth = d-23.67*t+1.396*sin(u*.714+1.134*t)
-            w = u+1.673*t+.451*cos(3.17*t+u*.456)
-            broad = .479*sin(.276*w+i*1.674)+.296*cos(.659*w-i*1.547)
-            dip = exp(-((u+2.38)*.253)**2)
-            crag = noise.fractal((w*1.417,3.391*t,4.273*i),.874,2.17,4)
-            grain = noise.noise((w*8.347,11.73*t,1.717*i))
-            py = level-.793*dip+(broad+.181*crag+.049*grain)*(1.-.541*dip)
-            py -= 1.379*t+3.156*t*t
-            z = elevation(py,depth)
-            x = u*(distance+depth*cos(angle)-(z-target)*sin(angle))/focus
-            return xyz(x,depth,z)
-        ridge = grid_mesh('Valley • %s'%name,572,21,fold,name)
-        ridge.visible_shadow = ridge.visible_diffuse = ridge.visible_glossy = False
-
-
-def la_huerta():
-    rng = Random(825)
-    def bank(i,j):
-        x,d = (i-87)*.871,26.129+j*.941
-        return xyz(x,d,grade(x,d))
-    grid_mesh('Valley • Vega Media',174,84,bank,'Huerta')
-    far = Frame('Valley • Barracas')
-    for j in range(10):
-        dist = 29.731+4.313*j
-        block = District('Valley • Segura %d'%j,1472+j,.281+j*.044)
-        x = -61.571+rng.uniform(-1.814,1.771)
-        while x<60.:
-            w,b = rng.uniform(1.263,3.417),rng.uniform(1.474,2.394)
-            u,d = x+.5*w,dist+rng.uniform(-.459,.581)
-            gap = rng.uniform(.327,.821+.197*j)
-            x += w+gap
-            z = grade(u,d)-.789
-            h = rng.uniform(1.759,3.353)-.065*j
-            style = rng.choice(('hip','flat','gable','flat','hip'))
-            wall = rng.choice(('cream','rose','ochre','white','stone','white'))
-            roof = rng.choice(('tile','redtile','tile','redtile','zinc'))
-            block.house(u,d,z,w,b,h,3,wall,roof,rng.uniform(-.231,.177),
-                        style=style,rise=rng.uniform(.29,.471),bays=max(3,round(w*1.66)),
-                        chimneys=rng.randint(0,1),dormers=False)
-            if rng.random()<.718:
-                p = far.child(x-gap*.5,d,grade(x,d)-.273)
-                kind = rng.choice(('Citrus','Mulberry'))
-                for k in range(5):
-                    a = k*2.399
-                    r = rng.uniform(.319,.741)
-                    p.lump(.517*cos(a),.517*sin(a),1.633-.193*k,r,.91*r,r*1.17,
-                           kind+' leaf %d'%rng.randint(1,5),rng,n=5)
-        if j in (1,5):
-            for u in (-38.13,-21.341,17.741,39.51):
-                q = u+rng.uniform(-4.821,5.217)
-                block.lantern(q,dist,grade(q,dist),4.151,.841,'stone','tile',dome=j==5)
-
-
-def distant_centre():
-    """Connect the turned cathedral precinct to more distant, low-lying roofs."""
-    rng = Random(1321)
-    town = District('Barrio de San Juan',1642,.176)
-    for j in range(11):
-        x = -53.317
-        while x<45.:
-            w,b = rng.uniform(1.719,3.741),rng.uniform(1.671,2.517)
-            u,d = x+.5*w,16.967+j*3.263+rng.uniform(-.227,.249)
-            x += w+rng.uniform(.227,.391)
-            a = rng.uniform(-.043,.037)
-            bx,bd = world(u,d)
-            if bd>25.847-(w*abs(sn)+b*cs)*.5 or abs(bx)>43.657:
-                continue
-            h = rng.uniform(1.736,2.96)
-            if abs(bx)<4.831:
-                h -= .293
-            wall = rng.choice(('cream','white','stone','rose','sandstone','ochre','white'))
-            roof = rng.choice(('tile','tile','redtile','zinc','redtile'))
-            town.house(bx,bd,high,w,b,h,3,wall,roof,radians(turn)+a,
-                       style=rng.choice(('hip','flat','hip','gable')),bays=max(3,round(1.7*w)),
-                       rise=rng.uniform(.287,.51),chimneys=rng.randint(0,1))
-
-
 def barrios():
     rng = Random(1559)
-    town = District('Casco antiguo',1405,.091)
+    town = District('Casco antiguo',1405,.02)
     for i in range(9):
         d = 13.491-i*3.39
         if i<4:
@@ -1353,12 +1257,15 @@ def barrios():
                 count = rng.randint(0,2)
                 if i==3 and 5.77<u<16.453:
                     continue
+                if bd>edge(bx)-(w*abs(sn)+b*cs)*.5 or (u>0 and i<4):
+                    # The riverside gardens open here, behind the palace.
+                    continue
                 town.house(bx,bd,high,w,b,h,3,wall,roof,angle,
                            style=style,bays=max(3,round(w*1.56)),
                            rise=rise,chimneys=count)
                 if abs(bx)<35.:
                     block = Frame('Casas • Miradores',bx,bd,high,angle*180./pi)
-                    detail_row(block,w,b,h,rise,style=='flat',round(400*bx+bd),bd<3.7)
+                    detail_row(block,w,b,h,rise,style=='flat',round(400*bx+bd),bd<3.7 and abs(bx)<17.)
     for x in (-23.661,-21.37,-19.181,-16.767,-14.176,-8.414,7.471,10.317,13.226):
         naranjo(city.child(x,8.39),rng.uniform(1.371,2.637),rng,False,False,False)
 
@@ -1417,6 +1324,12 @@ def detail_row(f,w,b,h,rise,flat,seed,near):
             panel(g,.0,-.229,-.111,2.*a,.077,glass)
 
 
+class Unseen:
+    """Takes the place of a frame, so that a tree left out still uses its random numbers."""
+    def __getattr__(self, name):
+        return lambda *args, **options: self
+
+
 def old_town_gardens():
     rng = Random(1778)
     f = city.child(name='Alamedas')
@@ -1432,9 +1345,11 @@ def old_town_gardens():
                 continue
             if j in (4,5,6,7) and -27.83<x<-15.:
                 continue
-            if rng.random()<.447 or world(x,d)[1]>25.067:
+            u,v = world(x,d)
+            if rng.random()<.447 or v>25.067:
                 continue
-            naranjo(f.child(x,d),rng.uniform(2.184,3.651),rng,False,False,False)
+            here = f.child(x,d) if v<edge(u)-.7 else Unseen()
+            naranjo(here,rng.uniform(2.184,3.651),rng,False,False,False)
     for x,d,h in ((6.77,3.761,2.914),(8.571,3.78,3.171),(11.461,3.986,2.79),
                   (14.111,4.031,3.671),(-6.831,1.049,1.96),(-7.717,1.439,2.537),
                   (-13.034,-4.947,2.546),(-12.581,-11.921,2.749),
@@ -1526,7 +1441,7 @@ def santo_domingo():
 
 
 def oval_dome():
-    f = city.child(19.311,11.834,name='San Juan de Dios')
+    f = city.child(22.6,6.27,-.05,name='San Juan de Dios')
     levels = ((.0,1.967),(2.517,1.967),(2.579,2.044),(2.701,2.043),
               (2.833,1.81),(3.391,1.679),(3.553,1.78),(3.731,1.641),
               (4.041,1.37),(4.277,.977),(4.461,.66),(4.513,.24))
@@ -1663,7 +1578,7 @@ def caserio():
                        rise=rise,chimneys=rng.randint(0,1),bays=max(3,round(w*1.56)))
             if bd>-62.:
                 f = Frame('Azoteas de la Glorieta',bx,bd,high,theta*180./pi)
-                detail_row(f,w,b,h,rise,style=='flat',round(317.*bx+bd),bd>-49.)
+                detail_row(f,w,b,h,rise,style=='flat',round(317.*bx+bd),bd>-49. and abs(bx)<17.)
                 if style=='hip':
                     for s in (-1,1):
                         for t in (-1,1):
@@ -1760,7 +1675,7 @@ def parterre(f,w,b,rng,bloom,detail):
                 f.lump(x+cos(a)*size*.747,d+sin(a)*size,.347,.061,.069,.046,tone,n=5,bands=2)
 
 
-def alberca(f,n,rng):
+def alberca(f,n,rng,at):
     """A shallow, glazed fountain with clipped corners and small arcing jets."""
     a,b = .93*n+.374,1.227
     rim = [(-a+.394,-b),(a-.394,-b),(a,-b+.394),(a,b-.394),
@@ -1785,7 +1700,8 @@ def alberca(f,n,rng):
             for k in range(3):
                 p = radial(rng.uniform(.243,.479),a,rng.uniform(.166,.449))
                 g.lump(*p,.016,.016,.037,'Foam',n=4,bands=2)
-        g.light('Surtidor',(.127,-.03,.304),.494,.134,'86d8ff')
+        if i%2==0 and abs(at)<13. or i==n//2:
+            g.light('Surtidor',(.127,-.03,.304),.823,.147,'86d8ff')
     for j in range(26*n):
         x,d = rng.uniform(-a+.33,a-.33),rng.uniform(-.947,.947)
         paver(f,x,d,.123,rng.uniform(.061,.296),.024,'Riffle')
@@ -1812,7 +1728,7 @@ def glorieta():
 
     f = city.child(-14.39,-36.911,.027,name='Jardines de la Glorieta')
     for x,n in ((-24.,5),(-11.76,5),(.0,5),(11.76,5),(24.,5)):
-        alberca(f.child(x),n,rng)
+        alberca(f.child(x),n,rng,x)
     for s in (-1,1):
         for i,x in enumerate((-27.,-17.966,-8.913,.0,8.913,17.966,27.)):
             g = f.child(x,s*4.441)
@@ -1879,10 +1795,7 @@ episcopal()
 paving()
 square_life()
 cafe_fronts()
-group('30  •  La Huerta')
-carrascoy()
-la_huerta()
-distant_centre()
+group('30  •  Casco antiguo')
 barrios()
 old_town_gardens()
 romea()
@@ -1894,3 +1807,263 @@ las_flores()
 caserio()
 glorieta()
 finish()
+
+
+group('60  •  Hacia el este')
+# Downstream from the cathedral: the bullring, the riverside gardens and the bridges, Vistabella, the
+# lemon groves of the huerta. Monteagudo closes the view in the north-east, the Cresta del Gallo in the
+# south-east, both drawn in from outside the frame. La Fuensanta, the mills and the Carrascoy range stay
+# out: they lie beside or behind the viewer.
+bd.air(evening='b7a3b4',day='a6c3de')
+vega = bd.City('Murcia',1266,start=.6,near=12.,far=104.,top=.412,level=high-.03,turn=radians(turn),
+               shrink=.4,cell=(11.6,9.2),storey=.79,pitch=.56,street=.5,warp=.2,haze=(.015,.26),sky=.07,paint=70.)
+azulejo = '2f6f9c'
+segura = [(33.,12.2),(26.,15.5),(19.5,20.),(15.6,27.),(13.,35.),(10.8,45.),(8.8,56.),(6.6,65.),
+          (2.5,73.),(-4.,79.5),(-14.,84.),(-28.,87.),(-54.,89.5)]
+
+
+def cauce(d):
+    """The middle of the Segura at depth d."""
+    for (a,b),(p,q) in zip(segura,segura[1:]):
+        if d<=q:
+            return a+(p-a)*max(0.,(d-b)/(q-b))
+    return -60.
+
+
+def stand(name,parts,x,d,turn=0.,**look):
+    vega.put(parts,x,d,turn,name=name,**look)
+
+
+def at(u,top):
+    return vega.spot(u,top)
+
+
+def tone(name,shade=.6):
+    return bd._matter(name,vega.haze,vega.sky,shade=shade)
+
+
+def palmera(x,d,h,rng,z=None):
+    """A slim trunk under two ragged stars of fronds."""
+    b = vega.batch(d,'palmeras')
+    z = vega.ground(x,d) if z is None else z
+    b.vertical(x,d,z-.1,z+h,.034*h,tone('7a6047'),.022*h,n=5)
+    n,a = 9,rng.uniform(0.,1.)
+    for reach,tip,dip,leaves in ((.37,.79,.97,tone('54713a')),(.27,1.12,1.01,tone('7b9447'))):
+        star = [(x,d,z+1.05*h)]
+        for i in range(2*n):
+            r = reach*h*(1. if i%2==0 else .38)*rng.uniform(.88,1.12)
+            t = a+i*pi/n
+            star.append((x+r*cos(t),d+r*sin(t),z+h*(tip if i%2==0 else dip)))
+        b.add(star,[(0,1+i,1+(i+1)%(2*n)) for i in range(2*n)],leaves)
+        a += .5*pi/n
+
+
+def plaza_de_toros(w,h):
+    """La Condomina: brick arcades around the sand, with a tiled gallery on top."""
+    b,n = bd.city_parts(),32
+    def ring(r,z):
+        return [(r*cos(2*pi*i/n),r*sin(2*pi*i/n),z) for i in range(n)]
+    r = w/2
+    bd.rings(b,[ring(r,0.),ring(r,.88*h)],'c08560',False)
+    for z in (.44,.88):
+        bd.rings(b,[ring(1.02*r,(z-.03)*h),ring(1.02*r,(z+.03)*h)],'ecd3ab',False)
+    for i in range(n):
+        for z,mat in ((.05,'cool'),(.5,'honey' if i%3 else 'cool')):
+            bd._pane(b,0,0,(i+.5)*2*pi/n,r*cos(pi/n)*1.004,0,z*h,.115*r,.32*h,mat)
+    bd.rings(b,[ring(1.05*r,.92*h),ring(.92*r,1.1*h),ring(.78*r,.97*h)],'b98d5f',False)
+    bd.rings(b,[ring(.78*r,.86*h),ring(.5*r,.16*h)],'c27a62',False)
+    bd.rings(b,[ring(.5*r,.3*h),ring(.495*r,.3*h),ring(.495*r,.06*h)],'a23b2a',False)
+    b.face(ring(.5*r,.14*h),'d6a35e')
+    return b
+
+
+def join(p,q,x=0.,y=0.,z=0.):
+    """Add one batch of parts to another."""
+    k,names = len(p.vs),list(q.slots)
+    p.vs.extend((x+u,y+v,z+h) for u,v,h in q.vs)
+    p.fs.extend(tuple(k+i for i in face) for face in q.fs)
+    p.ids.extend(p.slots.setdefault(names[i],len(p.slots)) for i in q.ids)
+    return p
+
+
+def parroquia(h,towers,wall,brick,glaze,roof):
+    """A parish church with a dome in glazed tile. The towers stand at its front."""
+    b = bd.domed(h,.6*h,wall=wall,cap=glaze,wings=1.2,portico=False,drum=.15)
+    # Only the dome is glazed. The roofs around it have ordinary tiles.
+    blue,tiles = b.slots[glaze],b.slots.setdefault('tile',len(b.slots))
+    b.ids = [tiles if i==blue and max(b.vs[v][2] for v in face)<.46*h else i for i,face in zip(b.ids,b.fs)]
+    for s in (-1,1)[2-towers:]:
+        join(b,bd.tower(1.02*h,.17*h,wall=brick,trim='stone',head='pyramid',cap=roof,share=.86,clock=False),
+             .4*h*s,-.26*h)
+    return b
+
+
+def monteagudo(r,h):
+    """A bare crag with the Moorish castle around its top and the great white Christ above."""
+    b,rng,n = bd.city_parts(),Random(1078),20
+    cut = [rng.uniform(.78,1.22) for i in range(n)]
+    rows = []
+    for j,(q,t) in enumerate(((1.15,0.),(.9,.12),(.72,.22),(.62,.5),(.5,.6),(.42,.86),(.33,1.))):
+        rows.append([(q*r*c*(1.+.09*sin(5.*i+3.7*j))*cos(2*pi*i/n),.8*q*r*c*sin(2*pi*i/n),
+                      h*t*(1.+(.11*sin(2.3*i+j) if 0<j<6 else 0.))) for i,c in enumerate(cut)])
+    bd.rings(b,rows[:3],'76794b',False)
+    bd.rings(b,rows[2:],'8d7767',True)
+    wall,k = 'dcae7c',.33*r
+    ward = [(k*c*cos(2*pi*i/7.),.75*k*c*sin(2*pi*i/7.)) for i,c in enumerate((1.1,.9,1.05,.95,1.1,.9,1.))]
+    for (x,y),(u,v) in zip(ward,ward[1:]+ward[:1]):
+        b.add([(x,y,.8*h),(u,v,.8*h),(u,v,1.07*h),(x,y,1.07*h)],[(0,1,2,3)],wall)
+        b.block(x,y,.97*h,.09*r,.09*r,.32*h,wall)
+    b.block(0.,0.,1.05*h,.18*r,.15*r,.2*h,wall)
+    # The statue stands 14 metres tall, arms opened over the valley.
+    z,k,white = 1.14*h,.46*h,'fdf9f1'
+    b.block(0.,0.,z+.03*k,.24*k,.24*k,.1*k,white)
+    bd.lathe(b,0.,0.,[(z+.06*k,.14*k),(z+.4*k,.11*k),(z+.68*k,.13*k),(z+.77*k,.05*k)],white,8)
+    bd.lathe(b,0.,0.,[(z+.76*k,.03*k),(z+.84*k,.08*k),(z+.93*k,.065*k),(z+.98*k,.01*k)],white,8)
+    for s in (-1,1):
+        b.tube((.08*k*s,0.,z+.68*k),(.35*k*s,-.05*k,z+.79*k),.05*k,white,.035*k,n=5)
+    return b
+
+
+def agua(way,half,drop):
+    """The Segura is green and slow. It takes less light from the sky than the kit's rivers."""
+    def bank(p,o):
+        x,d = p[0]-p[3]*o,p[1]+p[2]*o
+        return x,d,vega.base(min(vega.far,max(vega.near,d)))-drop*vega.size(d)
+    for p,q in zip(way,way[1:]):
+        if vega.near<=p[1]<=vega.far and vega.near<=q[1]<=vega.far:
+            vega.batch(p[1],'river').face([bank(p,-half),bank(q,-half),bank(q,half),bank(p,half)],water)
+
+
+water = surface('Segura','6f8562',.33,0.,('566b52',(.7,.7,.2),.02))
+sheen = water.node_tree.nodes['Principled BSDF'].inputs
+for frame,phase in moments:
+    key(sheen['Emission Color'],'default_value',bd._low_sky(phase),frame)
+    key(sheen['Emission Strength'],'default_value',dict(dawn=.11,day=.05,evening=.11,dusk=.1,night=.07)[phase],frame)
+bd._fade(water,vega.haze,vega.sky)
+vega._water = agua
+# The river first, with its bridges. Everything else keeps clear of it.
+vega.reserve(19.5,14.6,4.6,5.8,radians(turn))   # San Juan de Dios
+vega.river(segura,6.2,drop=.5,trees=False)
+vega.avenue([(cauce(d)-6.2,d) for d in (15.,20.,28.,36.,45.,56.,65.)],1.5,trees=False)
+vega.avenue([(-34.,43.),(-12.,41.),(2.,38.),(12.3,37.6),(26.,39.),(46.,44.)],1.5,trees=False)
+vega.avenue([(-46.,63.),(-20.,60.),(-2.,58.5),(8.3,59.),(24.,62.),(44.,69.)],1.3,trees=False)
+
+
+def puente(name,parts,d,**look):
+    """A bridge squarely across the Segura."""
+    a,b = cauce(d-2.),cauce(d+2.)
+    vega.put(parts,cauce(d),d,atan2(a-b,4.),name=name,sink=.5*vega.size(d),clear=0.,**look)
+
+
+puente('Puente Nuevo',bd.bridge(9.4,2.,'arch',width=1.1,tone='71807d',stone='b8a68c',deck=.4),22.5,haze=.02)
+puente('Pasarela de Vistabella',bd.bridge(9.8,2.9,'arch',width=.8,tone='f6f3ec',stone='e6dfd2',deck=.27),48.,haze=.05,flood=.3)
+puente('Puente de la ronda',bd.bridge(8.6,1.3,'beam',width=1.,tone='d9d2c6',stone='c9bda9',deck=.6,spans=3),71.)
+
+stand('Plaza de toros de la Condomina',plaza_de_toros(7.4,1.9),*at(-7.7,.4545),.2,haze=.05,flood=.25)
+stand('Estadio de la Condomina',bd.stadium(9.4,7.,1.7,tone='d8cdbb',roof='ece5d8',masts=4),*at(-13.9,.447),.5,haze=.08)
+stand('Santa Eulalia',parroquia(4.6,1,'d9a37c','c98a68','6d8f84','b98a5e'),*at(-11.4,.472),.5,haze=.03,flood=.3)
+stand('San Juan Bautista',parroquia(4.4,2,'ecd2a6','dfb287',azulejo,azulejo),*at(4.3,.4745),radians(turn),haze=.03,flood=.3)
+stand('Nuestra Señora de Vistabella',bd.church(4.,1,wall='ecd2a6',trim='stone',roof='redtile',cap='b9764f',head='pyramid',slim=1.2),
+      *at(-1.4,.4375),.7,haze=.08,flood=.3)
+b = bd.skyscraper(2.3,5.4,1.7,style='ribbon',tone='ecd9bd',lit=.24,podium=False)
+join(b,bd.skyscraper(2.,2.1,style='round',tone='dfc4a0',lit=.24,podium=False),3.4,.4)
+stand('Hospital Reina Sofía',b,*at(1.9,.4415),.25,haze=.07)
+
+# In the north the river passes between the city and the rock.
+stand('Monteagudo',monteagudo(4.1,2.7),-15.2,96.5,haze=.1,flood=.35,sink=.15)
+
+
+def manzana(quad,m,look):
+    """A block of flats, now and then with a tall palm in its courtyard."""
+    bd.City._quarter(vega,quad,m,look)
+    x,d = (sum(q[i] for q in quad)/4 for i in (0,1))
+    if rng.random()<.4 and vega.free(x,d,.5,.5):
+        palmera(x,d,m.storey*rng.uniform(3.4,4.5),rng)
+
+
+def barrio(x,d):
+    shore,u = cauce(d)-x,x*vega.lens.scale(d)
+    if 0.<shore<9.5 and d<40.:
+        return 'park'
+    if d>68. and -10.5<u<-3.5:
+        return 'field'
+    if d>58. or (d>52. and abs(x)>26.):
+        return rng.choice(('field','field','field','villas','field'))
+    if d>49.:
+        return 'villas'
+    if shore<0.:
+        return rng.choice(('estate','quarter','quarter'))
+    return rng.choice(('quarter','old','quarter'))
+
+
+def jardines(quad,m,look):
+    """Riverside lawns with palms and a few low trees."""
+    vega._planting(quad,m,.9,rng.randint(2,4),.6)
+    for k in range(rng.randint(3,5)):
+        a,c = rng.random(),rng.random()
+        x,d = (quad[0][i]*(1-a)*(1-c)+quad[1][i]*a*(1-c)+quad[2][i]*a*c+quad[3][i]*(1-a)*c for i in (0,1))
+        if vega.free(x,d,.7,.7):
+            palmera(x,d,m.storey*rng.uniform(2.3,3.3),rng)
+
+
+def huerto(quad,m,look):
+    """Lemon trees in straight rows, a palm or two beside the ditch."""
+    grove = rng.random()<.72
+    for i in range(4 if grove else 0):
+        for j in range(7):
+            a,c = (i+.5)/4,(j+.5)/7
+            x,d = (quad[0][k]*(1-a)*(1-c)+quad[1][k]*a*(1-c)+quad[2][k]*a*c+quad[3][k]*(1-a)*c for k in (0,1))
+            if rng.random()<.9 and vega.free(x,d,.3,.3):
+                vega.tree(x,d,.52*m.storey)
+    if rng.random()<.5:
+        x,d = quad[rng.randrange(4)]
+        if vega.free(x,d,.5,.5):
+            palmera(x,d,m.storey*rng.uniform(2.6,3.6),rng)
+
+
+def farola(x,d,height=1.):
+    """The lamps in the open gardens and on the quays stand on posts."""
+    bd.City.spark(vega,x,d,height)
+    if d<50. and abs(cauce(d)-x)<10. and vega.sparks and vega.sparks[-1][:2]==(x,d):
+        z = vega.sparks[-1][2]
+        vega.batch(d,'lamps').vertical(x,d,vega.ground(x,d)-.1,z,.028,tone('4a4643'),.02,n=3)
+
+
+rng = Random(1394)
+vega.spark = farola
+vega._park,vega._field,vega._quarter = jardines,huerto,manzana
+for d in range(14,72,2):
+    k = vega.size(d)
+    for side in (-1,1) if d%6==0 or d>44 else (1,):
+        x = cauce(d)+side*(3.1+.6*k)
+        if vega.plots.fits(x,d,.4,.4):
+            palmera(x,d+rng.uniform(-.3,.3),k*rng.uniform(1.9,2.7),rng)
+vega.fill(kinds=barrio,where=lambda x,d: d>edge(x)+.2,
+          walls=('ebcfa6','dfae82','d98f6c','efdfc4','cc8058','e8bf8e','d6a986'),
+          roofs=('b8643f','c97a50','a9583a','d08a5e','b9775a'),floors=(2,3,3),rise=.17,
+          roof=('flat','flat','hip'),old=('flat','hip','flat'),lamps=5,lit=.33,pines=.05,cypress=.03,
+          crops=('7d8f4a','94a058','6d8444','b7a566'),lawn='7f9450',leafy=.6,slabs=(4,5,6),apron=.5)
+vega.stats()
+
+
+def plane(name,tops,d,foot,make=bd.mountains,**look):
+    """A range from the (u, top) points of its skyline."""
+    return make(name,[(u,(foot-t)*vega.lens.rise) for u,t in tops],d=d,foot=foot,**look)
+
+
+plane('Cresta del Gallo',[(-31,.411),(-4,.411),(-1,.4075),(1.5,.4045),(3.2,.4015),(4.4,.397),(5.4,.3935),
+      (6.2,.3925),(6.7,.3895),(7.1,.3912),(7.6,.3868),(8.1,.3895),(8.5,.3862),(9,.3893),(9.6,.3878),
+      (10.3,.389),(11.4,.3905),(12.6,.3875),(13.8,.3905),(15.5,.3885),(18,.3925),(20.5,.3905),(24,.3945),
+      (31,.393)],128.,.4125,haze=.15,rugged=.95,treeline=.42,rock=('ad6a50','7c4a3e'),
+      cover=('5b6a42','83804c'),seed=4,lights=40)
+plane('Sierra de Orihuela',[(-31,.4),(-24,.3975),(-20,.3945),(-17.5,.3965),(-15,.3925),(-13.2,.395),
+      (-11.6,.3915),(-10.4,.3945),(-8.4,.3935),(-6.8,.3975),(-5,.4015),(-3,.405),(0,.409),(4,.4115),
+      (31,.412)],150.,.4122,haze=.24,rugged=.85,treeline=.3,rock=('9c8f8c','756d76'),cover=('8a8a62','74805a'),seed=9)
+plane('Sierra de Miravete',[(-31,.412),(-7,.412),(-4,.4095),(-2,.4065),(-.6,.4045),(.8,.4025),(2,.4),
+      (3,.3975),(4.2,.3995),(6,.3985),(9,.3965),(14,.396),(20,.398),(31,.399)],158.,.4122,haze=.3,
+      rugged=.5,treeline=.5,rock=('b08a72','8a7468'),cover=('7c8354','8d8a5c'),seed=6)
+plane('Sierra de Callosa',[(-31,.409),(-8,.409),(-4.6,.405),(-3.2,.4025),(-2.2,.3985),(-1.5,.3965),(-.9,.4),
+      (.4,.4035),(2.5,.4065),(5,.409),(31,.41)],176.,.4118,haze=.38,rugged=.7,treeline=.3,
+      rock=('a09aa0','7f7b88'),cover=('86885f','76805c'),seed=13)
+plane('Sierra de Escalona',[(-31,.4065),(-10,.407),(-4,.4062),(0,.4052),(3,.4045),(6,.4055),(10,.406),
+      (31,.4065)],196.,.4115,make=bd.hills,haze=.48,seed=2)

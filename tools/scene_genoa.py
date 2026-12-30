@@ -3,6 +3,9 @@
 The cove is laid out around Piazza Nettuno. The left flank slopes down
 from the belvedere, the opposite flank climbs to Capo Santa Chiara.
 Shingle, foam and the little wooden boats share a shoreline profile.
+
+In front of the cove the gozzi swing at their buoys around a boat rigged for
+the night catch. Rocks with bathers close the picture in both lower corners.
 """
 from math import atan2, hypot, radians
 from random import Random
@@ -10,6 +13,7 @@ from city_districts import District
 from city_plots import fit_plot
 from civic import arch, archivolt, frieze, lathe, polygon, strollers
 from hillside import TreeSpan, aim_camera, color, foliage, key, lighting, moments
+from mathutils.bvhtree import BVHTree
 
 incline=10.25
 distance=249.
@@ -666,7 +670,7 @@ surface('Hemp','d5b380',.7,texture=('916d41',(4.186,1.786,2.823),.011))
 surface('Fishing net','395953',.717,texture=('1a312c',(7.11,6.131,2.461),.017))
 
 
-def gozzo(x,d,a,length,paint,trim,ashore=False,awning=False):
+def gozzo(x,d,a,length,paint,trim,ashore=False,awning=False,moored=True,band='Reef white'):
     # Raked bow and stern, rockered keel and a short deck at each end.
     # On land pitch the whole hull over two timber launching rollers.
     k=length/4.66
@@ -692,7 +696,7 @@ def gozzo(x,d,a,length,paint,trim,ashore=False,awning=False):
                (.381,1,1),(.471,1,1.003),(.487,.899,.985),(.067,.763,.919),
                (-.061,0,.87)][i]
         return point(t*2.329*u,s*b*w,h+.181*t*t+.059*t)
-    palette=['Painted keel',paint,paint,'Reef white',trim,'Teak','Pine deck','Pine deck']
+    palette=['Painted keel',paint,paint,band,trim,'Teak','Pine deck','Pine deck']
     for s in (-1,1):
         for j in range(16):
             t=(j-8)/8
@@ -748,7 +752,7 @@ def gozzo(x,d,a,length,paint,trim,ashore=False,awning=False):
             for j in (-1,1):
                 p.tube(point(u,j*.417,-.319),point(u,j*.542,-.067),.106*k,'Teak',n=4)
             p.tube(point(u,0,-.271),point(u,0,-.101),.096*k,'Teak',n=5)
-    else:
+    elif moored:
         # A bright mooring buoy and a hawser just clear of the water.
         u=2.953
         oval(p,*point(u,.178,.047),.171*k,.171*k,.196*k,'Marine gold')
@@ -757,7 +761,7 @@ def gozzo(x,d,a,length,paint,trim,ashore=False,awning=False):
             return point(u-.661*t,.178*(1-t),.274+.48*t-.732*t*(1-t))
         for i in range(6):
             p.tube(rope(i/6),rope((i+1)/6),.019*k,'Hemp',n=5)
-    p.draw('Boccadasse • gozzo',x,d,z,a)
+    return p.draw('Boccadasse • gozzo',x,d,z,a)
 
 
 gozzo(4.787,.276,-1.193,3.211,'Racing blue','Reef white',True)
@@ -775,12 +779,16 @@ surface('Tarred pine','604437',.738,texture=('3d241d',(1.213,3.421,.611),.021))
 
 def fence(p,x,d,z,X,D,Z,h=.491,m='Cast iron',close=False):
     N=max(1,round(hypot(X-x,D-d)/(.194 if close else .647)))
+    posts=p.__dict__.setdefault('posts',set())  # two railings that meet share the post there
     for j in range(N+1):
         t=j/N
         u=(1-t)*x+t*X
         v=(1-t)*d+t*D
         H=(1-t)*z+t*Z
-        r=.024 if close and j%4 else .047
+        r=.024 if close and j%4 and j<N else .047
+        if (round(u,2),round(v,2),round(H,2)) in posts:
+            continue
+        posts.add((round(u,2),round(v,2),round(H,2)))
         p.vertical(u,v,H-.051,H+h+.016,r,m,n=5)
     for H,r in ((h,.043),(h*.457,.021)):
         rail(p,x,d,z+H,X,D,Z+H,r,m)
@@ -1703,3 +1711,951 @@ for x,d,z,X,D,H,w,m in [
         (-14.814,-3.328,6.427,-14.242,1.572,6.714,37,'ffdb98'),
         (-20.334,-4.447,5.684,-19.716,-1.515,6.814,26,'ffd7a2')]:
     flood('Lungomare • reflections',xyz(x,d,z),w,1.713,m,xyz(X,D,H))
+
+group('24  •  In front of the cove')
+# Bathers have the slate ledges in both lower corners. Between them lie the
+# gozzi, each at its buoy, and a boat rigged for the night catch. People stand
+# a metre tall here, in scale with the hulls.
+near=Random(1892)
+bedding('near slate','7b6f66','413934',.77,.036)
+bedding('near shale','635b58','353030',.78,.036)
+bedding('near marl','927962','57473b',.77,.038)
+bedding('near crest','ab957a','6e5e4e',.78,.036)
+bedding('near foot','453e39','201d1d',.33,.028,.1)
+surface('Bathing kerb','ddd2bd',.72,texture=('a99c86',(2.6,2.7,5.2),.011))
+surface('Bathing wall','a08f7c',.77,texture=('62564b',(2.3,2.9,4.4),.024))
+surface('Bathing flags','cfc2aa',.71,texture=('a4967f',(1.6,1.9,2.3),.011))
+city_paving(material('Bathing flags'),.83,.57,.12)
+surface('Ladder steel','e9eef0',.31,.55)
+surface('Sailcloth','f4e4c1',.78,texture=('dcc393',(3.1,3.3,2.2),.006))
+surface('Tan sailcloth','c4683c',.78,texture=('9c4c2b',(3.1,3.3,2.2),.006))
+surface('Sage green','4f8a69',.43,.14,('2f6249',(2.182,.743,1.226),.01))
+surface('Tarpaulin','3f6ea6',.74,texture=('2a4d7c',(4.2,4.4,5.1),.013))
+surface('Agave','8fa893',.62,texture=('62806f',(4.4,4.1,1.3),.009))
+surface('Bather orange','ef7a35',.46)
+for name,tone in (('Foam white','dcebea'),('Foam pale','a5cfd6'),('Foam thin','74abba')):
+    surface(name,tone,.5)
+# Broad and plain surfaces need few texels. The village keeps its share of them.
+for name,share in (('Punta • near slate',.5),('Punta • near shale',.5),('Punta • near marl',.5),('Punta • near crest',.5),('Punta • near foot',.4),
+                   ('Bathing kerb',.6),('Bathing wall',.5),('Bathing flags',.55),('Ladder steel',.2),('Sailcloth',.5),('Tan sailcloth',.5),('Sage green',.7),
+                   ('Tarpaulin',.5),('Agave',.4),('Bather orange',.4),('Foam white',.3),('Foam pale',.3),('Foam thin',.3)):
+    material(name)['bake_density']=share
+shirts=('f5efe0','c93f30','2f6397','e4ab3a','3f7e6c','d8785a','6b84a1','e9dcbd','b44e70','35425f','fbf6ea')
+trousers=('2a3546','453c3b','4b5a5a','c9b48c','6f8094','5a4336')
+suits=('c93f30','23558c','e4ab3a','1f3247','d8577d','2f8f86','f08a3c')
+tans=('dc9f74','d08f63','c07d54','a8683f','e6b088','8a5a40')
+hairs=('3b2b25','2a2320','6b4630','a87f52','8f8a84','3b2b25','4a352b')
+
+
+def after_dark(name,glass,light,**levels):
+    """Glass that keeps its own colour by day and is lit from dusk."""
+    m=surface(name,light,.24,.2,glow=1.)
+    bs=m.node_tree.nodes['Principled BSDF']
+    bs.inputs['Base Color'].default_value=color(glass)
+    for frame,phase in moments:
+        key(bs.inputs['Emission Strength'],'default_value',levels[phase],frame)
+    m['bake_density']=.6
+
+
+after_dark('Wheelhouse glass','4a6b78','ffb35c',day=.01,evening=.3,dusk=1.25,night=1.2,dawn=.22)
+after_dark('Night catch','f3ecd6','ffe3a6',day=.04,evening=1.4,dusk=8.5,night=9.,dawn=.5)
+
+
+class Afloat(city_parts):
+    """Local axes in a shared batch: u ahead, v to the left, w up. Pitch lifts the bow, heel the left side."""
+    def __init__(self,into,x=0.,y=0.,z=0.,turn=0.,k=1.,heel=0.,pitch=0.):
+        super().__init__()
+        self.into,self.origin=into,(x,y,z)
+        c,s,a,b,e,f=cos(turn),sin(turn),cos(heel),sin(heel),cos(pitch),sin(pitch)
+        self.axes=[(k*(c*i-s*j),k*(s*i+c*j),k*h) for i,j,h in ((e,0,f),(-b*f,a,b*e),(-a*f,-b,a*e))]
+
+    def place(self,u,v,w):
+        return tuple(o+u*i+v*j+w*h for o,i,j,h in zip(self.origin,*self.axes))
+
+    def where(self,u,v,w=0.):
+        p=self.place(u,v,w)
+        return self.into.where(*p) if isinstance(self.into,Afloat) else p
+
+    def add(self,vs,fs,m):
+        self.into.add([self.place(*p) for p in vs],fs,m)
+
+    def strip(self,rows,m,closed=False):
+        n=len(rows[0])
+        self.add([p for row in rows for p in row],
+                 [(j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i)
+                  for j in range(len(rows)-1) for i in range(n if closed else n-1)],m)
+
+    def loft(self,rings,m):
+        """A closed body through rings with the same number of points."""
+        self.strip(rings,m,True)
+        self.face(rings[0][::-1],m)
+        self.face(rings[-1],m)
+
+    def upright(self,rows,m,n=5):
+        """Rings of (u, v, w, radius along u, radius along v), from below."""
+        ring=[(cos(2*pi*i/n),sin(2*pi*i/n)) for i in range(n)]
+        self.loft([[(u+a*c,v+b*s,w) for c,s in ring] for u,v,w,a,b in rows],m)
+
+    def spindle(self,rows,m,n=7):
+        """Rings of (u, v, w, half width, half height), from the tail."""
+        ring=[(cos(2*pi*i/n),sin(2*pi*i/n)) for i in range(n)]
+        self.loft([[(u,v+a*c,w+b*s) for c,s in ring] for u,v,w,a,b in rows],m)
+
+    def pipe(self,path,r,m,n=4):
+        for a,b in zip(path,path[1:]):
+            self.tube(a,b,r,m,n=n)
+
+
+def figure(q,u,v,w,turn,seated=False,h=None,coat=None,legs=None,suit=None,arms=True,hat=None):
+    """Somebody who stands at height w or sits on a seat of that height, looking along turn. A suit makes a bather."""
+    f=Afloat(q,u,v,w,turn,h or near.uniform(.95,1.07))
+    skin=near.choice(tans)
+    if suit:
+        coat,legs=suit if near.random()<.45 else skin,skin
+    coat,legs=coat or near.choice(shirts),legs or near.choice(trousers)
+    if seated:
+        for s in (-1,1):
+            f.tube((0,s*.055,.045),(.25,s*.07,.05),.054,legs,.045,5)
+            f.tube((.25,s*.07,.065),(.275,s*.065,-.21),.042,legs,.032,5)
+    else:
+        step=near.uniform(-.09,.09)
+        for s in (-1,1):
+            f.tube((s*step,s*.055,0),(0,s*.05,.48),.038,legs,.057,5)
+    z=-.42*seated
+    f.upright([(0,0,z+.44,.076,.1),(0,0,z+.58,.068,.088),(.006,0,z+.76,.072,.124),(0,0,z+.835,.034,.05)],coat)
+    if suit and coat==skin:
+        f.upright([(0,0,z+.41,.084,.108),(0,0,z+.55,.08,.102)],suit)
+    for s in (-1,1) if arms else ():
+        f.tube((0,s*.12,z+.79),(near.uniform(.02,.17),s*.15,z+.51),.033,skin if suit or near.random()<.6 else coat,.025,4)
+    f.upright([(.012,0,z+.82,.03,.032),(.02,0,z+.89,.056,.051),(.016,0,z+.96,.043,.04)],skin)
+    f.upright([(-.013,0,z+.88,.058,.059),(-.004,0,z+.955,.061,.059),(0,0,z+1.005,.028,.028)],hat or near.choice(hairs))
+    if hat:
+        f.upright([(0,0,z+.93,.125,.12),(0,0,z+.95,.12,.115)],hat,7)
+    return f,skin
+
+
+def sunbather(q,u,v,w,turn,suit=None,face_up=True):
+    """Somebody stretched out on a towel, head at +u."""
+    f=Afloat(q,u,v,w,turn,near.uniform(.97,1.08))
+    skin,suit=near.choice(tans),suit or near.choice(suits)
+    for s in (-1,1):
+        f.tube((-.5,s*.06,.035),(-.05,s*.05,.055),.03,skin,.05,5)
+        f.tube((.32,s*.12,.05),(.5 if face_up else .12,s*(.17 if face_up else .2),.04),.03,skin,.022,4)
+    f.spindle([(-.1,0,.06,.09,.055),(.08,0,.06,.085,.055),(.1,0,.06,.09,.056)],suit,6)
+    f.spindle([(.1,0,.06,.088,.055),(.3,0,.065,.12,.06),(.4,0,.06,.05,.04)],skin if near.random()<.6 else suit,6)
+    f.spindle([(.41,0,.06,.045,.045),(.48,0,.07,.055,.058),(.55,0,.065,.03,.035)],near.choice(hairs),6)
+
+
+def swimmer(q,u,v,turn,cap,k=1.):
+    """Head, shoulders and arms at the surface."""
+    f=Afloat(q,u,v,.02,turn,k)
+    skin=near.choice(tans)
+    f.spindle([(-.34,0,-.05,.06,.04),(-.12,0,0,.13,.07),(.04,0,.01,.14,.075),(.12,0,.0,.05,.05)],skin,6)
+    f.upright([(.17,0,.03,.045,.045),(.19,0,.1,.06,.055),(.18,0,.16,.045,.042)],skin,6)
+    f.upright([(.165,0,.11,.066,.06),(.165,0,.165,.058,.053),(.17,0,.2,.024,.022)],cap,6)
+    f.tube((.02,-.15,.03),(.34,-.24,.03),.034,skin,.025,4)
+    f.tube((.02,.15,.03),(.2,.33,.02),.034,skin,.025,4)
+
+
+def hull(q,plan,lines,floor,deck,rake=lambda u,w: 0.):
+    """Bow at +u. plan lists (u, half beam), lines run up from the keel as (share of the beam, height, strake above)."""
+    lines=[(k,z if callable(z) else (lambda u,z=z: z),m) for k,z,m in lines]
+    rows=[[[(u+rake(u,z(u)),s*k*b,z(u)) for u,b in plan] for s in (-1,1)] for k,z,_ in lines]
+    for i,(a,b,(_,_,m)) in enumerate(zip(rows,rows[1:],lines)):
+        q.strip([a[0],b[0]],m)
+        q.strip([b[1],a[1]],m)
+        if i==len(lines)-2:
+            # The inside of the transom stands a plank's breadth ahead of its face.
+            q.face([(u+.06,v,w) for u,v,w in (a[1][0],b[1][0],b[0][0],a[0][0])][::-1],m)
+            continue
+        q.face([a[0][0],b[0][0],b[1][0],a[1][0]],m)
+        q.face([a[1][-1],b[1][-1],b[0][-1],a[0][-1]],m)
+    k=lines[-1][0]
+    q.strip([[(u+rake(u,floor),s*k*b,floor) for u,b in plan] for s in (-1,1)],deck)
+
+
+class Foam:
+    """Thin slivers and ragged patches. Those that touch lie at heights of their own, just above the ripples."""
+    def __init__(self):
+        self.b,self.laid=city_parts(),[]
+
+    def add(self,x,d,l,w,a,tone,ragged=False):
+        taken={h for u,v,r,h in self.laid if hypot(x-u,d-v)<l+r}
+        level=next(h for h in range(99) if h not in taken)
+        self.laid.append((x,d,l,level))
+        c,s,z=cos(a),sin(a),.052+.0046*level
+        rim=[(cos(t*pi/4)*near.uniform(.55,1.),sin(t*pi/4)*near.uniform(.5,1.)) for t in range(8)] if ragged else ((-1,0),(0,-1),(1,0),(0,1))
+        self.b.face([(x+l*u*c-w*v*s,d+l*u*s+w*v*c,z) for u,v in rim],('Foam white','Foam pale','Foam thin')[min(2,int(3*tone))])
+
+    def draw(self,name):
+        foam=self.b.draw(name,0,0,0)
+        foam.visible_shadow=foam.visible_glossy=False
+
+
+def wash(name,x,d,turn,L,B,n=60,k=1.,bow=1.):
+    """Broken water at the stem, two waves that open out and a churned trail that thins out astern."""
+    r,f=Random(round(100*L+n)),Foam()
+    def sliver(u,v,t,l,w,a):
+        f.add(*move(x,d,turn,u,v),l,w,turn+a,t)
+    for s in (-1,1):
+        for i in range(n):
+            t=(i+.8*r.random())/n
+            e=(1-.45*t)*r.uniform(.7,1.3)*k
+            sliver((.47-1.9*t)*L,s*B*(.24+1.6*t**.85)*bow+r.uniform(-.14,.14)*t*B,1.1*t,.62*e,(.05+.03*t)*e,pi-s*atan2(1.6*B*bow,1.9*L))
+    for i in range(round(1.8*n)):
+        t=r.random()**1.5
+        e=(1-.35*t)*r.uniform(.6,1.25)*k
+        sliver(-.49*L-1.25*L*t,B*r.uniform(-.36,.36)*(1+.6*t),t*r.uniform(.6,1.25),.56*e,.075*e,r.uniform(-.1,.1))
+    f.draw(name)
+
+
+def cloth(name,x,d,z,l,h,turn,paint,n=6):
+    """A flag with its hoist at (x, d) and its top at z, blown out along turn."""
+    b,c,s=city_parts(),cos(turn),sin(turn)
+    def at(i,j):
+        t=i/n
+        fold=.075*l*t*sin(6.6*t+.8*j/n)
+        return x+c*l*t-s*fold,d+s*l*t+c*fold,z-h*j/n-.12*l*t*t
+    for i in range(n):
+        for j in range(n):
+            b.face([at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)],paint(i,j))
+    b.draw(name,0,0,0)['breeze']=1.
+
+
+def bulbs(q,a,b,sag,n):
+    """Bulbs on a wire between two poles."""
+    a,b=Vector(a),Vector(b)
+    at=lambda t: a.lerp(b,t)-up*4*sag*t*(1-t)
+    q.pipe([at(i/6) for i in range(7)],.012,'Cast iron',3)
+    for i in range(n):
+        p=at((i+.5)/n)-up*.045
+        q.add([p+up*.05,p-up*.05,*(p+Vector((.045*cos(t*pi/2),.045*sin(t*pi/2),0)) for t in range(4))],
+              [(0,2+t,2+(t+1)%4) for t in range(4)]+[(1,2+(t+1)%4,2+t) for t in range(4)],'opal')
+
+
+def life_ring(q,u,v,w,turn=0.):
+    """A ring that hangs upright, seen along the v axis of its frame."""
+    f=Afloat(q,u,v,w,turn)
+    for i in range(8):
+        a,c=i*pi/4,(i+1)*pi/4
+        f.strip([[(R*cos(t),y,R*sin(t)) for t in (a,c)] for R,y in ((.1,-.02),(.15,-.05),(.2,-.02),(.15,.03))],
+                'fff8ec' if i%2 else 'c93f30')
+
+
+def parasol(q,u,v,w,r,h,colours):
+    q.vertical(u,v,w-.1,w+h,.026,'Teak',n=5)
+    for i in range(8):
+        a,c=i*pi/4+.2,(i+1)*pi/4+.2
+        e,f=((u+r*cos(t),v+r*sin(t)) for t in (a,c))
+        m=colours[i%2]
+        q.face([(*e,w+.8*h),(*f,w+.8*h),(u,v,w+1.03*h)],m)
+        q.face([(*e,w+.71*h),(*f,w+.71*h),(*f,w+.8*h),(*e,w+.8*h)],m)
+
+
+def towel(q,u,v,w,turn,tones,l=1.24,b=.5):
+    f=Afloat(q,u,v,w,turn)
+    n=len(tones)
+    for i,m in enumerate(tones):
+        f.block(l*((i+.5)/n-.5),0,.012,l/n,b,.03,m)
+
+
+def deck_chair(q,u,v,w,turn,tones,guest=None):
+    """Striped canvas on a folding frame, facing +u."""
+    f=Afloat(q,u,v,w,turn)
+    path=[(.46,.3),(.12,.17),(-.16,.26),(-.52,.78)]
+    for i,m in enumerate(tones):
+        a,b=(-.24+.48*j/len(tones) for j in (i,i+1))
+        f.strip([[(x,y,z) for y in (b,a)] for x,z in path[::-1]],m)
+    for s in (-1,1):
+        f.tube((.5,s*.26,.31),(-.42,s*.26,.01),.022,'Teak',n=4)
+        f.tube((-.54,s*.26,.8),(.3,s*.26,.01),.022,'Teak',n=4)
+    if guest:
+        g=Afloat(f,-.12,0,.27,0,.92,pitch=.62)
+        skin=near.choice(tans)
+        g.upright([(.02,0,0,.085,.105),(.02,0,.14,.078,.1),(.02,0,.36,.076,.125),(.01,0,.43,.034,.05)],guest)
+        g.upright([(.03,0,.43,.05,.05),(.035,0,.52,.056,.052),(.03,0,.6,.03,.03)],skin)
+        g.upright([(.005,0,.49,.058,.06),(.01,0,.58,.058,.056),(.01,0,.63,.026,.026)],near.choice(hairs))
+        for s in (-1,1):
+            f.tube((-.02,s*.07,.27),(.26,s*.08,.36),.05,skin,.042,5)
+            f.tube((.26,s*.08,.36),(.55,s*.08,.3),.04,skin,.03,5)
+            f.tube((-.33,s*.16,.55),(-.06,s*.2,.36),.03,skin,.024,4)
+
+
+def agave(q,u,v,w,r):
+    """A rosette of stiff, folded blades."""
+    for i in range(17):
+        a=i*2.399+near.uniform(-.2,.2)
+        t=(i+.5)/17
+        out,lift=r*(1-.62*t),r*(.22+.85*t)
+        c,s=cos(a),sin(a)
+        b=.11*r
+        at=lambda k,z,side=0.: (u+k*out*c-side*b*s,v+k*out*s+side*b*c,w+z*lift)
+        for m,j in (('Agave',1),('Sage green' if i%3==0 else 'Agave',-1)):
+            edge=[at(.05,.02,.8*j),at(.55,.72,j)]
+            fold=[at(.08,-.06),at(.58,.6)]
+            tip=at(1.,1.)
+            f=[edge[0],fold[0],fold[1],edge[1]] if j>0 else [fold[0],edge[0],edge[1],fold[1]]
+            q.face(f,m)
+            q.face([edge[1],fold[1],tip] if j>0 else [fold[1],edge[1],tip],m)
+
+
+bed=.27
+near_beds=('slate','shale','crest','slate','shale','marl','slate','shale','slate','marl')
+
+
+def boulder(p,x,d,w,L,top,a,z=-.13,ledge=False):
+    """One jointed block, w and L being half its length and breadth, cut along bedding planes that run through the whole
+    shore and dip to the right. Hard pale beds stand proud of the shale. A ledge is broad and fairly level."""
+    plan=[]
+    for s,t in ((1,1),(-1,1),(-1,-1),(1,-1)):
+        u,v=s*w*near.uniform(.86,1.1),t*L*near.uniform(.86,1.1)
+        corner=[(u,v-t*L*near.uniform(.22,.66)),(u-s*w*near.uniform(.2,.62),v)] if near.random()<.66 else [(u,v)]
+        plan.extend(corner if s*t>0 else corner[::-1])
+    k=round((top+.19*x-.1*d)/bed)
+    gx,gd=ledge_fall if ledge else (-.19+near.uniform(-.05,.05),.1+near.uniform(-.05,.05))
+    if not ledge:
+        top=k*bed-.19*x+.1*d+near.uniform(-.06,.06)
+    tide=z<.05
+    rows=[]
+    def ring(scale,wobble,height):
+        row=[]
+        for i,((u,v),e) in enumerate(zip(plan,wobble)):
+            X,D=move(x,d,a,u*scale*e,v*scale*e)
+            Z=height(X,D)
+            row.append((X,D,max(Z,rows[-1][i][2]+.005) if rows else Z))
+        rows.append(row)
+    def course(m):
+        A,B=rows[-2:]
+        for i in range(len(plan)):
+            j=(i+1)%len(plan)
+            q=[Vector(v) for v in (A[i],A[j],B[j],B[i])]
+            bend=[(q[(e+1)%4]-q[e]).cross(q[(e+2)%4]-q[e]).dot((q[(e+2)%4]-q[e]).cross(q[(e+3)%4]-q[e])) for e in (0,1)]
+            if bend[0]>0: p.face(q,m)
+            else:
+                # A folded side goes in as two triangles.
+                e=0 if bend[0]>bend[1] else 1
+                p.add(q,[(e,e+1,e+2),(e,e+2,(e+3)%4)],m)
+    even=[1.]*len(plan)
+    ring(.96,even,lambda X,D: z)
+    if tide:
+        ring(1.02,even,lambda X,D: .1+.024*sin(3.1*X+.9*D))
+        course('Punta • near foot')
+        feet.append([(X,D) for X,D,_ in rows[1]])
+    count=max(1,int((top-(.14 if tide else z))/bed+.5))
+    for j in range(count-1,-1,-1):
+        kind=near_beds[(k-j)%len(near_beds)]
+        m='Punta • near '+kind
+        scale={'shale':.93,'crest':1.05}.get(kind,1.)*(1-.035*(count-1-j))
+        wobble=[near.uniform(.95,1.05) for _ in plan]
+        chip=near.randrange(len(plan)) if j==0 and not ledge else -1
+        plane=lambda j: lambda X,D: top-j*bed+gx*(X-x)+gd*(D-d)
+        ring(scale,wobble,plane(j+1))
+        course(below if j<count-1 else m)
+        ring(scale*.985,wobble,plane(j))
+        if chip>=0:
+            X,D,Z=rows[-1][chip]
+            rows[-1][chip]=X,D,max(rows[-2][chip][2]+.005,Z-near.uniform(.05,.19))
+        course(m)
+        below=m
+    p.face(rows[-1],m)
+
+
+ledge_fall=-.06,.12
+feet=[]
+half=lambda d: 18.7+.1385*(d+118.5)     # from the middle to the side of the full frame, at the water
+
+
+class Outcrop:
+    """Slate along a waterline and in rows behind it, as far as a corner outside the picture.
+    level(x, d, metres from the water) gives the height to fill up to, cap(x, d, reach) what a stair or a terrace leaves,
+    less than nothing where no stone may lie."""
+    def __init__(self,waterside,corner,level,ledges,turn,cap):
+        self.p,self.shore,self.ring,self.ledges=city_parts(),waterside,waterside+[corner],ledges
+        feet.clear()
+        turned=sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(self.ring,self.ring[1:]+self.ring[:1]))
+        self.side=1 if turned>0 else -1
+        for x,d,w,L,top,a in ledges.values():
+            boulder(self.p,x,d,w,L,top,a,max(-.13,top-1.2),True)
+        def room(x,d,r):
+            # What lies in front of a ledge or beside it stays lower.
+            low=cap(x,d,r)
+            for X,D,w,L,top,_ in ledges.values():
+                if abs(x-X)<w+.8*r and -L-.8*r<d-D<.5*L: low=min(low,top-.22)
+            return low
+        taken=lambda x,d,r: any(((x-X)/(w+r))**2+((d-D)/(L+r))**2<1 for X,D,w,L,_,_ in ledges.values())
+        for x,d,nx,nd,a in self.edge(lambda: near.uniform(1.3,2.2)):
+            w,L=near.uniform(.85,1.6),near.uniform(.7,1.15)
+            X,D=x+nx*L*.8,d+nd*L*.8
+            if taken(X,D,-.35) or cap(X,D,L)<0: continue
+            boulder(self.p,X,D,w,L,max(.3,min(room(X,D,L),level(X,D,L)+near.uniform(-.2,.2))),a+near.uniform(-.25,.25))
+            if near.random()<.6 and cap(x-nx*.5,d-nd*.5,.4)>0:
+                k=near.uniform(.26,.62)
+                e=near.uniform(.1,.95)
+                boulder(self.p,x-nx*e,d-nd*e,k*1.3,k,near.uniform(.16,.5),a+near.uniform(-.7,.7))
+        d=-111.5
+        while d<-58:
+            x=-35.+near.uniform(0,2)
+            while x<35:
+                X,D=x+near.uniform(-.6,.6),d+near.uniform(-.7,.7)
+                x+=near.uniform(2.1,2.8)
+                e=self.inland(X,D)
+                if e<1.5 or not -half(D)-2.2<X<half(D)+5.5 or taken(X,D,.1) or cap(X,D,1.2)<0: continue
+                w,L=near.uniform(1.25,2.1),near.uniform(1.05,1.6)
+                top=max(.3,min(room(X,D,1.4),level(X,D,e)+near.uniform(-.26,.3)))
+                boulder(self.p,X,D,w,L,top,turn+near.uniform(-.3,.3),max(-.13,top-near.uniform(.8,1.3)))
+            d+=2.45
+        self.settle()
+        for _ in range(420):
+            # Broken slabs lie about on the beds.
+            x,d=near.uniform(-half(-60)-2,half(-60)+5),near.uniform(-106,-60)
+            z=self.top(x,d)
+            if self.inland(x,d)<.8 or z<.25 or cap(x,d,.5)<9 or taken(x,d,-.1) or abs(x)>half(d)+3: continue
+            r=near.uniform(.22,.62)
+            boulder(self.p,x,d,1.4*r,.9*r,z+near.uniform(.09,.2),near.uniform(-.8,.8),z-.14,True)
+        self.settle()
+        self.feet=[*feet]
+
+    def settle(self):
+        self.tree=BVHTree.FromPolygons([tuple(v) for v in self.p.vs],self.p.fs)
+
+    def edge(self,step):
+        """Points along the water with the direction inland and the bearing of the shore."""
+        for (x,d),(X,D) in zip(self.shore,self.shore[1:]):
+            l=hypot(X-x,D-d)
+            s=near.uniform(0,.8)
+            while s<l:
+                t=s/l
+                yield x+(X-x)*t,d+(D-d)*t,-self.side*(D-d)/l,self.side*(X-x)/l,atan2(D-d,X-x)
+                s+=step()
+
+    def inland(self,x,d):
+        """Metres from the water, negative outside."""
+        away,odd=99.,False
+        for i,((a,b),(A,B)) in enumerate(zip(self.ring,self.ring[1:]+self.ring[:1])):
+            if (b>d)!=(B>d) and x<a+(d-b)*(A-a)/(B-b):
+                odd=not odd
+            if i<len(self.shore)-1:
+                t=max(0.,min(1.,((x-a)*(A-a)+(d-b)*(B-b))/((A-a)**2+(B-b)**2)))
+                away=min(away,hypot(x-a-t*(A-a),d-b-t*(B-b)))
+        return away if odd else -away
+
+    def top(self,x,d):
+        hit=self.tree.ray_cast(Vector((x,d,30)),Vector((0,0,-1)))[0]
+        return hit.z if hit else 0.
+
+    def ledge(self,q,name,u=0.,v=0.):
+        """Axes on a sloping ledge, right and inland from its middle."""
+        x,d,_,_,z,_=self.ledges[name]
+        gx,gd=ledge_fall
+        return Afloat(q,x+u,d+v,z+gx*u+gd*v,heel=atan2(gd,1),pitch=atan2(gx,1))
+
+    def foam(self,name):
+        """A ragged white hem round every stone that stands in the open water and paler patches beyond it."""
+        b,level=city_parts(),0
+        for foot in self.feet:
+            x,d=(sum(p[i] for p in foot)/len(foot) for i in (0,1))
+            if self.inland(x,d)>1.9 or abs(x)>half(d)+5: continue
+            rim=[]
+            for (a,c),(A,C) in zip(foot,foot[1:]+foot[:1]):
+                n=max(1,round(hypot(A-a,C-c)/.42))
+                rim.extend((a+(A-a)*i/n,c+(C-c)*i/n) for i in range(n))
+            for m,least,most,share,z in (('Foam pale',.08,.55,.6,.05),('Foam white',.02,.24,.6,.05155)):
+                reach=[near.uniform(least,most) for _ in rim]
+                level=(level+1)%23
+                for i,(u,v) in enumerate(rim):
+                    if near.random()>share: continue
+                    j=(i+1)%len(rim)
+                    q=[]
+                    for (X,D),k in ((rim[i],-.05),(rim[i],reach[i]),(rim[j],reach[j]),(rim[j],-.05)):
+                        l=hypot(X-x,D-d)
+                        q.append((X+(X-x)/l*k,D+(D-d)/l*k,z+.0031*level))
+                    if any(self.top(X,D)<.02 for X,D,_ in q[1:3]):
+                        b.face(q,m)
+        f=Foam()
+        for x,d,nx,nd,a in self.edge(lambda: near.uniform(.1,.7)):
+            e=near.uniform(0,2.2)
+            X,D=x-nx*e,d-nd*e
+            if self.top(X,D)>.02 or abs(X)>half(D)+5: continue
+            f.add(X,D,near.uniform(.08,.34),near.uniform(.05,.16),a+near.uniform(-.4,.4),min(.99,.25+.36*e+near.uniform(0,.2)),True)
+        hem=b.draw(name,0,0,0)
+        hem.visible_shadow=hem.visible_glossy=False
+        f.draw(name)
+
+
+    def draw(self,name):
+        """Leave out what is seen neither from the camera on its way through the tabs nor by the sun."""
+        eyes=[Vector(v) for v in ((-2.6,-245,44.5),(-2.6,-245,53),(11,-244.7,45),(11,-244.7,55.5),(4,-245,49),
+                                  (2300,-966,759),(1400,-1640,2440),(-2300,-920,690))]
+        vs,out=[Vector(v) for v in self.p.vs],city_parts()
+        tones=list(self.p.slots)
+        for f,i in zip(self.p.fs,self.p.ids):
+            pts=[vs[j] for j in f]
+            c=sum(pts,Vector())/len(pts)
+            n=sum(((a-c).cross(b-c) for a,b in zip(pts,pts[1:]+pts[:1])),Vector())
+            if n.length<1e-7: continue
+            n.normalize()
+            spots=[c]+[c+(a.lerp(b,t)-c)*k for k in (.96,.7,.35) for a,b in zip(pts,pts[1:]+pts[:1]) for t in (0,.25,.5,.75)]
+            if any((e-c).dot(n)>0 and any(self.tree.ray_cast(s+n*.004,(e-s).normalized())[0] is None for s in spots) for e in eyes):
+                out.add(pts,[tuple(range(len(pts)))],tones[i])
+        out.draw(name,0,0,0)
+
+
+def lantern(name,p,power,size,tint='ffb66a',**share):
+    """A lamp of the evening. Shares of its power replace those of the street lamps."""
+    light=lamp(name,p,power,size,tint)
+    for frame,phase in moments:
+        if phase in share:
+            key(light.data,'energy',power*share[phase],frame)
+
+
+# The left rocks: a stair, a terrace with deck chairs, and a point with a ladder.
+deck_place,deck_turn=(-16.4,-81.2),-.1
+stair=(-24.7,-79.35,3.35),(-19.72,-80.25,1.5)
+ladder_place=(-8.35,-88.7)
+
+
+def left_level(x,d,e):
+    west=ease((-x-15.5)/8.5)
+    return .58+.44*ease(e/2.4)+west*(.45+1.95*ease((d+84)/7))*ease(e/3.2)+.55*ease((-d-96)/9)
+
+
+def left_cap(x,d,r):
+    c,s=cos(deck_turn),sin(deck_turn)
+    u,v=c*(x-deck_place[0])+s*(d-deck_place[1]),c*(d-deck_place[1])-s*(x-deck_place[0])
+    if abs(u)<3.35+.9*r and -1.75-.9*r<v<1.75+.9*r: return 1.02
+    (a,b,z),(A,B,Z)=stair
+    t=((x-a)*(A-a)+(d-b)*(B-b))/((A-a)**2+(B-b)**2)
+    off=(d-b-t*(B-b))
+    if -.1<t<1.1 and abs(off)<.62+.9*r: return z+(Z-z)*t-.62
+    if hypot(x-ladder_place[0],d-ladder_place[1])<.75+.6*r: return -1.
+    if hypot(x-ladder_place[0],d-ladder_place[1])<1.6+r: return .66
+    return 9.
+
+
+left=Outcrop([(-36,-57),(-30,-61),(-26.6,-64.2),(-23.6,-68.4),(-20.4,-71.6),(-17.2,-74.6),(-13.2,-77.3),(-9.6,-79.2),(-6.6,-81.2),
+              (-4.6,-84.2),(-5.4,-87.4),(-8.6,-89.2),(-12.2,-90.6),(-14.4,-93.6),(-14.2,-98.2),(-16.2,-103.4),(-15.4,-114)],(-36,-114),left_level,
+             {'point':(-7.,-83.7,1.8,1.5,.98,-.2),'middle':(-10.9,-83.,1.8,1.5,1.12,.1),'front':(-12.4,-87.6,1.8,1.2,.86,-.15),
+              'lower':(-17.4,-87.2,2.2,1.4,1.05,.1),'corner':(-18.4,-94.4,2.1,1.6,1.4,-.1)},-.32,left_cap)
+right=Outcrop([(38,-66),(31.5,-70.5),(27.2,-74.6),(24.2,-79.2),(20.8,-82.6),(17.6,-85.3),(14.9,-88.2),(13.6,-91.4),(15.2,-94.6),
+               (18.2,-96.4),(19.6,-100.2),(18.4,-105.6),(19.4,-114)],(38,-114),
+              lambda x,d,e: .56+.46*ease(e/2.4)+1.35*ease((x-18.5)/8)*ease(e/3.)+.4*ease((-d-97)/8),
+              {'point':(15.9,-90.7,1.7,1.4,.88,.1),'flat':(19.7,-88.2,2.1,1.5,1.2,.2),'seat':(19.,-93.4,1.8,1.3,1.1,-.1),
+               'high':(23.7,-91.2,2.1,1.6,1.95,.1),'back':(24.9,-82.2,1.9,1.5,1.65,.2)},.35,lambda x,d,r: 9.)
+for rocks in (left,right):
+    rocks.draw('Riviera • near rocks')
+    rocks.foam('Riviera • foam at the rocks')
+
+
+def bathing_terrace():
+    b=city_parts()
+    q=Afloat(b,*deck_place,0,deck_turn)
+    w,l,z=3.3,1.7,1.5
+    rim=[(-w,-l),(w,-l),(w,l),(-w,l)]
+    q.strip([[(*c,h) for c in rim] for h in (0,z-.14)],'Bathing wall',True)
+    edge=[(1.02*u,1.035*v) for u,v in rim]
+    q.strip([[(*c,h) for c in edge] for h in (z-.14,z)],'Bathing kerb',True)
+    q.face([(*c,z-.14) for c in edge[::-1]],'Bathing kerb')
+    inner=[(.965*u,.93*v) for u,v in rim]
+    for i in range(4):
+        j=(i+1)%4
+        q.face([(*edge[i],z),(*edge[j],z),(*inner[j],z),(*inner[i],z)],'Bathing kerb')
+    for i in range(2):
+        u,U=(inner[0][0]+(inner[1][0]-inner[0][0])*t for t in (i/2,(i+1)/2))
+        q.face([(u,inner[0][1],z),(U,inner[0][1],z),(U,inner[2][1],z),(u,inner[2][1],z)],'Bathing flags')
+    for u in (-3.05,3.05):
+        lamp_post(q,u,1.47,z,2.05,1.05)
+    bulbs(q,(-3.05,1.47,z+1.9),(3.05,1.47,z+1.9),.36,13)
+    parasol(q,-1.75,.35,z,.98,1.78,('c93f30','Linen'))
+    parasol(q,1.35,.55,z,.94,1.7,('2f6397','Linen'))
+    for u,v,a,tones,guest in ((-2.45,-.55,-.8,('c93f30','fff8ec','c93f30','fff8ec','c93f30'),'1f3247'),(-1.25,-.45,-.95,('2f6397','fff8ec','2f6397','fff8ec','2f6397'),None),
+                              (.62,-.3,-.7,('e4ab3a','fff8ec','e4ab3a','fff8ec','e4ab3a'),'d8577d'),(1.85,-.42,-.85,('3f7e6c','fff8ec','3f7e6c','fff8ec','3f7e6c'),None)):
+        deck_chair(q,u,v,z,a,tones,guest)
+    for u,a in ((-.35,-pi/2),(-.02,-pi/2-.2),(2.9,-.9)):
+        figure(q,u if u<2 else 3.24,-1.55 if u<2 else -.6,z,a,True,suit=near.choice(suits))
+    figure(q,2.55,.6,z,-.4,suit='23558c')
+    figure(q,2.85,.95,z,-1.4,coat='fff8ec',hat='e9d3a4')
+    figure(q,-.35,1.1,z,-1.9,coat='c93f30',legs='f5efe0')
+    q.block(-1.78,-.05,z+.2,.34,.34,.4,'Creel')
+    life_ring(q,-3.05,1.4,z+1.05)
+    q.vertical(3.05,-1.4,z,z+3.5,.032,'Reef white',.022,n=6)
+    x,d,_=q.where(3.05,-1.4)
+    b.draw('Riviera • bathing terrace',0,0,0)
+    cloth('Riviera • flag of Genoa',x,d,z+3.44,1.12,.76,radians(152),lambda i,j: 'cf2430' if i==3 or j==3 else 'fff8ec',7)
+    # The stair comes down from the road beyond the left edge.
+    b=city_parts()
+    (x,d,z),(X,D,Z)=stair
+    L,n,w=hypot(X-x,D-d),10,.56
+    q=Afloat(b,x,d,0,atan2(D-d,X-x))
+    for i in range(n):
+        u,U,h=L*i/n,L*(i+1)/n,z+(Z-z)*i/n
+        low=h+(Z-z)/n
+        q.face([(u,-w,.2),(U,-w,.2),(U,-w,h-.05),(u,-w,h-.05)],'Bathing wall')
+        q.face([(U,-w,low),(U,w,low),(U,w,h-.05),(U,-w,h-.05)],'Bathing wall')
+        q.block((u+U)/2+.01,0,h-.026,L/n+.045,2*w+.07,.052,'Bathing kerb')
+    for s in (-1,1):
+        fence(q,.02,s*(w-.07),z-.02,L-.05,s*(w-.07),Z+.14,.6,'Blue railing')
+    slab(b,[(-29.,-80.2),(-24.74,-79.95),(-24.6,-78.65),(-29.,-78.4)],.4,2.95,'Bathing wall')
+    lamp_post(b,-24.2,-78.45,2.9,2.1,1.05)
+    b.draw('Riviera • stair to the terrace',0,0,0)
+    # A small landing with the ladder on the point.
+    b=city_parts()
+    q=Afloat(b,*ladder_place,0,.5)
+    q.block(0,0,.36,2.3,1.3,1.,'Bathing wall')
+    q.block(0,0,.91,2.4,1.4,.1,'Bathing kerb')
+    for s in (-1,1):
+        q.pipe([(.5+.2*s,-.35,.94),(.5+.2*s,-.38,1.62),(.5+.2*s,-.62,1.76),(.5+.2*s,-.8,1.55),(.5+.2*s,-.8,-.3)],.028,'Ladder steel',5)
+    for i in range(6):
+        q.tube((.3,-.8,.02+.2*i),(.7,-.8,.02+.2*i),.02,'Ladder steel',n=4)
+    figure(q,-.35,-.2,.96,-1.3,suit='c93f30')
+    figure(q,-.95,-.55,.96,-pi/2+.2,True,suit='2f8f86')
+    b.draw('Riviera • landing with a ladder',0,0,0)
+
+
+def bathers():
+    b=city_parts()
+    q=left.ledge(b,'point')
+    towel(q,-.75,-.25,0,.12,('c93f30','fff8ec','c93f30','fff8ec','c93f30'))
+    sunbather(q,-.72,-.25,.03,.12,'23558c')
+    towel(q,.55,.28,0,-.35,('23558c','2f8f86','23558c'))
+    sunbather(q,.55,.28,.03,-.35,'d8577d',False)
+    q=left.ledge(b,'middle')
+    towel(q,-.35,-.1,0,.25,('e4ab3a','f08a3c','e4ab3a','f08a3c'))
+    figure(q,-.45,-.1,.03,-.7,True,suit='1f3247')
+    q=left.ledge(b,'front')
+    towel(q,.1,0,0,.05,('fff8ec','2f6397','fff8ec'))
+    sunbather(q,.08,0,.03,.05,'e4ab3a')
+    q=left.ledge(b,'lower')
+    towel(q,.5,.1,0,-.15,('2f8f86','fff8ec','2f8f86','fff8ec'))
+    sunbather(q,.5,.1,.03,-.15,'c93f30',False)
+    figure(q,-.85,.2,0,-1.1,True,suit='d8577d')
+    q=left.ledge(b,'corner')
+    towel(q,.2,-.1,0,.2,('c93f30','e4ab3a','c93f30'))
+    figure(q,.05,-.1,.03,-1.2,True,suit='23558c')
+    for o,x,d,a,suit in ((left,-5.6,-84.8,.7,'e4ab3a'),(left,-10.1,-82.4,.9,'c93f30'),(right,18.35,-87.75,2.4,'23558c')):
+        figure(b,x,d,o.top(x,d),a,suit=suit)
+    q=right.ledge(b,'flat')
+    parasol(q,-.55,.3,0,.98,1.8,('e4ab3a','Linen'))
+    towel(q,-.75,-.3,0,.1,('fff8ec','c93f30','fff8ec'))
+    sunbather(q,-.75,-.3,.03,.1,'2f8f86')
+    towel(q,.75,-.1,0,-.2,('2f6397','fff8ec','2f6397','fff8ec'))
+    figure(q,.6,-.1,.03,-2.2,True,suit='c93f30')
+    q=right.ledge(b,'seat')
+    figure(q,-.6,-.4,0,-2.,True,suit='f08a3c')
+    figure(q,-.15,-.45,0,-1.7,True,suit='1f3247')
+    q=right.ledge(b,'high')
+    towel(q,0,0,0,.1,('d8577d','fff8ec','d8577d','fff8ec'))
+    sunbather(q,0,0,.03,.1,'1f3247')
+    # An angler on the right point.
+    x,d=14.95,-91.3
+    z=right.top(x,d)
+    f,_=figure(b,x,d,z,2.55,h=.97,coat='2f6397',legs='c9b48c',hat='e9d3a4',arms=False)
+    for s in (-1,1):
+        f.tube((0,s*.12,.79),(.27,s*.03,.62),.032,'2f6397',.025,4)
+    f.pipe([(-.25,0,.42),(.3,0,.66),(1.6,0,1.45),(2.9,0,2.05),(4.,0,2.3)],.016,'Creel',4)
+    creel(b,x+.62,d+.3,right.top(x+.62,d+.3)-.02,.17)
+    for o,x,d,r in ((left,-21.,-76.4,.62),(left,-23.3,-83.2,.7),(left,-20.4,-90.6,.66),(left,-16.9,-96.6,.6),(left,-12.4,-78.9,.46),(left,-20.2,-98.6,.74),
+                    (right,22.2,-85.4,.6),(right,21.6,-94.8,.66),(right,26.2,-88.2,.8),(right,22.4,-99.2,.72),(right,20.8,-91.2,.5)):
+        agave(b,x,d,o.top(x,d)-.04,r)
+    b.draw('Riviera • bathers',0,0,0)
+
+
+def gunwale(t,s,k):
+    """A point on the rail of a gozzo in its own axes, t from -1 at the stern to 1 at the bow."""
+    return 2.343*t*k,s*.834*k*(1-t*t)**.693*(1-.051*t),(.487+.181*t*t+.059*t)*k
+
+
+def oars_inside(q,k):
+    for s in (-1,1):
+        q.tube((-1.75*k,s*.17*k,.41*k),(1.5*k,s*.27*k,.47*k),.02,'Hemp',n=4)
+        q.block(1.62*k,s*.27*k,.475*k,.5*k,.12*k,.02,'Reef white')
+
+
+def net_heap(q,u,v,w,a,b,h,corks=9,m='Fishing net'):
+    """A net thrown down in folds, with its corks."""
+    n=11
+    rings=[[(u+a*r*near.uniform(.85,1.1)*cos(2*pi*i/n),v+b*r*near.uniform(.85,1.1)*sin(2*pi*i/n),w+h*(t+near.uniform(-.08,.08)*(0<t<1)))
+            for i in range(n)] for t,r in ((-.1,1.),(.36,.95),(.7,.72),(.95,.36),(1.,.08))]
+    q.loft(rings,m)
+    for i in range(corks):
+        c=i*2.399
+        r=.35+.6*i/corks
+        q.upright([(u+a*r*cos(c),v+b*r*sin(c),w+h*(1.12-r*r*.8)+z,e,e) for z,e in ((-.07,.03),(0,.075),(.07,.03))],
+                  'Marine gold' if i%3 else 'Port red',5)
+
+
+def tarpaulin(q,k,tone,t0=-.8,t1=.62):
+    """Canvas laced over a boat that is not going out."""
+    n=7
+    rows=[]
+    for i in range(n+1):
+        t=t0+(t1-t0)*i/n
+        u,v,w=gunwale(t,1,k)
+        rows.append([(u,s*(e*v+o*k),w+h*k) for s,e,o,h in ((1,1,.075,-.08),(1,1,.066,.056),(1,.42,0,.17),(1,0,0,.22),
+                                                             (-1,.42,0,.17),(-1,1,.066,.056),(-1,1,.075,-.08))])
+    q.strip(rows,tone)
+    for i in (0,-1):
+        r=rows[i]
+        q.face(r if i==0 else r[::-1],tone)
+
+
+def gozzi():
+    """Four at their buoys and one on its way home, rowed standing up and looking ahead."""
+    b=city_parts()
+    x,d,a,l=17.5,-53.4,radians(205),4.1
+    gozzo(x,d,a,l,'Port red','Reef white',band='Port red')
+    q,k=Afloat(b,x,d,0,a),l/4.66
+    oars_inside(q,k)
+    net_heap(q,-1.15*k,0,.12,.52,.46,.36,7)
+    creel(q,.55*k,.2,.3*k,.17)
+    x,d,a,l=22.4,-61.2,radians(18),4.3
+    gozzo(x,d,a,l,'Sage green','Marine gold',band='Sage green')
+    q,k=Afloat(b,x,d,0,a),l/4.66
+    tarpaulin(q,k,'Linen',-.86,.12)
+    creel(q,1.*k,-.12,.3*k,.2)
+    oars_inside(q,k)
+    x,d,a,l=26.,-47.8,radians(162),4.1
+    gozzo(x,d,a,l,'Azure','Reef white',band='Azure')
+    tarpaulin(Afloat(b,x,d,0,a),l/4.66,'Tarpaulin')
+    # The nearest one has gone out for squid, with a lantern on its stern.
+    x,d,a,l=3.4,-84.2,radians(196),4.45
+    gozzo(x,d,a,l,'Reef white','Racing blue')
+    q,k=Afloat(b,x,d,0,a),l/4.66
+    f,skin=figure(q,.0,0,.36*k,pi/2+.5,True,h=.97,coat='fbf6ea',legs='35425f',hat='e4ab3a',arms=False)
+    for s in (-1,1):
+        f.tube((0,s*.12,.37),(.27,s*.03,.24),.032,skin,.025,4)
+    f.pipe([(-.05,0,.12),(.35,0,.27),(1.3,0,.72),(2.3,0,1.02)],.015,'Creel',4)
+    net_heap(q,1.12*k,0,.14,.45,.4,.3,6,'Net knots')
+    creel(q,-.8*k,.3,.33*k,.18)
+    creel(q,-.95*k,-.22,.33*k,.16)
+    q.vertical(-1.9*k,0,.5*k,1.42,.022,'Cast iron',n=5)
+    lathe(q,-1.9*k,0,[(1.42,.05),(1.44,.085),(1.62,.095),(1.64,.06)],'Night catch',7)
+    lathe(q,-1.9*k,0,[(1.63,.12),(1.7,.05),(1.76,.02)],'Cast iron',7)
+    lantern('Riviera • lantern',xyz(*q.where(-1.9*k,0,1.95)),7,.2,evening=.35,dusk=1.2,night=1.5)
+    x,d,a,l=-4.1,-70.6,radians(38),4.5
+    gozzo(x,d,a,l,'Racing blue','Marine gold',moored=False,band='Racing blue')
+    q,k=Afloat(b,x,d,0,a),l/4.66
+    f,skin=figure(q,-.42*k,0,.13,0,h=1.,coat='fff1dc',legs='35425f',hat='c93f30',arms=False)
+    for s in (-1,1):
+        hand=(.3*k,s*.2,.93)
+        q.tube((-.42*k,s*.12,.92),hand,.034,skin,.026,4)
+        pin=gunwale(.24,s,k)
+        out=Vector(pin)+Vector((0,0,.07))-Vector(hand)
+        blade=Vector(hand)+out*((hand[2]+.02)/-out.z)
+        q.tube(Vector(hand)-out*.12,blade,.019,'Hemp',n=4)
+        side=Vector((.1,0,.03))
+        q.face([blade-side-out*.42,blade+side-out*.42,blade+side*1.25,blade-side*1.25][::s],'Reef white')
+    figure(q,-1.62*k,0,.36*k,0,True,coat='d8577d',hat='e9d3a4')
+    net_heap(q,1.05*k,0,.14,.5,.42,.32,6)
+    b.draw('Riviera • gear in the gozzi',0,0,0)
+    wash('Riviera • wash of the gozzo',x,d,a,l,1.4,20,.55,.8)
+
+
+def night_boat(q):
+    """A boat of some eight metres for the anchovies: nets on the after deck, the great lamp over the stern."""
+    sheer=lambda u: .86+.62*max(0.,(u+.3)/4.4)**2+.1*max(0.,(-u-1.4)/2.8)**2
+    rake=lambda u,w: .5*max(0.,(u-1.6)/2.5)**2*max(0.,w)-.16*max(0.,(-u-3.4)/.8)*w
+    plan=[(-4.2,.86),(-3.7,1.08),(-2.4,1.3),(-.8,1.36),(.8,1.3),(2.,1.08),(2.9,.78),(3.6,.42),(4.1,.07)]
+    hull(q,plan,[(.3,-.34,'Painted keel'),(.88,.09,'Reef white'),(.965,lambda u:.6*sheer(u),'Racing blue'),(1.,lambda u:sheer(u)-.06,'Teak'),
+                 (1.05,sheer,'Teak'),(.95,lambda u:sheer(u)+.03,'Reef white'),(.91,.44,'')],.44,'Pine deck',rake)
+    fore=[(u+rake(u,sheer(u)),.93*b,sheer(u)-.04) for u,b in [(1.45,1.2),*plan[5:]]]
+    q.strip([[(u,b,z),(u,-b,z)] for u,b,z in fore],'Pine deck')
+    u,b,z=fore[0]
+    q.face([(u,b,.44),(u,-b,.44),(u,-b,z),(u,b,z)],'Reef white')
+    q.block(2.3,0,1.13,.62,.62,.16,'Reef white')
+    # Wheelhouse with panes all round.
+    house=lambda f,w: [(-1.25,-.72,w),(f,-.72,w),(f,.72,w),(-1.25,.72,w)]
+    q.loft([house(.5,.4),house(.5,1.5)],'Reef white')
+    q.strip([house(.5,1.5),house(.32,2.08)],'Wheelhouse glass',True)
+    q.loft([house(.32,2.08),house(.3,2.2)],'Reef white')
+    q.block(-.42,0,2.245,2.05,1.74,.09,'Racing blue')
+    for s in (-1,1):
+        for (u,w),(U,W) in (((.5,1.49),(.32,2.09)),((-1.25,1.49),(-1.25,2.09)),((-.42,1.49),(-.42,2.09))):
+            q.tube((u,s*.725,w),(U,s*.725,W),.038,'Reef white',n=4)
+    q.tube((.51,0,1.49),(.33,0,2.09),.034,'Reef white',n=4)
+    q.face([(-1.262,.36,.46),(-1.262,-.2,.46),(-1.262,-.2,1.95),(-1.262,.36,1.95)],'Teak')
+    life_ring(q,-.05,.77,1.13,pi)
+    # Mast with its light, a derrick for the net and the stays.
+    q.tube((.1,0,2.28),(.02,0,4.7),.05,'Teak',.032,6)
+    q.block(.04,0,4.02,.06,.98,.05,'Teak')
+    lathe(q,.02,0,[(4.7,.05),(4.74,.075),(4.86,.07),(4.92,.03)],'Lamplight',6)
+    q.tube((.0,0,2.62),(-2.95,0,3.55),.04,'Teak',.028,6)
+    q.pipe([(.02,0,4.5),(-2.92,0,3.55),(-2.92,0,2.5)],.012,'Hemp',3)
+    q.pipe([(.03,0,4.6),(4.5,0,1.55)],.012,'Cast iron',3)
+    for s in (-1,1):
+        q.pipe([(.03,0,4.55),(-1.9,s*1.34,.9)],.012,'Cast iron',3)
+    # The lamp for the night catch hangs clear of the stern.
+    q.pipe([(-3.75,0,.5),(-3.95,0,1.75),(-4.25,0,2.25),(-4.95,0,2.42)],.042,'Cast iron',5)
+    lathe(q,-4.92,0,[(1.6,.08),(1.68,.2),(1.84,.27),(1.99,.24)],'Night catch',9)
+    lathe(q,-4.92,0,[(1.96,.4),(2.05,.36),(2.24,.15),(2.42,.05)],'Reef white',9)
+    net_heap(q,-2.55,-.18,.42,.98,.78,.56,15)
+    net_heap(q,-3.4,.42,.42,.5,.4,.36,6,'Net knots')
+    for i,m in enumerate(('Fair blue','Marine gold','Fair blue')):
+        q.block(-1.72+.02*i,.86-.05*i,.55+.2*i,.52,.36,.19,m)
+    for u in (-2.9,-1.1,.9):
+        q.tube((u,1.45,.86),(u,1.47,.3),.095,'Reef white' if u<0 else 'Port red',n=6)
+        q.tube((u,1.42,.86),(u,1.3,.93),.014,'Hemp',n=3)
+    figure(q,-3.45,-.35,.44,.3,coat='e4ab3a',legs='e4ab3a',h=.99)
+    figure(q,-1.68,.35,.44,2.6,coat='2f6397',legs='2a3546',h=.97,hat='c93f30')
+    figure(q,2.95,.1,1.12,2.9,True,coat='fff1dc',legs='35425f')
+    # Moored by the bow.
+    q.upright([(6.5,-.3,z,r,r) for z,r in ((-.12,.12),(.02,.27),(.2,.27),(.34,.1))],'Bather orange',9)
+    a,c=Vector((4.62,0,1.32)),Vector((6.5,-.3,.34))
+    q.pipe([a.lerp(c,i/5)-up*.9*(i/5)*(1-i/5) for i in range(6)],.02,'Hemp',4)
+
+
+def lateen():
+    """A gozzo under its lateen sail, close to the wind and heeling to port."""
+    x,d,a,l,heel=-16.4,-56.8,radians(27),4.75,-.085
+    ob=gozzo(x,d,a,l,'Reef white','Port red',moored=False)
+    ob.rotation_euler.x=heel
+    b=city_parts()
+    q,k=Afloat(b,x,d,0,a,heel=heel),l/4.66
+    head=(.62,.1,3.35)
+    q.tube((.8*k,0,-.02),head,.052,'Teak',.036,6)
+    low,peak,clew=Vector((2.62,.14,.86)),Vector((-1.3,.2,5.75)),Vector((-2.02,.62,1.2))
+    q.pipe([low.lerp(peak,t/6)+Vector((0,.0,.16*sin(t*pi/6))) for t in range(7)],.036,'Teak',5)
+    n,m=10,9
+    def sail(i,j):
+        s,t=.015+.97*i/n,j/m
+        p=low.lerp(peak,s).lerp(clew,t)
+        return p+Vector((0,27*(1-t)*(1-s)*(1-t)*s*t*.62+.03,.16*sin(s*pi)*(1-t)))
+    for i in range(n):
+        for j in range(m-1):
+            q.face([sail(i,j),sail(i+1,j),sail(i+1,j+1),sail(i,j+1)],'Tan sailcloth' if i in (2,6) else 'Sailcloth')
+        q.face([sail(i,m-1),sail(i+1,m-1),clew+Vector((0,.03,0))],'Tan sailcloth' if i in (2,6) else 'Sailcloth')
+    q.pipe([clew,(-1.75,.35,.62)],.014,'Hemp',3)
+    q.pipe([head,(-1.0,-.82,.5)],.012,'Hemp',3)
+    q.pipe([head,(.2,-.86,.5)],.012,'Hemp',3)
+    figure(q,-1.66,-.2,.36*k,.2,True,coat='2f6397',legs='f5efe0',hat='e9d3a4')
+    figure(q,-.35,-.42,.36*k,1.2,True,coat='c93f30',legs='35425f')
+    q.tube((-1.8,-.05,.72),(-2.5,0,.86),.02,'Teak',n=4)
+    b.draw('Riviera • lateen rig',0,0,0)
+    wash('Riviera • wash of the sailing boat',x,d,a,l,1.45,24,.6,.8)
+
+
+def kayak(q,tone,shirt):
+    q.spindle([(-1.8,0,.17,.02,.02),(-1.35,0,.08,.14,.1),(-.5,0,.05,.27,.14),(.4,0,.05,.27,.14),(1.3,0,.09,.14,.1),(1.8,0,.2,.02,.02)],tone,8)
+    q.upright([(-.12,0,.13,.42,.215),(-.12,0,.215,.4,.2)],'Cast iron',9)
+    f=Afloat(q,-.16,0,.12,0,.95)
+    f.upright([(0,0,0,.087,.102),(0,0,.31,.072,.127),(0,0,.41,.035,.05)],shirt,5)
+    f.upright([(.015,0,.4,.045,.042),(.015,0,.52,.05,.046)],near.choice(tans),5)
+    f.upright([(-.01,0,.47,.058,.058),(0,0,.59,.032,.032)],near.choice(hairs),5)
+    a,c=Vector((.36,-1.02,.12)),Vector((.3,1.0,.72))
+    q.tube(a,c,.015,'Reef white',n=4)
+    for p,s in ((a,1),(c,-1)):
+        o=(c-a).normalized()*s
+        side=Vector((.085,0,.02))
+        q.face([p-side-o*.16,p+side-o*.16,p+side*.8+o*.2,p-side*.8+o*.2][::-s],'Marine gold')
+    for s in (-1,1):
+        q.tube((-.15,s*.12,.44),a.lerp(c,.5+.17*s),.028,shirt,.022,4)
+
+
+def rescue_raft(q):
+    """The red rowing raft every Italian beach keeps, two floats and a bench."""
+    for s in (-1,1):
+        q.spindle([(-1.35,s*.42,.1,.03,.04),(-1.12,s*.42,.05,.15,.13),(.9,s*.42,.05,.15,.13),(1.38,s*.42,.19,.03,.03)],'Port red',7)
+        for u in (-.72,.0,.72):
+            q.block(u,s*.42,.2,.09,.09,.14,'Reef white')
+    for u,w,z in ((-.72,.22,.285),(0,.36,.3),(.72,.22,.285)):
+        q.block(u,0,z,w,1.04,.05,'Reef white')
+    f,skin=figure(q,-.02,0,.33,pi,True,h=.84,suit='c93f30',hat='fff8ec',arms=False)
+    for s in (-1,1):
+        q.tube((-.34,s*.1,.6),(-.42,s*1.55,.02),.017,'Hemp',n=4)
+        q.tube((-.02,s*.1,.63),(-.33,s*.1,.6),.026,skin,.02,4)
+        q.block(-.42,s*1.5,.05,.13,.34,.02,'Reef white')
+
+
+def gull(q,x,d,z,turn,k=.6):
+    f=Afloat(q,x,d,z,turn,k)
+    f.spindle([(-.3,0,.02,.02,.02),(-.1,0,0,.08,.07),(.14,0,.02,.07,.07),(.26,0,.04,.04,.04)],'fbf8f0',6)
+    f.tube((.26,0,.04),(.36,0,.02),.02,'e4ab3a',.006,4)
+    for s in (-1,1):
+        for (u0,v0,w0),(u1,v1,w1),b0,b1,m in (((.1,.05,.04),(.14,.36,.16),.2,.18,'fbf8f0'),((.14,.36,.16),(-.1,.78,.1),.18,.04,'aab2ba')):
+            f.face([(u0,s*v0,w0),(u0-b0,s*v0,w0),(u1-b1,s*v1,w1),(u1,s*v1,w1)][::s],m)
+
+
+def resting_gull(q,u,v,w,turn,k=.72):
+    f=Afloat(q,u,v,w,turn,k)
+    for s in (-1,1):
+        f.tube((.0,s*.045,0),(0,s*.045,.16),.012,'e4ab3a',n=3)
+    f.spindle([(-.34,0,.2,.015,.015),(-.2,0,.22,.075,.05),(-.02,0,.24,.115,.095),(.13,0,.28,.09,.09),(.2,0,.34,.05,.06)],'fbf8f0',7)
+    f.spindle([(-.42,0,.23,.015,.012),(-.2,0,.265,.085,.04),(.0,0,.3,.105,.05),(.08,0,.31,.04,.03)],'aab2ba',7)
+    f.spindle([(.13,0,.36,.05,.055),(.2,0,.42,.062,.06),(.27,0,.42,.035,.035)],'fbf8f0',6)
+    f.tube((.28,0,.415),(.39,0,.395),.02,'e4ab3a',.007,4)
+
+
+def in_the_cove():
+    """A line of floats from the beach to the rocks and swimmers inside it. A raft keeps an eye on them."""
+    b=city_parts()
+    path=[(-1.9,-4.9),(-1.55,-7.6),(-.2,-10.6),(2.4,-12.9),(5.4,-13.1),(8.1,-11.6),(9.9,-9.5)]
+    lengths=[hypot(X-x,D-d) for (x,d),(X,D) in zip(path,path[1:])]
+    n=22
+    for i in range(n):
+        s=sum(lengths)*i/(n-1)
+        for (x,d),(X,D),l in zip(path,path[1:],lengths):
+            if s<=l+1e-6: break
+            s-=l
+        x,d=x+(X-x)*s/l,d+(D-d)*s/l
+        big=i%7==3
+        r=.21 if big else .125
+        b2=[(x,d,z*r,e*r,e*r) for z,e in ((-.7,.5),(0,1.),(.75,.86),(1.3,.3))]
+        Afloat(b).upright(b2,'Bather orange' if i%2 else 'Reef white',7)
+    for x,d,a,cap in ((.9,-6.7,.3,'c93f30'),(2.5,-8.6,2.5,'fbf6ea'),(3.4,-8.9,2.2,'e4ab3a'),(5.9,-7.4,-2.6,'2f6397'),(1.1,-9.9,1.1,'f08a3c'),(4.3,-11.4,.2,'3b2b25')):
+        swimmer(b,x,d,a,cap,1.12)
+    rescue_raft(Afloat(b,6.7,-9.9,.02,2.2,.92))
+    swimmer(b,-6.4,-90.9,2.5,'c93f30',1.05)
+    swimmer(b,11.6,-94.6,.9,'fbf6ea',1.05)
+    swimmer(b,10.7,-93.4,.7,'e4ab3a',1.05)
+    kayak(Afloat(b,17.2,-36.9,0,radians(202)),'Marine gold','c93f30')
+    # Two gulls have the mooring buoy to themselves.
+    q=Afloat(b,8.1,-87.4,0,.3,1.,heel=.07)
+    q.upright([(0,0,z,r,r) for z,r in ((-.2,.3),(-.05,.44),(.1,.46))],'Port red',12)
+    q.upright([(0,0,z,r,r) for z,r in ((.1,.46),(.26,.45))],'Reef white',12)
+    q.upright([(0,0,z,r,r) for z,r in ((.26,.45),(.4,.39),(.46,.16))],'Port red',12)
+    resting_gull(q,-.12,.12,.44,2.6)
+    resting_gull(q,.2,-.14,.42,.4,.66)
+    for x,d,z,a in ((-12.9,-66.,4.6,.7),(1.7,-73.,3.6,2.5),(17.4,-74.,4.2,2.1),(-19.4,-66.,6.4,.2),(-18.3,-66.8,5.9,.35)):
+        gull(b,x,d,z,a)
+    b.draw('Riviera • swimmers, floats and gulls',0,0,0)
+
+
+def stone_pine(x,d,z,h):
+    """At the head of the stair: a bare trunk that leans to the sea and a flat crown in tiers."""
+    span=TreeSpan(x,d,z,crowns,branches)
+    base=Vector((x,d,z-.3))
+    elbow,fork=base+Vector((.035,-.01,.34))*h,base+Vector((.02,-.02,.6))*h
+    branches.tube(base,elbow,.034*h,'Tarred pine',.027*h,n=7)
+    branches.tube(elbow,fork,.027*h,'Tarred pine',.022*h,n=7)
+    n=17
+    for i in range(n):
+        a=i*2.399+wood.uniform(-.16,.16)
+        t=sqrt((i+.5)/n)
+        r=.35*h*t
+        end=fork+Vector((r*cos(a)+.02*h,r*sin(a),(.31-.13*t*t+wood.uniform(-.02,.02))*h))
+        joint=fork.lerp(end,.56)+Vector((0,0,-.055*h))
+        branches.tube(fork,joint,.015*h*(1.2-.4*t),'Tarred pine',.01*h,n=5)
+        branches.tube(joint,end,.01*h,'Tarred pine',.005*h,n=4)
+        shade=wood.choice([(0,2,5),(1,2,4),(1,3,5),(0,2,4)])
+        spray(xyz(*end),.15*h,.062*h,shade,True)
+        out=end+Vector((.09*h*cos(a+1.1),.09*h*sin(a+1.1),-.012*h))
+        spray(xyz(*out),.1*h,.045*h,shade,False)
+    span.finish()
+
+
+bathing_terrace()
+bathers()
+gozzi()
+lateen()
+b=city_parts()
+place=(4.1,-67.6,0,radians(153))
+night_boat(Afloat(b,*place))
+b.draw('Riviera • boat for the night catch',0,0,0)
+q=Afloat(city_parts(),*place)
+lantern('Riviera • night catch',xyz(*q.where(-5.1,0,1.2)),46,.32,'ffe2ad',evening=.22,dusk=1.3,night=1.9)
+x,d,_=q.where(.04,.47)
+cloth('Riviera • ensign',x,d,3.98,.87,.56,radians(150),lambda i,j: ('2f7d4f','fff8ec','cf2430')[i//2],6)
+in_the_cove()
+for x,d,z,w in ((-18.9,-80.4,3.5,52),(-13.7,-80.9,3.5,52),(-24.,-79.3,4.9,30)):
+    lantern('Riviera • terrace lamps',xyz(x,d,z),w,.32,'ffb269',evening=.4)
+stone_pine(-23.3,-73.6,left.top(-23.3,-73.6),6.7)
+flush_grove()

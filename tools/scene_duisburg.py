@@ -624,7 +624,8 @@ def furnace(x,d,a):
                 z = 1.217*i
                 b.tube((u,v,z+.13),(0,v,z+1.289),.062,metal,n=4)
                 b.tube((u,v,z+1.29),(0,v,z+.134),.067,rust,n=4)
-                b.block(0,v,z+.125,3.414,.191,.191,vermillion if i==3 else rust)
+                if sx>0:
+                    b.block(0,v,z+.125,3.414,.191,.191,vermillion if i==3 else rust)
     lathe(b,0,0,[(.094,.84),(1.447,1.058),(3.338,.938),
                  (4.711,.613),(5.517,.471),(5.683,.421)],rust,12)
     for i in range(5):

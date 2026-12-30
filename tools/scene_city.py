@@ -1,7 +1,12 @@
-"""Brick townhouse and cycle park. Built with the shared helpers in landscapes.py."""
+"""Brick townhouse and cycle park. Built with the shared helpers in landscapes.py.
+
+Behind the back gardens lies an old town with a tram avenue, a station, a church, a water
+tower and a few tower blocks, then wooded slopes with villas. The place is imaginary, so
+the view has no bearing. The evening sun stands on the right.
+"""
 
 from math import radians
-from hillside import aim_camera, foliage
+from hillside import aim_camera, color, foliage
 from country_homes import Frame, finish, leafy_crown
 from random import Random
 
@@ -13,6 +18,10 @@ aim_camera(xyz(.134,-distance*cos(angle),3.575+distance*sin(angle)),elevation,32
 for layer in sc.objects:
     if layer.name.startswith('Valley '):
         layer.parent = sc.objects['Sun and sky']
+
+import backdrop as bd
+from city_kit import city_parts
+from civic import frieze, lathe
 
 # Soft lime joints keep the brick courses legible even on the shaded side.
 for i, (light, dark) in enumerate([
@@ -253,6 +262,9 @@ surface('Limewashed plaster','d1bcaa',.72,texture=('ad9985',(2,2,2),.012))
 surface('Touring enamel','459c92',.24,.42)
 surface('Rubber','241f1c',.79)
 surface('Saddle leather','9b502b',.51)
+# Lit from below at night, a clear pale vault by day.
+vault = surface('Station glass','a3b8bb',.24,.3,glow=.24)
+vault.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = color('ffb469')
 
 
 def city_bike():
@@ -905,3 +917,192 @@ city()
 # lawns. The 3D packer attaches each planter to its floor.
 tussock.flush('Sedum & catmint • terrace boxes')
 city_park()
+
+
+# The town behind the back gardens. It climbs the frame towards wooded slopes, which take
+# the place of the three nearest painted ridges. The two mountains stand a little higher
+# than before, or the roofs would hide them.
+sight = bd.Lens()
+bpy.context.view_layer.update()
+for i in range(5):
+    ridge = sc.objects[f'Valley {i}']
+    if i > 1:
+        bpy.data.objects.remove(ridge)
+        continue
+    # One metre of the picture, upwards, at the distance of this ridge.
+    rise = ridge.matrix_world.to_3x3().inverted() @ xyz(0,sight.s,sight.c)
+    rise *= (focus+71-8*i)*320/(focus+84)/focus
+    for v in ridge.data.vertices:
+        p = ridge.matrix_world @ v.co
+        u,top = sight.see(C*p.x-S*p.y,S*p.x+C*p.y,p.z)
+        if top < .388:
+            # The low sun keeps its notch in the skyline.
+            v.co += rise*(.28*(1-exp(-((u-4.9)/1.9)**2))*(.388-top)*sight.rise)
+        elif i and v.index%12 == 11:
+            # The last tab looks past the edge of the park, below the old foot of the ridge.
+            v.co -= rise*6
+town = bd.City('Old town',1908,start=23.4,near=24.,far=80.,level=-.15,top=.3885,turn=.42,shrink=.27,
+               cell=(11.5,8.6),storey=1.,pitch=.8,street=.8,haze=(.03,.42))
+
+
+def tram_car():
+    """An articulated tram, seen from the front."""
+    b = city_parts()
+    red,cream = 'c23f2c','eadfc6'
+    for k in range(3):
+        y = 2.45*k
+        b.block(0,y,.42,.84,2.3,.42,red)
+        b.block(0,y,.78,.86,2.32,.34,'smoke')
+        b.block(0,y,.98,.84,2.3,.08,cream)
+        b.block(0,y,1.06,.76,2.24,.1,red)
+        b.block(0,y+.3,1.15,.44,.9,.12,'6a6f74')
+        for s in (-1,1):
+            for j in range(3):
+                b.block(s*.432,y+(j-1)*.72,.79,.012,.56,.26,'honey')
+        if k:
+            b.block(0,y-1.22,.7,.7,.2,.7,'3a3d44')
+    b.block(0,-1.17,.82,.7,.03,.34,'honey')
+    b.block(0,-1.17,1.06,.46,.03,.1,bd._spark('ffd79a',3.))
+    for s in (-1,1):
+        b.block(s*.27,-1.18,.36,.12,.03,.09,bd._spark('fff0d0',4.))
+    b.tube((-.02,1.,1.1),(.02,1.7,1.52),.02,'3a3d44',n=4)
+    return b
+
+
+def tramway(points,width):
+    """The avenue in line with the gap beside the house, with masts, wires and two trams."""
+    town.avenue(points,width,lamps=False)
+    way = bd._walk(points,1.)
+    b = city_parts()
+    last = None
+    for i,(x,d,u,v) in enumerate(way):
+        k = town.size(d)
+        def at(s,z):
+            return x+v*s*width*k,d-u*s*width*k,town.ground(x,d)+z*town.storey*k
+        if i%6 == 0 and d>town.near+2.:
+            for s in (-1,1):
+                b.tube(at(.3*s,0.),at(.3*s,2.5),.04*k,'39424a',.025*k,n=5)
+            b.tube(at(-.3,2.4),at(.3,2.4),.018*k,'39424a',n=3)
+            if i%12 == 0:
+                b.block(*at(0.,2.32),.13*k,.13*k,.08*k,bd._spark('ffb765',4.))
+            here = [at(.13*s,2.2) for s in (-1,1)]
+            if last:
+                for p,q in zip(last,here):
+                    b.tube(p,q,.018*k,'39424a',n=3)
+            last = here
+    bd.put(b,'Tram wires',0.,0.,0.,haze=.25)
+    for t,s in ((.5,.13),(.8,-.13)):
+        x,d,u,v = way[int(t*len(way))]
+        k = town.size(d)
+        bd.put(tram_car(),'Tram',x+v*s*width*k,d-u*s*width*k,town.ground(x,d)+.1*k,atan2(v,u)-pi/2,
+               haze=town.air(d),scale=1.3*k)
+
+
+def station(w,l,h):
+    """A train shed: iron ribs and glass between brick ends, with a clock over the forecourt."""
+    b = city_parts()
+    glass,iron,wall = 'Station glass','4d5c5e','a85f45'
+    eave,n = .3*h,14
+    arc = [(.5*w*cos(pi*k/n),eave+(h-eave)*sin(pi*k/n)) for k in range(n+1)]
+    for k in range(n):
+        (x,z),(p,q) = arc[k],arc[k+1]
+        b.face([(x,-.5*l,z),(x,.5*l,z),(p,.5*l,q),(p,-.5*l,q)],glass)
+    for j in range(11):
+        y = (j/10-.5)*l
+        for (x,z),(p,q) in zip(arc,arc[1:]):
+            b.add([(1.012*x,y-.05,1.012*z),(1.012*x,y+.05,1.012*z),(1.012*p,y+.05,1.012*q),(1.012*p,y-.05,1.012*q)],
+                  [(0,1,2,3)],iron)
+    for k in range(3,n-2,2):
+        x,z = arc[k]
+        b.tube((1.01*x,-.5*l,1.01*z),(1.01*x,.5*l,1.01*z),.028,iron,n=4)
+    b.block(0,0,h+.05,.05*w,.94*l,.14,iron)
+    b.block(0,0,h+.14,.08*w,.96*l,.04,'8fa3a5')
+    for y,f in ((-.5*l,1),(.5*l,-1)):
+        b.face([(x,y-.02*f,z) for x,z in ([(-.5*w,0.),(.5*w,0.)]+arc)][::f],wall)
+        b.face([(.84*x,y-.05*f,eave+.84*(z-eave)) for x,z in arc][::f],'honey')
+        for k in range(1,n):
+            x,z = arc[k]
+            b.tube((0,y-.07*f,eave),(.84*x,y-.07*f,eave+.84*(z-eave)),.03,iron,n=3)
+        for r in (.3,.56):
+            for (x,z),(p,q) in zip(arc,arc[1:]):
+                b.tube((r*x,y-.07*f,eave+r*(z-eave)),(r*p,y-.07*f,eave+r*(q-eave)),.03,iron,n=3)
+        b.block(0,y-.08*f,.93*eave,w,.12,.14*eave,'e3d6bd')
+    for s in (-1,1):
+        b.block(s*.5*w,0,.5*eave,.16,l,eave,wall)
+        b.block(s*.54*w,-.5*l,.28*h,.1*w,.1*w,.56*h,wall)
+        b.block(s*.54*w,-.5*l,.57*h,.13*w,.13*w,.05*h,'e3d6bd')
+    return b
+
+
+tiles = '9c5540','7f4638','61626e','875046','6f5a55','a4614a'
+
+
+def skyline():
+    group('13  •  Town')
+    tramway([town.spot(u,top) for u,top in ((-4.05,.47),(-4.1,.44),(-4.2,.42),(-4.2,.407),(-4.3,.398),(-4.6,.391))],2.5)
+    x,d = town.spot(4.5,.432)
+    town.put(station(5.,8.5,2.9),x,d+1.5,.36,name='Station',flood=.08)
+    town.put(bd.church(6.2,1,wall='brick',roof='slate',cap='copper',head='spire',nave=.66,slim=1.02),
+             *town.spot(-5.95,.4235),.5,name='Town church',flood=.2)
+    town.put(bd.tower(4.7,1.1,wall='b87558',head='tent',cap='slate',top=1.42,sides=12,share=.66,clock=False),
+             *town.spot(-1.75,.413),.2,name='Water tower',flood=.16)
+    for u,h,w,style,crown,tone in ((-.1,3.,1.05,'stone','flat','c9b59a'),(.95,4.7,1.,'glass','slope',None),
+                                   (1.95,3.7,1.15,'ribbon','flat',None),(3.05,4.3,.95,'glass','mast','7f8f9c')):
+        x,d = town.spot(u,.3955-.0012*h)
+        town.put(bd.skyscraper(h,w,style=style,crown=crown,tone=tone,storey=.26,pitch=.2),x,d,town.turn,
+                 name='Tower block')
+    town.put(bd.tower(6.4,1.2,wall='sandstone',head='helm',cap='copper',storeys=4),*town.spot(-13.4,.429),.3,
+             name='Town hall',flood=.4)
+    town.put(bd.chimney(5.2,tone='a4614a',bands=None),*town.spot(-16.6,.415),name='Brewery chimney')
+    town.put(bd.domed(4.6,cap='copper',wall='cream',wings=1.2),*town.spot(16.8,.418),.3,name='Museum',flood=.35)
+
+    def district(x,d):
+        r,t = town.rng.random(),(d-town.near)/town.length
+        if t<.45:
+            return 'park' if r<.08 else 'old'
+        if t<.75:
+            return 'park' if r<.12 else 'old' if r<.4 else 'quarter'
+        return 'villas' if r<.55 else 'park' if r<.75 else 'quarter'
+
+    town.fill(district,walls=('cba98a','b98468','d9c6a8','a5694f','c7b39a','b7a18e','e0cfb4'),
+              roofs=tiles,roof=('gable','hip','mansard','gable'),
+              floors=(2,3,3),trees=('3f5c3c','56743f','34513a','6d8446'),leafy=.4,lit=.52,lamps=0,glow=.6,apron=.5)
+    # Roof windows for the dark mass of tiles.
+    for ob in sc.objects:
+        if ob.name.startswith('Old town • blocks'):
+            f = .8**(int(ob.name.split()[-1])-1)
+            for slot in ob.material_slots:
+                tone = slot.material.name.split()[2]
+                if tone in tiles:
+                    slot.material = bd.facade(tone,town.pitch*f,.62*town.storey*f,pane=(.3,.42),frame=bd._shade(tone,.62),
+                                              lit=.34,glow=1.1,haze=town.haze,sky=town.sky)
+    town.stats()
+
+
+def slopes():
+    """Wooded hills with villas between the last streets and the mountains."""
+    hill = bd.hills('Slopes',[(-31,1.2),(-25,1.6),(-20,1.35),(-15.6,1.75),(-12,1.42),(-9,1.05),(-6,.8),(-2.6,.62),(1,.6),(3.6,.9),
+                    (6.4,1.42),(9,1.76),(12.4,1.5),(15.6,1.72),(19.4,1.36),(25,1.62),(31,1.3)],d=94.,foot=.392,haze=.42,
+                    canopy=.12,seed=23,lights=0,woods=('3d5347','5f7550'))
+    r = Random(61)
+    quarters = [(u+r.uniform(-.8,.8),r.uniform(.2,.56)) for u in (-23.,-19.6,-16.8,-13.6,-10.4,-7.6,5.6,8.6,11.6,15.,18.6,22.)]
+    for i in range(64):
+        u,t = quarters[i%len(quarters)]
+        x,d,z = hill.slope(u+r.gauss(0,.7),min(.74,max(.07,t+r.gauss(0,.13))))
+        b = city_parts()
+        w,l,h = r.uniform(.3,.56),r.uniform(.3,.4),r.uniform(.17,.29)
+        b.block(0,0,.5*h-.2,w,l,h+.4,r.choice(('d6c3a4','c39d7a','b98a72','dccfb8')))
+        frieze(b,0,0,[(h,1.26*w,1.3*l),(h+.23,.5*w,.02)],r.choice(('8f4d3a','7a4b3c','a05a41','5d5f6b')))
+        n = 3 if w>.44 else 2
+        for j in range(n):
+            bd._pane(b,0,0,0,.5*l+.01,(j-.5*(n-1))*.27*w,.3*h,.13*w,.44*h,'honey' if r.random()<.45 else 'smoke')
+        # Bushes in front, where the walls meet the slope.
+        for j in range(4):
+            q = r.uniform(.15,.22)
+            lathe(b,(j-1.5)*.42*w+r.uniform(-.05,.05),-.5*l-.6*q,[(-.5,.04),(-.43,.7*q),(-.27,q),(-.1,.8*q),(-.01,.1*q)],
+                  r.choice(('2b4030','34493a','3b5238')),8)
+        bd.put(b,'Villa',x,d-.1,z-.03,r.uniform(-.5,.5),haze=.44,paint=True)
+
+
+skyline()
+slopes()

@@ -1,7 +1,21 @@
-"""The Seine and the Champ de Mars from above Passy. Called by landscapes.py."""
-from hillside import aim_camera, color, key, moments, palettes, foliage
-from math import log2
+"""The Eiffel Tower and the Left Bank from above Passy. Called by landscapes.py.
+
+The Champ de Mars runs at 133 degrees and is turned 20 degrees to the left. The camera thus looks
+south-south-east, along bearing 154, with the evening sun on its right and Montmartre behind it. From
+left to right: Notre-Dame, the Panthéon on its hill, Saint-Sulpice, Sainte-Clotilde, Val-de-Grâce, the
+Observatory, Les Invalides behind its lawns, the Montparnasse Tower and the École Militaire. Right of
+the Eiffel Tower: the metro on the bridge of Bir-Hakeim, the towers of the Front de Seine, the Île aux
+Cygnes with the small Statue of Liberty, the round Maison de la Radio on the near bank, the Pont Mirabeau
+and the balloon of the Parc Citroën. The outer landmarks are pulled in, but keep their order. Behind
+the ring road stand the suburbs and the woods of Meudon, high on the right and flat on the left.
+"""
+from math import atan2, dist, floor, hypot, log2
 from random import Random
+
+import bmesh
+import numpy as np
+
+from hillside import aim_camera, color, key, moments, palettes, foliage
 
 ornament=Random(1931)
 
@@ -23,15 +37,23 @@ angle=incline*pi/180
 aim_camera(xyz(0,-158.664-setback*cos(angle),91.394+setback*sin(angle)),incline,500+setback)
 bearing=.355
 esplanade=xyz(0,196.5,0)
+# The kit for everything beyond the river reads the camera when it is loaded. Its haze
+# takes some of the warmth of the low sun that stands over it.
+import backdrop as kit
+from city_kit import city_parts
+from civic import frieze, lathe as turned, polygon
+kit.air(evening='c3a8a6',dawn='c0a5b3')
 # Both the app and the studio orbit the tower, well beyond the river.
 sc['orbit_target'] = tuple(xyz(0,196.5,15))
 
 
-def place_block(objects, origin, destination, scale):
+def place_block(objects, origin, destination, scale, turn=0.):
     """Convert the local drawing units of a whole block, including its lights."""
-    offset = destination-origin*scale
+    spin = Matrix.Rotation(turn,3,'Z')
     for ob in objects:
-        ob.location = offset+ob.location*scale
+        ob.location = destination+spin@(ob.location-origin)*scale
+        if turn:
+            ob.rotation_euler.rotate(spin)
         if ob.type=='LIGHT':
             ob.data.exposure += 2*log2(scale)
             if ob.data.type=='AREA':
@@ -287,7 +309,7 @@ def misted(suffix,haze,finish,tone,rough=.64,metal=0,glow=0):
     nt=m.node_tree
     mist=nt.nodes.new('ShaderNodeEmission')
     for f,phase in moments:
-        key(mist.inputs[0],'default_value',color(palettes[phase][3],.857),f)
+        key(mist.inputs[0],'default_value',color(palettes[phase][3],.857) if haze is None else kit._air(phase,.08),f)
     mix=nt.nodes.new('ShaderNodeMixShader')
     if haze is None:
         # Continuous atmospheric colour as the roofs turn and recede.
@@ -328,16 +350,31 @@ def lathe(p,profile,finish,n=32,caps=True):
 
 group('10  •  Skyline')
 
-# The far side of the Seine rises gently into the haze. Stop the outlying
-# streets before the sky plane, including along the oblique right edge.
+# The whole site is turned about the tower at the end of the script. These two
+# lead from its own axes to the final ones, x right and d away from the camera, and back.
 def view_position(x,d):
     return x*cos(bearing)-(d-196.5)*sin(bearing), 196.5+x*sin(bearing)+(d-196.5)*cos(bearing)
 
 
+def site_position(x,d):
+    return x*cos(bearing)+(d-196.5)*sin(bearing), 196.5-x*sin(bearing)+(d-196.5)*cos(bearing)
+
+
+def relief(x,d):
+    """The Left Bank in final metres: almost level to the École, then a climb to the last houses.
+
+    Beyond them the ground follows the line of sight, so that the horizon stays level.
+    """
+    far=max(0.,d-305)
+    d-=far
+    t=max(0.,d-250)/55
+    rise=.017*max(0.,d-221)*(1+.719*(1-.6*t)*sin(x*.089+.7))
+    hill=2.1*exp(-((x+73)/17.)**2-((d-289)/15.)**2)   # Sainte-Geneviève
+    return -.06+rise+1.5*t**1.6+hill-.19*far
+
+
 def grade(x,d):
-    vx,vd=view_position(x,d)
-    hill=3.2*exp(-((vx+19)/18.1)**2-((vd-297)/23.)**2)
-    return -.06+hill+.017*max(0.,vd-221)*(1+.719*sin(vx*.089+.7))
+    return relief(*view_position(x,d))
 
 
 def basin(i,j):
@@ -348,9 +385,10 @@ def basin(i,j):
 
 
 pavement=misted('Ville',None,'Courtyard','97877d')
-grid_mesh('Paris basin',36,28,basin,pavement)
+bank=grid_mesh('Paris basin',36,28,basin,pavement)
+
 parcels=Random(8324)
-districts={name:Pieces() for name in ('Saint-Germain','Invalides','Gros-Caillou','Passy')}
+passy=Pieces()
 walls=[misted('Ville',None,'Render '+tone,tone) for tone in ('ded0b5','f3e2cb','ccad8a','efbfa0','e8d1a4')]
 roofs=[misted('Ville',None,'Tin '+tone,tone,.52,.184) for tone in
        ('3b485e','747789','627c8a','56687b','948589','949198','766a64','4e585d')]
@@ -386,8 +424,7 @@ def house(streets,footprint,height,depth,ground):
     crown=rand(.41,.756)
     # A few corner properties in Passy have steep hipped roofs and an oeil-de-boeuf.
     # Pick them by position so the roof variation does not move any street.
-    raised = (streets is districts['Passy'] and span>3.821 and depth<146 and
-              sin(.813*center.dot(east)+.983*center.dot(north))>.847)
+    raised = span>3.821 and depth<146 and sin(.813*center.dot(east)+.983*center.dot(north))>.847
     if raised:
         crown*=1.34
         roof=roofs[0] if a.dot(east)>-8 else roofs[3]
@@ -410,74 +447,68 @@ def house(streets,footprint,height,depth,ground):
         stack=crown+rand(.119,.387)
         p=mid+up*eaves
         streets.block(p+up*(stack*.5),u*.142,v*.225,up*(stack*.5),wall)
-        if depth<282:
-            streets.block(p+up*stack,u*.153,v*.247,up*.041,roof)
+        streets.block(p+up*stack,u*.153,v*.247,up*.041,roof)
     # The street face has sash windows, dormers and a cornice.
     count=round(span/.457)
     center=(a+b)*.5+up*eaves
-    if depth<242:
-        streets.block(center-up*.372,u*span*.5,v*.062,up*.039,walls[1])
+    streets.block(center-up*.372,u*span*.5,v*.062,up*.039,walls[1])
     for k in range(count):
         q=center+u*span*((k+.5)/count-.5)
-        for level in range(3 if depth>231 else int(height/.37)):
+        for level in range(int(height/.37)):
             p=q-up*(.211+.365*level)-v*.016
             streets.patch(rectangle(p,u*.092,up*.116),panes[int(parcels.random()<.219)])
-        if depth<224 and k%2:
+        if k%2:
             p=q+up*.157
             streets.block(p,u*.151,v*.162,up*.158,roof)
             streets.patch(rectangle(p-v*.172,u*.097,up*.107),choose(panes))
     # Courtyard windows break up the short returns between zinc roofs.
-    if depth<265:
-        a,b=footprint[2:]
-        u=(b-a).normalized()
-        v=up.cross(u)
-        count=round((b-a).length/.578)
-        for k in range(count):
-            p=a.lerp(b,(k+.5)/count)-v*.021+up*eaves
-            for j in range(int(height/.473)):
-                streets.patch(rectangle(p-up*(.253+j*.415),u*.104,up*.123),
-                              panes[int(parcels.random()<.152)])
+    a,b=footprint[2:]
+    u=(b-a).normalized()
+    v=up.cross(u)
+    count=round((b-a).length/.578)
+    for k in range(count):
+        p=a.lerp(b,(k+.5)/count)-v*.021+up*eaves
+        for j in range(int(height/.473)):
+            streets.patch(rectangle(p-up*(.253+j*.415),u*.104,up*.123),
+                        panes[int(parcels.random()<.152)])
 
 
-def quarter(boundary,roads,near=False):
+def divide(boundary,roads):
+    """Cut a convex district into blocks along its streets."""
     blocks=[boundary]
     for axis,mark,width in roads:
-        cut=[]
-        for poly in blocks:
-            for side in (-1,1):
-                face=margin(poly,axis*side,mark*side+width*.5)
-                if len(face)>=3:
-                    cut.append(face)
-        blocks=cut
-    for poly in blocks:
+        blocks=[face for poly in blocks for side in (-1,1)
+                if len(face:=margin(poly,axis*side,mark*side+width*.5))>=3]
+    return blocks
+
+
+def quarter(boundary,roads):
+    for poly in divide(boundary,roads):
         edges=list(zip(poly,poly[1:]+poly[:1]))
         center=sum(poly,Vector())/len(poly)
-        x,d=center.dot(east),center.dot(north)
-        vx,vd=view_position(x,d)
+        vx,vd=view_position(center.dot(east),center.dot(north))
         # Keep complete blocks beyond both edges of the wide camera. The
         # centre of a lot can be out of frame while its end wall is visible.
-        # Beyond the orbit pivot the opposite bank shifts the other way.
         half_width = .205*(vd+162+setback) + .088*abs(vd-196.5)
         if abs(vx) > half_width+16 or vd<0: continue
         area=.5*sum((a-center).cross(b-center).z for a,b in edges)
         if area<6.5: continue
-        ground=.198 if near else grade(x,d)
-        if not near and 40<x<59 and 264<d<277: continue
-        if not near and 8<x<25 and 289<d<302: continue
-        if area<21 or (vd<234 and parcels.random()<.086):
-            if near and vd>11 and abs(vx)<65:
+        ground=.198
+        if area<21 or parcels.random()<.086:
+            if vd>11 and abs(vx)<65:
                 passy_squares[len(courts)]=poly
             courts.append((center+up*ground,area))
             continue
-        name='Passy' if near else 'Saint-Germain' if vd>282 else 'Invalides' if vd>236 else 'Gros-Caillou'
         # In the nearest rectangular blocks the first street-facing row
         # is deep enough to model the balconies and their iron fittings.
-        if near and len(poly)==4 and abs(vx)<23 and 26<vd<112:
+        if len(poly)==4 and abs(vx)<23 and 26<vd<112:
             poly=frontage(poly)
+        # The round Maison de la Radio takes the place of three blocks.
+        streets=Pieces() if hypot(center.dot(east)-46,center.dot(north)-137.6)<10.8 else passy
         height=parcels.uniform(1.89,2.87)
         ratio=parcels.uniform(.37,.596)
         mid=sum(poly,Vector())/len(poly)
-        if vd<243 and area>74 and parcels.random()<.618:
+        if area>74 and parcels.random()<.618:
             inner_gardens.append((mid+up*ground,area))
         for a,b in zip(poly,poly[1:]+poly[:1]):
             span=(b-a).length
@@ -488,7 +519,7 @@ def quarter(boundary,roads,near=False):
                 q=a.lerp(b,(i+1)/n)
                 lot=[p,q,mid.lerp(q,ratio),mid.lerp(p,ratio)]
                 h=height+parcels.uniform(-.313,.445)
-                house(districts[name],lot,h,vd,ground)
+                house(streets,lot,h,vd,ground)
 
 
 def boulevard(x,d,angle,width):
@@ -496,98 +527,19 @@ def boulevard(x,d,angle,width):
     return across,across.dot(xyz(x,d,0)),width
 
 
-# On the Left Bank, diagonal boulevards fan out from the tower gardens.
-for sign in (-1,1):
-    riverfront=rectangle(xyz(sign*82,220,0),east*62,north*35)
-    roads=[(north,d,1.552) for d in (194.1,206.8,221.61,234.78,245.2)]
-    roads.extend(boulevard(sign*x,225,sign*.097,2.11) for x in (34.5,47,65.1,82.5,99.6,116.8))
-    roads.extend([boulevard(sign*19,185,-sign*.737,3.177),boulevard(sign*35,255,sign*.576,2.491)])
-    quarter(riverfront,roads)
-    quarter(rectangle(xyz(sign*15.19,236,0),east*3.737,north*18),
-            [(north,d,1.39) for d in (229,242)])
-# The far blocks run towards Les Invalides, with room for the gilded dome.
-far_blocks=rectangle(xyz(25,319,0),east*126,north*62)
-far_blocks=margin(far_blocks,-axes(-bearing)[1],-307+196.5*(1-cos(bearing)))
-roads=[(north,d,1.471) for d in (263.36,277.21,288.6,302,318,329,345)]
-roads.extend((east,x,1.793) for x in (-81,-66,-49,-34,-20,-7,8,25,40,59,71,85,101,119))
-roads.extend([boulevard(-32,267,-1.096,3.17),boulevard(33,287,.771,4.75)])
-quarter(far_blocks,roads)
-
-
-# A second layer of low rooflines closes the gaps at the ends of the
-# avenues. Its broken silhouette leaves the sunset visible in the valley.
-belt=Pieces()
-plaster=misted('Horizon',.557,'Limestone','d3b8a7')
-tin=misted('Horizon',.557,'Zinc','616281')
-across,away=axes(-bearing)
-for d in (310.4,315.7):
-    x=-135.
-    while x<135:
-        width=parcels.uniform(1.173,3.376)
-        p=esplanade+across*(x+width*.5)+away*(d-196.5+parcels.uniform(-.6,.6))
-        height=(parcels.uniform(1.236,3.012)+2.715*exp(-((x+19)/19.82)**2)
-                +1.162*sin(x*.076-.842)+.681*cos(x*.137)+1.116*cos(.184*x))
-        ridge=p+up*height
-        belt.block(ridge-up*2.142,across*width*.5,away*2.121,up*2.142,plaster)
-        belt.join([rectangle(ridge,across*width*.505,away*2.134),
-                   rectangle(ridge+up*.493,across*width*.43,away*1.582)],tin)
-        if parcels.random()<.066:
-            belt.block(ridge+up*.892,across*.373,away*.406,up*.952,plaster)
-            belt.join([rectangle(ridge+up*1.818,across*.429,away*.43),
-                       rectangle(ridge+up*3.74,across*.034,away*.037)],tin)
-        x+=width
-belt.flush('Far mansards')
-
-# A compressed butte de Montmartre closes the avenue on the left.
-# The white domes, open arches and belfry are solid geometry, on a
-# separate plane of focus from Les Invalides on the right.
-chalk=misted('Montmartre',.226,'Travertine','fff9ed')
-shade=misted('Montmartre',.228,'Arcades','595968')
-lead=misted('Montmartre',.25,'Copper','718585',.47,.31)
-mount=xyz(16.4,295.4,grade(16.4,295.4))
-u,v=axes(-.164)
-basilica=Pieces()
-basilica.block(mount-up*.83,u*6.85,v*5.28,up*.925,walls[0])
-basilica.block(mount+up*.147,u*6.65,v*5.07,up*.145,chalk)
-basilica.block(mount+up*1.688,u*3.41,v*4.21,up*1.427,chalk)
-for j in range(9):
-    p=mount+u*((j-4)*.758)-v*4.28
-    basilica.block(p+up*.973,u*.215,v*.102,up*.679,shade)
-    basilica.block(p+up*2.507,u*.14,v*.102,up*.351,shade)
-for z in (1.821,2.988):
-    basilica.block(mount+up*z,u*3.587,v*4.421,up*.087,chalk)
-for x,y,k in ((0,0,1),(-2.36,-2.87,.498),(2.36,-2.87,.498),
-              (-2.36,2.9,.49),(2.36,2.9,.49)):
-    p=mount+u*x+v*y+up*2.944
-    profile=[(0,1.883),(.23,1.938),(.411,1.787),(1.516,1.757),
-             (1.711,1.855),(2.12,1.776),(2.883,1.504),(3.538,1.141),
-             (4.162,.499),(4.211,.441),(4.357,.32),(4.87,.247),(5.284,.036)]
-    lathe(p,[(z*k,r*k) for z,r in profile],chalk,n=24)
-    for j in range(14):
-        a,b=axes(j*pi/7)
-        basilica.block(p+(a*1.747+up*.917)*k,a*.047*k,b*.142*k,up*.425*k,shade)
-    basilica.bar(p+up*(k*5.185),p+up*(k*5.772),.065*k,lead)
-    basilica.bar(p+(up*5.58-east*.185)*k,p+(up*5.58+east*.185)*k,.064*k,lead)
-bell=mount+u*3.79+v*3.48
-basilica.block(bell+up*3.282,u*.854,v*.854,up*3.236,chalk)
-for i in range(3):
-    basilica.block(bell+u*((i-1)*.42)-v*.86+up*5.781,u*.104,v*.052,up*.403,shade)
-basilica.block(bell+up*6.532,u*1.042,v*1.042,up*.116,chalk)
-lathe(bell,[(6.62,.908),(7.074,.748),(7.82,.181),(8.18,.031)],lead,n=12)
-basilica.flush('Sacré-Cœur')
-pool('Basilica',mount-v*7.69+up*2.74,mount+up*4.23,194,4.188,'ffd999')
-
-# The lantern of Les Invalides, east of the tower.
+# The church of Les Invalides, east of the tower. Its long wings stand with the
+# Left Bank at the end of the script.
 dome_start=set(sc.objects)
 gold=misted('Dôme',.143,'Gilding','e1a85c',.29,.64)
 stonework=misted('Dôme',.143,'Limestone','f5d8aa')
 pierce=misted('Dôme',.143,'Louvres','544754')
+slates=misted('Dôme',.143,'Slates','4a5769')
 gilding=Pieces()
 dome=xyz(0,0,0)
 box(dome+up*.727,(2.07,1.716,1.703),stonework,.042,-yaw-.3)
 for sign in (-1,1):
     box(dome+up*.45+east*sign*1.593,(1.448,1.34,1.49),stonework,.017,-yaw)
-    box(dome+up*1.193+east*sign*1.593,(1.536,1.42,.141),pierce,.017,-yaw)
+    box(dome+up*1.193+east*sign*1.593,(1.536,1.42,.141),slates,.017,-yaw)
     for level in range(2):
         for j in range(6):
             q=dome+east*sign*(1.048+.207*j)-north*.679+up*(.419+.412*level)
@@ -622,7 +574,9 @@ gilding.flush('Drum and lantern')
 
 pool('Invalides',dome-east*.624-north*1.312+up*1.45,dome+up*2.98,14,1.05,'ffc062')
 pool('Couronne',dome+east*1.078-north*.991+up*3.77,dome+up*3.047,23,.882,'ffc76b')
-place_block(set(sc.objects)-dome_start,dome,xyz(49,270.4,grade(49,270.4)),2.58)
+crown=-32.9,283.4   # final metres
+x,d=site_position(*crown)
+place_block(set(sc.objects)-dome_start,dome,xyz(x,d,relief(*crown)),2.35,-.3-bearing)
 park_start=set(sc.objects)
 
 # Plane trees along the two quays and the esplanade.
@@ -760,7 +714,7 @@ for sign in (-1,1):
 pool('Gilded edge',iron(109,69,161),iron(0,0,176),321.3,6.264,'ffb067',2.17)
 for x in (-20.144,-11.38,-4.861,4.75,9.923,14.313,20.662):
     pool('Jardins',xyz(x,5.273,-.496),xyz(x,7.116,-.184),17.134,1.09,'ffb965')
-for x in (-8.613,-2.492,3.916,7.866,13.241,16.599):
+for x in (-8.613,-2.492,3.916,7.866):
     pool('Parc',xyz(x,12.417,1.621),xyz(x-.932,15.341,.034),28.14,1.593,'ffc279')
 trunks.flush('Champ de Mars')
 place_block(tower|(set(sc.objects)-park_start),base,esplanade,2.5)
@@ -774,7 +728,7 @@ bs.inputs['Emission Color'].default_value=color('90acc8')
 for frame,phase in moments:
     gain={'day':.298,'dawn':.117,'evening':.284,'dusk':.109,'night':.041}[phase]
     key(bs.inputs['Emission Strength'],'default_value',gain,frame)
-slab(0,1.17,-2.237,78,9.62,.19,'Seine')
+grid_mesh('Seine',39,5,lambda i,j: xyz(2*i-39,1.924*j-3.64,-2.142),'Seine')
 # Continue the bank behind the individual facing stones. At grazing
 # angles even the tiny mortar joints can otherwise reveal sky below.
 slab(0,8.22,-1.888,78,4.455,1.186,'Paris stone',0).name='Paris quay fill'
@@ -974,7 +928,7 @@ for i in (-1,0,1):
     academy.join([rectangle(q+up*2.901,east*1.498,north*1.696),
                   rectangle(q+up*3.812,east*1.285,north*1.119),
                   rectangle(q+up*(4.756 if not i else 4.291),east*.722,north*.485)],roofs[0])
-academy.flush('École Militaire')
+school=academy.flush('École Militaire')
 pool('Pavilion',p-north*3.734+up*1.414,p+up*1.827,7.42,1.273,'ffc278')
 
 # Coursed limestone, zinc standing seams and tall inward-opening casements.
@@ -1200,7 +1154,11 @@ for hand in (-1,1):
 for i in range(49):
     x=-85+3.45*i
     if abs(x-6.634)<4.681: continue
+    # The metro from Bir-Hakeim lands where one of these trees would stand.
+    kept=canopy,trunks
+    if i==31: canopy,trunks=Pieces(),Pieces()
     treetop(x,148.189+rand(-.239,.238),.226,rand(1.512,2.216),rand(.906,1.327))
+    canopy,trunks=kept
     if i%4==0:
         city_lamp(x-.882,149.983,.218,.577,'classic',.347)
 verges.flush('Avenue verges')
@@ -1354,6 +1312,8 @@ def square(p,outline):
 
 # A second system of diagonal streets cuts across the main avenue,
 # leaving chamfered corners, small planted squares and interior courts.
+# Skip as many draws as the old Left Bank took, so that no house moves here.
+parcels.getrandbits(32*163085)
 for hand in (-1,1):
     district=margin(rectangle(xyz(-16,68,0),east*99,north*72),u*hand,hand*u.dot(crossing)+5.273)
     roads=[(v,v.dot(crossing)-d,parcels.uniform(1.39,2.737)) for d in
@@ -1361,9 +1321,8 @@ for hand in (-1,1):
     roads.extend((u,u.dot(crossing)+hand*x,1.771) for x in (17.81,30.274,46.88,62.13,74.3,89.61,103.4))
     roads.extend([boulevard(5,145,angle+hand*.421,3.115),boulevard(-18,109,.867,2.78),
                   boulevard(-33,64,.42,2.831)])
-    quarter(district,roads,True)
-for district,streets in districts.items():
-    streets.flush('Distant rooftops • '+district)
+    quarter(district,roads)
+passy.flush('Distant rooftops • Passy')
 for index,(p,area) in enumerate(courts):
     if index in passy_squares:
         spots=square(p,passy_squares[index])
@@ -1371,45 +1330,14 @@ for index,(p,area) in enumerate(courts):
             h=rand(1.317,2.619) if area>=32 else rand(.937,1.943)
             treetop(q.dot(east),q.dot(north),p.z+.121,h,h*rand(.316,.482))
         continue
-    if p.dot(north)>263: continue
-    if p.dot(north)>193:
-        inner_gardens.append((p,area))
-        continue
     for i in range(min(6,round(area/19)+1)):
         q=p+axes(i*2.4)[0]*sqrt(area)*rand(.011,.205)
         treetop(q.dot(east),q.dot(north),p.z,rand(1.696,3.36),rand(.882,1.462))
 squares.flush('Passy • squares et kiosques')
 # Clumps of trees in interior gardens interrupt the long terraces of zinc.
 clumps=Pieces()
-faded=[misted('Ville',None,'Canopy '+tone,tone,.86) for tone in ('53622f','748644','9b9e4f')]
 bark=misted('Ville',None,'Bark','665243',.82)
-# Plane trees soften the square terraces of the butte. Two lines of
-# crowns mark the boulevards beyond the lawns without hiding the tower.
-groves=Random(1901)
-for a,b,h,count in [((9.57,290.16),(13.47,289.07),3.57,6),
-                    ((18.92,289.37),(23.49,290.29),3.92,6),
-                    ((10.13,291.28),(10.81,300.64),3.05,9),
-                    ((23.74,290.16),(23.46,299.69),3.37,9),
-                    ((-31.62,263.36),(-9.43,263.36),2.74,13),
-                    ((-53.47,221.61),(-21.35,221.61),2.9,17),
-                    ((27.4,234.78),(61.42,234.78),3.03,17),
-                    ((45.67,263.63),(55.88,263.63),2.79,8)]:
-    for i in range(count):
-        t=i/(count-1)
-        x=a[0]*(1-t)+b[0]*t+groves.uniform(-.254,.254)
-        d=a[1]*(1-t)+b[1]*t+groves.uniform(-.21,.21)
-        p=xyz(x,d,grade(x,d))
-        tip=p+up*(h+groves.uniform(-.36,.47))
-        trunks.bar(p,tip,.11,bark)
-        for j in range(5):
-            a1=axes(j*2.399)[0]
-            center=tip+a1*(.66-.128*j)-up*(.91-.215*j)
-            rad=groves.uniform(.412,.752)
-            rings=[[center+up*(z*rad)+axes(k*pi/3+.33*z)[0]*width*rad*groves.uniform(.86,1.13)
-                    for k in range(6)] for z,width in [(-.822,.39),(.027,1.),(.813,.561)]]
-            clumps.join(rings,groves.choice(faded))
 for p,area in inner_gardens:
-    tints=faded if p.dot(north)>164 else greens
     for i in range(4):
         center=p+axes(i*2.4)[0]*sqrt(area)*rand(.016,.084)+up*rand(1.778,2.552)
         r=min(1.186,sqrt(area)*.084)
@@ -1422,24 +1350,16 @@ for p,area in inner_gardens:
             for z,a in [(-.912,.31),(-.118,.969),(.561,.84),(.928,.231)]:
                 loops.append([tip+up*(width*z)+axes(k*pi/3+.231*z)[0]*width*a*rand(.721,1.177)
                               for k in range(6)])
-            clumps.join(loops,tints[choose([0,1,1,2])])
+            clumps.join(loops,greens[choose([0,1,1,2])])
 # Carry the waterside promenade to the corners visible on an orbit.
-# Two short rows mark the mouths of the outer boulevards at the Seine.
-hazy_limes = faded+[misted('Ville',None,'Canopy '+hexcode,hexcode,.86)
-                     for hexcode in ('a9a852','c2b464')]
+groves=Random(1901)
 for side in (-1,1):
     for i in range(6):
         x=side*(86.384+i*2.17)
-        d=183.475+groves.uniform(-.41,.373)
-        treetop(x,d,-.043,groves.uniform(1.978,2.82),groves.uniform(1.144,1.516))
-    for width in (65.1,82.5):
-        for i in range(9):
-            d=188.154+3.311*i
-            if min(abs(d-194.1),abs(d-206.8))<1.56:
-                continue
-            x=side*(width+(225-d)*sin(.097)/cos(.097)-.571)
-            treetop(x,d,grade(x,d),groves.uniform(1.8,2.39),groves.uniform(.686,.998),
-                    hazy_limes,bark)
+        treetop(x,183.475+groves.uniform(-.41,.373),-.043,groves.uniform(1.978,2.82),groves.uniform(1.144,1.516))
+# The Île aux Cygnes, downstream of the bridge of Bir-Hakeim.
+for i in range(12):
+    treetop(24.8+2.03*i,168+(.3 if i%2 else -.3),-1.42,groves.uniform(1.9,2.5),groves.uniform(1.,1.3))
 clumps.flush('Courtyard trees')['breeze']=.18
 details.flush('Dormers, casements and cast iron')
 trunks.flush('Promenade trunks')
@@ -1456,3 +1376,721 @@ for ob in set(sc.objects)-esplanade_start:
     ob.location=orient(ob.location)
     ob.rotation_euler.rotate(city_rotation)
 sc['tower_pins']=[v for point in pins for v in orient(esplanade+(point-base)*2.5)]
+
+# --- The Left Bank and the river to the west ---------------------------------------------
+# From here on every position is final: x right, d away from the camera. The camera looks
+# south-south-east, so the 7th arrondissement lies on the left and the 15th on the right.
+rive=kit.City('Rive gauche',1889,near=160.,far=307.,top=.431,shrink=.45,storey=.6,haze=(0.,.42),sky=.08,paint=305.)
+rive.ground=relief
+on=view_position
+quay_line=186.6
+
+# The camera at the ends of its orbit. Sides that turn away from all of these places are left out.
+eyes=[xyz(441*sin(a)*cos(h),196.5-441*cos(a)*cos(h),15+441*sin(h)) for a in (-.1,0,.1) for h in (.193,.258)]
+
+
+def faces_camera(points):
+    a,b,c=(xyz(*p) for p in points[:3])
+    n=(b-a).cross(c-a)
+    return any(n.dot(eye-a)>0 for eye in eyes)
+
+
+def across(u,d,z=0.):
+    """x of the point that stands u from the middle of the picture."""
+    return u/rive.lens.scale(d,z)
+
+
+# Blocks are convex outlines with their corners counterclockwise.
+def cut(poly,p,q):
+    """Divide an outline along the line through p and q: left part, right part."""
+    side=[(q[0]-p[0])*(d-p[1])-(q[1]-p[1])*(x-p[0]) for x,d in poly]
+    parts=[],[]
+    for i,(a,b) in enumerate(zip(poly,poly[1:]+poly[:1])):
+        s,t=side[i],side[(i+1)%len(side)]
+        if s>=0: parts[0].append(a)
+        if s<=0: parts[1].append(a)
+        if s*t<0:
+            c=tuple(m+(n-m)*s/(s-t) for m,n in zip(a,b))
+            parts[0].append(c)
+            parts[1].append(c)
+    return parts
+
+
+def area(poly):
+    return .5*sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(poly,poly[1:]+poly[:1])) if len(poly)>2 else 0.
+
+
+def middle(poly):
+    return tuple(sum(p[i] for p in poly)/len(poly) for i in (0,1))
+
+
+def carve(cells,plot):
+    """Take a convex plot out of the cells. Its long sides become streets of their own."""
+    sides=sorted(zip(plot,plot[1:]+plot[:1]),key=lambda s: -dist(*s))
+    out=[]
+    for poly in cells:
+        inside,rest=poly,[]
+        for p,q in sides:
+            inside,outside=cut(inside,p,q)
+            if area(outside)>.4: rest.append(outside)
+            if area(inside)<.4:
+                rest=[poly]
+                break
+        out+=rest
+    return out
+
+
+def plot(x,d,w,l,turn=0.):
+    c,s=cos(turn),sin(turn)
+    return [(x+u*c-v*s,d+u*s+v*c) for u,v in ((-w/2,-l/2),(w/2,-l/2),(w/2,l/2),(-w/2,l/2))]
+
+
+def lane(a,b,width):
+    """The outline of a street that narrows with distance."""
+    n=dist(a,b)
+    nx,nd=(a[1]-b[1])/n,(b[0]-a[0])/n
+    return [(x+s*nx*width*rive.size(d)/2,d+s*nd*width*rive.size(d)/2) for (x,d),s in ((a,-1),(b,-1),(b,1),(a,1))]
+
+
+def split(poly,long,deep):
+    """Halve a quarter again and again across its longer side, down to the size of a block."""
+    k=rive.size(middle(poly)[1])
+    a,b=max(zip(poly,poly[1:]+poly[:1]),key=lambda s: dist(*s))
+    t=atan2(b[1]-a[1],b[0]-a[0])
+    e=cos(t),sin(t)
+    us=[x*e[0]+d*e[1] for x,d in poly]
+    vs=[d*e[0]-x*e[1] for x,d in poly]
+    m,n=(max(us)-min(us))/long/k,(max(vs)-min(vs))/deep/k
+    if max(m,n)<1.38: return [poly]
+    way=e if n>m else (-e[1],e[0])
+    ws=vs if n>m else [-u for u in us]
+    parts=max(m,n)
+    w=min(ws)+(max(ws)-min(ws))*(round(parts/2)/max(2,round(parts)) if parts>1.5 else .5)
+    w+=rive.rng.uniform(-.07,.07)*(max(ws)-min(ws))
+    p=-way[1]*w,way[0]*w
+    return [q for half in cut(poly,p,(p[0]+way[0],p[1]+way[1])) if area(half)>.4 for q in split(half,long,deep)]
+
+
+def inset(poly,w):
+    """Move every side inwards by w, or return None where one of them would vanish."""
+    out=[]
+    for a,b,c in zip(poly[-1:]+poly[:-1],poly,poly[1:]+poly[:1]):
+        r,s=dist(a,b),dist(b,c)
+        if min(r,s)<.02: return None
+        u,v=((b[0]-a[0])/r,(b[1]-a[1])/r),((c[0]-b[0])/s,(c[1]-b[1])/s)
+        k=1+u[0]*v[0]+u[1]*v[1]
+        if k<.35: return None
+        out.append((b[0]-(u[1]+v[1])*w/k,b[1]+(u[0]+v[0])*w/k))
+    for (a,b),(p,q) in zip(zip(poly,poly[1:]+poly[:1]),zip(out,out[1:]+out[:1])):
+        if (b[0]-a[0])*(q[0]-p[0])+(b[1]-a[1])*(q[1]-p[1])<=.02: return None
+    return out
+
+
+# Limestone walls, a steep slope of slate with its dormers and a flat top of zinc. Each step
+# of the perspective has its own air, so the quarters part from each other behind their avenues.
+class Look:
+    def __init__(self,storey,haze,walls,slates,zincs):
+        self.storey,pitch=storey,storey*1.3
+        self.walls=[kit.facade(t,pitch,storey,pane=(.42,.62),frame='f4ead6',glass=('343d48','8793a0'),
+                               lit=.3,glow=1.5,haze=haze,sky=.08) for t in walls]
+        self.blind=kit._matter('dccdb2',haze,.08,shade=.88,grain=1.1)
+        self.slates=[kit.facade(t,pitch,storey,pane=(.3,.52),frame='b9bcbc',glass=('2f3843','7d8a98'),
+                                lit=.2,glow=1.5,haze=haze,sky=.08) for t in slates]
+        self.zincs=[kit._matter(t,haze,.08,shade=.84,grain=1.2) for t in zincs]
+        self.brick=kit._matter('b98a6c',haze,.08)
+
+
+lime=('e9cfa3','d8bd94','f0dcb8','cfae84','e6c39d')
+slate=('46556a','586a7d','3c4a5e')
+zinc=('6b7f93','8496a5','5c6f84','97a4ad','7d7f8b')
+looks=[Look(.31,(160.,0.,206.,.04),lime,slate,zinc),
+       Look(.262,(196.,.07,236.,.12),lime,slate,zinc),
+       Look(.215,(230.,.18,266.,.24),lime[:4],slate[:2],zinc[:4]),
+       Look(.178,(260.,.31,322.,.45),lime[:3],slate[:1],zinc[:3])]
+
+
+def style(d):
+    return looks[0 if d<203 else 1 if d<233 else 2 if d<264 else 3]
+
+
+def quad(b,points,finish):
+    if faces_camera(points): b.face(points,finish)
+
+
+def slab_box(b,p,q,w,z0,z1,finish):
+    """A thin wall along p-q. Only the sides that can be seen."""
+    n=dist(p,q)
+    nx,nd=(p[1]-q[1])/n*w/2,(q[0]-p[0])/n*w/2
+    ring=[(p[0]-nx,p[1]-nd),(q[0]-nx,q[1]-nd),(q[0]+nx,q[1]+nd),(p[0]+nx,p[1]+nd)]
+    for a,c in zip(ring,ring[1:]+ring[:1]):
+        quad(b,[(*a,z0),(*c,z0),(*c,z1),(*a,z1)],finish)
+    b.face([(*a,z1) for a in ring],finish)
+
+
+def terrace(poly,look,floors=(5,5,6),bays=3.9):
+    """A block of tall houses around its courtyard."""
+    rng=rive.rng
+    x,d=middle(poly)
+    k,s=rive.size(d),look.storey
+    deep=2.*k
+    inner=next((q for w in (1.,.8,.6) if (q:=inset(poly,deep*w))),None)
+    closed=inner is None or area(inner)<1.2*k*k
+    if closed:
+        inner=[(x+.12*(a-x),d+.12*(c-d)) for a,c in poly]
+    base,wall=rng.choice(floors),rng.choice(look.walls)
+    lots=[]
+    for i in range(len(poly)):
+        a,b,e,f=poly[i],poly[(i+1)%len(poly)],inner[(i+1)%len(poly)],inner[i]
+        n=max(1,round(dist(a,b)/(bays*k*rng.uniform(.85,1.2))))
+        for j in range(n):
+            at=[tuple(p+(q-p)*t for p,q in zip(m,o)) for m,o in ((a,b),(f,e)) for t in (j/n,(j+1)/n)]
+            step=rng.choice((-1,0,0,0,1)) if 0<j<n-1 else 0
+            lots.append((at[0],at[1],at[3],at[2],step))
+    b=rive.batch(d,'faubourg')
+    rise=.95*s
+    tops=[]
+    for p,q,r,t,step in lots:
+        z0=min(relief(*c) for c in (p,q,r,t))-.05
+        tops.append(((floor(z0/s+.5)+base+step)*s,z0))
+    for i,((p,q,r,t,step),(e,z0)) in enumerate(zip(lots,tops)):
+        if rng.random()<.45: wall=rng.choice(look.walls)
+        steep,flat=rng.choice(look.slates),rng.choice(look.zincs)
+        run=.12 if not closed else .16
+        def at(side,share,z):
+            (m,n),(o,l)=(p,t) if not side else (q,r)
+            return m+(o-m)*share,n+(l-n)*share,z
+        top=e+rise+.5*s
+        quad(b,[at(0,0,z0),at(1,0,z0),at(1,0,e),at(0,0,e)],wall)
+        quad(b,[at(0,0,e),at(1,0,e),at(1,run,e+rise),at(0,run,e+rise)],steep)
+        if closed:
+            quad(b,[at(0,run,e+rise),at(1,run,e+rise),at(1,1,top),at(0,1,top)],flat)
+        else:
+            quad(b,[at(0,run,e+rise),at(1,run,e+rise),at(1,.5,top),at(0,.5,top)],flat)
+            quad(b,[at(0,.5,top),at(1,.5,top),at(1,1-run,e+rise),at(0,1-run,e+rise)],flat)
+            quad(b,[at(0,1-run,e+rise),at(1,1-run,e+rise),at(1,1,e),at(0,1,e)],steep)
+            quad(b,[at(0,1,e),at(1,1,e),at(1,1,z0),at(0,1,z0)],wall)
+        # The bare party wall above a lower neighbour, and the row of flues along it.
+        for side,other in ((0,lots[i-1]),(1,lots[(i+1)%len(lots)])):
+            low=tops[i-1][0] if not side else tops[(i+1)%len(lots)][0]
+            if e-low>.4*s:
+                ring=[at(side,0,low),at(side,0,e),at(side,run,e+rise),at(side,.5,top),at(side,1-run,e+rise),at(side,1,e),at(side,1,low)]
+                quad(b,ring if not side else ring[::-1],look.blind)
+        if look is not looks[3] and rng.random()<.62:
+            share=.24 if rng.random()<.5 else .52
+            m,n=at(0,share,0)[:2],at(0,share+.24,0)[:2]
+            slab_box(b,m,n,.13*k,e+rise,top+.6*s,look.blind)
+            slab_box(b,m,n,.07*k,top+.6*s,top+.85*s,look.brick)
+    xs=[p[0] for p in poly]
+    front=min(p[1] for p in poly)
+    rive.roofs.append((d,min(xs),max(xs),rive.lens.see(x,d,relief(x,d)+(base+1)*s)[1]))
+    if closed: return
+    size=area(inner)/k/k
+    if size>9 and rng.random()<.6:
+        # A lower building across the yard.
+        z,h=relief(x,d),rng.choice((2,3))*s
+        yard=[(x+.5*(a-x),d+.8*(c-d)) for a,c in inner]
+        for a,c in zip(yard,yard[1:]+yard[:1]):
+            quad(b,[(*a,z),(*c,z),(*c,z+h),(*a,z+h)],wall)
+        b.face([(*a,z+h) for a in yard],rng.choice(look.zincs))
+    elif size>5 and rng.random()<.5:
+        rive.tree(x,d,.62*k)
+
+
+def garden(poly,crowns=12):
+    """A planted square, or a small park."""
+    x,d=middle(poly)
+    k=rive.size(d)
+    z=.07*k
+    rive.batch(d,'faubourg').face([(a,c,relief(a,c)+z) for a,c in poly],lawn)
+    for _ in range(crowns):
+        i=rive.rng.randrange(len(poly))
+        a,b=poly[i],poly[(i+1)%len(poly)]
+        t,s=rive.rng.random(),rive.rng.choice((.94,.86,.6))
+        p=[m+(n-m)*t for m,n in zip(a,b)]
+        rive.tree(x+(p[0]-x)*s,d+(p[1]-d)*s,rive.rng.uniform(.5,.85)*k)
+
+
+lawn=kit._matter('87a046',rive.haze,.08,shade=.7,grain=.9)
+
+def lit(tone,power,haze=None,tint='ff9a48',**grain):
+    """Paving under street lamps, or a window: dull by day, warm after dark."""
+    mat=kit._matter(tone,haze,.08,**grain)
+    mat.name='Distance • lamps '+tone   # the kit leaves floodlights off it
+    bs=mat.node_tree.nodes['Principled BSDF']
+    bs.inputs['Emission Color'].default_value=color(tint)
+    for frame,phase in moments:
+        key(bs.inputs['Emission Strength'],'default_value',power*dict(night=1.,dusk=.75,dawn=.22,evening=.07,day=0.)[phase],frame)
+    return mat
+
+
+roadway=lit('8d8782',.85,rive.haze,shade=.9,grain=.9)
+window=lit('3b454f',2.4)
+saloon=lit('60757f',.75,tint='ffc07a')   # large panes, on boats and halls
+bank.data.materials.append(kit._matter('7f7872',rive.haze,.08,shade=.82,grain=.8,pools=4.))
+for face in bank.data.polygons:
+    x,d=abs(face.center.dot(east)),face.center.dot(north)
+    if d>187 and x>(21. if d<210 else 11.5): face.material_index=1
+
+plots=[[on(x*10.9,d) for x,d in ((-1,180),(1,180),(1,263),(-1,263))],
+       [on(x*20.8,d) for x,d in ((-1,180),(1,180),(1,209.6),(-1,209.6))]]
+
+
+def stand(parts,name,x,d,turn,w,l,**look):
+    """Put up a landmark and keep w by l metres around it free of houses."""
+    plots.append(plot(x,d,w,l,turn))
+    return rive.put(parts,x,d,turn,name=name,**look)
+
+
+# --- 7th arrondissement ---
+def glaze(b,x,y,a,out,half,rows,pitch,w,h,share=.3):
+    """Rows of windows on one side of a building."""
+    n=max(1,round(2*half/pitch))
+    for i in range(n):
+        for z in rows:
+            u=((i+.5)/n-.5)*2*half
+            b.face([(*kit._turned(x,y,a,u+p*w/2,out+.015),z+q*h) for p,q in ((-1,0),(1,0),(1,1),(-1,1))],
+                   window if rive.rng.random()<share else 'cool')
+
+
+def wing(b,u,v,w,l,h,rise=.85):
+    """One of the long ranges of the hospital under its hipped roof of slate."""
+    s=min(w,l)
+    b.block(u,v,h/2,w,l,h,'cream')
+    b.block(u,v,h,w+.18,l+.18,.1,'stone')
+    frieze(b,u,v,[(h+.05,w+.06,l+.06),(h+rise,w-.8*s,l-.8*s)],'slate')
+
+
+hotel=city_parts()
+front=-36.7,271.,-.3
+for side in (-1,1):
+    wing(hotel,side*6.25,6.,1.5,10.2,1.9)
+    wing(hotel,side*2.75,5.2,1.3,7.6,1.9)
+    wing(hotel,side*6.3,.7,1.9,2.1,2.2,1.15)
+wing(hotel,0,9.4,6.9,1.3,1.86)
+wing(hotel,0,.8,14.4,1.6,1.95,.95)
+wing(hotel,0,11.6,2.1,3.4,2.6,.9)
+hotel.block(0,-.12,1.35,2.7,.5,2.7,'cream')
+polygon(hotel,[(-1.45,2.7)]+[(1.45*cos(a),2.7+.62*sin(a)) for a in (0,.5,1.,1.57,2.14,2.64)]+[(-1.45,2.71)],-.42,.5,'stone')
+kit._pane(hotel,0,0,0,.385,0,.02,1.3,1.95,'cool')
+glaze(hotel,0,.8,0,.8,7.,(.2,.78,1.36),.52,.2,.36)
+glaze(hotel,6.25,6.,pi/2,.75,5.,(.2,.78,1.36),.56,.2,.36)
+glaze(hotel,-6.3,.7,0,1.05,.9,(.25,.88,1.55),.5,.2,.38)
+glaze(hotel,6.3,.7,0,1.05,.9,(.25,.88,1.55),.5,.2,.38)
+glaze(hotel,6.3,.7,pi/2,.95,1.,(.25,.88,1.55),.5,.2,.38)
+for i in range(15):
+    x=(i-7)*.92
+    if abs(x)>1.5: hotel.block(x,.18,2.2,.26,.3,.34,'cream')
+rive.put(hotel,*front,name='Hôtel des Invalides',haze=.17,flood=.62)
+c,s=cos(front[2]),sin(front[2])
+
+
+def invalides(u,v):
+    return front[0]+u*c-v*s,front[1]+u*s+v*c
+
+
+# The lawns of the Esplanade run from the gate towards the river between rows of limes.
+plots.append(plot(*invalides(0,-12.),17.4,57.,front[2]))
+turf=kit._matter('94ab4b',rive.haze,.08,shade=.76,grain=.7,pools=.3)
+gravel=kit._matter('dccfb4',rive.haze,.08,shade=.88,grain=.8,pools=2.5)
+
+
+def carpet(u0,u1,v0,v1,lift,finish,n=3):
+    b=rive.batch(invalides(0,v0)[1],'faubourg')
+    for i in range(n):
+        ring=[invalides(u,v0+(v1-v0)*t/n) for u,t in ((u0,i),(u1,i),(u1,i+1),(u0,i+1))]
+        b.face([(*p,relief(*p)+lift) for p in ring],finish)
+
+
+for v0,v1 in ((-39.6,-28.6),(-27.2,-16.4),(-15.,-3.6)):
+    carpet(-8.5,8.5,v0-.7,v1+.7,.05,gravel)
+    for hand in (-1,1):
+        carpet(*sorted((hand*1.35,hand*6.6)),v0,v1,.09,turf)
+        for i in range(8):
+            v=v0+(v1-v0)*(i+.5)/8
+            rive.tree(*invalides(hand*7.6,v),rive.rng.uniform(.5,.62))
+            if i%3==1:
+                rive.spark(*invalides(hand*1.2,v),1.)
+                rive.spark(*invalides(hand*6.7,v),1.)
+
+
+def montparnasse(h=11.8):
+    """The dark almond of the tower with its shopping centre."""
+    b=city_parts()
+    dark=kit.facade('2f343b',.24,.26,pane=(.84,.66),frame='4c525a',glass=('15191f','55606d'),lit=.15,glow=1.6)
+    ring=[(-1.5,-.34),(-.8,-.68),(.8,-.68),(1.5,-.34),(1.5,.34),(.8,.68),(-.8,.68),(-1.5,.34)]
+    for p,q in zip(ring,ring[1:]+ring[:1]):
+        b.face([(*p,0),(*q,0),(*q,h),(*p,h)],dark)
+    b.face([(*p,h) for p in ring],'53575d')
+    b.block(0,0,h+.13,1.7,.8,.26,'6d7177')
+    b.block(0,0,h+.36,.16,.16,.2,kit._spark('ff4a30',9.))
+    b.block(.4,-1.5,.5,5.2,2.4,1.,'cbc2b4')
+    return b
+
+
+stand(montparnasse(),'Tour Montparnasse',across(-5.45,299),299.,.32,6.6,5.6,haze=.2)
+stand(kit.church(5.4,2,wall='cream',roof='slate',cap='zinc',head='needle',nave=.85),'Sainte-Clotilde',
+      across(-12.7,250),250.,-.35,2.8,6.,flood=.25)
+
+
+# --- 5th and 6th arrondissements ---
+def notre_dame():
+    """The west front with its two towers, the long roof and the spire over the crossing."""
+    b=city_parts()
+    for side in (-1,1):
+        kit._shaft(b,side*.88,.5,0,4.3,1.,'cream','stone',3,'reveal',pointed=True)
+    b.block(0,.55,1.4,.8,.7,2.8,'cream')
+    b.face([(.36*cos(i*pi/5),.19,2.05+.36*sin(i*pi/5)) for i in range(10)],'cool')
+    for x,y,w,l in ((0,4.6,1.5,7.6),(0,4.9,3.,1.3)):
+        b.block(x,y,1.25,w,l,2.5,'cream')
+        gable=[(-w/2-.05,2.5),(w/2+.05,2.5),(0,3.4)] if l>w else None
+        if gable:
+            polygon(b,gable,y-l/2,l,'zinc')
+        else:
+            b.add([(-w/2,y-l/2-.05,2.5),(w/2,y-l/2-.05,2.5),(w/2,y+l/2+.05,2.5),(-w/2,y+l/2+.05,2.5),(-w/2,y,3.4),(w/2,y,3.4)],
+                  [(0,1,5,4),(1,2,5),(2,3,4,5),(3,0,4)],'zinc')
+    b.block(0,4.4,.7,2.6,6.6,1.4,'cream')
+    turned(b,0,4.9,[(3.3,.2),(3.8,.17),(6.4,.012)],'slate',8)
+    return b
+
+
+def saint_sulpice():
+    """Two unequal towers over a double colonnade."""
+    b=city_parts()
+    b.block(0,4.2,1.35,2.3,6.6,2.7,'cream')
+    polygon(b,[(-1.2,2.7),(1.2,2.7),(0,3.3)],.9,6.6,'slate')
+    b.block(0,.55,1.35,3.,1.,2.7,'cream')
+    for i in range(7):
+        for z in (0,1.4):
+            b.vertical((i-3)*.44,-.02,z,z+1.2,.09,'stone',n=6)
+    for side,h in ((-1,5.4),(1,4.5)):
+        kit._shaft(b,side*1.25,.55,2.7,h-.6,.95,'cream','stone',2,'reveal')
+        turned(b,side*1.25,.55,[(h-.6,.42),(h-.1,.42),(h-.1,.5),(h,.46),(h+.12,.05)],'cream',12)
+    return b
+
+
+stand(notre_dame(),'Notre-Dame',across(-19.6,284),284.,.38,3.6,9.,flood=.55,haze=.24)
+stand(kit.domed(6.,3.3,wall='cream',cap='zinc',wings=1.25,drum=.26),'Panthéon',across(-16.1,289),289.,.6,5.4,5.4,
+      flood=.6,haze=.24)
+stand(saint_sulpice(),'Saint-Sulpice',across(-14.1,280),280.,.8,3.8,8.,flood=.4,haze=.24)
+stand(kit.domed(4.4,2.1,wall='cream',cap='zinc',wings=1.3,drum=.22),'Val-de-Grâce',across(-11.3,296),296.,.5,3.4,3.4,
+      flood=.35,haze=.3)
+stand(kit.domed(2.9,1.7,wall='white',cap='white',wings=1.9,portico=False),'Observatoire',across(-9.75,300),300.,.2,3.8,3.,
+      haze=.3)
+
+
+# --- 15th arrondissement ---
+# Front de Seine: slabs, prisms and one round tower on their deck above the quay.
+plots.append(plot(*on(41.6,201.),36.6,29.,bearing))
+deck=kit._matter('b9b1a4',rive.haze,.08,pools=.6)
+ring=[on(x,d) for x,d in ((24.2,187.4),(59.,187.4),(59.,214.8),(24.2,214.8))]
+b=rive.batch(205.,'faubourg')
+for p,q in zip(ring,ring[1:]+ring[:1]):
+    quad(b,[(*p,-.1),(*q,-.1),(*q,.75),(*p,.75)],kit.facade('c9c0b1',.4,.42,pane=(.7,.5),lit=.4,haze=rive.haze,sky=.08))
+b.face([(*p,.75) for p in ring],deck)
+towers=[(26.9,191.4,2.6,2.2,9.4,'slab','e9e2d5','flat'),(32.5,190.6,2.4,2.4,10.,'fins','b5533a','flat'),
+        (38.4,191.8,2.8,2.,9.8,'glass','5d7f96','slope'),(44.1,190.8,2.4,2.4,9.6,'ribbon','ece6da','flat'),
+        (49.8,191.8,2.6,2.2,10.1,'fins','8b5a43','flat'),(55.6,190.8,2.4,2.4,9.5,'slab','e2d2b4','flat'),
+        (26.5,199.2,2.4,2.4,10.3,'ribbon','d9b27c','flat'),(32.2,198.,2.4,2.4,9.6,'round','7f97a4','flat'),
+        (37.7,199.2,2.6,2.2,10.4,'stone','efe8dc','notch'),(43.6,198.2,2.4,2.4,9.9,'glass','4d5a66','flat'),
+        (49.3,199.,2.8,2.,9.8,'slab','cc8b62','flat'),(26.2,207.6,2.6,2.2,9.7,'glass','8aa3ae','flat'),
+        (31.6,206.4,2.4,2.4,10.6,'slab','f1ece2','flat'),(37.5,207.6,2.4,2.4,9.8,'fins','a8493a','flat'),
+        (43.,206.8,2.6,2.2,10.5,'ribbon','cfc7ba','flat')]
+for i,(x,d,w,l,h,kind,tone,crown) in enumerate(towers):
+    p=on(x,d)
+    parts=kit.skyscraper(h,w,l,style=kind,crown=crown,tone=tone,pitch=.3,storey=.31,lit=.36,podium=False)
+    kit.put(parts,'Front de Seine',*p,.7,bearing+(.35,-.1,.12,0.,-.3)[i%5],haze=rive.air(p[1])*.8+.02)
+
+b=rive.batch(205.,'faubourg')
+shops=kit.facade('dcd3c4',.4,.42,pane=(.8,.6),lit=.7,glow=1.5,haze=rive.haze,sky=.08)
+for x,d,w,l,h in ((41.2,195.2,8.6,2.4,1.5),(53.6,195.4,6.4,2.2,1.3),(49.8,206.4,7.4,6.,1.9),(56.6,203.6,3.6,8.,1.5),(29.,195.2,4.,2.,1.3)):
+    ring=plot(*on(x,d),w,l,bearing)
+    for p,q in zip(ring,ring[1:]+ring[:1]): quad(b,[(*p,.75),(*q,.75),(*q,.75+h),(*p,.75+h)],shops)
+    b.face([(*p,.75+h) for p in ring],kit._matter('a9aeb0',rive.haze,.08))
+for x,d in ((24.9,188.6),(29.7,188.4),(35.4,188.6),(41.2,188.4),(46.9,188.6),(52.6,188.4),(58.3,188.8),(47.2,202.6),(46.6,210.6),(51.6,211.6),
+            (55.6,210.8),(58.2,196.4),(34.6,212.2),(40.6,212.2),(28.8,212.6)):
+    rive.tree(*on(x,d),rive.rng.uniform(.6,.8),.75)
+stand(kit.church(6.4,1,wall='cream',roof='slate',cap='slate',head='spire',nave=.8),'Saint-Jean-Baptiste-de-Grenelle',
+      across(5.,262),262.,.7,3.,6.,flood=.25)
+stand(kit.church(5.4,1,wall='cream',roof='zinc',cap='slate',head='spire',nave=.9),'Saint-Lambert de Vaugirard',
+      across(2.9,288),288.,.5,3.,6.,flood=.25)
+stand(kit.hall(9.,7.,3.4,naves=3,wall='e6dcc8',roof='9fb0b8',glass=saloon),'Grande Halle',across(8.3,298),298.,.18,11.,9.,haze=.3)
+
+
+# --- The river: Bir-Hakeim, the Île aux Cygnes and what stands further downstream ---
+def ribs(b,x0,x1,z0,z1,ys,tone,posts=5):
+    """A flat arch of steel between two piers, with posts that carry the deck."""
+    n=8
+    low=[(x0+(x1-x0)*i/n,z0+(z1-z0)*sin(pi*i/n)**.75) for i in range(n+1)]
+    for y in ys:
+        polygon(b,low+[(x,z+.17) for x,z in low[::-1]],y-.05,.1,tone)
+        for i in range(1,posts+1):
+            t=i/(posts+1)
+            z=z0+(z1-z0)*sin(pi*t)**.75+.1
+            if z<z1-.1: b.block(x0+(x1-x0)*t,y,(z+z1+.17)/2,.07,.07,z1+.17-z,tone)
+
+
+def lamps(b,xs,ys,z,h,tone):
+    for x in xs:
+        for y in ys:
+            b.vertical(x,y,z,z+h,.02,tone,n=4)
+            b.block(x,y,z+h+.04,.1,.1,.1,kit._spark('ffc173',6.))
+
+
+def bir_hakeim():
+    """The road on its steel arches and above it the metro on two rows of iron columns.
+
+    x runs from the bank of Passy to the other one, 0 is the middle of the water.
+    """
+    b=city_parts()
+    iron,stone='8d9f9b','e8d9bc'
+    b.block(-1.,0,.08,30.,2.6,.22,iron)
+    b.block(-1.,0,.2,30.,2.5,.04,'b7ada0')
+    for y in (-1.27,1.27): b.block(-1.,y,.32,30.,.05,.24,iron)
+    for x0,x1 in ((-9.7,-4.95),(-4.45,.2),(1.8,6.15),(6.65,11.)):
+        ribs(b,x0,x1,-1.95,-.2,(-1.15,1.15),iron)
+    for x in (-4.7,6.4):
+        b.block(x,0,-1.5,.5,3.1,2.4,stone)
+    # The stone arch over the tip of the island carries both levels.
+    b.block(1.,0,-1.2,1.6,3.3,2.6,stone)
+    for x in (.42,1.58): b.block(x,0,.78,.34,1.9,1.2,stone)
+    b.block(1.,0,1.36,1.7,2.,.36,stone)
+    for i in range(25):
+        x=-14.6+i*1.17
+        if -.2<x<2.2: continue
+        for y in (-.44,.44):
+            b.vertical(x,y,.2,1.28,.05,iron,n=6)
+            b.block(x,y,1.24,.34,.12,.1,iron)
+    b.block(-1.,0,1.36,30.,1.24,.14,iron)
+    b.block(-1.,0,1.45,30.,1.1,.04,'8a7f74')
+    for y in (-.6,.6): b.block(-1.,y,1.55,30.,.04,.16,iron)
+    # The upper deck ends in the station of Passy.
+    b.block(-17.1,0,1.15,3.,2.3,2.4,stone)
+    b.block(-17.1,0,2.38,3.2,2.5,.12,'fae9cd')
+    frieze(b,-17.1,0,[(2.44,3.06,2.36),(3.,2.1,1.2)],'zinc')
+    for side in (0,pi):
+        for i in (-1,0,1): kit._pane(b,-17.1,0,side,1.165,.92*i,.1,.52,1.5,window)
+    kit._pane(b,-17.1,0,-pi/2,1.515,0,.1,.9,1.8,'cool')
+    # A train of line 6.
+    for i in range(5):
+        x=-8.6+i*1.56
+        b.block(x,0,1.75,1.48,.5,.42,'dfeee6')
+        b.block(x,0,1.62,1.5,.52,.14,'58b69a')
+        b.block(x,0,1.83,1.36,.515,.15,window)
+        b.block(x,0,1.98,1.4,.44,.05,'c9d4cf')
+    lamps(b,[-14.+2.45*i for i in range(12)],(-1.2,1.2),.2,.62,iron)
+    return b
+
+
+kit.put(bir_hakeim(),'Pont de Bir-Hakeim',*on(21.,167.),0.,bearing+pi/2)
+
+# The viaduct goes on above the middle of the boulevard.
+steel=kit._matter('8d9f9b',(180.,.04,300.,.4),.08)
+rail=kit._matter('b3a694',(180.,.04,300.,.4),.08)
+glazed=kit.facade('a9bcb4',.34,.4,pane=(.8,.72),frame='dfe6e2',lit=.95,glow=1.5,haze=(180.,.04,300.,.4),sky=.08)
+viaduct=[(24.7,190.3),(22.9,196.),(16.,262.)]
+way=kit._walk(viaduct,2.4)
+for (x0,d0,u0,v0),(x1,d1,u1,v1) in zip(way,way[1:]):
+    b=rive.batch(d0,'viaduc')
+    k,l=(rive.size(d)/rive.size(190.) for d in (d0,d1))
+    z,w=relief(x0,d0),relief(x1,d1)
+    def at(end,side,h):
+        x,d,u,v,g,m=(x0,d0,u0,v0,z,k) if not end else (x1,d1,u1,v1,w,l)
+        return x-v*side*m,d+u*side*m,g+h*m
+    for side in (-.5,.5):
+        ring=[at(0,side,1.28),at(1,side,1.28),at(1,side,1.62),at(0,side,1.62)]
+        quad(b,ring if side<0 else ring[::-1],steel)
+        for t in (.25,.75):
+            p=[m+(n-m)*t for m,n in zip(at(0,side*.74,0),at(1,side*.74,0))]
+            b.vertical(p[0],p[1],p[2],p[2]+1.3*k,.055*k,steel,n=5)
+    b.face([at(0,-.5,1.48),at(1,-.5,1.48),at(1,.5,1.48),at(0,.5,1.48)],rail)
+    if 197.5<d0<206.5:
+        for side in (-.72,.72):
+            ring=[at(0,side,1.2),at(1,side,1.2),at(1,side,2.1),at(0,side,2.1)]
+            quad(b,ring if side<0 else ring[::-1],glazed)
+            b.face([at(0,side,2.1),at(1,side,2.1),at(1,0,2.42),at(0,0,2.42)][::1 if side<0 else -1],steel)
+
+isle=city_parts()
+outline=[(-18.5,0),(-17.,-.6),(-12.,-.85),(13.,-.85),(17.,-.62),(18.6,0),(17.,.62),(13.,.85),(-12.,.85),(-17.,.6)]
+for p,q in zip(outline,outline[1:]+outline[:1]):
+    isle.face([(*p,-2.7),(*q,-2.7),(*q,-1.4),(*p,-1.4)],'stone')
+isle.face([(*p,-1.4) for p in outline],'86996a')
+isle.block(1.,0,-1.38,29.,.5,.05,'d9ccb1')
+kit.put(isle,'Île aux Cygnes',*on(33.,168.),0.,bearing)
+liberty=city_parts()
+for w,z,h in ((1.,.12,.24),(.7,.55,.7),(.8,.94,.1)): liberty.block(0,0,z,w,w,h,'stone')
+turned(liberty,0,0,[(.98,.25),(1.35,.2),(1.85,.15),(2.15,.19),(2.25,.08),(2.36,.105),(2.52,.08),(2.58,.02)],'copper',8)
+liberty.tube((.12,0,2.12),(.2,0,2.78),.055,'copper',n=5)
+liberty.block(.2,0,2.86,.12,.12,.16,kit._spark('ffd27a',6.))
+kit.put(liberty,'Statue de la Liberté',*on(49.4,168.),-1.4,bearing,flood=.5,scale=1.35)
+
+
+def radio():
+    """The round house of the broadcasters: an outer ring, a lower one inside, the tower."""
+    b=city_parts()
+    white=kit.facade('e9e6df',.42,.36,pane=(1.1,.5),frame='f2efe8',glass=('35434f','8fa5b2'),lit=.4)
+    n=36
+    for r,w,h in ((7.6,1.7,3.6),(3.9,1.,2.5)):
+        for i in range(n):
+            a,c=2*pi*i/n,2*pi*(i+1)/n
+            e=[(cos(t),sin(t)) for t in (a,c)]
+            for q,s in ((r,1),(r-w,-1)):
+                b.face([(q*e[0][0],q*e[0][1],0),(q*e[1][0],q*e[1][1],0),(q*e[1][0],q*e[1][1],h),(q*e[0][0],q*e[0][1],h)][::s],white)
+            b.face([((r-w)*e[0][0],(r-w)*e[0][1],h),(r*e[0][0],r*e[0][1],h),(r*e[1][0],r*e[1][1],h),((r-w)*e[1][0],(r-w)*e[1][1],h)],'b9bcbd')
+    b.block(0,1.6,3.4,3.,1.3,6.8,white)
+    b.block(0,1.6,6.95,2.2,.9,.3,'c9cbcb')
+    return b
+
+
+kit.put(radio(),'Maison de la Radio',*on(46.,137.6),.198,bearing)
+
+
+def mirabeau():
+    b=city_parts()
+    iron='86a78f'
+    b.block(-1.,0,.06,30.,2.,.22,iron)
+    b.block(-1.,0,.18,30.,1.9,.04,'a9a29a')
+    for y in (-.98,.98): b.block(-1.,y,.3,30.,.05,.22,iron)
+    for x0,x1 in ((-9.7,-4.6),(-4.2,5.6),(6.,11.)):
+        ribs(b,x0,x1,-1.95,-.2,(-.9,.9),iron,7)
+    for x in (-4.4,5.8):
+        b.block(x,0,-1.7,.4,2.4,1.9,'stone')
+        for y in (-1.12,1.12): turned(b,x,y,[(-.8,.2),(-.1,.12),(.3,.16),(.55,.04)],'copper',6)
+    lamps(b,[-13.+3.4*i for i in range(8)],(-.9,.9),.2,.6,iron)
+    return b
+
+
+kit.put(mirabeau(),'Pont Mirabeau',*on(64.,167.),0.,bearing+pi/2)
+
+balloon=city_parts()
+turned(balloon,0,0,[(9.4+1.5*sin(a),1.5*cos(a)) for a in (-1.45,-1.1,-.7,-.3,0,.3,.7,1.1,1.45)],'f7f5ef',16)
+for i in range(6):
+    a=i*pi/3
+    balloon.tube((.9*cos(a),.9*sin(a),8.2),(.4*cos(a),.4*sin(a),7.1),.025,'8d8a86',n=3)
+balloon.block(0,0,7.,.9,.9,.24,'c9b48a')
+balloon.tube((0,0,0),(0,0,7.),.03,'8d8a86',n=3)
+skin=kit.put(balloon,'Ballon de Paris',across(20.4,232),232.,relief(across(20.4,232),232.),haze=.14,flood=.3)
+skin.data.polygons.foreach_set('use_smooth',[True]*len(skin.data.polygons))
+
+
+def bateau(l,w,hull):
+    """The hull of a river boat, its bow towards +x."""
+    b=city_parts()
+    plan=((-.5,-.42),(.32,-.5),(.45,-.26),(.5,0),(.45,.26),(.32,.5),(-.5,.42))
+    for z0,z1,s,m in ((-.16,.24,1.,hull),(.24,.3,1.03,'f0ebe0')):
+        ring=[(x*l*s,y*w*s) for x,y in plan]
+        for p,q in zip(ring,ring[1:]+ring[:1]): b.face([(*p,z0),(*q,z0),(*q,z1),(*p,z1)],m)
+        b.face([(*p,z1) for p in ring],m)
+    return b
+
+
+# A second excursion boat between the bridges, and barges upstream.
+mouche=bateau(6.2,1.05,'f0ece2')
+mouche.block(-.3,0,.52,4.9,.82,.44,saloon)
+for i in range(9): mouche.block(-2.7+i*.6,0,.52,.05,.85,.45,'f0ece2')
+mouche.block(-.3,0,.77,5.,.92,.06,'f7f3ea')
+kit.put(mouche,'Bateau-mouche',*on(15.2,161.6),-2.44,bearing+.05)
+for x,d,l,hull,house in ((-41.,164.6,5.4,'3b4248','c9b189'),(-66.,171.6,5.,'5b2f2a','e6dfd0')):
+    barge=bateau(l,.92,hull)
+    barge.block(-.02*l,0,.34,.56*l,.68,.16,'8a5f45')
+    barge.block(-.37*l,0,.55,.16*l,.62,.5,house)
+    barge.block(-.37*l,0,.62,.165*l,.63,.18,saloon)
+    barge.block(-.37*l,0,.83,.19*l,.7,.05,'f0ebe0')
+    kit.put(barge,'Péniche',*on(x,d),-2.44,bearing+(.03 if l>5.2 else pi-.04))
+
+
+# --- Beyond the ring road: painted on the sky, like everything whose name starts with Valley ---
+grid_mesh('Valley • Montrouge',40,8,lambda i,j: xyz((i/20-1)*122.,300.+3*j,relief((i/20-1)*122.,300.+3*j)-.14),
+          kit._matter('8d9088',.44,.08))
+# The evening sun touches the ridge above Clamart.
+heights=kit.hills('Meudon',[(-31,.06),(-3,.08),(1,.16),(4,.42),(7.5,.82),(9.5,.94),(12,.8),(15,1.),(18.5,1.3),(21,1.1),(31,.8)],
+                  d=315.5,foot=.428,haze=.34,spread=1.5,seed=4)
+kit.hills('Vélizy',[(-31,.24),(-8,.22),(0,.36),(5,.66),(8.5,.82),(11,1.05),(14,1.38),(16.5,1.4),(18.5,1.24),(20,1.34),(24,1.62),(31,1.4)],
+          d=318.8,foot=.427,haze=.58,spread=.8,seed=9)
+for row,(d,share,count,tall,groups) in enumerate(((306.3,.36,34,2.9,(-20.5,-15.2,-8.8,2.2,5.,12.6,16.8,23.)),
+                                                  (308.6,.48,52,3.7,(-24.,-17.6,-11.,-3.2,3.6,6.6,11.4,14.8,20.6,26.)))):
+    b=city_parts()
+    concrete=[kit.facade(t,.26,.24,pane=(.62,.5),frame='efeae0',lit=.34,glow=1.4) for t in ('e8dfd0','d9cdbd','cfd2d2')]
+    for i in range(count):
+        # Loose groups, as the estates of Malakoff, Vanves, Montrouge and Gentilly.
+        u=rive.rng.choice(groups)+rive.rng.gauss(0,.55)
+        h,w=tall*rive.rng.uniform(.45,1.12),rive.rng.choice((.9,1.,1.,1.8,2.6))
+        x=across(u,d)
+        z=relief(x,d)-.2
+        ring=plot(x,d,w,.8)
+        wall=rive.rng.choice(concrete)
+        for p,q in zip(ring,ring[1:]): b.face([(*p,z),(*q,z),(*q,z+h),(*p,z+h)],wall)
+        b.face([(*p,z+h) for p in ring],'b5b1aa')
+    kit.put(b,f'banlieue {row+1}',0.,0.,0.,haze=share,paint=True)
+kit.put(kit.domed(2.4,1.5,wall='white',cap='white',wings=1.5,portico=False),'Observatoire de Meudon',*heights.crest(18.4),
+        haze=.26,paint=True)
+
+# --- Avenues, then blocks in what is left between them ---
+avenues=[(on(-12.3,205),on(-12.3,262),2.3),(on(12.3,205),on(12.3,262),2.3),   # La Bourdonnais, Suffren
+         ((-70.,161.5),(-27.5,248.),2.7),((-70.,161.5),(-20.,206.),2.3),       # Bosquet, Rapp
+         ((-29.,248.),(-43.,262.),2.3),(invalides(9.8,2.),invalides(9.8,-110.),2.1),  # La Motte-Picquet, La Tour-Maubourg
+         (invalides(-9.8,2.),invalides(-9.8,-100.),2.1),                       # Constantine
+         (invalides(0.,-41.),invalides(0.,-100.),2.1),
+         ((-33.,290.),(-28.,307.),3.),((-44.,288.),(-24.,304.),2.3),           # Breteuil, Montparnasse
+         ((-103.,190.),(-60.,262.),2.6),((-60.,262.),(-42.,307.),2.4),         # Saint-Germain, Raspail
+         ((-96.,236.),(-72.,307.),2.6),((-66.,268.),(-36.,302.),2.3),          # Saint-Michel, Rennes
+         (on(0.,264.),(-34.,307.),2.6),                                        # Saxe
+         (on(64.,186.),(17.,264.),2.5),(on(64.,186.),(50.,307.),2.3),          # Émile-Zola, Convention
+         (on(47.,216.),(34.,290.),2.2),((-8.,268.),(38.,307.),2.3),            # Commerce, Lecourbe
+         ((-20.,284.),(74.,300.),2.),((96.,222.),(64.,307.),2.3)]              # Vaugirard
+cells=[[on(-122.,quay_line),on(112.,quay_line),(120.,312.),(-120.,312.)]]
+for p in plots: cells=carve(cells,p)
+rive.avenue(viaduct,2.8,trees=False)
+rive._strip(kit._walk(viaduct,2.4),-1.2,1.2,.1,roadway)
+for a,b in zip(viaduct,viaduct[1:]): cells=carve(cells,lane(a,b,3.4))
+for i,(a,b,w) in enumerate(avenues):
+    rive.avenue([a,b],w)
+    rive._strip(kit._walk([a,b],2.4),-.4*w,.4*w,.1+.004*i,roadway)
+    cells=carve(cells,lane(a,b,w+.7))
+greens_at=[(across(-13.6,291),291.,9.),(across(-3.4,287),287.,4.),(84.,214.,9.),(across(6.3,282),282.,5.),(across(13.4,284),284.,5.)]
+for cell in cells:
+    for poly in split(cell,10.4,7.):
+        x,d=middle(poly)
+        k=rive.size(d)
+        if abs(x)>rive.lens.reach(d)+5: continue
+        corner,poly=poly,inset(poly,.52*k)
+        if not poly or area(poly)<6*k*k:
+            if area(corner)>3*k*k: rive.tree(x,d,rive.rng.uniform(.6,.85)*k)
+            continue
+        look=style(d)
+        if rive.rng.random()<.05 or any(hypot(x-a,d-c)<r for a,c,r in greens_at):
+            garden(poly)
+        elif x>18 and rive.rng.random()<.2:
+            # Post-war slabs among the older blocks of the 15th.
+            terrace(poly,look,(7,8))
+        else:
+            terrace(poly,look)
+rive.fill(walls=(),roofs=(),where=lambda x,d: False,lamps=0,trees=('66802f','869a3c','5a7030','9fab45'),paving='8f867e',glow=2.)
+rive.stats()
+
+# Lamps at the foot of the École Militaire.
+for slot in school.material_slots:
+    slot.material=kit._veiled('slate' if slot.material.name.startswith('Tin') else slot.material,.05,.5,.08,5.)
+
+# Leave out the sides of the houses of Passy that turn away from every position of the camera.
+# Lit windows stay, their light falls on the houses opposite.
+for name in ('Dormers, casements and cast iron','Distant rooftops • Passy'):
+    ob=sc.objects[name]
+    faces=ob.data.polygons
+    spin=np.array(ob.rotation_euler.to_matrix())
+    normal,center=(np.empty(3*len(faces),np.float32) for _ in range(2))
+    faces.foreach_get('normal',normal)
+    faces.foreach_get('center',center)
+    normal=normal.reshape(-1,3)@spin.T
+    center=center.reshape(-1,3)@spin.T+np.array(ob.location)
+    glows=np.array([(bs:=m.node_tree.nodes['Principled BSDF']).inputs['Emission Strength'].default_value>0 or
+                    bs.inputs['Emission Color'].is_linked for m in ob.data.materials])
+    index=np.empty(len(faces),np.int32)
+    faces.foreach_get('material_index',index)
+    keep=glows[index]
+    for eye in eyes: keep|=((np.array(eye)-center)*normal).sum(1)>0
+    shape=bmesh.new()
+    shape.from_mesh(ob.data)
+    shape.faces.ensure_lookup_table()
+    bmesh.ops.delete(shape,geom=[shape.faces[i] for i in np.flatnonzero(~keep)],context='FACES')
+    shape.to_mesh(ob.data)
+    shape.free()

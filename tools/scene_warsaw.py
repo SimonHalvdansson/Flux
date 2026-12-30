@@ -2,8 +2,10 @@
 
 The Vistula escarpment, old streets and skyline share the same camera
 coordinates. Small façades still have their own roofs and return walls.
+Beyond the Old Town the view opens to the south-west: Marszałkowska and the
+Palace of Culture in the middle, the Vistula and Praga on the left.
 """
-from math import ceil, hypot, radians
+from math import ceil, exp, hypot, radians
 from random import Random
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
 from city_districts import District
@@ -11,10 +13,11 @@ from city_plots import Plots, prune
 from hillside import TreeSpan, aim_camera, foliage, key, moments
 
 blocks = Plots()
-angle = 10.65
-distance = focus*1.05
+angle = 14.
+distance = focus*1.12
 sight = radians(angle)
-aim_camera(xyz(0,-distance*cos(sight),3.34+distance*sin(sight)),angle,298)
+aim_camera(xyz(0,-distance*cos(sight),3.75+distance*sin(sight)),angle,480)
+import backdrop as bd
 
 
 def point(x,d,rot,u,v):
@@ -538,32 +541,56 @@ def column():
                    (column_x,column_d,z),.874,w,'ffbd7a')
 
 
-def grade(d):
-    # Drop the streets behind the castle toward the lower city.
-    return -.012-.154*max(d-22,0)
-
-
 surface('Palace façade','f0d0a5',.72,texture=('b09478',(8,9,11),.006))
 surface('Midtown stone','bc9474',.71)
-surface('Mirror wall','7294b5',.29,.37,('3c5d7b',(2.68,3.7,3.17),.003))
 surface('Steel glazing','6686a3',.36,.31,('35466a',(3.81,4.91,5.24),.003))
-surface('Pearl glazing','abbdd2',.33,.4,('7188a3',(3.1,3.8,4.5),.003))
 surface('Cobalt glass','365177',.21,.39,('2a3148',(4.4,5.6,5.2),.003))
 surface('Roof beacon','ff6242',.48,glow=1.23)
 surface('Office light','ffc888',.52,glow=.87)
 
+# The castle stands on the edge of the escarpment. Behind the Old Town the ground
+# drops to the Vistula on the left and more gently towards Śródmieście on the right.
+town = bd.City('Śródmieście',1944,near=20.,far=114.,top=.411,level=-1.2,turn=.17,shrink=.32,
+               storey=.54,pitch=.4,cell=(9.4,7.9),haze=(.05,.5),start=16.)
+town.plots = blocks
+# The Vistula sweeps past below the Old Town, then runs away towards the plain. It narrows with
+# the distance at the bridges, where the change of width does not show.
+wisla = [([(-46.,40.5),(-30.,40.6),(-18.,40.1),(-12.4,40.),(-9.2,40.6),(-6.6,42.3),(-5.1,44.9),(-4.6,48.),
+           (-4.6,51.)],11.),
+         ([(-4.6,51.),(-4.4,58.),(-5.2,66.)],6.8),
+         ([(-5.2,66.),(-6.4,73.),(-9.,80.)],4.6),
+         ([(-9.,80.),(-13.,87.),(-20.,92.5),(-32.,96.),(-46.,98.)],3.2)]
+
+
+def escarpment(x,d):
+    reach = 9.+13.*min(1.,max(0.,(x+8.)/12.))
+    return town.base(d)+1.16*exp(-(max(0.,d-16.)/reach)**2)
+
+
+town.ground = escarpment
+
+
+def shore(x,d):
+    """Distance from the water. Negative in the river."""
+    found = 99.
+    for way,width in wisla:
+        for (a,b),(p,q) in zip(way,way[1:]):
+            t = min(1.,max(0.,((x-a)*(p-a)+(d-b)*(q-b))/((p-a)**2+(q-b)**2)))
+            found = min(found,hypot(x-a-t*(p-a),d-b-t*(q-b))-width/2)
+    return found
+
 
 def palace():
     """Stepped stone mass and a tall clock lantern on the Warsaw skyline."""
-    quarter = District('Palace of Culture and Science',526,.169)
-    b = city_parts()
+    b, r = city_parts(), Random(526)
     stonework = 'Palace façade'
-    r = quarter.rng
-    for bottom,z,w in [(0,1.164,4.034),(1.127,1.774,2.911),
-                       (1.71,3.046,1.442),(3.042,3.322,1.272),(3.293,3.914,.802)]:
-        b.block(0,0,(z+bottom)*.5,w,w,z-bottom,stonework)
-        b.block(0,0,z,w+.104,w+.097,.093,'Midtown stone')
-        b.block(0,0,z+.041,w+.089,w+.084,.056,stone)
+    blocks_of_stone = [(0,0,0,.92,4.02),(0,0,.89,1.46,2.66),(0,0,1.43,3.08,1.24),
+                       (0,0,3.05,3.36,1.08),(0,0,3.33,3.93,.72)]
+    blocks_of_stone += [(i*1.03,j*1.03,.89,1.94,.67) for i in (-1,1) for j in (-1,1)]
+    for u,v,bottom,z,w in blocks_of_stone:
+        b.block(u,v,(z+bottom)*.5,w,w,z-bottom,stonework)
+        b.block(u,v,z,w+.104,w+.097,.093,'Midtown stone')
+        b.block(u,v,z+.041,w+.089,w+.084,.056,stone)
         n = round(w/.172)
         floors = max(1,round((z-bottom)/.229))
         for i in range(n):
@@ -571,135 +598,202 @@ def palace():
             for k in range(floors):
                 mid = bottom+(k+.49)*(z-bottom)/floors
                 tone = r.choice(('Cobalt glass','Cobalt glass','Midtown stone','Steel glazing','Office light'))
-                b.block(x,-w/2-.008,mid,.088,.022,.129,tone)
-                b.block(w/2+.008,x,mid,.019,.088,.129,tone)
+                b.block(u+x,v-w/2-.008,mid,.088,.022,.129,tone)
+                b.block(u+w/2+.008,v+x,mid,.019,.088,.129,tone)
             if 1.8<z<3.2:
-                b.block(x-.069,-w/2-.047,(z+bottom)*.5,.047,.11,z-bottom+.173,stonework)
-                b.block(w/2+.047,x+.069,(z+bottom)*.5,.11,.047,z-bottom+.173,stonework)
+                b.block(u+x-.069,v-w/2-.047,(z+bottom)*.5,.047,.11,z-bottom+.173,stonework)
+                b.block(u+w/2+.047,v+x+.069,(z+bottom)*.5,.11,.047,z-bottom+.173,stonework)
         for i in (-1,1):
             for j in (-1,1):
-                x,y = i*(w/2-.046), j*(w/2-.046)
+                x,y = u+i*(w/2-.046), v+j*(w/2-.046)
                 b.block(x,y,z+.118,.144,.147,.23,stonework)
                 b.vertical(x,y,z+.228,z+.424,.088,'Midtown stone',.011,5)
-    b.block(0,0,4.161,.623,.623,.444,stonework)
+    b.block(0,0,4.161,.583,.583,.444,stonework)
     for u,v in [(0,-1),(1,0)]:
-        b.tube((.307*u,.307*v,4.166),(.339*u,.339*v,4.166),.181,'Midtown stone',n=12)
-        b.tube((.339*u,.339*v,4.166),(.356*u,.356*v,4.166),.142,'opal',n=12)
-    frieze(b,0,0,[(4.369,.711,.711),(4.458,.627,.627),(4.683,.309,.309)],'Midtown stone')
+        b.tube((.287*u,.287*v,4.166),(.319*u,.319*v,4.166),.181,'Midtown stone',n=12)
+        b.tube((.319*u,.319*v,4.166),(.336*u,.336*v,4.166),.142,'opal',n=12)
+    frieze(b,0,0,[(4.369,.671,.671),(4.458,.587,.587),(4.683,.289,.289)],'Midtown stone')
     lathe(b,0,0,[(4.663,.171),(4.794,.084),(4.889,.091),(5.298,.034),
                  (5.318,.06),(5.389,.047),(5.577,.016)],'Midtown stone',10)
-    b.vertical(0,0,5.541,5.674,.012,'Old silver',n=5)
-    b.vertical(0,0,5.664,5.704,.019,'Roof beacon',n=6)
-    quarter.finish(b,-2.133,44.55,grade(44.55)-.561,-.19)
+    b.vertical(0,0,5.541,5.924,.012,'Old silver',n=5)
+    b.vertical(0,0,5.914,5.954,.019,'Roof beacon',n=6)
+    return b
 
 
-def office_tower(quarter,x,d,w,h,style,rot):
-    r, b = quarter.rng, city_parts()
-    s = r.choice(('Steel glazing','Mirror wall','Pearl glazing'))
-    contrast = r.choice(('Mirror wall','Cobalt glass'))
-    def offset(t):
-        if style=='sail':
-            return (-.354*t+.271*sin(pi*t))*w,w*(1-.311*t+.126*sin(pi*t))
-        if style=='spire':
-            return .031*w*t,w*(.998-.153*sin(t*pi))
-        return 0,w
-
-    storeys = max(5,round(h/.182))
-    width = max(3,round(w/.132))
-    def slab(u,t,side=0):
-        centre, span = offset(t)
-        z = t*h
-        if style=='sail':
-            z -= .194*h*(u+.5)**.817*t**5
-        if style=='spire':
-            z -= .058*h*cos(pi*u)*t**4
-        if not side:
-            return centre+u*span,-.41*w,z
-        return centre+side*span/2,side*u*w*.82,z
-
-    for side in (0,1,-1):
-        corners = []
-        for j in range(storeys+1):
-            for i in range(width+1):
-                u, t = i/width-.5, j/storeys
-                corners.append(slab(u,t,side))
-                if i*j:
-                    n = len(corners)-1
-                    col = s if (i*3+j)%7 else contrast
-                    if r.random()<.077:
-                        col = 'Office light'
-                    panel(b,[corners[k] for k in (n-width-2,n-width-1,n,n-1)],col)
-            if j:
-                line = [slab(t-.5,j/storeys,side) for t in (0,1)]
-                panel(b,[line[0],line[1],(line[1][0],line[1][1]-.008,line[1][2]-.022),
-                         (line[0][0],line[0][1]-.008,line[0][2]-.022)],contrast)
-        for i in (0,.5,1):
-            for j in range(5):
-                b.tube(slab(i-.5,j/5,side),slab(i-.5,(j+1)/5,side),.011,'Old silver',n=4)
-    for j in range(storeys):
-        panel(b,[slab(u,t/storeys,v) for u,v,t in
-                 [(.5,1,j),(-.5,-1,j),(-.5,-1,j+1),(.5,1,j+1)]],s)
-    for i in range(width):
-        u,v = i/width-.5,(i+1)/width-.5
-        p,q = slab(u,1),slab(v,1)
-        panel(b,[p,q,(q[0],-q[1],q[2]),(p[0],-p[1],p[2])],contrast)
-    if style=='needle':
-        b.block(0,0,h+.147,.664*w,.704*w,.303,contrast)
-        b.block(.138*w,0,h+.37,.383*w,.487*w,.197,s)
-        b.vertical(.137*w,0,h+.398,h+1.298,.026,'Old silver',.009,6)
-        b.vertical(.137*w,0,h+1.298,h+1.327,.019,'Roof beacon',n=6)
-    elif style=='spire':
-        for side in (-1,1):
-            b.vertical(side*.473*w,-.408*w,h-.116,h+.316,.016,'Old silver',.009,5)
-    elif style=='block':
-        b.block(0,0,h+.037,.914*w,.738*w,.094,contrast)
-    quarter.finish(b,x,d,grade(d),rot)
+def curtain(tone,lit=.36,**look):
+    return bd.facade(tone,.17,.22,lit=lit,**dict(dict(pane=(.9,.8),frame='6f8394',glass=('3f5f7a','8fb2c9')),**look))
 
 
-def skyline():
-    group('13  •  Śródmieście')
-    palace()
-    street = District('Śródmieście • glass towers',1944,.203)
-    for i,(x,d,w,h,style) in enumerate([
-            (-9.903,42.819,1.293,3.154,'needle'),(-8.591,45.961,1.063,3.884,'sail'),
-            (-11.14,48.238,.852,3.049,'block'),(-12.883,51.331,1.233,2.829,'block'),
-            (-10.794,44.117,.81,2.639,'block'),(-4.7,49.246,.87,2.11,'spire'),
-            (.646,48.94,.791,2.077,'block'),(2.162,52.337,.932,2.726,'block'),
-            (9.616,42.33,1.074,3.286,'spire'),(11.23,46.313,1.47,3.162,'block'),
-            (13.304,45.55,.89,2.381,'block'),(15.874,48.113,.838,3.03,'block'),
-            (18.861,44.16,.928,3.931,'sail'),(20.331,52.413,1.268,2.71,'block'),
-            (26.891,44.225,.931,2.48,'block'),(27.746,51.61,.881,3.083,'block'),
-            (-23.646,47.04,1.151,2.808,'block'),(-26.416,46.64,1.353,3.502,'spire')]):
-        office_tower(street,x,d,w,h,style,.24*sin(i*4.741)-.097)
+def slab(outline,h,w,l,wall,masts=()):
+    """A tower from its front elevation: points in shares of w and h, counterclockwise."""
+    b = city_parts()
+    pts = [(u*w,t*h) for u,t in outline]
+    b.face([(x,-l/2,z) for x,z in pts],wall)
+    b.face([(x,l/2,z) for x,z in reversed(pts)],wall)
+    for (x,z),(u,v) in zip(pts,pts[1:]+pts[:1]):
+        flat = z > 0 and abs(z-v) < .3*abs(x-u)
+        b.face([(x,-l/2,z),(x,l/2,z),(u,l/2,v),(u,-l/2,v)],'6d7681' if flat else wall)
+    for u,z0,z1,r in masts:
+        b.vertical(u*w,0,z0*h,z1*h,r,'e4e6e6',.3*r,n=5)
+        b.block(u*w,0,z1*h,*([.06]*3),'Roof beacon')
+    return b
 
-    # The distant blocks soften into three layers of urban haze. Their
-    # foundations extend below the highest sightline during a camera turn.
-    group('08  •  Outer Warsaw')
-    for j, (depth,veil) in enumerate([(71,.491),(63,.401),(55,.349)]):
-        belt = District('Valley • Mazovia '+str(j),668+j,veil)
-        r, b = belt.rng, city_parts()
-        x = -55
-        while x < 55:
-            width = r.uniform(.563,1.97)
-            h = r.uniform(.519,1.589)+.284*sin(x*.521+j)
-            d = depth+r.uniform(-2.2,2.2)
-            # Open air behind the silhouette of Sigismund, between the
-            # taller buildings of the financial district.
-            projected = focus*(x+width*.5)/(distance+d*cos(sight))
-            h *= 1-.81*exp(-2.08*(projected+5.214)**2)
-            high = grade(d)+h
-            mid = x+width/2
-            tile = r.choice(('Steel glazing','Mirror wall','Midtown stone','Pearl glazing'))
-            b.block(mid,d,high-6.164,width+.016,1.137,12.328,tile)
-            if r.random()<.52:
-                b.block(mid,d,high,.647*width,.813,.247,tile)
-            for i in range(2):
-                for k in range(4):
-                    if r.random()<.31:
-                        rect(b,mid+(k-1.5)*width/5,d-.583,high-.242-i*.236,
-                             width*.113,.102,r.choice(('Cobalt glass','Office light')))
-            x += width
-        belt.finish(b,0,0,0)
+
+def zlota(h):
+    """Złota 44. One corner is cut away along the curve of a sail."""
+    curve = [(.44-.94*cos(a),.4+.6*sin(a)) for a in (pi/2*(1-i/9) for i in range(10))]
+    return slab([(-.5,0),(.5,0),(.5,.94)]+curve,h,.27*h,.17*h,curtain('9db4c4'))
+
+
+def warsaw_spire(h):
+    """The waist narrows, and two glass horns stand up beside the roof."""
+    side = [(.5-.105*sin(pi*min(1.,1.08*t)),t) for t in (i/10 for i in range(11))]
+    top = [(.5*cos(a),.985-.15*sin(a)) for a in (pi*i/8 for i in range(1,8))]
+    return slab([(-side[0][0],0)]+side+top+[(-u,t) for u,t in reversed(side[1:])],h,.31*h,.16*h,curtain('86a0b4'))
+
+
+def varso(h):
+    b = slab([(-.5,0),(.5,0),(.5,.655),(.12,.655),(.12,.735),(-.5,.735)],h,.165*h,.12*h,curtain('8fa9bd'),
+             [(-.33,.73,1.,.055)])
+    for u,t in ((-.5,.75),(.5,.67),(.12,.75)):
+        b.block(u*.165*h,-.06*h,t*h/2,.05,.05,t*h,'e4e6e6')
+    return b
+
+
+def swietokrzyski(l,h):
+    """One pylon on the Praga side holds the long river span in two fans of stays."""
+    b = city_parts()
+    road, x = .2*h, -.3*l
+    b.block(0,0,road,l,.46,.05*h,'dfe3e4')
+    b.block(0,0,road+.035*h,l,.36,.02*h,'6b6a6c')
+    for y in (-.27,.27):
+        b.tube((x,y,0),(x,.05*y,.7*h),.034*h,'dfe3e4',.03*h,n=6)
+    b.vertical(x,0,.68*h,h,.036*h,'dfe3e4',.024*h,8)
+    b.block(x,0,1.01*h,*([.05*h]*3),'Roof beacon')
+    for k in range(1,10):
+        for end in (-.49*l,.42*l):
+            for y in (-.2,.2):
+                b.tube((x,.1*y,h*(.66+.034*k)),(x+(end-x)*k/9,y,road),.0052*h,'f2efe8',n=3)
+    for i in range(3):
+        b.block(l*(.02+.17*i),0,.5*road,.13,.4,road,'b8b2a8')
+    for i in range(13):
+        b.block((i/12-.5)*.96*l,-.24,road+.07*h,.035,.035,.035,bd._spark('ffc27a',7.))
+    return b
+
+
+def national_stadium(w):
+    """A red and white basket, a ring of leaning masts and the needle over the pitch."""
+    b, n = city_parts(), 72
+    l, h = .84*w, .235*w
+    def oval(s,z):
+        return [(s*w/2*cos(k*2*pi/n),s*l/2*sin(k*2*pi/n),z*h) for k in range(n)]
+    rows = [oval(.9,0),oval(.94,.36),oval(.99,.7),oval(1.03,1.)]
+    for j,(p,q) in enumerate(zip(rows,rows[1:])):
+        for k in range(n):
+            b.face([p[k],p[(k+1)%n],q[(k+1)%n],q[k]],'Flag red' if (k+3*j)%9 < 5 else 'Flag white')
+    rings(b,[oval(1.03,1.),oval(.96,1.08),oval(.42,1.02)],'e8e4dc',False)
+    rings(b,[oval(.42,1.),oval(.8,.72),oval(.55,.1)],'honey',False)
+    b.face(oval(.55,.1),'6b8a4a')
+    for k in range(0,n,3):
+        a = k*2*pi/n
+        x, y = w/2*cos(a), l/2*sin(a)
+        b.tube((.98*x,.98*y,.5*h),(1.12*x,1.12*y,1.5*h),.008*w,'Old silver',.004*w,n=4)
+        b.tube((1.12*x,1.12*y,1.5*h),(0,0,1.32*h),.0022*w,'Old silver',n=3)
+    b.vertical(0,0,1.02*h,2.3*h,.009*w,'Old silver',.003*w,n=6)
+    b.block(0,0,2.3*h,*([.018*w]*3),'Roof beacon')
+    return b
+
+
+def horizon():
+    group('13  •  Śródmieście, Powiśle and Praga')
+    r = Random(1596)
+    for way,width in wisla:
+        town.river(way,width,trees=False)
+    # Lamp posts on the near bank would stand like dots before the water. None float on it either.
+    light = town.spark
+    def spark(x,d,height=1.):
+        if shore(x,d) > (.9 if d < 39. else -.12):
+            light(x,d,height)
+    town.spark = spark
+    town.avenue([(1.,17.),(1.9,30.),(2.6,42.),(3.,54.)],1.7)
+    town.avenue([(7.,30.),(10.,46.),(14.,62.),(23.,84.),(36.,104.)],1.5)
+    town.avenue([(-15.,52.),(-17.5,62.),(-23.,80.),(-30.,98.)],1.3)
+    def skyline(name,u,top,parts,turn=0.,**look):
+        x,d = town.spot(u,top)
+        look.setdefault('haze',.72*town.air(d))
+        return town.put(parts,x,d,turn,name=name,**look)
+    skyline('Pałac Kultury i Nauki',1.05,.4275,palace(),-.19,flood=.4,haze=.14)
+    town.reserve(*town.spot(1.05,.4325),4.6,3.4,-.19)
+    skyline('Centrum LIM',-.8,.4255,bd.skyscraper(3.9,.74,.6,tone='56707f',pitch=.15,storey=.2,lit=.42),-.19)
+    skyline('Oxford Tower',-1.5,.4245,bd.skyscraper(3.3,.6,.6,style='fins',tone='5b6470',pitch=.15,storey=.2),.2)
+    skyline('Złota 44',5.8,.4245,zlota(4.5),-.24)
+    skyline('Varso Tower',6.6,.4225,varso(6.1),.2)
+    skyline('InterContinental',7.15,.4265,bd.skyscraper(3.5,.8,.62,style='stone',crown='notch',tone='c3bdb2',pitch=.15,storey=.2),.12)
+    skyline('Rondo 1',7.72,.4265,slab([(-.5,0),(.5,0),(.5,.7),(.3,.79),(0,.83),(-.5,.85)],4.5,.95,.7,curtain('6f95a0'),[(-.4,.84,1.,.03)]),-.3)
+    skyline('Warsaw Spire',8.6,.4225,warsaw_spire(5.),.25)
+    skyline('Skyliner',10.6,.4225,bd.skyscraper(4.2,.95,.7,crown='notch',tone='7f9ab0',pitch=.16,storey=.22),-.2)
+    skyline('Q22',11.4,.4265,slab([(-.5,0),(.5,0),(.5,.74),(.16,.86),(-.5,.7)],4.4,.95,.7,curtain('7793aa'),[(.16,.84,1.,.03)]),.3)
+    skyline('Warsaw Trade Tower',12.7,.422,bd.skyscraper(4.4,.9,.8,crown='mast',tone='6f8ba1',pitch=.16,storey=.22),-.1)
+    skyline('Warsaw Hub',13.9,.4215,bd.skyscraper(3.1,.8,.7,tone='8da3b1',pitch=.16,storey=.22),.2)
+    skyline('Warsaw Hub',14.8,.422,bd.skyscraper(3.1,.8,.7,tone='8da3b1',pitch=.16,storey=.22),.2)
+    skyline('Błękitny Wieżowiec',10.9,.4335,bd.skyscraper(2.6,1.,.8,tone='4f7ba6',pitch=.17,storey=.24),.15)
+    skyline('Świętej Trójcy',2.3,.4385,bd.domed(2.7,1.7,wall='cream',wings=1.1,drum=.24),-.2,flood=.35)
+    skyline('Święty Krzyż',.1,.4365,bd.church(3.,2,wall='stone',roof='tile',head='helm',nave=.9),.5,flood=.4)
+    skyline('Wszystkich Świętych',8.4,.4335,bd.church(2.9,2,wall='cream',roof='slate',head='tent',nave=.9),-.5,flood=.35)
+    # Praga lies on the far bank, with the stadium in the bend of the river.
+    skyline('Stadion Narodowy',-7.9,.4335,national_stadium(4.8),0.,flood=.5,haze=.16)
+    town.reserve(-11.4,50.6,7.8,9.8)
+    town.put(swietokrzyski(9.6,3.1),-5.1,51.5,-.04,name='Most Świętokrzyski',sink=.3,flood=.3,haze=.12)
+    town.put(bd.bridge(7.6,.8,'arch',spans=4,tone='6f7d88',deck=.5),-5.2,66.2,.06,name='Most Poniatowskiego',sink=.2,haze=.26)
+    town.put(bd.bridge(6.4,1.5,'stayed',spans=2,tone='ddd8d0',deck=.2),-8.9,79.5,.3,name='Most Siekierkowski',sink=.2,haze=.34)
+    for u,top,turn,kind in ((-6.3,.4505,.12,'ferry'),(-1.9,.4535,-.4,'ferry'),(-2.6,.4335,1.2,'tug')):
+        x,d = town.spot(u,top)
+        b = bd.ship(1.7,kind,hull='7c3a34',tone='f4efe6')
+        bd.put(b,'Statek na Wiśle',x,d,town.base(d)-.45*town.size(d),turn,haze=.1,sky=.05)
+    skyline('Święty Florian',-15.3,.4395,bd.church(3.7,2,wall='redbrick',roof='slate',cap='slate',head='needle',nave=.8),.45,flood=.35)
+    skyline('Maria Magdalena',-10.9,.4405,bd.domed(2.5,1.5,wall='cream',cap='bronze',turrets=4,wings=1.,portico=False),.3,flood=.35)
+    for u,top,h in ((-3.7,.4135,2.5),(-3.35,.4132,2.7),(-3.,.413,2.4)):
+        skyline('Siekierki',u,top,bd.chimney(h,steam=1.6),haze=.44)
+    skyline('Kawęczyn',-17.6,.4155,bd.chimney(4.2,steam=1.2),haze=.4)
+    # Lawns and low bushes on the slope below the Old Town leave the view of the water open.
+    town.reserve(-23.4,25.5,48.,18.)
+    town.reserve(-1.6,39.,5.4,9.)
+    for _ in range(170):
+        x, d = r.uniform(-34.,1.), r.uniform(17.5,40.)
+        if shore(x,d) > 1.3:
+            town.tree(x,d,r.uniform(.3,.52) if d < 22. else r.uniform(.16,.3))
+    def kinds(x,d):
+        near = shore(x,d)
+        if x < 1.2 and d < 44.5:
+            return 'park'
+        if d > 90.:
+            return r.choice(('copse','copse','villas','field','estate'))
+        if d > 46. and x < -6.:
+            if near < 3.2:
+                return 'park'
+            return r.choice(('quarter','quarter','quarter','park') if d < 62. else ('estate','villas','quarter','copse'))
+        if d < 26.:
+            return 'old'
+        if 5. < x < 15. and 34. < d < 43.:
+            return 'park'
+        return r.choice(('quarter','quarter','quarter','quarter','square','estate') if d < 70. else
+                        ('estate','quarter','villas','park','quarter'))
+    town.fill(kinds=kinds,where=lambda x,d: d > 16.4,leafy=.8,lamps=8,floors=None,
+              walls=('ecdcc0','e2c19a','d9b196','f0e8d8','c9b7a0','c3c2ba','d99f82'),
+              roofs=('a9543b','8f4b3a','94604c','74686a','7e5a4e'),slabs=(4,5,6,7))
+    # Banks beside the joint of the first two reaches, where the river narrows.
+    b, lawn = city_parts(), bd._matter('7b8c55',town.haze,town.sky,shade=.7,grain=.9)
+    for low,high in ((-10.7,-8.4),(-.9,1.6)):
+        rows = [[(x,d,town.base(d)-.07) for x in (low,high)] for d in (50.6,52.5,54.5,57.)]
+        for (p,q),(s,t) in zip(rows,rows[1:]):
+            b.face([p,q,t,s],lawn)
+    b.draw('Praga and Powiśle • banks',0,0,0)
+    town.stats()
+    # No hills: two lines of forest close the Mazovian plain.
+    bd.hills('Puszcza Kampinoska',[(-34,.4),(-24,.5),(-15,.34),(-7,.46),(1,.36),(8,.5),(16,.4),(24,.52),(34,.42)],
+             d=186.,foot=.4085,haze=.62,sky=.16,seed=8)
+    bd.hills('Las Kabacki',[(-34,.3),(-26,.36),(-18,.2),(-11,.33),(-3,.22),(4,.34),(11,.24),(19,.36),(26,.26),(34,.34)],
+             d=160.,foot=.4108,haze=.48,sky=.08,seed=5)
 
 
 surface('Honey stucco','f0aa3c',.75,texture=('b3732e',(4,4,4.2),.006))
@@ -892,39 +986,31 @@ def infill(row,x,d,z,w,depth,h,floors,wall,roof,rot,**features):
     # their neighbours. Keep the centre line and number of window bays.
     for scale in (1.,.96,.89,.81,.72):
         if blocks.reserve(x,d,w*scale+.121,depth*scale+.121,rot):
-            half = scale*(abs(w*sin(rot))+abs(depth*cos(rot)))/2
-            floor = min(z,grade(d+half)-.028)
+            floor = min(z,-.04)
             row.house(x,d,floor,w*scale,depth*scale,h+z-floor,floors,wall,roof,rot,**features)
             return
 
 
-def middle_distance():
-    group('12  •  Old Town and the lower city')
-    for j,(d,size,haze) in enumerate([(12.,1.,.053),(17.1,.911,.072),(21.6,.831,.084),
-                                     (25.8,.697,.103),(30.,.636,.137),(34.1,.528,.162),
-                                     (37.8,.432,.193),(40.5,.366,.219)]):
-        street = District('Warsaw terraces',908+j,haze+.034)
-        r = street.rng
-        x = -39.
-        while x<39:
-            w = r.uniform(1.938,3.474)*size
-            mid = x+w*.5
-            x += w+r.uniform(.117,.706)
-            if j==0 and (-17.6<mid<-11.2 or -1.434<mid<15.75):
-                continue
-            if j==1 and (-17.6<mid<-11.2 or 2.871<mid<12.028):
-                continue
-            turn = .184*cos(x*.717+d*.71)+r.uniform(-.126,.126)
-            base = d+r.uniform(-.471,.548)
-            floors = r.choice((2,3,3,4))
-            h = (floors*.473+.624)*size
-            # The low roofs between the monument and the financial district
-            # leave a clean silhouette for the upraised sword and cross.
-            h *= 1-.549*exp(-.274*(mid+6.137)**2)
-            infill(street,mid,base,grade(base)-.136,w,r.uniform(1.577,2.294)*size,
-                         h,floors,r.choice(walls),r.choice(tiles),turn,
-                         style=r.choice(('gable','hip','hip','front')),rise=size*r.uniform(.463,.914),
-                         chimneys=int(j<6),dormers=j<2 and r.random()<.538,bays=r.randint(2,4))
+def back_lanes():
+    group('12  •  Old Town, the back lanes')
+    street = District('Warsaw terraces',908,.087)
+    r = street.rng
+    x = -39.
+    while x<39:
+        w = r.uniform(1.938,3.474)
+        mid = x+w*.5
+        x += w+r.uniform(.117,.706)
+        if -17.6<mid<-11.2 or -1.434<mid<15.75:
+            continue
+        turn = .184*cos(x*.717+8.52)+r.uniform(-.126,.126)
+        d = 12.+r.uniform(-.471,.548)
+        floors = r.choice((2,3,3,4))
+        # The low roofs behind the monument leave a clean silhouette for
+        # the upraised sword and cross.
+        h = (floors*.473+.624)*(1-.549*exp(-.274*(mid+6.137)**2))
+        infill(street,mid,d,-.148,w,r.uniform(1.577,2.294),h,floors,r.choice(walls),r.choice(tiles),turn,
+               style=r.choice(('gable','hip','hip','front')),rise=r.uniform(.463,.914),
+               chimneys=1,dormers=r.random()<.538,bays=r.randint(2,4))
 
 
 surface('Rose cobbles','d6c1b0',.79,texture=('947d72',(17,17,13),.008))
@@ -1137,7 +1223,7 @@ def paving(x,d):
     if 1.91<hypot(x-column_x,d-column_d)<3.522:
         return .046
     if d>=-16:
-        return .016 if abs(x)<14.37 else grade(d)
+        return .016 if abs(x)<14.37 else -.012
     return .028 if abs(x-walk(-d))>6.48 else .016
 
 
@@ -1287,7 +1373,7 @@ def chestnut(x,d,h,palette=0,spread=1,detail=1,well=False):
         b.vertical(0,0,.006,.093,.141*h,'Granite step',n=14)
         b.vertical(0,0,.087,.097,.121*h,'earth',n=14)
     first_branch = len(b.vs)
-    span = TreeSpan(x,d,grade(d),crown)
+    span = TreeSpan(x,d,-.012,crown)
     fork = Vector((.021*h,-.012*h,.458*h))
     b.tube((0,0,-.093),fork,.024*h,'Bark',.014*h,7)
     for i in range(7):
@@ -1321,21 +1407,22 @@ def chestnut(x,d,h,palette=0,spread=1,detail=1,well=False):
         prune(b.vs,first_branch,0.,0.,walls)
         prune(crown.vs,0,0.,0.,walls)
     span.finish()
-    b.draw('Warsaw • chestnut boughs',x,d,grade(d))
+    b.draw('Warsaw • chestnut boughs',x,d,-.012)
     if d>11:
-        row = tree_haze[min(2,round((d-11)/9))]
-        ob = row.finish(crown,x,d,grade(d))
+        ob = tree_haze.finish(crown,x,d,-.012)
     else:
-        ob = crown.draw('Chestnut canopy • Warsaw',x,d,grade(d))
+        ob = crown.draw('Chestnut canopy • Warsaw',x,d,-.012)
     ob['breeze'] = .308
 
 
-tree_haze = [District('Chestnut canopy • east '+str(i),448+i,.101+.05*i) for i in range(3)]
+tree_haze = District('Chestnut canopy • east',448,.101)
 
 
 def avenues():
     group('12  •  Chestnuts and courtyard trees')
     r = Random(27133)
+    # The city covers all rows but the first. Drawing their numbers all the same
+    # keeps the trees around the square as they are.
     for d in (14.976,19.638,23.784,28.046,32.193):
         for i in range(29):
             x = r.uniform(-36,36)
@@ -1346,7 +1433,9 @@ def avenues():
             h = r.uniform(1.548,2.819)*(1-.0137*(d-15))
             if abs(x+2.64)<1.89:
                 h *= .67
-            chestnut(x,d+r.uniform(-.47,.47),h,r.randrange(3),r.uniform(.94,1.44),0)
+            tree = d+r.uniform(-.47,.47),h,r.randrange(3),r.uniform(.94,1.44)
+            if d<16:
+                chestnut(x,*tree,0)
     for i,(x,d,h,spread) in enumerate([
             (-3.537,4.628,3.183,1.028),(-10.681,3.493,3.183,1.05),
             (-11.923,1.118,2.937,.81),(-9.687,-1.514,3.493,1.111),
@@ -1536,15 +1625,14 @@ def benches():
 
 
 pavement_material()
-skyline()
 group('11  •  Plac Zamkowy')
-grid_mesh('Road bed',19,42,lambda i,j:xyz(i*6-57,j*4-94,grade(j*4-94)),'Rose cobbles')
+grid_mesh('Road bed',19,28,lambda i,j:xyz(i*6-57,j*4-95,-.012),'Rose cobbles')
 castle()
 banner(*point(castle_x,castle_d,castle_rot,-4.869,1.5),4.096,.865,1.368)
 column()
 old_town()
 cathedral()
-middle_distance()
+back_lanes()
 st_anne()
 side_streets()
 pave()
@@ -1553,3 +1641,4 @@ avenues()
 planters()
 passers_by()
 benches()
+horizon()

@@ -6,14 +6,15 @@ waterline, with metre-scale miniatures throughout the river corridor.
 """
 from math import radians
 from random import Random
-from city_districts import District, ridge
+from city_districts import District
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers, tricolour
 from hillside import aim_camera, color, foliage, key, lighting, moments
 
 incline=11.713
 distance=225.617
 eye=xyz(0,-distance*cos(radians(incline)),3.716+distance*sin(radians(incline)))
-aim_camera(eye,incline,sky_distance=315)
+aim_camera(eye,incline,sky_distance=400)
+import backdrop as bd  # reads the camera
 granaries=(-1.164,-.314)
 axis=radians(-21.33)
 quay=1.243
@@ -194,10 +195,10 @@ def terraces(i,j):
         v=south+(j-101)*.473
     z=quay if j<98 or j>=101 else -.734
     x,d=site(u,v)[:2]
-    return xyz(x,d,z-.181*max(0,d-27.713)**1.531)
+    return xyz(x,d,z)
 
 
-grid_mesh('Towpath',166,236,terraces,'Cobblestone')
+grid_mesh('Towpath',166,137,terraces,'Cobblestone')
 grid_mesh('Brda • nurt',368,114,water,'Fjord')
 p=city_parts()
 for y,s in [(south,-1),(north,1)]:
@@ -647,7 +648,7 @@ for j in range(steps):
         for t,r in [(v,z),(V,Z)]:
             for h in (.181,.514):
                 rail(p,x,t,r+.343,x,mid,level+h,.016,'Railing',4)
-        if j%7==1:
+        if j%7==1 and s>0:
             flood('Most • iluminacja',xyz(*site(x,v,z-.433)),2.917,.487,'ffa561')
 for s in (-1,1):
     for i in (0,14,28,42):
@@ -1069,17 +1070,10 @@ flood('Fara • sygnaturka',xyz(*site(fara[0]-4.117,6.043,7.341)),41.371,.871,
 
 
 group('18  •  Stare Miasto')
-ridge('Szwederowo',6173,58.13,-5.473,.761,.543,
-      ['68806e','355848','385443','486653','547345','769057'],trees=343)
-ridge('Górzyskowo',3139,48.71,-3.941,.913,.347,
-      ['6d8135','4a5c26','44643c','5a713b','789f44','798d4a'],trees=363)
-grid_mesh('Wooded ridge • Bydgoszcz',127,31,
-          lambda i,j: xyz(i-64,30+j,-1.133-.193*j-.027*max(0,j-16)**2),'Grass')
-
-horizon=District('Far mansards • dachy',19351,.371)
-town=District('Old Town • pierzeje',2217,.216)
-edge=District('Podwale',29247,.083)
+edge=District('Podwale',29247,.083,clear=(-4.,46.))
 roofs=Random(83361)
+roofs.getrandbits(32*4197)   # the rows on the near bank keep their shapes
+brick='a94f36'
 
 
 def street_row(city,x,X,d,s,h,z=quay-.193,turn=0,local=False,rich=False):
@@ -1107,19 +1101,144 @@ def street_row(city,x,X,d,s,h,z=quay-.193,turn=0,local=False,rich=False):
         x+=w+roofs.uniform(.093,.317)
 
 
-for d,s,h,z in [(44.474,2.471,2.347,-4.241),(41.373,2.511,2.414,-3.647),
-                (38.774,2.771,2.614,-3.741),(36.011,2.911,2.471,-2.843)]:
-    street_row(horizon,-48.741,48.11,d,s,h,z)
-for d,s,h,z in [(32.711,3.273,2.436,-2.113),(29.414,3.431,2.717,-1.273),
-                (25.814,3.847,2.331,-.223),(22.117,3.747,2.413,.347)]:
-    street_row(town,-44.137,44.311,d,s,h,z)
-street_row(town,-27.147,44.117,18.317,4.147,2.714,.574)
-street_row(town,-12.741,45.147,14.117,4.116,3.133,.846)
 street_row(edge,9.714,16.716,9.911,4.211,3.447)
 street_row(edge,26.417,46.374,10.113,4.711,3.771)
 street_row(edge,30.173,47.371,5.671,4.667,3.814)
 street_row(edge,32.431,46.691,.471,4.571,3.871)
 street_row(edge,32.831,46.871,-4.671,4.911,4.417)
+
+
+def inland(x,d):
+    """Distance of a place from the fronts of the granaries."""
+    return (d-granaries[1])*cos(axis)-(x-granaries[0])*sin(axis)
+
+
+town=bd.City('Stare Miasto',1346,near=16.,far=76.,top=.4325,level=quay-.03,turn=-.43,shrink=.4,
+             cell=(11.8,9.2),storey=.8,pitch=.47,street=.66,haze=(.03,.35),sky=.1,start=-12.)
+lowland=town.base
+
+
+def terrain(d):
+    """The old town by the river, the wooded escarpment, then the plateau of Szwederowo."""
+    t=min(1.,max(0.,(d-39.)/11.))
+    return lowland(d)+2.35*t*t*(3-2*t)
+
+
+town.base=terrain
+
+
+def bobola():
+    """St Andrew Bobola's tower: gables and pinnacles around the foot of a copper spire."""
+    h,w=8.9,1.6
+    y,z=-.36*h-.35*w,.5*h
+    b=bd.church(h,1,wall=brick,roof='a4513b',head='needle',slim=w/.15/h,storeys=4,pointed=True)
+    for k in range(4):
+        foot=[(*bd._turned(0,y,k*pi/2,s*.44*w,.54*w),z) for s in (-1,1)]
+        b.face([*foot,(*bd._turned(0,y,k*pi/2,0,.54*w),z+1.05*w)],brick)
+        for u,t in ((-.17,.42),(0,.62),(.17,.42)):
+            bd._pane(b,0,y,k*pi/2,.55*w,u*w,z+.1*w,.11*w,t*w,'e6cfa9',True)
+    return b
+
+
+def town_hall():
+    """The former Jesuit college. Two bays step forward from its long front."""
+    b=city_parts()
+    wall=bd.facade('f6ebd3',.5,.88,pane=(.4,.6),lit=.42)
+    for x,y,w,l in ((0,0,8.4,2.9),(-2.7,-.22,1.7,2.9),(2.7,-.22,1.7,2.9)):
+        b.block(x,y,1.32,w,l,2.64,wall)
+        b.block(x,y,2.71,w+.22,l+.22,.14,'ece4d4')
+    frieze(b,0,0,[(2.78,8.7,3.2),(4.1,5.9,.16)],'b7604a')
+    for i in range(5):
+        x=(i-2)*1.22
+        for y in (-.98,.98):
+            b.block(x,y,3.2,.42,.72,.5,'f6ebd3')
+            frieze(b,x,y,[(3.45,.54,.86),(3.7,.04,.7)],'b7604a')
+    for x in (-1.83,1.83):
+        b.block(x,.2,4.1,.3,.34,.7,'b77f63')
+    return b
+
+
+def water_tower():
+    """Brick drum on the edge of the escarpment. The tank juts out below the platform and spire."""
+    b=city_parts()
+    lathe(b,0,0,[(0,.76),(.24,.68),(2.3,.62),(2.52,.82)],brick,24,pi/24)
+    for k in range(8):
+        bd._pane(b,0,0,k*pi/4,.67,0,.45,.21,1.5,'cool' if k%2 else 'e6cfa9',True)
+    lathe(b,0,0,[(2.52,.88),(2.62,.88)],'dcbb93',24,pi/24)
+    lathe(b,0,0,[(2.62,.81),(3.22,.81)],brick,24,pi/24)
+    for k in range(12):
+        bd._pane(b,0,0,k*pi/6,.82,0,2.72,.19,.38,'cool' if k%2 else 'e6cfa9',True)
+        q=bd._turned(0,0,k*pi/6,0,.82)
+        b.block(*q,3.27,.2,.2,.24,brick)
+    lathe(b,0,0,[(3.2,.8),(3.72,.4)],'66706f',24,pi/24)
+    lathe(b,0,0,[(3.72,.46),(3.8,.46)],'dcbb93',12)
+    lathe(b,0,0,[(3.8,.27),(4.16,.27)],brick,6,pi/6)
+    for k in range(6):
+        bd._pane(b,0,0,k*pi/3,.25,0,3.86,.13,.24,'honey')
+    lathe(b,0,0,[(4.14,.37),(4.36,.2),(5.1,.02)],'copper',6,pi/6)
+    return b
+
+
+def opera():
+    """Opera Nova on Mill Island: pale drums that run into one another."""
+    b=city_parts()
+    for x,y,r,h,n in ((0,0,2.3,2.7,24),(3.3,.8,1.9,2.3,20),(1.7,3.,2.5,3.6,28)):
+        lathe(b,x,y,[(0,r),(h,r),(h,r-.12),(h-.09,r-.14)],'f3eee4',n,pi/n,caps=False)
+        lathe(b,x,y,[(h-.09,r-.14),(h-.06,.62*r),(h+.34,.6*r)],'9b9a97',n,pi/n)
+        for k in range(n):
+            if k%3:
+                bd._pane(b,x,y,2*pi*k/n,r*cos(pi/n)+.012,0,.4,.22*r/2.5,h-.62,'cool' if k%4 else 'honey')
+    return b
+
+
+def groves(x,d):
+    """True where trees stand on the escarpment. The meadows between them stay open."""
+    return sin(.37*x+1.1*sin(.4*d))+.8*sin(.83*x-.5*d)>-.35
+
+
+def districts(x,d):
+    chance=Random(round(97*x+61*d)).random()
+    if d<37:
+        return 'square' if chance<.07 else 'old'
+    if d<50.5:
+        return 'field'
+    return 'park' if chance<.1 else 'villas'
+
+
+# Room for the houses along the quay and for the rows west of the cathedral.
+town.reserve(*site(0,5.7)[:2],130.,15.4,axis)
+town.reserve(37.3,2.9,23.6,19.4)
+town.reserve(13.2,9.9,8.,4.)
+for x,d,r,h in ((13.,51.,7.,.5),(-21.,50.,8.,.35),(-4.,50.,6.,-.3)):
+    town.hill(x,d,r,h)
+town.put(bobola(),*town.spot(-9.2,.4625),1.25,name='Kościół św. Andrzeja Boboli',haze=.08,flood=.3)
+market=town.spot(11.9,.4545)
+town.put(town_hall(),*market,-.8,name='Ratusz',haze=.08,flood=.35,scale=.88)
+town.reserve(market[0]-5.6,market[1]-6.2,8.6,13.,-.8)   # Stary Rynek
+town.put(water_tower(),*town.spot(7.2,.414),.2,name='Wieża ciśnień',haze=.1,flood=.4)
+town.put(opera(),*town.spot(20.1,.4655),-.1,name='Opera Nova',haze=.05,flood=.25)
+for u,top,h,w,a in ((-19.,.4085,1.7,2.4,-.4),(-17.6,.4088,1.7,2.4,-.4),(-13.4,.4082,1.7,2.4,-.3),(-12.,.4082,1.7,2.4,-.3),
+                    (-5.9,.409,1.6,2.6,-.4),(-4.5,.4088,1.6,2.6,-.4),(-3.1,.4086,1.6,2.6,-.4),
+                    (4.4,.4085,1.9,2.3,-.35),(5.6,.4083,1.9,2.3,-.35),(9.6,.4086,1.6,2.7,-.3),
+                    (12.6,.4088,1.7,2.6,-.4),(14.,.4086,1.7,2.6,-.4),(19.4,.4085,1.8,2.4,-.4)):
+    town.put(bd.skyscraper(h,w,.62,style='slab',pitch=.2,storey=.21),*town.spot(u,top),a,name='Szwederowo • blok')
+town.avenue([(-17.,28.),(-13.,39.),(-9.5,49.),(-13.,64.),(-9.,75.)],1.7)
+slope=Random(551)
+for _ in range(1300):
+    d=slope.uniform(36.5,50.5)
+    x=slope.uniform(-1,1)*town.lens.reach(d)
+    if groves(x,d):
+        town.tree(x,d,town.size(d)*slope.uniform(.36,.68))
+town.fill(districts,walls=('ead9bb','efe6d6','d9b48c','e3c79a','c98a6a','dfe0d0','a9614a'),
+          roofs=('b4553d','a5503c','c26a48','8c4c3a','6d6a72'),old=('gabled','gable','gable'),
+          floors=(3,3,4),lit=.32,lamps=0,leafy=.8,crops=('8a9a5a','7f9152','97a463'),apron=.5,
+          where=lambda x,d: inland(x,d)>11.5)
+town.stats()
+forest=.4065
+bd.hills('Puszcza Bydgoska',[(-24,.26),(-19,.18),(-14,.24),(-10,.42),(-6,.46),(-2,.6),(3,.56),(8,.7),(12,.56),
+                             (16,.72),(20,.6),(24,.7)],d=104.,foot=forest,haze=.2,canopy=.12,lights=14,detail=.8)
+bd.hills('Dolina Wisły',[(-24,.86),(-20,.72),(-15,.66),(-10,.8),(-6,.92),(0,.98),(8,1.04),(16,1.1),(24,1.02)],
+         d=122.,foot=forest,haze=.55,detail=.7)
 
 
 group('19  •  Plac Teatralny')
@@ -1386,10 +1505,8 @@ for u,v,h in [(-16.671,10.677,4.117),(-13.413,11.433,4.414),(-9.411,11.31,4.741)
               (22.413,6.171,3.731),(26.614,6.514,4.411),(31.617,6.614,4.733),
               (33.416,8.617,5.171),(38.161,6.661,4.914)]:
     tree(*site(u,v,quay),h,garden.uniform(.851,1.147))
-for i in range(31):
-    x=-43.327+i*2.913
-    d=garden.choice((20.373,23.914,27.77))
-    tree(x,d,.617,garden.uniform(3.173,4.711),garden.uniform(.913,1.114))
+wood.getrandbits(32*130196)   # the planting on the near bank keeps its shape
+garden.getrandbits(32*165)
 leaves_flush()
 
 for u,h in [(-12.471,4.131),(1.273,4.047),(13.117,2.547),(27.341,3.941),
@@ -1507,9 +1624,8 @@ for x,y,n,a,cloth in [(-13.881,1.931,3,0,['Linen','Madder']),
                       (14.171,-50.611,2,pi/2,['Marigold','Linen']),
                       (22.371,-50.334,2,pi/2,['Smalt','Linen'])]:
     tables('Rybi Rynek • ogródki',x,y,n,a,cloth)
-    for j in range(n):
-        X,Y=move(x,y,a,(j+.5-.5*n)*2.088,.481)
-        flood('Bulwary • parasole',xyz(*site(X,Y,quay+.811)),3.447,.271,'ffb677')
+    X,Y=move(x,y,a,0,.481)
+    flood('Bulwary • parasole',xyz(*site(X,Y,quay+.811)),3.447*n,.271*sqrt(n),'ffb677')
 
 p=city_parts()
 for x,y,s in [(-36.713,-2.343,1),(-29.117,-2.614,1),(-20.437,-1.841,1),
@@ -1525,8 +1641,8 @@ for j,(x,y) in enumerate([(-16.171,-.647),(-15.17,-.547),(-8.11,-1.314),
                           (10.117,-30.711),(11.641,-30.811),(9.317,-30.747),
                           (30.611,-31.741),(31.741,-31.741)]):
     cycle(p,x,y,quay+.031,canopies[j%5])
-for x in (-42.116,-34.714,-27.873,-21.314,-14.474,-8.091,-2.331,3.171,
-          8.411,13.171,22.073,28.371,35.477,42.617):
+for x in (-34.714,-27.873,-21.314,-14.474,-8.091,-2.331,3.171,
+          8.411,13.171,22.073,28.371,35.477):
     post(p,x,south+.611,quay+.019,1.484)
 for x in (-21.311,-14.417,-7.117,-.413,5.734,11.714,22.711,28.171,35.641,42.741):
     post(p,x,north-.537,quay+.023,1.617)

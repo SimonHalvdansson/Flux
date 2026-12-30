@@ -1,16 +1,21 @@
-"""Palma. La Seu above the ramparts, the royal palace and the Parc de la Mar."""
-from math import atan2, ceil, cos, exp, hypot, pi, radians, sin, sqrt
-from random import Random
+"""Palma. La Seu above the ramparts, the royal palace and the Parc de la Mar.
 
-from mathutils import noise
+The view is to the east-north-east, from the bay. The Serra de Tramuntana falls
+from the left towards the plain, and the table of Randa closes it on the right.
+Bellver and Galatzó are behind the viewer.
+"""
+from itertools import count
+from math import atan2, cos, exp, hypot, pi, radians, sin, sqrt
+from random import Random
 
 from city_districts import District
 from country_homes import Frame, finish, haze, leaf
-from hillside import aim_camera, color, focus, foliage, key, moments
+from hillside import aim_camera, color, foliage, key, moments
 
 pitch, distance, target = 12.761, 198.471, 3.893
 angle = radians(pitch)
 aim_camera(xyz(0., -distance*cos(angle), target+distance*sin(angle)), pitch, 467.)
+import backdrop as bd
 sc['orbit_target'] = tuple(xyz(0., 0., target))
 origin, turn = (-3.057,-.219), 38.324
 cs, sn = cos(radians(turn)), sin(radians(turn))
@@ -19,10 +24,18 @@ city = Frame('Ciutat Alta',*origin,high,turn)
 seu = city.child(z=.201,turn=-90.,name='La Seu')
 bay = 1.261
 length = bay*8
+town = bd.City('Palma',1229,near=6.,far=106.,top=.398,level=high+.02,turn=radians(turn)-.13,shrink=.4,
+               cell=(9.4,8.),storey=.6,pitch=.48,street=.68,haze=(.03,.36),start=-17.,paint=76.)
 
 
 def world(x, d):
     return origin[0]+cs*x-sn*d, origin[1]+sn*x+cs*d
+
+
+def plan(x, d):
+    """The inverse of world()."""
+    x, d = x-origin[0], d-origin[1]
+    return cs*x+sn*d, cs*d-sn*x
 
 
 def ashlar(name, warm, cool, mortar, frame, course, brick=False):
@@ -296,6 +309,9 @@ def column(f,h,r,mat='Moulding',detail=True):
             x,d,z = radial(r,a,h-.104)
             f.lump(x,d,z,.377*r,.407*r,.691*r,'Carved stone',n=6,bands=2)
 
+posts = count()
+
+
 def lamp(f,h=.799,twin=False,light=True):
     tone = 'Cast iron'
     profile(f,[(.0,.059),(.061,.059),(.073,.046),(.149,.031),(.177,.032),
@@ -309,8 +325,9 @@ def lamp(f,h=.799,twin=False,light=True):
         cap.tube((.0,.0,.019),(.0,.0,.131),.039,'Lamp glass',.057,n=6)
         cap.tube((.0,.0,.131),(.0,.0,.173),.071,tone,.016,n=6)
         cap.lump(.0,.0,.181,.014,.014,.023,'Gilt',n=5,bands=2)
-    if light:
-        f.light('Farol',(.0,.0,h+.057),1.061 if twin else .641,.189,'ffb25e')
+    if light and next(posts)%5 in (0,2):
+        # A little above the post, so that the light also reaches its neighbours.
+        f.light('Farol',(.0,.0,h+.213),2.553 if twin else 1.517,.271,'ffb25e')
 
 
 def bench(f):
@@ -377,13 +394,25 @@ def mar():
     bs.inputs['Roughness'].default_value = .119
     bs.inputs['Metallic'].default_value = .259
     tree.nodes['Bump'].inputs['Distance'].default_value = .014
-    def ripple(i,j):
-        x,d = (i-171)*.291,23.631-(538-j)*.259
+    def afloat(x,d):
+        """The bay outside the quay, and the salt lake below the ramparts."""
+        u,v = plan(x,d)
+        upper,lower = bank(max(-16.454,min(14.578,u)))
+        return v<boulevard(u)-2.6 or -16.9<u<15. and lower-.5<v<upper+.5
+    def ripple(x,d):
         swell = .713*sin(.791*x+.519*d)+.617*cos(.913*x-.631*d)
         z = .0097*sin(1.076*x+3.781*d+swell)+.0061*cos(.947*x-5.894*d+.671*swell)
         z += .0036*sin(.694*x+9.418*d+swell)
         return xyz(x,d,z)
-    grid_mesh('Badia de Palma',342,538,ripple,'Fjord')
+    def framed(x,d):
+        """Whether the water is ever in the picture. The last tab swings the near end sideways."""
+        return abs(x)<town.lens.reach(d)+3.+.1*max(.0,-d)
+    cells = [(i,j) for j in range(538) for i in range(342)
+             if framed((i-170.5)*.291,(j-537.5)*.259+23.631) and afloat((i-170.5)*.291,(j-537.5)*.259+23.631)]
+    around = (0,0),(1,0),(1,1),(0,1)
+    corners = {q:n for n,q in enumerate(dict.fromkeys((i+a,j+b) for i,j in cells for a,b in around))}
+    mesh('Badia de Palma',[ripple((i-171)*.291,23.631-(538-j)*.259) for i,j in corners],
+         [tuple(corners[i+a,j+b] for a,b in around) for i,j in cells],'Fjord',True)
 
 
 def fillet(f, r, depth, thickness, mat, sides=24):
@@ -767,11 +796,9 @@ def bell_tower():
 
 def terrace():
     def level(i,j):
-        x = (i-48)*1.027
-        depth = (26.137-origin[1]-sn*x)/cs
-        u,d = world(x,-6.437+(depth+6.437)*(j/54.))
+        u,d = world((i-48)*1.027,-6.437+20.3*(j/26.))
         return xyz(u,d,grade(u,d))
-    grid_mesh('Road bed',96,54,level,'Pavement')
+    grid_mesh('Road bed',96,26,level,'Pavement')
     f = city.child(name='Bastió')
     f.box(.0,-6.317,-1.426,98.61,.427,2.911,'Muralla')
     for x0,x1 in ((-49.3,-17.937),(-17.026,-1.297),(-.163,13.041),(14.147,49.3)):
@@ -787,129 +814,197 @@ def terrace():
         g.box(.0,.0,.164-.016*j,1.343+.06*j,.154,.076+.033*j,'Cornice')
 
 
-def elevation(py,d):
-    """Convert a desired skyline elevation into the level of the distant land."""
-    return target+(py*(distance+d*cos(angle))-focus*d*sin(angle))/(
-        focus*cos(angle)+py*sin(angle))
-
-
 def grade(x,d):
-    # Keep the sea wall, the palace and the cathedral terrace level. The town
-    # behind them slopes down before meeting the wooded foothills.
-    t = min(1.,max(.0,(d-21.)/27.))
-    y = -(x-origin[0])*sn+(d-origin[1])*cs
-    dip = min(1.,max(.0,(y+5.841)/8.713))
-    fall = .201*max(.0,d-11.614)*dip*dip*(3.-2.*dip)
-    u = x*focus/(distance+d*cos(angle))
-    p = 1.61+.389*sin(.429*u+.074*d)-.786*exp(-((u-.834)*.151)**2)
-    rough = .164*sin(.903*x+.633*d)+.111*cos(.748*x-.491*d)
-    return (1.-t)*(high-fall)+t*(elevation(p,d)+rough)
-
-
-def tramuntana():
-    """Bands of island countryside rising up to the Tramuntana skyline."""
-    for i,name,base,tone,d,level in (
-            (0,'Olivers','92a057','4d623b',79.,3.437),
-            (1,'Puigpunyent','827b74','494e50',113.,4.173),
-            (2,'Tramuntana','8190a3','504f6b',161.,4.719)):
-        surface(name,base,.847,texture=(tone,(.849,1.417,.971),.071))
-        haze([name],17.,d+13.,.337+.086*i)
-        def fold(a,b):
-            u = (a/634.-.5)*74.
-            t = 1.-b/22.
-            depth = d-24.76*t+1.716*sin(u*.63+1.738*t)
-            w = u+1.673*t+.613*cos(3.17*t+u*.401)
-            broad = .616*sin(.349*w+1.091*i)+.413*cos(.713*w-2.027*i)
-            crag = noise.fractal((w*.871,2.631*t,4.227*i),.813,2.14,4)
-            grain = noise.noise((w*7.416,12.03*t,5.627*i))
-            prom = 1.164*exp(-((w+13.717+i*1.923)*.237)**2)
-            prom += .677*exp(-((w-17.361+i*1.491)*.199)**2)
-            dip = exp(-((u-.361)*.122)**2)
-            py = level-1.457*dip+(broad+.271*crag+.071*grain+prom)*(1.-.571*dip)
-            py -= 1.477*t+3.341*t*t
-            z = elevation(py,depth)
-            x = u*(distance+depth*cos(angle)-(z-target)*sin(angle))/focus
-            return xyz(x,depth,z)
-        ridge = grid_mesh('Valley • %s'%name,634,22,fold,name)
-        ridge.visible_shadow = ridge.visible_diffuse = ridge.visible_glossy = False
-
-
-def outskirts():
-    rng = Random(1793)
-    def land(i,j):
-        x,d = (i-93)*.807,26.133+j*.897
-        return xyz(x,d,grade(x,d))
-    grid_mesh('Valley • Son Rapinya',186,90,land,'Olivers')
-    far = Frame('Valley • Olivars')
-    for row in range(10):
-        dist = 29.937+3.941*row
-        town = District('Valley • Serra %d'%row,1707+row,.278+.047*row)
-        x = -61.37+rng.uniform(-1.813,.281)
-        while x<61.:
-            w,b = rng.uniform(1.29,3.178),rng.uniform(1.379,2.314)
-            u,d = x+.5*w,dist+rng.uniform(-.373,.381)
-            gap = rng.uniform(.247,.549+.259*row)
-            x += w+gap
-            z = grade(u,d)-.743
-            h = rng.uniform(1.523,3.213)-.089*row
-            style = rng.choice(('hip','flat','gable','hip','flat'))
-            wall = rng.choice(('cream','sandstone','ochre','rose','white','white','stone'))
-            roof = rng.choice(('tile','redtile','tile','zinc','tile'))
-            town.house(u,d,z,w,b,h,3,wall,roof,rng.uniform(-.431,.471),
-                       style=style,rise=rng.uniform(.241,.447),bays=max(3,round(w*1.57)),
-                       chimneys=rng.randint(0,1),dormers=False)
-            if rng.random()<.66:
-                p = far.child(x-gap*.5,d,grade(x,d)-.211)
-                kind = rng.choice(('Citrus','Mulberry'))
-                for k in range(4):
-                    a = k*2.399
-                    r = rng.uniform(.296,.779)
-                    p.lump(.536*cos(a),.561*sin(a),1.613-.214*k,r,.913*r,r*1.216,
-                           kind+' leaf %d'%rng.randint(1,5),rng,n=5)
-        if row in (2,5):
-            for u in (-31.713,-17.631,13.71,27.13):
-                x = u+rng.uniform(-4.127,3.984)
-                town.lantern(x,dist,grade(x,dist),4.133,.799,'stone','tile',dome=row==5)
+    # The sea wall, the palace and the cathedral stand on one level. Behind them
+    # the ground falls away with the streets of the town.
+    dip = min(1.,max(.0,(plan(x,d)[1]+5.841)/8.713))
+    return high+(town.ground(x,d)-town.level)*dip*dip*(3.-2.*dip)
 
 
 def old_town():
+    """The two rows of tall houses along the sea wall."""
     rng = Random(1737)
-    blocks = District('Cases de la Seu',1622,.156)
     near = District('Passeig de Dalt Murada',1351,.034)
-    for row in range(18):
+    for row in range(2):
         d = -3.984+3.114*row
-        if row==0:
-            spans = ((-49.,-23.917),(18.661,46.))
-        elif row==1:
-            spans = ((-49.,-23.917),(17.491,46.))
-        elif row<4:
-            spans = ((-49.,-13.717),(17.337,46.))
-        else:
-            spans = ((-49.,46.),)
-        for x,stop in spans:
+        for x,stop in ((-49.,-23.917),(18.661 if row==0 else 17.491,46.)):
             while x<stop:
                 w,b = min(stop-x,rng.uniform(1.971,3.677)),rng.uniform(1.577,2.231)
                 if w<1.417:
                     break
                 u,v = x+.5*w,d+rng.uniform(-.251,.223)
                 x += w+rng.uniform(.191,.416)
-                bx,bd = world(u,v)
-                if abs(bx)>39.481 or bd+.5*(w*sn+b*cs)>26.011:
+                wx,wd = world(u,v)
+                if abs(wx)>39.481 or wd+.5*(w*sn+b*cs)>26.011:
                     continue
                 tilt = radians(turn)+rng.uniform(-.046,.023)
-                h = rng.uniform(1.764,3.376)
+                # Two floors on the right, where the town would hide the plain.
+                floors = 2 if wd>10. else 3
+                h = rng.uniform(1.764,3.376) if floors==3 else rng.uniform(1.376,1.904)
                 wall = rng.choice(('white','stone','cream','ochre','sandstone','white','rose'))
                 roof = rng.choice(('redtile','tile','tile','zinc','tile'))
                 style = rng.choice(('hip','flat','hip','gable','hip'))
                 rise = rng.uniform(.287,.511)
                 floor = min(grade(*world(u+w*s,v+b*t)) for s in (-.517,.517)
                             for t in (-.517,.517))-.017
-                block = near if row<=3 else blocks
-                block.house(bx,bd,floor,w,b,h,3,wall,roof,tilt,style=style,
-                            rise=rise,chimneys=rng.randint(0,2),bays=max(3,round(w*1.591)))
-                if abs(bx)<32. and row<=4:
-                    g = Frame('Miradors',bx,bd,floor,tilt*180./pi)
-                    shutters(g,w,b,h,rise,style,round(bx*123+bd))
+                near.house(wx,wd,floor,w,b,h,floors,wall,roof,tilt,style=style,
+                           rise=rise,chimneys=rng.randint(0,2),bays=max(3,round(w*1.591)))
+                if abs(wx)<32.:
+                    g = Frame('Miradors',wx,wd,floor,tilt*180./pi)
+                    shutters(g,w,b,h,rise,style,round(wx*123+wd),floors)
+
+
+def palmera(p,rng,x,d,z,h):
+    """A tall street palm. Its fronds are bent ribbons, the lowest of them dry and hanging."""
+    lean = rng.uniform(-.05,.05)*h
+    p.tube((x,d,z-.1),(x+lean,d,z+.9*h),.024*h,'8d7256',.018*h,n=5)
+    tint = rng.sample(('4c6b34','5f7f3c','7d9348','3d5a33'),2)
+    first = rng.uniform(0,1.)
+    for j in range(17):
+        a = first+j*2.399
+        c,s = cos(a),sin(a)
+        rise,reach,drop = ((.13,.15,-.02),(.07,.2,-.09),(-.02,.14,-.17))[min(2,j//6)]
+        row = [(x+lean+r*c*h,d+r*s*h,z+(.9+q)*h,w*h) for r,q,w in
+               ((.01,0,.008),(.45*reach,.8*rise+.02,.026),(.85*reach,.6*rise+.4*drop,.024),(reach,drop,.004))]
+        for P,R in zip(row,row[1:]):
+            p.face([(P[0]+s*P[3],P[1]-c*P[3],P[2]),(R[0]+s*R[3],R[1]-c*R[3],R[2]),
+                    (R[0]-s*R[3],R[1]+c*R[3],R[2]),(P[0]-s*P[3],P[1]+c*P[3],P[2])],tint[j%2])
+
+
+def moli(h,pump=None,tilt=.2):
+    """A windmill of the plain, with six canvas sails or with the slatted wheel and tail of a pump."""
+    p = city_parts()
+    p.block(0,0,.1*h,.54*h,.44*h,.22*h,'ecd6ae')
+    p.block(0,0,.215*h,.58*h,.48*h,.02*h,'c98d63')
+    p.vertical(0,0,0,.62*h,.13*h,'efe0c0',.102*h,n=12)
+    p.vertical(0,0,.62*h,.8*h,.125*h,'7d6354',.01*h,n=12)
+    y,z,r = -.18*h,.66*h,.4*h
+    p.tube((0,.02*h,z),(0,y-.03*h,z),.022*h,'7d6354',n=6)
+    n = 14 if pump else 6
+    inner,wide,skew = (.46,.27,.5) if pump else (.2,.2,.8)
+    for k in range(n):
+        a = tilt+k*2*pi/n
+        c,s = cos(a),sin(a)
+        def at(along,across):
+            return along*r*c-across*r*s,y,z+along*r*s+across*r*c
+        p.face([at(.02,-.022),at(1.,-.016),at(1.,.016),at(.02,.022)],'8a6a52')
+        def cloth(corners,lift,mat):
+            p.face([(u,v-lift*h,w) for u,v,w in (at(*q) for q in corners)],mat)
+        cloth([(inner,.016),(.98,.016),(.98,.016+wide),(inner,.016+wide*skew)],.008,'fbf4e4')
+        if pump:
+            cloth([(.8,.0),(1.,.0),(1.,.03+wide),(.8,.03+wide*.83)],.016,pump)
+    if pump:
+        p.block(0,.32*h,z,.02*h,.56*h,.02*h,'7d6354')
+        p.block(0,.56*h,z,.012*h,.2*h,.2*h,pump)
+    return p
+
+
+def gesa():
+    """The slab of bronze glass on the eastern shore."""
+    p,w,l,h = city_parts(),2.4,.8,3.38
+    wall = bd.facade('3b312b',.2,.26,pane=(.88,.8),frame='55463a',glass=('2a2421','8f7355'),lit=.3)
+    e = [(-w/2,-l/2),(w/2,-l/2),(w/2,l/2),(-w/2,l/2)]
+    for a,b in zip(e,e[1:]+e[:1]):
+        p.face([(*a,0),(*b,0),(*b,h),(*a,h)],wall)
+    p.face([(*q,h) for q in e],'8d8378')
+    p.block(0,0,h+.12,.5*w,.6*l,.24,'8d8378')
+    p.lattice = .2,.26,12,4
+    return p
+
+
+def ciutat():
+    """From the old town to the farms of the plain."""
+    rng = Random(4129)
+    marks = []
+    def skyline(u,top,parts,angle=.3,ahead=5.,width=3.,**look):
+        x,d = town.spot(u,top)
+        marks.append(u)
+        # Keep the houses in front of it from hiding its foot.
+        town.reserve(x*(1-.004*ahead),d-.62*ahead,width,ahead,.1)
+        town.put(parts,x,d,angle,**look)
+    mares = dict(wall='e3bd87',trim='f0d5a6',roof='tile')
+    skyline(-6.6,.4365,bd.church(4.7,1,cap='c9a06c',head='spire',storeys=3,**mares),.75,name='Santa Eulàlia',haze=.09,flood=.35)
+    skyline(-9.6,.432,bd.church(3.7,1,cap='b9835a',head='pyramid',storeys=3,**mares),.5,name='Sant Nicolau',haze=.12,flood=.3)
+    skyline(-13.2,.428,bd.church(4.,1,cap='c08a5c',head='pyramid',storeys=3,**mares),.9,name='Sant Miquel',haze=.14,flood=.3)
+    skyline(6.9,.4345,bd.church(4.4,1,cap='b9835a',head='helm',storeys=3,**mares),-.5,name='Sant Francesc',haze=.09,flood=.35)
+    skyline(13.3,.432,bd.church(3.6,1,cap='c08a5c',head='pyramid',storeys=2,**mares),.4,name='Monti-sion',haze=.12,flood=.3)
+    # The old power company and the congress palace stand near the eastern shore.
+    skyline(11.2,.4245,gesa(),.3,name='GESA',haze=.12)
+    skyline(17.,.4235,bd.skyscraper(2.6,3.1,.9,style='slab',tone='efe6d4',pitch=.2,storey=.24),.25,name='Palau de Congressos',haze=.16)
+    for u,top,h,w,tone in ((-20.2,.418,2.7,1.6,'e8d5b0'),(-16.4,.4155,2.5,1.8,'d9b48c'),(-11.4,.4165,2.4,1.7,'efe0c4'),
+                           (-7.9,.4145,2.6,1.4,'e2c39c')):
+        skyline(u,top,bd.skyscraper(h,w,.62*w,style='slab',tone=tone,pitch=.18,storey=.22),town.turn,3.,2.6,
+                name='Eixample • torres',haze=.2)
+    for k,(u,top,h,pump) in enumerate((
+            (7.95,.413,3.5,None),(9.25,.4065,2.1,'c9574a'),(10.05,.4055,1.7,None),(12.9,.4125,3.1,None),
+            (14.4,.407,2.1,'4f8f84'),(15.15,.4055,1.7,None),(18.8,.413,3.4,None),(20.1,.4065,2.1,'c9574a'),(21.4,.41,2.6,None))):
+        skyline(u,top,moli(h,pump,.2+.3*k),rng.uniform(-.3,.3),9.,2.8,name='Pla de Sant Jordi • molí',
+                haze=.14 if h>2.5 else .22,flood=.15)
+    def kinds(x,d):
+        u = town.lens.see(x,d,0)[0]
+        if u>6.6 and d>42.:
+            # The market gardens and pumps of Sant Jordi begin where the streets end.
+            return rng.choice(('field','field','villas','field','copse') if d>52. else ('villas','field','park','villas'))
+        if d<42.:
+            return rng.choice(('old','old','old','quarter','old','square' if d>14. else 'old','park'))
+        if d<74.:
+            return rng.choice(('quarter','old','quarter','estate','old','park'))
+        return rng.choice(('villas','quarter','estate','copse','field','industry') if u<5.5 and d<92. else
+                          ('field','villas','copse','field'))
+    def behind(x,d):
+        u,v = plan(x,d)
+        return v>7.3 or v>1.1 and not -14.3<u<18.4 or d>25.2 and v>-4.6
+    # Palms along the streets and in the courtyards, in three steps of the haze.
+    rows = [city_parts() for k in range(3)]
+    for j in range(150):
+        d = rng.uniform(-9.,66.)
+        x = rng.uniform(-1,1)*town.lens.reach(d)
+        u = town.lens.see(x,d,0)[0]
+        if not behind(x,d) or not town.plots.fits(x,d,.6,.6) or min(abs(u-m) for m in marks)<.6:
+            continue
+        town.reserve(x,d,.6,.6)
+        palmera(rows[min(2,max(0,int(d/22.)))],rng,x,d,town.ground(x,d),3.5*town.size(d)*rng.uniform(.8,1.15))
+    for k,p in enumerate(rows):
+        bd.put(p,'Palmeres',0,0,0,haze=town.air(11.+22.*k),sky=.1)
+    town.fill(kinds=kinds,where=behind,rise=.21,roof=('hip','flat','hip'),old=('hip','gabled','flat','hip'),
+              walls=('efd9b0','e6c390','f4ead6','dfb27c','ecd7ba','d99f74','f1e2c6'),
+              roofs=('c4744f','cf8a5e','b5654a','c99a6e'),trees=('4b6a3a','3a5835','6a7f41','55743a'),
+              crops=('b3a05c','93a058','c2ab6a','a98f58'),lawn='7f8c4a',paving='c4ad8c',leafy=1.05,cypress=.14,pines=.34,
+              lit=.35,lamps=4,glow=.7,slabs=(5,6,7))
+    town.stats()
+
+
+def serra():
+    """The wall of the Tramuntana, the two table hills of Alaró and the plain up to Randa."""
+    bd.hills('Raiguer',[(-34,1.3),(-26,1.35),(-22,1.05),(-18,1.12),(-14,.8),(-10,.72),(-7,.55),(-4,.42),(0,.32),(5,.26),(34,.2)],
+                       d=124.,foot=.397,haze=.24,woods=('5d7148','a39759'),canopy=.05,seed=6,lights=60,detail=.72)
+    bd.mountains('Castell d’Alaró',[(-34,.2),(-13.6,.3),(-11.4,.7),(-10.1,1.15),(-9.5,1.5),(-9.25,2.1),(-8.05,2.22),(-7.85,1.55),
+                 (-7.3,1.2),(-6.85,1.38),(-6.65,1.95),(-5.6,1.88),(-5.4,1.3),(-4.7,.85),(-3.6,.45),(-1,.2),(34,.05)],
+                 d=150.,foot=.3965,haze=.33,sky=.06,rugged=.55,spread=4.2,treeline=.62,rock=('c2ad97','8f8590'),
+                 cover=('5f7250','7f8a58'),seed=14,detail=.95)
+    major = bd.mountains('Serra de Tramuntana',[(-34,2.5),(-27,3.1),(-24.4,2.5),(-22.6,2.95),(-21.2,3.3),(-20,2.75),(-18.4,2.6),(-16.8,3.05),
+                 (-15.2,3.6),(-14.2,4.),(-13.3,3.5),(-12.3,2.8),(-11.6,3.),(-10.8,3.45),(-10.1,3.2),(-9.3,2.3),(-8.4,1.6),
+                 (-7.2,1.35),(-6.,1.5),(-5.,1.25),(-3.8,.8),(-1.5,.55),(3,.3),(34,.1)],
+                 d=188.,foot=.396,haze=.45,sky=.12,rugged=1.,rock=('aaa09c','77727f'),cover=('65755f','7f8763'),
+                 treeline=.32,seed=9,detail=.9)
+    # The white radar domes on the summit of Puig Major.
+    p = city_parts()
+    for x in (-.42,.3):
+        for z0,z1,r0,r1 in ((0,.1,.13,.2),(.1,.24,.2,.17),(.24,.32,.17,.04)):
+            p.vertical(x,-.1,z0,z1,r0,'f4f0e8',r1,n=10)
+    bd.put(p,'Puig Major • radar',*major.crest(-14.2),haze=.4,paint=True)
+    randa = bd.mountains('Massís de Randa',[(-34,0.),(4.2,.05),(5.8,.3),(6.9,.75),(7.6,1.35),(8.1,1.62),(9.3,1.7),(11,1.64),(12.4,1.68),
+                 (13.,1.35),(14.2,.95),(16.,.62),(19,.5),(34,.35)],
+                 d=162.,foot=.3965,haze=.36,sky=.08,rugged=.45,treeline=1.1,rock=('b9a28e','8b8290'),cover=('647552','8a8f5e'),
+                 seed=21,detail=.85)
+    p = city_parts()
+    p.block(-.5,-.1,.12,.9,.5,.4,'e8d2a8')
+    p.block(.1,-.1,.2,.3,.3,.6,'e8d2a8')
+    for x,h in ((1.,1.1),(1.5,.8)):
+        p.vertical(x,-.1,0,h,.045,'d9695a',.02,n=5)
+    bd.put(p,'Santuari de Cura',*randa.crest(8.9),haze=.3,flood=.2,paint=True)
+    bd.hills('Serres de Llevant',[(-34,0.),(-5,.2),(-2,.4),(1,.42),(4,.58),(6,.5),(9,.45),(15,.6),(17.4,.8),(18.8,1.25),(19.8,.9),
+             (22,.65),(34,.5)],d=196.,foot=.396,haze=.52,sky=.14,woods=('6f7a72','8a8c74'),seed=4,detail=.6)
 
 
 def merlons(f,w,h,count):
@@ -995,8 +1090,8 @@ def almudaina():
                 g.box(-.343,.134,.361,.162,.266,.727,'Marès daurat')
             arch(g.child(d=.657),.331,.571,.186,.041,'Cornice',panes[(k+3*i)%7],
                  pointed=bool(i))
-            if k in (1,3,5):
-                g.light('Galeria',(.0,.324,.941),.691,.143,'ffab52')
+            if k==3:
+                g.light('Galeria',(.0,.324,.941),1.913,.243,'ffab52')
         rail(f.child(.0,.043,1.347),.631,.241,6)
     for i in range(4):
         x = (i-1.5)*1.21
@@ -1036,7 +1131,7 @@ def almudaina():
     finial(chapel.child(-1.143,.0,3.317),.051,.349)
 
 
-def shutters(f,w,b,h,rise,style,seed):
+def shutters(f,w,b,h,rise,style,seed,floors=3):
     """Deep green persianas and casting balconies in the streets off the sea wall."""
     rng = Random(seed)
     green = rng.choice(('Emerald','Old copper','Blue grey','Walnut','Celadon','Green shutters'))
@@ -1049,9 +1144,11 @@ def shutters(f,w,b,h,rise,style,seed):
     f.box(.0,.0,h-.056,w+.171,b+.169,.047,'Pale courses')
     count = max(3,round(w*1.591))
     pitch = w/count
+    tall = h
     for i in range(count):
         g = f.child((i+.5)*pitch-w*.5,-.5*b-.031)
-        for j in (1,2):
+        h = tall*3./floors
+        for j in range(1,floors):
             p = g.child(z=(j+.214)*h/3.)
             for s in (-1,1):
                 p.box(.299*pitch*s,-.014,h*.093,.16*pitch,.051,.191*h,green)
@@ -1207,8 +1304,8 @@ def bastion(f,x,w,ext,h):
     for u in (x-.261*w,x+.213*w):
         g = f.child(u,-6.607-ext,h+.211)
         lamp(g,.737)
-        if h>1.791:
-            g.light('Muralla',(.0,-1.016,-h+.344),4.711,.407,'ffc475',(.0,.0,-.373))
+        if h>1.791 and u<x:
+            g.light('Muralla',(.237*w,-1.016,-h+.344),9.217,.516,'ffc475',(.237*w,.0,-.373))
 
 
 def ramparts():
@@ -1636,20 +1733,23 @@ def sloop(f,l,accent,rng):
     f.box(.03*l,.0,.116*l,.579*l,.226*l,.077*l,'White paint')
     f.box(.071*l,.0,.17*l,.291*l,.184*l,.054*l,'Smoke glass')
     f.box(.069*l,.0,.211*l,.324*l,.204*l,.029*l,'White paint')
-    f.tube((.121*l,.0,.176*l),(.123*l,.0,1.273*l),.013,'Tin',.008,n=5)
-    f.tube((.123*l,.0,.326*l),(-.326*l,.0,.339*l),.027,accent,.014,n=6)
-    f.line([(-.434*l,.0,.131*l),(.123*l,.0,1.211*l),(.499*l,.0,.166*l)],
-           .004,'Cord',n=4)
+    head = rng.choice((1.273,1.491,1.673,1.814))*l
+    f.tube((.121*l,.0,.176*l),(.123*l,.0,head),.026,'Sail',.017,n=6)
+    f.tube((.123*l,.0,.326*l),(-.326*l,.0,.339*l),.031,accent,.017,n=6)
+    f.line([(-.434*l,.0,.131*l),(.123*l,.0,head-.041*l),(.499*l,.0,.166*l)],
+           .005,'Cord',n=4)
+    # The furled jib.
+    f.tube((.487*l,.0,.193*l),(.139*l,.0,head-.119*l),.021,'Sail',.009,n=5)
     for s in (-1,1):
-        f.tube((.123*l,.0,1.017*l),(.046*l,s*.137*l,.093*l),.004,'Cord',n=4)
+        f.tube((.123*l,.0,.8*head),(.046*l,s*.137*l,.093*l),.005,'Cord',n=4)
         for k in range(4):
             a = (k-1.5)*.099*l
             f.tube((a,.079*l*s,.129*l),(a,.133*l*s,.129*l),.014,'Marine blue',n=6)
-        f.tube((.137*l,.0,.826*l),(.137*l,s*.139*l,.819*l),.009,'Tin',n=5)
+        f.tube((.137*l,.0,.649*head),(.137*l,s*.139*l,.643*head),.013,'Sail',n=5)
     f.box(-.301*l,.0,.146*l,.213*l,.221*l,.034*l,accent)
     if rng.random()<.41:
         visitor(f.child(-.274*l,.0,.166*l,71.),rng,.177,True)
-    f.lump(.123*l,.0,1.271*l,.016,.016,.023,'Lamp glass',n=5,bands=2)
+    f.lump(.123*l,.0,head,.019,.019,.026,'Lamp glass',n=5,bands=2)
 
 
 def pontoons(f,x,d,b,boat_length,rng):
@@ -1875,8 +1975,8 @@ def umbracle(f,rng):
             f.box(x+.269*s,.0,.071,.117,.131,.114,'Oak slats')
             if rng.random()<.814:
                 visitor(f.child(x+.269*s,.0,.093,-90.*s),rng,.211,True)
-        if j%2:
-            f.light('Pèrgola',(x,.0,.614),1.421,.161,'ffb971')
+        if j==1:
+            f.light('Pèrgola',(.0,.0,.614),2.741,.261,'ffb971')
 
 
 def planted_squares():
@@ -1916,21 +2016,16 @@ def planted_squares():
 def pati():
     """The narrow streets hold a few tall cypresses and clipped olive canopies."""
     rng = Random(1625)
-    for row in range(7):
-        d = -2.426+3.114*row
-        for j in range(17):
-            x = -30.431+j*3.917+rng.uniform(-.641,.661)
-            if (-14.431<x<18.437 and row<4) or (-25.<x<-13. and row<2):
-                continue
-            bx,bd = world(x,d)
-            if abs(bx)>34.831 or bd>24.711 or rng.random()<.497:
-                continue
-            g = city.child(x,d,grade(bx,bd)-high-.097,name='Patis')
-            if j%3:
-                h = rng.uniform(2.677,3.747)
-                cypress(g,h,rng)
-            else:
-                olivera(g,rng.uniform(2.414,3.641),rng,False)
+    d = -2.426
+    for j in range(17):
+        x = -30.431+j*3.917+rng.uniform(-.641,.661)
+        if -25.<x<18.437 or rng.random()<.3:
+            continue
+        g = city.child(x,d,grade(*world(x,d))-high-.097,name='Patis')
+        if j%3:
+            cypress(g,rng.uniform(2.677,3.747),rng)
+        else:
+            olivera(g,rng.uniform(2.414,3.641),rng,False)
 
 
 group('10  •  La Seu')
@@ -1940,9 +2035,7 @@ western_front()
 nave()
 apses()
 bell_tower()
-group('30  •  Serra de Tramuntana')
-tramuntana()
-outskirts()
+group('20  •  Passeig de Dalt Murada')
 old_town()
 almudaina()
 llotja()
@@ -1959,3 +2052,7 @@ passeig()
 planted_squares()
 pati()
 finish()
+group('50  •  Ciutat de Mallorca')
+ciutat()
+group('60  •  Serra de Tramuntana')
+serra()

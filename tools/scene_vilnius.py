@@ -3,20 +3,28 @@
 The Cathedral and the detached campanile share one set of plan axes in
 metres, with local y along the nave to the east. The upper citadel and
 the streets of the Old Town have their own reduced district scales.
+
+The camera stands over Gediminas Avenue and looks east, at a bearing of
+about 100 degrees. The hills of the Three Crosses and of Antakalnis lie
+straight ahead, the Neris on the left, St Anne and Užupis on the right.
+The landmarks at the sides are drawn closer to the middle than they are:
+St Peter and Paul, the bridge and the Palace of Sports from further left,
+the churches of the old town from further right.
 """
 from math import atan2, hypot, radians
 from mathutils.noise import noise
 from random import Random
-from city_districts import District, ridge
+from city_districts import District
 from city_plots import fit_plot
 from city_kit import roof_light, roof_trim
 from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers, tricolour
 from hillside import aim_camera, color, foliage, key, moments
 
-incline=8.35
+incline=10.
 distance=257.6
 eye=xyz(0,-distance*cos(radians(incline)),4.941+distance*sin(radians(incline)))
-aim_camera(eye,incline,sky_distance=392)
+aim_camera(eye,incline,sky_distance=480)
+import backdrop as bd
 square=.219
 cathedral=(-1.132,3.587)
 axis=radians(11.413)
@@ -415,13 +423,10 @@ grid_mesh('Castle hill',206,145,bluff,'Castle lawn')
 
 
 def court(i,j):
-    x=i*.5-62
-    d=j*.5-163
-    end=38.314+.621*cos(.317*x)+.296*sin(.426*x)
-    return xyz(x,d,square-.09*max(0,d-end)**2)
+    return xyz(2*i-62,2*j-163,square)
 
 
-grid_mesh('Bank',248,414,court,'Square flags')
+grid_mesh('Bank',62,91,court,'Square flags')
 
 p=city_parts()
 # The rubble plinth and three red-brick storeys are octagonal. Slightly
@@ -691,54 +696,6 @@ p.tube((.746,0,.966),(.981,0,.471),.11,'Black bronze',.084,n=7)
 p.tube((.981,0,.481),(1.087,0,.126),.084,'Black bronze',.019,n=7)
 p.draw('Gediminas • horse',*move(*duke,-.161,.338,.264),square+1.274,-.217)
 
-group('17  •  The wooded skyline')
-ridge('Pavilniai',4127,66.571,2.374,1.568,.419,
-      ['557053','3e543d','506544','344f44','72914b','a7a554'],trees=472)
-ridge('Castle park',4167,58.641,1.857,1.046,.232,
-      ['3f572d','273f2a','506637','597635','8a923d','759649'],trees=473)
-grid_mesh('Wooded ridge • old town',136,37,
-          lambda i,j: xyz(i-68,32+j,.113-.027*max(0,j-24)**2),'Long grass')
-
-view=Random(6182)
-crosses=District('Wooded ridge • Kalnai',211,.188)
-
-
-def rise(x,d):
-    return (5.033*exp(-((x-22.638)/10.387)**2-((d-49.663)/8.024)**2)
-            +.396*sin(.269*x+.128*d)+.136*cos(.653*x+.463*d))
-
-
-def crest(i,j):
-    x=i*.198-6
-    d=38.632+j*.192
-    return xyz(x,d,rise(x,d))
-
-
-grid_mesh(crosses.name,272,117,crest,crosses.tone('Long grass'))
-p=city_parts()
-for i in range(427):
-    x=view.uniform(5.116,39.628)
-    d=view.uniform(40.127,51.671)
-    z=rise(x,d)
-    r=view.uniform(.261,.713)
-    if hypot(x-22.638,d-49.663)<2.116: continue
-    m=view.choice(['657a3c','597435','414b26','496644','30512f','627329'])
-    oval(p,x,d,z+r*.223,r,r*.827,r*1.122,m,7)
-crosses.finish(p,0,0,0)
-p=city_parts()
-for s in (-1,0,1):
-    x=22.638+1.016*s
-    d=49.663-.527*abs(s)
-    z=rise(x,d)
-    h=1.773 if s else 2.417
-    panel(p,x,d,z-.354,.449,.513,.837,'Dressed stone')
-    # A weathered return keeps the pale arms legible against cloud.
-    panel(p,x,d,z+.193,.258,.241,h,'928c85')
-    panel(p,x,d,z+h*.82,.983,.257,.269,'928c85')
-    panel(p,x+.024,d-.127,z+.26,.171,.055,h-.069,'White marble')
-    panel(p,x+.012,d-.14,z+h*.82+.068,.921,.051,.193,'White marble')
-crosses.finish(p,0,0,0)
-
 surface('Old rose','ee9e7f',.748,texture=('b75f4c',(2,3,1),.021))
 surface('Pale peach','ffd2a6',.713,texture=('cf885e',(2,3,1),.021))
 surface('Honey','f9d592',.774,texture=('c28a50',(2,3,1),.026))
@@ -750,7 +707,7 @@ for cover in ('Rose tile','Orange tile','Clay pantiles','tile','redtile'):
 murals=['Limewash','Ducal white','Honey','Old rose','Pale peach','Lithuanian plaster',
         'Limewash','Honey','Limewash','Mint','Pastel blue']
 pitches=['Rose tile','Orange tile','Clay pantiles','tile','redtile','Orange tile','Weathered lead']
-remote=District('Far mansards • Neris basin',6149,.324)
+view=Random(6182)
 oldtown=District('Old Town • beyond the square',6231,.159)
 square_side=District('Old Town • parish',6143,.084)
 
@@ -778,28 +735,343 @@ def townhouses(lo,b,d,s,h,city):
         x+=w+view.uniform(.114,.533)
 
 
-for i,(d,s,h) in enumerate([(52.783,2.082,2.613),(49.858,2.553,2.667),(46.913,2.613,2.859),
-                             (43.678,2.732,3.097),(40.717,2.913,3.139),(37.109,3.227,3.391)]):
-    townhouses(-61,10,d,s,h,remote if d>39 else oldtown)
-    townhouses(10 if d<44 else 33,61,d,s,h,remote if d>39 else oldtown)
-for i,(d,s,h,left,right) in enumerate([
-        (33.128,3.862,3.517,-12,13),(28.621,4.039,4.071,-19,18),
-        (23.632,4.812,4.182,-22,19),(18.813,4.684,4.629,-21,21),
-        (13.327,5.314,4.311,-17,22),(7.216,5.863,4.278,-16,22),
-        (1.143,5.761,4.873,-19,21),(-5.247,6.211,5.052,-24,22),
-        (-11.367,6.327,5.741,-24,23),(-18.077,6.576,5.531,-27,24)]):
+for d,s,h,left,right in [(13.327,5.314,4.311,-60,22),(7.216,5.863,4.278,-16,22),
+                         (1.143,5.761,4.873,-19,21),(-5.247,6.211,5.052,-24,22),
+                         (-11.367,6.327,5.741,-24,23),(-18.077,6.576,5.531,-27,24)]:
     band=oldtown if d>12 else square_side
     townhouses(-55,left,d,s,h,band)
     townhouses(right,55,d,s,h,band)
 # Slender baroque lanterns rise through the terracotta roofscape.
-for j,(x,d,h,w) in enumerate([(-36.12,8.34,8.528,1.372),(-24.119,16.381,8.072,1.481),
-                              (-17.381,28.313,6.594,1.287),(-1.152,39.213,4.607,.911),
-                              (16.326,34.621,5.541,1.169),(26.113,21.066,6.612,1.173),
-                              (31.412,4.318,7.421,1.436),(33.648,4.482,7.294,1.373)]):
-    oldtown.lantern(x,d,1.017,h,w,'Ducal white' if j%2 else 'Pale peach','Oxide',
-                    dome=j in (0,3),rot=.168)
+for x,d,h,w,wall,dome in [(-36.12,8.34,8.528,1.372,'Pale peach',True),(31.412,4.318,7.421,1.436,'Pale peach',False),
+                          (33.648,4.482,7.294,1.373,'Ducal white',False)]:
+    oldtown.lantern(x,d,1.017,h,w,wall,'Oxide',dome=dome,rot=.168)
 
-group('18  •  At the edge of the city')
+# Towers beyond the castle, drawn in metres of the real building and scaled down where they stand.
+
+
+def spirelet(p,x,y,z,r,shaft,tip,m,cap,n=8):
+    """A slender turret with openings on every side and a pointed cap."""
+    lathe(p,x,y,[(z,r),(z+shaft,.92*r),(z+shaft,1.16*r),(z+shaft+.05*tip,1.1*r),(z+shaft+tip,.05*r)],m,n,pi/n)
+    lathe(p,x,y,[(z+shaft+.05*tip,1.12*r),(z+shaft+tip,.06*r)],cap,n,pi/n)
+    for j in range(n):
+        bd._pane(p,x,y,j*2*pi/n,.955*r*cos(pi/n),0,z+.16*shaft,.42*r,.7*shaft,'Recess',True)
+
+
+def gabled(p,x,y,w,L,eave,ridge,wall,roof):
+    p.block(x,y,eave/2,w,L,eave,wall)
+    for s in (-1,1):
+        p.face([(x-w/2,y+s*L/2,eave),(x+w/2,y+s*L/2,eave),(x,y+s*L/2,ridge)][::-s],wall)
+        p.face([(x+s*.54*w,y-.51*L,eave-.6),(x+s*.54*w,y+.51*L,eave-.6),(x,y+.51*L,ridge),(x,y-.51*L,ridge)][::s],roof)
+
+
+def onos():
+    """St Anne: three spires over ogee arches, every part of it in brick."""
+    p=city_parts()
+    brick,edge,cap='bd4c33','d9795a','5d3a35'
+    gabled(p,0,3,10.4,24,15,25,brick,'a24634')
+    for s in (-1,1):
+        for j in range(4):
+            bd._pane(p,0,3,s*pi/2,5.22,(j-1.5)*5.6,2.6,1.7,10,'Church glass' if j%2 else 'smoke',True)
+            p.block(s*5.6,-7.6+5.6*j,6.4,1.1,1.1,12.8,edge)
+    p.block(0,-9.7,8.6,12.2,2.,17.2,brick)
+    p.face([(-4,-10.8,17),(4,-10.8,17),(1.5,-10.8,22.4),(0,-10.8,28),(-1.5,-10.8,22.4)],brick)
+    for x,z,w,h in ((0,5.2,2.6,10.6),(-3.6,6.4,1.3,8.2),(3.6,6.4,1.3,8.2),(0,17.4,1.5,5.2)):
+        bd._pane(p,0,0,0,10.86,x,z,w,h,'smoke' if z>7 else 'Church glass',True)
+    for s in (-1,1):
+        # The ogee arch that ties the front together.
+        for (u,z),(v,h) in zip(((5.4,9.5),(5.,14.),(2.8,17.6),(.9,20.4)),((5.,14.),(2.8,17.6),(.9,20.4),(0,25.5))):
+            p.tube((s*u,-10.95,z),(s*v,-10.95,h),.34,edge,n=4)
+        lathe(p,s*5.1,-9.7,[(0,2.5),(18.5,2.35),(18.5,2.6),(19.1,2.6)],brick,4,pi/4)
+        spirelet(p,s*5.1,-9.7,19,1.62,8.2,12.,brick,cap)
+        for u,v in ((-1.7,-1.7),(1.7,-1.7),(1.7,1.7),(-1.7,1.7)):
+            lathe(p,s*5.1+u,-9.7+v,[(17,.42),(21,.36),(24.6,.03)],edge,4,pi/4)
+        for z in (5.,12.6):
+            p.block(s*5.1,-9.7,z,3.7,3.7,.5,edge)
+    spirelet(p,0,-9.7,23,1.42,8.,11.,brick,cap)
+    return p
+
+
+def bernardinai():
+    """The Bernardine church behind St Anne: a high front between two octagonal turrets."""
+    p=city_parts()
+    brick,edge='ad4a35','d08463'
+    gabled(p,0,0,20,46,20,35,brick,'a04a36')
+    p.block(0,34,9,12,23,18,brick)
+    frieze(p,0,34,[(18,12.8,24),(27,.4,15)],'a04a36')
+    for s in (-1,1):
+        for j in range(6):
+            bd._pane(p,0,0,s*pi/2,10.04,(j-2.5)*7.4,4,2.4,12.4,'Church glass' if j%3==1 else 'smoke',True)
+            p.block(s*10.8,-22+7.4*j,8.4,1.6,1.4,16.8,edge)
+        lathe(p,s*10.4,-23.4,[(0,2.9),(30,2.6),(30,3.),(31,3.)],brick,8,pi/8)
+        lathe(p,s*10.4,-23.4,[(31,2.7),(33.4,2.1),(37,.1)],'7b7f80',8,pi/8)
+        for z in (9.,16.,23.):
+            lathe(p,s*10.4,-23.4,[(z,2.98),(z+.6,2.98)],edge,8,pi/8)
+    # The tall pale gable with its painting was added after a fire.
+    p.face([(-9,-23.6,20),(9,-23.6,20),(8.4,-23.6,25),(5.2,-23.6,29),(4.6,-23.6,33),(0,-23.6,37.6),(-4.6,-23.6,33),
+            (-5.2,-23.6,29),(-8.4,-23.6,25)],'ecd9bb')
+    p.block(0,-23.5,19.7,20,1.2,1.,edge)
+    for x in (-5.4,0,5.4):
+        bd._pane(p,0,0,0,23.1,x,3.4,2.5,14.4,'Church glass',True)
+    lathe(p,8.6,24,[(0,3.3),(39,2.8),(39,3.2),(40,3.2)],brick,8,pi/8)
+    lathe(p,8.6,24,[(40,3.),(43,2.2),(44,1.3),(51,.1)],'6b8478',8,pi/8)
+    for z in (27.,33.):
+        for j in range(8):
+            bd._pane(p,8.6,24,j*pi/4,2.78,0,z,1.,4.2,'Recess',True)
+    # The bell tower between the two churches.
+    lathe(p,-17.5,-19,[(0,4.4),(19,4.1),(19,4.6),(20,4.6)],brick,4,pi/4)
+    lathe(p,-17.5,-19,[(20,4.3),(29,.1)],'9b4533',4,pi/4)
+    for j in range(4):
+        bd._pane(p,-17.5,-19,j*pi/2,2.98,0,12.4,2.2,5.4,'Recess',True)
+    return p
+
+
+def petras():
+    """St Peter and St Paul: a white front between two low towers, and a dome over the crossing."""
+    p=city_parts()
+    white,trim,cap='fbf5e8','ead9bd','56646c'
+    p.block(0,3,4.6,29,38,9.2,white)
+    frieze(p,0,3,[(9.2,30,39),(12.4,17,34)],'b05a41')
+    gabled(p,0,3,17,42,17,23.6,white,'b05a41')
+    p.block(0,7,8.6,31,12,17.2,white)
+    frieze(p,0,7,[(17.2,32,13),(23,28,.4)],'b05a41')
+    lathe(p,0,7,[(19,6.8),(27.6,6.6),(27.6,7.2),(28.5,7.2)],white,16)
+    lathe(p,0,7,[(28.5,6.8),(31,6.3),(33.5,5.),(35.4,3.),(36,1.7)],cap,16)
+    lathe(p,0,7,[(36,1.6),(39.4,1.5)],white,8)
+    lathe(p,0,7,[(39.4,1.9),(41,1.3),(43.4,.1)],cap,8)
+    for j in range(8):
+        bd._pane(p,0,7,j*pi/4,6.66,0,21,2.,5.2,'smoke')
+    for s in (-1,1):
+        lathe(p,s*11.4,-19.6,[(0,4.7),(15.6,4.5),(15.6,5.),(16.6,5.)],white,16)
+        lathe(p,s*11.4,-19.6,[(16.6,3.9),(26,3.7),(26,4.3),(27,4.3)],white,8,pi/8)
+        lathe(p,s*11.4,-19.6,[(27,4.),(29,3.5),(31,2.),(32.4,1.6),(34,1.9),(35.4,1.2),(39,.08)],cap,8,pi/8)
+        for j in range(8):
+            bd._pane(p,s*11.4,-19.6,j*pi/4,3.46,0,18.4,1.6,6.,'Recess')
+        for z in (3.,9.4):
+            bd._pane(p,s*11.4,-19.6,0,4.62,0,z,1.8,4.2,'smoke')
+        p.block(s*4.7,-18.4,8.6,1.,1.,17.2,trim)
+    p.block(0,-18.2,8.8,17,1.2,17.6,white)
+    p.block(0,-18.5,17.9,18.6,1.6,.9,trim)
+    p.block(0,-18.5,9.7,13.4,2.4,.8,trim)
+    polygon(p,[(-8.4,18.4),(8.4,18.4),(5.6,22),(0,25.6),(-5.6,22)],-18.9,1.2,white)
+    bd._pane(p,0,0,0,19.0,0,.4,3.6,7.6,'Old oak')
+    bd._pane(p,0,0,0,19.0,0,11.,3.6,5.4,'Church glass')
+    return p
+
+
+def skaisciausioji():
+    """The Orthodox cathedral of the Mother of God, a cube with one broad dome and four corner towers."""
+    p=city_parts()
+    wall,trim,cap='f0dfc2','d6bd95','7d8f88'
+    p.block(0,0,9,30,34,18,wall)
+    frieze(p,0,0,[(18,31.4,35.4),(23,14,16)],cap)
+    lathe(p,0,0,[(18,9.),(33,8.6),(33,9.4),(34,9.4)],wall,16)
+    lathe(p,0,0,[(34,9.),(36.6,8.2),(39.6,6.),(42.4,3.),(44,.9),(47,.8)],cap,16)
+    lathe(p,0,0,[(47,.5),(48,1.),(49,.1)],'Old gold',8)
+    for j in range(16):
+        bd._pane(p,0,0,j*pi/8,8.72,0,21.6,1.5,8.6,'Church glass' if j%4==1 else 'smoke')
+    for i in (-1,1):
+        for j in (-1,1):
+            x,y=i*13.4,j*15.4
+            p.block(x,y,13,7,7,26,wall)
+            p.block(x,y,26.2,7.8,7.8,.8,trim)
+            lathe(p,x,y,[(26.6,4.),(33,.2)],cap,8,pi/8)
+            for k in range(4):
+                bd._pane(p,x,y,k*pi/2,3.54,0,17.4,2.4,6.4,'Recess')
+    for k in range(4):
+        for u in (-5,0,5):
+            bd._pane(p,0,0,k*pi/2,15.06 if k%2 else 17.06,u,4,2.,9.4,'Church glass' if u else 'smoke')
+    return p
+
+
+def misionieriai():
+    """The Missionaries' church, two thin rococo towers high above Užupis."""
+    p=city_parts()
+    wall,trim,cap='f8ecd4','e2c79f','5f7f74'
+    gabled(p,0,0,16,38,17,26,wall,'ad5740')
+    for s in (-1,1):
+        for z,h,r in ((0,17,3.9),(17,11,3.3),(28,8.6,2.7)):
+            lathe(p,s*7.8,-19.6,[(z,r),(z+h,.97*r),(z+h,1.12*r),(z+h+.7,1.12*r)],wall if z else trim,4,pi/4)
+            for k in range(4):
+                bd._pane(p,s*7.8,-19.6,k*pi/2,.7*r,0,z+.24*h,.52*r,.58*h,'Recess' if z else 'smoke')
+        lathe(p,s*7.8,-19.6,[(37.3,2.6),(39,2.4),(41,1.2),(42,1.),(43.6,1.3),(44.8,.8),(49,.06)],cap,8,pi/8)
+    polygon(p,[(-5.4,17),(5.4,17),(3.6,24),(0,29),(-3.6,24)],-19.2,1.2,wall)
+    bd._pane(p,0,0,0,19.3,0,8,3.,6.,'Church glass')
+    return p
+
+
+def rumai():
+    """The Palace of Sports: raking concrete ribs under a roof like a wave."""
+    p=city_parts()
+    wave=lambda u: 17+7*cos(2.9*u+.35)*(.55+.45*u)
+    curve=[(i/10-1,wave(i/10-1)) for i in range(21)]
+    for (u,z),(v,h) in zip(curve,curve[1:]):
+        p.face([(46*u,-26,z),(46*v,-26,h),(46*v,26,h),(46*u,26,z)],'b9b7b2')
+        for y,k in ((-26,1),(26,-1)):
+            p.face([(46*u,y,z-3),(46*v,y,h-3),(46*v,y,h),(46*u,y,z)][::k],'dcd8cf')
+            p.face([(42*u,.86*y,2),(42*v,.86*y,2),(44*v,.93*y,h-3),(44*u,.93*y,z-3)][::k],'amber' if k>0 else 'smoke')
+    for i in range(15):
+        u=(i-7)/7.4
+        p.tube((42*u,-19,0),(45*u,-26.4,wave(u)-1.4),1.1,'cfcac0',n=4)
+    for s in (-1,1):
+        z = curve[-1 if s>0 else 0][1]
+        p.face([(s*42,-22,0),(s*42,22,0),(s*46,26,z),(s*46,-26,z)][::s],'c4c0b8')
+    p.block(0,0,1,96,58,2,'b0aba2')
+    return p
+
+
+def kryziai():
+    """The Three Crosses. The shafts taper and the middle one stands forward."""
+    p=city_parts()
+    white,shade='fffaf0','d5cbbb'
+    for x,y,h in ((-3.6,.9,9.6),(3.6,.9,9.6),(0,-.9,12.2)):
+        lathe(p,x,y,[(-1.5,1.9),(.9,1.5),(1.8,.95)],shade,4,pi/4)
+        lathe(p,x,y,[(1.6,.88),(h,.66)],white,4,pi/4)
+        p.block(x,y,.76*h,5.4,1.,1.1,white)
+        p.block(x,y+.12,.76*h-.7,5.2,.7,.35,shade)
+    return p
+
+
+def laivas():
+    """A white excursion boat with a glazed cabin, the bow towards +x."""
+    p=city_parts()
+    plan=((-.5,-.4),(.26,-.5),(.43,-.26),(.5,0),(.43,.26),(.26,.5),(-.5,.4))
+    rings(p,[[(26*x*r,5.4*y*r,z) for x,y in plan] for z,r in ((-.5,.92),(1.7,1.))],'f7f3ea')
+    p.block(-2,0,2.8,16,4,2.2,'cool')
+    p.block(-2,0,4.05,17.4,4.5,.3,'f7f3ea')
+    p.block(8,0,3.1,2.6,2.8,3.4,'d3c7b2')
+    return p
+
+
+group('17  •  Neris, Antakalnis and Užupis')
+# The town steps back to the hills and its houses shrink on the way. On the left the Neris
+# comes down from Antakalnis, passes the foot of the castle and turns west under the bridge.
+town=bd.City('Senamiestis',1323,start=17.,near=24.,far=112.,level=.17,top=.422,turn=.31,shrink=.36,
+             cell=(13.,11.),storey=.86,pitch=.62,street=.8,haze=(.02,.38))
+neris=[(-96,29),(-66,38.5),(-46,44.5),(-32,49.5),(-22.4,55),(-17.4,61.5),(-17.4,68),(-21.5,76),(-29,87),(-38,98),(-50,114)]
+vilnia=[(15.,37.5),(20.6,42.),(23.6,49.),(25.,58.),(28.4,67.),(36.,73.),(50.,75.5),(70.,74.)]
+bald=(11.2,58.)
+for x,d,r,h,l in ((*bald,8.6,3.7,7.4),(-1.,62.,11.,1.9,7.),(43.,61.,9.,1.2,7.),(46.,97.,20.,2.2,13.)):
+    town.hill(x,d,r,h,l)
+town.river(neris,10.4,drop=.5,trees=False)
+town.river(vilnia,1.9,drop=.4,trees=False)
+
+
+def sight(u,top,model,turn,name,haze,**options):
+    town.put(model,*town.spot(u,top),turn,name=name,haze=haze,**options)
+
+
+sight(8.,.4667,onos(),.5,'Šv. Onos bažnyčia',.03,scale=.142,flood=.42)
+sight(10.35,.4605,bernardinai(),.56,'Bernardinų bažnyčia',.05,scale=.12,flood=.3)
+sight(-7.3,.4352,petras(),.16,'Šv. Petro ir Povilo bažnyčia',.07,scale=.145,flood=.5)
+sight(14.7,.453,skaisciausioji(),.3,'Skaisčiausiosios Dievo Motinos katedra',.1,scale=.104,flood=.36)
+sight(17.9,.437,misionieriai(),.3,'Misionierių bažnyčia',.12,scale=.1,flood=.36)
+sight(19.8,.437,bd.domed(3.9,wall='f3e6cf',cap='8d4a3b',portico=False),.3,'Vizičių bažnyčia',.13,flood=.3)
+sight(-15.6,.4475,rumai(),-.15,'Koncertų ir sporto rūmai',.1,scale=.074)
+town.put(bd.bridge(14.4,2.4,'arch',tone='f4f3ef',width=1.2,deck=.42),-20.2,57.6,-.4,name='Mindaugo tiltas',haze=.07,sink=.45)
+town.put(laivas(),-31.6,49.6,.47,name='Neris • laivas',haze=.05,sink=.3,scale=.15)
+town.put(kryziai(),*bald,.1,name='Trys kryžiai',haze=.02,flood=.7,scale=.26)
+course=bd._walk(neris,1.9)
+
+
+def bank(x,d):
+    """Distance from the middle of the Neris, positive on the north bank."""
+    a,b,u,v=min(course,key=lambda p: hypot(x-p[0],d-p[1]))
+    return u*(d-b)-v*(x-a)
+
+
+def park(x,d):
+    """The wooded hills between the castle and Užupis."""
+    return d<76 and town.ground(x,d)-town.base(d)>.5
+
+
+def kind(x,d):
+    r=town.rng.random()
+    if 5<x<19 and d<46:
+        return 'park'
+    if d<72 and bd._apart(vilnia,x,d)[0]<5.4 or 19<x<31 and d<47 or 25<x<34.5 and 46<d<59:
+        # Bernardine Garden and the open slope below the Orthodox cathedral.
+        return 'field'
+    if bank(x,d)>0:
+        if d<72:
+            return 'field'
+        return 'estate' if r<.62 else 'park' if r<.86 else 'quarter'
+    if x<0:
+        return 'field' if d<62 else 'villas' if r<.42 else 'quarter' if r<.6 else 'copse'
+    if d<74:
+        return 'old' if r<.86 else 'park'
+    return 'old' if r<.36 else 'villas' if r<.72 else 'copse'
+
+
+def room(x,d):
+    return not (hypot((x+2.3)*.62,d-24.4)<15.5 or -17<x<25 and d<27 or park(x,d))
+
+
+# Both rivers keep the green of deep water below the reflected sky.
+river=material('Fjord').copy()
+river.name='Neris • migla'
+body=river.node_tree.nodes['Principled BSDF']
+body.inputs['Metallic'].default_value=.12
+body.inputs['IOR'].default_value=1.21
+bd._fade(river,town.haze,town.sky)
+
+
+def flow(way,half,drop):
+    rows=[[xyz(x-v*half*k/3,d+u*half*k/3,town.base(d)-drop*town.size(d)) for k in range(-3,4)]
+          for x,d,u,v in way if town.near<=d<=town.far]
+    grid_mesh('Neris ir Vilnia',len(rows)-1,6,lambda i,j: rows[i][j],river)
+
+
+town._water=flow
+trees=Random(1989)
+for i in range(900):
+    x,d,r=trees.uniform(-22,44),trees.uniform(46,76),trees.uniform(.42,.78)
+    # The top of the hill is bare around the crosses.
+    if park(x,d) and hypot(x-bald[0],1.3*(d-bald[1]+1.2))>2.9:
+        town.tree(x,d,r*town.size(d)/town.size(56.))
+for x,d,u,v in course:
+    # Limes along the embankments, where they leave the water in view.
+    for s in (-1,1):
+        if town.near<d<town.far-4 and (s>0 or d>64) and trees.random()<.8:
+            k=town.size(d)
+            o=s*(5.9+.6*k)
+            town.tree(x-v*o,d+u*o,.66*k*trees.uniform(.8,1.2))
+
+town.fill(kind,where=room,lit=.34,lamps=5,apron=.5,slabs=(4,5,5,9),roof=('gable','hip','mansard'),
+          walls=('f6ead2','eccb93','f3dcc0','e3b59a','d9dccb','efe3d2','d8a58a'),
+          roofs=('b5523a','a0452f','c4694a','8d4a38','7f8587'),crops=('83a052','78964c','8ba85a'))
+town.stats()
+for low,high in ((9.6,21.),(-17.,-9.6)):
+    # Lawns on both sides of the Neris, behind the promenade.
+    town._strip(course,low,high,.05,bd._matter('7f9d50',town.haze,town.sky,shade=.72,grain=.9))
+
+
+def slopes(name,x,d,nx,nd,step):
+    """Grass on the hills, up to the foot where the streets begin."""
+    vs=[xyz(x+i*step,d+j*step,town.ground(x+i*step,d+j*step)-.05) for j in range(nd) for i in range(nx)]
+    fs=[(j*nx+i,j*nx+i+1,j*nx+nx+i+1,j*nx+nx+i) for j in range(nd-1) for i in range(nx-1)
+        if park(x+(i+.5)*step,d+(j+.5)*step)]
+    mesh(name,vs,fs,bd._matter('71904a',town.haze,town.sky,shade=.7,grain=.9),True)
+
+
+slopes('Kalnų parkas • šlaitai',-14.,46.,82,38,.8)
+
+# Pine woods on the moraine hills east of the town. A saddle keeps the sky behind Gediminas' Tower.
+bd.hills('Pavilniai',[(-34,1.9),(-27,1.6),(-22.5,2.1),(-18,1.6),(-14,1.9),(-10.5,1.35),(-7,1.),(-4.6,.62),(-2,.9),(.6,1.5),(3.4,1.9),(6.4,2.05),
+                      (9.4,1.6),(12.5,1.5),(16,2.1),(20,1.8),(24,2.2),(34,1.9)],d=168.,foot=.4215,haze=.5,seed=3)
+bd.hills('Sapieginė',[(-34,1.2),(-27,1.5),(-23,1.1),(-19.5,1.5),(-15.5,1.1),(-12.5,1.45),(-9,.9),(-5,.3),(-2,.5),(1,.9),(4,1.45),(6.6,1.5),(9.5,.9),
+                      (12.4,1.2),(15,1.),(18.4,1.6),(22,1.2),(27,1.6),(34,1.3)],d=148.,foot=.4217,haze=.34,seed=5,canopy=.1)
+rim=bd.hills('Antakalnis',[(-34,.8),(-26,.9),(-21.5,.5),(-17,.95),(-13.6,.5),(-10,1.05),(-7.6,.8),(-5,.15),(-1,.3),(2,.7),(5,.95),(8,.5),
+                           (11,.75),(14,.4),(17,1.),(20.4,.6),(24,1.1),(34,.8)],d=128.,foot=.4219,haze=.2,seed=8,canopy=.12)
+estates=Random(1974)
+for u,count in ((-22.3,3),(-18.6,2),(-12.7,3),(-9.6,2),(9.9,3),(13.1,2),(16.6,2),(20.9,3)):
+    # Tower blocks of the seventies stand in groups on the first line of hills.
+    for i in range(count):
+        h,w=estates.choice(((.9,1.5),(1.45,.6),(1.6,.6),(1.2,1.1)))
+        x,d,z=rim.crest(u+i*.78+estates.uniform(-.12,.12))
+        bd.put(bd.skyscraper(h,w,.5,style='slab',pitch=.19,storey=.19,tone=estates.choice(('efe9df','dfd9cf','e9d8c4'))),
+               'Antakalnis • namai',x,d,z-.14,estates.choice((.3,.3,-.5)),haze=.2,paint=True)
+
+group('18  •  Balloons over the valley')
 # Only the extended view reaches the balloons above the Neris valley.
 # The fabric panels run continuously from the mouth to the parachute.
 aerial=District('Vilnius • balloon',112,.144)
@@ -1031,15 +1303,14 @@ for x,d,w,L in [(-11.252,5.041,6.427,13.421),(-15.271,-3.996,6.212,11.492),
 p.draw('Cathedral Square • garden walls',0,0,square)
 leaves_flush()
 
-for j in range(7):
-    d=33.691-j*5.18
-    for s in (-1,1):
+for j in range(3):
+    d=12.971-j*5.18
+    for s in (-1,1) if j else (1,):
         for i in range(7):
             x=s*(22.219+i*3.693+parks.uniform(-.973,.612))
             y=d+parks.uniform(-.724,.618)
             tree(x,y,square,parks.uniform(3.238,5.991),parks.uniform(.89,1.146),i%5==4)
-    if j%3==2:
-        leaves_flush()
+leaves_flush()
 for x,d,h in [(-21.211,-7.274,4.177),(-20.634,-2.716,5.414),(-10.361,-4.661,4.692),
               (-9.078,-.733,3.818),(14.121,1.217,3.441),(18.842,3.47,4.297),
               (19.662,-.33,4.583),(20.176,-5.014,4.185),(20.369,-9.314,4.69),

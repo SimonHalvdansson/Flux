@@ -852,7 +852,7 @@ def waterside(x,d):
 
 
 stonework,kerb = city_parts(),city_parts()
-grid_mesh('Towpath',75,6,lambda i,j:xyz(*waterside(i*89/75-44.5,-18.+j*3.),.661),'Quai')
+grid_mesh('Towpath',75,12,lambda i,j:xyz(*waterside(i*89/75-44.5,-36.+j*3.),.661),'Quai')
 stonework.block(0,-.268,.228,89,.547,.841,old)
 stonework.block(0,-.071,.574,89,.277,.09,honey)
 for i in range(112):
@@ -932,8 +932,16 @@ panier = District('Panier • les toits',647,0.)
 for i in range(8):
     x = (i-3.52)*7.052
     panier.house(*waterside(x,-12.679),.622,6.876,6.377,uniform(2.81,4.172),4,
-            choice(tints),choice(copings),quay_turn+pi,style='hip',rise=.812,bays=7,
+            choice(tints),choice(copings),quay_turn,style='hip',rise=.812,bays=7,
             chimneys=summer.randint(1,4),roof_detail=True,skylights=True)
+# A second row behind the first, or the quay ends in open water at the edge of a wide screen.
+back = Random(1599)
+for i in range(8):
+    panier.house(*waterside((i-3.2)*7.052,-23.1+back.uniform(-.3,.3)),.622,6.876,6.1,back.uniform(3.,4.4),4,
+            back.choice(tints),back.choice(copings),quay_turn,style='hip',rise=.812,bays=7,
+            chimneys=back.randint(1,4),roof_detail=True,skylights=True)
+for i in range(9):
+    city_tree(*waterside((i-4.1)*4.6,-17.9),.661,back.uniform(1.5,2.2),1.2,well=True)
 for x,d in [(-9.827,-7.081),(-1.636,-9.85),(4.446,-8.213),(11.342,-9.146)]:
     lamp('Port de plaisance',xyz(*wharf(x,d),2.524),2.173,1.044,'ffe1a1',xyz(*wharf(x,d),.168))
 

@@ -9,12 +9,26 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+from city_skies import SKIES
 from model_layers import GLAZING, VEHICLE, SWELL
+from render_memory import patiently
+import sightlines
 
 WIDTH = 2048
+# Light samples of each exposure. match_painting.py gives a city the colours of its painting afterwards, so the noise
+# of its bake stays only where the other tabs uncover something new.
+SAMPLES = dict(evening=112, day=112, night=192, dawn=96, dusk=112)
+CITY_SAMPLES = dict(evening=32, day=32, night=96, dawn=48, dusk=56)
 # R2 sequence. Keep the visibility probes away from seams and borders.
 INTERIOR = [(.04 + .92 * (k * .754877666 % 1), .04 + .92 * (k * .569840291 % 1))
-            for k in range(1, 25)]
+            for k in range(1, 241)]
+# Points of a polygon as weights of its four corners.
+EYE = np.eye(4)
+HALFWAY = .5*EYE + .5/4
+CORNERS = .97*EYE + .03/4
+WITHIN = .54*EYE + .46/4
+EDGES = .475*(EYE + np.roll(EYE, -1, axis=1)) + .05/4
+SPREAD = np.array([[(1-u)*(1-v), u*(1-v), u*v, (1-u)*v] for u, v in INTERIOR])
 
 
 def vertices(mesh):
@@ -31,7 +45,7 @@ def coordinates(ob, transform, xyz=None):
 
 
 def polygons(mesh, matrix):
-    """Keep rectangular charts intact. Triangulate concave n-gons in Blender."""
+    """Keep rectangular charts intact. Triangulate concave polygons in Blender."""
     num = len(mesh.polygons)
     starts = np.empty(num + 1, np.int32)
     mesh.polygons.foreach_get("loop_start", starts[:-1])
@@ -42,14 +56,20 @@ def polygons(mesh, matrix):
     loops = np.empty(len(mesh.loops), np.int32)
     mesh.loops.foreach_get("vertex_index", loops)
     simple = size <= 4
+    tri = np.empty((len(mesh.loop_triangles), 3), np.int32)
+    sources = np.empty(len(tri), np.int32)
+    mesh.loop_triangles.foreach_get("loops", tri.ravel())
+    mesh.loop_triangles.foreach_get("polygon_index", sources)
+    # The packer splits a quad between its first and third corner. Blender
+    # takes the other two when the quad is dented or folds over itself. Use
+    # its triangles there, or the model shows faces that no light ever met.
+    place = tri - starts[sources, None]
+    turned = (size[sources] == 4) & ~((place == 0).any(1) & (place == 2).any(1))
+    simple[sources[turned]] = False
     corners = starts[:-1][simple, None] + np.minimum(np.arange(4), size[simple, None]-1)
     smooth = np.empty(num, bool)
     mesh.polygons.foreach_get('use_smooth', smooth)
     if not simple.all():
-        tri = np.empty((len(mesh.loop_triangles), 3), np.int32)
-        sources = np.empty(len(tri), np.int32)
-        mesh.loop_triangles.foreach_get("loops", tri.ravel())
-        mesh.loop_triangles.foreach_get("polygon_index", sources)
         other = ~simple[sources]
         corners = np.concatenate((corners, tri[other][:, [0, 1, 2, 2]]))
         order = np.concatenate((np.flatnonzero(simple), sources[other]))
@@ -140,6 +160,18 @@ def chart_weights(face, area, moving, view, exposed, indices):
     return weights
 
 
+def never_seen(face, quad, view):
+    """Faces that the houses and the ground hide from every tab and tilt of the app, as in Pack.seen_charts()."""
+    index = np.concatenate((np.arange(len(face)), np.flatnonzero(quad)))
+    corners = np.concatenate((face[:,:3], face[quad][:,[0,2,3]])).astype(np.float32)
+    # The pass of the ground comes before the walls and leaves its mesh.
+    ground = view.out/'land.npy'
+    ground = np.load(ground)[:,:3].reshape(-1,3,3) if ground.is_file() else corners[:0]
+    sight = sightlines.Sightlines(view.metadata(), np.concatenate((corners, ground)).astype(np.float32))
+    low, high = sightlines.seen_boxes(sight, corners, np.zeros((len(corners),3,2), np.float32), index, len(face))
+    return low[:,0] > high[:,0]
+
+
 def visible(objects, view):
     pts, polys, flags, slots, shading, originals, materials = geometry(objects, view.rotation)
     tags = np.asarray([tag(m) for m in materials], np.uint16)[slots]
@@ -206,37 +238,53 @@ def visible(objects, view):
 
     radius = np.max(np.linalg.norm(face-center[:, None], axis=2), axis=1)*px
     active = keep & ~moving[inside]
-    sample_corner = np.full(len(face), -1, np.int8)
+    # A window surround shows all the way around a pane while its centre
+    # lies behind the glass. Remember up to four points that can be seen,
+    # as weights of the corners, for the single-colour bake of small faces.
+    spots = np.zeros((len(face), 4, 4), np.float32)
+
+    def found(i, table):
+        corners = face[i]
+        points = [w for w in table if seen(Vector(w @ corners), i)]
+        if points:
+            spots[i] = [points[k % len(points)] for k in range(4)]
+        return bool(points)
+
+    def glimpsed(i):
+        # Window grids, cornices and shopfronts can hide every regular
+        # sample without hiding the wall between them. Check the interior
+        # at staggered points before discarding a substantial polygon. A
+        # guildhall can leave no more than a strip above its plinth, and
+        # mullions at every quarter of a pane stand on all the others.
+        corners = face[i]
+        for w in SPREAD[:int(np.clip(area[i]/60, 24, len(SPREAD)))]:
+            if seen(Vector(w @ corners), i):
+                spots[i] = w
+                return True
+        return False
+
     for i in np.nonzero(active)[0]:
-        c = Vector(center[i])
-        if seen(c, i):
+        if seen(Vector(center[i]), i):
             continue
         if radius[i] >= 3 or flags[i, 0] != 0:
-            quad = [Vector(p) for p in face[i]]
             # A sash can hide all four corners and the centre of its
-            # glazing. Probe between the bars, even on a small window,
-            # and remember an exposed point for the single-colour bake.
-            if area[i] >= 9 and polys[i,2] != polys[i,3]:
-                for j,p in enumerate(quad):
-                    if seen(p.lerp(c,.5), i):
-                        sample_corner[i] = j
-                        break
-                if sample_corner[i] >= 0:
-                    continue
-            if any(seen(p.lerp(c, .03), i) for p in quad):
+            # glazing. Probe between the bars, even on a small window.
+            if area[i] >= 9 and polys[i,2] != polys[i,3] and found(i, HALFWAY):
                 continue
-            if radius[i] >= 14 and any(seen(p.lerp(c, .46), i) or
-                    seen(p.lerp(quad[j-1], .5).lerp(c, .05), i) for j,p in enumerate(quad)):
+            if found(i, CORNERS):
                 continue
-            # Window grids, cornices and shopfronts can hide every regular
-            # sample without hiding the wall between them. Check the interior
-            # at staggered points before discarding a substantial polygon.
-            if area[i] >= 640:
-                a, b, c0, d = quad
-                if any(seen(a.lerp(b, u).lerp(d.lerp(c0, u), v), i)
-                       for u, v in INTERIOR):
-                    continue
+            if radius[i] >= 14 and (found(i, WITHIN) or found(i, EDGES)):
+                continue
+            if area[i] >= 60 and glimpsed(i):
+                continue
         keep[i] = False
+    if view.site in SKIES and not view.proof:
+        # The probes above stand on both sides of the camera's path. Along the path itself there is less to
+        # see, and the walls that remain get all the texels.
+        index = np.flatnonzero(keep & static)
+        hidden = index[never_seen(face[index], polys[index,2] != polys[index,3], view)]
+        keep[hidden] = False
+        print('Never in view', len(hidden), 'of', len(index), 'faces', flush=True)
     # Filter out subpixel filigree first on very dense city models. Never
     # reduce a silhouetted hero to a regular screen mesh.
     if keep.sum() > 115000:
@@ -249,9 +297,12 @@ def visible(objects, view):
     del cast, bvh
     # Normalise the winding for baking only. Both sides remain drawable.
     normal[flip] *= -1
-    sample_corner = sample_corner[keep]
-    swap = flip & (sample_corner >= 0)
-    sample_corner[swap] = (2-sample_corner[swap])%4
+    spots = spots[keep]
+    # The fourth corner of a triangle repeats the third.
+    tri = np.all(face[:,2] == face[:,3], axis=1)
+    spots[tri,:,2] += spots[tri,:,3]
+    spots[tri,:,3] = 0
+    spots[flip,:,:3] = spots[flip,:,2::-1]
     original = originals[polys[keep]]
     shading = shading[inside][keep]
     for data in (face, flags, shading, original):
@@ -285,7 +336,7 @@ def visible(objects, view):
     density = np.array([m.get('bake_density',1.) for m in materials],np.float32)
     weight *= density[slots]
     size = extent * (ratio*weight)[:, None] * projected
-    return face, normal, shading, original, flags, slots, materials, coord / extent[:, None], size, sample_corner
+    return face, normal, shading, original, flags, slots, materials, coord / extent[:, None], size, spots
 
 
 def layout(size, view):
@@ -358,15 +409,26 @@ def receiver_material(material):
     return result
 
 
+def patches(face, spots):
+    """Weights of the four corners of a few millimetres around every spot."""
+    along = np.array([[-1,1,1,-1],[-1,-1,1,1]],np.float32)/4
+    half = np.linalg.norm(np.einsum('ij,njk->nik',along,face),axis=2)
+    reach = np.clip(.0015/np.maximum(half,1e-6),.025,.5)
+    turn = np.array([[-1,-1],[1,-1],[1,1],[-1,1]],np.float32)
+    return spots[:,:,None] + np.einsum('qi,ni,ij->nqj',turn,reach,along)[:,None]
+
+
 def bake(objects, view):
     sc = bpy.context.scene
-    face, normal, shading, original, flags, slots, materials, uv, size, corner = visible(objects, view)
+    face, normal, shading, original, flags, slots, materials, uv, size, spots = visible(objects, view)
     height, start, mapped, origins, span = layout(size, view)
     uv = origins[:, None] + uv * span[:, None]
     is_quad = np.any(face[:, 2] != face[:, 3], axis=1)
     samples = (uv[:,:3].sum(axis=1)+uv[:,3]*is_quad[:,None])/(3+is_quad[:,None])
-    exposed = (corner>=0) & ~mapped
-    samples[exposed] = .5*(samples[exposed]+uv[exposed,corner[exposed]])
+    # Each quarter of the tile looks at one of the four visible points.
+    # The packer reads the 2×2 texels where the quarters meet.
+    patched = spots.any(axis=(1,2)) & ~mapped
+    samples[patched] = origins[patched]+2
     # Keep both bilinear taps in the original 4×4 tile on pinched quads.
     low = origins[~mapped]
     samples = np.clip(np.rint(samples[~mapped]).astype(np.int32),low+1,low+3)
@@ -381,6 +443,20 @@ def bake(objects, view):
     for ob in objects:
         if ob.get('actor'):
             ob.hide_render = True
+    print('Small faces seen past their centre', int(patched.sum()), flush=True)
+    corner = patches(face[patched], spots[patched])
+    quarter = np.array([[0,0],[2,0],[0,2],[2,2]])[:,None] + [[0,0],[2,0],[2,2],[0,2]]
+
+    def split(values):
+        """Replace the patched faces by their four receivers."""
+        extra = np.einsum('nqcj,njk->nqck',corner,values[patched]).reshape(-1,4,values.shape[2])
+        return np.concatenate((values[~patched],extra))
+
+    uv = np.concatenate((uv[~patched],(origins[patched][:,None,None]+quarter).reshape(-1,4,2)))
+    face, original, shading = split(face), split(original), split(shading)
+    shading /= np.maximum(np.linalg.norm(shading,axis=2,keepdims=True),1e-8)
+    normal, slots = (np.concatenate((v[~patched],np.repeat(v[patched],4,axis=0))) for v in (normal,slots))
+    is_quad = np.concatenate((is_quad[~patched],np.ones(4*patched.sum(),bool)))
     # The receiver contributes nothing to the radiance it samples.
     xyz = face + normal[:, None]*.001
     present = np.ones((len(xyz), 4), dtype=bool)
@@ -425,19 +501,26 @@ def bake(objects, view):
     sc.cycles.use_denoising = False
     sc.render.image_settings.color_mode = 'RGB'
     sc.render.bake.use_clear = True
-    # A normal-incidence bake turns the aluminium around pipes and tanks
-    # almost flat white. Capture glossy radiance from the reference eye.
-    # The large panes of the Opera House and Hemisfèric also need the
-    # camera angle to keep the sky reflected across the glass. On the
-    # Guggenheim, this preserves the gradient across the titanium sheets.
-    if not view.city or view.site in ('oslo', 'valencia', 'bilbao', 'varna'):
-        sc.render.bake.view_from = 'ACTIVE_CAMERA'
+    # Capture glossy radiance from the reference eye, like the paintings. A bake from
+    # straight above turns the aluminium around pipes and tanks almost flat white, gives
+    # slate and copper roofs the brightness of the zenith and empties the panes of the
+    # Opera House and the Hemisfèric. The surfaces seen from the other tabs keep it.
+    sc.render.bake.view_from = 'ACTIVE_CAMERA'
     for label, frame in view.phases:
-        sc.cycles.samples = 12 if view.proof else {
-            'night': 192, 'dusk': 112, 'dawn': 96,
-        }.get(label, 64 if view.city else 112)
+        sc.cycles.samples = 12 if view.proof else (CITY_SAMPLES if view.city else SAMPLES)[label]
         sc.frame_set(frame)
-        bpy.ops.object.bake(type='COMBINED', margin=2, margin_type='EXTEND')
+        patiently(bpy.ops.object.bake, type='COMBINED', margin=2, margin_type='EXTEND')
         image.save_render(str(view.out / ('model_'+label+'.png')), scene=sc)
         print('Baked', label, flush=True)
-
+    # Where does another surface lie right in front of a chart? The packer
+    # replaces those black texels by the nearest ones that can be seen.
+    light = sc.world.light_settings
+    distance, light.distance = light.distance, .08
+    sc.cycles.samples = 32
+    patiently(bpy.ops.object.bake, type='AO', margin=0)
+    light.distance = distance
+    value = np.empty(WIDTH*height*4, np.float32)
+    image.pixels.foreach_get(value)
+    value = value.reshape(height,WIDTH,4)[::-1,:,0]
+    np.save(view.out/'cover.npy', np.rint(255*np.clip(value,0,1)).astype(np.uint8))
+    print('Baked cover', flush=True)

@@ -2,18 +2,22 @@
 
 The axes u and v run across the river and upstream. Separate spans join
 the city wall on the north bank to the Trödelmarkt island, then the island
-to the timber footbridge on the south. The Kaiserburg rises beyond the bend.
+to the timber footbridge on the south. Beyond it the river runs due east through
+the old town, between the Kaiserburg to the north and St. Lorenz to the south.
 """
 from math import atan2, hypot, radians
 from random import Random
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers, tricolour
-from city_districts import District, ridge
+from city_districts import District
 from hillside import aim_camera, foliage, key, moments
 
-pitch = 8.877
+pitch = 10.8
 sight = radians(pitch)
 distance = focus*1.298
-aim_camera(xyz(0,-distance*cos(sight),3.071+distance*sin(sight)),pitch,364)
+aim_camera(xyz(0,-distance*cos(sight),3.071+distance*sin(sight)),pitch,480)
+import backdrop as bd
+
+lens = bd.Lens()
 axis = radians(-14.622)
 north,south = -3.216,11.571
 level = -.748
@@ -22,7 +26,8 @@ warehouse = -5.591
 turm = (-3.317,6.873)
 insel = (3.298,6.861)
 tip = 5.812
-mouth = 37.313
+mouth = 17.4
+seam = 14.
 
 
 def rotate(x,y,a,u,v):
@@ -31,10 +36,6 @@ def rotate(x,y,a,u,v):
 
 def river(u,v):
     return rotate(.269,-1.946,axis,u,v)
-
-
-def local(x,d):
-    return rotate(0,0,-axis,x-.269,d+1.946)
 
 
 def place(b,label,u=0.,v=0.,z=0.,a=0.):
@@ -120,19 +121,19 @@ panes = ('cool','smoke','curtain','honey',evening,'cool',amber,'curtain',amber)
 
 
 def bend(v):
-    """The bend upstream allows the castle its own raised bank."""
-    return (.127*max(0,-v-28.)+.22*max(0,v-10.)+
-            .597*max(0,v-16.)+.279*max(0,v-24.))
+    """Above the timber bridge the river turns due east, straight away from the viewer."""
+    return .127*max(0,-v-28.)-.261*max(0,v-10.)
 
 
-def grade(x,d):
-    return -.218*max(0,d-29.987)-.193*max(0,d-35.321)
+def bank(s,v):
+    """The two quays. The southern one closes in a little beyond the timber bridge."""
+    return (south-.2*max(0,v-10.) if s>0 else north)+bend(v)
 
 
 def flow():
-    nx,ny = 106,838
+    nx,ny = 106,664
     def wave(i,j):
-        v = -130.798+(mouth+131.014)*j/ny
+        v = -115.4+(mouth+117.)*j/ny
         u = north-.221+(south-north+.442)*i/nx+bend(v)
         x,d = river(u,v)
         weight = .719+.247*sin(x*1.133+d*.673)+.124*cos(x*2.034-d*.267)
@@ -167,44 +168,46 @@ def islet(v):
     # The Henkerturm's rounded nose, boat landing and the wider island behind.
     t = min(1.,max(0.,(v-tip)/3.63))
     f = min(1.,max(0.,(v-10.)/6.778))
-    return insel[0]+bend(v)+.361*f, .786+1.17*t+.876*f
+    return insel[0]+bend(v)-.7*f, .786+1.17*t+.7*f
 
 
 def banks():
     group('06  •  Pegnitz')
     flow()
-    turns = (-28.,10.,16.,24.,mouth)
-    def terrace(a,b,c,d):
-        # Pin a row at every corner of the masonry edge so that even the
-        # outside of a bend has continuous paving behind the parapet.
-        nx = round((b-a)/1.97)
-        rows = [c]
-        for end in (*turns,d):
+    turns = (-28.,10.,mouth)
+    def terrace(s):
+        """Paving from the quay to the side of the frame, up to the first street of the kit's city."""
+        def depth(v):
+            return river(bank(s,v),v)[1]
+        # Pin a row at every corner of the masonry edge.
+        rows = [-122.]
+        for end in (*(depth(v) for v in turns if depth(v)<seam),seam):
             start = rows[-1]
-            if start>=end:
-                continue
             steps = max(1,round((end-start)/2.181))
             rows.extend(start+(end-start)*j/steps for j in range(1,steps+1))
         def p(i,j):
-            v = rows[j]
-            x,y = river(a+(b-a)*i/nx+bend(v),v)
-            return xyz(x,y,grade(x,y))
-        grid_mesh('Road bed',nx,len(rows)-1,p,paving)
-    terrace(-73.,north,-136.,54.)
-    terrace(south,66.,-136.,54.)
-    terrace(north,south,mouth,54.)
+            d = rows[j]
+            lo,hi = -140.,60.
+            for _ in range(40):
+                v = (lo+hi)*.5
+                lo,hi = (v,hi) if depth(v)<d else (lo,v)
+            x = river(bank(s,v),v)[0]
+            x0,x1 = sorted((x,s*max(lens.reach(d)+2.,41.)))
+            return xyz(x0+(x1-x0)*i/24,d,0.)
+        grid_mesh('Road bed',24,len(rows)-1,p,paving)
+    terrace(-1)
+    terrace(1)
     b = city_parts()
-    for edge in (north,south):
+    for s in (-1,1):
         for start,end in zip((-130.,*turns),turns):
             def side(t):
                 v = start+t*(end-start)
-                return edge+bend(v),v
+                return bank(s,v),v
             quay(side,round((end-start)/1.61))
             u,v = side(1.)
             b.vertical(u,v,level-.274,.054,.189,stone,n=8)
             b.vertical(u,v,-.063,.081,.227,golden,n=8)
     place(b,'Pegnitz • Eckpfeiler')
-    quay(lambda t:(north+(south-north)*t+bend(mouth),mouth),12)
     def island(i,j):
         v = tip+(mouth-tip)*j/63
         c,w = islet(v)
@@ -748,158 +751,16 @@ def henkersteg():
     wash('Henkersteg',(x-.279,y-3.221,.234),(x,y,1.231),61,3.436,'ffc688')
 
 
-fort = (4.941,26.986)
-bearing = -.149
-
-
-def burg(u,v):
-    return rotate(*fort,bearing,u,v)
-
-
-def sandstone_bluff():
-    """Successive ledges anchor the ramparts to a real outcrop over the town."""
-    b = city_parts()
-    r = Random(935)
-    rows = []
-    for z,w,d in ((-1.15,7.449,4.974),(.521,7.133,4.449),(1.072,6.663,3.674),
-                  (1.214,6.517,3.631),(1.714,6.293,3.286),(2.221,6.173,3.043)):
-        row = []
-        for i in range(54):
-            a = pi*i/27
-            def power(t):
-                return t/(.064+.936*abs(t))**.426
-            extent = r.uniform(.956,1.045)
-            row.append((w*extent*power(cos(a)),d*extent*power(sin(a)),
-                        z+r.uniform(-.144,.128)))
-        rows.append(row)
-    rings(b,rows,'Fels')
-    b.draw('Kaiserburg • Sandsteinfelsen',*fort,0.,bearing)
-    b = city_parts()
-    outline = [(-5.832,-1.543),(-3.941,-2.214),(-2.286,-2.071),
-               (-1.344,-2.763),(1.761,-2.682),(3.522,-2.429),(5.173,-1.719),
-               (5.621,.456),(5.032,1.626),(1.466,2.519),(-4.261,2.013),
-               (-5.941,1.086)]
-    rings(b,[[(x*k,y*k,z) for x,y in outline] for z,k in
-             ((.616,1.046),(2.308,1.),(2.733,1.))],stone)
-    for p,q in zip(outline,outline[1:]+outline[:1]):
-        def pt(t,z):
-            return p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,z
-        b.tube(pt(0,2.759),pt(1,2.759),.124,quoin,n=5)
-        b.tube(pt(0,2.447),pt(1,2.447),.063,golden,n=5)
-        n = round(hypot(p[0]-q[0],p[1]-q[1])/.481)
-        for j in range(n):
-            x,y,_ = pt((j+.5)/n,2.88)
-            b.block(x,y,2.853,.194,.169,.193,stone)
-    b.draw('Kaiserburg • Zwinger',*fort,0.,bearing)
-
-
-def sinwellturm():
-    b = city_parts()
-    h = 5.661
-    r = .583
-    lathe(b,0,0,[(2.368,r+.081),(3.243,r+.013),(h,r)],stone,24)
-    for z,w,k,m in ((3.084,.631,.067,quoin),(4.813,.606,.044,golden),
-                    (5.383,.619,.069,golden),(5.521,.654,.084,quoin),
-                    (5.681,.763,.087,golden),(5.763,.794,.054,dark)):
-        b.vertical(0,0,z-.5*k,z+.5*k,w,m,n=24)
-    for j in range(16):
-        a = pi*j/8
-        def p(v,w):
-            return v*cos(a),v*sin(a),w
-        b.tube(p(.541,5.353),p(.684,5.569),.048,quoin,.079,n=5)
-        b.tube(p(.673,5.561),p(.659,5.688),.094,stone,n=6)
-        if j%2:
-            b.tube(p(.568,4.17+.16*sin(3*a)),p(.569,4.389+.16*sin(3*a)),
-                   .039,dark,n=5)
-    lathe(b,0,0,[(5.779,.807),(6.014,.456)],fired,16)
-    lathe(b,0,0,[(5.993,.451),(6.352,.441)],plaster,12)
-    for i in range(12):
-        a = i*pi/6
-        x,y = cos(a)*.431,sin(a)*.431
-        b.vertical(x,y,6.071,6.247,.061,dark if i%4 else 'honey',n=6)
-    lathe(b,0,0,[(6.336,.517),(6.411,.501),(6.824,.071)],tiles,12)
-    for j in range(12):
-        a = j*pi/6
-        b.tube((.504*cos(a),.504*sin(a),6.413),(.068*cos(a),.068*sin(a),6.828),
-               .014,fired,n=4)
-    finial(b,0,0,6.773,.327)
-    imperial.finish(b,*burg(3.81,-.313),0.,bearing)
-
-
-def house_of_stone(x,y,w,d,h,rise,count,body,*,framed=False):
-    b = city_parts()
-    top = 2.494+h
-    b.block(0,0,top*.5+1.225,w,d,top-2.449,body)
-    if framed:
-        b.block(0,0,top-.484,w+.149,d+.162,.969,plaster)
-        frame_course(b,w+.091,top-.884,.833,-d*.5-.093,count,1,rich=False)
-        b.block(0,0,top-.944,w+.119,d+.197,.109,beam)
-    for j in range(count):
-        x0 = w*((j+.5)/count-.5)
-        for i in range(2-int(framed)):
-            z = top-.703-i*.774-int(framed)*.841
-            opening(b,x0,-d*.5,z,.271,.412,panes[(j*3+i)%9],frame=stone,bars=1,rows=1)
-    for s in (-1,1):
-        b.block(w*.5*s,0,top-.661,.063,d+.05,.116,golden)
-        for j in range(3):
-            y0 = d*(j-1)*.311
-            b.block(s*(w*.5+.014),y0,top-.446,.046,.163,.321,dark)
-    b.block(0,0,top,w+.177,d+.177,.133,dark)
-    r = [(u,v,z) for u in (-w*.5-.046,w*.5+.046)
-         for v,z in ((-d*.5-.118,top),(0,top+rise),(d*.5+.118,top))]
-    b.add(r,[(0,3,4,1),(1,4,5,2)],fired)
-    b.add(r,[(0,1,2),(3,5,4)],body)
-    b.tube(r[1],r[4],.056,tiles,n=6)
-    for j in range(2):
-        x0 = w*(j-.5)*.593
-        # The lower flashing follows the rear slope down below the ridge.
-        # Keep the visible masonry separate from the embedded footing.
-        b.block(x0,.136,top+rise-.165,.213,.241,.24,stone)
-        b.block(x0,.136,top+rise+.11375,.213,.241,.3175,stone)
-        b.block(x0,.136,top+rise+.311,.254,.273,.077,quoin)
-    imperial.finish(b,*burg(x,y),0,bearing)
-
-
-def kaiserburg():
-    group('12  •  Kaiserburg')
-    sandstone_bluff()
-    sinwellturm()
-    house_of_stone(-4.189,.116,2.106,2.171,2.723,.831,3,stone)
-    house_of_stone(-1.298,-.626,3.467,1.954,2.121,1.031,5,golden,framed=True)
-    house_of_stone(1.606,-.049,2.136,1.673,1.824,.917,3,quoin)
-    b = city_parts()
-    x,y = burg(-4.436,.129)
-    b.vertical(0,0,5.794,6.901,.023,iron,.014,n=5)
-    egg(b,0,0,6.903,.061,.079,gilt)
-    b.draw('Kaiserburg • Fahnenmast',x,y,0.)
-    tricolour('Franken',x,y,6.786,.677,('ae2224','white'),-.08)
-    wash('Kaiserburg',(*local(*burg(-1.032,-5.719)),3.217),
-         (*local(*burg(-1.174,-1.538)),4.282),183,3.876,'ffd486')
-
-
-surface('Fels','b36c51',.79,texture=('754737',(2.98,4.117,7.607),.097))
-imperial = District('Kaiserburg • Burggebäude',164,.151)
-
-
 facades = ('cream','stone','white','sandstone','white','rose',
            'redbrick','brick','terracotta','cream','ochre','white')
 roofs = ('tile','tile','redtile','tile','slate','redtile','tile','zinc')
 streets = [District(label,27+141*i,haze) for i,(label,haze) in enumerate((
-    ('Unschlittplatz',.014),('Kreuzgasse',.061),('Trödelmarkt',.139),
-    ('Sebalder Altstadt',.227),('Burgviertel',.331),('Nordstadt',.437)))]
+    ('Unschlittplatz',0.),('Kreuzgasse',.02),('Trödelmarkt',.045)))]
 
 
-def in_bluff(x,d,w,dep,a):
-    u,v = rotate(0,0,-bearing,x-fort[0],d-fort[1])
-    c,s = abs(cos(a-bearing)),abs(sin(a-bearing))
-    return abs(u)<7.326+.5*(c*w+s*dep) and abs(v)<4.483+.5*(c*dep+s*w)
-
-
-def street_house(r,u,v,w,depth,*,a=0.,edge=False):
+def street_house(r,u,v,w,depth,*,a=0.,edge=False,limit=4.234):
     x,d = river(u,v)
-    if abs(x)>38.974 or d>43.417 or d< -116.813:
-        return
-    if in_bluff(x,d,w,depth,axis+a):
+    if abs(x)>38.974 or d< -116.813:
         return
     row = sum(d>t for t in (-7.812,4.162,11.661,17.886,26.431))
     stories = r.choice((2,3,3,4))
@@ -907,13 +768,10 @@ def street_house(r,u,v,w,depth,*,a=0.,edge=False):
     rise = r.uniform(.894,1.427)*height
     h = height*stories
     if d>5.49:
-        # Rooftops layer below the wooded wall, then subside into the haze.
-        limit = 4.234-.093*max(0.,d-16.)
         h = min(h,max(1.067,limit-rise))
     m = r.choice(facades)
     roof = r.choice(roofs)
-    z = grade(x,d+.523*hypot(w,depth))-.051
-    h += grade(x,d)-z
+    h += .051
     bays = max(3,round(w/.786))
     style = r.choice(('front','front','gable','hip'))
     chimneys = r.choice((1,1,2)) if row<4 else r.randrange(2)
@@ -929,48 +787,30 @@ def street_house(r,u,v,w,depth,*,a=0.,edge=False):
         elif v< -28.:
             h *= .764
             rise *= .933
-    if 5.8<x<8.5 and 11.<d<20.:
-        h *= .729
-    streets[row].house(x,d,z,w,depth,h,stories,m,roof,axis+a,style=style,
-                       rise=rise,bays=bays,dormers=row<3,chimneys=chimneys)
+    if d+.4*depth>seam:
+        return
+    streets[min(row,2)].house(x,d,-.051,w,depth,h,stories,m,roof,axis+a,style=style,
+                              rise=rise,bays=bays,dormers=row<3,chimneys=chimneys)
     if edge:
-        streetside(u,v,z,w,depth,h,stories,bays,rise,a,style)
+        streetside(u,v,-.051,w,depth,h,stories,bays,rise,a,style)
 
 
 def old_town():
-    group('13  •  Nürnberger Land')
-    ridge('Sebalder Reichswald',173,76.731,-4.616,.641,.727,
-          ('657476','667875'),trees=274)
-    ridge('Lorenzer Reichswald',251,56.444,-2.423,.491,.558,
-          ('4f6142','705a39'),trees=245)
+    """The last rows in full detail. The kit's city takes over behind them."""
+    group('13  •  Trödelmarkt')
     r = Random(7273)
-    for i in range(10):
+    for i in range(5):
         v = 10.914+3.81*i
-        intervals = [(-52.618,north+bend(v-1.637)-.491),
-                     (south+bend(v+1.641)+.462,43.697)]
-        if v>40.7:
-            intervals = [(-52.618,43.697)]
-        for start,beyond in intervals:
+        for start,beyond in ((-52.618,bank(-1,v+1.637)-.491),(bank(1,v-1.641)+.462,43.697)):
             u = start+r.uniform(.104,.797)
             while u+1.523<beyond:
                 width = min(beyond-u,r.uniform(1.727,3.448))
                 depth = r.uniform(2.071,3.064)
-                x,y = u+.5*width,v+r.uniform(-.084,.09)
-                if abs(x+21.42)>4.973 or abs(y-17.53)>4.417:
-                    street_house(r,x,y,width,depth)
+                street_house(r,u+.5*width,v+r.uniform(-.084,.09),width,depth)
                 u += width+r.choice((.193,.173,.208,.436,.719))
-    # The island tapers into the upstream bend. Houses follow its changing
-    # bearing rather than standing in a row across one of the two channels.
-    for j,(v,w,dep,t) in enumerate(((11.281,2.237,2.313,-.187),
-                                    (14.599,2.883,3.068,-.191),
-                                    (18.262,2.741,2.803,-.636),
-                                    (21.491,3.133,3.522,-.657),
-                                    (24.96,2.861,3.287,-.747),
-                                    (28.536,3.051,3.673,-.781),
-                                    (32.208,2.776,3.781,-.815),
-                                    (35.257,2.487,2.834,-.822))):
-        u,_ = islet(v)
-        street_house(r,u,v,w,dep,a=t,edge=j<3)
+    # Low roofs on the island, so that the town shows above them.
+    for v,w,dep in ((11.281,2.237,2.313),(14.599,2.883,2.568)):
+        street_house(r,islet(v)[0],v,w,dep,a=-.187,edge=True,limit=3.1)
 
 
 def blocks():
@@ -1057,30 +897,6 @@ def streetside(u,v,z,w,dep,h,stories,bays,rise,a,style):
                 brace(b,s*w*.339,-y+.037,h,s*w*.099,h+rise*.738,.071,.102,wood)
             b.block(0,-y+.038,h+.981*rise*.5,.081,.091,rise,wood)
     place(b,'Kreuzgasse • Streben',u,v,z,a)
-
-
-def sebald():
-    """The paired spires and deep, steep nave in the west of the frame."""
-    x,d = river(-21.42,17.53)
-    z = grade(x,d+2.341)
-    b = city_parts()
-    b.block(0,0,1.314,3.732,4.689,3.034,stone)
-    b.block(0,0,2.68,2.371,4.738,2.916,quoin)
-    top = [(u,v,h) for v in (-2.643,2.643)
-           for u,h in ((-1.374,4.086),(1.374,4.086),(0,5.272))]
-    b.add(top,[(0,1,2),(5,4,3)],stone)
-    b.add(top,[(1,4,5,2),(0,2,5,3)],fired)
-    for s in (-1,1):
-        x0 = s*1.151
-        b.block(x0,-2.272,2.167,1.063,.987,5.271,stone)
-        for j in range(3):
-            y = 3.33+j*.616
-            b.block(x0,-2.272,y,1.126,1.093,.104,golden)
-            for k in (-1,1):
-                arch(b,x0+k*.184,-2.797,y+.068,.204,.452,.11,dark,5)
-        lathe(b,x0,-2.272,[(4.791,.857),(5.187,.563),(6.843,.041)],'slate',8)
-        finial(b,x0,-2.272,6.667,.464)
-    streets[3].finish(b,x,d,z,axis+.319)
 
 
 main_span = -25.879
@@ -1213,7 +1029,7 @@ def tree(u,v,h,kind='lime',detail=1,*,z=None):
     r = Random(round(u*1127+v*1213))
     b,c = city_parts(),city_parts()
     if z is None:
-        z = grade(*river(u,v))
+        z = 0.
     trunk = Vector((.027*h,-.011*h,.353*h))
     b.tube((0,0,-.059),trunk,.043*h,bark,.024*h,n=8)
     c.tube(trunk,trunk+Vector((-.052*h,.046*h,.431*h)),.022*h,bark,.006*h,n=6)
@@ -1283,24 +1099,9 @@ def tree_rows():
                        (15.443,.704,3.866,'oak'),(13.012,6.637,3.121,'lime'),
                        (16.583,5.713,3.547,'elm'),(4.851,9.493,2.218,'lime')):
         tree(u,v,h,kind,2)
-    for u,v,h in ((-33.63,8.998,4.313),(-27.929,8.935,4.711),
-                  (-26.162,14.047,3.673),(-24.364,16.066,3.787),
-                  (-19.852,13.626,3.812),(-18.201,18.191,3.986),
-                  (-14.035,8.167,4.74),(-10.154,8.146,4.986),
-                  (-3.739,11.67,4.633),(-.268,19.769,3.342),
-                  (2.014,21.914,3.431),(5.059,25.406,3.711),
-                  (6.326,27.173,3.491),(8.589,28.656,3.778),
-                  (15.824,17.508,4.282),(18.453,21.294,3.484),
-                  (22.113,25.091,3.972),(25.983,28.888,3.728)):
+    for u,v,h in ((-33.63,8.998,3.713),(-19.852,10.626,3.112),(-14.035,8.167,3.74),
+                  (15.824,14.508,3.282),(22.113,15.091,3.272)):
         tree(u,v,h,'distant',1)
-    # The ledge follows the curtain wall, with a gap above the stone arches.
-    for u,v,h,z in ((-5.937,-2.849,1.813,1.024),(-5.099,-3.427,2.121,.733),
-                    (-3.541,-3.656,1.981,.834),(-2.189,-3.281,2.132,1.017),
-                    (-.834,-3.497,1.866,.971),(.686,-3.611,2.063,.794),
-                    (2.341,-3.427,1.476,.867),(3.736,-3.261,1.839,.731),
-                    (4.948,-2.929,2.241,.861),(6.177,-1.854,2.397,.913),
-                    (6.476,-.467,2.017,1.052)):
-        tree(*local(*burg(u,v)),h,'lime' if u<1 else 'oak',1,z=z-.387)
     for i,v in enumerate((-13.169,-16.614,-32.617,-36.741,-47.494,
                           -51.734,-65.829,-74.491,-92.716)):
         u = south+bend(v)+4.641
@@ -1509,8 +1310,433 @@ def sunday():
               scale=.548)
     wash('Marktlicht',(-7.416,-11.146,2.976),(-7.013,-9.334,.498),29,2.416)
     wash('Am Steg',(9.613,3.734,.414),(9.996,4.877,1.449),27,2.413,'ffbc71')
-    wash('St. Sebald',(-20.197,13.251,4.117),(-21.391,17.477,4.876),
-         109,4.011,'ffd89c')
+
+
+surface('Fels','b36c51',.79,texture=('754737',(2.98,4.117,7.607),.097))
+town = bd.City('Nürnberg',1050,near=seam,far=118.,start=12.9,top=.42,level=-.03,turn=-.23,shrink=.38,
+               cell=(9.2,7.8),storey=.68,pitch=.48,street=.55,haze=(.03,.52),paint=64.)
+burgsand,light_sand,ziegel = 'b98d6a','d8b48c','a24c33'
+
+
+def spot(u,d):
+    """The place at depth d that appears u metres right of the middle of the frame."""
+    return u/lens.scale(d,town.ground(0,d)),d
+
+
+fort,bearing,size = spot(-8.6,50.),.08,.66
+
+
+def aloft(u,v,z):
+    """A point of the castle, built at the scale of the riverside, in the shrunken distance."""
+    return *rotate(*fort,bearing,size*u,size*v),lens.at(0,.372,fort[1])[1]+(z-7.1)*size
+
+
+def on_the_rock(b,u=0.,v=0.,*,flood=.3):
+    b.vs = [tuple(size*q for q in p) for p in b.vs]
+    bd.put(b,'Kaiserburg',*aloft(u,v,0.),bearing,haze=.13,flood=flood)
+
+
+def sandstone_bluff():
+    """Successive ledges anchor the ramparts to a real outcrop over the town."""
+    b = city_parts()
+    r = Random(935)
+    rows = []
+    for z,w,d in ((-2.4,11.2,5.9),(.2,10.5,4.9),(1.072,9.8,4.),(1.3,9.4,3.7),(1.9,9.1,3.3),(2.3,8.9,3.1)):
+        row = []
+        for i in range(54):
+            a = pi*i/27
+            def power(t):
+                return t/(.064+.936*abs(t))**.426
+            extent = r.uniform(.956,1.045)
+            row.append((2.8+w*extent*power(cos(a)),d*extent*power(sin(a)),z+r.uniform(-.144,.128)))
+        rows.append(row)
+    rings(b,rows,'Fels')
+    on_the_rock(b,flood=.12)
+    for i in range(74):
+        k,j,t = r.choice((0,0,0,1,2)),r.randrange(28,53),r.random()
+        x,d,z = aloft(*(p+(q-p)*t for p,q in zip(rows[k][j],rows[k+1][j])))
+        town.tree(x,d,r.uniform(.26,.46),z-.12)
+    b = city_parts()
+    outline = [(-5.832,-1.543),(-3.941,-2.214),(-2.286,-2.071),(-1.344,-2.763),(1.761,-2.682),
+               (3.522,-2.429),(5.173,-1.919),(7.4,-2.1),(10.6,-1.8),(11.6,-.6),(11.5,1.5),(5.032,1.926),
+               (1.466,2.519),(-4.261,2.013),(-5.941,1.086)]
+    rings(b,[[(x*k,y*k,z) for x,y in outline] for z,k in ((.616,1.046),(2.308,1.),(2.733,1.))],stone)
+    for p,q in zip(outline,outline[1:]+outline[:1]):
+        def pt(t,z):
+            return p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,z
+        b.tube(pt(0,2.759),pt(1,2.759),.124,quoin,n=5)
+        n = round(hypot(p[0]-q[0],p[1]-q[1])/.481)
+        for j in range(n):
+            x,y,_ = pt((j+.5)/n,2.88)
+            b.block(x,y,2.853,.194,.169,.193,stone)
+    on_the_rock(b)
+
+
+def sinwellturm():
+    """The round keep: rough blocks below, a watchman's room with a pointed cap since the 1560s."""
+    b = city_parts()
+    h,r = 5.661,.583
+    lathe(b,0,0,[(2.368,r+.081),(3.243,r+.013),(h,r)],stone,20)
+    for z,w,k,m in ((3.084,.631,.067,quoin),(4.813,.606,.044,golden),
+                    (5.383,.619,.069,golden),(5.521,.654,.084,quoin),
+                    (5.681,.763,.087,golden),(5.763,.794,.054,dark)):
+        b.vertical(0,0,z-.5*k,z+.5*k,w,m,n=20)
+    for j in range(16):
+        a = pi*j/8
+        def p(v,w):
+            return v*cos(a),v*sin(a),w
+        b.tube(p(.541,5.353),p(.684,5.569),.048,quoin,.079,n=5)
+        if j%2:
+            b.tube(p(.568,4.17+.16*sin(3*a)),p(.569,4.389+.16*sin(3*a)),.039,dark,n=5)
+    lathe(b,0,0,[(5.779,.807),(6.014,.456)],fired,16)
+    lathe(b,0,0,[(5.993,.451),(6.352,.441)],plaster,12)
+    for i in range(12):
+        a = i*pi/6
+        b.vertical(cos(a)*.431,sin(a)*.431,6.071,6.247,.061,dark if i%4 else 'honey',n=6)
+    lathe(b,0,0,[(6.336,.517),(6.411,.501),(6.824,.071)],tiles,12)
+    finial(b,0,0,6.773,.327)
+    on_the_rock(b,3.81,-.313,flood=.45)
+
+
+def house_of_stone(x,y,w,d,h,rise,count,body,*,framed=False,lofts=0):
+    """A range of the castle. lofts adds rows of hatches in a tall roof."""
+    b = city_parts()
+    top = 2.494+h
+    b.block(0,0,top*.5+1.225,w,d,top-2.449,body)
+    if framed:
+        b.block(0,0,top-.484,w+.149,d+.162,.969,plaster)
+        frame_course(b,w+.091,top-.884,.833,-d*.5-.093,count,1,rich=False)
+        b.block(0,0,top-.944,w+.119,d+.197,.109,beam)
+    for j in range(count):
+        x0 = w*((j+.5)/count-.5)
+        for i in range(2-int(framed)):
+            z = top-.703-i*.774-int(framed)*.841
+            opening(b,x0,-d*.5,z,.271,.412,panes[(j*3+i)%9],frame=stone,bars=1,rows=1)
+    b.block(0,0,top,w+.177,d+.177,.133,dark)
+    r = [(u,v,z) for u in (-w*.5-.046,w*.5+.046)
+         for v,z in ((-d*.5-.118,top),(0,top+rise),(d*.5+.118,top))]
+    b.add(r,[(0,3,4,1),(1,4,5,2)],fired)
+    b.add(r,[(0,1,2),(3,5,4)],body)
+    b.tube(r[1],r[4],.056,tiles,n=6)
+    for k in range(lofts):
+        t = (k+.55)/(lofts+.35)
+        for j in range(count-k%2):
+            x0 = w*((j+.5)/(count-k%2)-.5)*.95
+            b.block(x0,-(d*.5+.118)*(1-t),top+rise*t+.04,.19,.24,.21,dark)
+            b.block(x0,-(d*.5+.118)*(1-t)-.03,top+rise*t+.17,.27,.34,.05,tiles)
+    on_the_rock(b,x,y)
+
+
+def turrets():
+    """Heidenturm over the double chapel, the pentagonal tower, and Luginsland with its four oriels."""
+    b = city_parts()
+    bd._square(b,-2.25,.5,[(2.4,1.),(6.05,.96)],stone)
+    for z in (4.3,5.3,6.02):
+        b.block(-2.25,.5,z,1.05,1.05,.08,golden)
+    for k in range(4):
+        for u in (-.19,.19):
+            bd._pane(b,-2.25,.5,k*pi/2,.49,u,5.42,.19,.42,shade,True)
+    bd._square(b,-2.25,.5,[(6.04,1.16),(6.98,.03)],fired)
+    lathe(b,5.95,.35,[(2.4,.72),(4.65,.7)],stone,5,.3)
+    lathe(b,5.95,.35,[(4.65,.7),(5.5,.7)],quoin,5,.3)
+    lathe(b,5.95,.35,[(5.48,.84),(6.5,.03)],fired,5,.3)
+    x,y,w = 10.55,.2,1.12
+    bd._square(b,x,y,[(2.4,w),(6.,w)],golden)
+    for z in (3.6,4.8,5.94):
+        b.block(x,y,z,w*1.06,w*1.06,.08,stone)
+    for k in range(4):
+        for z in (3.9,5.1):
+            for u in (-.22,.22):
+                bd._pane(b,x,y,k*pi/2,w*.5+.012,u,z,.17,.42,shade)
+        q = bd._turned(x,y,k*pi/2,w*.5,w*.5)
+        lathe(b,*q,[(5.35,.05),(5.6,.21),(6.15,.21)],golden,8)
+        lathe(b,*q,[(6.13,.26),(6.72,.01)],tiles,8)
+    bd._square(b,x,y,[(5.98,w*1.05),(7.45,.03)],tiles)
+    on_the_rock(b)
+
+
+def kaiserburg():
+    group('12  •  Kaiserburg')
+    town.hill(*fort,11.,1.3,9.)
+    town.reserve(*rotate(*fort,bearing,1.8,-1.6),15.4,10.4,bearing)
+    sandstone_bluff()
+    sinwellturm()
+    turrets()
+    house_of_stone(-4.289,.116,2.706,2.171,2.523,1.131,4,stone)
+    house_of_stone(-.498,-.526,2.467,1.954,2.121,1.031,4,golden,framed=True)
+    house_of_stone(1.806,-.049,2.036,1.673,1.624,.917,3,quoin)
+    house_of_stone(7.95,.25,3.9,2.,1.75,1.9,8,golden,lofts=4)
+    x,d,z = aloft(-4.4,0.,5.9)
+    b = city_parts()
+    b.vertical(0,0,z,z+.86,.03,iron,.02,n=5)
+    b.draw('Kaiserburg • Fahnenmast',x,d,0.)
+    tricolour('Franken',x,d,z+.79,.6,('ae2224','white'),-.08)
+
+
+def twin_towers(b,x,w,top,h,spire,storeys,body,trim,cap):
+    """A pair of square west towers with an octagon and a pointed helm each."""
+    for s in (-1,1):
+        bd._shaft(b,s*x,0,0,top,w,body,trim,storeys,pointed=True)
+        b.block(s*x,0,top+.02*h,w*1.16,w*1.16,.022*h,trim)
+        lathe(b,s*x,0,[(top,.47*w),(spire,.47*w)],body,8,pi/8)
+        for k in range(8):
+            bd._pane(b,s*x,0,k*pi/4,.45*w,0,top+.03*h,.17*w,(spire-top)*.7,'cool',True)
+        lathe(b,s*x,0,[(spire,.56*w),(spire+.1*(h-spire),.42*w),(h-.05,.02*w)],cap,8,pi/8)
+        b.tube((s*x,0,h-.1),(s*x,0,h+.1),.02,gilt,n=4)
+
+
+def lorenz():
+    """St. Lorenz: the great rose between two towers of 81 m, and a hall choir taller than the nave."""
+    b = city_parts()
+    twin_towers(b,.87,.84,4.55,6.6,5.05,6,burgsand,light_sand,copper)
+    b.block(0,.06,1.42,.96,.62,2.84,burgsand)
+    bd._pane(b,0,0,0,.27,0,0,.6,1.22,shade,True)
+    bd._pane(b,0,0,0,.3,0,.02,.36,.84,'honey',True)
+    rose = [(.37*cos(i*pi/8),-.262,1.98+.37*sin(i*pi/8)) for i in range(16)]
+    b.face(rose,'honey')
+    archivolt(b,0,-.31,1.98,.33,.33,.09,.1,light_sand,16,0,2*pi)
+    for i in range(8):
+        a = i*pi/4
+        b.tube((0,-.28,1.98),(.34*cos(a),-.28,1.98+.34*sin(a)),.016,light_sand,n=4)
+    polygon(b,[(-.52,2.8),(.52,2.8),(0,4.05)],-.2,.12,light_sand)
+    for x,h in ((-.24,.34),(0,.78),(.24,.34)):
+        bd._pane(b,x,0,0,.21,0,2.92,.15,h,shade,True)
+    # Lean-to aisles, the nave above them and the choir at the far end.
+    b.block(0,1.9,.62,2.3,3.2,1.24,burgsand)
+    b.block(0,1.9,1.1,1.42,3.2,2.2,burgsand)
+    for s in (-1,1):
+        q = [(s*1.2,.3,1.2),(s*1.2,3.5,1.2),(s*.7,3.5,1.72),(s*.7,.3,1.72)]
+        b.face(q if s>0 else q[::-1],ziegel)
+        for i in range(5):
+            y = .72+.62*i
+            bd._pane(b,0,0,s*pi/2,1.155,s*y,.3,.27,.7,'cool',True)
+            bd._pane(b,0,0,s*pi/2,.715,s*y,1.74,.24,.38,'cool',True)
+            b.block(s*1.2,y+.31,.68,.2,.12,1.36,light_sand)
+    b.add([(u,y,z) for y in (.2,3.6) for u,z in ((-.8,2.16),(.8,2.16),(0,3.5))],[(1,4,5,2),(0,2,5,3)],ziegel)
+    b.block(0,4.6,1.05,2.2,2.1,2.1,burgsand)
+    lathe(b,0,5.6,[(0,1.1),(2.1,1.1)],burgsand,10)
+    for s in (-1,1):
+        for i in range(4):
+            bd._pane(b,0,0,s*pi/2,1.105,s*(3.86+.5*i),.4,.28,1.4,'cool',True)
+    frieze(b,0,4.85,[(2.06,2.44,2.9),(3.75,.12,1.5)],ziegel)
+    lathe(b,0,3.75,[(3.4,.1),(3.75,.1),(4.25,.01)],copper,6)
+    return b
+
+
+def sebald_church():
+    """St. Sebald: slim towers beside the west choir, a low nave and the colossal roof of the hall choir."""
+    b = city_parts()
+    twin_towers(b,.7,.6,3.7,5.2,3.95,5,burgsand,light_sand,copper)
+    lathe(b,0,-.12,[(0,.44),(1.6,.44)],burgsand,8,pi/8)
+    lathe(b,0,-.12,[(1.56,.52),(2.4,.02)],ziegel,8,pi/8)
+    for k in (-1,0,1):
+        bd._pane(b,0,-.12,k*pi/4,.41,0,.5,.17,.86,'honey',True)
+    b.block(0,1.2,.66,1.9,2.,1.32,burgsand)
+    b.add([(u,y,z) for y in (.2,2.3) for u,z in ((-1.,1.3),(1.,1.3),(0,2.35))],[(1,4,5,2),(0,2,5,3)],ziegel)
+    b.block(0,3.1,.95,2.2,1.9,1.9,burgsand)
+    lathe(b,0,4.,[(0,1.1),(1.9,1.1)],burgsand,10)
+    for s in (-1,1):
+        for i in range(3):
+            bd._pane(b,0,0,s*pi/2,.955,s*(.6+.55*i),.35,.24,.7,'cool',True)
+            bd._pane(b,0,0,s*pi/2,1.105,s*(2.45+.6*i),.35,.3,1.3,'cool',True)
+    frieze(b,0,3.35,[(1.86,2.42,3.),(3.75,.12,1.5)],ziegel)
+    return b
+
+
+def frauenkirche():
+    """Our Lady on the main market: a cube with a stepped gable full of niches and pinnacles."""
+    b = city_parts()
+    b.block(0,0,.85,2.1,2.1,1.7,burgsand)
+    b.add([(u,y,z) for y in (-.98,1.05) for u,z in ((-1.12,1.66),(1.12,1.66),(0,3.1))],[(1,4,5,2),(0,2,5,3)],ziegel)
+    b.block(0,1.7,.75,1.2,1.4,1.5,burgsand)
+    frieze(b,0,1.75,[(1.48,1.36,1.6),(2.6,.06,.7)],ziegel)
+    for i in range(6):
+        w = 2.14*(1-i/6.4)
+        b.block(0,-1.02,1.7+.25*(i+.5),w,.2,.25,light_sand)
+        for s in (-1,1):
+            lathe(b,s*(w*.5-.05),-1.02,[(1.95+.25*i,.07),(2.12+.25*i,.06),(2.28+.25*i,.004)],light_sand,4,pi/4)
+        n = 7-i
+        for j in range(n):
+            bd._pane(b,0,0,0,1.125,(j-(n-1)/2)*w/n,1.74+.25*i,.11,.19,dark,True)
+    lathe(b,0,-1.,[(3.1,.17),(3.62,.17)],light_sand,8)
+    for k in range(8):
+        bd._pane(b,0,-1.,k*pi/4,.16,0,3.2,.08,.3,shade,True)
+    lathe(b,0,-1.,[(3.6,.21),(4.05,.01)],copper,8)
+    # The porch carries St. Michael's choir and the clock with the little electors.
+    b.block(0,-1.34,.42,.94,.6,.84,light_sand)
+    bd._pane(b,0,0,0,1.65,0,0,.44,.68,shade,True)
+    lathe(b,0,-1.3,[(.84,.4),(1.62,.4)],burgsand,8,pi/8)
+    lathe(b,0,-1.3,[(1.6,.46),(1.95,.02)],ziegel,8,pi/8)
+    for k in (-1,0,1):
+        bd._pane(b,0,-1.3,k*pi/4,.372,0,.94,.17,.56,'honey',True)
+    for s in (-1,1):
+        bd._pane(b,0,0,0,1.056,s*.76,.5,.26,.95,'cool',True)
+        for i in range(3):
+            bd._pane(b,0,0,s*pi/2,1.056,s*(-.62+.62*i),.4,.28,1.05,'cool',True)
+    return b
+
+
+def spital():
+    """Heilig-Geist-Spital, half of it on two arches over the water."""
+    b = city_parts()
+    for x in (-.95,.95):
+        vault(b,x,.72,1.5,-.35,.62,.5,band=.12,count=8)
+    b.block(0,0,1.06,3.8,1.5,1.12,golden)
+    b.block(0,0,.5,3.9,1.6,.09,stone)
+    b.block(0,0,1.62,3.94,1.64,.08,stone)
+    b.add([(x,y,z) for x in (-2.02,2.02) for y,z in ((-.86,1.62),(.86,1.62),(0,2.85))],[(0,3,5,2),(4,1,2,5)],ziegel)
+    b.add([(x,y,z) for x in (-1.9,1.9) for y,z in ((-.75,1.62),(.75,1.62),(0,2.74))],[(0,2,1),(3,4,5)],golden)
+    for i in range(9):
+        for z in (.66,1.16):
+            bd._pane(b,0,0,0,.757,(i-4)*.41,z,.17,.3,panes[(4*i+int(9*z))%9])
+    for i in range(5):
+        b.block((i-2)*.74,-.52,2.12,.26,.34,.3,plaster)
+        b.block((i-2)*.74,-.52,2.31,.34,.44,.07,tiles)
+        bd._pane(b,(i-2)*.74,-.52,0,.176,0,2.02,.13,.17,panes[2*i])
+    lathe(b,0,-.8,[(.3,.12),(.62,.28),(1.75,.28)],golden,8,pi/8)
+    lathe(b,0,-.8,[(1.72,.34),(2.35,.01)],tiles,8,pi/8)
+    return b
+
+
+def gate_tower(h):
+    """One of the four fat round towers at the gates, cased in ashlar about 1556 to carry guns."""
+    b = city_parts()
+    r = .19*h
+    lathe(b,0,0,[(0,1.1*r),(.14*h,1.04*r),(.7*h,.96*r)],burgsand,18)
+    for z,k in ((.15,1.09),(.42,1.05),(.69,1.1)):
+        lathe(b,0,0,[(z*h,k*r),((z+.025)*h,k*r)],light_sand,18)
+    lathe(b,0,0,[(.7*h,1.02*r),(.84*h,1.02*r)],burgsand,18)
+    for k in range(10):
+        bd._pane(b,0,0,k*pi/5,1.01*r,0,.735*h,.22*r,.07*h,shade)
+        if k%2:
+            bd._pane(b,0,0,k*pi/5,r,0,.5*h,.12*r,.08*h,shade)
+    lathe(b,0,0,[(.83*h,1.2*r),(.95*h,.24*r)],ziegel,18)
+    lathe(b,0,0,[(.945*h,.2*r),(.975*h,.2*r)],plaster,8)
+    lathe(b,0,0,[(.972*h,.27*r),(1.03*h,.01*r)],ziegel,8)
+    return b
+
+
+def mauthalle():
+    """The old granary by the gate: two storeys of sandstone under a roof with five more."""
+    b = city_parts()
+    b.block(0,0,.55,4.4,1.8,1.1,golden)
+    b.block(0,0,1.1,4.52,1.92,.08,stone)
+    b.add([(x,y,z) for x in (-2.24,2.24) for y,z in ((-.98,1.1),(.98,1.1),(0,3.2))],[(0,3,5,2),(4,1,2,5)],ziegel)
+    b.add([(x,y,z) for x in (-2.2,2.2) for y,z in ((-.9,1.1),(.9,1.1),(0,3.1))],[(0,2,1),(3,4,5)],light_sand)
+    for i in range(11):
+        for z in (.12,.62):
+            bd._pane(b,0,0,0,.907,(i-5)*.39,z,.18,.32,panes[(4*i+int(9*z))%9])
+    for k in range(5):
+        t = (k+.5)/5.4
+        n = 10-k%2
+        for i in range(n):
+            b.block((i-(n-1)/2)*.42,-.98*(1-t),1.13+2.1*t,.16,.22,.17,dark)
+            b.block((i-(n-1)/2)*.42,-.98*(1-t)-.03,1.23+2.1*t,.24,.3,.04,tiles)
+    return b
+
+
+def market():
+    """The main market: rows of red and white awnings and the gilded spire of the Beautiful Fountain."""
+    b = city_parts()
+    r = Random(1396)
+    for j in range(3):
+        for i in range(5):
+            x,y,m = .72*(i-2),.86*(j-1),r.choice((red,'f0e4d2',red,'c9702f'))
+            b.block(x,y,.22,.46,.28,.3,boards)
+            b.add([(x+u,y+v,z) for u in (-.29,.29) for v,z in ((-.27,.42),(.27,.42),(0,.62))],
+                  [(0,3,5,2),(4,1,2,5),(0,2,1),(3,4,5)],m)
+    lathe(b,-1.9,-1.6,[(0,.36),(.2,.36)],golden,8)
+    for z,k in ((.2,.2),(.66,.15),(1.06,.1)):
+        lathe(b,-1.9,-1.6,[(z,k),(z+.42,.86*k),(z+.46,1.2*k),(z+.5,.6*k)],light_sand,8)
+    lathe(b,-1.9,-1.6,[(1.54,.06),(1.95,.005)],gilt,6)
+    return b
+
+
+def crossing(d,arches):
+    """An old stone bridge over the far river, its deck level with the quays."""
+    x,width = upstream(d)
+    b = city_parts()
+    span = (width+.3)/arches
+    for i in range(arches):
+        vault(b,(i-(arches-1)/2)*span,span*.5-.13,1.3,-.55,.44,.1,band=.13,count=10)
+    for y in (-.62,.62):
+        b.block(0,y,.17,width+1.4,.08,.2,light_sand)
+    b.block(0,0,.08,width+1.4,1.2,.05,paving)
+    for i in range(3):
+        b.block((i-1)*width*.45,-.62,.44,.06,.06,.4,iron)
+        b.block((i-1)*width*.45,-.62,.68,.13,.13,.16,bd._spark('ffc27a',7.))
+    bd.put(b,'Pegnitz • Brücke',x,d,town.ground(x,d),0.,haze=town.air(d),flood=.25)
+
+
+edge = 59.  # the houses end here, the woods begin
+course = [(10.4,12.,4.5),(9.6,20.,4.3),(7.9,33.,3.9),(7.1,47.,3.4),(6.1,52.,3.2),(3.2,55.5,3.),
+          (-1.,57.5,3.)]  # upstream it turns north behind the hospital
+
+
+def upstream(d):
+    """Middle and width of the river at depth d beyond the timber bridge."""
+    for (x0,d0,w0),(x1,d1,w1) in zip(course,course[1:]):
+        if d<=d1:
+            t = max(0.,(d-d0)/(d1-d0))
+            return x0+(x1-x0)*t,w0+(w1-w0)*t
+    return course[-1][0],course[-1][2]
+
+
+def altstadt():
+    kaiserburg()
+    group('21  •  Altstadt')
+    for (x0,d0,w0),(x1,d1,w1) in zip(course,course[1:]):
+        town.river([(x0,d0),(x1,d1+.6)],.5*(w0+w1),drop=.7)
+    town.put(sebald_church(),*spot(-8.,28.),.22,name='St. Sebald',haze=.05,flood=.36,scale=1.12)
+    town.reserve(*spot(-8.,24.4),4.6,4.6,.1)
+    town.put(lorenz(),*spot(7.65,33.),.2,name='St. Lorenz',haze=.05,flood=.4,scale=1.12)
+    town.put(frauenkirche(),*spot(1.9,35.),.16,name='Frauenkirche',haze=.06,flood=.42,scale=1.1)
+    town.put(market(),*spot(2.05,31.8),.12,name='Hauptmarkt',haze=.06,flood=.2,clear=.5)
+    town.reserve(*spot(2.1,22.),4.2,17.,-.05)  # nothing may stand before the market
+    x,_ = upstream(47.)
+    town.put(spital(),x-1.3,47.,.04,name='Heilig-Geist-Spital',haze=.1,flood=.4,scale=.9)
+    town.put(gate_tower(3.3),*spot(-3.1,53.),name='Laufertorturm',haze=.15,flood=.32)
+    town.put(gate_tower(4.6),*spot(15.3,38.),name='Frauentorturm',haze=.09,flood=.32)
+    town.put(mauthalle(),*spot(12.4,27.),-.2,name='Mauthalle',flood=.15)
+    town.put(bd.tower(3.9,1.05,wall=burgsand,trim=light_sand,head='pyramid',cap=ziegel,share=.76,clock=False),
+             *spot(-12.6,47.),.2,name='Tiergärtnertorturm',haze=.12,flood=.3)
+    town.put(bd.church(4.4,wall=burgsand,trim=light_sand,roof=ziegel,cap='6b7f78',head='needle'),
+             *spot(12.9,56.),.5,name='St. Peter',flood=.3)
+    town.put(bd.skyscraper(5.,1.05,style='round',crown='mast',pitch=.165,storey=.165,tone='8fa5b2',lit=.42),
+             *spot(1.3,61.),name='Business Tower',haze=.16)
+    for d,arches in ((23.5,1),(36.,2)):
+        crossing(d,arches)
+    def district(x,d):
+        if d<50:
+            return town.rng.choices(('old','square','park'),(.88,.06,.06))[0]
+        return town.rng.choice(('park','villas','quarter') if d<54 else ('villas','villas','park'))
+    town.fill(district,where=lambda x,d: d<edge,floors=(3,3,4),roof=('gable','hip','gable','flat'),rise=None,
+              old=('gable','gable','gabled'),walls=('f3e2c2','ecd0a0','d9a98a','e8e0d2','c98f6c','d7bd96','b8795a'),
+              roofs=('b0523a','9c4632','a85a3e','8a4a3c','bb6546','6f5c5c'),lit=.52,glow=.6,lamps=0,leafy=1.4)
+    town.stats()
+
+
+def reichswald():
+    """Pine forest all round the city, the lake above the weir, the Moritzberg and the steps of the Jura."""
+    group('22  •  Reichswald und Alb')
+    land = bd.City('Reichswald',1427,near=edge,far=118.,level=town.base(edge),top=.414,turn=.17,shrink=.5,
+                   cell=(6.6,8.),storey=.42,pitch=.3,street=.08,warp=.2,haze=(.22,.46),paint=edge)
+    land.spark = lambda *place: None  # no street lamps in the woods
+    rows = [(d,min(town.base(d),land.base(d))-.1) for d in range(54,122,4)]
+    mesh('Valley • Reichswald • Boden',[xyz(x,d,z) for d,z in rows for x in (-90,90)],
+         [(2*i,2*i+1,2*i+3,2*i+2) for i in range(len(rows)-1)],bd._matter('5f7048',land.haze,land.sky))
+    draw = Random(1219)
+    land.fill(lambda x,d: draw.choices(('copse','field','villas'),(.82,.1,.08))[0],crops=('56694a','a39a58','7f9152'),
+              trees=('3c5844','49654a','587050'),paving='74835a',lawn='6c7d4e',walls=('efe6d6','d9b48c'),
+              roofs=('a65a41','8c4c3a'),floors=(1,2,2),leafy=.5,lamps=0,glow=.05)
+    land.stats()
+    bd.hills('Fränkische Alb',[(-34,.36),(-25,.4),(-20,.42),(-18.4,.24),(-14,.26),(-12.6,.44),(-8,.46),(-6,.4),
+                               (2,.4),(3.4,.5),(9,.52),(10.2,.3),(13,.3),(14.6,.54),(19,.58),(20.5,.36),(34,.4)],
+             d=182.,foot=.4132,haze=.56,detail=.6,seed=3)
+    bd.hills('Moritzberg',[(-34,-2),(-8.4,-2),(-6.6,.05),(-5.,.3),(-3.7,.66),(-2.6,.92),(-1.8,.96),(-.8,.82),
+                           (.4,.5),(1.8,.24),(3.4,.04),(5.,-2),(34,-2)],d=160.,foot=.4134,haze=.4,detail=.6,seed=7)
+    bd.hills('Schmausenbuck',[(-34,.16),(-24,.2),(-14,.13),(-6,.08),(1.,.1),(3.4,.22),(5.4,.44),(7.,.48),(9.,.34),
+                              (12,.18),(18,.26),(24,.2),(34,.16)],d=140.,foot=.4136,haze=.29,detail=.6,seed=11)
 
 
 banks()
@@ -1521,13 +1747,13 @@ wasserturm()
 henkerturm()
 henkerhaus()
 henkersteg()
-kaiserburg()
 old_town()
 blocks()
-sebald()
 maxbruecke()
 kettensteg()
 tree_rows()
 cellar()
 walk_edges()
 sunday()
+altstadt()
+reichswald()

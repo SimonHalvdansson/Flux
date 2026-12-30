@@ -124,6 +124,41 @@ def city_paving(m,width,depth,turn=0):
     return m
 
 
+def city_pantiles(name,tone,shade,*,rib=.15,course=.07):
+    """Curved clay tiles, drawn by the shader. The ribs run down the slope of any roof, whatever its bearing."""
+    nt=city_bond(surface(name,tone,.8,texture=(shade,(1.1,1.3,2.1),.02)),course=course).node_tree
+    add,link=nt.nodes.new,nt.links.new
+    def maths(op,a,b=0.):
+        n=add('ShaderNodeMath')
+        n.operation=op
+        for socket,v in zip(n.inputs,(a,b)):
+            if isinstance(v,(int,float)):
+                socket.default_value=v
+            else:
+                link(v,socket)
+        return n.outputs[0]
+    place,split,side=add('ShaderNodeNewGeometry'),add('ShaderNodeSeparateXYZ'),add('ShaderNodeCombineXYZ')
+    unit,dot,mix,bump=add('ShaderNodeVectorMath'),add('ShaderNodeVectorMath'),add('ShaderNodeMixRGB'),add('ShaderNodeBump')
+    link(place.outputs['True Normal'],split.inputs[0])
+    link(maths('MULTIPLY',split.outputs[1],-1.),side.inputs[0])
+    link(split.outputs[0],side.inputs[1])
+    unit.operation,dot.operation='NORMALIZE','DOT_PRODUCT'
+    link(side.outputs[0],unit.inputs[0])
+    link(place.outputs['Position'],dot.inputs[0])
+    link(unit.outputs[0],dot.inputs[1])
+    wave=maths('SINE',maths('MULTIPLY',dot.outputs['Value'],2*pi/rib))
+    shader=nt.nodes['Principled BSDF']
+    mix.blend_type,mix.inputs[0].default_value='MULTIPLY',.7
+    link(shader.inputs['Base Color'].links[0].from_socket,mix.inputs[1])
+    link(maths('ADD',maths('MULTIPLY',wave,.2),.8),mix.inputs[2])
+    link(mix.outputs[0],shader.inputs['Base Color'])
+    bump.inputs['Distance'].default_value,bump.inputs['Strength'].default_value=.03,.6
+    link(wave,bump.inputs['Height'])
+    link(shader.inputs['Normal'].links[0].from_socket,bump.inputs['Normal'])
+    link(bump.outputs[0],shader.inputs['Normal'])
+    return name
+
+
 def city_material(mat):
     """Resolve a kit colour, six-digit hex, existing material name or material."""
     if not isinstance(mat,str): return mat

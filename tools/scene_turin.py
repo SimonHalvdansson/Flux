@@ -4,21 +4,22 @@ The landmark uses a local square grid in full-size metres, with its
 origin in the centre of the cinema. Street coordinates follow the tram
 lines. The intervening side streets run at right angles to the tracks.
 """
-from math import radians
+from math import hypot, radians
 from random import Random
-from mathutils.noise import noise
+import numpy as np
+import backdrop as bd
 from city_districts import District
 from city_plots import fit_plot
 from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers, tricolour
 from city_kit import roof_light
-from hillside import aim_camera, color, foliage, key, moments
+from hillside import aim_camera, camera, foliage
+from model_layers import TREE_ROWS
 
 incline=7.47
 distance=238
-# Keep the bottom edge of the sky behind the low passes when looking
-# down the avenue at the maximum tilt. The last summit is 289 m away.
+# The Alps stand up to 212 m behind the Mole. Keep the sky beyond them.
 aim_camera(xyz(0,-distance*cos(radians(incline)),6.934+distance*sin(radians(incline))),
-           incline,sky_distance=299)
+           incline,sky_distance=480)
 mole_origin=(1.051,1.125)
 mole_angle=radians(42.6)
 mole_scale=.0894
@@ -33,6 +34,13 @@ def move(x,d,a,u,v):
 
 def road(u,v,z=0):
     return *move(*avenue,angle,u,v),z
+
+
+def beyond(x,d):
+    """True behind the last cross street, where the distant city takes over."""
+    x-=avenue[0]
+    u,v=x*cos(angle)+d*sin(angle),d*cos(angle)-x*sin(angle)
+    return v>(31.4 if u< -14 else 22 if abs(u)<2.9 else 18.8)
 
 
 def landmark(u,v,z):
@@ -83,7 +91,16 @@ for name in ('Glass','Gallery'):
     tree=material(name).node_tree
     bs=tree.nodes['Principled BSDF']
     tree.links.new(bs.inputs['Base Color'].links[0].from_socket,bs.inputs['Emission Color'])
-grid_mesh('Road bed',112,190,lambda i,j: xyz(i-56,j-148,0),'Setts')
+
+
+def setts(i,j):
+    # The ground ends a little beyond the last cross street.
+    x=2*i-56
+    edge=((32.6 if x< -27.5 else 20.4)+(x-avenue[0])*sin(angle))/cos(angle)
+    return xyz(x,(edge+148)*j/75-148,0)
+
+
+grid_mesh('Road bed',56,75,setts,'Setts')
 
 
 def column(p,x,y,z,h,r,stone='Bianco'):
@@ -296,110 +313,6 @@ for i in range(12):
            .297,'Star',.019,n=5)
 tower(p,'Mole • spire and star')
 
-group('12  •  Piedmont')
-# Two receding ranges. The high chain has its own watershed, with the
-# isolated triangular summit of Monviso to the left. Fold the scarp into
-# the snow gullies, then break up the cornices on the exposed ribs.
-peaks=[(-59,5.8),(-56,7.3),(-52,5.1),(-48.7,6.8),(-45.4,5.7),(-42,7.34),
-       (-40.9,6.22),(-40.1,6.29),(-38.2,5.97),(-36.5,7.34),(-34.2,5.83),
-       (-33.7,6.16),(-32.1,5.48),(-29.7,7.33),(-28.3,6.84),(-27.5,6.82),
-       (-26.1,7.11),(-23.7,5.16),(-22.4,6.29),(-19.7,7.03),(-18.8,6.16),
-       (-17.6,6.3),(-16.5,5.57),(-15.4,5.76),(-14.31,6.23),(-12.78,5.47),
-       (-11.4,6.71),(-10.63,6.38),(-9.21,7.64),(-8.81,7.69),(-8.19,8.61),
-       (-6.94,6.92),(-6.7,7.16),(-5.18,6.32),(-4.37,5.56),(-3.42,5.82),
-       (-2.61,5.67),(-1.72,6.04),(-.36,5.3),(1.32,5.54),(2.31,6.01),
-       (3.23,5.76),(4.31,6.26),(5.31,5.73),(6.12,6.06),(7.34,6.59),
-       (8.08,6.23),(9.77,7.34),(10.62,6.94),(11.28,7.44),(12.63,6.4),
-       (13.52,6.64),(15.13,5.44),(17.25,6.84),(17.8,6.52),(18.11,6.72),
-       (19.17,5.97),(21.37,7.29),(22.4,6.72),(22.9,7.11),(24.63,6.21),
-       (25.81,6.34),(26.18,6.29),(28.51,7.72),(29.4,7.04),(29.84,7.13),
-       (31.04,6.21),(32.46,6.32),(33.43,6.971),(33.77,7.44),(34.467,6.98),
-       (35.46,6.53),(36.23,5.84),(38.47,6.41),(39.81,5.91),(41.78,6.781),
-       (43.28,6.33),(45.32,7.34),(47.23,6.178),(51.46,6.88),(54,6.2),(59,6.6)]
-
-
-def airlight(name,density,tones):
-    mat=surface(name,*tones[:2],texture=tones[2])
-    tree=mat.node_tree
-    out=tree.nodes['Material Output'].inputs['Surface']
-    air=tree.nodes.new('ShaderNodeEmission')
-    hues=dict(dawn='9aa3ca',day='95b7dc',evening='8396be',dusk='725e8d',night='1b2e56')
-    for frame,phase in moments:
-        key(air.inputs[0],'default_value',color(hues[phase]),frame)
-    mix=tree.nodes.new('ShaderNodeMixShader')
-    mix.inputs[0].default_value=density
-    tree.links.new(air.outputs[0],mix.inputs[2])
-    tree.links.new(out.links[0].from_socket,mix.inputs[1])
-    tree.links.new(mix.outputs[0],out)
-    return mat
-
-
-def crest(x):
-    for (u,h),(v,k) in zip(peaks,peaks[1:]):
-        if x<=v:
-            return h+(k-h)*(x-u)/(v-u)
-    return peaks[-1][1]
-
-
-def stratum(u,v,layer=0):
-    return noise((u,v,31.13+layer*3.142))
-
-
-alpine=[
-    airlight('Range • granite',.776,('777477',.87,('465475',(1.182,.817,1.614),.059))),
-    airlight('Range • shaded cliff',.719,('4c5575',.89,('232943',(1.62,1.82,1.671),.047))),
-    airlight('Range • neve',.496,('dedde6',.948,('adbbd4',(.931,.871,1.14),.014))),
-    airlight('Range • sunlit snow',.447,('fffbef',.956,('ebf0fc',(1.294,1.081,1.271),.017)))
-]
-slopes=[]
-quads=[]
-patches=[]
-rows=53
-for i in range(1481):
-    x=(i-740)*.0741
-    top=crest(x)
-    fall=(crest(x+.167)-crest(x-.167))/.334
-    for j in range(rows+1):
-        t=j/rows
-        g=1.12*sin(.463*x+1.79)+.469*sin(.647*x)
-        u=x+t*g+.076*stratum(.866*x,2.9*t)
-        d=49.57-11.483*t+1.07*sin(.203*x+.385*t)+.328*cos(.741*x+2.816*t)
-        flow=x+(.381+3.177*sin(.253*x))*t+.406*stratum(.672*u,1.572*t)
-        ridges=stratum(1.036*flow,4.279*t)
-        grain=stratum(3.181*flow+4.719*t,11.933*t,1)
-        split=stratum(6.733*flow+5.972*t,26.946*t,2)
-        face=.919*ridges+.386*grain+.174*split
-        z=(1-t)*top-1.776*t+face*(.535+.823*sin(t*pi))
-        z+=.091*stratum(15.46*u,.318*d,3)
-        slopes.append(xyz(u,d,(z-6)*.687+2.921))
-        if i and j:
-            k=len(slopes)-1
-            quads.append((k-rows-2,k-1,k,k-rows-1))
-            snow=z-4.607-.677*abs(fall)+.577*ridges+1.157*grain+1.382*split
-            snow+=.261*sin(.841*u)+.411*stratum(.884*u,.671*z,4)
-            patches.append((3 if snow>.462 else 2) if snow>0 else (1 if ridges<-.13 else 0))
-mesh('Alpine relief • western Alps',slopes,quads,alpine,indices=patches)
-# A broken second ridge disappears behind the darker, round wooded
-# shoulders of the nearer one. Continue both well beyond the camera.
-ridge_air=airlight('Range • foothills',.729,('5d6e89',.931,('353958',(.681,.883,.679),.041)))
-valley_air=airlight('Range • vineyards',.511,('61775a',.925,('303954',(.831,.583,.816),.048)))
-
-
-def spur(i,j,layer):
-    x=(i-478)*.126
-    d=29.798+j*.343+layer*5.611
-    k=41.84+layer*5.611-d
-    y=x+.317*k
-    z=2.83+.574*cos(y*.483+2.813*layer)+.716*sin(y*.178+layer)
-    z+=.327*sin(1.176*y)+.41*stratum(1.249*x,.62*d,5)
-    z+=.198*stratum(.471*x+1.791*d,.501*d,6)
-    z-=.056*k*k
-    return xyz(x,d,(z-2.83)*.563+.521+layer*.349)
-
-
-grid_mesh('Alpine relief • upper valley',956,47,lambda i,j:spur(i,j,1),ridge_air)
-grid_mesh('Alpine relief • foothills',956,47,lambda i,j:spur(i,j,0),valley_air)
-
 group('13  •  The old town')
 surface('Butter','f1dcad',.732,texture=('ceae77',(.664,1.992,1.873),.016))
 surface('Rose stucco','dba181',.717,texture=('b3735d',(.813,1.661,1.442),.013))
@@ -425,9 +338,8 @@ tiles=['Venetian red','Sienna','Weathered tiles','Sienna',city_material('tile'),
 for tile in dict.fromkeys(tiles+['Slate tiles']):
     city_bond(city_material(tile),course=.078)
 town=Random(147)
-outer=District('Turin • western streets',123,.415)
-station=District('Turin • copper roofs',3214,.234,spaced_dormers=True)
-avenues=District('Turin • townhouses',1278,.073,spaced_dormers=True)
+station=District('Turin • copper roofs',3214,.118,spaced_dormers=True)
+avenues=District('Turin • townhouses',1278,.073,spaced_dormers=True,clear=(-72.,2.))
 courts=District('Turin • courtyards',433,.026,spaced_dormers=True)
 
 
@@ -449,18 +361,6 @@ def streetwall(section,lo,hi,d,span,width,length,height,variation):
                       dormers=d<30.78 or town.random()<.373,chimneys=town.randint(1,2))
         x+=w+town.uniform(.126,.451)
 
-
-# The rotated grid of Via Po reaches 25.7 m at its northern corner.
-for row in (40.369,37.416,34.426,31.23,27.856):
-    streetwall(outer if row>33 else station,-49,49,row,.137,3.794 if row>33 else 4.27,
-               2.412 if row>33 else 2.857,1.427 if row>33 else 1.794,.546)
-for x,d,h,w in [(-37.94,30.14,3.447,1.21),(-30.92,34.729,3.863,1.278),
-                (-24.38,26.419,3.821,1.513),(-18.14,31.918,4.173,.763),
-                (-12.67,30.64,3.448,1.235),(-6.701,28.914,3.321,.753),
-                (4.164,35.247,3.113,1.086),(13.311,32.339,3.469,.778),
-                (18.136,29.641,4.014,1.323),(26.781,30.861,3.277,.93),
-                (33.777,28.471,3.781,1.234),(41.477,30.121,4.314,1.126)]:
-    outer.lantern(x,d,.183,h,w,'Piedmont','Lead roof',dome=w>1.046,rot=town.uniform(-.4,.4))
 
 group('14  •  Via Po')
 # A pair of tracks shares the avenue with the local traffic. Porticoes
@@ -1007,7 +907,8 @@ branches=city_parts()
 def spray(bud,r,h,shade,fine):
     dark,body,sun=shade
     # Groups of broad, three-lobed leaves at the end of a drooping
-    # stem. The youngest leaves open above the older, darker pair.
+    # stem. The youngest leaves open above the older, darker pair. Some
+    # leaves only take their random numbers, so that the crowns keep their tints.
     for j in range(21 if fine else 12):
         a=j*2.399+wood.uniform(-.339,.354)
         u=wood.uniform(-.91,1.02)
@@ -1018,21 +919,24 @@ def spray(bud,r,h,shade,fine):
         mid=base+stem*.218
         tip=bud+stem
         leaf=wood.choice((body,sun,body) if u>.224 else (dark,body))
-        t=side*r*.286
-        crowns.face([bud,mid-t,tip,mid+t],leaf)
+        t=side*r*.317
+        if j<15:
+            crowns.face([bud,mid-t,tip,mid+t],leaf)
         for k in range(4 if fine else 3):
             origin=base.lerp(tip,wood.uniform(.121,1.028))
             offset=wood.uniform(.142,.376)*(-1 if k%2 else 1)
             end=origin+(out*.253+side*offset+up*wood.uniform(-.23,.166))*r
-            axis=(end-origin).cross(up).normalized()*r*wood.uniform(.086,.169)
+            axis=(end-origin).cross(up).normalized()*r*wood.uniform(.129,.241)
             shoulder=origin.lerp(end,.632)+up*.041*r
             colour=wood.choice((leaf,body,sun) if u>-.163 else (dark,leaf))
-            crowns.face([origin,shoulder-axis,end,shoulder+axis],colour)
+            if j<15 and k<2:
+                crowns.face([origin,shoulder-axis,end,shoulder+axis],colour)
 
 
 def tree(x,d,z,h,spread=1,yellow=False):
     if 7.946<x<10.732 and 7.314<d<13.49:
         h=min(h,2.483)
+    before=[(b,len(b.vs),len(b.fs)) for b in (crowns,branches)]
     base=Vector((x,d,z-.071))
     fork=base+Vector((.021,-.008,.383))*h
     branches.tube(base,fork,.028*h,'Bark',.017*h,n=7)
@@ -1046,9 +950,9 @@ def tree(x,d,z,h,spread=1,yellow=False):
         w=spread*(.477+sin((level+.1)*pi)*.47)*wood.uniform(.145,.229)
         tip=base+Vector((.026+w*cos(a),-.008+w*sin(a),.459+.429*level))*h
         joint=fork.lerp(tip,.462)+up*.034*h
-        if j%2==0 or fine:
-            branches.tube(fork,joint,h*.012,'Bark',h*.007,n=5)
-            branches.tube(joint,tip,h*.007,'Bark',h*.003,n=5)
+        if j%4==0:
+            branches.tube(fork,joint,h*.012,'Bark',h*.007,n=4)
+            branches.tube(joint,tip,h*.007,'Bark',h*.003,n=3)
         r=wood.uniform(.12,.167)*h
         spray(xyz(*tip),spread*r,r*1.077,shade,fine)
         if d< -62 and abs(x)<24:
@@ -1060,9 +964,15 @@ def tree(x,d,z,h,spread=1,yellow=False):
                 axis=xyz(cos(t),sin(t),twigs.uniform(-.886,.866))
                 bud=xyz(*tip)+r*axis*.681
                 end=bud+r*(axis*.472+up*twigs.uniform(-.229,.177))
-                edge=side*r*twigs.uniform(.079,.164)
+                edge=side*r*twigs.uniform(.119,.227)
                 heart=bud.lerp(end,.497)+up*.081*r
-                crowns.face([bud,heart-edge,end,heart+edge],twigs.choice(shade))
+                tone=twigs.choice(shade)
+                if i%2:
+                    crowns.face([bud,heart-edge,end,heart+edge],tone)
+    if beyond(x,d):
+        # The city plants its own trees. The others keep their shapes.
+        for batch,points,faces in before:
+            del batch.vs[points:],batch.fs[faces:],batch.ids[faces:]
 
 
 def plane(u,v,h,spread=1,yellow=False,z=.044):
@@ -1077,11 +987,41 @@ def hedges(u,v,r):
               r*.673,r*.675,shade,True)
 
 
+def thin(ob,layers=1.12,cell=.12):
+    """Drop the leaves that others in the same row of trees hide from the viewer."""
+    me,lens=ob.data,bd.Lens()
+    co=np.empty(len(me.vertices)*3,np.float32)
+    me.vertices.foreach_get('co',co)
+    leaves=co.reshape(-1,4,3)
+    tones=np.empty(len(leaves),np.int32)
+    me.polygons.foreach_get('material_index',tones)
+    middle=leaves.mean(1)
+    x,d,z=C*middle[:,0]-S*middle[:,1],S*middle[:,0]+C*middle[:,1],middle[:,2]
+    u,top=lens.see(x,d,z)
+    sight=middle-np.array(camera.location)
+    sight/=np.linalg.norm(sight,axis=1)[:,None]
+    facing=np.abs(np.sum(np.cross(leaves[:,2]-leaves[:,0],leaves[:,3]-leaves[:,1])*sight,1))/2
+    shade=facing*lens.scale(d,z)**2/cell**2
+    row=np.searchsorted(TREE_ROWS['turin'],d)
+    where=(row*4000+np.floor(u/cell)+2000)*4000+np.floor(top*lens.rise/cell)+2000
+    order=np.lexsort((d,where))
+    total=np.cumsum(shade[order])-shade[order]
+    first=np.r_[True,np.diff(where[order])!=0]
+    total-=np.repeat(total[first],np.diff(np.r_[np.flatnonzero(first),len(order)]))
+    kept=np.sort(order[total<layers])
+    me.clear_geometry()
+    me.from_pydata(leaves[kept].reshape(-1,3).tolist(),[],np.arange(4*len(kept)).reshape(-1,4).tolist())
+    me.polygons.foreach_set('material_index',tones[kept])
+    me.update()
+
+
 def leaves_flush():
     global branches
     branches.draw('Avenue of plane trees • branches',0,0,0)
     branches=city_parts()
-    crowns.flush('Avenue of plane trees')['breeze']=.342
+    leaves=crowns.flush('Avenue of plane trees')
+    leaves['breeze']=.342
+    thin(leaves)
 
 
 plant=Random(314408)
@@ -1160,13 +1100,6 @@ for j in range(-2,9):
             if d>7:
                 h*=.828
             tree(x,d,z,h,plant.uniform(.884,1.204),plant.random()<.238)
-for row in (21.696,26.798,33.128):
-    x=-47
-    while x<47:
-        x+=plant.uniform(.831,2.124)
-        d=row+plant.uniform(-1.423,1.108)
-        h=plant.uniform(1.787,3.064) if row<28 else plant.uniform(1.231,2.127)
-        tree(x,d,.012,h,plant.uniform(.919,1.211),plant.random()<.119)
 leaves_flush()
 
 group('18  •  The evening promenade')
@@ -1297,7 +1230,7 @@ for u,v,w,L in [(-6.113,-41.304,5.749,11.662),(-13.071,-54.525,5.866,11.694),
     p.block(u,v,.033,w+.281,L+.311,.081,'Grey paving')
     p.block(u,v,.051,w,L,.069,'Gardens')
     p.block(u,v,.079,.793,L,.039,'Bands')
-    p.block(u,v,.079,w,.771,.039,'Bands')
+    p.block(u,v,.084,w,.771,.039,'Bands')
     for i in (-1,1):
         for j in (-1,1):
             x=u+i*1.839
@@ -1310,3 +1243,190 @@ for u,v,w,L in [(-6.113,-41.304,5.749,11.662),(-13.071,-54.525,5.866,11.694),
                 plane(x,v+j*2.113,h*.796,1.023,z=.074)
 p.draw('Road bed',*avenue,0,angle)
 leaves_flush()
+
+group('20  •  Corso Francia and the Alps')
+# The camera looks west, as from the slopes of Superga. Monviso stands alone
+# on the left. The spire of the Mole rises in the mouth of the Susa valley,
+# with the Sacra di San Michele on one side and Rocciamelone on the other.
+surface('Medieval brick','b57a58',.79,texture=('8a5440',(5,5,6),.02))
+surface('Clinker','9a5541',.7,texture=('6f392f',(6,6,9),.014))
+bd.air(evening='aaa4c4',day='a5c3e6')
+west=bd.City('Torino',1706,near=20.65,far=99,top=.451,level=-.05,turn=angle,shrink=.4,
+             cell=(12.4,9.6),storey=.7,pitch=.44,street=.66,warp=.035,haze=(.05,.42),start=5)
+
+
+def stand(name,u,top,parts,turn=angle,**look):
+    west.put(parts,*west.spot(u,top),turn,name=name,**look)
+
+
+def pane_round(p,a,r,z,w,h,m,x=0,y=0):
+    """A tall arched window on a drum of radius r, looking out along the angle a."""
+    c,s=cos(a),sin(a)
+    shape=[(-w/2,0),(w/2,0)]+[(w/2*cos(i*pi/6),h-w/2+w/2*sin(i*pi/6)) for i in range(7)]
+    p.add([(x+r*c-u*s,y+r*s+u*c,z+v) for u,v in shape],[tuple(range(len(shape)))],m)
+
+
+def palazzo_madama():
+    """The brick towers of the castle face Via Po, Juvarra's white front looks the other way."""
+    p=city_parts()
+    p.block(0,0,1.16,3.5,2.6,2.32,'Medieval brick')
+    for x in (-1.2,-.4,.4,1.2):
+        p.block(x,-1.31,1.55,.27,.04,.62,'Glass')
+        p.block(x,-1.31,.72,.27,.04,.46,'Glass')
+    frieze(p,0,0,[(2.32,3.5,2.6),(2.72,2.6,1.7)],'Weathered tiles')
+    p.block(0,1.72,1.72,3.9,.9,3.44,'Bianco')
+    p.block(0,1.72,3.48,4.07,1.05,.12,'Travertine')
+    for i in range(9):
+        p.block((i-4)*.47,1.34,3.69,.08,.08,.32,'Bianco')
+    for x in (-1.6,1.6):
+        for y,h in ((-1.15,3.72),(1.0,4.05)):
+            p.vertical(x,y,0,h,.44,'Medieval brick',n=16)
+            p.vertical(x,y,h-.12,h+.17,.51,'Medieval brick',n=16)
+            for i in range(8):
+                a=i*pi/4
+                p.block(x+.45*cos(a),y+.45*sin(a),h+.25,.17,.17,.2,'Medieval brick')
+            for z in (.9,1.9,2.9):
+                pane_round(p,-pi/2-.2,.452,z,.13,.34,'Glass',x,y)
+    return p
+
+
+def san_lorenzo():
+    p=city_parts()
+    p.block(0,0,.87,2.6,2.6,1.74,'Butter')
+    p.block(0,0,1.76,2.74,2.74,.1,'Travertine')
+    lathe(p,0,0,[(1.76,1.12),(2.86,1.12),(2.9,1.24),(3.0,1.24)],'Cream stucco',8,pi/8)
+    lathe(p,0,0,[(2.98,1.2),(3.24,1.0),(3.44,.6)],'Cupola',8,pi/8)
+    lathe(p,0,0,[(3.4,.44),(4.02,.44),(4.06,.52),(4.13,.52)],'Cream stucco',8,pi/8)
+    lathe(p,0,0,[(4.12,.52),(4.36,.38),(4.5,.13),(4.9,.02)],'Cupola',8,pi/8)
+    for i in range(8):
+        a=i*pi/4
+        pane_round(p,a,1.045,1.98,.42,.72,'Gallery' if i%2 else 'Glass')
+        pane_round(p,a,.415,3.5,.15,.42,'Glass')
+    return p
+
+
+def sindone():
+    """Guarini's chapel of the Shroud, a dark cone of stacked arches."""
+    p=city_parts()
+    p.block(0,0,.89,2.2,2.2,1.78,'Cream stucco')
+    lathe(p,0,0,[(1.7,1.04),(2.72,1.04),(2.79,1.14),(2.88,1.14)],'Bianco',12)
+    for i in range(6):
+        pane_round(p,i*pi/3-pi/2,1.03,1.92,.45,.74,'Glass')
+    r=1.0
+    for j in range(6):
+        z=2.86+j*.21
+        lathe(p,0,0,[(z,r),(z+.16,r*.97),(z+.21,r*.83)],'Grigio' if j%2 else 'Gneiss',12,j*pi/12)
+        r*=.82
+    lathe(p,0,0,[(4.11,.3),(4.25,.22),(4.46,.2),(4.54,.12),(5.3,.02)],'Cupola',8)
+    return p
+
+
+def torre_littoria():
+    p=city_parts()
+    brick=bd.facade('a05b46',.165,.21,pane=(.56,.52),frame='d9b79a',lit=.3)
+    p.block(0,0,2.55,1.,.7,5.1,brick)
+    p.block(-.36,-.05,2.62,.26,.68,5.24,'Clinker')
+    p.block(0,0,5.13,1.07,.77,.07,'Travertine')
+    p.block(.08,0,5.43,.66,.5,.56,brick)
+    p.block(.08,0,5.73,.74,.57,.06,'Travertine')
+    p.vertical(.08,0,5.7,7.0,.05,'Bianco',.015,n=4)
+    return p
+
+
+def intesa():
+    """Renzo Piano's slim crystal, with a winter garden at the top."""
+    p=city_parts()
+    skin=bd.facade('c6d6e1',.36,.21,pane=(1.,.66),frame='f1f5f7',glass=('7b9cb5','d3e4ee'),lit=.12)
+    p.block(0,0,3.3,1.48,.9,6.6,skin)
+    for s in (-1,1):
+        p.block(0,s*.5,3.62,1.76,.03,6.9,skin)
+        p.block(s*.8,0,3.5,.07,.72,7.,'Bianco')
+    p.block(0,0,6.86,1.3,.8,.56,'cool')
+    p.block(0,0,7.16,1.52,.92,.05,'Bianco')
+    return p
+
+
+def sacra():
+    """The abbey of San Michele, piled up on the last crag before the plain."""
+    p=city_parts()
+    frieze(p,0,0,[(-.8,2.5,1.7),(.25,1.75,1.2),(.62,1.6,1.1)],'Gneiss')
+    p.block(.16,0,1.05,1.05,.86,.96,'Pale gneiss')
+    frieze(p,.16,0,[(1.53,1.13,.95),(1.86,1.05,.06)],'Dark Luserna')
+    for i in range(4):
+        p.block(.16+(i-1.5)*.31,-.47,.94,.08,.14,.86,'Gneiss')
+    p.vertical(.72,-.1,.3,1.36,.24,'Pale gneiss',n=10)
+    p.vertical(.72,-.1,1.36,1.56,.27,'Dark Luserna',.03,n=10)
+    p.block(-.6,.05,.78,.5,.6,.62,'Gneiss')
+    p.block(-.96,0,.86,.17,.2,1.06,'Gneiss')
+    return p
+
+
+def rivoli():
+    """The unfinished castle of the Savoys with its long gallery."""
+    p=city_parts()
+    p.block(.6,0,.8,1.7,1.1,1.6,'Ochre stucco')
+    p.block(.6,0,1.65,1.8,1.2,.1,'Travertine')
+    p.block(-1.45,0,.5,2.4,.55,1.,'Rosso')
+    frieze(p,-1.45,0,[(1.,2.45,.6),(1.2,2.4,.05)],'Weathered tiles')
+    for i in range(5):
+        for z in (.35,.95,1.4):
+            p.block(.6+(i-2)*.32,-.56,z,.12,.03,.2,'Glass')
+    return p
+
+
+# Piazza Castello closes Via Po. The corso leads on to the castle of Rivoli.
+stand('Torre Littoria',-8.25,.513,torre_littoria())
+stand('Palazzo Madama',-6.75,.5175,palazzo_madama(),angle+.1,flood=.2)
+stand('San Lorenzo',-3.95,.513,san_lorenzo(),flood=.25)
+stand('Cappella della Sindone',-2.85,.5105,sindone(),flood=.25)
+stand('Campanile del Duomo',-2.05,.505,bd.tower(4.9,.68,wall='brick',head='tent',share=.93,cap='slate'),flood=.3)
+stand('Grattacielo Intesa Sanpaolo',4.15,.487,intesa())
+stand('Consolata',8.45,.488,bd.domed(4.3,wall='Butter',cap='slate',gold='Gilding'),flood=.25)
+stand('Santi Martiri',3.05,.505,bd.tower(3.9,.62,wall='Butter',head='dome',cap='slate'),flood=.2)
+stand('San Massimo',-12.2,.509,bd.domed(4.8,wall='Cream stucco',cap='slate',ribs=True),flood=.25)
+stand('Porta Nuova',-14.6,.484,bd.hall(4.2,5.,2.5,wall='Butter'),angle-.4,flood=.3)
+stand('Stadio Olimpico',-17.6,.4685,bd.stadium(7.6,6.,1.2,masts=0))
+stand('Torre Maratona',-15.9,.47,bd.tower(4.2,.4,wall='Cream stucco',head='merlons',share=.94,clock=False),flood=.3)
+stand('Gerbido',-10.3,.4585,bd.chimney(5.4,steam=2.))
+stand('Maria Ausiliatrice',11.6,.497,bd.domed(5.2,wall='Rosso',cap='copper',turrets=2,gold='Gilding'),flood=.3)
+stand('Parco Dora',14.9,.471,bd.cooling_tower(3.))
+stand('Juventus Stadium',18.2,.465,bd.stadium(8.4,6.6,1.4,masts=2,roof='f4f4f2'),flood=.2)
+west.avenue([road(0,23)[:2],(-9.6,37),(-8.3,62),(-8.3,98)],3.2)
+west.avenue([(-29,20),(-26.5,40),(-24.4,60),(-23.2,80),(-22.6,98)],2.4)
+west.avenue([(28,32),(25.7,54),(23.6,75),(22.4,98)],2.4)
+r=Random(1861)
+
+
+def quartieri(x,d):
+    if hypot((x-1.5)/8,(d-33)/4.6)<1 or hypot((x-16)/9,(d-72)/7)<1:
+        return 'park'
+    if d<66:
+        return r.choice(('quarter',)*10+('square','park'))
+    if abs(x+8.3)<9:
+        return r.choice(('villas','quarter','park'))
+    return r.choice(('quarter','quarter','quarter','quarter','estate','villas','park','industry'))
+
+
+west.fill(kinds=quartieri,where=beyond,apron=.5,floors=(3,4,4,5),roof=('gable','gable','gable','hip'),
+          rise=.27,lamps=0,leafy=.9,slabs=(5,6,7),
+          walls=('eccb87','d9a171','f3e2bf','dba65f','d9bfa9','e3bd83','c98d6b'),
+          roofs=('a9563e','96483a','b5674b','83493a','a0604a'))
+west.stats()
+bd.mountains('Dents d’Ambin',[(-34,1.4),(-6,1.),(-3.4,1.3),(-2.1,1.9),(-1.2,2.3),(-.5,1.7),(.4,1.3),(1.2,1.6),(2.1,2.2),(3.,1.5),(6,1.),(34,1.4)],
+             d=212,foot=.4485,haze=.48,sky=.14,snow=.8,seed=5,detail=.5)
+bd.mountains('Alpi Cozie',[(-34,2.7),(-27,3.3),(-23.4,2.8),(-21,3.3),(-18.6,2.8),(-16.2,3.3),(-14.2,2.5),(-12.4,2.8),(-10.8,2.3),(-9.5,2.5),
+             (-8.4,2.9),(-7.6,3.9),(-6.95,4.85),(-6.4,4.05),(-5.95,3.1),(-5.4,3.35),(-4.8,2.3),(-4.,2.4),(-3.2,1.7),(-2.4,1.),(-1.6,.45),
+             (1.8,.5),(2.8,1.6),(3.9,2.7),(4.9,3.4),(5.8,4.3),(6.7,3.5),(7.9,2.9),(9.4,3.6),(10.8,3.),(12.4,3.8),(14.,3.1),(15.8,4.),
+             (17.8,3.2),(20.2,3.8),(22.6,3.1),(26,3.6),(34,3.)],d=190,foot=.4495,haze=.32,sky=.1,snow=2.3,treeline=.3,seed=8,detail=.9)
+bd.hills('Prealpi',[(-34,1.6),(-27,2.),(-22,1.5),(-18,1.9),(-14.6,1.5),(-11,1.8),(-8.6,1.4),(-6.6,1.7),(-4.6,1.3),(-3.2,.9),(-2,.4),(1.6,.4),
+             (3.,1.1),(4.6,1.6),(6.4,1.3),(8.4,1.8),(11.4,1.4),(14.4,1.9),(18,1.5),(22,1.9),(27,1.6),(34,1.9)],
+         d=172,foot=.45,haze=.36,woods=('3b4f56','55685c'),rugged=.62,seed=12,detail=.7)
+peaks=bd.hills('Musinè',[(-34,.7),(-26,.9),(-20,.6),(-15,.9),(-10,.6),(-7,.8),(-5,.7),(-3.6,.9),(-2.9,1.3),(-2.5,1.85),(-2.2,1.85),(-1.85,.95),(-1.2,.45),
+         (.5,.3),(1.6,.4),(2.5,1.1),(3.2,1.7),(3.8,1.3),(5,.7),(7,.8),(9,1.),(12,.6),(16,1.),(20,.6),(25,1.),(34,.7)],
+         d=156,foot=.4505,haze=.27,woods=('43584c','6d7c58'),rugged=.7,seed=3,detail=.8)
+low=bd.hills('Rivoli',[(-34,.2),(-20,.3),(-9,.25),(-6.4,.3),(-4.9,.5),(-3.9,.6),(-2.9,.3),(2,.2),(8,.3),(20,.35),(34,.2)],
+         d=126,foot=.451,haze=.18,seed=6,detail=.6,lights=60)
+x,d,z=peaks.crest(-2.35)
+bd.put(sacra(),'Sacra di San Michele',x,d,z-.12,.15,haze=.2,flood=.35,paint=True)
+x,d,z=low.crest(-3.95)
+bd.put(rivoli(),'Castello di Rivoli',x,d,z-.1,.1,haze=.26,flood=.25,paint=True,scale=.72)

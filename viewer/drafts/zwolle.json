@@ -1,0 +1,32 @@
+{
+ "catalog": {
+  "id": "zwolle",
+  "name": "Zwolle",
+  "description": "Sassenpoort and the star-shaped moat",
+  "collection": "Cities",
+  "portraitBias": -0.18,
+  "landscapeBias": 0.118,
+  "landscapeShift": -0.044,
+  "perspectiveDistance": 190,
+  "water": true
+ },
+ "sky": {
+  "seed": 1130,
+  "sun_z": 12.222,
+  "sun_x": -6.5,
+  "tint": "87abd8",
+  "evening": [
+   "75aceb",
+   "ffb68c",
+   "ff9483",
+   18,
+   0.746
+  ],
+  "night": [
+   "102f5f",
+   "4e5386",
+   "9c6775"
+  ],
+  "depth": 1.44
+ }
+}

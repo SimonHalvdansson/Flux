@@ -3,18 +3,21 @@
 The market, Roland, tram and eleven bays of the old town hall share a
 single grid. Local x runs along the facade towards Domshof. St Petri,
 the streets beyond and the Böttcherstraße each have their own scale.
+The camera looks north-north-east: over the Altstadt and the Wallanlagen
+to the station, the Bürgerpark, the drop tower and the flat Blockland.
 """
 from math import atan2, hypot, radians
 from random import Random
-from city_districts import District, ridge
+from city_districts import District
 from city_plots import Plots, fit_plot, tramway
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
 from hillside import TreeSpan, aim_camera, color, foliage, key, lighting, moments
 
-incline=8.69
-distance=241.5
-eye=xyz(0,-distance*cos(radians(incline)),4.841+distance*sin(radians(incline)))
-aim_camera(eye,incline,sky_distance=341)
+incline=13.6
+distance=235
+eye=xyz(0,-distance*cos(radians(incline)),5.2+distance*sin(radians(incline)))
+aim_camera(eye,incline,480)
+import backdrop as bd  # reads the camera above
 square=.217
 hall=(-3.814,3.261)
 axis=radians(19.117)
@@ -414,7 +417,7 @@ rathaus(p,'Rathaus • Flemish gables and copper roof')
 city_paving(surface('Markt flags','c1b192',.747,texture=('928877',(5.773,4.397,.683),.017)),.721,.474,axis-yaw)
 surface('Blue grey granite','817d79',.773,texture=('525054',(4.744,4.473,.617),.026))
 city_paving(surface('Weser setts','bbb09e',.741,texture=('907976',(5.651,4.374,2.796),.023)),.476,.318)
-grid_mesh('Bank',194,328,lambda i,j: xyz((i-97)*.709,j*.574-151.447,square),'Markt flags')
+grid_mesh('Bank',194,234,lambda i,j: xyz((i-97)*.709,j*.574-118.155,square),'Markt flags')
 
 group('11  •  St Petri')
 # The westwork is built against the long nave. Ground distances are
@@ -868,13 +871,6 @@ city_bond(surface('Westphalian red','9e4935',.71,texture=('723326',(3.261,1.713,
 finishes=['Milk plaster','Butter yellow','Oyster','Warm brick','Hanse brick','Mint plaster',
           'Sun-dried','Rathaus red','Powder','Oyster','Milk plaster','Thyme']
 roofs=['Pantiles','redtile','Rose tiles','Westphalian red','Old pewter','Crown tiles','School slate']
-woods=['456448','769345','385c3e','566844','8c994f','4f8145']
-ridge('Weserwald',1141,55.343,1.187,.617,.484,woods,trees=613)
-ridge('Wallanlagen',1196,47.373,1.518,.791,.327,woods,trees=496)
-grid_mesh('Wooded ridge • below the roofs',134,38,
-          lambda i,j: xyz(i-67,31.733+j,.138-.039*max(0,j-23)**2),'Thyme')
-skyline=District('Far mansards • Altstadt',714,.372)
-quarter=District('Domshof • blocks',6312,.222)
 lane=District('Altstadt • houses',314,.126,spaced_dormers=True,roof_course=.166)
 plots=Plots()
 # The two churches and the roofs of the market halls have priority
@@ -907,33 +903,15 @@ def rooftops(a,b,d,width,h,town):
         x+=W+haze.uniform(.151,.689)
 
 
-for d,w,h in [(48.693,2.397,1.547),(45.425,2.711,2.189),(42.679,2.786,2.388),
-              (39.419,3.163,2.416),(35.978,3.419,2.496),(32.379,3.616,2.629)]:
-    rooftops(-65,65,d,w,h,skyline if d>35 else quarter)
-for i,(d,w,h,last,first) in enumerate([
-        (28.247,3.833,2.719,9,18),(23.922,4.017,3.119,8,19),
-        (20.125,4.446,3.652,6,19),(15.728,4.694,3.642,4,16),
-        (11.683,4.836,3.716,3,15),(7.742,4.417,3.619,-22,16),
-        (3.237,4.786,3.85,-22.913,32),(-1.35,4.313,4.143,-23,31)]):
-    town=quarter if i<4 else lane
-    if i in (3,4):
-        rooftops(-57,-22.571,d,w,h,town)
-        if i==3: rooftops(-12.396,last,d,w,h,town)
-    else:
-        rooftops(-57,last,d,w,h,town)
-    rooftops(first,57,d,w,h,town)
-for j,(x,d,h,w) in enumerate([(-46.911,26.916,5.371,.853),(-35.213,22.481,6.537,1.216),
-                             (-27.071,32.841,5.726,.982),(-10.672,35.816,4.618,.932),
-                             (3.279,24.284,5.582,1.153),(23.614,26.172,5.873,1.212),
-                             (32.076,14.392,6.983,1.456),(41.414,27.116,5.399,.981)]):
-    quarter.lantern(x,d,.218,h,w,haze.choice(['Oyster','Warm brick','Milk plaster']),
-                    'Sheet copper',rot=.151,dome=j in (2,6))
+for d,w,h,last,first in [(7.742,4.417,3.619,-22,16),(3.237,4.786,3.85,-22.913,32),(-1.35,4.313,4.143,-23,31)]:
+    rooftops(-57,last,d,w,h,lane)
+    rooftops(first,57,d,w,h,lane)
 
 # The two unequal towers and three roofs of Unser Lieben Frauen sit
 # behind the west end of the Rathaus.
 p=city_parts()
 for j in (-1,0,1):
-    panel(p,j*1.331,1.127,.027,1.371,5.692,3.211,'Porta sandstone')
+    panel(p,j*1.331,1.127,.027,1.371,5.692+.006*(j==0),3.211,'Porta sandstone')
     frieze(p,j*1.331,1.127,[(3.174,1.457,5.976),(4.34,.084,5.478)],'School slate')
     for s in (-1,1):
         arch(p,j*1.331+s*.312,-1.734,.813,.471,2.115,.38,'Recess')
@@ -975,6 +953,184 @@ panel(p,0,-1.994,0,4.114,.931,3.843,'Hanse brick')
 panel(p,0,-1.994,3.796,4.225,.941,.116,'Old pewter')
 p.draw('Neues Rathaus • passage',*annex,axis)
 
+group('16  •  From the Altstadt to the Blockland')
+surface('Verdigris','7fae98',.55,.2,('4f8a78',(2,2,3),.008))
+town=bd.City('Bremen',2805,near=24.,far=130.,start=12.6,top=.39,level=square-.03,turn=.29,cell=(14.5,12.),
+             storey=.98,pitch=.74,street=.95,shrink=.078,haze=(.03,.58))
+scale_at=town.lens.scale
+
+
+def spot(u,d):
+    """The place at depth d that appears u metres right of the middle of the frame."""
+    return u/scale_at(d,town.ground(0,d)),d
+
+
+for x,d,w,l,a in ((*hall,17.4,7.6,axis),(*move(*dom,tilt,0,6.3),8.4,13.6,tilt),(-17.841,12.681,4.9,6.8,.243),
+                  (*annex[:2],13.4,4.,axis)):
+    town.reserve(x,d,w,l,a)
+
+
+def station():
+    """The central station: a tall arched window between two towers, brick wings, green roofs."""
+    p=bd.hall(3.3,3.6,2.3,wall='bd8560',roof='7f9a90',trim='e6d2b2')
+    for s in (-1,1):
+        p.block(s*1.95,-1.5,1.15,.56,.7,2.3,'c48f69')
+        frieze(p,s*1.95,-1.5,[(2.3,.7,.84),(2.42,.6,.72),(2.78,.1,.12)],'Verdigris')
+        p.block(s*4.1,-1.1,.56,3.8,1.3,1.12,'bd8560')
+        frieze(p,s*4.1,-1.1,[(1.12,3.95,1.45),(1.5,3.4,.2)],'Verdigris')
+        for i in range(6):
+            p.block(s*(2.6+.6*i),-1.77,.5,.3,.03,.5,'honey' if i%2 else 'smoke')
+    return p
+
+
+def arena():
+    """The ÖVB Arena hangs its roof from six leaning concrete arms."""
+    p=city_parts()
+    p.add([(x,y,z) for y,z in ((-1.6,0),(1.6,0),(1.9,1.),(-2.1,1.9)) for x in (-2.6,2.6)],
+          [(0,2,3,1),(2,4,5,3),(4,6,7,5),(6,0,1,7),(0,6,4,2),(1,3,5,7)],'dedbd2')
+    p.block(0,-1.93,.95,4.9,.05,.9,'honey')
+    for i in range(6):
+        x=-2.4+.96*i
+        p.tube((x,-1.5,0),(x,-2.55,2.35),.12,'cfcac0',.09,n=4)
+        p.tube((x,-2.5,2.3),(x,1.9,1.05),.07,'cfcac0',n=4)
+    return p
+
+
+def drop_tower(h):
+    """The Fallturm of the university: a needle of concrete with a pointed glass top."""
+    p=city_parts()
+    lathe(p,0,0,[(0,.034*h),(.86*h,.032*h)],'eeebe3',12)
+    lathe(p,0,0,[(.86*h,.036*h),(.9*h,.036*h)],'6f8ea3',12)
+    lathe(p,0,0,[(.9*h,.034*h),(h,.002*h)],'c9d6dc',12)
+    p.block(0,0,.88*h,.075*h,.075*h,.012*h,bd._spark('ffd9a0',5.))
+    p.block(0,0,h,.02*h,.02*h,.02*h,bd._spark('ff4a30',9.))
+    return p
+
+
+def universum(l):
+    """The science museum beside it, a silver shell between water and trees."""
+    p=city_parts()
+    rows=[]
+    for t in (-1,-.75,-.4,0,.4,.75,1):
+        r=sqrt(max(.004,1-t*t))
+        rows.append([(l*(.5*t+.1*(1-t*t)*cos(a)),.3*l*r*cos(a),l*(.2+.16*t*t+.2*r*sin(a))) for a in [k*pi/4 for k in range(8)]])
+    rings(p,rows,'c4d0d6')
+    return p
+
+
+def silos():
+    """Grain silos on the harbour, with a tall head house."""
+    p=city_parts()
+    for i in range(7):
+        for y in (-.42,.42):
+            p.vertical(-2.6+.84*i,y,0,2.1,.42,'d8d0c0',n=10)
+    p.block(-.1,0,2.35,5.9,1.3,.5,'c7bca8')
+    p.block(3.3,0,1.9,1.3,1.6,3.8,'b5654a')
+    p.block(3.3,0,3.88,1.45,1.75,.14,'e6ddcb')
+    return p
+
+
+# The zigzag moat of the Wallanlagen, with old trees and the windmill on its bastion.
+moat=[(-52,31),(-41,34),(-36,30.5),(-28,35.5),(-22,32),(-14.5,38.5),(-6,36),(1,40.5),(9,37.5),(17,41),(25,36),(33,37.5),(41,32.5),(52,33)]
+town.river(moat,2.4,trees=False)
+mill=spot(-7.75,37.6)
+depot=spot(-3.45,58.)
+town.hill(*mill,3.6,1.5)
+town.put(bd.windmill(5.7),*mill,.34,name='Mühle am Wall',haze=.03,flood=.35,clear=.9)
+grove=Random(5190)
+for (x,d),(u,v) in zip(moat,moat[1:]):
+    for i in range(10):
+        t=(i+grove.random())/10
+        side=(1.8+grove.uniform(0,2.6))*(-1 if i%2 else 1)
+        a,b=x+(u-x)*t,d+(v-d)*t+side
+        # Leave the mill and the view of the station open.
+        if hypot(a-mill[0],b-mill[1])>3.2 and abs(a*scale_at(b)+3.45)>1.5:
+            town.tree(a,b,grove.uniform(.78,1.16))
+
+town.put(station(),*depot,.14,name='Hauptbahnhof',flood=.35,haze=.1,scale=1.2)
+town.put(arena(),*spot(-10.9,57.),.3,name='ÖVB-Arena',flood=.2)
+town.put(bd.skyscraper(3.1,1.5,.9,style='ribbon',tone='d9d6cd',pitch=.3,storey=.26,podium=False,lit=.4),*spot(1.35,57.),.3,name='Siemens-Hochhaus')
+town.put(bd.domed(1.5,2.6,wall='f1e9da',cap='copper'),*spot(-.75,62.5),.12,name='Parkhotel',flood=.35)
+for u,d,h,kind,w,roof in ((-13.6,45.,5.2,'needle','a9533f','5f8578'),(12.3,47.,5.4,'spire','a9533f','5f8578'),(17.2,63.,3.6,'needle','e9dfcc','55606c'),
+                          (10.4,70.,2.9,'pyramid','b0603f','a65a41'),(-17.,56.,4.2,'spire','b0603f','5f8578')):
+    town.put(bd.church(h,wall=w,roof=roof,cap='copper',head=kind,storeys=3),*spot(u,d),grove.uniform(-.6,.6),name='Bremen • church',flood=.3)
+# The Bürgerpark, a wood with clearings between the station and the meadows.
+hotel=spot(-.75,62.5)
+for i in range(34):
+    for j in range(13):
+        x,d=-23.4+1.13*(i+grove.uniform(-.45,.45)),61.4+1.04*(j+grove.uniform(-.45,.45))
+        u=x*scale_at(d,town.ground(0,d))
+        if -12.4<u<5.6 and sin(.9*x+.35*d)+sin(1.3*d-.5*x)<1.15 and not (abs(x-hotel[0])<2.1 and d<hotel[1]+1.2):
+            town.tree(x,d,grove.uniform(.36,.6)*(1.-.03*(d-61)))
+# The university, beyond the park.
+town.put(drop_tower(4.9),*spot(2.75,81.),0.,name='Fallturm',haze=.1,flood=.3)
+town.put(universum(1.4),*spot(1.7,77.4),.4,name='Universum',haze=.2)
+for u,d,h,w,l,style,tone in ((.75,80.,.62,1.9,.7,'ribbon','e9e6de'),(3.55,79.,.55,1.7,.8,'stone','d9b592'),(4.5,82.,.7,2.,.7,'ribbon','e4e2dc'),
+                             (2.05,83.,.8,1.5,.6,'glass','7f9aa8'),(5.3,79.,.5,1.8,.8,'stone','c98a6c')):
+    town.put(bd.skyscraper(h,w,l,style=style,tone=tone,pitch=.2,storey=.17,podium=False,lit=.5),*spot(u,d),.2,name='University',haze=.24)
+town.put(bd.chimney(2.5),*spot(3.9,84.),name='University • chimney',haze=.24)
+# Harbour, with the television tower in Walle.
+town.put(silos(),*spot(-19.3,67.),.3,name='Überseehafen • silos',flood=.15,scale=.8)
+for u,d,h in ((-17.4,70.,2.9),(-16.2,73.,2.8),(-20.6,74.,2.8)):
+    town.put(bd.crane(h,'slewing',tone='5b7f8c'),*spot(u,d),grove.uniform(-.6,.9),name='Überseehafen • crane',haze=.24)
+town.put(bd.tv_tower(6.1,pods=2,pod=.6),*spot(-14.6,78.),name='Fernmeldeturm Walle',haze=.22)
+# High-rise estates of the Vahr on the right, led by Aalto's fan of a tower.
+town.put(bd.skyscraper(4.1,2.,.8,style='fins',tone='f0ebe0',pitch=.22,storey=.2,podium=False,lit=.45),*spot(17.2,71.),-.3,name='Aalto-Hochhaus',haze=.24)
+
+
+def district(x,d):
+    u=x*scale_at(d,town.ground(0,d))
+    if d<30 and -11<x<16:
+        return 'square'
+    if abs(d-(38-.004*x*x))<3.4:
+        return 'park'
+    if d<36:
+        return 'old'
+    if d<63:
+        return town.rng.choice(('quarter','quarter','quarter','quarter','villas','park'))
+    if u<-15.5:
+        return town.rng.choice(('industry','industry','quarter'))
+    if u<-12.5:
+        return 'quarter'
+    if u<5.8:
+        return 'field'
+    if u<15.5:
+        return town.rng.choice(('villas','villas','quarter','park'))
+    return town.rng.choice(('estate','villas','park'))
+
+
+town.fill(district,where=lambda x,d: 12.6<d<75,floors=(2,3,3,4),slabs=(4,6,8,9),roof=('gable','hip','gable'),
+          old=('gabled','gable','gabled'),lit=.34,lamps=6,paving='b0a496',lawn='7f9156',crops=('66804a',),
+          walls=('f0e5d1','e8d2ab','cf8a66','a9533f','e2e2dc','dcc6a2','b96a4c'),roofs=('b5553c','a44a36','c26c4a','5c6470','93503c'))
+town.stats()
+# Below the ragged edge of the first streets.
+mesh('Bremen • ground',[xyz(x,d,town.ground(0,d)-.12) for d in (11.,18.,23.,27.) for x in (-64,64)],
+     [(2*i,2*i+1,2*i+3,2*i+2) for i in range(3)],bd._matter('b0a496',town.haze,town.sky,shade=.82,grain=.8))
+
+# Long wet meadows between straight ditches, a canal, farmsteads and turbines.
+land=bd.City('Blockland',771,near=74.5,far=130.,level=0.,top=.39,turn=.13,shrink=.5,cell=(3.1,13.),storey=.34,pitch=.27,
+             street=.09,warp=.05,haze=(.24,.52),paint=74.5)
+land.base=town.base
+land.spark=lambda *place: None  # no street lamps in the meadows
+# A country canal has grass right down to the water, not the quays of a city.
+land._river=lambda points,width,drop,trees,street,levels: land._water(bd._walk(points,1.),width/2,drop)
+for way,width in (((spot(-1.75,74.5),spot(-2.05,87.)),.95),((spot(-2.05,87.),spot(-2.3,104.)),.75),((spot(-2.3,104.),spot(-2.5,130.)),.55)):
+    land.river(way,width,drop=.06,trees=False)
+draw=Random(16)
+for i in range(46):
+    u,d=draw.uniform(-23,23),76+52*draw.random()**1.3
+    x,_=spot(u,d)
+    for j in range(draw.randint(5,16)):
+        land.tree(x+draw.uniform(-1.6,1.6),d+draw.uniform(-.5,.5),draw.uniform(.2,.42)*land.size(d))
+land.fill(lambda x,d: 'villas' if draw.random()<.12 else 'field',crops=('88ab52','76a04c','9ab75e','90ad58','7fa65c'),paving='86a3b0',
+          lawn='7f9a58',walls=('efe6d6','b96a4c'),roofs=('a65a41','8c4c3a'),floors=(1,1,2),leafy=.35,lamps=0,glow=.05)
+for u,d,h in ((-9.6,96.,3.1),(-8.55,104.,3.),(-6.6,99.,3.1),(-5.5,110.,2.8),(-4.4,101.,3.),(.2,108.,2.9),(1.2,115.,2.7),(-12.1,103.,3.),(-13.2,112.,2.8),
+              (10.2,106.,2.9),(11.6,113.,2.8)):
+    bd.put(bd.turbine(h,angle=draw.uniform(0,2),tone='e9ebea'),'Blockland • turbine',*spot(u,d),town.ground(0,d),draw.uniform(-.3,.5),haze=.1)
+bd.put(bd.windmill(1.7),'Blockland • mill',*spot(-6.,92.),town.ground(0,92.),.4,haze=.2)
+bd.hills('Weyerberg',[(-34,.12),(-22,.2),(-12,.14),(-7,.2),(-4.6,.34),(-3.2,.4),(-1.8,.26),(2,.14),(9,.22),(16,.3),(24,.2),(34,.26)],
+         d=160.,foot=.3893,haze=.54,lights=18,seed=9)
+
 group('17  •  Bürgerschaft')
 # Slender concrete uprights, recessed dark glass, a row of folded
 # gables and an open ground-floor colonnade facing the market.
@@ -996,7 +1152,7 @@ for i in range(15):
             panel(p,u,2.513*s,1.197+1.727*j,.813,.169,1.548,m)
             panel(p,u,2.491*s,.141,.826,.044,.736,'Tram glass')
     for s in (-1,1):
-        panel(p,u+s*.446,-2.619,.012,.102,.177,4.673,'Parliament bronze')
+        panel(p,u+s*.446,-2.619+.002*s,.012,.102,.177,4.673,'Parliament bronze')
     panel(p,u,-2.639,1.177,.054,.202,3.422,'Parliament bronze')
 for i in range(-3,4):
     u=i*1.864
@@ -1505,7 +1661,7 @@ group('23  •  Timber, brick and tea shops')
 # The lane bends around the Schütting before opening out between
 # two timbered bays of the old quarter.
 side_lane=District('Altstadt • Böttcherstraße roofs',7861,.046,spaced_dormers=True,roof_course=.171)
-for j in range(14):
+for j in range(9):
     d=-46.487-6.517*j
     for s in (-1,1):
         x=(16.861 if j<10 else 13.311)+west.uniform(-.593,.41)
@@ -1577,7 +1733,7 @@ def half_timber(x,d,a,w,L,h,r,plaster,tile,awning):
         H=h+r*(1-.5*abs(j))
         panel(p,X,y-.178,1.456,.153,.146,H-1.448,timber)
     for z in (1.49,1.583,(h+1.512)*.5,h-.043,h+.107):
-        panel(p,0,y-.181,z,w+.311,.197,.128,timber)
+        panel(p,0,y-.181-.003*(z==1.583),z,w+.311,.197,.128,timber)
     for s in (-1,1):
         rail(p,s*w*.537,y-.278,h-.093,0,y-.278,h+r+.061,.12,timber,4)
         rail(p,s*w*.465,y-.225,h+.011,s*w*.263,y-.225,h+r*.417,.081,timber,4)
@@ -1596,7 +1752,7 @@ half_timber(-11.173,-84.062,.783,5.47,5.735,4.731,2.671,'Milk plaster','Rose til
 half_timber(7.949,-84.973,-.602,5.528,5.734,4.324,2.583,'Mint plaster','Black tile','Green cloth')
 half_timber(-8.651,-97.447,.346,5.413,5.847,4.772,2.789,'Oyster','Pantiles','Mustard')
 for s in (-1,1):
-    for j in range(7):
+    for j in range(2):
         d=(-91.328 if s<0 else -91.576)-j*6.947
         if j==1 and s<0: continue
         X=(9.691,9.117,7.927,6.814,7.221,8.721,8.328)[j]
@@ -1650,8 +1806,7 @@ for x,d,h in [(-6.175,-34.971,2.441),(8.442,-35.143,2.734),
               (-4.218,-60.923,2.437),(5.346,-62.175,2.477),
               (-4.622,-70.522,2.319),(3.167,-72.182,2.443),
               (-8.028,-81.427,2.437),(4.011,-82.831,2.626),
-              (-3.924,-93.449,2.228),(2.339,-96.996,2.671),
-              (-2.738,-101.175,2.476),(2.639,-108.133,2.558)]:
+              (-3.924,-93.449,2.228)]:
     light(x,d,h,.013,d< -52)
 p=city_parts()
 for j,(x,d,h,r) in enumerate([
@@ -1661,10 +1816,7 @@ for j,(x,d,h,r) in enumerate([
         (-5.877,-60.487,4.414,.732),(3.743,-65.394,4.281,.713),
         (-4.616,-72.316,3.866,.771),(5.722,-72.123,4.376,.936),
         (-5.372,-92.234,4.178,.941),(4.777,-94.343,4.232,.874),
-        (-1.389,-88.793,2.942,1.121),(-3.717,-96.514,3.921,.941),
-        (3.491,-99.692,5.011,.873),(-3.166,-104.336,4.683,.818),
-        (2.941,-106.334,4.683,.737),(-2.287,-112.514,5.217,.848),
-        (3.617,-114.319,5.293,.763)]):
+        (-1.389,-88.793,2.942,1.121),(-3.717,-96.514,3.921,.941)]):
     tree(x,d,square,h,1.131,j%5==1)
     p.vertical(x,d,-.012,.284,r+.081,'Red granite',r+.142,n=12)
     p.vertical(x,d,.279,.313,r+.096,'Coffee brick',n=12)
@@ -1686,7 +1838,7 @@ for s in (-1,1):
     leaves_flush()
 
 for s in (-1,1):
-    for i in range(10):
+    for i in range(9):
         x=s*clusters.uniform(13.941,17.211)
         d=-45.863-i*6.354
         tree(x,d,square,clusters.uniform(4.694,7.143),1.184,i%4==0,between_houses=True)
@@ -1700,7 +1852,7 @@ for i in range(22):
 for x,d in [(-3.16,-57.713),(.054,-62.814),(-2.314,-69.117),(.873,-69.416),(-1.714,-72.512),
             (-3.117,-81.241),(-1.378,-82.986),(-1.978,-84.682),(2.724,-85.341),
             (-4.276,-86.914),(-3.513,-88.764),(.952,-88.118),(-3.77,-90.116),
-            (.882,-91.362),(-.791,-94.631),(-2.37,-99.437),(1.683,-102.079)]:
+            (.882,-91.362)]:
     visitors.append((x,d,square+.007,walk.choice([2,3])))
 strollers('Böttcherstraße • visitors',887,visitors,coats,.611)
 
@@ -1751,6 +1903,5 @@ for x,d,z,X,D,H,w,tint in [
         (6.931,-59.623,6.763,8.463,-56.813,6.021,35,'ffd7aa'),
         (-4.618,-83.227,8.331,-4.657,-79.492,7.041,27,'ffbd81'),
         (.817,-82.861,8.959,1.113,-79.628,6.964,21,'ffdd95'),
-        (-4.423,-100.135,4.681,-8.247,-98.634,5.416,35,'ffc28a'),
         (-18.114,7.463,4.391,-18.882,10.234,4.871,27,'ffd7a2')]:
     flood('Bremen • street lanterns',xyz(x,d,z),w,1.691,tint,xyz(X,D,H))

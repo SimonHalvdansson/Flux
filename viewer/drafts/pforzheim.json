@@ -1,0 +1,32 @@
+{
+ "catalog": {
+  "id": "pforzheim",
+  "name": "Pforzheim",
+  "description": "Raftsmen on the Enz, gate to the Black Forest",
+  "collection": "Cities",
+  "portraitBias": -0.18,
+  "landscapeBias": 0.118,
+  "landscapeShift": -0.044,
+  "perspectiveDistance": 190,
+  "water": true
+ },
+ "sky": {
+  "seed": 1126,
+  "sun_z": 11.753,
+  "sun_x": 6.5,
+  "tint": "81a4d8",
+  "evening": [
+   "74aede",
+   "ffbb8f",
+   "fb8f76",
+   18,
+   0.619
+  ],
+  "night": [
+   "10346b",
+   "4d568d",
+   "986674"
+  ],
+  "depth": 1.44
+ }
+}

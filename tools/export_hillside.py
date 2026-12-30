@@ -5,7 +5,6 @@ Output: compact perspective depth grids, static and cutout light maps.
 """
 import bpy
 import struct
-import json
 import sys
 import numpy as np
 from pathlib import Path
@@ -16,12 +15,14 @@ from mathutils.bvhtree import BVHTree
 out = Path(__file__).resolve().parents[1] / 'build' / 'mobile'
 scene = bpy.context.scene
 variant = scene.get('landscape')
-catalog = json.loads((Path(__file__).resolve().parents[1]/'viewer/catalog.json').read_text(encoding='utf8'))
-entry = next(item for item in catalog if item['id']==(variant or 'alpine'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from render_memory import patiently
+from scene_cache import catalog
+entry = next(item for item in catalog() if item['id']==(variant or 'alpine'))
 city_view = entry.get('collection')=='Cities'
 if city_view:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from model_layers import layer as model_layer
+    from model_layers import HAZY_WATER, layer as model_layer
 if variant:
     out = out / variant
 wide = scene.get('wide',False)
@@ -36,7 +37,7 @@ scene.frame_set(211)
 if not variant and not wide and 'mesh-only' not in sys.argv:
     # Capture the moving blades in the gallery image before the static pass.
     scene.render.filepath=str(out/'thumbnail.png')
-    bpy.ops.render.render(write_still=True)
+    patiently(bpy.ops.render.render, write_still=True)
 camera = scene.camera
 to_camera = camera.matrix_world.inverted()
 assert camera.data.type == 'PERSP' and camera.data.sensor_fit == 'VERTICAL'
@@ -91,6 +92,11 @@ if hydro:
     falls = next(o for o in objects if o.name == 'Falls')
     to_falls = (to_camera @ falls.matrix_world).inverted()
 water_materials = {'Fjord':255,'Whitewater':255,'Seine':255,'Tagus':255,'Spillway':108,'Foam':54}
+if city_view:
+    water_materials.update(dict.fromkeys(HAZY_WATER,255))
+if variant == 'barcelona':
+    # Its sea has a material of its own, with foam and glints lying on it.
+    water_materials.update(dict.fromkeys(('Mediterranean','Sea foam','Reflection of the sun'),255))
 vs, fs, response = [], [], []
 for ob in objects:
     if ob in wind or ob in actors or ob.hide_render:
@@ -272,7 +278,7 @@ if actors:
     for name, frame in phases:
         scene.frame_set(frame)
         render.filepath=str(out/('actor_'+name+'.png'))
-        bpy.ops.render.render(write_still=True)
+        patiently(bpy.ops.render.render, write_still=True)
     render.use_border = False
     render.resolution_x = original_width
     # The same world-space path is used in the GLB. Store positive distances
@@ -290,7 +296,10 @@ for front in (False, True):
         o.is_holdout = front and o not in wind
     scene.render.film_transparent = front
     scene.render.image_settings.color_mode = 'RGBA' if front else 'RGB'
+    samples = scene.cycles.samples
     for name, frame in phases:
+        # In a city the denoiser gets by with fewer samples while the sun or the bright sky lights everything.
+        scene.cycles.samples = min(samples, 32) if city_view and name != 'night' else samples
         scene.frame_set(frame)
         scene.render.filepath=str(out/(('wind_' if front else 'hill_')+name+'.png'))
-        bpy.ops.render.render(write_still=True)
+        patiently(bpy.ops.render.render, write_still=True)

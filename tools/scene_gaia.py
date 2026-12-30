@@ -2,18 +2,21 @@
 
 The church, choir and cloister share an axis above the escarpment. The
 quay and the long eaves of the lodges follow the bend of the river. Depths
-uphill are compressed, with the bridge entering the scene from Porto.
+uphill are compressed, with the bridge entering the scene from Porto. The view
+is south-east: lodges and the Avenida climb to the tower on Monte da Virgem on
+the right, on the left the gorge leads up to the iron arch of Maria Pia.
 """
 from math import atan2, hypot, radians
 from random import Random
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
-from city_districts import District, ridge
+from city_districts import District
 from hillside import aim_camera, foliage, key, moments
 
 pitch = 11.413
 distance = 1.967*focus
 eye = radians(pitch)
 aim_camera(xyz(0,-distance*cos(eye),4.701+distance*sin(eye)),pitch,547)
+import backdrop as bd
 turn = -.1591
 origin = .0,-8.617
 waterline = -.691
@@ -105,34 +108,91 @@ surface(stone,'937664',.833,texture=('55493f',(6,3,7),.049))
 surface(steel,'5c696c',.473,.54,('273037',(7,9,6),.012))
 
 
+lens = bd.Lens()
+last_row = 132.
+air = 6.,.05,last_row,.4
+river_bed = lens.recede(2.,waterline,last_row,.4385)
+plateau = lens.recede(6.,4.2,last_row,.428)
+quay_end = -30.4
+gaia = (-6.,-15.6),(6.,-13.1),(18.,-11.),(34.,-9.7),(58.,-9.9),(82.,-11.9),(108.,-16.9),(126.,-23.)
+porto = (-6.,-33.),(6.,-25.3),(18.,-20.6),(34.,-17.3),(58.,-14.7),(82.,-15.2),(108.,-19.3),(126.,-25.)
+
+
+def between(d,points):
+    """Follow a bank, given as (depth, metres from the centre of the frame)."""
+    for (a,u),(b,v) in zip(points,points[1:]):
+        if d<b:
+            return u+(v-u)*ease((d-a)/(b-a))
+    return points[-1][1]
+
+
+def ashore(x,d):
+    """Distance from the river upstream, in frame metres. Negative on the water."""
+    u = x*lens.scale(d)
+    return max(u-between(d,gaia),between(d,porto)-u)
+
+
+def terrain(x,d):
+    """The gorge of the Douro, and the plateau that rises towards Santo Ovídio."""
+    rise = sum(h*exp(-((x-a)/r)**2-((d-b)/q)**2) for a,b,r,q,h in
+               ((47.,104.,30.,42.,2.9),(-15.,48.,11.,19.,1.7),(-61.,62.,20.,44.,2.3)))
+    low = river_bed(d)
+    away = ashore(x,d)
+    return low-.7*ease(-away/.7)+(plateau(d)+rise-low)*ease(away/2.9)
+
+
 def grade(u,v):
     ripple = (.253*sin(.515*u+.196*v)+.143*sin(.971*u-.387*v)
               +.071*cos(2.17*u+.733*v))
     crest = (3.763+1.381*sin(.163*u-.619)+.91*cos(.651*v+.277*u)
              +.891*sin(.077*u+.319*v)+ripple)
-    return walk+ease((v-7.716)/6.119)*crest-9.317*ease((v-20.114)/22.681)
+    near = walk+ease((v-7.716)/6.119)*crest
+    # The terrace garden runs on into the slopes behind it, and down to the gorge.
+    far = max(ease((v-10.7)/4.1),ease((-17.9-u)/4.3)*ease((v-7.9)/2.7))
+    return near+far*(terrain(*world(u,v))-near)
 
 
 def landscape():
     group('06  •  Rio Douro')
     # The river continues to the bottom of the tall frame with orbit guard.
     def wave(i,j):
-        x,d = (i-194)*.483,-168.117+j*.308
+        d = -168.117+j*.308
+        x = (i-107)/107.*(lens.reach(d)+2.+.05*max(.0,-d))
         a = .679*cos(.673*d+.277*x)+.49*sin(.313*x-.487*d)
         swell = .024*cos(.934*d-.247*x+a)+.023*sin(1.777*d+.413*x+a)
         ripple = .014*cos(4.57*d+.641*x+.637*a)+.009*sin(6.911*d-1.771*x)
-        return xyz(x,d,waterline+swell+ripple)
+        return xyz(x,d,river_bed(d)+swell+ripple)
     nt = material('Fjord').node_tree
     nt.nodes['Bump'].inputs['Distance'].default_value = .026
     nt.nodes['Principled BSDF'].inputs['Roughness'].default_value = .163
-    grid_mesh('Douro',388,568,wave,'Fjord')
+    grid_mesh('Douro',214,568,wave,'Fjord')
+    def upstream(i,j):
+        d = 6.827+j*.37+.0031*j*j
+        x = (-26.+i*.43)/lens.scale(d)
+        swell = (.021*cos(.934*d-.247*x)+.019*sin(1.777*d+.413*x))*exp(-.03*d)
+        return xyz(x,d,river_bed(d)+swell)
+    grid_mesh('Douro • montante',44,146,upstream,'Fjord')
     def land(i,j):
-        u,v = (i-191)*.459,1.173+.191*j
+        u,v = quay_end+.017+i*.583,1.173+.487*j
         return point(u,v,grade(u,v))
-    grid_mesh('Almada • hillside',382,238,land,vine)
-    ridge('São Félix',817,64.116,-.517,1.713,.657,('6b6a67','5c665c'),trees=236)
-    ridge('Mafamude',911,51.416,.613,1.491,.443,('465a42','576342'),trees=251)
-    ridge('Santa Marinha',647,43.117,.017,1.391,.327,('374426','455831'),trees=247)
+    grid_mesh('Almada • hillside',201,34,land,vine)
+    def slope(i,j):
+        u = -27.5+i*.5
+        # Behind the terrace garden on this side of the river, from the frame's edge on the other.
+        first = -7.+(12.9-.33*u)*ease((u+23.)/4.)
+        d = first+(last_row+.6-first)*(j/90.)**1.2
+        x = u/lens.scale(d)
+        return xyz(x,d,terrain(x,d)-.16)
+    grid_mesh('Almada • hillside',110,90,slope,bd._matter('66793f',air,.1,shade=.6,grain=1.1))
+    # The river road at the foot of the Fontainhas cliff.
+    b = city_parts()
+    for j in range(64):
+        def edge(k,o,z):
+            d = -7.+1.7*k
+            return (between(d,porto)-o)/lens.scale(d),d,river_bed(d)+z*exp(-.007*max(.0,d))
+        for (o,z),(q,y),m in (((.0,-.6),(.05,.62),'b7a48e'),((.05,.62),(.13,.66),'d3c2a8'),((.13,.6),(.52,.6),'9b8d82')):
+            b.face([edge(j,o,z),edge(j,q,y),edge(j+1,q,y),edge(j+1,o,z)][::-1],bd._matter(m,air,.1,shade=.86,grain=1.1))
+    b.draw('Avenida Gustavo Eiffel',.0,.0,.0)
 
 
 def platform():
@@ -350,24 +410,27 @@ def cloister():
     lathe(b,.0,v,[(1.094,4.611),(1.761,3.816),(1.096,3.163)],orange,48,caps=False)
     lathe(b,.0,v,[(1.076,4.673),(1.168,4.56)],band,48,caps=False)
     convent(b,'Claustro • Telhado')
-    for j in range(30):
+    for j in range(36):  # the 36 Ionic columns
         b = city_parts()
-        b.vertical(-.33,-3.167,.0,.963,.044,band,n=6)
-        archivolt(b,.0,-3.196,.786,.291,.253,.067,.107,band,5)
-        pane(b,.0,-3.387,.0,.779,1.151,'reveal')
-        convent(b,'Claustro • Colunata',.0,v,.0,2*pi*j/30)
+        b.vertical(-.276,-3.167,.0,.963,.04,band,n=6)
+        archivolt(b,.0,-3.196,.786,.242,.222,.056,.107,band,5)
+        pane(b,.0,-3.387,.0,.649,1.151,'reveal')
+        convent(b,'Claustro • Colunata',.0,v,.0,2*pi*j/36)
 
 
 def quay():
     group('11  •  Cais de Gaia')
-    grid_mesh('Road bed',156,18,
-              lambda i,j: point(i-78.,.449*j,walk+.006),setts)
+    grid_mesh('Road bed',108,18,
+              lambda i,j: point(quay_end+1.0037*i,.449*j,walk+.006),setts)
     b = city_parts()
-    b.block(.0,.649,-.687,151.716,1.296,2.157,granite)
-    b.block(.0,.041,walk-.171,151.716,.217,.179,cornice)
-    b.block(.0,.027,waterline+.011,151.716,.169,.221,'564c3d')
+    long,middle = 75.858-quay_end,(75.858+quay_end)*.5
+    b.block(middle,.649,-.687,long,1.296,2.157,granite)
+    b.block(middle,.041,walk-.171,long,.217,.179,cornice)
+    b.block(middle,.027,waterline+.011,long,.169,.221,'564c3d')
+    b.block(quay_end+.6,4.2,-.687,1.2,8.4,2.157,granite)
+    b.block(quay_end+.04,4.2,walk-.171,.217,8.4,.179,cornice)
     r = Random(113)
-    for j in range(-68,69):
+    for j in range(-29,69):
         u = 1.041*j
         b.block(u,.033,walk-.051,1.027,.394,.19,r.choice((band,band,granary,'b9a083')))
         if j%6==2:
@@ -379,7 +442,7 @@ def quay():
             b.tube((u,-.121,walk-.377),(u,-.161,walk-.377),.083,iron,n=7)
     place(b,'Cais • Cantaria')
     b = city_parts()
-    for j in range(-107,108):
+    for j in range(-52,108):
         u = .574*j
         for v in (.411,1.339,3.289):
             panel(b,[(u,v,walk+.017),(u+.556,v,walk+.017),
@@ -884,18 +947,19 @@ def frontage():
         (20.814,3.541,3.671,6.191,6.137,4,rose,3),
         (24.638,3.527,3.917,4.33,5.159,3,saffron,3),
         (28.213,3.671,3.127,5.871,6.917,4,lime,2),
+        (-28.317,3.613,2.717,2.841,3.697,3,sage,2),
+        (-25.349,3.547,2.947,3.117,5.013,4,cobalt,3),
+        (-22.271,3.631,2.913,2.743,3.931,3,rose,2),
+        (-19.413,3.571,2.517,2.931,4.613,4,ivory,2),
     )
     for i,row in enumerate(houses):
-        casa(*row,i in (0,2,3,4,6,7))
+        casa(*row,i in (0,2,3,4,6,7,11))
     for u,m in ((11.391,granary),(16.417,granite),(33.166,granite),(38.191,granary)):
         lodge(u,3.811,4.976,8.37,3.773,m)
 
 
 wharf = District('Afurada',241,.069)
 lane = District('Rua do Pilar',726,.103)
-grange = District('Jardim do Morro',331,.167)
-crest = District('Santa Marinha',628,.239)
-outskirts = District('Devesas',423,.319)
 
 
 def town():
@@ -922,30 +986,13 @@ def town():
                 height = max(height,grade(u,y+.617*d)+storey*1.691-base)
             rise = r.uniform(.617,.813)*storey
             style = r.choice(('gable','hip','hip','hip','front'))
-            if zone in (crest,outskirts):
-                # Keep distant blocks below the balustrade behind the church.
-                cap = 11.177+.746*sin(.313*u)-min(.0,t)*.19
-                if -14.<x<4.6:
-                    cap -= 1.19
-                height = min(height,cap-.204*max(.0,t)-base-rise)
-                if height<1.117:
-                    continue
             zone.house(x,t,base,w,d,height,floors,r.choice(walls),r.choice(roofs),
                        turn+r.uniform(-.061,.059),style=style,rise=rise,
                        bays=max(2,round(w/(.841*h))),chimneys=r.randrange(2))
 
-    for left,right in ((-66.1,-16.476),(40.833,65.3)):
-        street(wharf,left,right,3.417,4.147,4.119,1.273,4)
-    for left,right in ((-64.7,-17.861),(19.314,30.037),(41.016,64.34)):
+    street(wharf,40.833,65.3,3.417,4.147,4.119,1.273,4)
+    for left,right in ((19.314,30.037),(41.016,64.34)):
         street(lane,left,right,9.897,3.716,3.507,1.317,4)
-    for left,right in ((-64.1,-20.217),(3.417,62.647)):
-        street(grange,left,right,14.487,3.237,3.671,1.181,4)
-    for left,right in ((-65.,-20.047),(1.967,62.314)):
-        street(crest,left,right,19.713,3.119,3.176,1.031,4)
-    for left,right in ((-62.33,-19.774),(-4.683,60.097)):
-        street(crest,left,right,24.176,2.773,2.417,.967,4)
-    for d in (28.407,32.137):
-        street(outskirts,-63.4,64.,d,2.476,2.476,.876,5)
 
 
 def gondola(u,v,z,a,side):
@@ -1079,9 +1126,6 @@ def tree(x,v,z,h,kind='plane',detail=1):
             c.tube(fork,p,h*.013,walnut,.004*h,n=5)
             spray(c,p,h*.207,width,kind,r,detail)
     place(b,'Freixo • Tronco',x,v,z)
-    if v>13.41:
-        zone = crest if v>22.7 else lane
-        c.slots = {zone.tone(m):i for m,i in c.slots.items()}
     ob = place(c,'Linden canopy • Freixo',x,v,z)
     ob['breeze'] = .341
 
@@ -1104,15 +1148,14 @@ def jardim():
                 (8.916,2.143),(13.87,2.329),(19.441,1.317),(26.716,2.031),
                 (32.821,1.73),(37.14,2.327)):
         city_tree(*world(u,v),walk+.017,r.uniform(2.071,2.986),1.144,True,twigs=False)
-    for v,step,h in ((2.397,4.94,2.791),(9.273,3.317,3.573),(14.371,2.741,3.493),
-                     (19.321,2.619,2.741),(23.916,2.471,2.571),(27.729,2.146,2.371)):
+    for v,step,h in ((2.397,4.94,2.791),(9.273,3.317,3.573)):
         for i in range(round(116/step)):
             x = -58.+step*i+r.uniform(-1.,1.)
-            if -19.773<x<(39.17 if v<10. else 2.941):
+            if x<quay_end+1.3 or -19.773<x<39.17:
                 continue
             t = v+r.uniform(-.049,.043)
             z = walk if v<3 else grade(x,t)
-            tree(x,t,z,h*r.uniform(.739,1.217),r.choice(('plane','holm','olive')),int(v<20.))
+            tree(x,t,z,h*r.uniform(.739,1.217),r.choice(('plane','holm','olive')))
 
 
 def terrace_lamp(x,v,z,lofty=False):
@@ -1179,7 +1222,7 @@ def windowbox(u,v,z,w,r):
 
 def esplanada():
     group('18  •  Esplanadas')
-    for u in (-34.17,-25.06,-17.01,-8.136,-1.723,5.991,9.514,14.641,21.53,28.331,35.741,43.871):
+    for u in (-25.06,-17.01,-8.136,-1.723,5.991,9.514,14.641,21.53,28.331,35.741,43.871):
         terrace_lamp(u,.641,walk+.023,True)
     for u,v in ((-14.326,9.731),(-11.617,8.12),(-5.631,7.719),(-3.419,7.843),(1.277,9.617)):
         terrace_lamp(u,v,square)
@@ -1223,6 +1266,1174 @@ def esplanada():
     wash('Miradouro',(-6.713,5.716,9.277),(-2.741,10.391,square+1.37),21.713,1.49)
 
 
+def caves(n,w,l,h,r):
+    """Port lodges side by side: pale gables towards the river, long tiled roofs behind them."""
+    b = city_parts()
+    for i in range(n):
+        x = (i-(n-1)*.5)*w
+        m = r.choice((lime,ivory,'eadfca',granary))
+        top = h+.33*w
+        polygon(b,[(x-.5*w,-1.),(x+.5*w,-1.),(x+.5*w,h),(x,top),(x-.5*w,h)],-.5*l,l,m)
+        tile = r.choice((roof,orange,'redtile','cc6a3a'))
+        for s in (-1,1):
+            pts = [(x,-.52*l,top+.05),(x+s*.51*w,-.52*l,h+.02),(x+s*.51*w,.52*l,h+.02),(x,.52*l,top+.05)]
+            panel(b,pts[::s],tile)
+            for j in range(round(l/.55)):
+                y = (j+.5)*.55-.5*l
+                b.tube((x+s*.51*w,y,h+.03),(x,y,top+.06),.05,r.choice((orange,'e08a50',roof)),n=3)
+        b.tube((x,-.53*l,top+.07),(x,.53*l,top+.07),.09,'e08a50',n=4)
+        arch(b,x,-.5*l-.03,.0,.36*w,.62*h,.18*w,r.choice((walnut,gate,'honey')),6)
+        arch(b,x,-.5*l-.03,h*.86,.2*w,.3*h,.1*w,'smoke',6)
+    return b
+
+
+def terraces(w,n,h):
+    """The hotel above the lodges steps down its slope with a garden on every roof."""
+    b = city_parts()
+    for i in range(n):
+        y,z,a = .62*h*i*1.7,h*i,w*(1.-.05*abs(i-1.6))
+        b.block(.0,y+.9*h,z+.5*h-.4*h*(i==0),a,1.8*h,h*(1.8 if i==0 else 1.),'f3ede0')
+        pane(b,.0,y-.02,z+.2*h,a*.96,.58*h,'curtain' if i%2 else 'honey')
+        for j in range(round(a/h/.9)):
+            b.block((j+.5)*.9*h-.5*a,y-.05,z+.5*h,.1*h,.12*h,.9*h,'f3ede0')
+        b.block(.0,y+.3*h,z+1.03*h,a*.97,.4*h,.1*h,'6f8a4a')
+    frieze(b,.0,.62*h*n*1.7+.6*h,[(n*h,w*.5,1.9*h),(n*h+.6*h,w*.36,.1*h)],'b9583a')
+    return b
+
+
+def maria_pia(span):
+    """The railway bridge of 1877. Its crescent of iron meets the girder at the crown."""
+    b = city_parts()
+    h,dark = .381*span,'4b565c'
+    def rib(t,low):
+        top = .045*span+(h-.075*span)*(1.-t*t)
+        return top-.066*span*(1.-t*t)*low
+    for s in (-1,1):
+        def p(t,low):
+            return .5*span*t,s*span*(.044-.03*(1.-t*t)),rib(t,low)
+        n = 18
+        for i in range(n):
+            t,q = i*2/n-1.,(i+1)*2/n-1.
+            for low in (0,1):
+                b.tube(p(t,low),p(q,low),.0085*span,dark,n=4)
+            b.tube(p(t,i%2),p(q,1-i%2),.0045*span,dark,n=3)
+        for z in (h,h-.027*span):
+            b.block(.0,s*.015*span,z,2.24*span,.007*span,.008*span,dark)
+        m = 56
+        for i in range(m):
+            x,w = (i/m-.5)*2.24*span,2.24*span/m
+            b.tube((x,s*.015*span,h-.027*span*(i%2)),(x+w,s*.015*span,h-.027*span*(1-i%2)),
+                   .0032*span,dark,n=3)
+        for x in (-.94,-.72,-.5,.5,.72,.94):
+            for side in (-1,1):
+                b.tube((x*span+side*.03*span,s*.035*span,-.12*span),(x*span+side*.012*span,s*.015*span,h-.027*span),
+                       .0065*span,dark,n=4)
+        for t in (-.55,.55):
+            for side in (-1,1):
+                b.tube((.5*span*t+side*.018*span,s*.03*span,rib(t,0)),
+                       (.5*span*t+side*.01*span,s*.015*span,h-.027*span),.005*span,dark,n=4)
+    b.block(.0,.0,h+.006*span,2.24*span,.034*span,.007*span,'6d6a66')
+    for s in (-1,1):
+        b.block(s*.5*span,.0,.0,.09*span,.13*span,.13*span,granite)
+    return b
+
+
+def sao_joao(span):
+    """The pale railway bridge of 1991, a haunched beam on two broad piers."""
+    b = city_parts()
+    h,m = .27*span,'dcdad2'
+    def low(x):
+        return h-.028*span-.034*span*(1.-min(1.,abs(abs(x)-.5*span)/(.5*span)))**2
+    for i in range(24):
+        x,q = (i/12.-1.)*span,((i+1)/12.-1.)*span
+        polygon(b,[(x,low(x)),(q,low(q)),(q,h),(x,h)],-.02*span,.04*span,m)
+    for s in (-1,1):
+        frieze(b,s*.5*span,.0,[(-.1*span,.07*span,.05*span),(h-.05*span,.04*span,.035*span)],m)
+    return b
+
+
+def horizon():
+    """Mafamude and the Avenida, Monte da Virgem, and the river up to the hills of Valongo."""
+    group('19  •  Vila Nova e Douro acima')
+    r = Random(1877)
+    city = bd.City('Mafamude',1755,near=6.,far=last_row,level=4.2,top=.428,turn=.26,shrink=.38,
+                   cell=(16.,12.8),storey=.98,pitch=.72,street=1.,haze=air[1::2],start=-7.)
+    city.ground = terrain
+    def free(x,d):
+        u,v = rotate(.0,.0,-turn,x-origin[0],d-origin[1])
+        return ashore(x,d)>3.3 and not (-20.4<u<4.2 and v<28.) and (v>15.4 or x<-34.)
+    # Lodges on the slope above the quay.
+    for u,v,n,w,l,h,a in ((14.2,19.4,4,3.1,9.,2.1,.06),(28.5,18.9,5,3.,9.6,2.,-.05),(43.,19.8,4,3.3,9.,2.2,.1),
+                          (21.4,29.6,5,2.7,9.,1.9,.21),(36.6,30.6,5,2.7,8.4,1.8,-.03),(53.,30.1,5,2.8,9.,1.9,.12)):
+        x,d = world(u,v)
+        city.put(caves(n,w,l,h,r),x,d,turn+a,name='Caves do vinho do Porto',clear=.6)
+    x,d = world(39.7,41.6)
+    city.put(terraces(10.4,6,.63),x,d,turn-.09,name='Hotel dos socalcos',flood=.2)
+    x,d = world(22.7,41.)
+    city.put(bd.church(6.6,1,wall='white',trim='stone',head='onion',cap='stone',nave=.9,pointed=False),x,d,.55,
+             name='Igreja de Santa Marinha',flood=.35)
+    # The Avenida runs on from the upper deck of the bridge.
+    way = [(9.,24.),(19.,50.),(31.,88.),(42.,130.)]
+    city.avenue(way,2.1)
+    for k,side,h,w,l,m in ((.06,1,5.6,4.4,2.4,'efe6d6'),(.13,-1,6.3,3.6,2.4,'d9b795'),(.22,1,7.6,3.4,2.6,'e9ded0'),
+                           (.3,-1,6.7,4.6,2.4,'f1ece2'),(.38,1,8.4,3.,2.8,'8fa1ad'),(.47,-1,7.4,3.8,2.4,'dfb890'),
+                           (.56,1,8.2,3.6,2.4,'f1ece2'),(.66,-1,7.8,3.6,2.4,'d8c3a6'),(.76,1,9.4,3.2,2.8,'efe6d6'),
+                           (.86,-1,8.6,3.4,2.6,'e6cdaa'),(.94,1,9.2,3.2,2.6,'f1ece2')):
+        j = min(2,int(k*3))
+        (a,b),(c,e) = way[j],way[j+1]
+        t = k*3-j
+        q = city.size(b+(e-b)*t)
+        city.put(bd.skyscraper(h*q,w*q,l*q,style='glass' if m=='8fa1ad' else 'slab',tone=m,pitch=.5*q,storey=.72*q),
+                 a+(c-a)*t+side*3.6*q,b+(e-b)*t-side*1.2*q,-.31,name='Avenida')
+    # Woods hold both slopes of the gorge.
+    for _ in range(330):
+        d = r.uniform(3.,118.)
+        away,east = r.uniform(.75,3.3),r.random()<.6
+        u = between(d,gaia)+away if east else between(d,porto)-away
+        x = u/lens.scale(d)
+        q = rotate(.0,.0,-turn,x-origin[0],d-origin[1])
+        if not (-19.7<q[0]<3.5 and q[1]<28.) and q[1]>14.6:
+            city.tree(x,d,city.size(d)*r.uniform(.55,1.05))
+    r1 = Random(951)
+    def kinds(x,d):
+        u = x*lens.scale(d)
+        if u<-12.:
+            return r1.choice(('old','old','old','quarter','park'))
+        if u<1.5:
+            # Nothing tall next to the church.
+            return r1.choice(('old','quarter','villas','park'))
+        if d<36.:
+            return r1.choice(('old','old','old','villas','park'))
+        return r1.choice(('quarter','quarter','quarter','old','villas','estate','park')) if d<88. else \
+            r1.choice(('quarter','villas','villas','estate','park','copse'))
+    look = dict(walls=('f3ead9','efe0c4','e5b98c','f6f1e6','d98f6c','c7d3d2','e9cf8e','dccbb0'),
+                roofs=('c0623c','ab5335','cc7547','b3603f'),roof=('hip','hip','hip','flat'),old=('hip','gable','hip'),
+                rise=.22,floors=(3,3,4,4,5),trees=('41592f','5a7238','35502c','74823f'),pines=.16,cypress=.06,
+                slabs=(5,6,8),lawn='6f8347',paving='b3a290',lit=.33)
+    city.fill(kinds=kinds,where=free,leafy=1.2,lamps=5,**look)
+    city.stats()
+    # Narrow houses climb the Porto bank above the river road.
+    bank = bd.City('Fontainhas',377,near=6.,far=118.,level=4.2,top=.43,turn=-.55,shrink=.42,cell=(8.4,6.2),
+                   storey=.98,pitch=.66,street=.5,haze=air[1::2],start=-6.)
+    bank.ground = lambda x,d: terrain(x,d)-.05
+    for j in range(24):
+        d = 4.+4.1*j
+        bank.sparks.append(((between(d,porto)-.12)/lens.scale(d),d,river_bed(d)+1.3))
+    bank.fill(kinds=('old',),where=lambda x,d: x<-24. and .9<ashore(x,d)<2.75 and .55*sin(.31*d+.7)+ashore(x,d)>1.15,
+              lamps=0,parks=.12,**dict(look,paving='8b8a63'))
+    # Upstream, the two railway bridges stand one behind the other.
+    for parts,name,u,d,a,haze in ((maria_pia(14.4),'Ponte Maria Pia',-13.4,36.,.03,.06),
+                                  (sao_joao(12.),'Ponte de São João',-13.7,86.,-.06,.22),
+                                  (bd.ship(4.4,'cruise',hull='f0ece4'),'Barco de passeio',-14.1,25.,1.16,.04)):
+        bd.put(parts,name,u/lens.scale(d),d,river_bed(d)+.02,a,haze=haze)
+    hill = bd.hills('Monte da Virgem',[(-33,.9),(-24,1.1),(-19,1.5),(-13.6,1.1),(-9,.6),(-5,.5),(-1.4,.85),(1.6,1.55),(4.5,2.1),
+                    (7.4,1.8),(10.4,1.4),(14,1.45),(18.4,1.8),(23,1.2),(33,1.3)],d=152.,foot=.4335,haze=.2,lights=110,seed=7,
+                    woods=('3b553f','5f754c'),canopy=.12)
+    tall = 2.15/lens.scale(152.)
+    bd.put(bd.tv_tower(tall,pods=2,pod=.62,wide=1.7,tone='c3bcb2'),'Torre do Monte da Virgem',*hill.crest(4.5),haze=.04,paint=True)
+    for u in (3.3,3.75):
+        bd.put(bd.domed(.5/lens.scale(152.),cap='f1ede4',wall='f1ede4',portico=False,wings=1.),'Observatório',
+               *hill.crest(u),haze=.2,paint=True)
+    bd.hills('Santa Justa e Pias',[(-33,1.5),(-25,1.8),(-20.4,2.3),(-17.2,1.9),(-14.6,2.45),(-11.4,1.7),(-7,1.15),(-3,.9),(2,1.2),
+             (7,1.7),(11.4,2.),(15,1.6),(20,2.05),(26,1.6),(33,1.8)],d=178.,foot=.434,haze=.34,seed=12)
+    bd.mountains('Serra da Freita',[(-33,1.9),(-22,2.1),(-16,2.3),(-11.6,2.95),(-8.4,3.1),(-5.4,2.7),(-2.6,2.1),(1,1.7),(6,1.9),
+                 (12,2.3),(17,2.7),(22,2.4),(33,2.)],d=204.,foot=.434,haze=.5,rugged=.7,treeline=.6,soft=True,seed=31)
+
+
+# --- Ribeira, the near bank -------------------------------------------------------------------
+# The quay of Porto runs along the lower edge of the picture. On it u follows the edge to the right,
+# w is positive over the water and negative inland. Heights are those of the whole scene.
+foot = 14.3,-89.14
+cubos = 'Cubos de granito'
+lajes = 'Lajes'
+bordeaux = 'Toldo tinto'
+toldo = 'Toldo branco'
+creme = 'Pano cru'
+convés = 'Convés'
+casco_branco = 'Casco branco'
+casco_azul = 'Casco azul'
+bronze = 'Bronze do cubo'
+surface(cubos,'b1a694',.8,texture=('958b7b',(1.7,1.5,.9),.012))
+city_paving(material(cubos),.56,.4,turn-yaw)
+surface(lajes,'d0c3a8',.78,texture=('b4a587',(1.1,.9,.9),.01))
+city_paving(material(lajes),1.31,.83,turn-yaw)
+surface(bordeaux,'8f2230',.72,texture=('6a1521',(3,3,2),.006),glow=.05)
+surface(toldo,'fff6e6',.75,texture=('e6d8c0',(3,3,2),.006),glow=.1)
+for pano,tom in ((creme,'fdefd0'),('Pano cosido','f3ddb2')):
+    foliage(pano,tom,('dfc393',(.9,1.1,.8),.012))
+surface(convés,'c08a55',.68,texture=('8c5a30',(1.7,2.3,1.2),.008))
+surface(casco_branco,'f7f3e8',.42,.06,('d9d3c4',(2,2,3),.004))
+surface(casco_azul,'2b5a88',.42,.08,('1d3f63',(2,2,3),.004))
+surface(bronze,'6d5a3f',.42,.6,('35302a',(3,3,3),.01))
+casacos = ('f4eee0','b8392f','2f5c87','e5ae3f','4a8271','d4919c','5c6c90','e7dbc1','dd7a3b','35435e')
+calças = ('27303f','3d3733','4c5a63','6a5240','74808f','d3c6a9')
+peles = ('e9ad88','dda079','c98a62','a56d4a')
+cabelos = ('3a2a20','2a2220','8c5f38','6b452d','c9a878','a39d96')
+povo = Random(1809)
+
+
+class Moldura(city_parts):
+    """Local axes inside a shared batch: x ahead, y to the left and z up, all k times as large."""
+    def __init__(self,b,x=0.,y=0.,z=0.,a=0.,k=1.):
+        super().__init__()
+        self.b,self.o,self.c,self.s,self.k = b,(x,y,z),k*cos(a),k*sin(a),k
+
+    def add(self,vs,fs,m):
+        u,v,w = self.o
+        self.b.add([(u+self.c*x-self.s*y,v+self.s*x+self.c*y,w+self.k*z) for x,y,z in vs],fs,m)
+
+
+def beira(b,name,u=0.,w=0.,z=0.,a=0.):
+    return place(b,name,foot[0]+u,foot[1]+w,z,a)
+
+
+def luz(name,p,q,power,size,tint='ffc27c'):
+    wash(name,(foot[0]+p[0],foot[1]+p[1],p[2]),(foot[0]+q[0],foot[1]+q[1],q[2]),power,size,tint)
+
+
+def lume(b,x,y,z,r=.045,m='opal'):
+    b.add([(x-r,y,z),(x+r,y,z),(x,y-r,z),(x,y+r,z),(x,y,z-r),(x,y,z+r)],
+          [(0,2,5),(2,1,5),(1,3,5),(3,0,5),(2,0,4),(1,2,4),(3,1,4),(0,3,4)],m)
+
+
+def grinalda(b,p,q,n,sag=.4,colours=('opal',)):
+    """A string of bulbs that hangs between two points."""
+    a,c = Vector(p),Vector(q)
+    path = [a.lerp(c,i/n)-up*(4.*sag*(i/n)*(1.-i/n)) for i in range(n+1)]
+    wire(b,path[::2] if n%2==0 else path,.011,tar,3)
+    for i,p in enumerate(path[1:-1]):
+        lume(b,p.x,p.y,p.z-.05,.05,colours[i%len(colours)])
+
+
+def haste(b,p,q,r,m,tip=None):
+    """A thin round thing of three sides without ends."""
+    p,q = Vector(p),Vector(q)
+    way = (q-p).normalized()
+    e = way.orthogonal().normalized()
+    n = way.cross(e)
+    ring = [e*cos(i*2*pi/3)+n*sin(i*2*pi/3) for i in range(3)]
+    b.add([p+u*r for u in ring]+[q+u*(r if tip is None else tip) for u in ring],[(i,(i+1)%3,(i+1)%3+3,i+3) for i in range(3)],m)
+
+
+def busto(f,low,coat,r):
+    """Trunk and head."""
+    lathe(f,0,0,[(.43-low,.082),(.61-low,.074),(.77-low,.084),(.84-low,.032)],coat,4,pi/4,stretch=1.6,caps=False)
+    lathe(f,.018,0,[(.82-low,.034),(.895-low,.064),(.965-low,.05)],r.choice(peles),4,caps=False)
+    lathe(f,-.01,0,[(.875-low,.064),(.95-low,.068),(1.005-low,.03)],r.choice(cabelos),4,pi/4)
+
+
+def gente(b,x,y,z,a,pose='stands',h=None,coat=None,r=povo):
+    """Somebody who looks along a. Whoever sits has the seat at height z."""
+    f = Moldura(b,x,y,z,a,h or r.uniform(.84,.96))
+    coat,legs = coat or r.choice(casacos),r.choice(calças)
+    low = .42 if pose=='sits' else 0.
+    for s in (-1,1):
+        if pose=='sits':
+            haste(f,(-.02,s*.062,.05),(.27,s*.076,.05),.062,legs,.055)
+            haste(f,(.25,s*.076,.08),(.28,s*.07,-.24),.052,legs,.038)
+        else:
+            haste(f,(r.uniform(-.09,.09),s*.06,0),(0,s*.054,.48),.045,legs,.066)
+        haste(f,(0,s*.13,.8-low),(r.uniform(.04,.2),s*.16,.49-low),.04,coat,.03)
+    busto(f,low,coat,r)
+
+
+def passageiro(b,x,y,z,a,r=povo):
+    """A passenger on a bench, or a guest at a table, seen from afar."""
+    busto(Moldura(b,x,y,z,a,r.uniform(.84,.96)),.42,r.choice(casacos),r)
+
+
+def roda(b,x,y,z,n,spread=.42,r=povo):
+    """People who stand together and talk."""
+    turn_ = r.uniform(0,2*pi)
+    for i in range(n):
+        a = turn_+2*pi*i/n+r.uniform(-.3,.3)
+        d = spread*(1.+.32*(n-2))*r.uniform(.8,1.25)
+        gente(b,x+d*cos(a),y+d*sin(a),z,a+pi,h=r.uniform(.54,.68) if n>2 and i==n-1 else None,r=r)
+
+
+def curva(points,n=6,closed=False):
+    """A smooth line through a few points."""
+    k = len(points)
+    at = (lambda i: points[i%k]) if closed else (lambda i: points[min(k-1,max(0,i))])
+    line = []
+    for i in range(k if closed else k-1):
+        p,q,r,s = at(i-1),at(i),at(i+1),at(i+2)
+        for j in range(n):
+            t = j/n
+            line.append(tuple(.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3) for a,b,c,d in zip(p,q,r,s)))
+    return line if closed else line+[tuple(points[-1])]
+
+
+def pipa(b,x,y,z,k=1.,a=0.,m=oak):
+    """A cask on its side, with its axis along the local y."""
+    f = Moldura(b,x,y,z,a,k)
+    def ring(t,w,n=10):
+        return [(w*cos(j*2*pi/n),t,w*sin(j*2*pi/n)) for j in range(n)]
+    rings(f,[ring(t,w) for t,w in ((-.64,.33),(-.3,.4),(.3,.4),(.64,.33))],m)
+    for s in (-1,1):
+        rings(f,[ring(s*.5-.035,.372),ring(s*.5+.035,.366)],hoop,False)
+        rings(f,[ring(s*.17-.035,.408),ring(s*.17+.035,.408)],hoop,False)
+        f.tube((0,s*.63,0),(0,s*.655,0),.29,'d8a263',n=8)
+
+
+def cais_da_ribeira():
+    """Granite quay with a flight of broad steps and a slip in the middle. The river is behind it, the viewer looks down on it."""
+    b = city_parts()
+    base = walk-.055
+    for u0,u1,w0,w1 in ((-70.,70.,-75.,-6.5),(-70.,1.5,-6.5,0.),(16.6,70.,-6.5,0.)):
+        b.block(.5*(u0+u1),.5*(w0+w1),.5*(base-1.95),u1-u0,w1-w0,base+1.95,granite)
+    # Flags along the edge, and behind them setts in fields between bands of paler stone. All of it lies at one height.
+    def field(u0,u1,w0,w1,m):
+        b.face([(u0,w0,walk),(u1,w0,walk),(u1,w1,walk),(u0,w1,walk)],m)
+    step = 6.3
+    us = [-69.3+step*i for i in range(23)]
+    rows = (-1.05,-3.2,-7.9,-12.6,-17.3,-22.,-26.7,-31.4,-37.,-44.,-54.,-74.)
+    gap = .17
+    for u0,u1 in zip(us,us[1:]):
+        for j,(w1,w0) in enumerate(zip(rows,rows[1:])):
+            pieces = [(u0,u1)]
+            if j<2:
+                # The steps and the slip are cut out of the first rows.
+                if u1>1.2 and u0<16.9:
+                    pieces = [(p,q) for p,q in ((u0,min(u1,1.2)),(max(u0,16.9),u1)) if q-p>.05]
+            for p,q in pieces:
+                if j==0:
+                    field(p,q,w0,w1,lajes)
+                    continue
+                low_w = w0+(gap if j else 0.)
+                field(p,q-gap,low_w,w1,cubos)
+                field(q-gap,q,low_w,w1,lajes)
+                field(p,q,w0,low_w,lajes)
+    beiral = (-7.9,-6.5)
+    field(1.2,16.9,*beiral,lajes)
+    beira(b,'Ribeira • Laje e calçada')
+    b = city_parts()
+    r = Random(1789)
+    for i in range(76):
+        u = -58.8+1.57*i
+        if u+.75>1.2 and u-.75<16.9:
+            continue
+        b.block(u,-.5,walk-.03,1.545,1.08,.14+.02*(i%3),r.choice((band,'cdbda2',granary,'bfae97','d8c9ae')))
+    for u in (1.36,16.74):
+        b.block(u,-3.25,walk-.03,.33,6.5,.14,band)
+    # Seven broad treads go down into the river, wide enough to sit on.
+    for i in range(7):
+        w = -6.5+.98*(i+.5)
+        z = walk-.187*(i+1)
+        b.block(5.1,w,z-.55,7.2,.98,1.02,granary)
+        # Wet and green where the tide reaches. A dark nosing lets each tread be read from above.
+        b.block(5.1,w,z-.02,7.2,.985,.05,('d9c9ad','cfbfa4','d3c3a7','bfae92','94896f','6d6d51','5a5f48')[i])
+        b.block(5.1,w+.45,z+.008,7.18,.075,.03,('9b8a70','9b8a70','9b8a70','8a7b63','6a6450','4c503c','454a38')[i])
+    b.block(8.86,-2.6,walk-.62,.32,7.8,1.3,band)
+    # The slip, with ribs of granite across it.
+    n = 8
+    def ramp(t):
+        return -6.5+9.4*t,walk-1.5*t
+    for i in range(n):
+        (w0,z0),(w1,z1) = ramp(i/n),ramp((i+1)/n)
+        b.face([(9.02,w0,z0),(16.6,w0,z0),(16.6,w1,z1),(9.02,w1,z1)],cubos if i%2 else 'a99a86')
+        b.block(12.81,w1,z1,7.56,.14,.07,band)
+    # Mooring posts and iron rings.
+    for u in (-31.,-25.2,-18.4,-11.6,-4.4,20.6,27.4,34.2):
+        lathe(b,u,-.55,[(walk+.03,.2),(walk+.12,.19),(walk+.36,.12),(walk+.55,.13),(walk+.6,.2),(walk+.7,.15)],iron,7)
+    for u in (-28.1,-21.8,-15.,-8.,-1.2,18.6,24.,30.8):
+        hoop_ = [(u+.2*cos(2*pi*i/7),-.42+.2*sin(2*pi*i/7),walk+.085) for i in range(8)]
+        wire(b,hoop_,.034,iron,3)
+        b.block(u,-.66,walk+.07,.12,.16,.09,iron)
+    beira(b,'Ribeira • Cantaria do cais')
+
+
+def candeeiro(u,w,power=0.,h=2.5):
+    """A cast iron lantern of the quay. Only some of them carry a real light."""
+    b = city_parts()
+    lathe(b,0,0,[(0,.17),(.1,.17),(.16,.1),(.42,.09),(.5,.055),(h-.42,.036)],iron,5)
+    b.tube((-.2,0,h-.55),(.2,0,h-.55),.022,iron,n=4)
+    lathe(b,0,0,[(h-.42,.09),(h-.38,.13),(h-.02,.2)],'opal',6)
+    lathe(b,0,0,[(h-.02,.24),(h+.13,.12),(h+.2,.03)],iron,6)
+    beira(b,'Ribeira • Candeeiro',u,w,walk)
+    if power:
+        luz('Ribeira',(u,w-.1,walk+h-.6),(u,w-.5,walk),power,.5,'ffbc75')
+
+
+def cadeira(f,x,y,a,m):
+    g = Moldura(f,x,y,0,a)
+    g.block(0,0,.37,.36,.36,.04,m)
+    g.block(-.17,0,.56,.035,.36,.38,m)
+    for s in (-1,1):
+        g.face([(-.17,.16*s,0),(-.12,.16*s,0),(-.12,.16*s,.36),(-.17,.16*s,.36)][::s],m)
+        g.face([(.12,.16*s,0),(.17,.16*s,0),(.17,.16*s,.36),(.12,.16*s,.36)][::s],m)
+
+
+def mesa(b,u,w,m,a,guests=3,square_=True,r=povo):
+    """A restaurant table with its guests below a parasol."""
+    f = Moldura(b,u,w,walk+.004,a)
+    f.vertical(0,0,0,2.02,.035,ivory,n=4)
+    f.vertical(0,0,0,.09,.24,iron,n=6)
+    f.block(0,0,.63,.96,.96,.05,toldo if m!=toldo else 'c9473f')
+    f.vertical(0,0,.09,.6,.07,iron,n=4)
+    for i in range(4):
+        t = i*pi/2
+        cadeira(f,.74*cos(t),.74*sin(t),t+pi,walnut)
+        if i<guests:
+            passageiro(f,.68*cos(t),.68*sin(t),.4,t+pi,r)
+    for x,y,c in ((.2,.12,'9c1f2c'),(-.22,.16,'f3efe2'),(.1,-.24,'9c1f2c'),(-.18,-.2,'7a9a4a')):
+        haste(f,(x,y,.655),(x,y,.82),.042,c)
+    n,k = (4,1.72) if square_ else (8,1.36)
+    pts = [(k*cos(2*pi*(i+.5)/n),k*sin(2*pi*(i+.5)/n)) for i in range(n)]
+    for i in range(n):
+        p,q = pts[i],pts[(i+1)%n]
+        f.face([(*p,1.62),(*q,1.62),(0,0,2.1)],m)
+        f.face([(*p,1.44),(*q,1.44),(*q,1.62),(*p,1.62)],m)
+    lume(f,0,0,1.5,.05,'honey')
+
+
+def floreira(b,c,u,w,l,a=0.,r=povo):
+    """A trough with geraniums. Its flowers go into the second batch."""
+    f,g = Moldura(b,u,w,walk+.004,a),Moldura(c,u,w,walk+.004,a)
+    f.block(0,0,.2,l,.4,.4,cornice)
+    f.block(0,0,.41,l+.05,.45,.05,band)
+    for i in range(round(l*17)):
+        p = Vector((r.uniform(-.47,.47)*l,r.uniform(-.17,.17),r.uniform(.46,.62)))
+        t = r.uniform(0,2*pi)
+        e,n = Vector((cos(t),sin(t),.3)),Vector((-sin(t),cos(t),.3))
+        tone = canopy['plane'][r.choice((1,2,2,3))]
+        panel(g,[p-e*.12,p-n*.08,p+e*.12,p+n*.08],tone)
+        if i%2:
+            q = p+up*r.uniform(.05,.15)
+            s = r.uniform(.05,.08)
+            panel(g,[q-e*s,q-n*s,q+e*s,q+n*s],r.choice(('d93023','e54b49','f27c86','ffd9d2')))
+
+
+def praca():
+    """The little square at the head of the steps with its fountain: a bronze cube that balances on one corner."""
+    b = city_parts()
+    u,w = 7.6,-13.2
+    lathe(b,u,w,[(walk,1.95),(walk+.3,1.95),(walk+.34,1.86),(walk+.34,1.62),(walk+.22,1.6)],band,18)
+    b.vertical(u,w,walk+.1,walk+.23,1.61,'cool',n=18)
+    lathe(b,u,w,[(walk+.2,.52),(walk+.5,.4),(walk+.62,.42)],cornice,8)
+    e = Vector((1,1,1)).normalized()
+    x = Vector((1,-1,0)).normalized()
+    y = e.cross(x)
+    k = 1.02
+    def at(i,j,h):
+        # The space diagonal of the cube stands upright.
+        p = Vector((i,j,h))*k
+        c,s = cos(.5),sin(.5)
+        q = Vector((p.dot(x),p.dot(y),p.dot(e)))
+        return u+c*q.x-s*q.y,w+s*q.x+c*q.y,walk+.6+q.z
+    b.add([at(i,j,h) for i in (0,1) for j in (0,1) for h in (0,1)],
+          [(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)],bronze)
+    beira(b,'Ribeira • Cubo da praça')
+    # Pigeons, and children who chase them.
+    b,r = city_parts(),Random(12)
+    for i in range(15):
+        a,d = r.uniform(0,2*pi),r.uniform(.2,1.5)
+        f = Moldura(b,3.4+d*cos(a),-14.6+.8*d*sin(a),walk,r.uniform(0,2*pi),.34)
+        f.tube((-.4,0,.24),(.22,0,.34),.1,'8b93a0',.15,n=4)
+        f.tube((.2,0,.38),(.36,0,.6),.09,'6d7785',.07,n=4)
+    beira(b,'Ribeira • Pombos')
+
+
+def tables():
+    """Restaurants on both sides of the square, white parasols on the left and dark red ones on the right."""
+    r = Random(1755)
+    b = city_parts()
+    for u,w,m,a,n in ((-13.6,-5.6,toldo,.1,3),(-9.4,-5.2,toldo,.75,4),(-5.1,-5.7,toldo,.05,4),(-1.4,-5.3,toldo,.8,3),
+                      (-15.6,-9.8,bordeaux,.7,4),(-11.4,-9.9,toldo,.1,4),(-7.2,-10.2,bordeaux,.75,3),(-3.,-9.8,toldo,.2,4),
+                      (-13.3,-14.2,toldo,.1,3),(-9.1,-14.6,bordeaux,.7,4),(-4.8,-14.4,toldo,.1,4)):
+        mesa(b,u,w,m,a,n,True,r)
+    beira(b,'Ribeira • Esplanada da esquerda')
+    b = city_parts()
+    for u,w,m,a,n in ((19.8,-5.4,bordeaux,.7,4),(23.8,-5.7,bordeaux,.1,3),(28.,-5.3,toldo,.75,4),(32.2,-5.8,bordeaux,.1,3),
+                      (18.2,-10.,bordeaux,.1,4),(22.4,-10.3,toldo,.7,4),(26.6,-10.,bordeaux,.1,4),(30.8,-10.4,bordeaux,.7,3)):
+        mesa(b,u,w,m,a,n,False,r)
+    beira(b,'Ribeira • Esplanada da direita')
+    # Troughs with geraniums close the terraces off, waiters come and go, a board shows the menu.
+    b,c = city_parts(),city_parts()
+    for u,w,l,a in ((-15.3,-2.9,1.8,0),(-11.5,-2.9,1.8,0),(-7.6,-2.9,1.8,0),(-3.7,-2.9,1.8,0),(.4,-8.6,1.8,pi/2),(.4,-12.9,1.8,pi/2),(16.2,-8.8,1.8,pi/2),(16.2,-12.6,1.8,pi/2),(21.6,-2.9,1.8,0),(25.8,-2.9,1.8,0),(30.,-2.9,1.8,0)):
+        floreira(b,c,u,w,l,a,r)
+    for u,w,a in ((-6.1,-7.7,2.4),(-12.2,-12.1,.6),(24.9,-7.9,3.4)):
+        gente(b,u,w,walk,a,coat='fbf8f0',r=r)
+        b.tube((u+.42*cos(a)-.02,w+.42*sin(a),walk+.62),(u+.42*cos(a)+.02,w+.42*sin(a),walk+.64),.2,'c9cdd0',n=7)
+    for u,w in ((-16.6,-3.5),(17.4,-3.6)):
+        f = Moldura(b,u,w,walk,.5)
+        for s in (-1,1):
+            f.face([(-.3,-.26*s,0),(.3,-.26*s,0),(.3,0,1.05),(-.3,0,1.05)],shutter)
+            f.face([(-.24,-.235*s-.012*s,.14),(.24,-.235*s-.012*s,.14),(.24,-.05*s-.012*s,.92),(-.24,-.05*s-.012*s,.92)],'2c2f2e')
+    beira(b,'Ribeira • Floreiras e empregados')
+    ob = beira(c,'Linden canopy • Gerânios da Ribeira')
+    ob['breeze'] = .2
+    # Bulbs from mast to mast above the tables.
+    b = city_parts()
+    masts = ((-17.6,-3.4),(-7.4,-3.3),(.9,-3.8),(-17.9,-16.6),(-7.4,-16.9),(1.3,-16.4))
+    for u,w in masts:
+        b.vertical(u,w,walk,walk+3.05,.045,walnut,.03,n=5)
+    for i,j in ((0,1),(1,2),(3,4),(4,5),(0,3),(1,4),(2,5),(0,4),(1,5)):
+        (u,w),(p,q) = masts[i],masts[j]
+        grinalda(b,(u,w,walk+3.),(p,q,walk+3.),12,.55,('opal','opal','honey'))
+    beira(b,'Ribeira • Luzes da esplanada')
+
+
+def cais_people():
+    """People on the kerb, on the steps, round the musicians and along the river."""
+    r = Random(1919)
+    b = city_parts()
+    # On the steps and on the edge, with the river in front of them.
+    for i,(u,w) in enumerate(((2.4,-5.9),(3.1,-5.9),(5.6,-5.9),(6.3,-5.9),(7.,-5.9),(2.2,-4.9),(4.3,-4.9),(4.9,-4.9),(7.7,-4.9),(3.3,-3.9),(6.4,-3.9),(7.1,-3.9))):
+        step = int((w+6.5)/.98)
+        gente(b,u,w-.1,walk-.187*(step+1)+.03,pi/2+r.uniform(-.4,.4),'sits',r=r)
+    for u in (-29.4,-28.7,-26.4,-20.4,-19.7,-13.4,-12.8,-9.9,-6.3,-5.7,-2.6,18.9,22.2,22.8,28.9,32.):
+        gente(b,u,-.36,walk+.05,pi/2+r.uniform(-.35,.35),'sits',r=r)
+    for u,w,n in ((-32.4,-2.2,2),(-29.6,-4.8,3),(-26.6,-2.4,2),(-23.8,-5.6,2),(-22.4,-2.1,1),(-20.2,-4.6,3),(-18.6,-2.2,2),(-14.4,-1.8,2),(-10.3,-1.9,1),(-4.4,-1.8,2),(-.6,-2.1,2),
+                  (-24.6,-9.4,2),(-20.6,-8.6,2),(-27.6,-12.4,3),(-21.4,-13.4,2),(-18.9,-19.2,3),(-13.6,-19.4,2),(-8.4,-18.9,2),(-7.9,-21.2,3),(2.6,-10.8,2),(3.9,-9.4,3),(10.4,-9.2,2),(12.9,-8.6,3),(11.6,-12.9,2),
+                  (13.8,-15.8,2),(8.8,-21.9,3),(19.6,-14.4,2),(24.2,-14.2,3),(28.9,-14.9,2),(20.9,-1.9,2),(26.7,-1.8,2),(31.2,-2.2,1),(33.6,-7.4,2),(3.2,-23.6,2),(10.6,-22.8,2),(-1.4,-23.4,3),(15.6,-22.4,3),(2.4,-25.6,2)):
+        if n==1:
+            gente(b,u,w,walk,r.uniform(0,2*pi),r=r)
+        elif n==2 and r.random()<.65:
+            a = r.choice((0.,pi))+r.uniform(-.35,.35)
+            for s in (-1,1):
+                gente(b,u-s*.21*sin(a),w+s*.21*cos(a),walk,a,r=r)
+        else:
+            roda(b,u,w,walk,n,r=r)
+    beira(b,'Ribeira • Gente no cais')
+    # A guitarist and a singer, listeners in a half circle, children near the pigeons, a man with a rod.
+    b = city_parts()
+    f = Moldura(b,6.4,-18.6,walk,-1.2)
+    f.block(0,0,.2,.34,.34,.4,walnut)
+    gente(f,0,0,.41,0,'sits',.88,'2b2d33',r)
+    f.tube((.2,-.1,.62),(.26,.16,.6),.17,'c98a45',.13,n=8)
+    f.tube((.26,.14,.62),(.3,.62,.78),.03,walnut,n=4)
+    gente(f,-.1,-.95,0,.2,h=.86,coat='2b2d33',r=r)
+    for i in range(6):
+        a = -1.1+.44*i
+        gente(b,6.4+2.1*cos(a-1.3),-18.6+2.1*sin(a-1.3),walk,a-1.3+pi,r=r)
+    for u,w,a in ((3.3,-15.9,.8),(2.2,-13.6,-1.3)):
+        gente(b,u,w,walk,a,h=.6,r=r)
+    gente(b,-24.3,-.75,walk,pi/2,r=r)
+    b.tube((-24.28,-.55,walk+.55),(-23.9,2.2,walk+1.75),.018,walnut,.007,n=4)
+    b.tube((-23.9,2.2,walk+1.75),(-23.86,2.35,waterline),.005,ivory,n=3)
+    lathe(b,-23.7,-.9,[(walk,.13),(walk+.3,.17)],casco_azul,7)
+    # A dog waits beside him.
+    g = Moldura(b,-25.2,-1.1,walk,.6,.46)
+    g.tube((-.36,0,.46),(.3,0,.5),.13,'8a5a34',.15,n=5)
+    g.tube((.3,0,.56),(.5,0,.84),.1,'8a5a34',.1,n=5)
+    g.tube((.46,0,.84),(.76,0,.76),.1,'8a5a34',.05,n=4)
+    g.tube((-.36,0,.5),(-.6,0,.8),.035,'8a5a34',n=3)
+    for x in (-.3,.26):
+        for s in (-1,1):
+            g.tube((x,s*.08,0),(x,s*.08,.45),.04,'8a5a34',n=3)
+    beira(b,'Ribeira • Músicos e pescador')
+
+
+def bote(b,x,y,z,a,l,m,inside='e2c394'):
+    """A small open rowing boat with its thwarts and oars."""
+    f = Moldura(b,x,y,z,a)
+    casco(f,l,.4*l,((.55,0.,.02,m),(.86,.06*l,.05,m),(1.,.112*l,.11,'f4eee0'),(1.02,.135*l,.12,'f4eee0'),(.9,.135*l,.12,inside),(.74,.045*l,.03,inside)),inside,.7,2.1,.2)
+    for t in (-.24,.02,.25):
+        f.block(t*l,0,.1*l,.09*l,.33*l*(1.-.25*(t>.2)),.02,walnut)
+    for s in (-1,1):
+        haste(f,(-.34*l,s*.07*l,.13*l),(.3*l,s*.1*l,.15*l),.024,'e9d6b0')
+    return f
+
+
+def slip():
+    """Rowing boats drawn up on the slip, nets, floats and a few casks at the head of it."""
+    b = city_parts()
+    def on(u,w):
+        return walk-1.5*(w+6.5)/9.4
+    for u,w,a,l,m in ((10.2,-4.6,1.35,3.1,casco_azul),(12.1,-4.9,1.72,2.9,'b8392f'),(14.1,-4.4,1.45,3.2,'3f7a5e'),(15.9,-4.9,1.7,2.7,'e0a83a')):
+        bote(b,u,w,on(u,w)+.04,a,l,m)
+    # One more is tied up where the slip ends in the river.
+    bote(b,13.2,3.6,waterline-.06,.35,3.3,'f1e8d4')
+    b.tube((12.1,3.2,waterline+.45),(13.6,-.3,walk-.45),.018,hemp,n=3)
+    r = Random(66)
+    for u,w in ((9.6,-7.5),(10.4,-7.7),(10.,-7.55)):
+        pipa(b,u,w,walk+.3+(.55 if u==10. else 0.),.74,.1,(oak,walnut)[u==10.])
+    for u,w,m in ((15.4,-7.6,'c98a4a'),(15.,-7.9,'3f7a88')):
+        for i in range(5):
+            s = .46-.07*i
+            c = [(u+s*cos(2*pi*k/9),w+.8*s*sin(2*pi*k/9),walk+.05+.06*i) for k in range(10)]
+            wire(b,c,.045,m,3)
+    for i in range(6):
+        lume(b,15.2+r.uniform(-.5,.5),-7.7+r.uniform(-.4,.4),walk+.32,.07,'e8762f')
+    beira(b,'Ribeira • Barcos na rampa')
+
+
+def predio(b,u,w,wide,deep,h,m,tone,floors,seed,laundry=False):
+    """A tall narrow house of the Ribeira. The viewer looks at its back: windows, iron balconies, a roof of clay tiles."""
+    r = Random(seed)
+    f = Moldura(b,u,w,walk)
+    y = -.5*deep
+    f.block(0,0,.5*h,wide,deep,h,m)
+    f.block(0,0,h-.08,wide+.16,deep+.22,.16,band)
+    for s in (-1,1):
+        f.block(s*(.5*wide-.078),y-.03,.5*h,.18,.08,h,band)
+    g = Moldura(f,0,0,h)
+    rise = .34*deep*.5+.3
+    e = .5*wide+.14
+    for s in (-1,1):
+        q = [(-e,s*(.5*deep+.2),-.02),(e,s*(.5*deep+.2),-.02),(e,0,rise),(-e,0,rise)]
+        panel(g,q if s<0 else q[::-1],tone)
+    n = round(2*e/.2)
+    for i in range(n+1):
+        x = -e+2*e*i/n
+        haste(g,(x,-.5*deep-.22,0),(x,0,rise+.02),.045,(tone,orange,'d96f3a')[r.randrange(3)])
+    g.tube((-e-.03,0,rise+.03),(e+.03,0,rise+.03),.08,orange,n=5)
+    for s in (-1,1):
+        g.add([(s*(e-.16),-.5*deep,0),(s*(e-.16),.5*deep,0),(s*(e-.16),0,rise)],[(0,1,2)],m)
+    g.block(.28*wide,.18*deep,rise*.8,.42,.36,1.1,ivory)
+    g.block(.28*wide,.18*deep,rise*.8+.6,.52,.46,.1,orange)
+    for x in (-.1,.1):
+        g.vertical(.28*wide+x,.18*deep,rise*.8+.64,rise*.8+.86,.07,roof,n=6)
+    # A skylight, or a dormer.
+    if r.random()<.6:
+        z = rise*.52
+        t = rise/(.5*deep+.2)
+        g.add([(-.2*wide+i*.3,-.24*deep+j*.3,z+.1+j*.3*t) for i,j in ((-1,-1),(1,-1),(1,1),(-1,1))],[(0,1,2,3)],'cool')
+        for i in (-1,1):
+            g.tube((-.2*wide+i*.31,-.24*deep-.31,z+.09-.31*t),(-.2*wide+i*.31,-.24*deep+.31,z+.09+.31*t),.035,ivory,n=4)
+    storey = h/floors
+    bays = max(2,round(wide/1.15))
+    for k in range(max(0,floors-3),floors):
+        z = k*storey
+        f.block(0,y-.03,z,wide+.04,.1,.09,band)
+        for j in range(bays):
+            x = ((j+.5)/bays-.5)*wide*.92
+            f.block(x,y-.02,z+.52*storey,.72,.08,.76*storey,band)
+            panel(f,[(x+i*.26,y-.068,z+(.52+j_*.33)*storey) for i,j_ in ((-1,-1),(1,-1),(1,1),(-1,1))],r.choice(('honey','curtain','cool','amber','honey','smoke')))
+            for e_,g_,l_,t_ in ((.018,.33*storey,0.,0.),(.26,.018,.14*storey,.004)):
+                panel(f,[(x+i*e_,y-.084-t_,z+.52*storey+l_+j_*g_) for i,j_ in ((-1,-1),(1,-1),(1,1),(-1,1))],lime)
+            if r.random()<.5:
+                # Shutters folded back, as wide as the wall between two windows allows.
+                l = .46*wide/bays-.376
+                for s in (-1,1):
+                    f.block(x+s*(.366+.5*l),y-.05,z+.52*storey,l,.05,.7*storey,shutter if m!=cobalt else 'a4452f')
+        if k%2 or laundry:
+            f.block(0,y-.24,z+.1*storey,wide*.9,.42,.06,band)
+            f.block(0,y-.44,z+.1*storey+.52,wide*.9,.035,.035,iron)
+            n = round(wide/.2)
+            for i in range(n+1):
+                x = (i/n-.5)*wide*.88
+                panel(f,[(x-.012,y-.44,z+.1*storey+.02),(x+.012,y-.44,z+.1*storey+.02),(x+.012,y-.44,z+.1*storey+.5),(x-.012,y-.44,z+.1*storey+.5)],iron)
+        if laundry:
+            # Washing on a line below the windows.
+            for i in range(7):
+                x = (i/6-.5)*wide*.78
+                s = r.uniform(.12,.17)
+                l = r.uniform(.34,.56)
+                panel(f,[(x-s,y-.5,z+.34),(x-s*.9,y-.52,z+.34-l),(x+s*.9,y-.52,z+.34-l),(x+s,y-.5,z+.34)],r.choice(casacos))
+
+
+def empena(b,u,w,h):
+    """Windows in the gable of a house that looks on to the square."""
+    for w_,z,l,k in ((w-1.5,h-1.05,.66,.95),(w+1.3,h-1.05,.66,.95),(w-1.5,h-2.75,.66,1.1),(w+1.3,h-2.75,.66,1.1),(w,h+.42,.5,.5)):
+        b.block(u+.02,w_,walk+z,.06,l+.2,k+.2,band)
+        b.face([(u+.06,w_-.5*l,walk+z-.5*k),(u+.06,w_+.5*l,walk+z-.5*k),(u+.06,w_+.5*l,walk+z+.5*k),(u+.06,w_-.5*l,walk+z+.5*k)],'honey' if z>h or w_<w else 'curtain')
+        b.block(u+.075,w_,walk+z,.02,.035,k,lime)
+
+
+def casario():
+    """Roofs of the houses on either side of the square."""
+    b = city_parts()
+    empena(b,-9.5+1.6,-36.5,5.7)
+    for u,w,wide,deep,h,m,tone,floors,seed,wash_ in ((-22.6,-36.4,3.1,6.4,6.9,saffron,roof,4,1,False),(-19.35,-36.8,3.3,6.2,8.,cobalt,'c25a33',4,2,True),(-16.,-36.3,3.3,6.4,6.4,rose,orange,3,3,False),(-12.75,-36.7,3.1,6.2,7.3,azure,roof,4,4,True),(-9.5,-36.5,3.2,6.,5.7,lime,'c25a33',3,5,False),
+                                                     (24.4,-37.4,3.3,6.2,5.9,ivory,roof,3,6,False),(27.8,-37.,3.4,6.4,7.1,rose,'c25a33',4,7,True),(31.2,-37.3,3.3,6.2,6.3,cobalt,orange,3,8,False)):
+        predio(b,u,w,wide,deep,h,m,tone,floors,seed,wash_)
+    beira(b,'Ribeira • Casario')
+
+
+def lanterns():
+    for u,w,p in ((-28.4,-3.,0),(-17.8,-1.7,60),(-9.6,-1.7,0),(-.4,-1.6,60),(18.,-1.7,60),(26.,-1.7,0),(34.6,-1.7,0),(-21.4,-16.4,0),(4.,-20.2,0),(17.,-15.2,0),(-8.4,-22.,0)):
+        candeeiro(u,w,p)
+    luz('Esplanada',(-7.6,-9.4,walk+3.6),(-7.6,-10.,walk),120,3.6,'ffc27c')
+    luz('Esplanada',(25.4,-7.6,walk+3.4),(25.4,-8.2,walk),92,3.4,'ffc27c')
+    luz('Praça',(6.6,-16.,walk+4.6),(6.6,-16.6,walk),150,5.,'ffc88a')
+
+
+folhas = {'tília': ('4a6326','68812f','8a9f3b','aeb949','d6d36c'), 'oliveira': ('4f633c','697f45','8a9f58','a8b86e','ced694')}
+for tintas in folhas.values():
+    for tinta in tintas:
+        foliage('Ribeira '+tinta,tinta)
+
+
+def ramada(c,r,p,w,h,kind,many,core,middle):
+    """One bough of a tree close by: large leaves in the shade inside, small ones that catch the light outside."""
+    tones = ['Ribeira '+t for t in folhas[kind]]
+    for i in range(24):
+        a,z = 2.399*i+r.uniform(-.4,.4),r.uniform(-.8,.75)
+        t = sqrt(1.-z*z)
+        way = Vector((t*cos(a),t*sin(a),z))
+        q = p+Vector((way.x*w,way.y*w,way.z*h))*r.uniform(.12,.62)
+        side = Vector((-sin(a),cos(a),r.uniform(-.5,.5)))*w*r.uniform(.22,.33)
+        tip = (way.cross(side).normalized()+way*r.uniform(-.4,.4))*w*r.uniform(.4,.62)
+        panel(c,[q-tip*.5,q-side*.5,q+tip*.5,q+side*.5],tones[max(0,core-(i%3==0)+(i%5==0))])
+    for i in range(many):
+        z = 1.-2.*(i+.5)/many
+        a = 2.399*i+r.uniform(-.4,.4)
+        t = sqrt(1.-z*z)
+        way = Vector((t*cos(a),t*sin(a),z))
+        if way.y>.66 and z<.45 or (p-middle).dot(way)<-.55*(p-middle).length:
+            continue
+        q = p+Vector((way.x*w,way.y*w,way.z*h))*r.uniform(.78,1.13)
+        across = Vector((-sin(a),cos(a),0.))
+        tip = way*r.uniform(.2,.8)+across*r.uniform(-.9,.9)+up*r.uniform(-.7,.25)
+        tip = tip.normalized()*r.uniform(.17,.255)
+        side = tip.cross(way+up*.3).normalized()*r.uniform(.055,.08)
+        k = 1.75+1.5*z+r.uniform(-1.15,1.15)
+        panel(c,[q,q+tip*.45-side,q+tip,q+tip*.45+side],tones[max(0,min(4,round(k)))])
+
+
+def arvore(u,w,h,kind='tília',wide=1.,puffs=11,many=100):
+    """A tree of the square in its ring of stone, with a bench round it."""
+    b,c = city_parts(),city_parts()
+    r = Random(round(311*u+173*w+911*h))
+    fork = Vector((r.uniform(-.03,.03)*h,r.uniform(-.02,.02)*h,.32*h))
+    b.tube((0,0,-.02),fork,.031*h,walnut,.022*h,n=7)
+    rx,rz = .28*wide*h,.34*h
+    middle = Vector((fork.x,fork.y,h-rz))
+    b.tube(fork,middle+up*rz*.4,.02*h,walnut,.007*h,n=5)
+    for i in range(puffs):
+        f = (i+.5)/puffs
+        z = -.84+1.7*f
+        t = sqrt(max(0.,1.-z*z*.94))
+        a = 2.399*i+r.uniform(-.35,.35)
+        p = middle+Vector((.68*rx*t*cos(a),.68*rx*t*sin(a),.74*rz*z))
+        w_ = rx*r.uniform(.47,.62)
+        haste(b,fork.lerp(middle,.55*f),p,.011*h,walnut,.004*h)
+        ramada(c,r,p,w_,w_*r.uniform(.8,.98),kind,many,1 if f<.7 else 2,middle)
+    lathe(b,0,0,[(.0,.86),(.34,.86),(.36,.8),(.36,.62),(.27,.6)],band,10)
+    b.vertical(0,0,.2,.285,.61,'6a5540',n=10)
+    beira(b,'Ribeira • Árvore da praça',u,w,walk+.004)
+    ob = beira(c,'Linden canopy • Árvore da praça',u,w,walk+.004)
+    ob['breeze'] = .33
+
+
+def bancas():
+    """Market stalls below striped awnings: fruit, bread, painted plates and flowers."""
+    b,c,r = city_parts(),city_parts(),Random(77)
+    for u,w,a,m,goods in ((-1.7,-18.3,.07,'c9473f','fruit'),(1.1,-18.1,-.02,casco_azul,'plates'),(11.9,-17.9,.03,'3f7a5e','bread'),(14.7,-18.1,-.06,'e0a83a','flowers')):
+        f = Moldura(b,u,w,walk+.004,a)
+        for x in (-.95,.95):
+            for y in (-.6,.6):
+                haste(f,(x,y,0),(x,y,1.62 if y<0 else 1.95),.03,ivory)
+        f.block(0,-.1,.62,1.9,.95,.06,oak)
+        f.face([(-.95,-.58,.04),(.95,-.58,.04),(.95,-.58,.6),(-.95,-.58,.6)],toldo)
+        for i in range(8):
+            x0,x1 = -1.12+.28*i,-.84+.28*i
+            t = toldo if i%2 else m
+            f.face([(x0,-1.05,1.5),(x1,-1.05,1.5),(x1,.75,2.),(x0,.75,2.)],t)
+            f.face([(x0,-1.06,1.32),(x1,-1.06,1.32),(x1,-1.05,1.5),(x0,-1.05,1.5)],t)
+        lume(f,0,-.2,1.6,.06,'honey')
+        g = Moldura(c,u,w,walk+.004,a)
+        for i in range(6):
+            x = -.78+.31*i
+            if goods in ('fruit','bread'):
+                tones = ('d8402f','f0a92a','8fae3f','e8762f','c2352b','f2d15a') if goods=='fruit' else ('c98a4a','e0b071','a86a34','d9a05c','c98a4a','e6c48d')
+                f.block(x,-.3,.7,.27,.4,.1,walnut)
+                for j in range(3):
+                    lume(f,x+(j-1)*.075,-.32+.07*(j%2),.78,.075,tones[(i+j)%6 if j else i])
+            elif goods=='plates':
+                f.add([(x+.12*cos(k*pi/3),-.3-.03*sin(k*pi/3),.8+.12*sin(k*pi/3)) for k in range(6)],[tuple(range(6))],(casco_azul,ivory,'f0c14b')[i%3])
+                f.add([(x+.07*cos(k*pi/3),-.312-.03*sin(k*pi/3),.8+.07*sin(k*pi/3)) for k in range(6)],[tuple(range(6))],(ivory,casco_azul,casco_azul)[i%3])
+            else:
+                f.vertical(x,-.25+.1*(i%2),.65,.83,.075,('5b7f8f','c9cdd0')[i%2],.1,n=5)
+                for j in range(5):
+                    q = Vector((x+r.uniform(-.11,.11),-.25+.1*(i%2)+r.uniform(-.1,.1),r.uniform(.9,1.04)))
+                    s = r.uniform(.05,.08)
+                    panel(g,[q-Vector((s,0,0)),q-Vector((0,s,-.02)),q+Vector((s,0,0)),q+Vector((0,s,.02))],('e2506c','ffd046','fff6d8','b98ac8','d6402c')[(i+j)%5])
+        gente(f,r.uniform(-.3,.3),.45,0,-pi/2,h=.92,r=r)
+        for s in (-1,1):
+            if r.random()<.8:
+                gente(f,s*r.uniform(.25,.7),-1.35-r.uniform(0,.3),0,pi/2+r.uniform(-.4,.4),r=r)
+    beira(b,'Ribeira • Bancas do mercado')
+    ob = beira(c,'Linden canopy • Flores do mercado')
+    ob['breeze'] = .2
+
+
+def green():
+    for u,w,h,kind,wide in ((-11.2,-24.8,5.,'tília',1.),(-5.4,-25.2,4.5,'oliveira',1.06),(18.4,-22.4,4.8,'tília',1.),(21.7,-25.,4.2,'oliveira',1.05)):
+        arvore(u,w,h,kind,wide)
+
+
+# --- On the river -----------------------------------------------------------------------------
+espuma = ('f2f8f7','c3d6de','8fb0c2')
+
+
+def meia_boca(t,tail,bow):
+    if t>.02:
+        return max(.035,(1.-((t-.02)/.48)**bow)**.62)
+    return 1.-(1.-tail)*(max(0.,-.1-t)/.4)**2
+
+
+def casco(f,l,w,lines,floor,tail=.74,bow=2.3,rake=.35):
+    """A hull with its bow at +x. Its lines run upwards as (share of the beam, height, lift at the bow, paint above)."""
+    plan = (-.5,-.47,-.38,-.2,0.,.17,.29,.38,.445,.485,.5)
+    def loop(k,z,lift):
+        side = []
+        for t in plan:
+            h = z+lift*max(0.,(t-.02)/.48)**2+.22*lift*max(0.,(-.2-t)/.3)**2
+            side.append((t*l+rake*max(0.,h)*max(0.,(t-.28)/.22)**2,-.5*w*k*meia_boca(t,tail,bow),h))
+        return side+[(x,-y,h) for x,y,h in side[::-1]]
+    rows = [loop(*p[:3]) for p in lines]
+    for low_,high_,p in zip(rows,rows[1:],lines):
+        rings(f,[low_,high_],p[3],caps=False)
+    panel(f,rows[-1],floor)
+
+
+def esteira(x,d,a,l,w,n=50,k=1.,trail=1.3):
+    """White water at the bow, two low waves that open out, and a churned trail."""
+    b,r = city_parts(),Random(round(100*l+n))
+    def sliver(x,y,t,s,h,a):
+        c,e,z = cos(a),sin(a),.07+.0016*(11*len(b.fs)%31)
+        b.face([(x-s*c,y-s*e,z),(x+h*e,y-h*c,z),(x+s*c,y+s*e,z),(x-h*e,y+h*c,z)],espuma[min(2,int(3*t))])
+    for side in (-1,1):
+        for i in range(n):
+            t = (i+.8*r.random())/n
+            e = (1.-.45*t)*r.uniform(.7,1.3)*k
+            sliver((.47-1.9*t)*l,side*w*(.3+1.5*t**.85)+r.uniform(-.13,.13)*t*w,1.1*t,.55*e,(.05+.025*t)*e,pi-side*atan2(1.5*w,1.9*l))
+    for i in range(round(1.6*n)):
+        t = r.random()**1.5
+        e = (1.-.35*t)*r.uniform(.6,1.25)*k
+        sliver(-.49*l-trail*l*t,w*r.uniform(-.36,.36)*(1.+.6*t),t*r.uniform(.6,1.25),.48*e,.065*e,r.uniform(-.1,.1))
+    b.draw('Douro • Esteira',x,d,waterline,a)
+
+
+def proa(x):
+    """Height of the planks in the bow of a rabelo."""
+    t = x/5.27
+    return .67+.84*t**3.3*(1.34+.42*t)
+
+
+def crescente(f,paint,trim='f2c65f'):
+    """The hull of a rabelo: flat, open, with both ends drawn up like a slice of melon. Ten and a half long."""
+    ts = (-1.,-.95,-.85,-.7,-.5,-.25,0.,.25,.5,.7,.85,.95,1.)
+    def loop(k,z,up_):
+        side = []
+        for t in ts:
+            w = 1.27*(1.-.955*abs(t)**2.2)
+            side.append((5.27*t,-k*w,z+up_*abs(t)**3.3*(1.34+.42*t)))
+        return side+[(x,-y,h) for x,y,h in side[::-1]]
+    lines = ((.56,-.36,.7,tar),(.93,.12,.78,tar),(.975,.4,.82,paint),(.99,.52,.83,trim),(1.,.58,.84,walnut),(1.03,.74,.84,walnut),(.93,.74,.84,walnut),(.9,.33,.7,walnut))
+    rows = [loop(*p[:3]) for p in lines]
+    for low_,high_,p in zip(rows,rows[1:],lines):
+        rings(f,[low_,high_],p[3],caps=False)
+    panel(f,rows[-1],convés)
+    # Planks across the bow, where the crew stands.
+    f.face([(2.6,-.95,proa(2.6)),(3.9,-.62,proa(3.9)),(3.9,.62,proa(3.9)),(2.6,.95,proa(2.6))],oak)
+    for t in (-1.,1.):
+        z = 1.34+.42*t
+        f.tube((5.24*t,0,.7*z-.1),(5.46*t,0,.95+.84*z),.14,paint,.1,n=6)
+        lume(f,5.48*t,0,1.02+.84*z,.13,ivory)
+
+
+def leme(f,man=True,r=povo):
+    """The raised bridge of the helmsman and the long steering oar."""
+    f.block(-3.36,0,2.02,1.25,1.4,.1,walnut)
+    for s in (-1,1):
+        for x in (-3.9,-2.82):
+            f.tube((x,s*.62,.4),(x+.08,s*.56,2.),.055,oak,n=4)
+        f.tube((-3.92,s*.66,2.5),(-2.82,s*.66,2.5),.03,walnut,n=4)
+        for x in (-3.92,-2.82):
+            f.vertical(x,s*.66,2.06,2.5,.03,walnut,n=4)
+    for i in range(5):
+        f.block(-2.3-.1*i,0,.55+.32*i,.12,.5,.04,oak)
+    f.tube((-2.3,0,2.72),(-7.6,-.5,.18),.08,walnut,.1,n=5)
+    f.tube((-7.1,-.45,.42),(-8.3,-.58,-.12),.12,oak,.17,n=5)
+    if man:
+        gente(f,-2.95,.28,2.07,-.2,h=.78,coat='2f3a49',r=r)
+
+
+def rabelo_de_vela(x,d,a,k):
+    """A rabelo that comes up the river before the wind, with the big square sail full and casks piled on deck."""
+    b = city_parts()
+    f = Moldura(b,0,0,0,0,k)
+    r = Random(1756)
+    crescente(f,'b2382a')
+    leme(f,True,r)
+    # Casks in three layers.
+    for i in range(5):
+        pipa(f,-1.62+.86*i,0,.76,1.,0,(oak,walnut,oak)[i%3])
+    for i in range(4):
+        pipa(f,-1.19+.86*i,0,1.47,1.,0,(walnut,oak,oak)[i%3])
+    for i in range(2):
+        pipa(f,-.33+.86*i,0,2.18,1.,0,(oak,walnut)[i])
+    m = -1.98
+    top = 7.7
+    f.vertical(m,0,.3,top,.11,walnut,.05,n=7)
+    lume(f,m,0,top+.12,.11,'opal')
+    f.face([(m,0,top-.05),(m,0,top-.42),(m+1.1,.75,top-.16)],bordeaux)
+    way = Vector((-.62,.785,0.))
+    out = Vector((.785,.62,0.))
+    head,base = Vector((m+.18,.12,6.55)),Vector((m+.5,.4,2.55))
+    f.tube(head-way*2.75,head+way*2.75,.075,oak,n=5)
+    n,q = 14,11
+    grid = []
+    for j in range(q+1):
+        t = j/q
+        row = []
+        for i in range(n+1):
+            s = 2.*i/n-1.
+            p = head.lerp(base,t)+way*s*(2.62-.22*t)
+            row.append(p+out*1.25*(1.-abs(s)**2.4)*sin(pi*(.06+.8*t)))
+        grid.append(row)
+    for p,e in zip(grid,grid[1:]):
+        for i in range(n):
+            panel(f,[p[i],e[i],e[i+1],p[i+1]],'Pano cosido' if i%4==3 else creme)
+    for s in (0,-1):
+        c = grid[-1][s]
+        f.tube(c,(m-1.9 if s==0 else m+2.6,(.9 if s else -.9),.95),.016,hemp,n=3)
+        f.tube(grid[0][s],(m,0,top-.3),.016,hemp,n=3)
+    for p in ((-5.1,0,1.9),(5.2,0,2.3),(m-.8,1.12,.85),(m+.8,1.12,.85),(m-.8,-1.12,.85),(m+.8,-1.12,.85)):
+        f.tube(p,(m,0,top-.25),.017,hemp,n=3)
+    # Half the crew stands in the bow.
+    for x_,y_,t in ((3.05,.35,.2),(3.6,-.2,.6),(2.75,-.5,2.2)):
+        gente(f,x_,y_,proa(x_),t,h=.76,r=r)
+    b.draw('Douro • Rabelo à vela',x,d,waterline,a)
+    esteira(x,d,a,10.5*k,2.4*k,60,1.25)
+    ob = lamp('Douro • Vela',xyz(x-.6,d-5.2,.9),70,2.2,'ffd29a',xyz(x,d,waterline+4.3*k))
+    noite(ob,70)
+
+
+def noite(ob,power):
+    for frame,phase in moments:
+        key(ob.data,'energy',power*dict(day=0.,night=1.,dawn=.418,evening=.113,dusk=.845)[phase],frame)
+
+
+def rabelo_de_passeio(x,d,a,k):
+    """A long rabelo for visitors, with rows of benches below a striped awning."""
+    b = city_parts()
+    f = Moldura(b,0,0,0,0,k)
+    r = Random(2024)
+    crescente(Largo(f,1.24),casco_azul,'f7f3e8')
+    g = Moldura(f,-1.25,0,0)
+    leme(g,True,r)
+    z0,z1 = 2.32,2.62
+    us = [-2.5+.82*i for i in range(9)]
+    for i,(u,v) in enumerate(zip(us,us[1:])):
+        m = toldo if i%2 else casco_azul
+        for s in (-1,1):
+            f.face([(u,s*1.22,z0),(v,s*1.22,z0),(v,0,z1),(u,0,z1)],m)
+            f.face([(u,s*1.23,z0-.2),(v,s*1.23,z0-.2),(v,s*1.22,z0),(u,s*1.22,z0)],m)
+    for u in (us[0],us[4],us[8]):
+        for s in (-1,1):
+            f.vertical(u,s*1.13,.5,z0,.035,ivory,n=4)
+    for i in range(9):
+        u = -2.55+.82*i
+        for s in (-1,1):
+            f.block(u,s*.56,.62,.3,.78,.06,oak)
+            for y in (.34,.78):
+                if r.random()<.86:
+                    passageiro(f,u,s*y,.66,r.choice((0.,0.,s*pi/2)),r)
+    for u,y,t in ((3.6,.3,.1),(4.2,-.25,.5)):
+        gente(f,u,y,proa(u/1.24)+.01,t,h=.78,r=r)
+    for i in range(8):
+        lume(f,us[i]+.41,-1.22,z0-.24,.05,'honey')
+        lume(f,us[i]+.41,1.22,z0-.24,.05,'honey')
+    b.draw('Douro • Rabelo de passeio',x,d,waterline,a)
+    ob = lamp('Douro • Passeio',xyz(x+.7*cos(a),d+.7*sin(a),waterline+2.2*k),34,1.6,'ffc27c',xyz(x+.7*cos(a),d+.7*sin(a)-.4,waterline))
+    noite(ob,34)
+    esteira(x,d,a,13.*k,2.5*k,64,1.25)
+
+
+class Largo(city_parts):
+    """The same batch, only longer."""
+    def __init__(self,b,k):
+        super().__init__()
+        self.b,self.k = b,k
+
+    def add(self,vs,fs,m):
+        self.b.add([(self.k*x,y,z) for x,y,z in vs],fs,m)
+
+
+def rabelo_no_cais(x,d,a,k):
+    """A rabelo at rest, the sail rolled up along its yard, some casks still on deck."""
+    b = city_parts()
+    f = Moldura(b,0,0,0,0,k)
+    r = Random(1703)
+    crescente(f,'2c6851','e9cf8f')
+    leme(f,False)
+    for i in range(4):
+        pipa(f,-1.2+.9*i,0,.76,1.,0,(walnut,oak)[i%2])
+    pipa(f,-.75,0,1.47,1.,0,oak)
+    m,top = .1,7.2
+    f.vertical(m,0,.3,top,.1,walnut,.045,n=7)
+    lume(f,m,0,top+.1,.1,'opal')
+    f.tube((m-2.9,-.5,4.9),(m+2.9,.5,5.15),.07,oak,n=5)
+    for i in range(9):
+        t,s = -1.+2.*(i+.06)/9,-1.+2.*(i+.94)/9
+        f.tube((m+2.75*t,.47*t,4.87+.125*t-.1),(m+2.75*s,.47*s,4.87+.125*s-.1),.17,creme,.15,n=7)
+    for p in ((-5.1,0,1.9),(5.2,0,2.3),(m-.8,1.12,.85),(m+.8,1.12,.85),(m-.8,-1.12,.85),(m+.8,-1.12,.85),(m-2.8,-.48,4.95),(m+2.8,.48,5.2)):
+        f.tube(p,(m,0,top-.2),.017,hemp,n=3)
+    gente(f,3.,.1,proa(3.),-1.2,h=.76,r=r)
+    b.draw('Douro • Rabelo no cais',x,d,waterline,a)
+
+
+def pontão(u,w):
+    """The floating landing stage of the river trips, with its gangway and those who wait."""
+    b = city_parts()
+    z = waterline+.42
+    b.block(u,w,z-.3,13.,2.5,.42,'4d565b')
+    n = 26
+    for i in range(n):
+        b.block(u+13.*((i+.5)/n-.5),w,z-.03,13./n-.03,2.5,.09,(convés,'b57e4b')[i%2])
+    for x in (-6.2,-2.1,2.1,6.2):
+        for y in (-1.34,1.34):
+            b.vertical(u+x,w+y,waterline-.5,z+1.25,.1,'5b6468',n=6)
+            b.vertical(u+x,w+y,z+1.25,z+1.36,.12,ivory,.05,n=6)
+    for x0,x1 in ((-6.2,-2.1),(2.1,6.2)):
+        for h in (.42,.82):
+            b.tube((u+x0,w-1.2,z+h),(u+x1,w-1.2,z+h),.022,ivory,n=3)
+    # The gangway comes down from the quay.
+    for s in (-1,1):
+        b.tube((u+s*.62,-.4,walk+.06),(u+s*.62,w-1.1,z+.06),.05,'5b6468',n=4)
+        b.tube((u+s*.62,-.4,walk+.86),(u+s*.62,w-1.1,z+.86),.03,ivory,n=4)
+        for i in range(5):
+            t = i/4
+            y,h = -.4+(w-.7)*t,walk+(z-walk)*t
+            b.vertical(u+s*.62,y,h+.05,h+.86,.02,ivory,n=3)
+    b.face([(u-.6,-.4,walk+.075),(u+.6,-.4,walk+.075),(u+.6,w-1.05,z+.075),(u-.6,w-1.05,z+.075)],convés)
+    # A small ticket office with a lit window.
+    b.block(u+4.4,w-.35,z+.75,1.4,1.2,1.4,ivory)
+    b.block(u+4.4,w-.35,z+1.5,1.7,1.5,.1,casco_azul)
+    b.block(u+4.4,w-.96,z+.95,.9,.04,.5,'honey')
+    r = Random(48)
+    for x,y,t in ((-5.4,.2,1.2),(-4.9,-.5,1.8),(-4.2,.3,1.5),(-3.3,-.2,.4),(-2.8,.4,2.6),(-.9,.5,1.6),(1.3,.1,2.9),(1.9,-.4,.2),(3.,.6,1.4)):
+        gente(b,u+x,w+y,z+.03,t,r=r)
+    beira(b,'Ribeira • Pontão')
+
+
+def cruzeiro(x,d,a):
+    """A small white river cruiser with a sun deck."""
+    b = city_parts()
+    f = Moldura(b)
+    l,w = 11.4,2.7
+    casco(f,l,w,((.8,-.4,0.,'7f2b28'),(.95,.08,.03,casco_branco),(.99,.42,.12,casco_azul),(1.,.56,.16,casco_branco),(1.02,.9,.3,casco_branco),(.93,.9,.3,casco_branco),(.92,.74,.22,casco_branco)),convés,.86,2.9,.5)
+    f.block(-.7,0,1.18,7.4,2.02,.96,casco_branco)
+    for s in (-1,1):
+        for i in range(10):
+            f.block(-4.03+.74*i,s*1.02,1.24,.56,.03,.46,('honey','cool','honey','amber')[i%4])
+    f.block(-.7,0,1.7,7.9,2.3,.08,casco_branco)
+    f.block(1.9,0,2.12,1.5,1.5,.78,casco_branco)
+    for s in (-1,1):
+        f.block(1.95,s*.76,2.22,1.1,.03,.38,'cool')
+    f.block(2.66,0,2.22,.03,1.2,.38,'cool')
+    f.block(1.9,0,2.55,1.8,1.8,.07,casco_azul)
+    r = Random(77)
+    for s in (-1,1):
+        for h in (2.,2.3):
+            f.tube((-4.6,s*1.1,h),(1.1,s*1.1,h),.02,ivory,n=3)
+        for i in range(7):
+            f.vertical(-4.6+.95*i,s*1.1,1.74,2.32,.022,ivory,n=3)
+        for x_ in (-4.2,-1.9):
+            f.vertical(x_,s*.95,1.74,3.,.03,ivory,n=4)
+    f.block(-3.05,0,3.04,2.7,2.2,.06,toldo)
+    for i in range(12):
+        gente(f,-4.3+.45*i+r.uniform(-.1,.1),r.uniform(-.8,.8),1.75,r.uniform(0,2*pi),h=.84,r=r)
+    f.vertical(1.4,0,2.58,3.7,.03,ivory,n=4)
+    lume(f,1.4,0,3.76,.07)
+    b.draw('Douro • Barco de cruzeiro',x,d,waterline,a)
+    esteira(x,d,a,l,w,54,1.2)
+
+
+def oito(x,d,a,k=.55):
+    """An eight with its cox."""
+    b = city_parts()
+    f = Moldura(b,0,0,0,0,k)
+    l = 16.4
+    rings(f,[[(x_*l,s*w,z) for s,z in ((-1.,.27),(-.62,-.08),(.62,-.08),(1.,.27),(0.,.33))] for x_,w in ((-.5,.02),(-.42,.13),(-.25,.27),(0.,.31),(.25,.27),(.42,.12),(.5,.02))],'f4efe2')
+    r = Random(8)
+    for i in range(8):
+        u,s = 4.1-1.13*i,(-1)**i
+        g = Moldura(f,u,0,.3,pi)
+        lathe(g,-.16,0,[(0.,.2),(.4,.2),(.72,.23),(.88,.09)],'8f2230',5,stretch=1.35)
+        lathe(g,-.12,0,[(.86,.09),(1.03,.155),(1.18,.12)],r.choice(peles),5)
+        lathe(g,-.16,0,[(1.,.16),(1.15,.17),(1.26,.08)],r.choice(cabelos),5)
+        for t in (-1,1):
+            g.tube((-.1,t*.26,.68),(.42,t*.12-s*.1,.42),.06,peles[1],n=3)
+            g.tube((0,t*.12,.1),(.62,t*.12,.22),.1,'27303f',.07,n=3)
+        f.tube((u-.42,s*.02,.74),(u-.86,s*2.55,.12),.035,'f1e6d2',n=3)
+        f.face([(u-.78,s*2.2,.26),(u-.96,s*2.24,.26),(u-1.08,s*3.,.05),(u-.84,s*2.98,.05)],'8f2230')
+    g = Moldura(f,-5.3,0,.22)
+    lathe(g,0,0,[(0.,.2),(.4,.2),(.68,.22),(.82,.08)],toldo,5,stretch=1.3)
+    lathe(g,0,0,[(.8,.09),(.96,.16),(1.14,.08)],peles[0],5)
+    b.draw('Douro • Oito com timoneiro',x,d,waterline,a)
+    esteira(x,d,a,l*k,.6,20,.7,.7)
+
+
+def caiaque(x,d,a,paint,coat,phase=1):
+    b = city_parts()
+    f = Moldura(b,0,0,0,0,.6)
+    rings(f,[[(x_,s*w,z) for s,z in ((-1.,.12),(-.6,-.1),(.6,-.1),(1.,.12),(0.,.24*q))] for x_,w,q in ((-2.1,.02,1.),(-1.4,.18,1.),(-.5,.31,1.15),(.5,.31,1.15),(1.4,.18,1.),(2.1,.02,1.))],paint)
+    lathe(f,-.05,0,[(.18,.2),(.55,.2),(.82,.23),(.95,.09)],coat,5,stretch=1.35)
+    lathe(f,0,0,[(.93,.09),(1.09,.15),(1.24,.11)],peles[0],5)
+    lathe(f,-.03,0,[(1.07,.16),(1.2,.17),(1.29,.08)],cabelos[1],5)
+    p,q = (.45,-1.05,.62-.4*phase),(.45,1.05,.62+.4*phase)
+    f.tube(p,q,.03,'f1e6d2',n=3)
+    for e,s in ((p,-1),(q,1)):
+        c = .12*s*phase
+        f.face([(e[0],e[1]-.09,e[2]+.06),(e[0],e[1]+.32*s,e[2]+c-.05),(e[0]+.05,e[1]+.4*s,e[2]+c+.06),(e[0],e[1]+.05,e[2]+.12)],'f0b43c')
+    for s in (-1,1):
+        f.tube((0,s*.24,.78),(.42,s*.42,.62+.16*s*phase),.05,coat,.04,n=3)
+    b.draw('Douro • Caiaque',x,d,waterline,a)
+    esteira(x,d,a,2.5,.45,9,.6,.8)
+
+
+def pescador(x,d,a):
+    """A fisherman who stands in his small boat and draws in a net."""
+    b = city_parts()
+    f = bote(b,0,0,-.08,0,4.3,'3f7a5e')
+    gente(f,-.5,0,.24,.15,h=.96,coat='e5ae3f')
+    f.tube((-.3,-.2,.95),(1.6,-1.5,1.75),.022,walnut,.009,n=4)
+    f.tube((1.6,-1.5,1.75),(1.9,-1.9,.1),.006,ivory,n=3)
+    for i in range(4):
+        s = .4-.07*i
+        wire(f,[(1.1+s*cos(2*pi*q/8),s*.8*sin(2*pi*q/8),.4+.06*i) for q in range(9)],.04,'3f7a88',3)
+    lathe(f,-1.5,.1,[(.3,.16),(.62,.2)],'c98a4a',7)
+    b.draw('Douro • Pescador',x,d,waterline,a)
+
+
+def corvos(x,d):
+    """Old mooring posts with cormorants, two of them with their wings held out to dry."""
+    b = city_parts()
+    for u,w,h,t in ((0,0,1.7,.05),(1.5,.5,1.35,-.04),(-1.3,.7,1.1,.06)):
+        b.tube((u,w,-.8),(u+t,w,h),.17,walnut,.14,n=7)
+        b.tube((u+t,w,h),(u+t,w,h+.05),.15,'8d7a63',n=7)
+    for u,w,h,spread,a in ((.05,0,1.75,True,-1.2),(1.46,.5,1.4,True,-1.9),(-1.24,.7,1.15,False,-.6)):
+        f = Moldura(b,u,w,h,a,.95)
+        f.tube((-.12,0,.08),(.06,0,.46),.11,'20242a',.13,n=6)
+        f.tube((.06,0,.46),(.1,0,.72),.07,'20242a',.05,n=5)
+        f.tube((.08,0,.74),(.32,0,.8),.045,'20242a',.015,n=4)
+        f.tube((-.12,0,.12),(-.34,0,-.06),.06,'20242a',.09,n=4)
+        if spread:
+            for s in (-1,1):
+                f.face([(.02,s*.09,.5),(.06,s*.42,.6),(-.06,s*.42,.2),(-.08,s*.09,.16)],'2c3138')
+                f.face([(.06,s*.42,.6),(.0,s*.78,.42),(-.1,s*.66,.06),(-.06,s*.42,.2)],'20242a')
+    b.draw('Douro • Corvos-marinhos',x,d,waterline,.2)
+
+
+def gaivotas():
+    """Gulls above the river, on the posts and on the edge of the quay."""
+    b,r = city_parts(),Random(5)
+    for u,w,z in ((-19.,14.,5.2),(-17.2,16.5,6.),(-8.4,23.4,2.4),(3.6,10.6,3.),(5.2,12.4,3.7),(22.6,30.,5.),(-21.5,30.,2.4),(12.4,5.,2.4),(29.6,9.,3.2),(-12.,40.,3.)):
+        f = Moldura(b,u,w,waterline+z,r.uniform(0,2*pi),r.uniform(.62,.74))
+        bank_ = r.uniform(-.35,.35)
+        f.tube((-.36,0,0),(.3,0,.03),.06,'fffdf6',.075,n=4)
+        f.tube((.3,0,.03),(.48,0,.02),.05,'fffdf6',.02,n=4)
+        lift = r.uniform(.12,.3)
+        for t in (-1,1):
+            p = lambda x,y,h: (x,t*y,h+t*y*bank_)
+            f.face([p(.2,.04,.04),p(.24,.5,lift+.05),p(-.04,.52,lift),p(-.14,.04,.02)],'fffdf6')
+            f.face([p(.24,.5,lift+.05),p(-.04,1.14,lift*.8),p(-.1,1.1,lift*.75),p(-.04,.52,lift)],'b9c3c8')
+    for u,z in ((-31.,.66),(20.6,.66),(34.2,.66),(1.35,.09)):
+        f = Moldura(b,u,-.55,walk+z,r.uniform(1,3),.7)
+        f.tube((-.4,0,.16),(.2,0,.24),.1,'b9c3c8',.12,n=5)
+        f.tube((.2,0,.26),(.32,0,.46),.085,'fffdf6',.075,n=5)
+        f.tube((.36,0,.46),(.54,0,.42),.03,'f0b43c',n=4)
+        for s in (-1,1):
+            f.tube((0,s*.05,0),(0,s*.05,.12),.015,orange,n=3)
+    beira(b,'Douro • Gaivotas')
+
+
 landscape()
 platform()
 rotunda()
@@ -1237,3 +2448,26 @@ town()
 cableway()
 jardim()
 esplanada()
+horizon()
+group('20  •  Ribeira do Porto')
+cais_da_ribeira()
+praca()
+tables()
+cais_people()
+slip()
+casario()
+bancas()
+green()
+lanterns()
+group('21  •  Vida no Douro')
+pontão(-23.5,5.4)
+rabelo_no_cais(-24.3,-85.4,-.16+turn,1.22)
+rabelo_de_vela(21.18,-84.8,pi+.42,1.25)
+rabelo_de_passeio(-.1,-71.88,.16,1.02)
+cruzeiro(30.47,-32.86,.1)
+oito(4.65,-24.13,pi-.06)
+caiaque(5.47,-52.51,2.5,'d9402f','f0b43c')
+caiaque(7.85,-56.82,2.75,'f0b43c','2f6f8f',-1)
+pescador(-16.7,-69.2,.45)
+corvos(-14.69,-87.68)
+gaivotas()

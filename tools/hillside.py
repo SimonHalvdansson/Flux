@@ -4,7 +4,6 @@ The native scene, lighting timeline and camera renders go to build/hillside.
 Generate the mobile scene with tools/export_hillside.py and tools/pack_hillside.ps1.
 """
 import math
-import json
 import random
 import sys
 from pathlib import Path
@@ -53,7 +52,7 @@ if backend in {d[0] for d in cycles.get_device_types(bpy.context)}:
         device.use = device.type == backend
         if device.use:
             sc.cycles.device = 'GPU'
-            if backend == 'OPTIX' and hasattr(sc.cycles,'denoising_use_gpu'):
+            if hasattr(sc.cycles,'denoising_use_gpu'):
                 sc.cycles.denoising_use_gpu = True
 print('Cycles', sc.cycles.device, flush=True)
 sc.world = bpy.data.worlds.new('Skylight')
@@ -117,8 +116,10 @@ def key(node, attr, value, frame):
 # The horizon belongs to the site. Heights are measured on the camera plane.
 # A tiny separate random stream keeps the architecture and planting reproducible.
 site = args[2] if __name__ != '__main__' else 'alpine'
-catalog = json.loads((Path(__file__).resolve().parents[1]/'viewer/catalog.json').read_text(encoding='utf8'))
-entry = next(scene for scene in catalog if scene['id']==site)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from scene_cache import catalog
+from scene_paths import art
+entry = next(scene for scene in catalog() if scene['id']==site)
 city_view = entry.get('collection') == 'Cities'
 # Give landmarks and the river beneath them enough vertical space on
 # wide phones, while retaining the original camera in portrait.
@@ -177,6 +178,10 @@ else:
         'biogas': (103, 11.15, 0, 0, -8.55, '719cdb'),
     }[site]
 
+# A city sees the sun rise opposite the place where it sets. The country scenes
+# keep both on the left, some of them with a fixed reflection of the disc.
+sunrise = -sunset if city_view else -abs(sunset)
+
 # Direction, direct sunlight, sky fill, interior dimmer.
 lighting = {
     'dawn': ((-1, -.4, .30), 'ffb580', 3.9, 'b2bde6', .68, .68),
@@ -192,7 +197,7 @@ if city_view:
 previous = None
 for frame, name in moments:
     direction, tint, power, sky, fill, dim = lighting[name]
-    if sunset < 0 and name in ('evening','dusk'):
+    if (sunset < 0 and name in ('evening','dusk')) or (sunrise > 0 and name == 'dawn'):
         direction=(-direction[0],*direction[1:])
     q = xyz(*direction).to_track_quat('Z', 'Y')
     if previous and previous.dot(q) < 0:
@@ -1413,7 +1418,7 @@ def ridge(x, layer):
 
 
 def solar_position(phase):
-    x = -abs(sunset) if phase == 'dawn' else sunset
+    x = sunrise if phase == 'dawn' else sunset
     return x, ridge(x,0)+.12
 
 
@@ -1503,7 +1508,7 @@ if __name__ == '__main__':
     surface('Ridge enamel','ced9e9',.48,.03,glow=.047)
     surface('Rotor enamel','d5dfe8',.38,.09)
     surface('Rescue orange','d7714b',.38,.09)
-    table = Path(__file__).resolve().parents[1]/'app/src/main/assets/hillside/turbines.csv'
+    table = art('alpine')/'turbines.csv'
     turbines=[tuple(map(float,row.split(','))) for row in table.read_text().splitlines()]
     # The meadow descends into a wooded valley. Ease off the smaller
     # undulations at the two level plinths on the far side of the slope.
@@ -1561,6 +1566,16 @@ if __name__ == '__main__':
         box(overhead,(.12*r,.258*r,.106*r),'Ridge enamel',.022*r,math.atan2(lateral.y,lateral.x))
         ball(hub,(.059*r,)*3,'Ridge enamel')
         rotor_blades(i,hub,r,axis,lateral)
+    # The kits and the scripts that run after this one import these helpers.
+    # Hand them this scene instead of letting them build a second one.
+    import runpy
+    import types
+    shared=types.ModuleType('hillside')
+    shared.__dict__.update(globals())
+    sys.modules['hillside']=shared
+    distance_art=Path(__file__).with_name('scene_alpine.py')
+    if distance_art.is_file():
+        runpy.run_path(str(distance_art),init_globals=globals())
     sc.frame_set(frames['evening'])
     sc.render.filepath = '//evening.png'
     for area in bpy.context.screen.areas:

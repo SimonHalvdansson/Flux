@@ -6,16 +6,17 @@ Blocks outside the market have smaller successive district scales.
 """
 from math import atan2, hypot, radians
 from random import Random
-from city_districts import District, ridge
-from city_plots import fit_plot
+from city_districts import District
 from city_kit import roof_light, roof_trim
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
-from hillside import aim_camera, color, foliage, key, lighting, moments
+from hillside import TreeSpan, aim_camera, foliage, key, lighting, moments
 
-incline=9.6
+incline=11.6
 distance=252.2
-eye=xyz(0,-distance*cos(radians(incline)),4.966+distance*sin(radians(incline)))
-aim_camera(eye,incline,sky_distance=361)
+eye=xyz(0,-distance*cos(radians(incline)),5.5+distance*sin(radians(incline)))
+aim_camera(eye,incline,sky_distance=480)
+import backdrop as bd
+lens=bd.Lens()
 square=.219
 hall=(.319,4.161)
 axis=radians(26.131)
@@ -127,7 +128,7 @@ def gallery(a,b,n,label,x=0,y=0,rot=0,end=False):
     for j in range(n):
         u=a+(j+.5)*bay
         vault(p,u,edge,2.413,w,1.873,bay,4.977,.723,'Rose granite')
-        archivolt(p,u,edge-.092,2.411,w,1.873,.218,.143,'Rochlitz',12)
+        archivolt(p,u,edge-.092,2.411,w-.009,1.864,.227,.143,'Rochlitz',12)
         for k in (0,1,2):
             t=pi*(.221+.279*k)
             archivolt(p,u,edge-.141,2.411,w-.059,1.814,.317,.173,
@@ -154,7 +155,8 @@ def gallery(a,b,n,label,x=0,y=0,rot=0,end=False):
                    'Wrought iron',n=5)
         if j%5==0:
             p.vertical(u,edge+.118,6.331,6.512,.147,'Leaf gold',.061,n=5)
-    rathaus(p,label,x,y,0,rot)
+    # A hair higher at the ends, where the corner piers of two arcades meet.
+    rathaus(p,label,x,y,.008 if end else 0,rot)
 
 
 p=city_parts()
@@ -164,7 +166,7 @@ for a,b,n in sides:
     panel(p,(start+stop)*.5,.533,-.213,stop-start,17.28,5.191,'Rochlitz')
     gallery(a,b,n,'Rathaus • Markt loggia')
 for s in (-1,1):
-    gallery(-9.721,9.723,4,'Rathaus • end gallery',s*46.6,0,s*pi*.5,True)
+    gallery(-9.721,9.723,4,'Rathaus • end gallery',s*46.608,0,s*pi*.5,True)
 # The passage is barrel-vaulted and continuous from one side to the other.
 vault(p,portal,-8.166,2.193,2.619,2.277,right-left,5.173,17.381,'Rose granite',16)
 for s in (-1,1):
@@ -444,7 +446,8 @@ surface('Grey setts','ceab92',.821,texture=('968171',(6.472,6.813,1.377),.024))
 surface('Granitpflaster','d9c3a8',.786,texture=('a89081',(5.411,5.791,.943),.038))
 surface('Granite border','847672',.821,texture=('5e514d',(4.761,5.784,.791),.036))
 surface('Basalt','3e3f48',.726,texture=('242324',(2.471,2.543,.817),.034))
-grid_mesh('Bank',184,322,lambda i,j: xyz((i-92)*.706,-155.211+j*.596,square),
+# The paving ends where the city behind the town hall begins.
+grid_mesh('Bank',184,211,lambda i,j: xyz((i-92)*.706,-112.299+j*.596,square),
           'Granitpflaster')
 
 group('13  •  The skyline beyond the Naschmarkt')
@@ -458,66 +461,20 @@ surface('School slate','5b6174',.504,.337,('2d3645',(4.193,1.211,.873),.012))
 surface('Tower granite','c7c6bd',.643,.216,('989ba8',(3.764,2.192,3.227),.009))
 surface('Shadow glass','5d738d',.251,.414,('23374d',(.922,1.311,.611),.003))
 surface('Silver glass','9bb7c8',.219,.452,('496382',(1.972,1.762,2.733),.006))
-finishes=['Oyster','Saxon cream','Thyme','Powder','Sun-dried','Marigold','Stair yellow',
-          'Oyster','Yellow sandstone','Saxon cream']
+surface('Porphyry','857a6f',.79,texture=('5f564f',(1.9,1.9,2.6),.03))
+surface('Fair blue','2f6fd6',.38,.1,glow=1.45)
 roofs=['Crown tiles','Pantiles','redtile','School slate','Old pewter','School slate','tile']
-horizon=District('Far mansards • Elster',8731,.406)
-city=District('Ring • Leipzig',217,.227)
-districts=District('Grimmaische Straße • shops',183,.124)
-ridge('Elsteraue',1167,56.477,1.199,.633,.487,
-      ['517459','687244','495947','445440','8d9139','42634b'],trees=446)
-grid_mesh('Wooded ridge • Leipziger Tieflandsbucht',136,39,
-          lambda i,j: xyz(i-68,32+j,.147-.044*max(0,j-22)**2),'Thyme')
 pale=Random(1417)
-steeples=[(-42.126,19.482,6.424,1.31),(-30.993,33.291,6.22,1.036),
-          (-21.186,29.171,6.768,1.551),(-16.471,16.246,5.713,1.027),
-          (1.517,38.842,4.931,.981),(22.241,26.117,6.151,1.165),
-          (25.678,16.213,6.968,1.311),(38.593,31.626,5.684,.838)]
-for j,(d,w,h) in enumerate([(49.227,2.142,1.973),(45.922,2.461,2.215),
-                             (42.516,2.714,2.342),(38.916,2.821,2.54),
-                             (35.228,3.113,2.819),(31.247,3.536,3.122),
-                             (27.942,3.563,3.314),(24.124,4.217,3.916),
-                             (20.419,4.815,4.053),(15.447,5.438,4.228),
-                             (10.629,5.586,4.348)]):
-    town=horizon if j<=4 else city if j<=8 else districts
-    x=-62.114
-    while x<62.147:
-        W=w*pale.uniform(.77,1.353)
-        l=w*pale.uniform(.559,.794)
-        X=x+W*.5
-        y=d+pale.uniform(-.257,.246)
-        x+=W+pale.uniform(.241,.694)
-        if 21<d<26 and abs(X-10.441)<W*.5+1.551: continue
-        if 20<d<32 and abs(X+10.273)<W*.5+2.671: continue
-        if j==9 and 9<X<19 or j>9 and -7<X<19: continue
-        H=h*pale.uniform(.753,1.227)
-        wall=pale.choice(finishes)
-        roof=pale.choice(roofs)
-        top=pale.choice(['hip','hip','gable','gable','flat'])
-        # Stagger the façades inside their own parcels. Steeples, including
-        # their square drums, have a break in the street on all four sides.
-        a=pale.uniform(-.159,.162)
-        l=min(l,2.68 if j<=7 else 3.04 if j==8 else 4.12)
-        W,l=fit_plot(W,l,a)
-        if any(abs(X-u)<.5*W+.65*b and abs(y-v)<.5*l+.65*b
-               for u,v,_,b in steeples):
-            continue
-        town.house(X,y,.157,W,l,H,4,wall,roof,a,style=top,
-                   rise=pale.uniform(.212,.412)*l,bays=4,chimneys=int(X)%3,
-                   dormers=j>=7 and top!='flat' and x%5<2)
-# Two offset rows of taller buildings between the pitched roofs and the
-# wooded ridge. The flat roofs used to cut through the nearer mansards.
-for j in range(44):
-    row,col=divmod(j,22)
-    x=-53.72+col*4.99+row*1.41+pale.uniform(-.25,.25)
-    d=52.02+2.37*row+pale.uniform(-.1,.1)
-    h=pale.uniform(2.753,3.62)
-    a=pale.uniform(-.17,.17)
-    w,l=fit_plot(pale.uniform(1.882,4.48),2.08,a)
-    horizon.house(x,d,.137,w,l,h,7,pale.choice(finishes),'Old pewter',a,style='flat',bays=5)
-for i,(x,d,h,r) in enumerate(steeples):
-    city.lantern(x,d,.271,h,r,'Oyster','Sheet copper' if i%3 else 'Old pewter',
-                 dome=i in (0,3,6),rot=.131)
+# Behind the town hall the ground falls away towards the lowlands. The camera looks
+# east-south-east, from the main station on the left to the new lakes on the right.
+stadt=bd.City('Leipzig',1497,start=8.6,near=13.,far=108.,level=.189,top=.4165,turn=.3,shrink=.3,
+              cell=(11.5,9.2),storey=.72,pitch=.42,haze=(.04,.37),paint=87.)
+
+
+def spot(u,d):
+    """The ground at depth d that appears u metres right of the centre of the frame."""
+    return lens.x+u/lens.scale(d,stadt.ground(lens.x,d)),d
+
 
 # City-Hochhaus. Three slightly concave elevations wrap a tall spine.
 # The crown rises in a sweep, like the pages of an open book.
@@ -542,7 +499,7 @@ for j in range(29):
     for i,(x,y) in enumerate(outline):
         if i%9==8: continue
         X,Y=outline[(i+1)%27]
-        m=pale.choice(['Silver glass','Shadow glass','Shadow glass','Shadow glass'])
+        m=pale.choice(['Silver glass','Silver glass','Shadow glass','Shadow glass'])
         if pale.random()<.093: m='Restaurant'
         p.add([(u*1.011,v*1.011,h) for u,v,h in
                [(x,y,z),(X,Y,z),(X,Y,z+.171),(x,y,z+.171)]],[(0,1,2,3)],m)
@@ -556,7 +513,7 @@ for (x,y,z),(X,Y,Z) in zip(crest,crest[1:]+crest[:1]):
     rail(p,x,y,z,X,Y,Z,.032,'Limestone')
 p.vertical(1.267,-.992,8.819,10.274,.044,'Old pewter',.022,n=6)
 p.vertical(-1.391,-1.118,7.979,8.407,.037,'Old pewter',n=5)
-city.finish(p,10.441,23.862,.161,-.306)
+stadt.put(p,9.75,23.862,-.306,name='City-Hochhaus',haze=.05,scale=1.25)
 
 # St Nicholas. A pair of square masses nestle against the taller
 # Baroque octagon, with the steep roof of the nave behind.
@@ -583,7 +540,254 @@ rail(p,0,-2.741,6.372,0,-2.779,6.372,.089,'Leaf gold',8)
 lathe(p,0,-1.659,[(6.771,1.168),(7.093,.931),(7.362,.557),(7.613,.439),
                    (7.961,.426),(8.221,.116)],'Sheet copper',8,pi/8)
 p.vertical(0,-1.659,8.147,8.718,.05,'Leaf gold',.017,n=6)
-city.finish(p,-10.273,26.428,.219,.294)
+stadt.put(p,-10.273,26.428,.294,name='St Nicholas',haze=.07,flood=.4,scale=1.1)
+
+
+def double_m(p,z,s,turn=0):
+    """The two stacked letters of the Leipzig Fair."""
+    c,q=cos(turn)*s,sin(turn)*s
+    letter=[(-.5,0),(-.47,.52),(0,.13),(.47,.52),(.5,0)]
+    for k in (0,1):
+        for (a,b),(u,v) in zip(letter,letter[1:]):
+            p.tube((a*c,a*q,z+(b+.5*k)*s),(u*c,u*q,z+(v+.5*k)*s),.082*s,'Fair blue',n=5)
+
+
+def wintergarten(h):
+    """The octagonal tower by the main station. The sign of the trade fair turns on its roof."""
+    p=bd.skyscraper(h,1.75,style='round',tone='cfbb9c',pitch=.21,storey=.25)
+    lathe(p,0,0,[(h,.52),(1.045*h,.52),(1.05*h,.14),(1.09*h,.1)],'c9c2b4',8)
+    double_m(p,1.09*h,.2*h,.16)
+    return p
+
+
+def kroch(h):
+    """The first high-rise of the city. Two bronze giants strike the bells over its clock."""
+    p=bd.skyscraper(.86*h,1.75,1.25,style='stone',tone='f0e6d3',pitch=.22,storey=.42,podium=False)
+    panel(p,0,0,.85*h,1.86,1.36,.03*h,'Limestone')
+    panel(p,0,-.3,.87*h,1.05,.5,.1*h,'Limestone')
+    rail(p,0,-.54,.8*h,0,-.7,.8*h,.4,'Smalt',16)
+    rail(p,0,-.66,.8*h,0,-.73,.8*h,.12,'Leaf gold',8)
+    for s in (-1,1):
+        p.vertical(s*.62,-.3,.87*h,.965*h,.1,'Turret copper',.13,n=6)
+        p.vertical(s*.62,-.3,.965*h,h,.07,'Turret copper',.03,n=6)
+        rail(p,s*.6,-.3,.95*h,s*.28,-.3,.99*h,.045,'Turret copper')
+    for u,z in ((0,1.03),(-.24,.985),(.24,.985)):
+        lathe(p,u,-.3,[((z-.035)*h,.15),((z-.015)*h,.1),(z*h,.03)],'Leaf gold',8)
+    return p
+
+
+def paulinum():
+    """The university hall, a steep pale roof in memory of the lost church."""
+    p=city_parts()
+    slope='93a7b4'
+    panel(p,0,0,0,2.9,8.,2.7,'Limestone')
+    p.add([(x,y,z) for y in (-4.06,4.06) for x,z in ((-1.5,2.7),(1.5,2.7),(0,5.5))],
+          [(0,3,5,2),(4,1,2,5)],slope)
+    for y,s in ((-4.02,1),(4.02,-1)):
+        p.add([(x,y,z) for x,z in ((-1.45,2.7),(1.45,2.7),(0,5.42))],[(0,1,2)[::s]],'Limestone')
+    # Standing seams, two rows of skylights and the tall window over the portal.
+    for i in range(14):
+        y=-3.9+i*.6
+        for s in (-1,1):
+            rail(p,s*1.5,y,2.73,0,y,5.53,.035,'zinc',3)
+            if i%2:
+                for t in (.3,.58):
+                    x,z=s*1.5*(1-t),2.7+2.8*t
+                    p.add([(x+s*(.05-w*.16),y+.12+v*.36,z+.05+w*.3) for w,v in ((0,0),(0,1),(1,1),(1,0))],
+                          [(0,1,2,3)[::s]],'cool')
+    rail(p,0,-4.1,5.52,0,4.1,5.52,.07,'zinc',4)
+    arch(p,.1,-4.05,.5,1.5,3.7,.75,'cool',10)
+    for u in (-.4,.1,.6):
+        p.block(u,-4.07,2.2,.06,.05,3.3,'Limestone')
+    for i in range(7):
+        for s in (-1,1):
+            p.block(s*1.46,-3.3+i*1.1,1.5,.05,.4,1.7,'cool')
+    p.vertical(0,-1.6,5.3,6.1,.3,'Limestone',n=8)
+    lathe(p,0,-1.6,[(6.1,.36),(6.5,.2),(7.7,.02)],slope,8)
+    return p
+
+
+def monument(h):
+    """The Monument to the Battle of the Nations. Twelve guards stand watch around its head."""
+    p=city_parts()
+    frieze(p,0,.05*h,[(-.1*h,1.75*h,1.5*h),(.1*h,1.45*h,1.2*h)],'a39a7c')
+    frieze(p,0,0,[(.1*h,.98*h,.86*h),(.2*h,.93*h,.8*h),(.2*h,.86*h,.72*h),(.5*h,.72*h,.6*h)],'Porphyry')
+    frieze(p,0,0,[(.5*h,.63*h,.54*h),(.53*h,.63*h,.54*h),(.53*h,.57*h,.49*h),(.74*h,.49*h,.43*h)],'Porphyry')
+    for z,r in ((.3,.8),(.4,.76)):
+        frieze(p,0,0,[(z*h,r*h,(r-.13)*h),((z+.012)*h,r*h,(r-.13)*h)],'Ashlar')
+    # The great arch over St Michael, and the tall windows of the hall of fame.
+    arch(p,0,-.382*h,.12*h,.36*h,.31*h,.17*h,'Recess',12)
+    p.block(0,-.385*h,.2*h,.12*h,.06*h,.2*h,'Ashlar')
+    for turn,out in ((0,.27),(pi*.5,.29),(-pi*.5,.29)):
+        for u in (-.13,0,.13):
+            q=[(cos(turn)*a*h-sin(turn)*-out*h,sin(turn)*a*h+cos(turn)*-out*h,z*h)
+               for a,z in ((u-.03,.56),(u+.03,.56),(u+.03,.69),(u,.715),(u-.03,.69))]
+            p.add(q,[(0,1,2,3,4)],'Recess')
+    lathe(p,0,0,[(.73*h,.26*h),(.76*h,.26*h),(.76*h,.205*h),(.91*h,.195*h),(.91*h,.25*h),
+                 (.94*h,.25*h),(.94*h,.19*h),(1.*h,.17*h)],'Porphyry',24)
+    for i in range(12):
+        a=(i+.5)*pi/6
+        x,y=.232*h*cos(a),.232*h*sin(a)
+        p.vertical(x,y,.76*h,.87*h,.034*h,'Ashlar',.026*h,n=5)
+        p.vertical(x,y,.865*h,.905*h,.02*h,'Ashlar',.016*h,n=5)
+    return p
+
+
+def russian_church(h):
+    """The white tent roof of the memorial church, under a golden onion."""
+    p=city_parts()
+    panel(p,0,0,0,.36*h,.36*h,.24*h,'f4efe4')
+    for turn in range(4):
+        x,y=((0,-1),(1,0),(0,1),(-1,0))[turn]
+        lathe(p,x*.17*h,y*.17*h,[(.24*h,.07*h),(.29*h,.045*h),(.31*h,.005*h)],'f4efe4',8)
+    lathe(p,0,0,[(.24*h,.155*h),(.34*h,.15*h),(.34*h,.165*h),(.8*h,.045*h)],'f4efe4',16)
+    for i in range(8):
+        a=i*pi/4
+        p.block(.128*h*cos(a),.128*h*sin(a),.42*h,.03*h,.03*h,.06*h,'Recess')
+    lathe(p,0,0,[(.8*h,.043*h),(.83*h,.066*h),(.865*h,.06*h),(.91*h,.018*h),(.94*h,.006*h)],'Leaf gold',10)
+    p.vertical(0,0,.93*h,h,.006*h,'Leaf gold',n=4)
+    p.block(0,0,.972*h,.04*h,.008*h,.008*h,'Leaf gold')
+    return p
+
+
+def station():
+    """The main station: six arched sheds behind a long front with two entrance halls."""
+    p=bd.hall(9.8,6.6,2.5,naves=6,roof='8d9da3')
+    panel(p,0,-3.95,0,11.6,1.3,1.75,'dac6a3')
+    panel(p,0,-3.95,1.75,11.8,1.5,.16,'Limestone')
+    frieze(p,0,-3.95,[(1.91,11.6,1.3),(2.25,10.9,.3)],'8c5647')
+    for i in range(26):
+        if abs(abs(i-12.5)-7.) > 2.2:
+            p.block((i-12.5)*.43,-4.61,.95,.2,.03,1.15,'cool' if i%3 else 'honey')
+    for s in (-1,1):
+        panel(p,s*3.05,-4.1,0,2.1,1.7,2.7,'dac6a3')
+        frieze(p,s*3.05,-4.1,[(2.7,2.3,1.9),(2.8,2.3,1.9),(3.25,1.2,.8)],'8c5647')
+        arch(p,s*3.05,-4.97,.25,1.5,2.1,.75,'honey',10)
+        for u in (-.37,0,.37):
+            p.block(s*3.05+u,-4.99,1.2,.07,.04,1.9,'dac6a3')
+    return p
+
+
+def opera():
+    p=city_parts()
+    panel(p,0,0,0,5.4,2.6,1.9,'e6d8bd')
+    panel(p,0,.5,1.9,3.,1.6,1.1,'e6d8bd')
+    for z,w,l in ((1.9,5.6,2.8),(3.,3.2,1.8)):
+        panel(p,0,.5 if z>2 else 0,z,w,l,.14,'Limestone')
+    for i in range(10):
+        p.vertical(-2.25+.5*i,-1.42,.15,1.75,.075,'Limestone',n=6)
+        if i<9:
+            p.block(-2.+.5*i,-1.31,.95,.26,.03,1.2,'honey')
+    return p
+
+
+def traffic(road,width):
+    """Cars, and the blue and yellow trams. Their lamps draw the street out into the distance."""
+    draw=Random(77)
+    p=city_parts()
+    head=surface('Distance • headlights','ffe9c2',glow=4.2)
+    tail=surface('Distance • tail lights','e8402c',glow=3.1)
+    for side in (-1,1):
+        for lane in (.09,.22):
+            d=road[0][1]+draw.uniform(0,3)
+            while d<74:
+                (a,c),(e,g)=next((q,r) for q,r in zip(road,road[1:]) if q[1]<=d<=r[1])
+                k=stadt.size(d)
+                x=a+(e-a)*(d-c)/(g-c)+side*lane*width*k
+                z=stadt.ground(x,d)+.08*k
+                tram=lane<.1 and draw.random()<.3
+                w,l,h=(.28,2.7,.4) if tram else (.24,.54,.15)
+                p.block(x,d,z+(.03+h*.5)*k,w*k,l*k,h*k,'f3c32c' if tram else
+                        draw.choice(('ece8e0','34393f','a9b0b6','8a2f2a','35577c','cdc6b8')))
+                p.block(x,d,z+(.03+h*(.62 if tram else 1.25))*k,w*(1.03 if tram else .84)*k,
+                        l*(1.01 if tram else .5)*k,(.16 if tram else .08)*k,'2c4a78' if tram else 'smoke')
+                for u in (-.33,.33):
+                    p.block(x+u*w*k,d-(l*.5+.01)*k,z+.12*k,.08*k,.03*k,.06*k,tail if side>0 else head)
+                d+=(l+draw.uniform(1.2,5.4))*max(.55,k)
+    bd.put(p,'Leipzig • trams',0,0,0,haze=.13)
+
+
+def lowlands():
+    group('13  •  Leipzig and its lowlands')
+    # Keep the town hall and the corner house beside it free.
+    stadt.reserve(*move(*hall,axis,0,-.1),30.5,8.2,axis)
+    stadt.reserve(-14.416,5.649,6.6,4.6,.298)
+    # Dresdner Straße leaves Augustusplatz for the breweries of Reudnitz.
+    dresdner=[spot(u,d) for u,d in ((2.1,16.),(1.8,30.),(1.55,46.),(1.35,62.),(1.1,80.),(.8,106.))]
+    stadt.avenue(dresdner,2.6)
+    stadt.avenue([spot(-10.6,14.),spot(-10.3,40.),spot(-9.6,78.)],2.2)
+    # Between the ring and Augustusplatz.
+    stadt.put(kroch(6.7),*spot(-.05,21.),.24,name='Krochhochhaus',flood=.3,haze=.05)
+    stadt.put(paulinum(),*spot(3.5,30.),.42,name='Paulinum',flood=.25,haze=.07)
+    stadt.put(bd.skyscraper(6.5,1.75,1.5,style='stone',tone='d0b690',crown='steps',pitch=.21,storey=.4),
+              *spot(4.95,38.),.2,name='Europahaus')
+    stadt.put(opera(),*spot(-12.1,27.),.2,name='Oper',flood=.3)
+    stadt.put(wintergarten(7.4),*spot(-8.05,42.),.2,name='Wintergartenhochhaus',haze=.08)
+    stadt.put(station(),*spot(-16.6,54.),.2,name='Hauptbahnhof',flood=.3,haze=.14,scale=1.1)
+    # Reudnitz: malt, beer and brick.
+    for u,d,h,k in ((-1.15,60.,5.,2.6),(-.55,64.,4.4,0),(2.6,71.,5.2,3.)):
+        stadt.put(bd.chimney(h,tone='b5694d',bands=None,steam=k),*spot(u,d),name='Reudnitz')
+    for u,d,h,wall,head in ((-3.7,58.,5.2,'redbrick','needle'),(-13.,64.,5.,'redbrick','spire'),
+                            (3.9,74.,4.8,'c9a27c','helm'),(-20.5,60.,5.4,'cream','onion'),(9.6,70.,5.,'redbrick','spire')):
+        stadt.put(bd.church(h,1,wall=wall,head=head,cap='slate' if head!='onion' else 'copper'),
+                  *spot(u,d),.5,name='Vorstadtkirche',flood=.3)
+    # South-east, along the axis of the old trade fair.
+    stadt.put(monument(4.9),*spot(7.62,64.),.05,name='Völkerschlachtdenkmal',haze=.15,flood=.45)
+    stadt.put(russian_church(5.2),*spot(10.95,45.),.2,name='Russische Gedächtniskirche',haze=.12,flood=.45)
+    p=city_parts()
+    for x in (-.7,.7):
+        p.vertical(x,0,0,2.6,.07,'zinc',n=5)
+    double_m(p,1.,1.75)
+    stadt.put(p,*spot(12.2,55.),.1,name='Alte Messe')
+    stadt.put(bd.skyscraper(4.8,2.1,.95,style='slab',tone='d8ccb8',pitch=.2,storey=.24),*spot(13.7,50.),.2,name='Bücherturm')
+    for i,(u,d) in enumerate(((15.4,45.),(16.8,43.),(18.2,46.))):
+        stadt.put(bd.skyscraper(4.6,2.3,.75,style='slab',tone=('d9cfbf','cfc4b2')[i%2],pitch=.2,storey=.22),
+                  *spot(u,d),.25,name='Straße des 18. Oktober')
+    stadt.put(bd.gasometer(3.4),*spot(20.3,57.),name='Panometer')
+
+    draw=Random(58)
+    def kinds(x,d):
+        u=x*lens.scale(d,stadt.ground(x,d))
+        # The roof of the town hall covers these blocks at every angle of the camera.
+        if abs(u)<8. and d<13.+.75*(u+8.):
+            return 'square'
+        if hypot((u-7.6)*1.5,(d-66.)*.42)<3. or hypot((u-11.6)*1.3,(d-36.)*.4)<2.6:
+            return 'park'
+        if u>8.6 and d>65.:
+            # Farmland, low enough to keep the lake behind it in view.
+            return draw.choice(('field','field','village','copse') if d<84. else ('field',)*7+('copse',))
+        if -2.6<u<4. and 54.<d<70.:
+            return draw.choice(('industry','industry','quarter'))
+        if d<46.:
+            return draw.choice(('quarter',)*11+('old','square','park'))
+        if d<70.:
+            if u<-14.5 or 15.<u<19.:
+                return draw.choice(('estate','quarter'))
+            return draw.choice(('quarter',)*5+('villas','villas','park'))
+        if d<86.:
+            return draw.choice(('villas','villas','quarter','village','copse','park'))
+        return draw.choice(('field','field','field','copse','village'))
+    stadt.fill(kinds=kinds,roof=('gable','mansard','hip','gable','flat'),apron=.5,floors=(3,4,4),
+               walls=('f0e1c4','e6cb9b','dba985','eae3d6','cdbfac','cdd4c4','e0b489'),
+               roofs=('b0563d','bd6447','96503d','8a6250','6f7480','7c8088'),lit=.36,lamps=2,leafy=.5,
+               slabs=(5,6,8,11))
+    stadt.stats()
+
+    # The lakes in the old lignite pits, then the woods and wind farms of the plain. The near end
+    # of the water lies behind the monument.
+    bd.water('Störmthaler See',near=109.,far=142.,level=stadt.base(108.)-.05,top=.4086,left=7.9,
+             haze=(.16,.36),glitter=2.5)
+    tiefland=bd.hills('Tieflandsbucht',[(-34,.62),(-26,.5),(-19,.68),(-13,.52),(-8,.62),(-3,.5),(2,.6),
+                      (6.5,.48),(11,.56),(17,.46),(23,.6),(34,.52)],d=150.,foot=.4152,haze=.4,seed=4,rugged=.26,lights=70)
+    bd.hills('Hohburger Berge',[(-34,.8),(-24,.74),(-17,1.05),(-12.5,.86),(-8.6,1.2),(-5.2,.9),(-1,.76),(6,.68),
+                      (14,.7),(24,.8),(34,.7)],d=186.,foot=.4145,haze=.56,sky=.12,seed=11,rugged=.3)
+    for i,(u,h) in enumerate(((-15.2,2.7),(-14.,2.9),(-12.9,2.6),(-4.3,2.7),(-3.1,2.9),(.15,2.6),(4.1,2.8),(5.3,2.6),
+                              (11.7,2.9),(12.9,2.7),(14.2,3.),(18.6,2.7),(19.8,2.9))):
+        bd.put(bd.turbine(h,angle=.4+.7*i),f'Tieflandsbucht • turbine {i}',*tiefland.crest(u),haze=.34,paint=True)
+    traffic(dresdner,2.6)
+
+
+lowlands()
 
 group('14  •  Inlaid granite')
 # The stone diamonds have approximately ten-metre sides. Their centre,
@@ -607,7 +811,7 @@ for i in range(-8,9):
         y=j*7.063
         if (i+j)%2==0:
             for s in (-1,1):
-                inlay(p,x,y,x+7.063,y+s*7.063,.214,.019,'Granite border')
+                inlay(p,x,y,x+7.063,y+s*7.063,.214,.016+.004*(s>0),'Granite border')
 for s in (-1,1):
     x=56.561*s
     y=42.391*s
@@ -703,6 +907,7 @@ group('16  •  Potted lindens')
 # of leaflets are reserved for the trees nearest the camera.
 wood=Random(7139)
 twigs=Random(5173)
+leaflets=Random(2207)
 greens=['182e24','365932','497139','668431','87a43b','a4ba43',
         '425c27','799732','9cbb4a','c5a838','db903d','30604f','94a751']
 crowns=Batch([foliage('Linden leaf '+str(j),m) for j,m in enumerate(greens)])
@@ -723,8 +928,19 @@ def spray(bud,r,h,shade,fine):
         mid=base+stem*.218
         tip=bud+stem
         leaf=wood.choice((body,sun,body) if u>.224 else (dark,body))
-        t=side*r*.286
-        crowns.face([bud,mid-t,tip,mid+t],leaf)
+        if fine:
+            t=side*r*.286
+            crowns.face([bud,mid-t,tip,mid+t],leaf)
+        else:
+            # Farther off a stem carries five short leaves. One long blade reads as a palm.
+            for k in range(5):
+                root=bud+stem*(.22+.19*k)+up*h*.024*(4-k)
+                end=root+stem*.33+side*r*leaflets.uniform(.1,.31)*(-1 if k%2 else 1)
+                end+=up*r*leaflets.uniform(-.17,.09)
+                t=(end-root).cross(up).normalized()*r*leaflets.uniform(.1,.152)
+                shoulder=root.lerp(end,.55)+up*.04*r
+                crowns.face([root,shoulder-t,end,shoulder+t],
+                            leaflets.choice((leaf,leaf,body,sun) if u>-.163 else (leaf,dark,body)))
         for k in range(4 if fine else 3):
             origin=base.lerp(tip,wood.uniform(.121,1.028))
             offset=wood.uniform(.142,.376)*(-1 if k%2 else 1)
@@ -736,6 +952,7 @@ def spray(bud,r,h,shade,fine):
 
 
 def tree(x,d,z,h,spread=1,yellow=False):
+    span=TreeSpan(x,d,z,crowns,branches)
     base=Vector((x,d,z-.071))
     fork=base+Vector((.021,-.008,.383))*h
     branches.tube(base,fork,.028*h,'Auburn',.017*h,n=7)
@@ -765,6 +982,7 @@ def tree(x,d,z,h,spread=1,yellow=False):
                 edge=side*r*twigs.uniform(.079,.164)
                 heart=bud.lerp(end,.497)+up*.081*r
                 crowns.face([bud,heart-edge,end,heart+edge],twigs.choice(shade))
+    span.finish()
 
 
 def leaves_flush():
@@ -1266,8 +1484,7 @@ def cycle(p,x,y,z,m):
 
 
 p=city_parts()
-for i,(u,v) in enumerate([(-54.281,-34.831),(-55.278,-52.111),
-                          (23.911,-54.426),(17.467,-74.643)]):
+for i,(u,v) in enumerate([(-54.281,-34.831),(-55.278,-52.111)]):
     x,d,z=site(u,v,0)
     q=city_parts()
     for j in range(3):
@@ -1376,7 +1593,21 @@ for x,y,z,u,v,h,w,m in [
     flood('Rathaus • warm stone',xyz(*site(x,y,z)),w,1.644,m,xyz(*site(u,v,h)))
 flood('Turm • lantern',xyz(*site(*tower,31.638)),6,.331,'ffad61')
 flood('Markt • passage',xyz(*site(portal,-6.819,3.439)),6,.441,'ffb359')
-flood('St Nicholas • chancel',xyz(-13.357,20.419,7.141),46,1.717,'ffdd9f',
-      xyz(-10.243,24.814,6.218))
 for x,d in [(-11.84,-20.814),(13.28,-11.482),(7.124,-30.224),(-5.693,-29.334)]:
     flood('Markt • reflected light',xyz(x,d,3.822),29,1.741,'ffd7a8')
+
+
+def trim():
+    """Leave out the blocks that no tab and no tilt of the phone brings into the picture."""
+    bpy.context.view_layer.update()
+    for ob in list(sc.objects):
+        if ob.type!='MESH' or not ob.name.startswith(('Hainstraße •','Barthels Hof •','Town •')):
+            continue
+        box=[ob.matrix_world@Vector(c) for c in ob.bound_box]
+        box=[(cos(yaw)*q.x-sin(yaw)*q.y,sin(yaw)*q.x+cos(yaw)*q.y,q.z) for q in box]
+        if (all(abs(x-lens.x)>lens.reach(d)+2.6 for x,d,z in box) or
+                min(lens.see(x,d,z)[1] for x,d,z in box)>1.1):
+            bpy.data.objects.remove(ob)
+
+
+trim()

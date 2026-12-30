@@ -1,13 +1,14 @@
 """Skeppsbron, Gamla Stan. The German Church and an archipelago steamer."""
 
 from random import Random
-from hillside import aim_camera, foliage
+from hillside import aim_camera, color, key, moments, sc
 
-# Look over the steamship's upper deck towards the courtyards. The long
-# lens holds the waterline and Tyska kyrkan in the same portrait crop.
+# Look over the steamship's upper deck and the roofs of Stadsholmen, west along
+# Riddarfjärden. The long lens holds the waterline and Tyska kyrkan in one portrait crop.
 distance = 258
-angle = 10.75
-aim_camera(xyz(0,-distance*cos(angle*pi/180),3.56+distance*sin(angle*pi/180)),angle,368)
+angle = 13.5
+aim_camera(xyz(0,-distance*cos(angle*pi/180),3.65+distance*sin(angle*pi/180)),angle,480)
+import backdrop as bd
 
 surface('Vasa gold','ffbf42',.26,.67,glow=.28)
 surface('Oxidised copper','527868',.43,.49,('223f38',(5,6,.81),.009))
@@ -130,21 +131,23 @@ def arch(f,x,y,z,width,h,depth,tone,rise=None):
     f.relief(outline,y,depth,tone)
 
 
-def flag(p,height,width,phase):
+def flag(p,height,width,phase,fine=2,finial=True):
     """The hoist is five units to the vertical bar on a 16 by 10 field."""
-    rod(p,p+up*height,.019,'Limestone',.013)
-    ball(p+up*(height+.031),(.039,)*3,'Vasa gold')
+    rod(p,p+up*height,.019,'Limestone',.013,12 if finial else 5)
+    if finial:
+        ball(p+up*(height+.031),(.039,)*3,'Vasa gold')
     root=p+up*(height-.08)
+    nx,ny=16*fine,10*fine
     def silk(i,j):
-        t,v=i/32,j/20
+        t,v=i/nx,j/ny
         wave=sin(t*7.4+phase-.97*v)+.28*sin(t*15.4+phase)
         return root+xyz(.914*t+.031*wave*t,.165*wave*t,-.625*(1-v)-t*(.25+.083*wave))*width
-    banner=grid_mesh('Svenska flaggan',32,20,silk,['Swedish blue','Swedish gold'])
+    banner=grid_mesh('Svenska flaggan',nx,ny,silk,['Swedish blue','Swedish gold'])
     banner['breeze'] = 1.0
     for face in banner.data.polygons:
-        i,j=divmod(face.index,20)
-        face.material_index=int(10<=i<14 or 8<=j<12)
-    for v in [0,20]:
+        i,j=(k//fine for k in divmod(face.index,ny))
+        face.material_index=int(5<=i<7 or 4<=j<6)
+    for v in [0,ny]:
         detail.tube(silk(0,v),silk(1,v),.014,'Vasa gold')
 
 
@@ -796,7 +799,7 @@ def embankment():
     group('09  •  Skeppsbron quay')
     # Carry the stone walk past both ends of the row, including the wider
     # stretch seen down the right-hand side of the perspective view.
-    quay.mass(2.75,12.11,-1.24,89.5,24,2.44,'Putty')
+    quay.mass(2.75,6.36,-1.24,89.5,12.5,2.44,'Putty')
     # Broad capstones and a narrow strip of darkened granite along the tide line.
     group('10  •  Granite revetment')
     random=Random(181)
@@ -880,7 +883,8 @@ def embankment():
         lamp('Harbour light',quay(s,.247,.049+.848*height),83,.217,'ff982d')
         # Recessed lights beneath the coping wash the face of the wall.
         quay.trim(s,-.145,-.179,.264,.112,.049,'Wrought iron')
-        lamp('Coping light',quay(s,-.211,-.21),.66,.253,'ffb26d',quay(s,-.061,-.784))
+        if abs(s)<13:
+            lamp('Coping light',quay(s,-.211,-.21),.66,.253,'ffb26d',quay(s,-.061,-.784))
     for s,h,w in [(-14.166,2.88,1.023),(-4.433,3.497,1.127),(10.588,3.159,1.16)]:
         flag(quay(s,.271,.054),h,w,s)
         quay.line((s,.271,.04),(s,.271,.378),.069,'Wrought iron',.04)
@@ -895,7 +899,9 @@ def shop_lamp(f,x,h):
                                  (-.101,.081,.061,.088,'Lamp glass'),
                                  (.081,.161,.115,.022,'Wrought iron')]:
         detail.tube(p+up*bottom,p+up*top,r,tone,tip,8)
-    lamp('Lantern',p-f.y*.061,6.38,.13,'ffa941')
+    # Beyond the portrait crop the glass alone carries the light.
+    if -17<camera_point(p)[0]<21:
+        lamp('Lantern',p-f.y*.061,6.38,.13,'ffa941')
 
 
 def cafe_table(f):
@@ -969,134 +975,708 @@ def terrace():
         city_planter(*camera_point(quay(s-.489,v-.128,.05)),w=.564,depth=.337,h=.269,
                      mat='timber',rot=quay.angle)
     detail.flush('Café seating')
-    group('11  •  Courtyard gardens')
-    for s,v,h in [(-14.43,11.543,2.81),(-11.32,12.34,3.31),(-3.21,10.98,2.46),
-                  (2.64,10.987,2.753),(12.79,9.977,2.136)]:
-        city_tree(*camera_point(quay(s,v,.031)),h=h,spread=.972,well=True)
-        if s<10:
-            bench(quay.offset(s-.058,v-.794,.029))
-    for s,v in [(-7.49,10.127),(-5.423,6.674),(4.611,10.114),(12.164,6.116)]:
+    # A lamp in either lane between the merchant houses.
+    group('11  •  Gränder')
+    for s,v in [(-7.09,7.9),(10.2,7.4)]:
         city_lamp(*camera_point(quay(s,v,.041)),h=1.873,power=5.234,rot=quay.angle)
-    detail.flush('Courtyard benches')
 
 
-def lantern_cupola(x,d,z,r,angle):
-    turret=Frame(xyz(x,d,z),angle)
-    taper(turret,0,.544,r,r*.832,'Oxidised copper')
-    taper(turret,.511,.084,r*.972,r*.919,'Copper edge')
-    taper(turret,.596,.319,r*.548,r*.548,'Copper shadow')
-    for i in range(8):
-        a=i*pi/4
-        u,v=r*.61*cos(a),r*.61*sin(a)
-        turret.line((u,v,.596),(u,v,.916),.026,'Lime')
-    taper(turret,.902,.163,r*.746,r*.396,'Copper edge')
-    taper(turret,1.05,.293,r*.412,.029,'Oxidised copper')
-    gilded_cross(turret,1.317,.274)
-
-
-def rooftops():
-    # Leave a gap in the inner courtyards so the church clock stays visible.
-    group('11  •  Lanes of Gamla Stan')
-    for x,w,eave,angle,wall,roof,cover in [
-            (-22.19,2.89,1.992,-.184,'rose','gable','tile'),
-            (-19.02,3.67,2.173,.14,'cream','hip','zinc'),
-            (-15.37,3.48,1.836,.05,'ochre','gable','redtile'),
-            (-12.21,2.66,1.231,-.29,'rose','front','slate'),
-            (-9.949,2.32,2.029,.29,'brick','gable','slate'),
-            (-7.13,2.79,2.041,.454,'sandstone','mansard','slate'),
-            (-4.49,2.43,1.554,.155,'rose','hip','copper'),
-            (-2.17,2.23,1.617,.098,'ochre','front','tile'),
-            (.208,2.06,1.224,.189,'cream','hip','zinc'),
-            (2.07,1.753,1.642,.38,'ochre','gable','redtile'),
-            (4.767,3.34,2.345,-.357,'cream','mansard','slate'),
-            (7.62,2.429,1.827,.114,'rose','hip','tile'),
-            (10.18,2.184,2.101,.55,'white','gable','slate'),
-            (13.88,4.68,2.32,.139,'sandstone','hip','copper'),
-            (17.142,2.471,1.699,-.383,'redbrick','hip','slate'),
-            (19.58,2.181,1.761,-.316,'rose','gable','tile'),
-            (22.083,2.76,2.113,.153,'ochre','mansard','slate'),
-            (-25.438,3.21,2.112,-.11,'ochre','hip','tile'),
-            (-28.89,3.12,1.677,.183,'white','gable','slate'),
-            (25.594,3.71,2.432,.216,'white','hip','slate'),
-            (29.637,3.81,2.36,.16,'rose','gable','tile'),
-            (33.216,3.04,2.48,.154,'ochre','hip','zinc'),
-            (-32.213,3.29,2.137,.206,'cream','mansard','slate'),
-            (-35.536,3.16,1.746,-.097,'rose','hip','tile'),
-            (36.499,3.23,2.33,.231,'cream','gable','tile'),
-            (39.684,3.17,2.241,.203,'rose','hip','slate')]:
-        d=3.043+.218*x+.13*max(0,x-22)+.23*max(0,x-33)
-        h=3.56+eave-.075*d
-        rise=.777+min(.319,w*.094)
-        city_house(x,d,quay.origin.z,w,2.646,h-quay.origin.z,wall,roof,angle,floors=4,bays=round(w/.618),
-                   roof_h=rise,roof_mat=cover,detail=1,dormers=round(w/1.11),chimney=w<3)
-        if x==4.767: lantern_cupola(x,d,h+rise-.211,.284,angle)
-        if x==-15.37: lantern_cupola(x,d,h+rise-.211,.316,angle)
-    detail.flush('Rooftop lanterns')
-
-    group('11  •  Linden crowns')
-    grove=Random(429)
-    def hill(x,d):
-        crest=.237*sin(.822*x)+.316*sin(.47*x+.217*d)+.161*cos(1.44*x)
-        return .142+(2.771+crest)*exp(-((d-17.114)/5.562)**2)-max(0,d-19.5)*.28
-    grid_mesh('Orchards',285,53,lambda i,j:
-              xyz(i*.311-43.947,j*.419+6,hill(i*.311-43.947,j*.419+6)),'Meadow')
-    for x,d,top in [(-22.769,13.533,4.59),(-21.554,12.762,5.744),(-20.41,11.448,5.375),
-                    (20.327,11.729,4.756),(21.474,12.972,5.264),(22.934,12.535,5.581),
-                    (-24.93,12.43,5.72),(-27.6,14.12,5.24),(-29.89,11.64,5.88),
-                    (25.477,13.118,5.29),(27.44,14.6,4.953),(29.94,14.32,5.364),
-                    (32.383,15.448,5.94),(34.69,15.22,5.371),
-                    (-33.25,13.17,5.86),(-36.21,12.78,5.14),
-                    (36.84,16.84,5.38),(39.18,18.65,5.1)]:
-        base=hill(x,d)-.064
-        city_tree(x,d,base,top-base,spread=1.192)
-    for i in range(33):
-        x=-19.45+i*1.218+grove.uniform(-.341,.359)
-        d=grove.uniform(9.53,14.96)
-        if -1.79<x<4.63 and d<12.639:
-            d+=3.49
-        crest=3.283+.524*sin(.52*x)+.397*cos(x*1.46)+grove.uniform(-.42,.568)
-        top=3.76+(crest-.1685*d)/.9857
-        z=hill(x,d)-.062
-        city_tree(x,d,z,top-z,spread=grove.uniform(.971,1.282))
-    # Younger lime trees below the taller crowns leave a dense green edge
-    # on the skyline, while keeping the belfry and the palace in clear air.
-    lime=Batch([foliage('Linden '+h,h) for h in ('637047','899356','777d3d','b7aa54','475941')])
-    for i in range(27):
-        x=-19.21+i*1.473+grove.uniform(-.35,.342)
-        d=grove.uniform(15.61,18.344)
-        h=2.924+.411*cos(x*.643)-.1685*d
-        z=3.76+h/.9857+grove.uniform(-.138,.456)
-        root=xyz(x,d,hill(x,d)-.126)
-        fork=root.lerp(xyz(x,d,z),.54)
-        detail.tube(root,fork,.047,'Bark',.031)
-        for _ in range(5):
-            radius=grove.uniform(.42,.86)
-            center=xyz(x+grove.uniform(-.56,.56),d+grove.uniform(-.85,.85),
-                       z-grove.uniform(.314,.836))
-            detail.tube(fork,center,.028,'Bark',.017)
-            for k in range(8):
-                a=k*2.399
-                bud=center+xyz(.474*cos(a),.474*sin(a),grove.uniform(-.31,.417))*radius
-                detail.tube(center,bud,.013,'Bark',.005,5)
-                for _ in range(33):
-                    t=grove.uniform(0,2*pi)
-                    vec=xyz(cos(t),sin(t),grove.uniform(-.51,.879))*radius
-                    offset=grove.uniform(-.051,.233)
-                    tip=bud+vec*(offset+grove.uniform(.17,.241))
-                    lime.leaf(bud,tip,radius*.082,t+1.57-yaw,
-                              grove.choice([0,1,2,2,3,4,4]),radius*.054)
-    detail.flush('Linden branches')
-    lime.flush('Linden canopy')['breeze'] = .31
-
-
+# --- Strömmen --------------------------------------------------------------------------------
+# The harbour in front of the quay. Skeppsholmen's granite corner lies at the viewer's right hand with
+# af Chapman alongside. The Djurgården ferry comes over from Slussen, an archipelago steamer goes out.
+surface('Hemp','bd9969',.64)
+surface('Holmen lawn','7d9147',.86,texture=('48662c',(1.3,1.3,1.3),.03))
+surface('Holmen gravel','dcc6a3',.88,texture=('b8a07f',(5,5,5),.012))
+surface('Mast buff','e6ac5f',.43,texture=('bd7f3e',(9,9,1),.004))
+surface('Ferry blue','1c4d86',.33,.08)
+surface('Funnel buff','f3c65f',.37)
+surface('Canvas','fff6e6',.72)
+surface('Boot top','8c3226',.42)
+surface('Buoy orange','ee6a2a',.41)
 sea=-1.052
 quay=Frame(xyz(0,-11.96,.306),.349)
-surface('Hemp','bd9969',.64)
+lens=bd.Lens()
+
+
+def ease(t):
+    t = min(1.,max(0.,t))
+    return t*t*(3-2*t)
+
+
+def afloat(u,top,heading,level=0.):
+    """A frame on the water at this place in the picture. Its x axis points to the bow, in degrees from right."""
+    z=sea+level-lens.z
+    v=(.5-top)*lens.rise
+    a=z*(bd.focus*lens.c+v*lens.s)/(v*lens.c-bd.focus*lens.s)
+    return Frame(xyz(lens.x+u*(a*lens.c-z*lens.s)/bd.focus,lens.d+a,sea+level),heading*pi/180)
+
+
+def facing(f):
+    """The side of a boat that turns to the viewer: 1 for port."""
+    return 1 if cos(f.angle)<0 else -1
+
+
+class Heeled(Frame):
+    """A sailing deck that leans over to one side."""
+    def __init__(self,f,lean):
+        super().__init__(f.origin,f.angle)
+        self.lean=lean
+
+    def __call__(self,x,y,z):
+        a=self.lean
+        return super().__call__(x,y*cos(a)+z*sin(a),z*cos(a)-y*sin(a))
+
+
+class Hull:
+    """Lofted sides from the waterline to the rail, with a planked deck a little below it.
+
+    Each level is (metres, share of the rail height). There is one tone between every two levels."""
+    def __init__(self,name,f,l,b,free,levels,tones,*,stem=.3,stern=.2,full=.6,sharp=2.,sheer=.35,
+                 well=.1,deck='Weather deck',n=20):
+        self.l,self.b,self.free,self.sheer=l,b,free,sheer
+        self.stem,self.stern,self.full,self.sharp=stem,stern,full,sharp
+        rows=len(levels)
+        vs,fs,ids=[],[],[]
+        for side in (-1,1):
+            for i in range(n+1):
+                for metres,share in levels:
+                    t=i/n
+                    h=metres+share*self.rail(t)
+                    q=min(1.,max(0.,h/self.rail(t)))
+                    vs.append(f(self.x(t,q),side*self.half(t,q),h))
+        ring=(n+1)*rows
+        for s in (0,1):
+            for i in range(n):
+                for j in range(rows-1):
+                    a=s*ring+i*rows+j
+                    face=(a,a+rows,a+rows+1,a+1)
+                    fs.append(face if s==0 else face[::-1])
+                    ids.append(j)
+        for j in range(rows-1):
+            fs.append((ring+j,j,j+1,ring+j+1))
+            ids.append(j)
+        base=len(vs)
+        for i in range(n+1):
+            t=i/n
+            h=self.rail(t)-(well(t) if callable(well) else well)
+            vs.extend(f(self.x(t,1.)*.995,side*self.half(t,1.)*.98,h) for side in (-1,1))
+        for i in range(n):
+            a=base+2*i
+            fs.append((a,a+2,a+3,a+1))
+            ids.append(rows-1)
+        mesh(name,vs,fs,tones+[deck],True,ids)
+
+    def rail(self,t):
+        return self.free*(1+self.sheer*(max(0.,(t-.42)/.58)**2+.5*max(0.,(.4-t)/.4)**2))
+
+    def half(self,t,q):
+        wide=(self.full+(1-self.full)*sin(pi/2*min(1.,t/.34))**.8)*(1-max(0.,(t-.5)/.5)**self.sharp)
+        low=.94-.46*abs(2*t-1)**3
+        return .5*self.b*wide*(low+(1-low)*q**.6)
+
+    def x(self,t,q):
+        a=-self.l/2+self.stern*(1-q)**1.4
+        b=self.l/2-self.stem*(1-q)**1.4
+        return a+(b-a)*t
+
+    def side(self,x,h):
+        """Half the beam at x and height h."""
+        t=(x+self.l/2)/self.l
+        for _ in range(3):
+            q=min(1.,max(0.,h/self.rail(t)))
+            a,b=self.x(0.,q),self.x(1.,q)
+            t=min(1.,max(0.,(x-a)/(b-a)))
+        return self.half(t,q)
+
+    def top(self,x):
+        return self.rail(min(1.,max(0.,x/self.l+.5)))
+
+
+def glass_pane(f,x,y,z,w,h,side,tone):
+    """One pane just proud of a cabin side."""
+    a=w/2*side
+    detail.append([f(x+a,y,z-h/2),f(x-a,y,z-h/2),f(x-a,y,z+h/2),f(x+a,y,z+h/2)],[(0,1,2,3)],tone)
+
+
+def end_pane(f,x,y,z,w,h,side,tone):
+    a=w/2*side
+    detail.append([f(x,y-a,z-h/2),f(x,y+a,z-h/2),f(x,y+a,z+h/2),f(x,y-a,z+h/2)],[(0,1,2,3)],tone)
+
+
+lit=('Lamplit cabin','Hearth','Lamplit cabin','Nordic glass','Lamplit cabin','Curtain')
+
+
+def cabin(f,x0,x1,w,z0,z1,wall,pane=(.2,.25),pitch=.3,glass=lit,roof=None,rise=.54,brim=.07):
+    """A deckhouse with windows along the visible side and at both ends."""
+    f.trim((x0+x1)/2,0,(z0+z1)/2,x1-x0,w,z1-z0,wall)
+    z=z0+(z1-z0)*rise
+    s=facing(f)
+    count=max(1,round((x1-x0-.06)/pitch))
+    for i in range(count):
+        x=x0+(x1-x0)*(i+.5)/count
+        glass_pane(f,x,s*(w/2+.008),z,*pane,s,glass[i%len(glass)])
+    count=max(1,round((w-.06)/pitch))
+    for i in range(count):
+        y=w*((i+.5)/count-.5)
+        for x,e in ((x0-.008,-1),(x1+.008,1)):
+            end_pane(f,x,y,z,*pane,e,glass[(i+1)%len(glass)])
+    if roof:
+        f.trim((x0+x1)/2,0,z1+.02,x1-x0+2*brim,w+2*brim,.045,roof)
+
+
+def plank(f,outline,z,thick,tone):
+    detail.prism([f(x,y,z) for x,y,_ in outline],up*thick,tone)
+
+
+def railing(f,points,h,tone,levels=(1.,),post='Ivory enamel',r=.012):
+    """Stanchions at every point and rails between them."""
+    for a,b in zip(points,points[1:]):
+        for q in levels:
+            f.line((a[0],a[1],a[2]+h*q),(b[0],b[1],b[2]+h*q),r,tone,n=3)
+    for x,y,z in points:
+        f.line((x,y,z),(x,y,z+h),r,post,n=3)
+
+
+def ensign(f,x,y,z,h,width,phase):
+    """The Swedish flag on a stern staff, coarse enough for a boat."""
+    flag(f(x,y,z),h,width,phase,1,False)
+
+
+def jolly(f,l=1.25):
+    Hull('Lifeboat',f,l,.4*l,.17*l,[(0,0),(0,.82),(0,1.)],['Ivory enamel','Spar varnish'],
+         stem=.1,stern=.08,full=.3,sharp=2.4,sheer=.5,well=.03,deck='Canvas',n=8)
+
+
+def full_rigger(f):
+    """af Chapman: a white steel hull and three buff masts with five yards each."""
+    group('11  •  af Chapman')
+    s=facing(f)
+    hull=Hull('Chapman • hull',f,15.4,2.5,1.3,[(-.2,0),(.13,0),(0,.5),(0,.95),(0,1.)],
+              ['Boot top','Ivory enamel','Ivory enamel','Spar varnish'],stem=1.35,stern=1.05,full=.5,
+              sharp=2.2,sheer=.42,well=lambda t:.05+.3*ease((t-.17)/.03)*ease((.87-t)/.03),n=30)
+    # Two rows of ports along the side, gilded scrolls at the bow and the counter.
+    for i in range(27):
+        x=-6.3+i*.44
+        for h,r,step in ((.73,.058,1),(.4,.05,2)):
+            if i%step: continue
+            y=hull.side(x,h*hull.top(x)/1.3)+.012
+            z=h*hull.top(x)/1.3
+            detail.append([f(x+r*cos(k*pi/4)*s,s*y,z+r*sin(k*pi/4)) for k in range(8)],[tuple(range(8))[::-1]],
+                          'Saloon lantern' if (i*7+step)%5<2 else 'Nordic glass')
+    for x0,x1,h0,h1 in ((5.35,6.95,.72,.93),(-7.35,-6.2,.95,.86)):
+        for j in range(5):
+            a,b=x0+(x1-x0)*j/5,x0+(x1-x0)*(j+.8)/5
+            za,zb=(h0+(h1-h0)*q/5 for q in (j,j+.8))
+            f.line((a,s*(hull.side(a,za*hull.top(a))+.015),za*hull.top(a)),
+                   (b,s*(hull.side(b,zb*hull.top(b))+.015),zb*hull.top(b)),.05,'Vasa gold',.02,4)
+    main=1.0
+    cabin(f,.5,3.05,1.3,main,1.72,'Ivory enamel',(.24,.27),.36,roof='Weather deck')
+    cabin(f,-3.1,-1.25,1.2,main,1.7,'Ivory enamel',(.24,.27),.36,roof='Weather deck')
+    cabin(f,4.5,5.3,.9,main,1.55,'Mahogany',(.17,.2),.3,roof='Spar varnish')
+    cabin(f,-6.35,-5.35,.95,hull.top(-5.8)-.05,hull.top(-5.8)+.5,'Mahogany',(.2,.22),.32,roof='Spar varnish')
+    f.trim(-3.75,0,main+.1,.5,.72,.2,'Spar varnish')
+    # Bulwark rails on the poop and the forecastle head.
+    for side in (-1,1):
+        for x0,x1,count in ((-7.45,-5.1,8),(5.75,7.3,6)):
+            line=[]
+            for j in range(count+1):
+                x=x0+(x1-x0)*j/count
+                line.append((x,side*hull.half(min(1.,x/15.4+.5),1.)*.95,hull.top(x)))
+            railing(f,line,.31,'Spar varnish',(1.,.55))
+    for x,y in ((-2.3,.86),(1.75,.86),(-2.3,-.86),(1.75,-.86)):
+        jolly(f.offset(x,y,1.86))
+        for dx in (-.42,.42):
+            f.line((x+dx,y*1.32,main+.1),(x+dx,y*1.36,2.2),.022,'Ivory enamel',n=4)
+            f.line((x+dx,y*1.36,2.2),(x+dx,y,2.26),.02,'Ivory enamel',n=4)
+    f.line((5.95,0,hull.top(5.95)-.05),(5.95,0,hull.top(5.95)+.24),.12,'Vermilion',.09,8)
+    f.line((-7.0,-.17,hull.top(-7)+.22),(-7.0,.17,hull.top(-7)+.22),.17,'Spar varnish',n=10)
+
+    def mast(x,h,spread,rake):
+        """Lower mast, topmast and topgallant, with yards braced round to the light."""
+        def at(t,ahead=0.):
+            return x+ahead-rake*h*t,0.,main-.05+h*t
+        for a,b,r,tip,ahead in ((0,.42,.095,.078,0),(.375,.73,.062,.05,.09),(.68,1.,.042,.016,.15)):
+            f.line(at(a,ahead),at(b,ahead),r,'Mast buff',tip,8)
+        for t,w in ((.41,.34),(.715,.2)):
+            px,_,pz=at(t,.05)
+            f.trim(px,0,pz,.8*w*2,2*w,.05,'Ivory enamel')
+        turn=-.42
+        for t,half,r in ((.30,1.,.055),(.435,.92,.05),(.545,.86,.047),(.70,.67,.04),(.85,.48,.031)):
+            px,_,pz=at(t,.17)
+            half*=spread
+            for side in (-1,1):
+                end=(px+side*half*sin(turn),side*half*cos(turn),pz+.0)
+                f.line((px,0,pz),end,r,'Mast buff',r*.5,6)
+                f.line((end[0]*.98+px*.02,end[1]*.98,pz),at(t+.115,.08),.008,'Tar',n=3)
+            # The harbour stow of a furled sail on top of each yard
+            for side in (-1,1):
+                f.line((px,0,pz+r+.022),(px+side*.86*half*sin(turn),side*.86*half*cos(turn),pz+r+.018),
+                       .046*half/spread+.012,'Canvas',.016,5)
+        for side in (-1,1):
+            feet=[(x-.12-.21*k,side*hull.side(x-.12-.21*k,hull.top(x)),hull.top(x)) for k in range(5)]
+            px,_,pz=at(.405)
+            for p in feet:
+                f.line(p,(px,side*.24,pz),.012,'Tar',n=3)
+            for j in range(1,10):
+                q=j/10
+                a,b=(tuple(p[i]+((px,side*.24,pz)[i]-p[i])*q for i in range(3)) for p in (feet[0],feet[-1]))
+                f.line(a,b,.007,'Tar',n=3)
+            for k in range(3):
+                f.line((px-.16*k,side*.31,pz+.03),at(.70,.05),.009,'Tar',n=3)
+            for t,back in ((.72,1.15),(.95,1.5)):
+                xb=x-back
+                f.line((xb,side*hull.side(xb,hull.top(xb)),hull.top(xb)),at(t,.1),.009,'Tar',n=3)
+        return at
+
+    fore,aft,mizzen=mast(4.05,8.9,2.35,.025),mast(-.35,9.4,2.45,.035),mast(-4.55,7.9,1.8,.045)
+    # Steeved bowsprit and jib-boom, and the stays that come down to it.
+    root=(6.7,0,hull.top(6.7)-.1)
+    tip=(10.35,0,hull.top(6.7)+1.12)
+    def sprit(t): return tuple(a+(b-a)*t for a,b in zip(root,tip))
+    f.line(root,sprit(.55),.1,'Mast buff',.075,8)
+    f.line(sprit(.45),tip,.06,'Mast buff',.022,8)
+    for a,b in ((fore(.40),sprit(.42)),(fore(.70),sprit(.62)),(fore(.72),sprit(.8)),(fore(.96),sprit(.98)),
+                (aft(.41),fore(.02)),(aft(.71),fore(.40)),(aft(.96),fore(.71)),
+                (mizzen(.41),aft(.02)),(mizzen(.71),aft(.40)),(mizzen(.96),aft(.70))):
+        f.line(a,b,.01,'Tar',n=3)
+    f.line(sprit(.5),(sprit(.5)[0],0,sprit(.5)[2]-.75),.022,'Mast buff',n=5)
+    for a in (sprit(.97),(7.35,0,.55)):
+        f.line(a,(sprit(.5)[0],0,sprit(.5)[2]-.72),.01,'Tar',n=3)
+    # Spanker boom and gaff with the stowed sail.
+    x,_,z=mizzen(.12)
+    f.line((x,0,z),(x-3.1,0,z+.24),.045,'Mast buff',.03,6)
+    f.line((x-.1,0,z+.09),(x-2.8,0,z+.31),.09,'Canvas',.045,6)
+    x,_,z=mizzen(.36)
+    f.line((x,0,z),(x-2.1,0,z+.95),.036,'Mast buff',.02,6)
+    f.line((x-2.05,0,z+.93),mizzen(.62),.008,'Tar',n=3)
+    ensign(f,-7.55,0,hull.top(-7.5),1.7,1.1,2.1)
+    # Lamps along the houses, and a gangway with a white awning to the quay.
+    for i,x in enumerate((-6.8,-4.9,-3.3,-1.1,.35,3.2,5.45,6.9)):
+        z=(hull.top(x)+.44) if abs(x)>4.6 else 1.86
+        f.line((x,s*.5,z-.05),(x,s*.5,z+.05),.042,'Lamp glass',n=6)
+    for x,y,z,power in ((-1.05,.95,1.75,13),(3.4,.95,1.75,13),(-5.6,.9,2.05,9)):
+        lamp('Chapman',f(x,s*y,z),power,.2,'ffb765')
+    f.trim(-.62,s*1.72,1.16,.56,1.5,.05,'Weather deck')
+    for x in (-.9,-.34):
+        railing(f,[(x,s*(1.0+.36*k),1.18) for k in range(5)],.36,'Ivory enamel')
+    f.trim(-.62,s*1.78,1.72,.74,1.1,.04,'Ferry blue')
+    for dx in (-.32,.32):
+        for y in (1.28,2.28):
+            f.line((-.62+dx,s*y,1.15),(-.62+dx,s*y,1.72),.018,'Ivory enamel',n=4)
+    detail.flush('Chapman • rigging')
+    return hull
+
+
+def archipelago_steamer(f):
+    """A Waxholm boat under way: white, two decks, a raked buff funnel."""
+    group('11  •  Outward steamer')
+    s=facing(f)
+    hull=Hull('Steamer • hull',f,7.9,1.66,.6,[(-.18,0),(.07,0),(0,.84),(0,1.)],['Oxide','Ivory enamel','Spar varnish'],
+              stem=.14,stern=.75,full=.55,sharp=2.3,sheer=.55,well=.1,n=22)
+    cabin(f,-2.75,1.85,1.3,.5,1.1,'Ivory enamel',(.2,.28),.3)
+    deck=rounded_deck(-3.45,2.55,.8,.75,.42)
+    plank(f,deck,1.1,.06,'Ivory enamel')
+    plank(f,rounded_deck(-3.38,2.48,.74,.7,.38),1.16,.012,'Weather deck')
+    cabin(f,-1.75,.75,.94,1.17,1.7,'Mahogany',(.21,.24),.3)
+    cabin(f,1.1,1.85,1.05,1.17,1.82,'Ivory enamel',(.2,.23),.27,('Nordic glass',),'Spar varnish',.66)
+    plank(f,rounded_deck(-3.3,.95,.76,.66,.2),1.74,.045,'Ivory enamel')
+    rim=[(x,y,1.16) for x,y,_ in deck[::4]]
+    railing(f,rim+rim[:1],.3,'Spar varnish',(1.,.5))
+    for x in (-2.95,-2.1,-1.2,-.3,.6):
+        for y in (-.73,.73):
+            f.line((x,y,1.16),(x,y,1.75),.016,'Ivory enamel',n=4)
+    for y in (-.5,.5):
+        jolly(f.offset(-2.2,y,1.84),1.05)
+    for a,b,r,tone in ((1.75,2.62,.17,'Funnel buff'),(2.62,2.86,.175,'Tar')):
+        f.line((-.35-.09*(a-1.75),0,a),(-.35-.09*(b-1.75),0,b),r,tone,n=14)
+    f.line((-.53,0,1.76),(-.62,0,2.7),.025,'Brass',n=5)
+    for y in (-.34,.34):
+        f.line((.45,y,1.77),(.45,y,2.03),.045,'Ivory enamel',n=6)
+        f.line((.43,y,2.02),(.56,y,2.05),.05,'Vermilion',.08,6)
+    f.line((2.12,0,1.16),(2.02,0,3.5),.035,'Spar varnish',.017,6)
+    f.line((-2.75,0,1.78),(-2.85,0,2.95),.03,'Spar varnish',.015,6)
+    for a,b in (((2.02,0,3.45),(3.85,0,1.0)),((2.03,0,3.42),(-2.85,0,2.9)),((-2.85,0,2.9),(-3.8,0,1.1))):
+        f.line(a,b,.008,'Tar',n=3)
+    for i in range(12):
+        # Dressed with small lamps from the forward mast to the after one
+        t=i/11
+        p=f(2.03-4.88*t,0,3.4-.5*t-.16*sin(pi*t))
+        detail.tube(p,p-up*.05,.022,'Lamp glass',n=4)
+    f.line((2.04,0,2.7),(2.04,0,2.79),.04,'Lamp glass',n=6)
+    ensign(f,-3.72,0,hull.top(-3.7),1.1,.72,.4)
+    for x,power in ((-1.6,4.5),(1.0,4.)):
+        lamp('Steamer saloon',f(x,s*.93,1.42),power,.2,'ffb35a')
+    detail.flush('Steamer • decks')
+
+
+def djurgarden_ferry(f):
+    """The short blue and white boat between Slussen and Djurgården."""
+    group('11  •  Djurgårdsfärjan')
+    s=facing(f)
+    Hull('Ferry • hull',f,5.7,1.7,.5,[(-.18,0),(.05,0),(0,.66),(0,1.)],['Boot top','Ferry blue','Ivory enamel'],
+         stem=.25,stern=.12,full=.82,sharp=3.4,sheer=.24,well=.1,n=16)
+    cabin(f,-2.35,1.6,1.4,.4,1.08,'Ivory enamel',(.3,.33),.37)
+    f.trim(-.37,0,.52,3.97,1.415,.07,'Funnel buff')
+    plank(f,rounded_deck(-2.65,1.95,.8,.2,.35),1.08,.055,'Ivory enamel')
+    plank(f,rounded_deck(-2.58,1.88,.74,.17,.3),1.135,.012,'Weather deck')
+    cabin(f,.72,1.5,.95,1.14,1.72,'Ivory enamel',(.22,.24),.28,('Nordic glass',),'Ferry blue',.62)
+    f.trim(1.11,0,1.24,.8,.965,.1,'Ferry blue')
+    rim=[(x,y,1.14) for x,y in ((.6,.75),(-.2,.75),(-1.,.75),(-1.8,.75),(-2.5,.75),(-2.6,0),(-2.5,-.75),
+                                (-1.8,-.75),(-1.,-.75),(-.2,-.75),(.6,-.75))]
+    railing(f,rim,.33,'Ivory enamel',(1.,.5))
+    for x in (-2.35,-.95,.4):
+        for y in (-.68,.68):
+            f.line((x,y,1.14),(x,y,1.74),.02,'Ivory enamel',n=4)
+    plank(f,rounded_deck(-2.45,.55,.74,.12,.12),1.74,.05,'Canvas')
+    for x in (-1.95,-1.4,-.85,-.3):
+        f.trim(x,0,1.27,.09,1.05,.2,'Spar varnish')
+    f.line((1.0,0,1.76),(.94,0,2.5),.022,'Ivory enamel',.012,5)
+    f.line((.97,-.24,2.2),(.97,.24,2.2),.012,'Ivory enamel',n=4)
+    f.line((.95,0,2.46),(.95,0,2.54),.035,'Lamp glass',n=6)
+    for x in (-1.9,-.6,.35):
+        f.trim(x,s*.5,1.715,.16,.1,.03,'Lamp glass')
+    ensign(f,-2.6,0,1.1,.95,.62,1.7)
+    lamp('Ferry deck',f(-.8,s*.95,1.5),6.,.2,'ffbe72')
+    detail.flush('Ferry • decks')
+
+
+def sloop(f,l,paint,trim=.26,heel=.17,ribbon=None):
+    """A wooden yacht close to the wind. The sails belly out to leeward, which is the viewer's right."""
+    group('11  •  Sailing yachts')
+    lee=1 if sin(f.angle)<0 else -1
+    Hull('Yacht • hull',f,l,.26*l,.105*l,[(-.1,0),(.015*l,0),(0,.9),(0,1.)],['Boot top',paint,'Spar varnish'],
+         stem=.17*l,stern=.21*l,full=.3,sharp=1.8,sheer=.4,well=.015,deck='Light oak',n=14)
+    f.trim(.02*l,0,.13*l,.27*l,.13*l,.05*l,'Mahogany')
+    for x in (-.05,.05):
+        glass_pane(f,x*l,facing(f)*.068*l,.135*l,.05*l,.022*l,facing(f),'Nordic glass')
+    g=Heeled(f,heel*lee)
+    g.line((.1*l,0,.1*l),(.085*l,0,1.47*l),.011*l,'Spar varnish',.006*l,6)
+    boom=(.09*l-.43*l*cos(trim),lee*.43*l*sin(trim),.235*l)
+    g.line((.09*l,0,.225*l),boom,.009*l,'Spar varnish',n=5)
+    def cloth(luff,leech,belly,roach):
+        """A sail between two edges, each a function of the height 0 to 1."""
+        vs=[]
+        for i in range(7):
+            for j in range(10):
+                u,v=i/6,j/9
+                a,b=Vector(luff(v)),Vector(leech(v))
+                p=a.lerp(b,u*(1+roach*sin(pi*v)))
+                p.y+=lee*belly*sin(pi*u**.8)*(b-a).length
+                vs.append(g(*p))
+        mesh('Sails',vs,[(i*10+j,i*10+j+10,i*10+j+11,i*10+j+1) for i in range(6) for j in range(9)],'Canvas',True)
+    top=(.086*l,0,1.42*l)
+    cloth(lambda v:(.092*l-.006*l*v,0,(.25+1.17*v)*l),
+          lambda v:tuple(p+(q-p)*v for p,q in zip((boom[0],boom[1],.25*l),(top[0]-.012*l,0,top[2]))),.13,.09)
+    tack,head,clew=(.47*l,0,.13*l),(.105*l,0,1.12*l),(.05*l,lee*.13*l,.19*l)
+    cloth(lambda v:tuple(p+(q-p)*v for p,q in zip(tack,head)),
+          lambda v:tuple(p+(q-p)*v for p,q in zip(clew,(head[0]-.005*l,0,head[2]))),.12,-.05)
+    for a,b in ((tack,head),((-.49*l,0,.115*l),(.085*l,0,1.46*l)),
+                ((.08*l,-lee*.12*l,.1*l),(.088*l,0,1.1*l))):
+        g.line(a,b,.0035*l,'Tar',n=3)
+    if ribbon:
+        # A coloured band across the head of the mainsail
+        a,b=(tuple(p+(q-p)*v for p,q in zip((boom[0],boom[1],.25*l),(top[0],0,top[2]))) for v in (.7,.77))
+        detail.append([g(.088*l,lee*.012,(.25+1.17*.7)*l),g(a[0],a[1]+lee*.012,a[2]),
+                       g(b[0],b[1]+lee*.012,b[2]),g(.088*l,lee*.012,(.25+1.17*.77)*l)],[(0,1,2,3),(3,2,1,0)],ribbon)
+    for x,y,tone in ((-.2,-.05,'Vermilion'),(-.27,.045,'Ferry blue')):
+        g.line((x*l,y*l,.1*l),(x*l,y*l,.19*l),.022*l,tone,.016*l,6)
+        g.line((x*l,y*l,.195*l),(x*l,y*l,.225*l),.013*l,'Limestone',n=6)
+    detail.flush('Yacht • fittings')
+
+
+def motor_launch(f):
+    """A varnished Pettersson boat, straight stem and canoe stern."""
+    group('11  •  Motor boats')
+    s=facing(f)
+    Hull('Launch • hull',f,3.3,.88,.33,[(-.12,0),(.035,0),(0,.9),(0,1.)],['Boot top','Mahogany','Ivory enamel'],
+         stem=.05,stern=.3,full=.34,sharp=2.1,sheer=.6,well=.03,deck='Light oak',n=16)
+    cabin(f,-.1,.95,.56,.32,.6,'Mahogany',(.17,.13),.25,roof='Ivory enamel',brim=.03)
+    cabin(f,-.62,-.1,.62,.32,.8,'Mahogany',(.17,.19),.24,roof='Ivory enamel',brim=.05)
+    f.trim(-1.02,0,.35,.62,.52,.05,'Canvas')
+    f.line((.72,0,.6),(.72,0,1.05),.012,'Spar varnish',n=4)
+    f.line((-.35,0,.84),(-.35,0,.92),.03,'Lamp glass',n=6)
+    for x,y,tone in ((-.92,.1,'Ivory enamel'),(-1.12,-.12,'Ferry blue')):
+        f.line((x,y,.37),(x,y,.66),.06,tone,.045,6)
+        f.line((x,y,.68),(x,y,.78),.038,'Limestone',n=6)
+    ensign(f,-1.5,0,.36,.7,.42,3.)
+    detail.flush('Launch • fittings')
+
+
+def taxi_boat(f):
+    group('11  •  Motor boats')
+    Hull('Taxi boat • hull',f,3.,.95,.36,[(-.12,0),(.05,0),(0,.55),(0,1.)],['Boot top','Ivory enamel','Ferry blue'],
+         stem=.5,stern=.05,full=.86,sharp=2.3,sheer=.45,well=.05,deck='Ivory enamel',n=14)
+    cabin(f,-.75,.5,.7,.34,.68,'Ivory enamel',(.24,.17),.3,('Nordic glass','Nordic glass','Lamplit cabin'),'Ivory enamel',brim=.03)
+    detail.append([f(.5,-.33,.68),f(.5,.33,.68),f(.86,.25,.42),f(.86,-.25,.42)],[(0,3,2,1)],'Nordic glass')
+    f.line((-.5,0,.72),(-.55,0,1.02),.015,'Ivory enamel',n=4)
+    f.line((-.55,0,1.),(-.55,0,1.06),.03,'Lamp glass',n=6)
+    detail.flush('Taxi boat • fittings')
+
+
+def mooring_buoy(f):
+    for a,b,r,tip,tone in ((-.2,.02,.42,.46,'Boot top'),(.02,.2,.46,.46,'Buoy orange'),(.2,.27,.465,.465,'Ivory enamel'),
+                           (.27,.4,.46,.4,'Buoy orange'),(.4,.44,.4,.1,'Buoy orange')):
+        f.line((0,0,a),(0,0,b),r,tone,tip,16)
+    for i in range(10):
+        a,b=(.13*Vector((cos(k*pi/5),0,sin(k*pi/5))) for k in (i,i+1))
+        f.line((a.x,0,.55+a.z),(b.x,0,.55+b.z),.026,'Wrought iron',n=5)
+    detail.flush('Mooring buoy')
+
+
+def stroller(f,x,y,z,coat,trousers='Tar',h=.42):
+    """A passer-by, no more than a coat, a pair of legs and a head from this distance."""
+    f.line((x,y,z),(x,y,z+.48*h),.1*h,trousers,.12*h,5)
+    f.line((x,y,z+.46*h),(x,y,z+.84*h),.15*h,coat,.1*h,6)
+    f.line((x,y,z+.86*h),(x,y,z+h),.068*h,'Peach',.055*h,6)
+
+
+def kayak(f,paint):
+    Hull('Kayak',f,1.55,.26,.1,[(-.03,0),(0,.7),(0,1.)],[paint,'Ivory enamel'],stem=.12,stern=.12,full=.1,
+         sharp=1.6,sheer=.5,well=.01,deck=paint,n=10)
+    stroller(f,-.05,0,-.05,paint,'Tar',.4)
+    f.line((.12,-.52,.22),(.12,.52,.36),.014,'Light oak',n=4)
+    for y,z in ((-.5,.22),(.5,.36)):
+        f.trim(.12,y,z,.03,.16,.07,'Vermilion')
+
+
+def gull(p,angle,span):
+    """Bent wings and a short body."""
+    a=Vector((cos(angle),sin(angle),0))
+    b=Vector((-sin(angle),cos(angle),0))
+    for side in (-1,1):
+        tip,elbow=p+b*side*span*.5-a*.12*span-up*.03*span,p+b*side*span*.24+up*.09*span
+        points=[p+a*.09*span,elbow+a*.07*span,tip,elbow-a*.08*span,p-a*.08*span]
+        detail.append(points,[(0,1,3,4),(1,2,3)],'Ivory enamel')
+        detail.append(points,[(4,3,1,0),(3,2,1)],'Ivory enamel')
+    detail.tube(p-a*.2*span,p+a*.17*span,.035*span,'Ivory enamel',.02*span,5)
+
+
+holm=afloat(1.0,.918,33.,.5)
+
+
+def skeppsholmen():
+    """The island's western corner: coping, a gravel walk, lamps, a red boathouse and old limes on the grass."""
+    group('11  •  Skeppsholmen')
+    holm.mass(30,-28,-1.03,60,56,1.98,'Holmen gravel')
+    random=Random(1782)
+    # The south wall turns to the viewer. Granite courses, darker at the waterline.
+    for row,(z,h,tones) in enumerate(((-.17,.22,('Paving 0','Paving 1','Paving 2')),(-.4,.23,('Paving 2','Paving 3')),
+                                      (-.63,.24,('Tide line',)))):
+        for i in range(44):
+            holm.trim(-.02+random.uniform(-.012,.012),-.32-(i+.5*(row%2))*.6,z,.3,.588,h-.012,random.choice(tones))
+    detail.flush('Holmen • revetment')
+    for i in range(52):
+        holm.trim(.4+i*.8,-.21,-.02,.79,.42,.17,'Dressed stone')
+    for i in range(33):
+        holm.trim(.21,-.82-i*.8,-.02,.42,.79,.17,'Dressed stone')
+    for i in range(66):
+        for j in range(3):
+            holm.trim(.72+(i+.5*(j%2))*.62,-.66-j*.47,-.025,.61,.46,.08,'Pavement')
+    for i in range(38):
+        for j in range(3):
+            holm.trim(.66+j*.47,-2.2-(i+.5*(j%2))*.62,-.025,.46,.61,.08,'Pavement')
+    detail.flush('Paving and setts')
+
+    def lawn(i,j):
+        """Rises gently to the church hill behind the viewer's shoulder, with one rounded corner."""
+        a,b=i/34,j/26
+        s,v=3.7+38*a,3.65+24*b
+        q=max(0.,1-(s-3.7)/2.6)*max(0.,1-(v-3.65)/2.6)
+        s,v=s+1.1*q,v+1.1*q
+        rise=.035+.95*ease((v-4)/20)+.05*sin(.9*s+.4*v)*ease((v-4)/3)
+        return holm(s,-v,rise if i and j else -.02)
+    grid_mesh('Orchards',34,26,lambda i,j:lawn(i,26-j),'Holmen lawn')
+    for i in range(40):
+        holm.trim(4.9+i*.9,-3.6,.01,.89,.11,.1,'Dressed stone')
+    for i in range(24):
+        holm.trim(3.65,-4.9-i*.9,.01,.11,.89,.1,'Dressed stone')
+    for x in (.55,4.2,7.9,11.4,15.,18.8,22.6):
+        holm.line((x,-.24,.06),(x,-.24,.23),.09,'Wrought iron',.07,8)
+        holm.line((x,-.24,.23),(x,-.24,.28),.12,'Wrought iron',.1,8)
+    for dx in (-.15,.15):
+        holm.line((-.2,-4.2+dx,-.78),(-.2,-4.2+dx,.02),.022,'Wrought iron',n=5)
+    for j in range(5):
+        holm.line((-.2,-4.35,-.7+.16*j),(-.2,-4.05,-.7+.16*j),.016,'Wrought iron',n=5)
+    for y in (-1.9,-6.6,-9.2):
+        holm.trim(-.22,y,-.42,.12,.12,.7,'Bark')
+    for x,y,power in ((1.3,-1.5,58),(7.2,-2.05,58),(13.4,-2.05,58),(19.8,-2.05,52),(26.4,-2.05,0),(33,-2.05,0),(2.05,-9.2,54)):
+        p=holm(x,y,.02)
+        post=city_lamp(*camera_point(p),h=2.0,power=0,rot=holm.angle)
+        for slot in post.material_slots:
+            if slot.material==city_material('opal'):
+                slot.material=material('Quay lantern')
+        if power:
+            lamp('Holmen light',p+up*1.72,power,.21,'ff9f38')
+    for x in (4.3,10.2,16.8):
+        bench(holm.offset(x,-3.05,.02,pi))
+    # Life ring on its red board.
+    holm.line((2.6,-1.95,0),(2.6,-1.95,.62),.024,'Ivory enamel',n=5)
+    detail.append([holm(2.6+dx,-1.98,z) for dx,z in ((-.17,.38),(.17,.38),(.17,.76),(-.17,.76))],[(0,1,2,3)],'Vermilion')
+    # The boathouse in Falu red, white corner boards and a tiled roof.
+    b=holm.offset(18.4,-6.1,.05)
+    w,l,h=3.4,2.1,1.35
+    b.trim(0,0,h/2,w,l,h,'Falun')
+    for x in (-w/2,w/2):
+        for y in (-l/2,l/2):
+            b.trim(x,y,h/2,.12,.12,h,'Ivory enamel')
+    for y in (-1,1):
+        detail.append([b(x,y*(l/2+.2),h-.12) for x in (-w/2-.18,w/2+.18)]+[b(x,0,h+.92) for x in (w/2+.18,-w/2-.18)],
+                      [(0,1,2,3) if y<0 else (3,2,1,0)],'Clay pantile')
+    for x in (-w/2,w/2):
+        detail.append([b(x,-l/2,h),b(x,l/2,h),b(x,0,h+.8)],[(0,1,2),(2,1,0)],'Falun')
+    for i,x in enumerate((-1.2,-.4,1.15)):
+        b.trim(x,-l/2-.01,.78,.36,.05,.5,'Ivory enamel')
+        b.trim(x,-l/2-.03,.78,.27,.04,.41,lit[i])
+    b.trim(.42,-l/2-.02,.5,.46,.05,.98,'Ivory enamel')
+    b.trim(.42,-l/2-.04,.48,.36,.04,.88,'Oxidised copper')
+    b.trim(.9,.35,h+1.0,.3,.3,.6,'Porcelain')
+    detail.flush('Holmen • boathouse')
+    coats=('Swedish blue','Vermilion','Custard','Bottle','Ivory enamel','Falun','Slate','Coral')
+    for i,(x,y) in enumerate(((3.0,-1.2),(3.25,-1.38),(5.4,-2.5),(9.1,-1.3),(9.35,-1.1),(11.9,-2.6),(12.2,-2.5),
+                              (16.9,-1.7),(20.9,-1.35),(21.2,-1.5),(1.6,-5.4),(1.9,-5.6),(1.1,-11.9),(11.2,-6.4),(11.5,-6.6))):
+        stroller(holm,x,y,.02 if y>-4 or x<3 else .09,coats[i*3%8],('Tar','Slate','Basalt')[i%3])
+    detail.flush('Holmen • strollers')
+    for x,y,h,spread in ((13.4,-6.,3.7,1.75),(22.9,-5.3,4.1,1.8),(27.6,-5.6,4.4,1.75),(6.6,-12.2,3.7,1.8),
+                         (14.6,-12.,4.5,1.75),(20.,-11.,4.6,1.85),(10.4,-17.4,4.6,1.8),(16.4,-17.6,4.9,1.8),
+                         (22.,-16.8,4.8,1.8)):
+        city_tree(*camera_point(holm(x,y,.05+.9*ease((-y-4)/20))),h=h,spread=spread)
+    def path(i,j):
+        # A gravel path from the gangway up between the trees
+        t=i/22
+        v=3.62+21*t
+        s=10.6+3.4*t+1.3*sin(4.2*t)+(j-.5)*1.05
+        return holm(s,-v,.06+.95*ease((v-4)/20)+.05*sin(.9*s+.4*v)*ease((v-4)/3)+.02*sin(pi*(j+.5)/2))
+    grid_mesh('Gravel',22,1,lambda i,j:path(i,1-j),'Holmen gravel')
+    for x in (6.6,14.2):
+        a=holm(x,-3.95,.05)
+        city_planter(*camera_point(a),w=1.7,depth=.5,h=.3,mat='timber',rot=holm.angle)
+    # Hawsers from the ship to the bollards.
+    for a,b in ((chapman(7.0,1.0*facing(chapman),1.75),holm(4.2,-.24,.2)),
+                (chapman(-6.9,.8*facing(chapman),1.45),holm(15.,-.24,.2)),
+                (chapman(-5.4,1.1*facing(chapman),1.35),holm(7.9,-.24,.2))):
+        previous=a
+        for i in range(1,9):
+            t=i/8
+            q=a.lerp(b,t)-up*(.5*t*(1-t))
+            detail.tube(previous,q,.017,'Hemp',n=4)
+            previous=q
+    detail.flush('Holmen • moorings')
+
+
+# Where the boats lie, as (across the picture, down the picture, heading). The wind blows from the left.
+chapman=holm.offset(4.9,1.78,-.5,pi)
+outward=afloat(12.9,.702,192.)
+ferry=afloat(-5.8,.728,-9.)
+yachts=((afloat(-15.4,.868,222.),3.5,'Mahogany',None),(afloat(-19.4,.70,134.),3.,'Ivory enamel','Ferry blue'),
+        (afloat(19.2,.668,226.),2.7,'Ivory enamel','Vermilion'))
+launch=afloat(-6.9,.903,168.)
+taxi=afloat(11.6,.772,157.)
+buoy_at=afloat(-10.4,.812,20.)
+paddlers=((afloat(-11.3,.957,24.),'Buoy orange'),(afloat(-13.2,.972,31.),'Funnel buff'))
+# x, y, length, beam, strength of the wash, spread of the arms, metres of trail
+wakes=[(f.origin,f.angle,l,b,power,spread,trail) for f,l,b,power,spread,trail in (
+    (outward,7.8,1.6,.95,.17,24.),(ferry,5.6,1.65,1.,.2,17.),(yachts[0][0],3.2,.7,.42,.16,6.),
+    (yachts[1][0],2.8,.6,.4,.16,5.),(yachts[2][0],2.5,.5,.4,.16,4.5),(launch,3.2,.8,.7,.19,9.),
+    (taxi,2.9,.95,1.1,.24,15.))]
+
+
+def wash(p):
+    """Foam and lift from the bow waves and the churned water behind each stern."""
+    foam=lift=0.
+    for o,angle,l,b,power,spread,trail in wakes:
+        dx,dy=p.x-o.x,p.y-o.y
+        c,s=cos(angle-yaw),sin(angle-yaw)
+        back=l/2-(dx*c+dy*s)
+        if not -.35<back<trail: continue
+        side=abs(dy*c-dx*s)
+        if side>b+spread*back+1.: continue
+        fade=1-max(0.,back)/trail
+        arm=.5*b*min(1.,(max(0.,back)/(.38*l))**.6)+.05+spread*max(0.,back-.25*l)
+        width=.21+.03*back
+        crest=exp(-((side-arm)/width)**2)*fade**1.3*min(1.,(back+.35)/.5)
+        foam=max(foam,power*crest)
+        lift+=.045*power*crest
+        if back>.93*l:
+            half=.46*b+.045*(back-l)
+            churn=ease((half+.16-side)/.3)*fade**1.7*(.6+.4*min(1.,side/half)**2)
+            foam=max(foam,1.15*power*churn)
+    return min(1.45,1.55*foam),lift
+
+
+def harbour_water():
+    """The swell of water() on a grid that widens with the frame and ends under the quay."""
+    wet_stone(sea)
+    near,far=-107,5
+    nx,ny=250,610
+    white=[]
+    def swell(i,j):
+        d=near+(far-near)*j/ny
+        k=lens.scale(d)
+        x=(i/nx-.5)*2.06*(24.6+.093*bd.focus*abs(1-lens.pivot*k/bd.focus))/k
+        shear=.54*cos(x*.68+d*.33)+.42*sin(.51*x-.43*d)
+        gust=.68+.19*sin(.72*x+.6*d)+.13*sin(.33*x-.78*d)
+        z=.023*sin(.39*x+1.64*d+shear)+.012*sin(1.17*x-2.36*d+.81*sin(.48*d))
+        z+=gust*(.008*sin(1.03*x+6.95*d+2*shear)+.003*sin(2.41*x-13.7*d+cos(x*2)+shear))
+        p=xyz(x,d,0)
+        foam,lift=wash(p)
+        white.append(foam)
+        p.z=sea+z*(1-.007*max(0,d))+lift
+        return p
+    inlet=grid_mesh('Inlet',nx,ny,swell,'Fjord')
+    inlet.data.attributes.new(name='Wash',type='FLOAT',domain='POINT').data.foreach_set('value',white)
+
+    nt=material('Fjord').node_tree
+    bs=nt.nodes['Principled BSDF']
+    nt.nodes['Bump'].inputs['Distance'].default_value=.034
+    place=nt.nodes.new('ShaderNodeTexCoord').outputs['Object']
+    # Lay the fine ripples along the shore.
+    turn=nt.nodes.new('ShaderNodeMapping')
+    turn.inputs['Rotation'].default_value=(0,0,yaw-.14)
+    nt.links.new(place,turn.inputs[0])
+    nt.links.new(turn.outputs[0],nt.nodes['Vector Math'].inputs[0])
+    def grain(scale,stretch,lo,hi):
+        across=nt.nodes.new('ShaderNodeMapping')
+        across.inputs['Scale'].default_value=stretch
+        across.inputs['Rotation'].default_value=(0,0,yaw)
+        nt.links.new(place,across.inputs[0])
+        noise=nt.nodes.new('ShaderNodeTexNoise')
+        noise.inputs['Scale'].default_value=scale
+        noise.inputs['Detail'].default_value=3.
+        nt.links.new(across.outputs[0],noise.inputs[0])
+        ramp=nt.nodes.new('ShaderNodeMapRange')
+        ramp.interpolation_type='SMOOTHSTEP'
+        for slot,v in (('From Min',lo),('From Max',hi)):
+            ramp.inputs[slot].default_value=v
+        nt.links.new(noise.outputs['Fac'],ramp.inputs[0])
+        return ramp
+    # Long lanes of ruffled water between smoother ones.
+    lanes=grain(1.,(.05,.19,1.),.4,.66)
+    lanes.inputs['To Min'].default_value=.1
+    lanes.inputs['To Max'].default_value=.2
+    nt.links.new(lanes.outputs[0],bs.inputs['Roughness'])
+    wash_at=nt.nodes.new('ShaderNodeAttribute')
+    wash_at.attribute_name='Wash'
+    lace=grain(3.6,(.62,1.5,1.),.27,.73)
+    total=nt.nodes.new('ShaderNodeMath')
+    total.operation='ADD'
+    nt.links.new(wash_at.outputs['Fac'],total.inputs[0])
+    nt.links.new(lace.outputs[0],total.inputs[1])
+    cover=nt.nodes.new('ShaderNodeMapRange')
+    cover.interpolation_type='SMOOTHSTEP'
+    cover.inputs['From Min'].default_value=1.
+    cover.inputs['From Max'].default_value=1.42
+    nt.links.new(total.outputs[0],cover.inputs[0])
+    spray=nt.nodes.new('ShaderNodeBsdfDiffuse')
+    spray.inputs['Color'].default_value=color('eaf4f2')
+    mix=nt.nodes.new('ShaderNodeMixShader')
+    nt.links.new(cover.outputs[0],mix.inputs[0])
+    nt.links.new(bs.outputs[0],mix.inputs[1])
+    nt.links.new(spray.outputs[0],mix.inputs[2])
+    nt.links.new(mix.outputs[0],nt.nodes['Material Output'].inputs['Surface'])
+
+
 group('10  •  Saltsjön')
-water(sea,setback=distance-focus)
-inlet=material('Fjord').node_tree
-inlet.nodes['Bump'].inputs['Distance'].default_value=.034
-inlet.nodes['Principled BSDF'].inputs['Roughness'].default_value=.119
+harbour_water()
 german_church()
 steamer()
 embankment()
@@ -1133,38 +1713,660 @@ for i,params in enumerate([
 ]):
     town_house(i,*params)
 terrace()
-rooftops()
+skeppsholmen()
+full_rigger(chapman)
+archipelago_steamer(outward)
+djurgarden_ferry(ferry)
+for deck,length,paint,ribbon in yachts:
+    sloop(deck,length,paint,ribbon=ribbon)
+motor_launch(launch)
+taxi_boat(taxi)
+mooring_buoy(buoy_at)
+group('11  •  Paddlers and gulls')
+for deck,paint in paddlers:
+    kayak(deck,paint)
+for u,top,height,angle,span in ((-4.4,.705,1.3,2.6,.5),(-3.5,.722,1.8,2.9,.46),(-4.9,.738,.8,2.4,.48),(16.6,.70,1.5,3.4,.46),
+                                (17.4,.688,2.,3.1,.44),(-7.6,.862,1.2,.4,.5),(-1.9,.956,1.4,.9,.52)):
+    gull(afloat(u,top,0.,height).origin,angle,span)
+detail.flush('Paddlers and gulls')
 
-# The old town continues uphill through copper, slate and terracotta
-# roofs. Keep the clock face on the lower side of the central saddle.
-from city_districts import District
 
-group('12  •  Old town beyond the lindens')
-box(xyz(0,29,-.86),(108,22,1.74),'Putty',0,-yaw)
-for i,(d,turn,veil) in enumerate(((21.55,.104,.09),(27.3,-.066,.173),(34.81,.034,.306))):
-    quarter = District('Old town lanes',1788+i,veil)
-    r = quarter.rng
-    x = -49.
-    while x < 49:
-        w = r.uniform(2.35,4.34)
-        mid = x+w/2
-        x += w + r.uniform(.015,.286)
-        if (i == 1 and abs(mid+10.35)<w*.5+1.25 or
-                i == 2 and abs(mid-12.3)<w*.5+4.9):
+# --- The city beyond the front row -----------------------------------------------------------
+# Stadsholmen falls away to its western quays. Riddarfjärden opens behind it, between the cliffs
+# of Södermalm and the long waterfront of Kungsholmen, as far as Västerbron and Mälaren's woods.
+from civic import frieze, lathe, polygon, rings
+from mathutils import noise
+from numpy import interp
+
+
+# Beyond this depth everything is part of the painted sky.
+PAINT = 96.
+
+
+def air(d):
+    """The share of haze at a depth. One scale for districts, rock and landmarks."""
+    return .5*min(1.,max(0.,(d-4)/146))**.75
+
+
+def small(d):
+    """How much a quay, a tree or a boat shrinks with its distance."""
+    return float(interp(d,(10,50,80,120,150),(1.,.74,.52,.36,.3)))
+
+
+class Stadsdel(bd.City):
+    """A district on terrain of its own, seen through the common haze.
+
+    skin=True leaves the ground to strand(). Street blocks would hang over the edge of the rock.
+    """
+    def __init__(self, name, seed, lie, skin=False, **look):
+        super().__init__(name,seed,top=.41,**look)
+        self.lie, self.haze, self.skin = lie, (4.,0.,150.,.5), skin
+
+    def ground(self, x, d):
+        return self.lie(x,d)
+
+    def _floor(self, *block):
+        if not self.skin:
+            super()._floor(*block)
+
+
+group('12  •  Riddarfjärden')
+fjord = bd.water('Riddarfjärden',near=46.,far=150.,level=-4.6,top=.407,deep='2b566e',
+                 haze=(.05,.36),sky=.3,glitter=3.)
+
+
+# Western shore of the old town, as the depth reached at each x.
+def western(x):
+    return float(interp(x,(-40,-24,-15,-12,-9,-4,4,13,18,30,60),(3,5,14,27,37,43,46,45,38,40,52)))
+
+
+def stadsholmen(x, d):
+    e = d-.364*x
+    crest = float(interp(x,(-22,-9,-4,13,20,40),(1.15,1.,.35,.3,.7,1.)))
+    return .24+crest*ease((e-1)/11)-(3.55+crest)*ease((e-11)/32)
+
+
+# The waterline on either side of the fjord, as x at each depth.
+def southern(d):
+    return float(interp(d,(6,12,18,26,36,46,56,68,82,98,116,150),
+                        (-33,-24,-19,-17.2,-16.8,-17,-16.4,-15.4,-14.2,-13.2,-12.8,-11)))
+
+
+def northern(d):
+    return float(interp(d,(44,52,60,67,70.5,72.5,76,84,90,98,112,126,150),
+                        (23,20,17.4,15.4,14.4,7.4,6.2,6.4,9.,7.7,4.9,1.,-1)))
+
+
+def heights(x, d):
+    """Södermalm: a quay, the bare rock face and the plateau of Mariaberget."""
+    k, w = small(d), fjord.base(d)
+    t = (southern(d)-x)/k
+    plateau = float(interp(d,(6,18,30,46,60,80,100,120),(7.9,7.7,6.3,4.6,3.2,1.9,1.2,.7)))
+    rise = plateau*(.8*ease((t-1.35)/.75)+.2*ease((t-1.9)/1.5))+.09*plateau*min(3.,max(0.,(t-5)/9))
+    return w+.34*k+rise
+
+
+def malm(x, d):
+    """Kungsholmen and Norrmalm: a low quay, then streets that climb a little."""
+    k, w = small(d), fjord.base(d)
+    t = (x-northern(d))/k
+    return w+.32*k+1.5*k*ease((t-3)/22)
+
+
+def strand(name, shore, side, lie, offsets, finish, near, far):
+    """The quay wall and the ground of a shore that recedes from the viewer, in one skin."""
+    rows, d = [], near
+    while d < far:
+        k = small(d)
+        edge = side*fjord.lens.reach(d)*1.04
+        row = [(shore(d),d,fjord.base(d)-.4*k)]
+        for t in offsets:
+            x = shore(d)+side*t*k
+            if abs(x) > abs(edge):
+                x = edge
+            z = lie(x,d)
+            if side < 0 and 1.4 < t < 4.:
+                p = Vector((x*.8,d*1.1,z*.9))
+                x += side*k*max(0.,.32+.6*noise.noise(p)+.5*noise.noise(p*2.6))
+                z += k*(.4*noise.noise(p*1.9+Vector((3,1,7)))-.2)
+            row.append((x,d,z))
+        row.append((edge,d,lie(edge,d)))
+        rows.append(row)
+        d += (.72 if side < 0 else 1.25)*k
+    painted = next((i for i,row in enumerate(rows) if row[0][1] > PAINT),len(rows))
+    for start,stop in [(i,min(i+10,painted)) for i in range(0,painted,10)]+[
+            (i,min(i+10,len(rows)-1)) for i in range(max(0,painted-6),len(rows)-1,10)]:
+        b = city_parts()
+        part = rows[start:stop+1]
+        for p,q in zip(part,part[1:]):
+            for i in range(len(p)-1):
+                quad = [p[i],p[i+1],q[i+1],q[i]]
+                if side < 0:
+                    quad.reverse()
+                b.face(quad,finish(i,p[i],p[i+1]))
+        bd.put(b,name,0.,0.,0.,haze=air(sum(r[0][1] for r in part)/len(part)),paint=stop > painted)
+
+
+def shimmer(name, lamps, tone='ffb562'):
+    """Lamp light on dark water: soft, broken streaks towards the viewer below each (x, d)."""
+    lens, vs, fs, share = fjord.lens, [], [], []
+    for i,(x,d,reach) in enumerate(lamps):
+        u, top = lens.see(x,d,fjord.base(d))
+        k = len(vs)
+        for j in range(7):
+            t, q = j/6, d
+            # Walk towards the viewer until the streak is long enough in the frame.
+            while lens.see(x,q,fjord.base(q))[1] < top+t*reach/lens.rise:
+                q -= .1
+            for v in (-1,0,1):
+                vs.append(xyz(lens.x+(u+v*(.05+.05*t))/lens.scale(q,fjord.base(q)),q,fjord.base(q)+.03))
+                share.append((1-abs(v))*min(1.,.35+4*t)*(1-t)**1.2)
+        fs.extend((k+3*j+c,k+3*j+c+1,k+3*j+c+4,k+3*j+c+3) for j in range(6) for c in (0,1))
+    mat = surface(name,tone,.5)
+    mat.cycles.emission_sampling = 'NONE'
+    nt = mat.node_tree
+    new, link = nt.nodes.new, nt.links.new
+    glow, clear, both, fade, chop, cut, a, b = (new('ShaderNode'+n) for n in (
+        'Emission','BsdfTransparent','AddShader','Attribute','TexNoise','MapRange','Math','Math'))
+    fade.attribute_name = 'Share'
+    a.operation = b.operation = 'MULTIPLY'
+    place, spread = new('ShaderNodeNewGeometry'), new('ShaderNodeVectorMath')
+    spread.operation, spread.inputs[1].default_value = 'MULTIPLY', (.5,3.1,.5)
+    link(place.outputs['Position'],spread.inputs[0])
+    link(spread.outputs[0],chop.inputs['Vector'])
+    for slot,v in zip(cut.inputs[1:5],(.4,.62,.05,1.)):
+        slot.default_value = v
+    link(chop.outputs[0],cut.inputs[0])
+    link(cut.outputs[0],a.inputs[0])
+    link(fade.outputs['Fac'],a.inputs[1])
+    link(a.outputs[0],b.inputs[0])
+    strength = b.inputs[1]
+    for moment, phase in moments:
+        key(strength,'default_value',dict(night=.95,dusk=.6,evening=.03,dawn=.12,day=0.)[phase],moment)
+    glow.inputs[0].default_value = color(tone)
+    link(b.outputs[0],glow.inputs[1])
+    link(glow.outputs[0],both.inputs[0])
+    link(clear.outputs[0],both.inputs[1])
+    link(both.outputs[0],nt.nodes['Material Output'].inputs['Surface'])
+    ob = mesh('Valley • '+name,vs,fs,mat,True)
+    ob.data.attributes.new('Share','FLOAT','POINT').data.foreach_set('value',share)
+    ob.visible_shadow = ob.visible_diffuse = False
+
+
+def turned(a, u, v):
+    """A point u along and v out from side a of a tower. Side 0 looks towards the viewer."""
+    return u*cos(a)+v*sin(a), u*sin(a)-v*cos(a)
+
+
+def pane(b, a, u, v, z, w, h, tone, x=0., y=0., steps=4):
+    """A round-headed opening on side a, v from the axis at (x, y)."""
+    r = min(w/2,h*.45)
+    outline = [(-w/2,0),(w/2,0)]+[(w/2*cos(i*pi/steps),h-r+r*sin(i*pi/steps)) for i in range(steps+1)]
+    points = [(turned(a,u+p,v),z+q) for p,q in outline]
+    b.face([(x+p[0],y+p[1],q) for p,q in points],tone)
+
+
+def city_hall(h):
+    """Stadshuset: the square tower with its lantern and three crowns, and two wings on the water."""
+    b = city_parts()
+    m = h/106
+    brick, light = '98432c', 'b86a4c'
+    lathe(b,0,0,[(-.1*h,12.2*m),(0,11.9*m),(74*m,10.2*m),(74*m,10.9*m),(77*m,10.9*m),(77*m,9.6*m)],brick,4,pi/4)
+    for k in range(4):
+        a = k*pi/2
+        for j in range(9):
+            for u in (-3.4,0,3.4):
+                pane(b,a,u*m,(8.52-.0163*7*(j+.8))*m,(6+7.2*j)*m,1.25*m,3.6*m,'cool',steps=2)
+        for u in (-3.7,-1.25,1.25,3.7):
+            pane(b,a,u*m,7.35*m,66.5*m,1.7*m,6*m,'smoke',steps=2)
+    # The copper lantern stands open on slender columns.
+    lathe(b,0,0,[(77*m,4.7*m),(87*m,4.7*m)],'39423f',8,pi/8)
+    for k in range(12):
+        b.vertical(6.4*m*cos(k*pi/6),6.4*m*sin(k*pi/6),77*m,87*m,.62*m,'copper',n=4)
+    lathe(b,0,0,[(87*m,8.4*m),(88.6*m,8.4*m),(91.5*m,4.2*m),(95.5*m,4.*m),(96*m,4.9*m),(99*m,1.6*m),
+                 (102*m,.5*m)],'copper',12)
+    for k in range(3):
+        a = k*2*pi/3-pi/2
+        x, y = 2.5*m*cos(a), 2.5*m*sin(a)
+        b.tube((0,0,100*m),(x,y,102*m),.35*m,'bronze',n=4)
+        lathe(b,x,y,[(101.6*m,1.45*m),(103*m,1.6*m),(105.6*m,2.3*m)],'ffc53d',6)
+    # South front to the left of the tower, east front to the right, and the blue hall behind them.
+    wall = bd.facade(brick,5.4*m,8.4*m,pane=(.34,.62),frame=light,glass=('2a2c33','7d8794'),lit=.34)
+    for x,y,w,l,t in ((-52,20,92,27,27),(-6,62,27,80,24),(-88,58,26,78,24),(-48,84,66,30,30)):
+        b.block(x*m,y*m,t*m/2,w*m,l*m,t*m,wall)
+        run, deep = max(w-l,3), max(l-w,3)
+        frieze(b,x*m,y*m,[(t*m,(w+2.4)*m,(l+2.4)*m),((t+10)*m,run*m,deep*m)],'copper')
+    for i in range(13):
+        pane(b,0,(-12-6.6*i)*m,-6.2*m,0,4.6*m,8.6*m,'smoke')
+        b.vertical((-8.7-6.6*i)*m,6*m,0,8*m,.7*m,'stone',n=5)
+    for i in range(9):
+        pane(b,pi/2,(29+8*i)*m,7.7*m,2*m,3.6*m,9*m,'honey' if i%3==1 else 'cool')
+    for x,y in ((-96,8),(-52,7.5),(6,100),(-28,7.5)):
+        lathe(b,x*m,y*m,[(24*m,3.6*m),(36*m,3.4*m),(37*m,4.4*m),(41*m,3.4*m),(44*m,1.2*m),(50*m,.2*m)],'copper',8)
+    # Garden terrace with its stone steps down to the water.
+    b.block(-46*m,-14*m,-3*m,118*m,40*m,7*m,'stone')
+    b.block(-46*m,-13*m,.6*m,104*m,26*m,.8*m,'6f8a4c')
+    for x in (-20,-72):
+        b.vertical(x*m,-26*m,0,15*m,1.1*m,'stone',.8*m,n=8)
+        b.block(x*m,-26*m,17*m,2.2*m,2.2*m,4*m,'bronze')
+    return b
+
+
+def openwork_spire(h):
+    """Riddarholmskyrkan: brick nave, burial chapels and the cast-iron lattice of its spire."""
+    b = city_parts()
+    m = h/90
+    brick = 'b4694f'
+    b.block(0,-27*m,8*m,23*m,56*m,16*m,brick)
+    b.add([(x*m,y*m,z*m) for y in (-56,1) for x,z in ((-12.5,15.6),(12.5,15.6),(0,29))],
+          [(0,2,5,3),(1,4,5,2)],'3c4146')
+    b.face([(-11.5*m,-55*m,15.6*m),(11.5*m,-55*m,15.6*m),(0,-55*m,28*m)],brick)
+    lathe(b,0,-55*m,[(0,10*m),(15*m,10*m),(15*m,10.8*m),(24*m,1*m)],brick,8,pi/8)
+    for s in (-1,1):
+        for i in range(5):
+            pane(b,s*pi/2,s*(-49+10*i)*m,11.6*m,3*m,4*m,10*m,'cool',steps=2)
+        for y in (-42,-18):
+            b.block(s*16*m,y*m,6*m,11*m,13*m,12*m,'d9b38c')
+            lathe(b,s*16*m,y*m,[(12*m,7*m),(17*m,5.4*m),(20*m,2*m),(24*m,.3*m)],'copper',8,pi/8)
+    lathe(b,0,6*m,[(-.1*h,8.4*m),(44*m,8.1*m),(44*m,9*m),(46*m,9*m)],brick,4,pi/4)
+    for k in range(4):
+        a = k*pi/2
+        for u in (-2.4,2.4):
+            pane(b,a,u*m,5.95*m,29*m,2.6*m,11*m,'smoke',y=6*m,steps=2)
+        pane(b,a,0,6*m,14*m,2.4*m,8*m,'cool',y=6*m,steps=2)
+        x, y = turned(a,5.6*m,5.6*m)
+        lathe(b,x,6*m+y,[(43*m,1.4*m),(50*m,1.3*m),(57*m,.15*m)],'iron',4,pi/4)
+    def at(k, t):
+        r = 6.6*m*(1-t)+.25*m*t
+        return r*cos(k*pi/4+pi/8), 6*m+r*sin(k*pi/4+pi/8), (45+42*t)*m
+    levels = (0,.17,.34,.51,.68,.85,1.)
+    for k in range(8):
+        b.tube(at(k,0),at(k,1),.62*m,'iron',.3*m,n=4)
+        for i,(p,q) in enumerate(zip(levels,levels[1:])):
+            b.tube(at(k,p),at(k+1,p),.34*m,'iron',n=3)
+            if i < 4:
+                b.tube(at(k,p),at(k+1,q),.26*m,'iron',n=3)
+    b.tube((0,6*m,86*m),(0,6*m,90*m),.3*m,'bronze',n=4)
+    return b
+
+
+def islet(w, l, rise=.4):
+    """Riddarholmen: the quay, the square around the church and its palaces."""
+    b = city_parts()
+    n = 26
+    shore = [((1+.05*sin(5*k*2*pi/n))*w/2*cos(k*2*pi/n),(1+.04*sin(3*k*2*pi/n))*l/2*sin(k*2*pi/n)) for k in range(n)]
+    rings(b,[[(x,y,-.5) for x,y in shore],[(x,y,rise) for x,y in shore]],'a4998a')
+    b.face([(.9*x,.88*y,rise+.02) for x,y in shore],'b9ad9b')
+    for x,y,a,c,h,turn,tone,roof in (
+            (-4.6,.8,3.4,1.7,1.75,.25,'f2dcae','4c5157'),(-2.,2.9,3.2,1.6,1.6,-.1,'e7b98a','7c4a3c'),
+            (-1.9,-1.9,2.1,1.5,1.45,.3,'f3e8d2','4c5157'),(1.9,3.6,3.4,1.6,1.55,.05,'e9c48c','6f9384'),
+            (4.9,2.6,2.6,1.6,1.4,-.5,'f0dfc0','4c5157')):
+        wall = bd.facade(tone,.26,.36,pane=(.42,.6),lit=.34)
+        c1, s1 = cos(turn), sin(turn)
+        def at(u, v, z):
+            return x+u*c1-v*s1, y+u*s1+v*c1, z
+        ring = [(-a/2,-c/2),(a/2,-c/2),(a/2,c/2),(-a/2,c/2)]
+        for (u,v),(i,j) in zip(ring,ring[1:]+ring[:1]):
+            b.face([at(u,v,0),at(i,j,0),at(i,j,h),at(u,v,h)],wall)
+        low = [at(u*1.05,v*1.1,h) for u,v in ring]
+        top = [at(u*.62,v*.12,h+.55) for u,v in ring]
+        for k in range(4):
+            b.face([low[k],low[(k+1)%4],top[(k+1)%4],top[k]],roof)
+        b.face(top,roof)
+    for k in range(30):
+        a = k*2*pi/30
+        x, y = .93*w/2*cos(a), .9*l/2*sin(a)
+        if y < 1.5:
+            r = .34+.07*sin(3.7*k)
+            lathe(b,x,y,[(rise,.1*r),(rise+.7*r,.95*r),(rise+1.5*r,.8*r),(rise+2.1*r,.12*r)],
+                  ('4f6a3a','5f7a43','47603a')[k%3],6,k)
+    return b
+
+
+def royal_palace(pitch, storey):
+    """Kungliga slottet: four plain storeys, a flat roof behind a balustrade and the royal flag."""
+    b = city_parts()
+    nx, ny, n = 24, 14, 4
+    w, l, h = nx*pitch, ny*pitch, n*storey
+    wall = bd.facade('cb9468',pitch,storey,pane=(.42,.62),frame='ecd9bb',lit=.24)
+    trim = 'e4c9a6'
+    b.block(0,0,h/2-.75*h,w,l,2.5*h,wall)
+    for z,o,t in ((1.02*storey,.05,.06),(h,.16,.13),(h+.42*storey,.05,.07)):
+        for a,span,deep in ((0,w,l),(pi/2,l,w),(pi,w,l),(-pi/2,l,w)):
+            x, y = turned(a,0,deep/2)
+            b.block(x,y,z,*((span+2*o,2*o) if abs(cos(a)) > .5 else (2*o,span-2*o)),t,trim)
+    b.block(0,0,h+.05*storey,w-.3,l-.3,.12*storey,'6d8f80')
+    for a,span,deep,count in ((0,w,l,34),(pi/2,l,w,20),(-pi/2,l,w,20)):
+        for i in range(count):
+            x, y = turned(a,((i+.5)/count-.5)*span,deep/2+.02)
+            b.block(x,y,h+.2*storey,.09,.09,.4*storey,trim)
+    # Centre piece with its columns, and the low wings towards the water.
+    b.block(0,-l/2-.1,h/2,6*pitch,.3,h*1.02,trim)
+    for i in range(6):
+        b.vertical((i-2.5)*pitch,-l/2-.34,1.05*storey,h*.97,.1*pitch,'f0dcbc',n=6)
+    for i in range(5):
+        for z in (1.25,2.3,3.2):
+            pane(b,0,(i-2)*pitch,l/2+.262,z*storey,.44*pitch,.62*storey,'cool',steps=2)
+    for s in (-1,1):
+        b.block(s*(w/2-2*pitch),-l/2-3*pitch,.9*storey,4*pitch,6*pitch,1.8*storey,wall)
+        b.block(s*(w/2-2*pitch),-l/2-3*pitch,1.84*storey,4.4*pitch,6.4*pitch,.14*storey,trim)
+    z = h+.5*storey
+    b.vertical(0,0,z-.4*storey,z+1.25*storey,.04,'joinery',n=5)
+    for i in range(6):
+        a, c = .03+i*.14, .03+(i+1)*.14
+        sway = lambda u: (.05*sin(5*u),z+(1.2-.12*u)*storey)
+        (y,t),(v,q) = sway(a), sway(c)
+        g = .46*storey
+        for lo,hi in ((0,.4),(.6,1)):
+            b.face([(a,y,t-g*hi),(c,v,q-g*hi),(c,v,q-g*lo),(a,y,t-g*lo)],'Swedish gold' if i==2 else 'Swedish blue')
+        b.face([(a,y,t-g*.6),(c,v,q-g*.6),(c,v,q-g*.4),(a,y,t-g*.4)],'Swedish gold')
+    b.lattice = pitch,storey,nx,ny
+    return b
+
+
+def katarina_lift(h, run):
+    """Katarinahissen: the dark lattice shaft and the footbridge to the top of the cliff at -x."""
+    b = city_parts()
+    w, deep, top = .15*h, .1*h, .86*h
+    steel = '35383d'
+    corner = [(-w/2,-deep/2),(w/2,-deep/2),(w/2,deep/2),(-w/2,deep/2)]
+    for x,y in corner:
+        b.vertical(x,y,-.2*h,top,.011*h,steel,n=4)
+    n = 7
+    for j in range(n):
+        z, t = top*j/n, top*(j+1)/n
+        for p,q in zip(corner,corner[1:]+corner[:1]):
+            b.tube((*p,t),(*q,t),.006*h,steel,n=3)
+            b.tube((*p,z),(*q,t),.0045*h,steel,n=3)
+            b.tube((*q,z),(*p,t),.0045*h,steel,n=3)
+    b.vertical(-.03*h,0,0,top,.018*h,'6d6152',n=6)
+    b.vertical(.035*h,0,0,top,.018*h,'6d6152',n=6)
+    b.block(0,0,top+.02*h,1.3*w,1.5*deep,.04*h,steel)
+    b.block(0,0,top+.075*h,1.12*w,1.24*deep,.07*h,'8a7a66')
+    for a,span,out in ((0,1.12*w,.63*deep),(pi/2,1.24*deep,.565*w)):
+        for i in range(5):
+            b.face([(*turned(a,((i+.5)/5-.5)*span*.92+q*.076*span,out),top+z*h) for q,z in
+                    ((-1,.052),(1,.052),(1,.1),(-1,.1))],'amber')
+    frieze(b,0,0,[(top+.11*h,1.34*w,1.5*deep),(top+.14*h,.6*w,.5*deep),(top+.145*h,.02*w,.02*deep)],'copper')
+    b.vertical(0,0,top+.13*h,h,.006*h,'bronze',n=4)
+    # Footbridge with the long, lit restaurant hanging below it.
+    b.block(-run/2,0,top,run,.75*deep,.014*h,steel)
+    for y in (-.36*deep,.36*deep):
+        for z in (top-.05*h,top+.035*h):
+            b.tube((0,y,z),(-run,y,z),.005*h,steel,n=4)
+        for i in range(12):
+            x, u = -run*i/12, -run*(i+1)/12
+            b.tube((x,y,top-.05*h),(u,y,top+.035*h),.0035*h,steel,n=3)
+            b.tube((u,y,top-.05*h),(u,y,top+.035*h),.0035*h,steel,n=3)
+    b.block(-.36*run,0,top-.082*h,.46*run,.7*deep,.062*h,'5a5249')
+    for i in range(14):
+        x = -.36*run+((i+.5)/14-.5)*.45*run
+        b.face([(x+u*.0125*run,-.352*deep,top+z*h) for u,z in ((-1,-.098),(1,-.098),(1,-.064),(-1,-.064))],'amber')
+    return b
+
+
+def brewery(l):
+    """Münchenbryggeriet: a fortress of red brick at the foot of the rock."""
+    b = city_parts()
+    m = l/110
+    brick = bd.facade('a8482f',4.6*m,6.*m,pane=(.4,.6),frame='c9785a',lit=.3)
+    for x,y,w,d,h in ((-34,0,44,26,25),(6,-3,38,30,33),(40,0,32,24,24)):
+        b.block(x*m,y*m,h*m/2-6*m,w*m,d*m,(h+12)*m,brick)
+        b.block(x*m,y*m,(h+1)*m,(w+2)*m,(d+2)*m,2.2*m,'c9785a')
+        frieze(b,x*m,y*m,[((h+2)*m,w*m,d*m),((h+9)*m,.7*w*m,.12*d*m)],'4f5a5c')
+        for u in (-.34,0,.34):
+            polygon(b,[((x+u*w-4.4)*m,h*m),((x+u*w+4.4)*m,h*m),((x+u*w+4.4)*m,(h+5)*m),((x+u*w)*m,(h+11)*m),
+                       ((x+u*w-4.4)*m,(h+5)*m)],(y-d/2-1.3)*m,3*m,'a8482f')
+    for x,y,h in ((-13,-16,38),(25,-16,38),(56,-11,30)):
+        lathe(b,x*m,y*m,[(-8*m,3.6*m),(h*m,3.4*m),(h*m,4.2*m),((h+2)*m,4.2*m)],'a8482f',8)
+        lathe(b,x*m,y*m,[((h+2)*m,4.4*m),((h+12)*m,.2*m)],'copper',8)
+    b.vertical(36*m,8*m,0,52*m,2.*m,'a8482f',1.5*m,n=8)
+    return b
+
+
+def cliff_house(h):
+    """Laurinska huset and its neighbours: gables and pointed copper turrets on the edge of the rock."""
+    b = city_parts()
+    m = h/38
+    wall = bd.facade('b5523a',3.2*m,3.9*m,pane=(.42,.58),frame='e2b595',lit=.36)
+    for x,y,w,d,t,g in ((-13,2,17,16,21,11),(3,0,16,18,25,12),(18,3,15,15,19,9)):
+        b.block(x*m,y*m,t*m/2-3*m,w*m,d*m,(t+6)*m,wall)
+        for s,f in ((-1,1),(1,-1)):
+            e = [((x-w/2)*m,t*m),((x+w/2)*m,t*m),((x+.28*w)*m,(t+.5*g)*m),(x*m,(t+g)*m),((x-.28*w)*m,(t+.5*g)*m)]
+            b.face([(u,(y+s*(d/2+.2))*m,z) for u,z in e][::f],'b5523a')
+        b.add([((x+u*(w/2+.5))*m,(y+v*d/2)*m,(t+(g-.4)*(1-abs(u)))*m) for v in (-1,1) for u in (-1,0,1)],
+              [(0,1,4,3),(1,2,5,4)],'4a5458')
+    for x,y,t,r in ((-22,-5,24,3.4),(11.5,-9,29,3.8),(26,-4,21,3.)):
+        lathe(b,x*m,y*m,[(-3*m,r*m),(t*m,r*m),(t*m,1.25*r*m),((t+1)*m,1.25*r*m)],'c4674b',8,pi/8)
+        lathe(b,x*m,y*m,[((t+1)*m,1.3*r*m),((t+4)*m,.8*r*m),((t+12)*m,.05*r*m)],'copper',8,pi/8)
+        for a in (-pi/4,0,pi/4):
+            pane(b,a,0,.94*r*m,(t-5)*m,1.5*m,3.4*m,'honey',x*m,y*m,steps=2)
+    return b
+
+
+surface('Bridge lamp','4a4b50',.5,glow=5).node_tree.nodes['Principled BSDF'].inputs[
+    'Emission Color'].default_value = color('ffb765')
+
+
+def western_bridge(length, h):
+    """Västerbron: two shallow steel arches under a humped roadway, with viaducts at both ends."""
+    b = city_parts()
+    steel, stone = '3b564e', 'a4998a'
+    w, n = .035*length, 48
+    def road(s):
+        return h*(.6+.4*(1-(2*s-1)**2))
+    def at(s):
+        return (s-.5)*length
+    for i in range(n):
+        s, t = i/n, (i+1)/n
+        for y,f in ((-w/2,1),(w/2,-1)):
+            b.face([(at(s),y,road(s)-.075*h),(at(t),y,road(t)-.075*h),(at(t),y,road(t)+.03*h),(at(s),y,road(s)+.03*h)][::f],steel)
+        b.face([(at(s),-w/2,road(s)),(at(t),-w/2,road(t)),(at(t),w/2,road(t)),(at(s),w/2,road(s))],'77767a')
+        b.face([(at(s),w/2,road(s)-.075*h),(at(t),w/2,road(t)-.075*h),(at(t),-w/2,road(t)-.075*h),(at(s),-w/2,road(s)-.075*h)],steel)
+    spans = ((.2,.49),(.52,.83))
+    for a,c in spans:
+        for y in (-.42*w,.42*w):
+            def bow(q):
+                s = a+(c-a)*q
+                return at(s), y, .1*h+(road(s)-.13*h)*(1-(2*q-1)**2)
+            arc = [bow(i/14) for i in range(15)]
+            for p,q in zip(arc,arc[1:]):
+                b.tube(p,q,.05*h,steel,n=4)
+            for i,p in enumerate(arc[1:-1]):
+                z = road(p[0]/length+.5)-.07*h
+                if z-p[2] > .06*h:
+                    b.tube(p,(p[0],y,z),.017*h,steel,n=3)
+    for s in (.2,.505,.83):
+        b.block(at(s),0,.02*h,.03*length,1.3*w,.36*h,stone)
+        b.block(at(s),0,(road(s)-.07*h)/2,.011*length,.9*w,road(s)-.07*h,stone)
+    for s in (.02,.065,.11,.155,.875,.92,.965):
+        b.block(at(s),0,(road(s)-.07*h)/2-.2*h,.009*length,.8*w,road(s)+.33*h,stone)
+    for i in range(25):
+        s = (i+.5)/25
+        b.block(at(s),-w/2,road(s)+.13*h,.003*length,.02*h,.04*h,'Bridge lamp')
+    return b
+
+
+# Södermalm first: rock, then what stands along its edge.
+group('12  •  Södermalm')
+ROCK = '6f5d53','5b4d48','82705f'
+def rock_or_street(i, p, q):
+    if i < 3:
+        return ('857a6c','a99b88','a99b88')[i]
+    if i < 13:
+        lump = noise.noise(Vector((p[0]*.6,p[1]*.6,p[2]*.9)))
+        crack = noise.noise(Vector((p[0]*2.1,p[1]*2.4,p[2]*.5)))
+        return '4f6237' if lump > .3 or i > 10 and lump > -.1 else ROCK[int((crack+1)*7.3)%3]
+    return '6f7c4d' if noise.noise(Vector((p[0]*.23,p[1]*.2,4.))) > -.12 else '9a9080'
+strand('Mariaberget',southern,-1,heights,(0,.5,1.35,1.46,1.57,1.68,1.8,1.92,2.05,2.25,2.6,3.,3.6,6.,11.,20.,34.),
+       rock_or_street,6.,121.)
+soder = Stadsdel('Södermalm',1639,heights,skin=True,near=14.,far=118.,shrink=.3,turn=-.22,storey=.98,pitch=.62,
+                 cell=(11.,9.),street=.5,start=8.,paint=PAINT)
+
+
+def edge(d, t):
+    return southern(d)-t*small(d)
+
+
+bd.put(katarina_lift(8.6,6.6),'Katarinahissen',-14.,17.,.1,.42,haze=air(17.)*.7)
+soder.put(cliff_house(3.5),edge(47,5.),47.,.2,name='Mariaberget • Laurinska huset',haze=air(47.)*.8,flood=.15)
+soder.put(bd.church(3.5,spires=2,wall='a5553c',trim='c98a6c',roof='9a4a35',head='helm',slim=.95,nave=.6),
+          edge(84,8.),84.,.35,name='Högalidskyrkan',haze=air(84.)*.7,flood=.4)
+soder.reserve(-25.5,20.5,6.,5.,.3)
+soder.put(bd.domed(6.,4.4,wall='e9c27c',cap='3b4a4a',turrets=4,wings=1.,portico=False),
+          -26.8,26.,.3,name='Katarina kyrka',haze=air(26.)*.8,flood=.22)
+bd.put(brewery(4.6),'Münchenbryggeriet',edge(77,1.1),77.,fjord.base(77.)+.2,-.62,haze=air(77.)*.7,flood=.12)
+for j in range(70):
+    d = 12+j*1.45
+    r = small(d)
+    soder.tree(edge(d,.95+.1*sin(j)),d,.36*r)
+    if j%2:
+        soder.tree(edge(d,4.6+.7*sin(j*2.4)),d,.42*r)
+    if j%4 == 1:
+        soder.spark(edge(d,.3),d,1.2)
+SODER_ROOFS = '3f4247','a8553c','4c4f56','8c4636','3b3e43','6f9384'
+soder.fill(kinds=('old','quarter','quarter'),where=lambda x,d: x < edge(d,5.2),
+           walls=('f0cf96','e7b27f','efe2c8','d98d6b','e3c39a','c9775a'),roofs=SODER_ROOFS,
+           floors=(3,4,4,5),roof=('gable','mansard','hip'),rise=.42,parks=.08,squares=0.,leafy=.6,lit=.34,lamps=2)
+soder.stats()
+
+# Kungsholmen and Norrmalm.
+group('12  •  Kungsholmen')
+def quay_or_street(i, p, q):
+    return ('958b7d','c2b49e','8a9465','9b9186')[min(i,3)]
+strand('Norr Mälarstrand',northern,1,malm,(0,.7,1.4,2.4,4.,7.,12.,20.,34.),quay_or_street,44.,128.)
+norr = Stadsdel('Kungsholmen',1911,malm,skin=True,near=44.,far=126.,shrink=.36,turn=.24,storey=.46,pitch=.4,
+                cell=(12.5,10.4),street=.5,start=43.,paint=PAINT)
+norr.reserve(7.6,80.,8.,7.,-.62)
+bd.put(city_hall(4.9),'Stadshuset',8.,79.,fjord.base(79.)+.36,-.62,haze=air(79.)*.6,flood=.42)
+norr.put(bd.church(7.,wall='b06a4c',trim='c98a6c',roof='4c4f56',cap='copper',head='needle',slim=.75),
+         27.,60.,.7,name='Klara kyrka',haze=air(60.)*.8,flood=.3)
+for k in range(5):
+    norr.put(bd.skyscraper(4.1,.55,1.4,style='ribbon',tone='c9d3d6',pitch=.16,storey=.19,podium=False),
+             35.+k*2.05,66.+k*.6,.55,name='Hötorget',haze=air(68.))
+for k,(x,d,h) in enumerate(((39.5,104.,4.4),(42.,106.,3.7))):
+    norr.put(bd.skyscraper(h,1.05,1.05,style='stone',crown='notch',tone='a08a78',pitch=.21,storey=.2,podium=False),
+             x,d,.5,name='Norra Tornen',haze=air(104.))
+norr.put(bd.domed(1.7,1.2,wall='f0e3cc',portico=False,wings=1.),17.8,88.,.3,name='Kungsholms kyrka',haze=air(88.),flood=.3)
+norr.put(bd.tower(2.5,.85,wall='b98a6c',cap='copper',head='tiers',storeys=4),13.2,92.,.3,name='Rådhuset',
+         haze=air(92.)*.8,flood=.3)
+for j in range(80):
+    d = 46+j*1.02
+    norr.tree(northern(d)+1.05*small(d),d,.42*small(d))
+    if j%3 == 0:
+        norr.spark(northern(d)+.35*small(d),d,1.5)
+norr.fill(kinds=('quarter',),where=lambda x,d: x > northern(d)+2.3*small(d),
+          walls=('f1e2c4','e8c79b','dcae86','f4ecdc','d9c0a2','cf9a78'),roofs=('4c4f56','55595c','8c5546','6f9384','5f5350'),
+          floors=(4,5,5,6),roof=('mansard','mansard','flat','gable'),rise=.3,parks=.09,squares=0.,leafy=.55,lit=.34,lamps=2)
+norr.stats()
+
+# The old town itself, between the front row and its western quays.
+group('12  •  Stadsholmen')
+gamla = Stadsdel('Gamla stan',1252,stadsholmen,near=2.,far=62.,shrink=.5,turn=.43,storey=1.2,pitch=.78,
+                 cell=(11.4,9.4),street=.42,start=-16.)
+gamla.reserve(-.14,7.17,2.5,2.5,-.523)
+gamla.reserve(1.38,9.8,5.4,3.6,1.048)
+gamla.reserve(-.9,3.9,3.6,4.4,.364)
+# Slottsbacken is the open slope between the palace, Storkyrkan and the quay.
+gamla.reserve(17.4,17.5,16.,11.,.25)
+gamla.reserve(9.6,15.5,3.4,7.,.25)
+gamla.put(royal_palace(.44,1.32),17.2,28.,.18,name='Kungliga slottet',haze=air(28.)*.8,flood=.2,sink=.2)
+storkyrkan = bd.tower(7.6,1.62,wall='e0a050',trim='f0dcb4',head='helm',cap='copper',share=.68,storeys=4,clock=False)
+for k in range(4):
+    for r,out,tone in ((.36,.87,'bronze'),(.3,.885,'22303c')):
+        storkyrkan.face([(*turned(k*pi/2,r*cos(i*pi/8),out),3.34+r*sin(i*pi/8)) for i in range(16)],tone)
+    for u,z in ((.13,.12),(-.05,.22)):
+        a, c = turned(k*pi/2,-.03,.9), turned(k*pi/2,.03,.9)
+        e, g = turned(k*pi/2,u+.02,.9), turned(k*pi/2,u-.02,.9)
+        storkyrkan.face([(*a,3.34),(*c,3.34),(*e,3.34+z),(*g,3.34+z)],'ffc53d')
+gamla.put(storkyrkan,10.2,21.,.3,name='Storkyrkan',haze=air(21.)*.8,flood=.45)
+for j in range(22):
+    # Lime trees on Logården and a double row up the slope.
+    gamla.tree(11.6+j*.62,14.2+.42*(j*.62)-1.1*(j%2),.62)
+bd.put(islet(15.,11.),'Riddarholmen',2.6,55.,fjord.base(55.),.1,haze=air(55.)*.8,flood=.06)
+bd.put(openwork_spire(6.7),'Riddarholmskyrkan',3.2,54.,fjord.base(54.)+.4,.45,haze=air(54.)*.6,flood=.4)
+bd.put(bd.tower(2.3,1.5,wall='f3ead6',trim='e4d6bb',head='tent',cap='55595c',share=.74,sides=16,storeys=3,clock=False),
+       'Birger Jarls torn',-3.9,52.6,fjord.base(52.6)+.4,haze=air(53.)*.8,flood=.3)
+# Black tin on most of the old town, then copper and a few roofs of red tin and tile.
+GAMLA_ROOFS = '363a40','44423f','3d4147','4a4643','33373d','44423f','5f8a78','6f9a84','a8452f','b5573a'
+gamla.fill(kinds=('old',),where=lambda x,d: d-.364*x > 1.2 and d < western(x)-1.,
+           walls=('f0b868','e59a55','f3dcae','d9805c','f0c98c','c96a4c','ead9bd','e8a88a'),
+           roofs=GAMLA_ROOFS,
+           floors=(3,4,4,4),old=('gable','gabled','gable'),rise=.62,parks=0.,squares=0.,leafy=.5,lit=.46,lamps=0,
+           paving='a3968a',apron=.4)
+gamla.stats()
+
+
+def seamed(mat, pitch, course, depth):
+    """Standing seams or rows of tiles, drawn along the slope of whatever roof has this material."""
+    nt = mat.node_tree
+    base = nt.nodes['Principled BSDF'].inputs['Base Color']
+    def node(kind, *values, **options):
+        n = nt.nodes.new('ShaderNode'+kind)
+        for k,v in options.items():
+            setattr(n,k,v)
+        for slot,v in zip(n.inputs,values):
+            if isinstance(v,(int,float,tuple)):
+                slot.default_value = v
+            elif v is not None:
+                nt.links.new(v,slot)
+        return n
+    geo = node('NewGeometry')
+    eave = node('VectorMath',geo.outputs['True Normal'],(0.,0.,1.),operation='CROSS_PRODUCT').outputs[0]
+    eave = node('VectorMath',eave,operation='NORMALIZE').outputs[0]
+    along = node('VectorMath',eave,geo.outputs['Position'],operation='DOT_PRODUCT').outputs['Value']
+    height = node('SeparateXYZ',geo.outputs['Position']).outputs[2]
+    shade = None
+    for value,step,edge in ((along,pitch,.3 if course else .13),(height,course,.24)):
+        if not step:
             continue
-        n = r.choice((4,5,5,6))
-        grade = .68*sin(mid*.37-i*.57)+.32*cos(mid*.79)-1.74*exp(-.063*mid**2)
-        h = 4.81+grade+(n-5)*.74-i*.25
-        quarter.house(mid,d+.412*cos(mid*.316)+turn*4,.01,w,3.52,h,n,
-                      r.choice(('ochre','rose','redbrick','stone','cream','white','sandstone')),
-                      r.choice(('slate','tile','copper','slate','redtile','zinc')),turn,
-                      style=r.choice(('gable','hip','hip','front')), dormers=i<2,
-                      chimneys=r.choice((1,2)))
-    if i==1:
-        # A second belfry to the west of Tyska kyrkan.
-        quarter.lantern(-10.35,d,.01,7.94,1.61,'ochre',rot=turn)
-    if i==2:
-        quarter.house(12.3,d,.01,9.65,4.68,5.34,4,'sandstone','copper',turn,
-                      style='hip',rise=1.16,bays=12,dormers=True,chimneys=2)
-        for side in (-1,1):
-            quarter.lantern(12.3+side*3.92,d-1.85,.01,7.32,1.29,'cream',dome=True)
+        wave = node('Math',node('Math',value,step,operation='DIVIDE').outputs[0],operation='FRACT').outputs[0]
+        line = node('MapRange',node('Math',node('Math',wave,.5,operation='SUBTRACT').outputs[0],
+                                    operation='ABSOLUTE').outputs[0],.5-edge,.5,0.,1.).outputs[0]
+        shade = line if shade is None else node('Math',shade,line,operation='MAXIMUM').outputs[0]
+    dark = node('MapRange',shade,0.,1.,1.06,1-depth).outputs[0]
+    tinted = node('VectorMath',base.links[0].from_socket,None,operation='SCALE')
+    nt.links.new(dark,tinted.inputs['Scale'])
+    nt.links.new(tinted.outputs[0],base)
+
+
+# Tiles and folded tin on the near roofs, and someone at home behind every other dormer.
+evening = Random(77)
+finished = set()
+for ob in [o for o in sc.objects if o.name.startswith(('Gamla stan • blocks','Södermalm • blocks'))]:
+    slots = [m.name for m in ob.data.materials]
+    for mat in ob.data.materials:
+        tone = mat.name.removeprefix('Distance • ').split()[0]
+        if mat.name in finished or tone not in GAMLA_ROOFS+SODER_ROOFS:
+            continue
+        finished.add(mat.name)
+        clay = int(tone[:2],16) > 1.4*int(tone[2:4],16)
+        seamed(mat,*(.24,.3,.34) if clay else (.46,0.,.42))
+    if 'Town • cool' in slots:
+        ob.data.materials.append(city_material('amber'))
+        for face in ob.data.polygons:
+            if face.material_index == slots.index('Town • cool') and evening.random() < .55:
+                face.material_index = len(slots)
+for x,d,power in ((-2.9,5.6,26),(4.6,14.6,26),(8.4,17.,34),(13.4,17.6,44),(20.6,19.6,44),(-9.4,11.4,26)):
+    lamp('Gamla stan • lykta',xyz(x,d,stadsholmen(x,d)+2.1),power,.4,'ffb469')
+
+group('12  •  Riddarfjärden')
+shimmer('Lantern light',[(northern(d)-.1,d,1.1) for d in (72.6,76.,80.,84.,88.,92.,96.5,101.,106.,111.,117.,123.)]
+        +[(southern(d)+.1,d,1.) for d in (66.,71.,76.,81.,87.,93.,99.,106.,113.)]
+        +[(-6.9+x,119.4,r) for x,r in ((-4.7,.5),(-3.3,.8),(-2.2,.6),(-.8,.9),(.3,.55),(1.7,.75),(2.6,.5),(4.3,.7))]
+        +[(x,49.9,.8) for x in (-3.2,-.4,7.6)])
+
+# Västerbron closes the fjord. The woods of Bromma and Ekerö lie behind it.
+group('12  •  Mälaren')
+bd.put(western_bridge(12.4,2.05),'Västerbron',-6.7,120.,fjord.base(120.),.12,haze=.24,paint=True,sky=.1)
+bd.hills('Långholmen',[(-31,.3),(-8,.32),(-5.6,.3),(-4.2,.18),(-3.2,.0),(31,0)],d=128.,foot=.4108,haze=.36,woods=('3b5440','5d7046'),canopy=.1,seed=3)
+bd.hills('Bromma',[(-31,.4),(-21,.5),(-14,.3),(-8,.44),(-5,.36),(-2.6,.16),(-.6,.2),(1.6,.42),(4,.5),(7,.3),(11,.52),(15,.34),(22,.5),(31,.4)],
+         d=165.,foot=.4075,haze=.4,sky=.08,woods=('35503f','4f6748'),canopy=.1,seed=5)
+bd.hills('Ekerö',[(-31,.8),(-18,.62),(-10,.86),(-6.5,.74),(-3,.9),(1,.6),(6,.82),(9.5,.64),(14,.9),(19,.66),(25,.95),(31,.7)],
+         d=195.,foot=.4075,haze=.6,sky=.16,woods=('3a5548','50685a'),canopy=.05,seed=8)
+for kind,l,u,top,turn,hull in (('ferry',2.5,1.9,.4335,.35,'f2ede2'),('ferry',2.3,-3.3,.4295,2.8,'f2ede2'),
+                               ('sail',.95,-1.9,.4425,.5,'f2ede2'),('sail',.8,-4.6,.4245,2.4,'f2ede2'),
+                               ('sail',.75,1.9,.4215,.7,'f2ede2'),('tug',.9,-5.4,.4365,.4,'8f3a2c'),
+                               ('sail',.6,-2.6,.4185,.3,'f2ede2')):
+    x, d = fjord.spot(u,top)
+    fjord.put(bd.ship(l,kind,hull=hull),x,d,turn,name='Riddarfjärden • '+kind)

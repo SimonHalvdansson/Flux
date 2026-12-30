@@ -4,8 +4,8 @@ Batch evaluated primitives by material, preserving bevels, procedural planting,
 the camera, and original material inputs. No dependencies beyond Blender.
 """
 import bpy
-import gzip
 import json
+import lzma
 import math
 import numpy as np
 from pathlib import Path
@@ -21,8 +21,9 @@ wide = scene.get('wide', False)
 city = scene.get('city_view', False)
 sys.path.insert(0, str(root/'tools'))
 from scene_cache import CACHE as cache
+from scene_paths import art
 cache.mkdir(exist_ok=True, parents=True)
-target = cache / (site + ('-wide' if wide else '') + '.glb.gz')
+target = cache / (site + ('-wide' if wide else '') + '.glb.xz')
 evening = 211
 frames = (1,61,79,151,evening,235,253,289)
 scene.frame_set(evening)
@@ -100,7 +101,7 @@ for lamp, powers in lamps:
     info['lights'].append([world(lamp.location),list(lamp.data.color),max(powers),powers])
 hubs=[]
 if site in ('alpine','wind','offshore'):
-    folder = root/'app/src/main/assets/hillside'/('' if site=='alpine' else site)
+    folder = art(site)
     if site == 'offshore' and wide:
         folder /= 'wide'
     for row in (folder/'turbines.csv').read_text().splitlines():
@@ -297,10 +298,12 @@ glb['buffers']=[dict(byteLength=len(data))]
 doc=json.dumps(glb,separators=(',',':'),allow_nan=False).encode()
 doc+=b' '*(-len(doc)%4)
 tmp=target.with_suffix('.tmp')
-with gzip.open(tmp,'wb',compresslevel=2) as out:
+with lzma.open(tmp,'wb',preset=4) as out:
     out.write(struct.pack('<4sIII4s',b'glTF',2,len(doc)+len(data)+28,len(doc),b'JSON'))
     out.write(doc)
     out.write(struct.pack('<I4s',len(data),b'BIN\0'))
     out.write(data)
 tmp.replace(target)
+# Superseded gzip copy of an earlier export.
+target.with_suffix('.gz').unlink(missing_ok=True)
 print(target, len(glb['meshes']), 'meshes', len(data)//1048576, 'MiB unpacked',flush=True)

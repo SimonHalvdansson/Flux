@@ -3,17 +3,25 @@
 The axis of the church points east along u. The pavement and railings
 bordering the Cassaro share that axis. The lane through the foreground
 blocks cuts across it to keep the open space of the forecourt in view.
+
+The church lies along the Cassaro, which runs at about 60 degrees, and shows its south portico. So
+the camera looks north-west, about 310 degrees, with the evening sun on the left. The sights keep
+their order as seen from the camera. They are drawn closer together, since they really stand from 65
+degrees left (Monreale) to 60 degrees right (the harbour) of the church.
 """
 from math import hypot, radians
 from random import Random
-from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
-from city_districts import District, ridge
+from civic import arch, frieze, lathe, polygon, rings, strollers
+from city_districts import District
+from city_kit import city_pantiles
 from hillside import aim_camera, foliage, key, moments
 
 pitch = 9.269
 sight = radians(pitch)
 distance = focus*1.263
-aim_camera(xyz(0,-distance*cos(sight),4.017+distance*sin(sight)),pitch,347)
+aim_camera(xyz(0,-distance*cos(sight),4.017+distance*sin(sight)),pitch,480)
+import backdrop as bd
+
 axis = radians(-20.941)
 piano = .134
 center = 3.403
@@ -479,8 +487,12 @@ def cattedrale():
     wash('Facciata',(1.356,-5.618,1.147),(2.039,-.3,2.841),286,3.239)
 
 
-def grade(d):
-    return -.132*max(0.,d-11.41)
+def border(u):
+    """How far the squares and the first rows of houses reach. The far city starts behind them."""
+    line = ((-999.,-.45),(-15.4,-.45),(-15.,7.9),(14.,7.9),(14.4,-.45),(999.,-.45))
+    for (a,p),(b,q) in zip(line,line[1:]):
+        if u<=b:
+            return p+(q-p)*(u-a)/(b-a)
 
 
 def pavement():
@@ -488,70 +500,27 @@ def pavement():
     stone = 'Basole'
     surface(stone,'d7bfaf',.69,texture=('8f827a',(4,3,3),.012))
     def ground(i,j):
-        d = -119+j*2
-        return xyz(-79+i*2,d,grade(d))
-    grid_mesh('Road bed',80,83,ground,stone)
-
-
-def mountains():
-    """Shelves of warm limestone over the pine slopes of Monte Pellegrino."""
-    group('10  •  Conca d’Oro')
-    ridge('Madonie',81,82,-3.351,1.78,.753,('625f83','756c83'))
-    ridge('Colli',67,52,-3.689,.859,.577,('687048','936f50'),trees=186)
-    cut = District('Wooded ridge • Pellegrino',481,.517)
-    rng = Random(383)
-    # A long summit plateau broken into crags, with two lower saddles.
-    skyline = ((-63,-.4),(-48,.61),(-39,-1.2),(-34,.013),(-27,-2.301),(-23,-.57),
-               (-20,-1.39),(-16,-1.827),(-13,-1.33),(-10.8,-1.687),(-8.53,-.594),
-               (-6.49,1.119),(-5.91,1.341),(-5.61,2.119),(-2.31,1.931),(-1.61,1.422),
-               (-.71,1.272),(1.137,-.817),(3.171,-1.54),(7.71,-1.28),(9.321,-.567),
-               (11.381,-.611),(14.831,.49),(16.227,-.291),(18.313,.336),(20.415,-.613),
-               (22.47,.513),(23.73,1.177),(27,1.247),(33,2.531),(38,-.517),(63,1.4))
-    def peak(x):
-        for (a,h),(b,k) in zip(skyline,skyline[1:]):
-            if a<=x<=b:
-                return h+(k-h)*(x-a)/(b-a)+.179*cos(2.767*x)+.121*sin(4.72*x)
-        return -1.
-    b = city_parts()
-    rock = ('ba9180','77677d','95818a','b69c9a','615773','af8876','796778')
-    scrub = ('63613f','78724a','605646','555843','6f6a5c')
-    previous = []
-    for i in range(533):
-        x = -53.2+i*.2
-        top = peak(x)
-        shift = .352*cos(x*1.727)+.097*sin(x*6.717)
-        line = []
-        for j in range(21):
-            t = j/20
-            s = -9.92*(1-t)**1.39
-            a = x+.23*sin(s*.831+x*.562)+rng.uniform(-.042,.042)
-            d = 61.+s+shift+.562*cos(x*.72)+rng.uniform(-.047,.047)
-            scree = (.357*cos(2.192*x-3*t)+.243*sin(3.773*x+t*10))*sin(pi*t)
-            z = top*(t*.717+.096)-7.206*(1-t)+scree+rng.uniform(-.146,.117)
-            p = (a,d,z)
-            if i and j:
-                corners = [previous[j-1],line[-1],p,previous[j]]
-                ledge = j<9 or sin(x+3*t)+sin(x*1.117-21*t)+rng.random()>t*1.62
-                tone = scrub if ledge else rock
-                for tri in ((0,1,2),(0,2,3)):
-                    b.add(corners,[tri],rng.choice(tone))
-            line.append(p)
-        previous = line
-    cut.finish(b,0,0,0)
+        u = -56.+1.4*i
+        return xyz(*cassaro(u,border(u)+2.4-130.*(1.-j/40.)**1.6),0.)      # reaches under the first streets of the far city
+    grid_mesh('Road bed',80,40,ground,stone)
 
 
 walls = ('d1925c','ebcca7','ffebc9','dd956f','daba86','e6ac7c','f3c798','d9c39a','d0b59a',
          'bf9162','e5b984','eda96b','fbda9d','b98261','d8aa7e','edd7af','ffdc93','c5c49d')
-tetti = ('ac5441','be6040','ae6546','d68a5d','a4674d','ba7847','ba603e','b7533b','df8042')
-quarters = [District(name,seed,haze) for name,seed,haze in (
-    ('Cassaro',761,.076),('Capo',738,.156),('Albergheria',783,.269),
-    ('Kalsa',371,.387),('Politeama',489,.479))]
+tetti = tuple(city_pantiles('Coppi '+tone,tone,shade) for tone,shade in (
+    ('b4683f','7d4229'), ('c58150','8d5633'), ('a9653f','713f28'), ('d39a63','a06c40'), ('9f6243','6d3e2a'),
+    ('bf8448','875a30'), ('bb6b45','82452c'), ('ad5c3b','763a26'), ('cf8a4e','966037')))
+for tone in walls:
+    surface('Intonaco '+tone,tone,.83,texture=(''.join('%02x'%round(.8*int(tone[i:i+2],16)) for i in (0,2,4)),(1.3,1.3,.5),.012))
+walls = tuple('Intonaco '+tone for tone in walls)
+vicinato = District('Cassaro',761,.076,clear=(-62.,6.))
 
 
 def districts():
+    """Three rows of houses on either side of the square."""
     group('11  •  Centro storico')
     r = Random(738)
-    for j in range(24):
+    for j in range(3):
         y = -8.236+3.114*j
         u = -54+r.uniform(.07,1.703)
         while u<61:
@@ -562,37 +531,16 @@ def districts():
             dep = r.uniform(1.673,2.432)
             u += w+r.uniform(.273,.543)+(r.uniform(.786,1.479) if r.random()<.15 else 0)
             x,d = cassaro(m,line)
-            if d>46.353 or abs(x)>34.6+.165*d:
-                continue
-            if j<6 and -14.8-w*.5<m<13.684+w*.5:
-                continue
-            if j in (6,7) and -21.264-w*.5<m< -15.173+w*.5:
-                continue
-            if j in (7,8) and 9.163-w*.5<m<15.482+w*.5:
+            if abs(x)>34.6+.165*d or -14.8-w*.5<m<13.684+w*.5:
                 continue
             floors = r.randint(3,6)
             h = floors*r.uniform(.494,.673)
-            z = grade(d+.524*hypot(w,dep))-.054
-            h += grade(d)-z
-            tier = min(4,max(0,int((d+4.2)/10.37)))
             flat = r.random()<.187
             roof = 'linen' if flat else r.choice(tetti)
             style = 'flat' if flat else r.choice(('hip','hip','gable'))
-            quarters[tier].house(x,d,z,w,dep,h,floors,r.choice(walls),roof,a,
-                                 style=style,rise=r.uniform(.242,.543),bays=max(2,round(w*1.493)),
-                                 chimneys=int(r.random()<.437),trim=r.choice(('cream','linen','stone')))
-    for u,v,z,h,w,skin in ((-18.417,11.761,.219,6.883,2.414,'copper'),
-                            (12.47,14.873,.216,6.317,2.483,'6e989b')):
-        x,d = cassaro(u,v)
-        tier = 2 if d>13.515 else 1
-        b = city_parts()
-        b.block(0,0,z+1.337,3.894,4.278,3.3,honey)
-        b.block(0,0,z+2.947,3.937,4.346,.317,ivory)
-        for i in range(3):
-            surround(b,(i-1)*1.06,-2.151,.673,.634,1.717,ivory,'smoke')
-        quarters[tier].finish(b,x,d,grade(d)-.391,axis)
-        quarters[tier].lantern(x,d,grade(d)+2.537,h-2.154,w,honey,skin,dome=True)
-        wash('Chiesa',(u+.684,v-3.19,grade(d)+1.44),(u,v,grade(d)+3.5),119,2.31)
+            vicinato.house(x,d,-.054,w,dep,h,floors,r.choice(walls),roof,a,
+                           style=style,rise=r.uniform(.242,.543),bays=max(2,round(w*1.493)),
+                           chimneys=int(r.random()<.437),trim=r.choice(('cream','linen','stone')))
 
 
 tones = {
@@ -673,22 +621,23 @@ def palm(u,v,h,z=.064,*,close=False):
     canopy(crown,'Palme',u,v,z)
 
 
-def bunch(b,p,w,h,plant,r,n):
+def bunch(b,p,w,h,plant,r,n,k=7,wide=1.):
     layers = []
-    for j,(z,radius) in enumerate(((-.72,.38),(-.254,.773),(.31,.737),(.747,.296))):
+    shells = ((-.72,.38),(-.254,.773),(.31,.737),(.747,.296)) if k>5 else ((-.66,.42),(.03,.85),(.7,.34))
+    for j,(z,radius) in enumerate(shells):
         layer = []
-        for i in range(7):
-            a = (i+.349*j)*2*pi/7
+        for i in range(k):
+            a = (i+.349*j)*2*pi/k
             d = radius*w*r.uniform(.831,1.106)
             layer.append(p+Vector((d*cos(a),d*sin(a),h*(z+.076*cos(3*a)))))
         layers.append(layer)
     rings(b,layers,leaf(plant,r.choice((0,1,1,2))))
-    for k in range(n):
-        a = k*2.399+r.uniform(-.246,.291)
+    for i in range(n):
+        a = i*2.399+r.uniform(-.246,.291)
         t = r.uniform(-.883,1.)
         d = w*sqrt(1-t*t)
         reach = Vector((d*cos(a),d*sin(a),h*t))*r.uniform(.883,1.112)
-        width = w*r.uniform(.131,.273)*Vector((-sin(a),cos(a),r.uniform(-.44,.364)))
+        width = wide*w*r.uniform(.131,.273)*Vector((-sin(a),cos(a),r.uniform(-.44,.364)))
         center = p+reach*.733+up*h*.151
         tone = r.choice((1,1,2,3)) if t<0 else r.choice((1,2,2,3,3,4))
         panel(b,[p+.44*reach,center-width,p+reach,center+width],leaf(plant,tone))
@@ -725,12 +674,12 @@ def blossom(u,v,z,h,flower,density=4):
         delta = (.53 if i<4 else .161)*h
         p = Vector((delta*cos(a),delta*sin(a),(.236+.049*i)*h))
         reach = r.uniform(.336,.473)*h
-        bunch(b,p,reach,h*.381,'myrtle',r,21)
+        bunch(b,p,reach,h*.381,'myrtle',r,15,5,1.2)
         for sign in (-1,1):
             t = a+sign*.748
             q = p+Vector((reach*cos(t)*.631,reach*sin(t)*.631,h*r.uniform(.071,.367)))
             radius = r.uniform(.136,.272)*h
-            bunch(b,q,radius,radius*.706,flower,r,17)
+            bunch(b,q,radius,radius*.706,flower,r,12,5,1.25)
     canopy(b,'Bougainvillea',u,v,z)
 
 
@@ -856,20 +805,27 @@ scuri = ('3a6550','355146','4d6454','476854','253e36','5c7462','486a66','5b452e'
 panes = ('cool','smoke','cool','curtain','smoke','curtain','amber','honey')
 
 
+def panel_block(b,x,y,z,w,d,h,m):
+    """A block on a wall, without the back and the underside that nobody sees."""
+    p,q,u,v,s,t = x-w/2,x+w/2,y-d/2,y+d/2,z-h/2,z+h/2
+    b.add([(p,u,s),(q,u,s),(q,u,t),(p,u,t),(p,v,s),(q,v,s),(q,v,t),(p,v,t)],
+          [(0,1,2,3),(3,2,6,7),(1,5,6,2),(4,0,3,7)],m)
+
+
 def balcony(b,x,y,z,w):
     span = w*1.737
     out = w*.726
     h = w*.636
-    b.block(x,y-out*.501,z-.014,span+.09,out+.034,.062,billiemi)
-    b.block(x,y-out,z+h*.124,span,.025,.024,'iron')
-    b.block(x,y-out,z+h,span,.027,.029,'iron')
+    panel_block(b,x,y-out*.501,z-.014,span+.09,out+.034,.062,billiemi)
+    panel_block(b,x,y-out,z+h*.124,span,.025,.024,'iron')
+    panel_block(b,x,y-out,z+h,span,.027,.029,'iron')
     for s in (-1,1):
-        b.block(x+s*span*.5,y-out*.5,z+h,.027,out,.027,'iron')
-        b.block(x+s*span*.5,y-out,z+h*.5,.031,.031,h,'iron')
-        b.block(x+s*span*.23,y-.053,z-.063,.097,.167,.076,honey)
+        panel_block(b,x+s*span*.5,y-out*.5,z+h,.027,out,.027,'iron')
+        panel_block(b,x+s*span*.5,y-out,z+h*.5,.031,.031,h,'iron')
+        panel_block(b,x+s*span*.23,y-.053,z-.063,.097,.167,.076,honey)
     for i in range(1,7):
         p = x+(i/7-.5)*span
-        b.block(p,y-out,z+h*.5,.014,.014,h,'iron')
+        pane(b,p,y-out-.007,z,.016,h,'iron')
 
 
 def window(b,x,z,w,h,r,shutter,tier,trim,*,ledge=False):
@@ -880,14 +836,14 @@ def window(b,x,z,w,h,r,shutter,tier,trim,*,ledge=False):
     if tier<=1:
         pane(b,x,-.044,z+.017,.023,h-.029,bronze)
         pane(b,x,-.045,z+.647*h,w,.022,bronze)
-        b.block(x,-.027,z+h+.05,w*1.496,.139,.049,trim)
-        b.block(x,-.027,z-.016,w*1.399,.132,.051,trim)
+        panel_block(b,x,-.027,z+h+.05,w*1.496,.139,.049,trim)
+        panel_block(b,x,-.027,z-.016,w*1.399,.132,.051,trim)
     draw = r.random()>.14
     for s in (-1,1):
         u = x+w*s*(.759 if draw else .226)
         k = .487*w
         if tier==0:
-            b.block(u,-.051,z+.492*h,k,.054,.998*h,shutter)
+            panel_block(b,u,-.051,z+.492*h,k,.054,.998*h,shutter)
             for j in range(6):
                 pane(b,u,-.08,z+(.121+j*.141)*h,k*.831,.018,'bottle')
         else:
@@ -896,21 +852,31 @@ def window(b,x,z,w,h,r,shutter,tier,trim,*,ledge=False):
         balcony(b,x,-.053,z-.032,w)
 
 
+def ghiera(b,x,y,z,rx,rz,border,depth,m,n=8):
+    """The moulding of an arch as its face and upper edge."""
+    rows = []
+    for i in range(n+1):
+        u,v = cos(pi*i/n),sin(pi*i/n)
+        rows.append([(x+rx*u,y,z+rz*v),(x+(rx+border)*u,y,z+(rz+border)*v),(x+(rx+border)*u,y+depth,z+(rz+border)*v)])
+    b.add([p for row in rows for p in row],
+          [(3*i+k,3*i+k+1,3*i+k+4,3*i+k+3) for i in range(n) for k in (0,1)],m)
+
+
 def bottega(b,x,z,w,h,r,trim,*,door=False):
     arch(b,x,-.037,z,w,h,.291*w,lava,7)
     arch(b,x,-.046,z+.014,w*.859,h-.054,.273*w,
          r.choice(('timber',bronze)) if door else r.choice(panes),7)
-    b.block(x,-.066,z+h*.383,.026,.036,.751*h,bronze)
-    b.block(x,-.064,z+h*.713,w,.032,.029,bronze)
+    panel_block(b,x,-.066,z+h*.383,.026,.036,.751*h,bronze)
+    panel_block(b,x,-.064,z+h*.713,w,.032,.029,bronze)
     if door:
         for i in (-1,1):
-            b.block(x+i*w*.219,-.069,z+.331*h,.344*w,.039,.599*h,'timber')
-            b.block(x+i*w*.073,-.114,z+.428*h,.036,.052,.076,gold)
+            panel_block(b,x+i*w*.219,-.069,z+.331*h,.344*w,.039,.599*h,'timber')
+            panel_block(b,x+i*w*.073,-.114,z+.428*h,.036,.052,.076,gold)
     if trim:
-        archivolt(b,x,-.096,z+h-.291*w,w*.5,.291*w,.061,.126,trim,8)
+        ghiera(b,x,-.096,z+h-.291*w,w*.5,.291*w,.061,.126,trim)
         for s in (-1,1):
-            b.block(x+s*(w*.5+.038),-.023,z+.5*(h-.29*w),.068,.132,h-.29*w,trim)
-        b.block(x,-.083,z+h,.094,.13,.191,honey)
+            panel_block(b,x+s*(w*.5+.038),-.023,z+.5*(h-.29*w),.068,.132,h-.29*w,trim)
+        panel_block(b,x,-.083,z+h,.094,.13,.191,honey)
 
 
 def facade(b,w,h,levels,bays,r,trim,shutter,tier):
@@ -918,15 +884,15 @@ def facade(b,w,h,levels,bays,r,trim,shutter,tier):
     floor = h/(levels+.137)
     pilaster = min(.124,w*.034)
     for s in (-1,1):
-        b.block(s*(w-pilaster)*.5,-.019,h*.5,pilaster,.089,h,trim)
+        panel_block(b,s*(w-pilaster)*.5,-.019,h*.5,pilaster,.089,h,trim)
         if tier<=1:
             for i in range(4):
-                b.block(s*(w-pilaster-.042)*.5,-.042,(i+.5)*floor*.276,
+                panel_block(b,s*(w-pilaster-.042)*.5,-.042,(i+.5)*floor*.276,
                         pilaster+.046,.102,floor*.246,trim)
     for j in range(levels):
         z = floor*(j+.137)
         if j:
-            b.block(0,-.014,z,w+.073,.15,.053,trim)
+            panel_block(b,0,-.014,z,w+.073,.15,.053,trim)
         for i in range(bays):
             x = ((i+.5)/bays-.5)*w
             if j==0:
@@ -951,7 +917,7 @@ def coppi(b,w,d,h,k,r,roof,tier):
     b.add(profile,[(0,1,5,4),(5,2,3,4),(1,2,5),(3,0,4)],roof)
     b.tube(profile[4],profile[5],.062,'tile',n=7)
     for lo,hi in ((0,4),(1,5),(2,5),(3,4)):
-        b.tube(profile[lo],profile[hi],.052,'redtile',n=6)
+        b.tube(profile[lo],profile[hi],.052,'redtile',n=5)
     if tier>1:
         return
     pitch = .17 if tier==0 else .223
@@ -962,7 +928,7 @@ def coppi(b,w,d,h,k,r,roof,tier):
         p = (x,-c,h+.008)
         q = (x,(t-1)*c,h+k*t+.008)
         if tier==0:
-            b.tube(p,q,.026,r.choice(tetti),n=5)
+            b.tube(p,q,.026,r.choice(tetti),n=4)
         else:
             panel(b,[p,q,(x+.037,q[1],q[2]),(x+.037,-c,h+.008)],'tile')
     if tier==0:
@@ -971,7 +937,7 @@ def coppi(b,w,d,h,k,r,roof,tier):
             for j in range(n+1):
                 y = (j/n-.5)*d
                 t = 1.-abs(y)/c
-                b.tube((s*a,y,h),(s*(a-(a-e)*t),y,h+t*k),.025,r.choice(tetti),n=5)
+                b.tube((s*a,y,h),(s*(a-(a-e)*t),y,h+t*k),.025,r.choice(tetti),n=4)
 
 
 def palazzo(x,d,a,w,dep,h,levels,r,*,tier=1,flat=False,wall=None,hip=.446):
@@ -1028,6 +994,50 @@ def half_width(d):
     return 3.167+.364*sin(.176*d-1.688)+.577*max(0.,1.+(d+22.)/15.)
 
 
+def terrazza(x,d,a,w,dep,z,wall):
+    """A roof terrace with its parapet, a water tank, washing on the line and an awning or pots."""
+    r = Random(round(613*x+927*d))
+    b = city_parts()
+    for s in (-1,1):
+        b.block(s*(w*.5-.05),0,z+.13,.1,dep,.26,wall)
+        b.block(0,s*(dep*.5-.05),z+.13,w-.2,.1,.26,wall)
+        b.block(s*(w*.5-.05),0,z+.275,.14,dep+.04,.035,'linen')
+        b.block(0,s*(dep*.5-.05),z+.275,w-.18,.14,.035,'linen')
+    side = r.choice((-1,1))
+    b.block(side*.24*w,.24*dep,z+.34,.34*w,.36*dep,.68,wall)
+    b.block(side*.24*w,.24*dep,z+.7,.38*w,.42*dep,.06,r.choice(tetti))
+    tank = r.choice(('4f86a8','dfe2de','c9d0cf'))
+    for j in range(r.choice((1,2,2))):
+        u,v = side*(.24*w-.3+.6*j),.24*dep
+        b.vertical(u,v,z+.73,z+1.13,.22,tank,n=10)
+        b.vertical(u,v,z+1.13,z+1.2,.22,tank,.05,n=10)
+    a0,a1 = -side*.4*w,side*.02*w
+    for u in (a0,a1):
+        b.vertical(u,.06*dep,z,z+.78,.02,'iron',n=5)
+    b.tube((a0,.06*dep,z+.76),(a1,.06*dep,z+.76),.008,'linen',n=3)
+    u = min(a0,a1)+.1
+    while u<max(a0,a1)-.22:
+        length = r.uniform(.16,.34)
+        drop = r.uniform(.24,.46)
+        b.block(u+length*.5,.06*dep,z+.75-drop*.5,length,.014,drop,r.choice(('fff8ec','f3e6cf','6f9dc0','d9694f','f0c25a','ffffff')))
+        u += length+r.uniform(.03,.1)
+    if r.random()<.6:
+        cloth = r.choice(('Sunbleached cloth','Wine stripe','Biscotto','Mango','Ocean stripe'))
+        u,v = -side*.18*w,-.24*dep
+        b.face([(u-.24*w,v-.17*dep,z+.66),(u+.24*w,v-.17*dep,z+.66),(u+.24*w,v+.17*dep,z+.84),(u-.24*w,v+.17*dep,z+.84)],cloth)
+        for s in (-1,1):
+            b.vertical(u+s*.23*w,v-.165*dep,z,z+.66,.018,'timber',n=5)
+            b.vertical(u+s*.23*w,v+.165*dep,z,z+.84,.018,'timber',n=5)
+        b.vertical(u,v,z,z+.24,.05,'timber',.2,n=8)
+        b.vertical(u,v,z+.24,z+.26,.22,'timber',n=10)
+    else:
+        for j in range(4):
+            lathe(b,(j-1.5)*.2*w,-.36*dep,[(z,.08),(z+.17,.12)],'terracotta',7)
+            b.vertical((j-1.5)*.2*w,-.36*dep,z+.15,z+.42,.15,r.choice(('Giardino 527334','Giardino b91657','Giardino 63832b')),.06,n=7)
+    b.slots = {vicinato.tone(m): i for m,i in b.slots.items()}
+    b.draw('Terrazze',x,d,0,a)
+
+
 def market_streets():
     group('13  •  Mercato')
     r = Random(3714)
@@ -1063,8 +1073,12 @@ def market_streets():
                     if (j+3*k+s)%7==3:
                         garden_court(x,t,3.483+.479*sin(4.78*x))
                     else:
-                        quarters[0].house(x,t,0,w,dep,h,floors,wall,roof,a,style=style,rise=rise,
-                                          bays=4,chimneys=chimneys,trim=trim)
+                        terrace = (5*j+3*k+s)%9 in (1,4)
+                        vicinato.house(x,t,0,w,dep,h,floors,wall,'linen' if terrace else roof,a,
+                                       style='flat' if terrace else style,rise=rise,
+                                       bays=4,chimneys=0 if terrace else chimneys,trim=trim)
+                        if terrace:
+                            terrazza(x,t,a,w,dep,h*(1.+.08/floors),wall)
                         if abs(x)<24+.067*t and t> -75 and (j+2*k+s)%3:
                             shutters(x,t,a,w,dep,h,floors)
     return blocks
@@ -1103,7 +1117,7 @@ def cross_streets():
             if j<=1:
                 palazzo(x,d,axis,w,dep,h,levels,Random(round(x*1781)),tier=1,flat=r.random()<.217)
             else:
-                quarters[0].house(x,d,0,w,dep,h,levels,r.choice(walls),r.choice(tetti),axis,
+                vicinato.house(x,d,0,w,dep,h,levels,r.choice(walls),r.choice(tetti),axis,
                                   style='hip',rise=.373,bays=4,chimneys=int(r.random()<.314))
 
 
@@ -1131,7 +1145,7 @@ def vendor(x,d,a,seed,shade):
                 u = box+(k-1)*.077+r.uniform(-.012,.011)
                 v = (m-1.5)*.096-.08+r.uniform(-.012,.012)
                 z = r.uniform(.361,.399)
-                b.vertical(u,v,z-.036,z+.033,.049,pigment,.024,n=5)
+                b.vertical(u,v,z-.036,z+.033,.052,pigment,.026,n=4)
     for s in (-1,1):
         b.vertical(s*.764,.227,.014,.926,.023,'timber',n=5)
         b.tube((s*.764,.227,.859),(s*.811,-.294,.787),.022,'iron',n=5)
@@ -1356,7 +1370,7 @@ def shutters(x,d,a,w,dep,h,floors):
             for s in (-1,1):
                 pane(b,u+s*.774*width,-.033,z,width*.396,storey*.578,tint)
     u,v = rotate(x,d,a,0,-dep*.5)
-    quarters[0].finish(b,u,v,0,a)
+    vicinato.finish(b,u,v,0,a)
 
 
 def pietra():
@@ -1404,7 +1418,6 @@ def pietra():
 cattedrale()
 pietra()
 pavement()
-mountains()
 districts()
 garden()
 market_blocks = market_streets()
@@ -1413,3 +1426,280 @@ market(market_blocks)
 pavers()
 footsteps()
 roadside()
+
+
+group('18  •  Verso la Conca d’Oro')
+bd.air(evening='b6a0ae',day='a9c3dc')
+town = bd.City('Palermo',1185,start=-15.,near=12.,far=100.,top=.4195,level=-.03,turn=axis,shrink=.4,
+               cell=(9.,7.6),storey=.6,pitch=.5,street=.46,warp=.2,haze=(.02,.32),sky=.08)
+coast = ((8.4,101.),(10.,88.),(12.4,75.),(16.,63.),(20.,54.),(24.,48.),(40.,42.))
+
+
+def far_edge(u):
+    """The depth at which the streets reach the harbour, by the place in the frame."""
+    for (a,p),(b,q) in zip(coast,coast[1:]):
+        if a<=u<=b:
+            return p+(q-p)*(u-a)/(b-a)
+    return 101. if u<8.4 else 42.
+
+
+def outside(x,d):
+    """Behind the houses at the square and in front of the quays."""
+    a,b = x-.137,d-.137
+    u,v = cos(axis)*a+sin(axis)*b,cos(axis)*b-sin(axis)*a
+    return v>border(u)+.15 and d<far_edge(x*town.lens.scale(d))
+
+
+def tone(name,shade=.6):
+    return bd._matter(name,town.haze,town.sky,shade=shade)
+
+
+def stand(name,parts,u,top,turn=0.,**look):
+    town.put(parts,*town.spot(u,top),turn,name=name,**look)
+
+
+def calotte(b,x,y,z,r,m,rise=1.,n=20):
+    """A plain Arab-Norman dome, half a sphere on the bare cube."""
+    lathe(b,x,y,[(z+rise*r*sin(a),max(.01,r*cos(a))) for a in (0,.35,.7,1.05,1.35,1.57)],m,n)
+
+
+def massimo(h):
+    """The opera house: a temple front on a wide stair, the great dome, the stage house behind."""
+    stone,cap = 'e2c08c','78866c'
+    b = bd.domed(h,h,wall=stone,cap=cap,wings=1.24,drum=.06,ribs=True)
+    b.block(.0,.55*h,.27*h,.8*h,.4*h,.54*h,stone)
+    frieze(b,.0,.55*h,[(.54*h,.86*h,.45*h),(.63*h,.8*h,.02*h)],cap)
+    for i in range(4):
+        b.block(.0,-.57*h-.035*h*i,(.0525-.015*i)*h,.52*h,.05*h,(.105-.03*i)*h,'eadbbd')
+    for s in (-1,1):
+        b.block(.31*h*s,-.63*h,.06*h,.08*h,.2*h,.12*h,stone)
+        b.block(.31*h*s,-.66*h,.145*h,.045*h,.1*h,.05*h,'5f6b58')
+    return b
+
+
+def normanni(w):
+    """The royal palace: long front, blind arches on the Torre Pisana, the observatory on its roof."""
+    b,stone,pale,dark = bd.city_parts(),'d9ae74','ecd3a4','a67a4d'
+    front = bd.facade('dfb780',.052*w,.075*w,pane=(.42,.55),frame='f0dcb6',lit=.45,haze=town.haze,sky=town.sky)
+    b.block(.0,.0,.03*w,1.02*w,.36*w,.06*w,dark)
+    b.block(-.03*w,.02*w,.14*w,.66*w,.3*w,.24*w,front)
+    b.block(-.03*w,.02*w,.265*w,.68*w,.32*w,.015*w,pale)
+    frieze(b,-.03*w,.02*w,[(.272*w,.64*w,.28*w),(.31*w,.4*w,.04*w)],'b5694a')
+    for x,l,h,n in ((-.42*w,.2*w,.25*w,3),(.36*w,.24*w,.34*w,4)):
+        b.block(x,.0,h/2,l,.34*w,h,stone)
+        b.block(x,.0,h+.006*w,1.04*l,.355*w,.014*w,pale)
+        for i in range(n):
+            u = ((i+.5)/n-.5)*l
+            bd._pane(b,x,.0,0,.171*w,u,.07*w,.7*l/n,.8*(h-.09*w),dark,pointed=True)
+            bd._pane(b,x,.0,0,.173*w,u,.09*w,.34*l/n,.42*(h-.09*w),'cool',pointed=True)
+            bd._pane(b,x,.0,0,.173*w,u,.56*h+.03*w,.3*l/n,.2*(h-.09*w),'amber' if i%2 else 'cool',pointed=True)
+            bd._pane(b,x,.0,-pi/2,.5*l+.001*w,1.4*u,.07*w,.7*l/n,.8*(h-.09*w),dark,pointed=True)
+    for i in range(9):
+        b.block((.36+.24*((i+.5)/9-.5))*w,-.165*w,.363*w,.014*w,.014*w,.02*w,pale)
+    x,z = .36*w,.352*w
+    b.block(x-.01*w,.03*w,z+.025*w,.17*w,.13*w,.05*w,'f3ead8')
+    for u,v,r in ((-.06*w,.02*w,.04*w),(.018*w,.04*w,.03*w),(.075*w,.015*w,.026*w)):
+        lathe(b,x+u,v,[(z+.05*w,r),(z+.075*w,r)],'f3ead8',12)
+        calotte(b,x+u,v,z+.075*w,1.06*r,'8fb0a6',n=12)
+    return b
+
+
+def porta_nuova(h):
+    """The gate at the end of the Cassaro, under its pyramid of majolica tiles."""
+    b,stone = bd.city_parts(),'dcb988'
+    b.block(.0,.0,.27*h,.56*h,.36*h,.54*h,stone)
+    for z,t in ((.33,.02),(.53,.03)):
+        b.block(.0,.0,z*h,.6*h,.4*h,t*h,'f0dfbd')
+    bd._pane(b,.0,.0,0,.181*h,.0,.0,.2*h,.29*h,soot,steps=8)
+    for s in (-1,1):
+        for u in (.15,.23):
+            b.block(u*h*s,-.185*h,.16*h,.035*h,.03*h,.32*h,'f0dfbd')
+    for i in range(5):
+        bd._pane(b,.0,.0,0,.181*h,(i-2)*.1*h,.36*h,.06*h,.13*h,'honey')
+    green,cream = '3f7d62','f1e6c6'
+    rows = ((.545,.29,green),(.62,.235,cream),(.66,.206,green),(.74,.147,'d9a93f'),(.78,.118,green),(.87,.05,cream))
+    for (z,r,m),(y,q,_) in zip(rows,rows[1:]):
+        lathe(b,.0,.0,[(z*h,r*1.25*h),(y*h,q*1.25*h)],m,4,pi/4.)
+    lathe(b,.0,.0,[(.87*h,.05*h),(.93*h,.045*h),(h,.004*h)],'3f7d62',8)
+    return b
+
+
+def eremiti(h):
+    """San Giovanni degli Eremiti: bare cubes of tufa under five red domes, a belfry with a sixth of its own."""
+    b,stone,red = bd.city_parts(),'cfa873','b8432e'
+    b.block(-.18*h,.0,.21*h,.68*h,.4*h,.42*h,stone)
+    b.block(.32*h,.02*h,.25*h,.34*h,.62*h,.5*h,stone)
+    for x in (-.35*h,-.02*h):
+        lathe(b,x,.0,[(.41*h,.165*h),(.47*h,.165*h)],stone,14)
+        calotte(b,x,.0,.47*h,.16*h,red)
+    lathe(b,.32*h,.0,[(.49*h,.13*h),(.56*h,.13*h)],stone,14)
+    calotte(b,.32*h,.0,.56*h,.125*h,red)
+    calotte(b,.32*h,-.2*h,.5*h,.1*h,red)
+    b.block(.32*h,.24*h,.4*h,.21*h,.21*h,.8*h,stone)
+    calotte(b,.32*h,.24*h,.8*h,.1*h,red)
+    for z in (.56*h,.67*h):
+        for u in (-.05*h,.05*h):
+            bd._pane(b,.32*h,.24*h,0,.106*h,u,z,.055*h,.09*h,soot,pointed=True)
+    for x,z in ((-.4,.2),(-.26,.2),(-.12,.2),(.02,.2)):
+        bd._pane(b,.0,.0,0,.201*h,x*h,z*h,.07*h,.13*h,soot,pointed=True)
+    for u in (-.09*h,.09*h):
+        bd._pane(b,.32*h,.0,0,.291*h,u,.18*h,.06*h,.16*h,soot,pointed=True)
+    return b
+
+
+def palmera(x,d,h,rng):
+    """A slim trunk under two ragged stars of fronds."""
+    b,z = town.batch(d,'palme'),town.ground(x,d)
+    b.vertical(x,d,z-.1,z+h,.032*h,tone('7a6047'),.021*h,n=5)
+    n,a = 8,rng.uniform(.0,1.)
+    for reach,tip,dip,mat in ((.36,.8,.98,tone('4d6b37')),(.27,1.13,1.01,tone('7c9447'))):
+        star = [(x,d,z+1.05*h)]
+        for i in range(2*n):
+            r = reach*h*(1. if i%2==0 else .37)*rng.uniform(.87,1.13)
+            t = a+i*pi/n
+            star.append((x+r*cos(t),d+r*sin(t),z+h*(tip if i%2==0 else dip)))
+        b.add(star,[(0,1+i,1+(i+1)%(2*n)) for i in range(2*n)],mat)
+        a += .5*pi/n
+
+
+rng = Random(604)
+town.avenue([(-13.2,37.),(-17.5,52.),(-23.,70.),(-30.,92.)],1.7)      # Corso Calatafimi, straight up to Monreale
+town.avenue([(15.5,5.),(21.5,20.),(27.,34.),(32.5,48.)],1.7)           # Via Maqueda and Via Libertà
+stand('Teatro Massimo',massimo(5.),-1.25,.4545,.5,haze=.08,flood=.4)
+stand('Palazzo dei Normanni',normanni(9.),-13.6,.4865,.16,haze=.05,flood=.4)
+stand('Porta Nuova',porta_nuova(3.9),-8.7,.4825,.1,haze=.05,flood=.4)
+stand('San Giovanni degli Eremiti',eremiti(4.4),-18.6,.5115,.2,haze=.02,flood=.35)
+stand('San Giuseppe dei Teatini',bd.domed(6.4,3.6,wall='dcb988',cap='4f8c78',wings=1.2,drum=.16,ribs=True,turrets=2),
+      12.6,.497,-.3,haze=.04,flood=.35)
+x,d = town.spot(-11.4,.499)      # Villa Bonanno, the palm garden before the palace
+town.reserve(x,d,9.6,4.4,.1)
+for i in range(30):
+    u,v = x+rng.uniform(-4.4,4.4),d+rng.uniform(-1.9,1.9)
+    if i<17:
+        palmera(u,v,rng.uniform(1.9,2.9),rng)
+    else:
+        town.tree(u,v,rng.uniform(.34,.6))
+
+
+def rione(x,d):
+    u = x*town.lens.scale(d)
+    if d>72. or (d>54. and u<-8.+.25*(d-54.)):
+        return rng.choice(('copse','copse','copse','copse','villas') if u<2. else ('park','park','park','villas'))
+    if d>62.:
+        return rng.choice(('villas','quarter','villas'))
+    if d>48.:
+        return rng.choice(('quarter','quarter','estate','villas') if u>0. else ('quarter','villas'))
+    if d>30. and u>5.:
+        return 'quarter'
+    return 'old'
+
+
+def agrumeto(quad,m,look):
+    """Citrus in straight rows."""
+    for i in range(5):
+        for j in range(4):
+            a,c = (i+.5)/5.,(j+.5)/4.
+            x,d = (quad[0][k]*(1-a)*(1-c)+quad[1][k]*a*(1-c)+quad[2][k]*a*c+quad[3][k]*(1-a)*c for k in (0,1))
+            if town.free(x,d,.2,.2):
+                town.tree(x,d,m.storey*rng.uniform(.68,.88))
+
+
+def old(quad,m,look):
+    bd.City._old(town,quad,m,look)
+    a,c = rng.uniform(.2,.8),rng.uniform(.2,.8)
+    x,d = (quad[0][i]*(1-a)*(1-c)+quad[1][i]*a*(1-c)+quad[2][i]*a*c+quad[3][i]*(1-a)*c for i in (0,1))
+    if rng.random()<.55 and town.free(x,d,.5,.5):
+        palmera(x,d,m.storey*rng.uniform(3.6,5.),rng)
+
+
+town._copse,town._old = agrumeto,old
+town.fill(kinds=rione,where=outside,
+          walls=('f0d08e','e6bd76','f5e3b8','d8a263','eec98f','f6ecd3','dfbd88','c98c58','e8d8b4','cdb888'),
+          roofs=('b5694a','c07a55','a85c42','c98d66','b97a5c'),rise=.2,roof=('flat','hip','flat'),
+          old=('hip','gable','flat','hip'),pines=.14,cypress=.05,leafy=.68,lit=.32,lamps=0,slabs=(4,5,6),apron=.5,
+          paving='c4ae98',lawn='7f8f4a',crops=('8b8a4c','9c9355','a99c60'))
+town.stats()
+
+
+def rilievo(name,line,d,foot,make=bd.mountains,**look):
+    """A ridge from the (u, top) points of its skyline."""
+    return make(name,[(u,(foot-t)*town.lens.rise) for u,t in line],d=d,foot=foot,**look)
+
+
+pini = ('3b4b2c','82804a')
+calcare = ('b49c80','7d6e5b')
+sea = bd.water('Golfo di Palermo',near=44.,far=178.,level=town.base(44.)-.4,top=.4035,left=7.6,haze=(.06,.36),
+               deep='2a6a86',glitter=1.)
+pellegrino = rilievo('Monte Pellegrino',[(-31,.436),(.4,.436),(1.,.418),(1.5,.401),(1.9,.389),(2.5,.384),(3.1,.375),
+      (3.6,.365),(4.4,.3595),(5.2,.3565),(5.9,.3585),(6.4,.3655),(6.8,.3765),(7.2,.3805),(8.1,.3815),(8.8,.3865),
+      (9.8,.3895),(10.6,.3965),(11.2,.4075),(11.7,.422),(12.2,.44),(31,.45)],120.,.4185,haze=.1,mist=.1,rugged=.95,
+     spread=5.2,treeline=.42,canopy=.03,cover=pini,rock=calcare,detail=.75,seed=5)
+caputo = rilievo('Monte Caputo',[(-31,.374),(-27,.3655),(-23.6,.3615),(-20.6,.3685),(-17.6,.3805),(-14.6,.3925),
+      (-11.6,.4045),(-9.2,.413),(-7.4,.424),(-6,.436),(31,.45)],126.,.4185,haze=.12,mist=.1,rugged=.65,treeline=.8,canopy=.03,
+     cover=pini,rock=calcare,detail=.7,seed=14,lights=40)
+rilievo('Monte Cuccio',[(-31,.412),(-20,.404),(-15,.393),(-12,.3805),(-10,.3695),(-8.6,.3585),(-7.7,.3525),(-6.9,.357),
+      (-5.6,.368),(-4,.381),(-2.2,.3935),(-.4,.406),(1.4,.42),(3,.436),(31,.45)],146.,.4185,haze=.2,mist=.1,
+     rugged=.6,treeline=.36,cover=pini,rock=calcare,detail=.7,seed=23)
+rilievo('Monte Billiemi',[(-31,.41),(-7,.405),(-5,.392),(-3.6,.3805),(-2.4,.3765),(-1.4,.379),(-.4,.3855),(.6,.394),
+      (1.8,.406),(3,.425),(3.6,.436),(31,.45)],162.,.4185,haze=.3,mist=.1,rugged=.75,treeline=.4,cover=pini,
+     rock=calcare,detail=.65,seed=31)
+rilievo('Monte Gallo',[(-31,.436),(-3,.436),(-1.6,.409),(-.4,.3975),(.6,.391),(1.6,.3885),(2.8,.39),(4.4,.4),(6,.42),
+      (7,.436),(31,.45)],178.,.4185,haze=.45,rugged=.6,treeline=.4,cover=pini,rock=calcare,detail=.6,seed=37)
+
+
+def utveggio(w):
+    """The pink castle on the lower spur, between crenellated towers."""
+    b,rosa = bd.city_parts(),'ea8f7c'
+    b.block(.0,.0,.22*w,w,.5*w,.54*w,rosa)
+    for x,h,l in ((-.42*w,.66*w,.22*w),(.4*w,.6*w,.22*w),(-.06*w,.86*w,.3*w)):
+        b.block(x,-.16*w,h/2,l,l,h,rosa)
+        for s in (-1,0,1):
+            b.block(x+.38*l*s,-.16*w-.4*l,h+.025*w,.2*l,.2*l,.05*w,rosa)
+    for z in (.12,.28,.42):
+        for i in range(9):
+            bd._pane(b,.0,.0,0,.276*w,(i-4)*.105*w,z*w,.045*w,.08*w,'cool' if (i+round(9*z))%3 else 'amber')
+    return b
+
+
+def monreale(w):
+    """The two unequal towers and the long roof of the cathedral above the hill town."""
+    b,stone = bd.city_parts(),'dfbd8a'
+    b.block(.0,.0,.1*w,.8*w,.34*w,.44*w,stone)
+    frieze(b,.0,.0,[(.32*w,.84*w,.38*w),(.45*w,.8*w,.02*w)],'a9583f')
+    b.block(.34*w,.0,.16*w,.26*w,.44*w,.5*w,stone)
+    frieze(b,.34*w,.0,[(.41*w,.3*w,.48*w),(.5*w,.02*w,.44*w)],'a9583f')
+    for y,h in ((-.16*w,.72*w),(.16*w,.56*w)):
+        b.block(-.44*w,y,h/2-.06*w,.19*w,.19*w,h+.12*w,'e8cb98')
+    return b
+
+
+def paese(place,u,t,wide,n):
+    """Small houses that follow the slope around a point."""
+    b = bd.city_parts()
+    x,d,z = place.slope(u,t)
+    for i in range(n):
+        p,q,r = place.slope(u+rng.gauss(0.,.42)*wide,t+rng.uniform(-.13,.13))
+        l,h = rng.uniform(.3,.5),rng.uniform(.26,.44)
+        p,q,r = p-x,q-.15-d,r-z
+        b.block(p,q,r+h/2-.15,l,.34,h+.3,rng.choice(('f0dfc2','e6c79c','dfb98c','f5ead6')))
+        frieze(b,p,q,[(r+h,1.12*l,.4),(r+h+.1,.8*l,.02)],'b5694a')
+    return b,x,d,z
+
+
+x,d,z = pellegrino.slope(7.55,.03)
+bd.put(utveggio(1.7),'Castello Utveggio',x,d-.2,z-.12,.1,haze=.05,flood=.4,paint=True)
+b,x,d,z = paese(caputo,-15.2,.4,2.6,54)
+bd.put(b,'Monreale • paese',x,d,z,haze=.12,flood=.15,paint=True)
+x,d,z = caputo.slope(-15.4,.3)
+bd.put(monreale(1.9),'Monreale • duomo',x,d-.3,z-.06,.15,haze=.1,flood=.45,paint=True)
+for u,top,ship,turn,name in ((16.6,.4335,bd.ship(8.4,'cruise',hull='f4f4f0'),.16,'Nave da crociera'),
+                             (12.6,.423,bd.ship(4.6,'cargo',hull='7a3b30'),-.2,'Mercantile'),
+                             (18.6,.4125,bd.ship(4.4,'ferry',hull='2f5f86'),2.9,'Traghetto'),
+                             (21.2,.419,bd.ship(1.5,'sail'),.5,'Vela'),
+                             (16.2,.4075,bd.ship(1.2,'sail'),-.4,'Vela al largo')):
+    sea.put(ship,*sea.spot(u,top),turn,name=name,haze=.1)
+for i,(u,h) in enumerate(((10.6,2.7),(11.8,3.2),(19.7,2.6))):
+    d = far_edge(u)-1.2
+    x = u/town.lens.scale(d)
+    bd.put(bd.crane(h,'slewing' if i<2 else 'harbour',tone=('d07a34','d9a441','4f86a8')[i],raised=i==2),
+           f'Cantieri Navali • gru {i+1}',x,d,town.ground(x,d)-.1,.4-.5*i,haze=.14,flood=.25)

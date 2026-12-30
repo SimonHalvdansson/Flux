@@ -8,13 +8,15 @@ from math import cos, hypot, sin, pi
 from random import Random
 
 from city_kit import city_bond, city_material, city_parts, roof_light, roof_trim
-from hillside import color, grid_mesh, key, moments, surface, xyz
+from hillside import C, S, color, grid_mesh, key, moments, surface, xyz
 
 
 class District:
-    def __init__(self, name, seed, haze, *, spaced_dormers=False, roof_course=None):
+    def __init__(self, name, seed, haze, *, spaced_dormers=False, roof_course=None, clear=None):
         self.spaced_dormers = spaced_dormers
         self.roof_course = roof_course
+        # Two depths. The air is clear up to the first and reaches the full haze at the second.
+        self.clear = clear
         self.name = name
         self.rng = Random(seed)
         self.haze = haze
@@ -37,6 +39,16 @@ class District:
         out = nt.nodes['Material Output'].inputs['Surface']
         aerial = nt.nodes.new('ShaderNodeMixShader')
         aerial.inputs[0].default_value = self.haze
+        if self.clear:
+            ahead = nt.nodes.new('ShaderNodeVectorMath')
+            ahead.operation = 'DOT_PRODUCT'
+            ahead.inputs[1].default_value = S, C, 0.
+            nt.links.new(nt.nodes.new('ShaderNodeNewGeometry').outputs['Position'],ahead.inputs[0])
+            air = nt.nodes.new('ShaderNodeMapRange')
+            for socket, value in zip(air.inputs[1:5],(*self.clear,0.,self.haze)):
+                socket.default_value = value
+            nt.links.new(ahead.outputs['Value'],air.inputs[0])
+            nt.links.new(air.outputs[0],aerial.inputs[0])
         sky = nt.nodes.new('ShaderNodeEmission')
         palette = dict(dawn='e9b8b7', day='bcd7f1', evening='efd2ba',
                        dusk='896c8a', night='2c3656')

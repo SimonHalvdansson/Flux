@@ -2,9 +2,8 @@
 from math import atan2, cos, exp, hypot, pi, radians, sin, sqrt
 from random import Random
 
-from mathutils import noise
-
 from city_districts import District
+from civic import lathe
 from country_homes import Frame, finish, haze, leaf, street_linden
 from hillside import aim_camera, color, foliage, key, moments
 
@@ -13,11 +12,11 @@ pitch, distance, target = 15.417, 183.64, 3.071
 angle = radians(pitch)
 aim_camera(xyz(0., -distance*cos(angle), target+distance*sin(angle)), pitch, 415.)
 sc['orbit_target'] = tuple(xyz(0., 0., target))
+import backdrop as bd
 
 origin, turn = (-.393,-2.134), 9.487
 cs, sn = cos(radians(turn)), sin(radians(turn))
 city = Frame('Ogrodowa', *origin, .0, turn)
-north = 20.641
 
 
 def world(x, d):
@@ -525,10 +524,7 @@ def gate():
 
 def ground():
     p = city.child(name='Road bed')
-    left,right = -48.34,48.34
-    p.face([(left,-82.,.0),(right,-82.,.0),
-            (right,(north-origin[1]-right*sn)/cs,.0),
-            (left,(north-origin[1]-left*sn)/cs,.0)],'Cobble I')
+    p.face([(-48.34,-82.,.0),(48.34,-82.,.0),(48.34,18.8,.0),(-48.34,18.8,.0)],'Cobble I')
 
 
 def iron_window(f,w,h,rise,glaze,deep=False,columns=3):
@@ -1131,9 +1127,8 @@ def tram_body(f,outline,z0,z1,mat):
     f.shape(pts,fs,mat)
 
 
-def tram():
-    """Heritage tram on Ogrodowa. Slatted doors, route disk and a diamond collector."""
-    f = city.child(3.736,-4.331,.026,name='Linia 0 • tram')
+def tram(f):
+    """Heritage tram. Slatted doors, route disk and a diamond collector."""
     outline = [(-1.441,-.369),(1.441,-.369),(1.723,-.277),(1.773,-.161),
                (1.773,.161),(1.723,.277),(1.441,.369),(-1.441,.369),
                (-1.723,.277),(-1.773,.161),(-1.773,-.161),(-1.723,-.277)]
@@ -1223,7 +1218,7 @@ def ogrodowa():
                   'Cobble III' if (i+j*3)%7 else 'Pale courses')
     for x in (-17.647,-12.69,-9.413,-6.664,-2.106,4.856,8.917,12.961,17.129,21.146):
         gaslight(wire.child(x,-1.897),1.267,True)
-    tram()
+    tram(city.child(3.736,-4.331,.026,name='Linia 0 • tram'))
 
 
 def parasol(f,cloth,r,rng,lit=False):
@@ -1330,119 +1325,194 @@ def laneway():
         linden(p.child(z=.279),1.613 if j%2 else 1.909,.609,rng,True)
 
 
-def north_blocks():
-    """Dense courtyards behind the factories, on the same street grid."""
-    rng = Random(1843)
-    walls = ('white','cream','stone','rose','cream','redbrick','sandstone','ochre','stone')
-    roofs = ('slate','zinc','tile','slate','redtile','copper','slate','tile')
-    rows = ((-40.,-20.1,1.317),(-40.,-20.2,5.231),(-40.,-20.167,8.971),
-            (-40.,-18.831,12.44),(-40.,-15.491,16.17),
-            (-12.861,-4.294,16.906),(21.783,40.94,1.836),(10.271,40.94,6.681),
-            (14.674,40.97,10.982),(14.913,40.97,14.313),(3.614,40.97,17.289),
-            (-40.,40.944,20.214),(-39.,1.226,23.587),(-37.,-9.111,26.873))
-    for i,(left,right,d) in enumerate(rows):
-        district = District('Bałuty %d'%i,117+i,.091 if d<5 else .174)
-        x = left
-        while x+2.193<right:
-            w = min(right-x,rng.uniform(3.156,5.031))
-            b = rng.uniform(2.371,2.84)
-            a,t = x+.5*w,d+rng.uniform(-.109,.143)
-            x += w+rng.uniform(.113,.451)
-            u,v = world(a,t)
-            if v+.5*(cs*b+sn*w)>north or abs(u)>38.74:
-                continue
-            soft = max(.0,min(1.,(v-9.317)*.111))
-            h = rng.uniform(2.376,3.697)-soft*.913
-            district.house(u,v,-.044,w,b,h,4 if h>2.961 else 3,rng.choice(walls),
-                           rng.choice(roofs),radians(turn),style=rng.choice(('gable','hip','flat','hip')),
-                           rise=rng.uniform(.329,.764),bays=round(w/.644),
-                           dormers=rng.random()<.41,chimneys=rng.randint(1,3))
+def local(x, d):
+    """Camera-local metres on the street grid of Ogrodowa."""
+    a, b = x-origin[0], d-origin[1]
+    return cs*a+sn*b, cs*b-sn*a
 
 
-def grade(x,d):
-    t = max(.0,d-north)
-    centre = .763*exp(-((x+.467)*.094)**2)
-    return -.251*t+(.227*sin(.391*x+.073*d)-centre)*min(1.,t*.096)
+def cotton_mill(bays, floors, deep=4, k=1., *, brick='b04d2c', tower=1, stack=0.):
+    """Raw brick, rows of tall windows, a crenellated stair tower and a stack. k is the size."""
+    p,s = .37*k,.52*k
+    b = city_parts()
+    w,l,h = bays*p,deep*p,floors*s
+    wall = bd.facade(brick,p,s,pane=(.52,.68),frame='dc9a6c',glass=('2f2b31','85868c'),lit=.4)
+    pale,slate = 'd4946a','596070'
+    b.block(.0,.0,h*.5-.5*k,w,l,h+k,wall)
+    b.block(.0,.0,h+.04*k,w+.12*k,l+.12*k,.1*k,pale)
+    b.add([(-.5*w,-.5*l,h+.09*k),(.5*w,-.5*l,h+.09*k),(.5*w,.5*l,h+.09*k),(-.5*w,.5*l,h+.09*k),
+           (-.5*w,.0,h+.42*k),(.5*w,.0,h+.42*k)],[(0,1,5,4),(2,3,4,5),(1,2,5),(3,0,4)],slate)
+    if tower:
+        x,y,t = tower*(.5*w-1.1*p),-.5*l,h+.95*k
+        b.block(x,y,t*.5-.5*k,2.4*p,2.4*p,t+k,brick)
+        for i in range(floors):
+            b.block(x,y-1.21*p,(i+.55)*s,.9*p,.03*k,.6*s,'honey' if i%2 else '3a3136')
+        b.block(x,y,t,2.7*p,2.7*p,.12*k,pale)
+        for i in (-1,0,1):
+            for j in (-1,0,1):
+                if i or j:
+                    b.block(x+i*1.08*p,y+j*1.08*p,t+.17*k,.5*p,.5*p,.24*k,brick)
+    if stack:
+        x = -tower*.36*w if tower else .3*w
+        lathe(b,x,.72*l,[(-.5*k,.068*stack),(.1*stack,.056*stack),(.1*stack,.043*stack),(.9*stack,.029*stack),
+                         (.92*stack,.038*stack),(stack,.04*stack),(stack,.026*stack)],'9d4a2f',10)
+        for t in (.93,.97):
+            lathe(b,x,.72*l,[(t*stack,.042*stack),((t+.012)*stack,.042*stack)],pale,10)
+    b.lattice = p,s,bays,deep
+    return b
 
 
-def steeples():
-    """Two needle spires of the old town, high above the eastern rooftops."""
-    x,d = 11.117,30.044
-    z = grade(x,d)-.433
-    church = District('Stare Miasto',859,.363)
-    church.house(x,d,z,2.553,3.116,2.239,2,'redbrick','slate',radians(-8.),
-                 style='front',rise=.681,bays=3)
+def finishing_works():
+    """The brick front goes on to the west: weaving sheds under a saw-tooth roof, a dye works behind."""
+    rng = Random(1891)
+    f = city.child(-24.745,7.214,name='Wykańczalnia • weaving sheds')
+    n,a,b,h = 4,1.571,5.137,1.297
+    f.box(.0,.0,h*.5,n*a,b,h,'Fired brick')
+    f.box(.0,.0,.081,n*a+.117,b+.121,.173,'Worn stone')
+    for i in range(n):
+        x = (i-.5*n)*a
+        # Glass stands upright on the west side of every bay.
+        f.prism([(x,h),(x+a,h),(x,h+.877)],-.5*b,b,'Fired brick')
+        f.face([(x-.041,-.5*b-.093,h+.941),(x+a+.027,-.5*b-.093,h+.021),
+                (x+a+.027,.5*b+.093,h+.021),(x-.041,.5*b+.093,h+.941)],'Grey seams')
+        f.beam((x,-.5*b-.031,h+.917),(x+a,-.5*b-.031,h+.011),.079,.113,'Red sandstone')
+        for j in range(5):
+            f.face([(x-.027,(j-2.42)*b/5.,h+.107),(x-.027,(j-2.42)*b/5.,h+.797),
+                    (x-.027,(j-1.58)*b/5.,h+.797),(x-.027,(j-1.58)*b/5.,h+.107)],pane(rng))
+        iron_window(f.child(x+.5*a,-.5*b,.349),.917,.571,.193,pane(rng,True),False,4)
+        f.box(x+a,-.5*b-.043,h*.5,.191,.139,h,'Old brick')
+    f.box(.0,-.5*b-.019,h-.017,n*a+.097,.119,.087,'Terracotta')
+    for j in range(4):
+        iron_window(f.child(.5*n*a,(j-1.5)*1.207,.349,90.),.877,.571,.193,pane(rng),False,4)
+    q = city.child(-25.353,14.571,name='Farbiarnia • dye works')
+    w,b,h = 7.989,4.219,3.267
+    q.box(.0,.0,h*.5,w,b,h,'Fired brick')
+    mill_face(q.child(d=-.5*b),w,h,3,8,rng,False,'Fired brick')
+    mill_face(q.child(x=.5*w,turn=90.),b,h,3,4,rng,False,'Fired brick')
+    hip(q.child(z=h),w+.177,b+.181,.547,'Slate',.143)
+    smokestack(city.child(-20.171,11.213,name='Bawełna • chimneys'),5.913,.431,False)
+    trees = city.child(name='Wykańczalnia • lindens')
+    for x,d,r in ((-20.613,3.571,.913),(-23.217,3.143,.837),(-25.931,3.317,.881),(-28.641,3.061,.859)):
+        linden(trees.child(x,d),rng.uniform(1.871,2.437),r,rng)
+
+
+def zachodnia():
+    """Zachodnia leaves northwards between the palace and the lawns of the Old Town park."""
+    rng = Random(1951)
+    street = city.child(23.341,8.619,.011,name='Marble tiles • Zachodnia')
+    paver(street,.0,.0,.0,2.914,20.117,'Cobble II')
     for s in (-1,1):
-        a = x+s*.769-.194
-        b = d-1.527-.109*s
-        church.house(a,b,z,.554,.664,2.833,4,'redbrick','copper',radians(-8.),
-                     style='hip',rise=.229,bays=2,chimneys=0)
-        church.lantern(a,b,z+2.407,2.217,.571,'redbrick','slate')
+        paver(street,1.479*s,.0,.002,.117,20.117,'Pale courses')
+        for k in (-1,1):
+            paver(street,.577*s+.177*k,.0,.004,.094,20.117,'Basalt')
+            paver(street,.577*s+.177*k,.0,.009,.041,20.117,'Tin')
+    tram(city.child(22.764,6.317,.031,90.,name='Linia 0 • tram'))
+    lawn = city.child(z=.007,name='Marble tiles • park')
+    paver(lawn,31.217,9.713,.0,11.917,16.914,'Park lawn')
+    p = city.child(name='Park Staromiejski')
+    for path in ([(25.1,3.131),(27.217,5.614),(30.114,7.213),(37.,8.117)],
+                 [(25.1,12.917),(27.914,11.417),(29.614,8.919),(30.717,1.314)]):
+        walkway(p,[(x,d,) for a,b in zip(path,path[1:]) for t in (.0,.25,.5,.75)
+                   for x,d in ((a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t),)]+[path[-1]],.883,'Cobble III')
+    for x,d,r in ((26.217,2.119,.971),(28.814,3.317,1.043),(25.914,7.617,.917),(27.413,8.914,1.117),
+                  (29.917,5.216,.931),(32.017,3.914,1.081),(26.117,10.717,1.037),(29.014,13.217,1.134),
+                  (31.814,10.819,1.071),(26.316,14.917,1.012),(31.417,16.114,1.093),(28.317,17.014,.957)):
+        linden(p.child(x,d),rng.uniform(2.119,2.917),r,rng)
+    for x,d,lit in ((25.317,5.019,True),(28.217,6.913,True),(25.316,9.417,False),(29.217,10.316,False),
+                    (25.319,16.317,False)):
+        gaslight(p.child(x,d),1.213,False,lit)
+    for x,d in ((27.013,5.917),(28.917,7.313),(28.213,10.619)):
+        bench(p.child(x,d,.0,rng.uniform(-41.,37.)))
+    for i in range(16):
+        visitor(p.child(rng.uniform(25.017,30.014),rng.uniform(1.117,15.317),.0,rng.uniform(-177.,179.)),rng)
 
 
-def old_town():
-    rng = Random(1438)
-    back = Frame('Valley • orchards of Bałuty')
-    grid_mesh('Valley • northern streets',96,34,
-              lambda i,j: xyz((i-48)*.981,north-.031+1.836*j,
-                              grade((i-48)*.981,north-.031+1.836*j)-.049),
-              'Pavement')
-    for i in range(13):
-        d = north+2.019+i*3.719
-        district = District(('Wolborska' if i<3 else 'Valley • Stare Miasto')+' %d'%i,
-                            1379+i,.277+.035*i)
-        width = 35.794+d*.091
-        x = -width+rng.uniform(-.479,.763)
-        while x<width:
-            w,b = rng.uniform(2.317,3.73),rng.uniform(1.966,2.59)
-            u,v = x+.5*w,d+rng.uniform(-.138,.156)
-            x += w+rng.uniform(.231,.537)
-            if abs(u-11.117)<1.471+.5*w and abs(v-30.044)<3.113:
-                continue
-            h = rng.uniform(1.361,2.317)+.044*min(i,6)
-            z = grade(u,v)-.387
-            mat = rng.choice(('cream','stone','white','rose','sage','cream','redbrick'))
-            roof = rng.choice(('slate','tile','zinc','redtile','zinc','slate','slate'))
-            district.house(u,v,z,w-.139,b,h+.387,3,mat,roof,radians(rng.uniform(-7.,7.)),
-                           style=rng.choice(('hip','flat','gable','hip','gable')),
-                           rise=rng.uniform(.334,.674),bays=4,dormers=i<3 and rng.random()<.273,
-                           chimneys=rng.randint(1,2))
-            if rng.random()<.041 and abs(u)>15.74:
-                district.lantern(u,v,z+h+.211,rng.uniform(1.219,2.318),w*.214,
-                                 rng.choice(('cream','redbrick','white')),
-                                 rng.choice(('slate','copper')),dome=rng.random()<.43)
-            if rng.random()<.619:
-                p = back.child(u+.38*w,v-.376*b,z+h*.834)
-                for k in range(5):
-                    a = k*2.396
-                    r = rng.uniform(.313,.571)
-                    p.lump(.496*cos(a),.441*sin(a),.897-.119*k,r,r,1.061*r,
-                           'Lime leaf %d'%rng.randint(1,4),rng,n=5)
-    steeples()
+def heating_plant():
+    """EC-3: the boiler house, its two banded stacks and the cooling towers."""
+    b = city_parts()
+    wall = bd.facade('cfc8bb',.2,.24,pane=(.8,.4),frame='b9b3a8',lit=.3)
+    b.block(.0,.0,.55,3.2,1.1,1.5,wall)
+    b.block(-.7,.1,1.35,1.5,.95,1.1,'d9d2c5')
+    b.block(.9,.1,1.3,.9,.8,.5,'a9b2b8')
+    return b
 
 
-def lagiewniki():
-    """A broad wooded horizon behind the 19th-century red-brick skyline."""
-    tones = (('697c9b','5d6e87'),('475f76','34465e'),('415b47','394751'))
-    for j,(lit,shadow) in enumerate(tones):
-        name = 'Łagiewniki %d'%j
-        surface(name,lit,.816,texture=(shadow,(1.81,1.94,3.06),.057))
-        haze([name],17.,77.,.681-j*.081)
-        def vertex(i,k):
-            u = (i-361)*.101
-            t = k/13.
-            d = 83.631-j*6.797+t*8.953
-            opening = .893*exp(-((u+.16)*.163)**2)
-            ridge = .127*sin(.497*u+j*.813)+.214*cos(.187*u+.713*j)
-            forest = noise.fractal((u*.543,t*1.832,6.83*j),.839,2.097,4)
-            leaves = noise.fractal((u*3.617,4.378*t,3.841*j),.773,2.316,4)
-            py = 4.03-.371*j-opening+ridge+.196*forest+.097*leaves
-            py -= (1.-t)**1.672*3.641
-            dz = (py*(distance+d*cos(angle))-focus*d*sin(angle))/(focus*cos(angle)+py*sin(angle))
-            x = u*(distance+d*cos(angle)-dz*sin(angle))/focus
-            return xyz(x,d,target+dz)
-        hill = grid_mesh('Valley • '+name,722,13,vertex,name)
-        hill.visible_shadow = False
+def horizon():
+    """The camera looks due north. Zachodnia climbs past the palace to the twin spires of the Old
+    Town. Behind the mills lie the tenements of Bałuty, the heating plant EC-3 to the north-west,
+    the estates of Radogoszcz and the forest of Łagiewniki under the Łódź hills. The cathedral,
+    Piotrkowska and the towers of the centre are behind the viewer."""
+    town = bd.City('Bałuty',1423,start=10.,near=18.,far=93.,level=-.05,top=.405,turn=radians(turn),
+                   cell=(9.4,8.),storey=.58,pitch=.42,shrink=.36,haze=(.04,.44))
+    see = town.lens
+    def skyline(u, top, parts, angle=radians(turn), **look):
+        town.put(parts,*town.spot(u,top),angle,**look)
+    town.avenue([world(23.34,10.),world(23.34,18.),world(23.2,30.),world(22.,46.),world(21.6,64.),world(23.,88.)],2.9,trees=False)
+    x,d = town.spot(6.95,.4335)
+    town.put(bd.church(5.7,2,wall='brick',roof='slate',cap='slate',head='needle',clock=False),x,d,.42,
+             name='Wniebowzięcie NMP',flood=.3,haze=.1)
+    # Traffic where the avenue comes into view beyond the palace roof.
+    cars = city_parts()
+    for v,side,tone,l,h in ((37.,-1,'c23a2c',2.6,.62),(33.2,1,'e8dccb',.6,.26),(35.6,1,'33424f',.6,.26),(41.3,1,'b33c30',.6,.26),
+                            (44.,-1,'d9b23c',.6,.26),(47.6,1,'e8dccb',.6,.26),(49.3,-1,'4b6076',.6,.26),(54.,1,'c23a2c',2.4,.6)):
+        x,d = world(23.2-.075*(v-30.)+.42*side,v)
+        k = town.size(d)
+        cars.block(x,d,town.ground(x,d)+k*(.12+.5*h),.42*k,l*k,h*k,tone)
+        if h>.5:
+            cars.block(x,d,town.ground(x,d)+k*(.12+.72*h),.44*k,.94*l*k,.3*h*k,'cream')
+    cars = bd.veil(cars,.12).draw('Zachodnia • ruch',.0,.0,.0)
+    # EC-3 on Pojezierska.
+    skyline(-10.7,.4095,heating_plant(),name='EC-3 • kotłownia')
+    for u,h,steam in ((-7.6,2.9,2.6),(-9.15,2.9,2.2)):
+        skyline(u,.4092,bd.cooling_tower(h,steam=steam),name='EC-3 • chłodnia')
+    skyline(-6.65,.4086,bd.chimney(5.2),name='EC-3 • komin')
+    skyline(-10.2,.4082,bd.chimney(4.3),name='EC-3 • komin')
+    # Mill after mill: Drewnowska, Limanowskiego and the Biedermann works.
+    for u,top,bays,floors,side,stack in ((-18.6,.4475,11,4,1,5.),(-13.1,.4245,12,4,-1,3.6),(-3.4,.4195,10,3,-1,3.2),
+                                         (4.6,.4215,11,4,1,3.6),(13.2,.4385,10,4,-1,4.6),(18.6,.4265,11,4,1,3.9)):
+        x,d = town.spot(u,top)
+        k = town.size(d)
+        town.put(cotton_mill(bays,floors,4,k,tower=side,stack=stack*k*1.25),x,d,radians(turn),name='Fabryka')
+    # Prefabricated slabs of Żubardź and Radogoszcz in front of the woods.
+    estates = Random(1974)
+    for i in range(24):
+        u = -21.6+1.9*i+estates.uniform(-.5,.5)
+        if abs(u+8.6)<3.1 or abs(u-6.95)<1.2:
+            continue
+        skyline(u,estates.choice((.4068,.4076,.4088)),
+                bd.skyscraper(estates.uniform(1.5,2.5),estates.choice((1.,1.8,2.6)),.6,style='slab',podium=False,
+                              pitch=.16,storey=.16,tone=estates.choice(('efe9de','e8dfcf','f3eee5','e3cdb9','dadfe0'))),
+                radians(turn)+estates.choice((.0,.0,.5,-.4)),name=f'Radogoszcz {i+1}')
+    rng = Random(1865)
+    def kinds(x, d):
+        u,v = local(x,d)
+        if v < 29. and -36. < u < 20.:
+            return None
+        if abs(x*see.scale(d)-1.8) < 1.8:
+            return 'quarter'      # no second chimney over the one by the gate
+        if d < 46.:
+            return rng.choice(('quarter','quarter','quarter','quarter','industry','park'))
+        if d < 76.:
+            return rng.choice(('quarter','quarter','quarter','estate','industry','quarter','park'))
+        return rng.choice(('estate','villas','quarter','quarter','copse'))
+    def where(x, d):
+        u,v = local(x,d)
+        return v > 18.4
+    town.fill(kinds=kinds,where=where,leafy=.55,lit=.36,lamps=5,apron=.5,floors=(3,3,4,4),slabs=(4,5,5,8),rise=.24,
+              roof=('hip','gable','flat','hip'),
+              walls=('e8d3ae','d9b48c','b55c3f','efe4d0','c98a6c','a94f37','cfc3a6','bcc0aa'),
+              roofs=('59616f','717a86','a4553f','5b4d4e','8a8d90','5f8c7f','94503f'))
+    town.stats()
+    far = bd.hills('Wzniesienia Łódzkie',[(-34,.75),(-22,.95),(-13,.8),(-5,.9),(1,.85),(6,1.2),(11,1.65),(16,2.05),(20,1.9),
+                   (26,2.2),(34,1.9)],d=165.,foot=.4042,haze=.4,sky=.12,rugged=.2,seed=6)
+    woods = bd.hills('Las Łagiewnicki',[(-34,.8),(-24,.62),(-17,.75),(-9,.58),(-3,.95),(1.5,1.22),(6,1.12),(10,1.3),(15,1.5),
+             (20,1.25),(34,1.4)],d=126.,foot=.4045,haze=.22,sky=.06,rugged=.2,seed=3,canopy=.15)
+    for i,(u,h) in enumerate(((-18.6,3.4),(-16.2,3.2),(-14.2,3.3),(10.6,3.1),(13.2,3.4),(17.4,3.2))):
+        x,d,z = far.crest(u)
+        bd.put(bd.turbine(h,angle=.4+i*.7),f'Wiatrak {i+1}',x,d-.2,z-.15,.2,haze=.26,paint=True)
+    x,d,z = woods.slope(4.9,.5)
+    bd.put(bd.church(2.7,0,wall='white',roof='redtile',crossing='turret'),'Klasztor w Łagiewnikach',x,d-.4,z-.1,.9,
+           haze=.16,flood=.3,paint=True)
 
 
 def fountain():
@@ -1854,10 +1924,10 @@ group('13  •  Ogrodowa street')
 ogrodowa()
 group('14  •  The court')
 laneway()
-group('15  •  Northern streets')
-north_blocks()
-old_town()
-lagiewniki()
+group('15  •  Bałuty')
+finishing_works()
+zachodnia()
+horizon()
 group('16  •  Fountain gardens')
 garden()
 group('17  •  Workers’ housing')

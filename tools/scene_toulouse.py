@@ -2,9 +2,6 @@
 from math import atan2, cos, exp, hypot, pi, radians, sin, sqrt
 from random import Random
 
-from mathutils import noise
-
-from city_districts import District
 from country_homes import Frame, finish, haze, leaf
 from hillside import aim_camera, color, focus, foliage, key, moments
 
@@ -13,16 +10,28 @@ pitch, distance, target = 11.417, 211.473, 2.887
 angle = radians(pitch)
 aim_camera(xyz(0., -distance*cos(angle), target+distance*sin(angle)), pitch, 467.)
 sc['orbit_target'] = tuple(xyz(0., 0., target))
+import backdrop as bd
 origin, turn = (.0,3.811), -3.617
 cs, sn = cos(radians(turn)), sin(radians(turn))
 city = Frame('Saint-Cyprien', *origin, .0, turn)
 high = 1.391
 church = city.child(2.061,7.436,high,11.717,name='Saint-Joseph de La Grave')
-bridge = Frame('Pont Neuf',.834,-5.119,.0,-26.379)
 spans = (2.839,3.716,4.691,6.363,4.891,3.346,3.277)
 pier = 1.337
 half = .5*(sum(spans)+6*pier)
 bank = 1.126
+# Pont Neuf bears 75 degrees and the camera looks 228. The far end stands on the left
+# bank under the water tower, and the bridge comes ashore at the lower left.
+heel, bearing = (-4.3,4.54), 243.
+along = cos(radians(bearing)), sin(radians(bearing))
+
+
+def across(u, v=.0):
+    """Camera metres of a point u along and v downstream of the middle of the bridge."""
+    return heel[0]+(u+half)*along[0]-v*along[1], heel[1]+(u+half)*along[1]+v*along[0]
+
+
+bridge = Frame('Pont Neuf',*across(.0),.0,bearing)
 
 
 def world(x, d):
@@ -249,12 +258,12 @@ def garonne():
     bs.inputs['Metallic'].default_value = .259
     tree.nodes['Bump'].inputs['Distance'].default_value = .014
     def ripple(i,j):
-        x,d = (i-171)*.291,17.164-(538-j)*.259
+        x,d = (i-171)*.291,7.286-(224-j)*.259
         swell = .713*sin(.791*x+.519*d)+.617*cos(.913*x-.631*d)
         z = .0097*sin(1.076*x+3.781*d+swell)+.0061*cos(.947*x-5.894*d+.671*swell)
         z += .0036*sin(.694*x+9.418*d+swell)
         return xyz(x,d,z)
-    grid_mesh('Garonne',342,538,ripple,'Fjord')
+    grid_mesh('Garonne',342,224,ripple,'Fjord')
 
 
 def pediment(f,w,r,wall='Cornice',edge='Carved stone',trim=True):
@@ -339,7 +348,7 @@ def bench(f):
 
 
 def deck(x):
-    # The highest section is offset toward the higher, eastern bank.
+    # The highest section is offset toward the higher, eastern bank, the one near the viewer.
     r = (x-2.741)/(half+2.741)
     return high+max(.0,.947*(1.-r*r))
 
@@ -381,14 +390,16 @@ def span(x0,w,rng):
             tone = rng.choice(front) if i!=n//2 else 'Carved stone'
             border = [(u,p),(v,q),block1,block0]
             bridge.prism(border,d-.038+s*(.039 if i==n//2 else .019),.076,tone)
-        bridge.face([(u,-bank,p),(u,bank,p),(v,bank,q),(v,-bank,q)],'Vaults')
+        # The brick stops at the back of the voussoirs instead of lying on them.
+        e = bank-(.0 if i==n//2 else .0193)
+        bridge.face([(u,-e,p),(u,e,p),(v,e,q),(v,-e,q)],'Vaults')
     for i in (0,n):
         u,p = curve(i)
         bridge.face([(u,-bank,p),(u,bank,p),(u,bank,-.119),(u,-bank,-.119)],'Soubassement')
     if w>3.1:
         for s in (-1,1):
-            bridge.light('Ocre',(x+s*w*.336,-.928,.337),13.643,.431,
-                         'ff963b',(x+s*w*.106,-.763,rise))
+            bridge.light('Ocre',(x+s*w*.336,.928,.337),13.643,.431,
+                         'ff963b',(x+s*w*.106,.763,rise))
 
 
 def waterline(f,w,b,h,z,depth,material):
@@ -417,8 +428,8 @@ def flood_eye(x,rng):
     for i,((ax,az),(u,v)) in enumerate(vertices):
         (bx,bz),(p,q) = vertices[(i+1)%n]
         a,b = (r*u,z+r*v),(r*p,z+r*q)
-        f.face([(a[0],-bank,a[1]),(b[0],-bank,b[1]),
-                (b[0],bank,b[1]),(a[0],bank,a[1])],'Vaults')
+        e = bank-.0183
+        f.face([(a[0],-e,a[1]),(b[0],-e,b[1]),(b[0],e,b[1]),(a[0],e,a[1])],'Vaults')
         for s in (-1,1):
             d = s*bank
             points = [(a[0],d,a[1]),(ax,d,az),(bx,d,bz),(b[0],d,b[1])]
@@ -441,8 +452,8 @@ def flood_eye(x,rng):
         apex = (.0,s*bank,h+.291)
         for points in ((a,nose,apex),(nose,b,apex),(a,apex,b)):
             f.face(points if s<0 else points[::-1],'Breakwater')
-        if s<0 and x<half-3.:
-            f.light('Ouïe',(.0,-bank-1.037,h+.081),7.613,.393,'ffae62',(.0,-bank,z+.497))
+        if s>0:
+            f.light('Ouïe',(.0,bank+1.037,h+.081),7.613,.393,'ffae62',(.0,bank,z+.497))
 
 
 def crossing():
@@ -453,7 +464,8 @@ def crossing():
         if i!=6:
             flood_eye(x+w+.5*pier,rng)
         x += w+pier
-    for end,outside in ((-half,-26.37),(half,23.43)):
+    first,last = -half-.6,23.43
+    for end,outside in ((-half,first),(half,last)):
         a,b = sorted((end,outside))
         block(bridge,a,b,.0,bank*2.,deck(a)-.047,deck(b)-.047,2.831,'Brique foraine')
         block(bridge,a,b,.0,bank*2.+.046,.316,.316,.491,'Soubassement')
@@ -461,8 +473,8 @@ def crossing():
             d = side*(bank+.027)
             bridge.box(end+(.137 if end>0. else -.137),d,deck(end)*.5,
                        .291,.151,deck(end),'Breakwater')
-    a,b = -26.37,23.43
-    count = 49
+    a,b = first,last
+    count = 43
     for i in range(count):
         u,v = a+(b-a)*i/count,a+(b-a)*(i+1)/count
         l,h = deck(u)+.021,deck(v)+.021
@@ -476,14 +488,14 @@ def crossing():
                     block(bridge,u+.207,v-.227,.0,.029,deck(u+.207)+.037,
                           deck(v-.227)+.037,.013,'Pale courses')
                 mid = (u+v)*.5
-                bridge.box(mid,s*1.091,deck(mid)+.164,.157,.19,.184,'Cornice')
-                bridge.box(mid,s*1.091,deck(mid)+.267,.184,.214,.034,'Carved stone')
+                bridge.box(mid,s*1.091,deck(mid)+.164,.157,.207,.184,'Cornice')
+                bridge.box(mid,s*1.091,deck(mid)+.267,.184,.231,.034,'Carved stone')
     for j in range(9):
         x = -17.183+4.436*j
         for s in (-1,1):
-            lamp(bridge.child(x,s*.983,deck(x)+.067),.783,False,s==-1 and j%2==0)
+            lamp(bridge.child(x,s*.983,deck(x)+.067),.783,False,s==1 and j%2==0)
     for i in range(39):
-        x = rng.uniform(-19.731,18.561)
+        x = rng.uniform(-18.731,18.561)
         d = rng.choice((-1,1))*rng.uniform(.774,.875)
         visitor(bridge.child(x,d,deck(x)+.061,rng.uniform(-108.,101.)),rng,.241)
 
@@ -562,7 +574,7 @@ def chapel():
 
 def quays():
     # The riverbank joins the distant slope at a fixed world depth.
-    rear = [(x,(26.137-origin[1]-x*sn)/cs,high) for x in (56.,-56.)]
+    rear = [(x,9.6,high) for x in (56.,-56.)]
     # Bake the fountain paving onto its ground, including the circular
     # inlays that would obscure a separate chart of the bare pavement.
     road = city.child(name='Road bed')
@@ -655,17 +667,18 @@ def hospital_wing(f,w,b,h,n,roof,body,rng,center=False):
 
 
 def hotel_dieu():
+    """The old hospital stands in the river between the bridgehead and the dome."""
     rng = Random(1679)
-    f = city.child(-7.761,-.16,high,name='Hôtel-Dieu Saint-Jacques')
-    w,b,h = 10.973,2.297,2.237
+    f = city.child(.8,-.16,high,name='Hôtel-Dieu Saint-Jacques')
+    w,b,h = 6.9,2.297,2.237
     f.box(.0,1.1,-.714,w+.087,2.487,1.483,'Quay wall')
     f.box(.0,-.144,-.143,w+.061,.113,.127,'Sandstone')
     f.box(.0,-.173,-1.236,w+.129,.121,.316,'Soubassement')
-    for i in range(17):
-        sash(f.child(x=(i-8)*.611,d=-.15,z=-.627),
+    for i in range(11):
+        sash(f.child(x=(i-5)*.611,d=-.15,z=-.627),
              .197,.239,pane(rng),rng,'Carving',detail=False)
-    hospital_wing(f.child(d=b*.5),w,b,h,21,'Dark tile','Hôtel-Dieu',rng,True)
-    hospital_wing(f.child(-.014,5.881,.0,90.),7.463,2.261,2.161,12,
+    hospital_wing(f.child(d=b*.5),w,b,h,13,'Dark tile','Hôtel-Dieu',rng,True)
+    hospital_wing(f.child(.4,3.7,.0,90.),2.9,2.1,2.061,5,
                   'Maroon','Terre cuite',rng)
     # The flagged spur in the Garonne is the surviving pier of the old bridge.
     stump = f.child(.0,-.853,-high)
@@ -676,24 +689,21 @@ def hotel_dieu():
         x = (i-3)*.156
         z = rng.uniform(.031,.231)
         stump.box(x,.16,1.299+z*.5,.142,.447,z,'Breakwater')
-    left = city.child(-14.344,5.291,high,5.717,name='Cour du pèlerin')
-    hospital_wing(left,7.171,2.283,1.989,12,'Ochre tile','Gabare',rng)
-    right = city.child(-2.469,5.537,high,86.137,name='Cour du cèdre')
-    hospital_wing(right,5.613,2.317,1.923,9,'Clay','Gabare',rng)
 
 
 def hospice():
     rng = Random(1845)
-    f = city.child(2.134,2.893,high,name='Hospice de La Grave')
-    hospital_wing(f,5.877,1.95,1.59,10,'Russet tile','Hôtel-Dieu',rng)
-    wing = f.child(4.047,-.093,.0,90.)
+    f = city.child(7.3,2.893,high,name='Hospice de La Grave')
+    w = 4.2
+    hospital_wing(f,w,1.95,1.59,7,'Russet tile','Hôtel-Dieu',rng)
+    wing = f.child(.5*w+1.108,-.093,.0,90.)
     hospital_wing(wing,2.941,2.077,1.911,5,'Clay','Terre cuite',rng)
-    door = f.child(4.047,-1.579)
+    door = f.child(.5*w+1.108,-1.579)
     arch(door,.473,.547,.227,.069,'Sandstone','Walnut',deep=True)
     oculus(door.child(z=1.407),.151,.173,panes[4])
-    f.box(-3.18,-.031,.651,.417,1.866,1.321,'Terre cuite')
-    f.box(-3.18,-.031,1.327,.473,1.933,.114,'Clay')
-    for x in (-2.814,2.829):
+    f.box(-.5*w-.241,-.031,.651,.417,1.866,1.321,'Terre cuite')
+    f.box(-.5*w-.241,-.031,1.327,.473,1.933,.114,'Clay')
+    for x in (-.5*w+.124,.5*w-.11):
         f.box(x,-1.031,.719,.159,.144,1.419,'Gabare')
     path = f.child(.0,-1.471)
     for i in range(4):
@@ -702,9 +712,17 @@ def hospice():
 
 def clocher():
     """Saint-Nicolas, with the twin mitre arches of the octagonal belfry."""
-    f = city.child(-10.852,9.849,high,10.49,name='Église Saint-Nicolas')
+    f = city.child(-2.3,13.1,high,10.49,name='Église Saint-Nicolas')
     f.box(.0,2.361,1.317,2.771,5.261,2.661,'Toulouse brick')
     hip(f.child(d=2.361,z=2.648),2.951,5.441,.497,'Maroon')
+    for side in (-1,1):
+        wall = f.child(1.3855*side,2.361,.0,90.*side)
+        for i in range(5):
+            wall.box((i-2)*1.227,-.087,1.147,.187,.231,2.327,'Gabare')
+            if i<4:
+                arch(wall.child((i-1.5)*1.227,-.007,.697),.317,.947,.361,.053,'Buff',
+                     panes[(2*i+1)%7],pointed=True)
+        arch(f.child(1.157*side,-.277,.697),.211,.947,.297,.047,'Buff',panes[4],pointed=True)
     f.box(.0,.0,1.522,1.847,1.844,3.061,'Terre cuite')
     for s in (-1,1):
         f.box(.832*s,-.914,1.489,.187,.167,2.978,'Toulouse brick')
@@ -732,11 +750,14 @@ def clocher():
                     p.box(.0,-.024,.204,.131,.014,.113,'Gilt')
     profile(f,[(4.793,.957),(4.847,.961),(5.371,.109),(5.391,.046)],'Dark tile',8,pi/8,True)
     finial(f.child(z=5.387),.044,.23)
+    for s in (-1,1):
+        f.light('Clocher',(1.137*s,-2.314,2.217),8.713,.337,'ffb463',(.231*s,-.871,4.317))
 
 
 def plane(f,h,r,rng,close=False):
     """Forked platanes with light, mottled bark and sunlit edges."""
     crown = f.child(name='Crown clusters • Garonne')
+    first = len(crown.parts.faces)
     bark = rng.choice(('Plane tree','Trunk','Plane tree'))
     lean = (rng.uniform(-.16,.179),rng.uniform(-.108,.119),h*.446)
     f.tube((.0,.0,-.094),lean,.041*h,bark,.027*h,n=7)
@@ -780,10 +801,12 @@ def plane(f,h,r,rng,close=False):
                 paint = 'Plane leaf %d'%shade
                 crown.lump(*p,v,1.11*v,.88*v,paint,detail,n=5,bands=2)
                 leaf(crown,p,v,.481*v,q,.393*v,paint)
+    crown.finish_crown(first)
 
 
 def poplar(f,h,r,rng):
     crown = f.child(name='Crown clusters • Garonne')
+    first = len(crown.parts.faces)
     u,v = rng.uniform(-.139,.121),rng.uniform(-.109,.103)
     fork = (.293*u,.293*v,h*.271)
     f.tube((.0,.0,-.046),fork,h*.017,'Trunk',.014*h,n=6)
@@ -801,155 +824,246 @@ def poplar(f,h,r,rng):
         tone = min(6,high+int(3.536*t)+rng.randint(0,2))
         mat = 'Poplar leaf %d'%tone
         crown.spray(x,d,z,w*.939,w*.87,h*(.116+.061*s),mat,rng)
+    crown.finish_crown(first)
 
 
 def cours():
     rng = Random(1852)
     f = city.child(z=high,name='Quai de l’Exil-Républicain')
-    for x,h,r in ((-1.419,2.616,.397),(-.86,2.976,.419),
-                  (4.517,2.904,.347),(5.031,2.37,.352),
-                  (7.17,2.861,.407),(8.06,3.157,.351),(9.113,2.547,.343),
-                  (-14.447,3.007,.537),(-13.649,2.74,.477)):
+    for x,h,r in ((4.571,2.616,.397),(5.013,2.976,.379),
+                  (6.217,2.904,.347),(6.731,2.37,.352),
+                  (8.57,2.861,.407),(9.36,3.157,.351),(10.413,2.547,.343)):
         poplar(f.child(x,.356+rng.uniform(.0,.267)),h,r,rng)
-    for x,d,h,r in ((-5.643,3.437,3.643,1.144),(-4.871,3.95,3.581,1.021),
-                    (-12.419,3.057,3.391,1.14),(-14.619,2.484,2.909,.996),
-                    (-17.011,3.041,2.517,1.137),(-5.843,6.011,2.917,.969),
-                    (-4.746,7.547,3.211,1.198),(-12.781,7.293,2.937,.973),
-                    (10.387,1.017,2.347,.98),(11.867,1.221,2.819,1.117)):
+    for x,d,h,r in ((11.187,1.017,2.347,.98),(12.567,1.221,2.819,1.117)):
         plane(f.child(x,d),h,r,rng)
-    f.box(10.174,-.031,.09,24.133,.144,.196,'Quay wall')
-    f.box(10.174,-.031,.207,24.167,.173,.059,'Pale courses')
-    for i in range(8):
-        x = i*2.951-.131
+    # Cours Dillon: planes in two rows above the river, upstream of the bridge.
+    for i in range(17):
+        x = -7.971-1.113*i
+        plane(f.child(x+rng.uniform(-.191,.187),(.947 if i%2 else 2.963)+rng.uniform(-.173,.206)),
+              rng.uniform(1.917,2.731),rng.uniform(.791,1.117),rng)
+    for a,b in ((-41.,-5.78),(-3.44,-2.67),(4.28,41.)):
+        f.box(.5*(a+b),-.031,.09,b-a,.144,.196,'Quay wall')
+        f.box(.5*(a+b),-.031,.207,b-a,.173,.059,'Pale courses')
+    for i in range(10):
+        x = i*2.737+5.531
         lamp(f.child(x,.096),.671,False,i<5)
-        if i!=1:
-            bench(f.child(x+.637,.161))
-    for j in range(28):
-        x = rng.uniform(-.891,19.681)
+        bench(f.child(x+.637,.161))
+    for i in range(12):
+        x = -7.017-2.619*i
+        lamp(f.child(x,.096),.671,False,i<3)
+        if i%2:
+            bench(f.child(x-.761,.161))
+    for j in range(41):
+        x = rng.uniform(4.891,19.681) if j<25 else rng.uniform(-22.7,-6.4)
         visitor(f.child(x,rng.uniform(.853,1.171),.0,rng.uniform(-97.,117.)),rng,.234)
 
 
-def elevation(py,d):
-    """Convert a desired skyline elevation into the level of the distant land."""
-    return target+(py*(distance+d*cos(angle))-focus*d*sin(angle))/(
-        focus*cos(angle)+py*sin(angle))
+def rive(x,d):
+    """Depth behind the quay wall, whatever the turn of the far bank."""
+    return cs*(d-origin[1])-sn*(x-origin[0])
 
 
-def grade(x,d):
-    start = 26.137
-    t = min(1.,max(.0,(d-start)/36.))
-    k = focus/(distance+start*cos(angle)-(high-target)*sin(angle))
-    low = ((high-target)*cos(angle)+start*sin(angle))*k
-    u = x*focus/(distance+d*cos(angle))
-    p = .869+.191*sin(.441*u+.089*d)-.324*exp(-((u-1.836)*.217)**2)
-    py = (1.-t)*low+t*p
-    return elevation(py,d)+t*(.141*sin(.69*x+.917*d)+.123*cos(.71*x-.47*d))
+def clocher_mur(h,wall='c0705a'):
+    """A Toulousain parish church: the front is one tall gable, pierced for its bells."""
+    b = city_parts()
+    w,t = .4*h,.12*h
+    outline = [(-w/2,0),(w/2,0),(w/2,.78*h),(.31*w,.8*h),(.31*w,.92*h),(0,h),(-.31*w,.92*h),(-.31*w,.8*h),(-w/2,.78*h)]
+    n = len(outline)
+    b.add([(x,y,z) for y in (-t/2,t/2) for x,z in outline],
+          [tuple(range(n)),tuple(range(2*n-1,n-1,-1))]+[(i+n,(i+1)%n+n,(i+1)%n,i) for i in range(n)],wall)
+    for x,z,q in ((-.24*w,.58*h,.14*h),(.24*w,.58*h,.14*h),(0,.79*h,.12*h)):
+        for a in (.0,pi):
+            bd._pane(b,.0,.0,a,.51*t,x if a==0 else -x,z,.2*w,q,'smoke',steps=3)
+    b.block(.0,.0,.47*h,1.1*w,1.2*t,.03*h,'ead2ac')
+    b.block(.0,.62*h,.16*h,1.02*w,1.2*h,.32*h,'cf7a5b')
+    b.add([(s*.56*w,y,.32*h) for y in (.03*h,1.24*h) for s in (-1,1)]+[(.0,y,.42*h) for y in (.03*h,1.24*h)],
+          [(1,3,5,4),(2,0,4,5),(0,1,4),(3,2,5)],'c4694c')
+    return b
+
+
+def beluga(l):
+    """The whale-backed freighter that carries wings and fuselages between the plants."""
+    b = city_parts()
+    white,blue = 'f6f3ec','2f5f9c'
+    def body(rows,mat,n=12):
+        vs = [(x*l,q*l*cos(k*2*pi/n),z*l+q*l*sin(k*2*pi/n)) for x,z,q in rows for k in range(n)]
+        b.add(vs,[(i*n+k,i*n+n+k,i*n+n+(k+1)%n,i*n+(k+1)%n) for i in range(len(rows)-1) for k in range(n)],mat)
+    def fin(outline,t):
+        n = len(outline)
+        b.add([(x*l,y,z*l) for y in (-t*l,t*l) for x,z in outline],
+              [tuple(range(n)),tuple(range(2*n-1,n-1,-1))]+[(i+n,(i+1)%n+n,(i+1)%n,i) for i in range(n)],blue)
+    def wing(points):
+        b.add([tuple(l*q for q in p) for p in points],[(0,1,2,3),(3,2,1,0)],'c3cbd3')
+    body([(-.5,.078,.008),(-.47,.08,.026),(-.41,.084,.041),(-.3,.086,.046),(.2,.086,.046),(.36,.11,.03),(.5,.132,.01)],white)
+    body([(-.4,.11,.01),(-.36,.128,.05),(-.28,.146,.072),(-.16,.15,.077),(.08,.15,.077),(.22,.138,.054),(.33,.124,.02)],white)
+    fin(((.31,.13),(.47,.13),(.52,.33),(.44,.33)),.006)
+    for s in (-1,1):
+        b.block(-.462*l,s*.018*l,.092*l,.028*l,.02*l,.014*l,'smoke')
+        wing(((-.1,s*.04,.07),(.07,s*.04,.07),(.2,s*.45,.1),(.14,s*.45,.1)))
+        wing(((.4,s*.01,.15),(.5,s*.01,.15),(.55,s*.16,.16),(.5,s*.16,.16)))
+        b.tube((-.1*l,s*.15*l,.05*l),(.0,s*.15*l,.05*l),.026*l,blue,n=8)
+        b.vertical(.03*l,s*.04*l,0,.06*l,.011*l,'smoke',n=5)
+    b.vertical(-.38*l,0,0,.06*l,.009*l,'smoke',n=5)
+    return b
+
+
+def hangar(w,l,h):
+    """An assembly hall with a low vault and a blue band over its sliding doors."""
+    b = city_parts()
+    b.block(.0,.0,.36*h,w,l,.72*h,'e6e8ea')
+    vs = [(.5*w*cos(k*pi/8),y,.72*h+.28*h*sin(k*pi/8)) for y in (-l/2,l/2) for k in range(9)]
+    b.add(vs,[tuple(range(9)),tuple(range(17,8,-1))]+[(k,k+9,k+10,k+1) for k in range(8)],'cdd3d8')
+    b.block(.0,-.5*l,.66*h,1.002*w,.02*h,.1*h,'2f5f9c')
+    for i in range(6):
+        b.block((i-2.5)*w*.158,-.503*l,.29*h,.15*w,.02*h,.56*h,'9fb0bd' if i%2 else 'honey')
+    return b
+
+
+garonne_amont = ((-80.,13.),(-52.,21.),(-38.,30.),(-31.,41.),(-27.4,54.),(-26.8,62.),(-26.6,68.),(-28.6,86.),(-33.,104.),(-42.,124.))
+
+
+def suburbs(x):
+    """Where the houses end. Sunflowers reach into the town on both sides of the dome."""
+    return 61.-11.*exp(-((x+4.6)/3.6)**2)-13.*exp(-((x-10.8)/3.8)**2)
+
+
+def plaine():
+    """The left bank from the roofs of Saint-Cyprien to the terraces of the Garonne."""
+    for x,d,w,l,a in ((.8,1.,7.3,2.6,0.),(1.2,3.6,2.6,3.4,0.),(7.3,2.9,5.2,2.4,0.),(10.51,2.8,2.6,3.5,0.),
+                      (2.06,7.44,5.2,5.2,0.),(-2.3,13.1,2.6,2.6,10.5),(-2.73,15.42,3.4,6.,10.5),(-5.1,6.6,2.9,2.9,0.)):
+        town.reserve(*world(x,d),w,l,radians(turn+a))
+    # The Garonne comes round the foot of Pech David, past the island with the stadium.
+    town.river(garonne_amont[:6],8.6)
+    town.island(-27.6,57.,4.8,21.,.06,trees=18)
+    town.reserve(-28.,49.4,6.,8.)
+    # Avenues fan out over the plane trees of the boulevard that closes the old suburb.
+    town.avenue([(27.,17.),(12.,22.),(-8.,28.),(-21.,32.)],1.9)
+    town.avenue([(-4.4,13.2),(-4.5,24.),(-3.2,48.),(-1.4,66.)],1.7)
+    town.avenue([(8.6,12.4),(12.,30.),(15.6,50.),(18.6,64.)],1.6)
+    town.avenue([(-15.,14.),(-15.6,30.),(-17.4,48.),(-19.6,64.)],1.4)
+
+    def skyline(u,top,parts,a=.3,**look):
+        town.put(parts,*town.spot(u,top),a,**look)
+    def slab(h,w,l,tone='e3cdb0'):
+        return bd.skyscraper(h,w,l,style='slab',tone=tone,pitch=.15,storey=.17,podium=False)
+    town.put(bd.stadium(4.4,3.6,1.1,masts=4,tone='e9e4da'),-27.7,55.,.1,name='Stadium',flood=.4)
+    # Le Mirail: long blocks that meet three by three.
+    for u,top,h,a in ((-11.2,.4222,1.7,.3),(-8.9,.4206,1.9,.95),(-4.9,.4212,1.9,.1),(-2.6,.4196,1.6,.7)):
+        x,d = town.spot(u,top)
+        for k,w in enumerate((2.9,2.5,2.1)):
+            q = a+k*2.094
+            town.put(slab(h-.22*k,w,.45),x+.54*w*cos(q),d+.54*w*sin(q),q,name='Le Mirail',clear=.1)
+    # The bar of Les Arènes, 230 m long, towers over its neighbours.
+    for i in range(4):
+        skyline(11.9+.86*i,.4262-.0004*i,slab(2.3-.1*(i%2),1.5,.6,'e8d6c0'),.16-.1*(i%2),name='Le Cristal')
+    for u,top,a in ((-12.6,.4334,.35),(6.1,.4329,.5),(9.6,.4262,-.3)):
+        skyline(u,top,clocher_mur(2.3),a,name='Clocher-mur',flood=.12)
+    skyline(20.8,.4157,hangar(5.6,4.,1.6),.16,name='Airbus')
+    skyline(17.5,.4212,beluga(4.6),.2,name='Beluga',haze=.1)
+    draw = Random(1911)
+    def field(x,d):
+        return x<-19. and d<50. or x*town.lens.scale(d)>13. and d>33.
+    # Open lawns: no hedges on the airfield, few trees on the river meadow.
+    plant = town.tree
+    town.tree = lambda x,d,r,z=None: None if field(x,d) and (x>0. or draw.random()<.5) else plant(x,d,r,z)
+    def quarters(x,d):
+        if field(x,d):
+            return 'field'
+        if d<33.-.2*x:
+            return 'square' if draw.random()<.07 else 'old'
+        return draw.choice(('quarter','quarter','quarter','old','villas','park') if d<50. else
+                           ('quarter','villas','villas','park'))
+    town.fill(quarters,where=lambda x,d: rive(x,d)>6.7 and d<suburbs(x),floors=(2,3,3,4),roof=('hip','gable','hip'),
+              old=('gable','hip','gable'),rise=.2,walls=('d98f6e','cf7a5b','e6b28c','f0d9b6','dc9b7d','efe0c8','c46f52'),
+              roofs=('c4674a','b3573f','cf7a58','a9523c','d08a68'),trees=('55703a','71893f','466234','8a9a4c'),
+              leafy=.75,cypress=.05,pines=.04,crops=('8d9c53','809350','9aa25a'),lamps=7,apron=.3,lit=.42,glow=.8)
+    town.stats()
+
+
+def sunflowers():
+    """Fields and poplars as far as the first hills, painted on the sky."""
+    land = bd.City('Plaine de la Garonne',1927,near=46.,far=123.,level=0.,top=skyfoot,turn=.3,shrink=.42,cell=(7.4,6.6),
+                   storey=.36,pitch=.28,street=.07,warp=.24,haze=(.03,.24),paint=46.)
+    land.base = town.base
+    land.river(garonne_amont[5:],8.6,trees=False)
+    land.spark = lambda *place: None
+    # Nothing painted may stand in front of the modelled hangars.
+    plant = land.tree
+    land.tree = lambda x,d,r,z=None: None if d<84. and x*land.lens.scale(d)>12. else plant(x,d,r,z)
+    draw = Random(1927)
+    ground = [(x,d,town.base(d)-.5) for d in range(46,128,3) for x in (-90.,90.)]
+    mesh('Valley • Plaine',[xyz(*p) for p in ground],[(2*i,2*i+1,2*i+3,2*i+2) for i in range(len(ground)//2-1)],
+         bd._matter('94a05a',land.haze,land.sky))
+    land.fill(lambda x,d: draw.choices(('field','copse','villas'),(.93,.04,.03 if d>84. else .0))[0],where=lambda x,d: d>suburbs(x),
+              crops=('f6b013','f3b81c','e3c065','7f9a48','f8b80f','a9ad58','f0ac1a'),paving='9a9c62',lawn='8a9a54',
+              walls=('e6c3a0','d99a7a'),roofs=('c4674a','b3573f'),trees=('55733c','6f8a42','7f9448'),cypress=.85,
+              leafy=.35,lamps=0,glow=.05)
 
 
 def pyrenees():
-    """A few snow gullies far beyond the gently rolling Garonne plain."""
-    mat = surface('Pyrénées', '96add0', .829)
-    tree = mat.node_tree
-    tint = tree.nodes.new('ShaderNodeMixRGB')
-    tint.inputs[1].default_value = color('7b9aca')
-    tint.inputs[2].default_value = color('f7edee',1.19)
-    attr = tree.nodes.new('ShaderNodeAttribute')
-    attr.attribute_name = 'Snow pockets'
-    tree.links.new(attr.outputs['Fac'],tint.inputs[0])
-    tree.links.new(tint.outputs[0],tree.nodes['Principled BSDF'].inputs['Base Color'])
-    surface('Coteaux','668196',.821,texture=('495a81',(.491,.366,.427),.101))
-    surface('Bois','708158',.869,texture=('3e673d',(.671,.371,.649),.126))
-    haze(['Pyrénées'],93.,166.,.501)
-    haze(['Coteaux'],74.,114.,.482)
-    haze(['Bois'],21.,86.,.419)
-    for i,name,dist,level,n,m in ((0,'Bois',84.,3.734,451,16),
-                                  (1,'Coteaux',119.,4.257,592,16),
-                                  (2,'Pyrénées',168.,4.566,827,24)):
-        cover = []
-        def fold(a,b):
-            u = (a/n-.5)*74.
-            t = 1.-b/m
-            d = dist-17.761*t+1.743*sin(u*.514+1.091*t)
-            v = u+.41*sin(4.*t+u*.491)+1.161*t
-            broad = .373*sin(.37*v+i*.78)+.218*cos(.894*v-i*1.37)
-            notch = exp(-((u-1.671)*.283)**2)
-            crag = noise.fractal((v*1.791,3.49*t,3.37*i),.84,2.174,4)
-            grain = noise.noise((v*8.144,9.601*t,1.754*i))
-            shape = broad+(.197 if i<2 else .359)*crag+.114*grain
-            py = level-.781*notch+shape*(1.-.563*notch)-1.731*t-3.174*t*t
-            if i==2:
-                peak = max(h-.47*abs(v-x) for x,h in (
-                    (-26.77,.67),(-20.41,.59),(-17.39,.47),(-13.95,.74),(-11.35,.56),
-                    (-6.731,.58),(-4.139,.81),(-2.093,.74),(.0,.29),(2.437,.24),
-                    (5.871,.67),(7.421,.88),(11.173,.51),(19.381,.93),(21.814,.74)))
-                py += .741*max(.0,peak)
-                cover.append(min(1.,max(.0,3.127*(py-4.71+.333*crag-.162*grain))))
-            z = elevation(py,d)
-            x = u*(distance+d*cos(angle)-(z-target)*sin(angle))/focus
-            return xyz(x,d,z)
-        ridge = grid_mesh('Valley • %s'%name,n,m,fold,name)
-        if i==2:
-            ridge.data.attributes.new('Snow pockets','FLOAT','POINT').data.foreach_set('value',cover)
-        ridge.visible_shadow = ridge.visible_diffuse = ridge.visible_glossy = False
+    """The chain from Mont Valier to the Ossau as Toulouse sees it, by bearing and apparent height."""
+    chain = ((181.5,1.23),(197.9,1.29),(204.7,1.22),(210.8,1.03),(216.6,.95),(218.2,.88),(221.,.82),(228.5,.61),
+             (229.8,.78),(231.9,.72),(239.6,.47),(241.7,.3),(248.1,.04))
+    bd.mountains('Pyrénées',bd.panorama([(b,a,1.) for b,a in chain],228.,tall=3.),d=208.,foot=skyfoot-.001,haze=.36,
+                 sky=.1,snow=1.25,treeline=.34,rugged=.95,seed=9)
+    midi = bd.mountains('Pic du Midi',[(-34,-2),(1.4,-1),(2.6,.2),(3.4,.75),(4.1,1.),(4.7,1.3),(5.4,2.),(6.,1.5),(6.7,1.15),
+                                       (7.5,.75),(8.4,.5),(9.6,.2),(11,-1),(34,-2)],d=198.,foot=skyfoot-.001,haze=.3,
+                        sky=.08,snow=1.05,treeline=.36,rugged=1.,seed=3,detail=.8)
+    x,d,z = midi.crest(5.4)
+    b = city_parts()
+    b.block(x-.1,d,z+.05,.9,.4,.22,'e7e2d8')
+    b.vertical(x+.32,d,z,z+1.1,.045,'d8d4cc',n=5)
+    b.block(x+.32,d-.06,z+1.1,.1,.1,.1,bd._spark('ff8a5a',6.))
+    bd.put(b,'Observatoire',.0,.0,.0,haze=.24,paint=True)
+    bd.hills('Comminges',[(-34,.3),(-26,.4),(-19,.26),(-13,.36),(-8,.22),(-3,.32),(2,.2),(7,.3),(11,.46),(15,.72),
+                          (19,.62),(24,.9),(34,.7)],d=172.,foot=skyfoot,haze=.34,sky=.08,woods=('5a7560','8f9c66'),
+             seed=6,lights=40,detail=.8)
 
 
-def faubourgs():
-    rng = Random(1208)
-    def bank(i,j):
-        x,d = (i-87)*.871,26.129+j*.941
-        return xyz(x,d,grade(x,d))
-    grid_mesh('Valley • Plaine de la Garonne',174,84,bank,'Bois')
-    far = Frame('Valley • Coteaux')
-    for j in range(9):
-        dist = 29.477+4.711*j
-        block = District('Valley • Faubourgs %d'%j,1684+j,.366+j*.043)
-        x = -59.441+rng.uniform(-1.814,1.771)
-        while x<59.:
-            w = rng.uniform(1.373,3.677)
-            b = rng.uniform(1.474,2.394)
-            u,d = x+.5*w,dist+rng.uniform(-.473,.563)
-            x += w+rng.uniform(.391,1.117)
-            z = grade(u,d)-.861
-            h = rng.uniform(1.474,2.514)
-            style = rng.choice(('hip','gable','gable','hip'))
-            wall = rng.choice(('cream','rose','ochre','brick','sandstone','white'))
-            roof = rng.choice(('tile','redtile','tile','redtile','zinc'))
-            block.house(u,d,z,w,b,h,3,wall,roof,rng.uniform(-.244,.171),
-                        style=style,rise=rng.uniform(.377,.761),bays=max(3,round(w*1.66)),
-                        chimneys=rng.randint(0,1),dormers=False)
-            if rng.random()<.713:
-                p = far.child(x-.27,d,grade(x,d))
-                for k in range(5):
-                    a = k*2.399
-                    r = rng.uniform(.394,.776)
-                    p.lump(.46*cos(a),.46*sin(a),1.776-.187*k,r,r,r,
-                           'Plane leaf %d'%rng.randint(1,5),rng,n=5)
-        for u in (-47.43,-32.771,21.364,40.17):
-            if j not in (2,6):
-                continue
-            q = u+rng.uniform(-6.133,5.913)
-            z = grade(q,dist)
-            block.lantern(q,dist,z,4.014,.637,'brick','tile',dome=False)
-    town = District('Moulins • Saint-Cyprien',1367,.226)
-    for j,start in enumerate((12.413,15.597,18.741,21.939)):
-        x = -41.871
-        while x<41.:
-            w,b = rng.uniform(1.643,3.539),rng.uniform(1.449,2.391)
-            u = x+.5*w
-            v = start+rng.uniform(-.206,.233)
-            x += w+rng.uniform(.176,.391)
-            bx,d = world(u,v)
-            if d>24.797 or (j<=1 and -13.861<u<-8.067):
-                continue
-            h = rng.uniform(1.674,2.48)
-            if abs(bx-2.11)<3.036 or abs(bx+9.968)<2.131:
-                h -= .317
-            a = rng.uniform(-.071,.076)
-            wall = rng.choice(('cream','ochre','brick','rose','sandstone','ochre'))
-            roof = rng.choice(('tile','tile','redtile','redtile','zinc'))
-            town.house(bx,d,high,w,b,h,3,wall,roof,radians(turn)+a,
-                       style=rng.choice(('hip','gable','hip')),bays=max(3,round(1.9*w)),
-                       rise=rng.uniform(.362,.614),chimneys=rng.randint(0,2),dormers=False)
+def pech_david():
+    """The bluff over the Garonne, with the hospital, the mast and the cable car down to the river."""
+    hill = bd.hills('Pech David',[(-34,2.5),(-28,2.7),(-23.5,2.45),(-20.4,2.3),(-18.,1.7),(-16.4,.8),(-15.2,.1),(-14.,-1.),
+                                  (34,-2)],d=112.,foot=.416,haze=.2,seed=5,rugged=.35,lights=60,spread=5.,
+                    detail=.8)
+    for u,w,h in ((-22.6,3.4,1.5),(-21.2,1.5,2.),(-24.2,2.2,1.2)):
+        bd.put(bd.skyscraper(h,w,.8,style='slab',tone='ece5d8',pitch=.16,storey=.18,podium=False),
+               'CHU Rangueil',*hill.crest(u),.1,haze=.18,paint=True)
+    x,d,z = hill.crest(-26.4)
+    bd.put(bd.tv_tower(3.4,lattice=True),'Tour TDF',x,d,z,haze=.2,paint=True)
+    b = city_parts()
+    steel,cable = 'e8e6e1','5d6470'
+    lens = town.lens
+    way = []
+    for u,top,h in ((-19.6,None,.9),(-16.9,.4095,2.6),(-14.6,.4135,2.6),(-12.2,.4155,.9)):
+        if top is None:
+            p = hill.crest(u)
+        else:
+            q = 108.
+            p = lens.at(u,top,q)
+            p = p[0],q,p[1]
+        way.append((p[0],p[1]-.3,p[2]+h))
+        if h>1.:
+            for s in (-1,1):
+                b.tube((p[0]+.3*s,p[1]-.3,p[2]-.4),(p[0],p[1]-.3,p[2]+h),.09,steel,n=5)
+            b.block(p[0],p[1]-.3,p[2]+h,.9,.3,.14,steel)
+        else:
+            b.block(p[0],p[1],p[2]+.4,1.9,1.2,.9,steel)
+            b.block(p[0],p[1]-.62,p[2]+.45,1.6,.04,.4,'honey')
+    for (x0,d0,z0),(x1,d1,z1) in zip(way,way[1:]):
+        def at(t):
+            return x0+(x1-x0)*t,d0+(d1-d0)*t,z0+(z1-z0)*t-1.1*t*(1-t)
+        for k in range(8):
+            b.tube(at(k/8),at((k+1)/8),.035,cable,n=3)
+        for t in (.28,.68):
+            x,d,z = at(t)
+            b.block(x,d,z-.36,.42,.4,.42,'c8372d' if t<.5 else 'f4f1ea')
+            b.block(x,d-.21,z-.32,.34,.02,.18,'smoke')
+    bd.put(b,'Téléo',.0,.0,.0,haze=.12,paint=True)
+
+
+skyfoot = .404
+town = bd.City('Saint-Cyprien',1208,start=10.2,near=13.,far=125.,level=high-.03,top=skyfoot,turn=-.2,shrink=.27,
+               cell=(7.8,6.8),storey=.55,pitch=.4,haze=(.03,.4))
 
 
 def maison(f,w,b,h,n,tone,roof,rng,close=True,rear=False):
@@ -1003,7 +1117,7 @@ def maison(f,w,b,h,n,tone,roof,rng,close=True,rear=False):
 
 def water_tower():
     """The round brick Château d’Eau by the western bridgehead."""
-    f = city.child(-23.893,5.341,high,name='Château d’Eau')
+    f = city.child(-5.1,6.6,high,name='Château d’Eau')
     r = 1.066
     profile(f,[(.0,r+.186),(.326,r+.186),(.39,r),(3.141,r),(3.241,r+.157),
                (3.287,r+.157),(3.34,r+.067),(3.987,r+.067),(4.117,r+.14)],
@@ -1019,14 +1133,15 @@ def water_tower():
     profile(f,[(4.114,r+.181),(4.183,r+.19),(4.666,.139),(4.763,.077)],
             'Dark tile',24,0.,True)
     f.lump(.0,.0,4.746,.077,.077,.084,'Old copper',n=8)
+    for s in (-1,1):
+        f.light('Château d’Eau',(1.291*s,-2.713,.291),11.317,.361,'ffb05a',(.257*s,-.961,2.671))
 
 
 def pink_city():
     rng = Random(1849)
     tones = ('Terre cuite','Ochre wash','Gabare','Toulouse brick','Hôtel-Dieu','Rose','Butter')
     roofs = ('Ochre tile','Dark tile','Maroon','Russet tile','Clay')
-    for a,b,row in ((7.537,39.,4.13),(5.141,39.,8.377),(-40.5,-26.,4.414),
-                    (-40.5,-13.161,8.777),(-21.659,-18.366,4.876),(-5.63,-.633,9.563)):
+    for a,b,row in ((11.757,39.,4.13),(-40.5,-7.8,4.876)):
         x = a
         while x<b-.11:
             width = min(rng.uniform(2.24,3.963),b-x)
@@ -1034,14 +1149,10 @@ def pink_city():
                 break
             d = row+rng.uniform(-.384,.417)
             n = rng.choice((3,3,3,4))
-            if a==-5.63:
-                n = 2
             h = n*rng.uniform(.677,.861)
             depth = rng.uniform(2.109,2.683)
-            if a==-5.63:
-                depth = 1.843
             u = x+width*.5
-            detail = row<6. and abs(u)<29.
+            detail = abs(u)<29.
             f = city.child(u,d,high,rng.uniform(-1.13,1.66),name='Saint-Cyprien • Maisons')
             maison(f,width,depth,h,n,rng.choice(tones),rng.choice(roofs),rng,detail)
             x += width+rng.uniform(.149,.319)
@@ -1050,18 +1161,22 @@ def pink_city():
         x = 13.961+i*1.413
         plane(city.child(x,rng.uniform(.491,1.117),high),rng.uniform(1.631,2.619),
               rng.uniform(.537,.963),rng)
-    for i in range(10):
-        x = -38.867+1.381*i
+    for i in range(9):
+        x = -38.867+1.481*i
         plane(city.child(x,rng.uniform(.671,1.776),high),rng.uniform(1.491,2.631),
               rng.uniform(.571,1.176),rng)
 
 
+# The quay of the Daurade is square to the bridge and drops away to the right.
+ashore = 19.7
+shoreline = (across(ashore,-37.7),across(ashore,31.6),(15.217,-46.893),(25.391,-48.217),(54.,-49.614))
+overpass = across(ashore,-1.17)[0],across(ashore,1.17)[0]
+landings = (-13.5,-1),(-8.,1)
+
+
 def route(x):
-    """Follow the inner bank through the east bridgehead."""
-    nodes = ((-54.,-49.846),(-26.31,-45.473),(-17.991,-44.611),(-3.617,-46.771),
-             (5.091,-41.513),(9.716,-32.174),(14.393,-21.89),
-             (22.391,-5.764),(31.426,-4.714),(54.,-5.117))
-    for (a,p),(b,q) in zip(nodes,nodes[1:]):
+    """The edge of the right bank, from the quays upstream to the gardens."""
+    for (a,p),(b,q) in zip(shoreline,shoreline[1:]):
         if a<=x<=b:
             return p+(q-p)*(x-a)/(b-a),(q-p)/(b-a)
     raise ValueError(x)
@@ -1072,12 +1187,22 @@ def bank_frame(x):
     return Frame('Quai de la Daurade',x,y,high,atan2(slope,1.)*180./pi)
 
 
+def lawn(x):
+    """Grass behind the promenade. The houses by the bridge stand on paving."""
+    a,b = across(27.,12.2)
+    return min(route(x)[0]-4.147,b+(x-a)*along[1]/along[0])
+
+
 def embankment():
     """Stone coping follows both sides of the bridge, meeting the land at grade."""
     f = Frame('Port de la Daurade')
     tile = Frame('Marble tiles • Port de la Daurade')
-    xs = set(range(-54,55))|{-26.31,-17.991,-3.617,5.091,9.716,14.393,22.391,31.426}
-    xs = sorted(xs|{17.884,18.898,-9.416,-8.569,5.473,5.829})
+    gaps = []
+    for x,side in landings:
+        c = cos(atan2(route(x)[1],1.))
+        gaps.append((x-(2.079*side+.424)*c,x-(2.079*side-.424)*c))
+    xs = set(range(-54,55))|{x for x,_ in shoreline[1:-1]}
+    xs = sorted(xs|{x for gap in (overpass,*gaps) for x in gap})
     # Share the quay profile exactly so the ground and wall stay joined at every bend.
     edge = [route(x)[0] for x in xs]
     grid_mesh('Road bed',len(xs)-1,32,
@@ -1085,26 +1210,26 @@ def embankment():
     for a,b in zip(xs,xs[1:]):
         d,q = route(a)[0],route(b)[0]
         z = high
-        overpass = a>=17.88 and b<=18.899
-        stairs = (-9.416<=a and b<=-8.569) or (5.473<=a and b<=5.829)
+        under = overpass[0]<=a and b<=overpass[1]
+        stairs = any(p<=a and b<=r for p,r in gaps)
         for base,top,tone in ((-.213,.367,'Soubassement'),(.367,1.29,'Terre cuite'),
                               (1.29,high,'Limestone'),(high,high+.189,'Brique foraine'),
                               (high+.189,high+.251,'Limestone')):
-            if (overpass or stairs) and base>=high:
+            if (under or stairs) and base>=high:
                 break
             back = .093 if base<1.29 else .16
             points = [(a,d-back),(b,q-back),(b,q),(a,d)]
             f.shape([(x,y,h) for h in (base,top) for x,y in points],
                     [(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(4,5,6,7)],tone)
-        # Tile strip varies in depth where the bank turns to meet the stone bridge.
-        if not overpass:
+        # The paving stops where the ramp of the bridge crosses the promenade.
+        if not under:
             for t,u,mat in ((.0,.23,'Pale courses'),(.23,2.641,'Cobble III'),
                             (2.641,2.763,'Cream paint'),(2.763,3.967,'Mica'),
                             (3.967,4.083,'Pale courses')):
                 tile.face([(a,d-u,z+.015),(b,q-u,z+.015),
                            (b,q-t,z+.015),(a,d-t,z+.015)],mat)
-    for x in (-31.77,-26.34,-21.137,-15.99,-11.37,-6.164,-1.347,2.817,
-              5.97,8.267,10.381,12.441,14.661,16.747,19.761,21.117,24.917,29.61):
+    for x in (-31.77,-27.34,-24.137,-18.99,-15.37,-10.841,-6.664,-2.347,1.217,
+              4.77,8.267,11.381,14.661,17.747,20.761,24.117,27.917,31.61):
         g = bank_frame(x)
         lamp(g.child(d=-.361),.899,twin=abs(x)<13.,light=abs(x)<21.)
         g.box(.0,-.101,.167,.29,.239,.336,'Cornice')
@@ -1114,7 +1239,7 @@ def embankment():
 def landing():
     """Broad, low stairs from the gardens down to the docks."""
     rng = Random(1763)
-    for x,side in ((-11.064,-1),(6.57,1)):
+    for x,side in landings:
         f = bank_frame(x)
         for i in range(21):
             z = .039-.061*i
@@ -1177,17 +1302,14 @@ def patio():
     surface('Daurade grass','86a440',.792,texture=('41602e',(1.981,3.731,4.191),.079))
     tile = Frame('Marble tiles • Croix occitane',.0,.0,high)
     park = Frame('Ground cover • Jardin de la Daurade',.0,.0,high)
-    for a,b in ((-53.,-15.34),(-15.34,15.34),(15.34,54.)):
+    for a,b in ((-46.,-15.34),(-15.34,15.34),(15.34,54.)):
         for i in range(121):
             x = a+(b-a)*i/121.
             y = a+(b-a)*(i+1)/121.
-            d = route(x)[0]-4.147
-            e = route(y)[0]-4.147
-            if y>12.:
-                d = min(d,-32.-.073*(x-12.))
-                e = min(e,-32.-.073*(y-12.))
+            d,e = lawn(x),lawn(y)
             park.face([(x,-119.,.014),(y,-119.,.014),(y,e,.014),(x,d,.014)],'Daurade grass')
-    for i in range(120):
+    # The walk ends on the promenade, short of the quay wall.
+    for i in range(117):
         d = -117.+.621*i
         u = walk(d)
         v = walk(d+.621)
@@ -1230,6 +1352,18 @@ def minibus(f):
         wheels(f.child(.366*s),.307,.076,.076)
 
 
+def voiture(f,tone):
+    """A small hatchback, headed for negative x like the shuttle."""
+    f.box(.0,.0,.107,.697,.277,.107,tone)
+    f.prism([(-.217,.157),(.287,.157),(.241,.271),(-.107,.271)],-.119,.238,'Smoke glass')
+    f.box(.069,.0,.274,.331,.231,.016,tone)
+    for s in (-1,1):
+        end = f.child(x=.3505*s,turn=90.*s)
+        for u in (-1,1):
+            panel(end,.094*u,-.003,.121,.053,.037,'Lamp glass' if s<0 else 'Scarlet')
+        wheels(f.child(.217*s),.239,.055,.055)
+
+
 def bicycle(f,rng):
     for u in (-.099,.099):
         f.tube((u,-.009,.061),(u,.009,.061),.061,'Cast iron',n=8)
@@ -1243,6 +1377,18 @@ def bicycle(f,rng):
     f.lump(.0,.0,.267,.033,.034,.021,'White paint',n=6)
 
 
+def tounis():
+    """The quay upstream of the bridge. It leaves the picture at the lower left."""
+    rng = Random(1759)
+    for i in range(7):
+        plane(bank_frame(-26.917-1.873*i).child(d=-5.137),rng.uniform(1.917,2.713),rng.uniform(.813,1.117),rng)
+    for j in range(6):
+        u,v = 26.913+(j%3)*3.411,-10.317-(j//3)*3.973
+        maison(bridge.child(u,v,high,90.,name='Quai de Tounis'),3.157,2.837,rng.uniform(2.19,3.117),
+               rng.choice((3,4)),rng.choice(('Hôtel-Dieu','Rose','Terre cuite','Butter')),
+               rng.choice(('Clay','Maroon')),rng,False)
+
+
 def bridgeheads():
     rng = Random(1749)
     f = bridge.child(z=high,name='Marble tiles • Rue de Metz')
@@ -1251,32 +1397,37 @@ def bridgeheads():
         paver(f,24.+i*2.,.0,.047,.674,.031,'Limestone')
     for s in (-1,1):
         paver(f,36.741,.911*s,.053,26.627,.371,'Pale courses')
-        for i in range(8):
-            paver(f,25.871,(i-3.5)*.177,.049,.621,.109,'Pale courses')
+    for i in range(8):
+        paver(f,25.871,(i-3.5)*.177,.049,.621,.109,'Pale courses')
     for i in range(2):
         for j in range(4):
-            u,v = 27.263+j*3.771,4.673*(1 if i==0 else -1)
+            u,v = 29.263+j*3.771,4.673*(1 if i==0 else -1)
             g = bridge.child(u,v,high,180.*i,name='Rue de Metz')
             tone = rng.choice(('Gabare','Hôtel-Dieu','Terre cuite','Rose','Butter'))
-            maison(g,3.531,2.711,rng.uniform(2.79,3.683),4,tone,'Clay',rng,j<2,rear=i==1)
+            maison(g,3.531,2.711,rng.uniform(2.79,3.683),4,tone,'Clay',rng,i==0 and j<2,rear=i==0)
             if j<3:
                 plane(bridge.child(u-.727,v*.507,high),rng.uniform(1.643,2.661),
                       rng.uniform(.643,.991),rng)
-    for u,v,h,r in ((21.77,2.814,1.974,.713),(22.67,6.437,1.961,.837),
-                    (21.14,7.978,2.617,1.141),(22.617,-2.861,1.44,.671),
-                    (23.714,-5.614,1.847,.918),(24.191,-7.461,1.391,.797),
-                    (23.137,-10.171,1.984,.863),(23.733,-12.711,2.343,.916)):
+    for u,v,h,r in ((21.77,-2.814,1.974,.713),(22.67,-6.437,1.961,.837),
+                    (21.14,-7.978,2.617,1.141),(22.617,2.861,1.44,.671),
+                    (23.714,5.614,1.847,.918),(24.191,7.461,1.391,.797),
+                    (23.137,10.171,1.984,.863),(23.733,12.711,2.343,.916)):
         plane(bridge.child(u,v,high),h,r,rng)
-    for j in range(6):
-        u,v = 28.117+(j%3)*3.411,-9.841-(j//3)*3.636
+    for j in range(3):
+        u,v = 30.517+j*3.411,9.841
         tone = rng.choice(('Hôtel-Dieu','Rose','Ochre wash','Butter'))
         maison(bridge.child(u,v,high,name='Quai des arts'),3.157,2.837,
-               rng.uniform(2.19,2.99),3,tone,rng.choice(('Clay','Maroon')),rng,False)
-    minibus(lane(-5.936,.291,.732))
+               rng.uniform(2.19,2.99),3,tone,rng.choice(('Clay','Maroon')),rng,False,rear=True)
+    minibus(lane(-5.936,.331,.732))
+    # Traffic keeps right: towards Saint-Cyprien on the downstream side.
+    for u,d,tone in ((-14.217,-.337,'White paint'),(-10.741,.331,'Teal'),(-3.413,-.329,'Scarlet'),
+                     (.617,.337,'Tin'),(2.031,.329,'Lapis'),(6.219,-.341,'White paint'),
+                     (10.363,.333,'Canary'),(15.127,-.327,'Tin'),(19.871,.337,'Bordeaux')):
+        voiture(lane(u,d,.434).child(turn=180. if d<.0 else .0),tone)
     for u,v in ((1.73,-.503),(2.176,-.551),(9.324,.571),(-13.782,-.529)):
         bicycle(lane(u,v,.198).child(turn=0. if v<0. else 180.),rng)
     # Round paved square at the western foot and the waterworks tower beyond.
-    f = city.child(-24.39,1.877,high,name='Marble tiles • Saint-Cyprien')
+    f = city.child(-5.9,3.4,high,name='Marble tiles • Saint-Cyprien')
     for z,r,mat in ((.009,1.734,'Mica'),(.041,1.674,'Pale courses'),
                     (.063,1.573,'Cobble I'),(.081,.699,'Cobble III')):
         circle(f,r,z,mat,40)
@@ -1293,14 +1444,6 @@ def bridgeheads():
         a = rng.uniform(.0,6.28)
         r = rng.uniform(.791,1.614)
         visitor(jet.child(*radial(r,a,.063),turn=rng.uniform(0.,360.)),rng,.231)
-    for x,d in ((-25.269,4.349),(-22.493,3.64),(-21.891,2.017),(-26.681,2.881),
-                (-19.117,2.84),(-15.623,1.243)):
-        plane(city.child(x,d,high),rng.uniform(1.451,2.453),rng.uniform(.771,1.017),rng)
-    for a,b in ((-41.,-26.273),(22.23,41.)):
-        city.box((a+b)*.5,-.031,high+.089,b-a,.144,.199,'Quay wall')
-        city.box((a+b)*.5,-.031,high+.209,b-a,.184,.064,'Limestone')
-    for x in (-36.137,-32.41,-29.713,-27.417,-15.041,24.79,27.911):
-        lamp(city.child(x,.067,high),.839,light=False)
     for i in range(13):
         x = 10.181+1.589*i
         under = city.child(x,-.139,.171)
@@ -1364,7 +1507,7 @@ def punt(f,tone):
 
 def moorings():
     rng = Random(1967)
-    for x,sign in ((-11.064,-1),(6.57,1)):
+    for x,sign in landings:
         g = bank_frame(x).child(3.594*sign,.676,-high)
         for i in (-1,1):
             if sign>0 and i>0:
@@ -1382,14 +1525,15 @@ def park():
     for x,d,h,r in ((-14.,-47.116,3.614,1.347),(-11.317,-50.147,2.79,1.491),
                     (-8.133,-49.646,2.729,1.119),(-6.716,-54.739,2.953,1.31),
                     (-7.883,-57.7,2.44,1.417),(-6.91,-62.233,2.483,1.136),
-                    (4.787,-48.167,2.617,1.121),(6.941,-51.417,2.631,1.319),
-                    (8.487,-49.141,2.981,1.337),(9.712,-43.571,2.919,1.421),
+                    (6.187,-49.367,2.617,1.121),(8.041,-51.917,2.631,1.319),
+                    (10.387,-51.141,2.981,1.337),(13.112,-52.971,2.919,1.421),
                     (7.133,-57.617,2.791,1.513),(6.514,-61.23,2.411,1.147),
-                    (-15.311,-52.681,3.119,1.576),(-17.174,-54.377,2.839,1.287),
-                    (10.371,-36.737,2.741,1.067),(12.174,-32.667,2.47,.917),
-                    (14.637,-31.1,2.413,.983),(14.147,-27.761,2.143,1.116),
-                    (17.533,-25.038,1.917,.977),(19.119,-27.476,2.617,1.177)):
+                    (-15.311,-52.681,3.119,1.576),(-17.174,-54.377,2.839,1.287)):
         plane(f.child(x,d),h,r,rng,True)
+    # A row behind the promenade, low enough to keep the arches in view.
+    for x,b,h,r in ((-15.917,5.236,2.143,1.016),(-13.533,5.638,1.917,.977),(-11.119,5.576,2.417,1.077),
+                    (-8.671,5.737,2.241,.967)):
+        plane(bank_frame(x).child(d=-b,name='Jardin de la Daurade'),h,r,rng,True)
     planted = []
     for i in range(61):
         x = rng.uniform(-27.23,27.391)
@@ -1398,6 +1542,8 @@ def park():
             continue
         if abs(x)<5.714 and d>-71.311:
             continue
+        if d>lawn(x)-.843 or abs(x-18.2)<4.617 and -71.<d<-53.7:
+            continue
         if any((x-u)**2+(d-v)**2<2.73 for u,v in planted):
             continue
         planted.append((x,d))
@@ -1405,8 +1551,8 @@ def park():
         r = h*rng.uniform(.326,.561)
         plane(f.child(x,d),h,r,rng,abs(x)<13. and i%2==0)
     for i in range(12):
-        x = -36.1+1.431*i
-        plane(f.child(x,route(x)[0]-4.731),rng.uniform(2.113,3.611),
+        x = 19.67+1.431*i
+        plane(f.child(x,route(x)[0]-5.231),rng.uniform(2.113,3.611),
               rng.uniform(.847,1.513),rng)
     for i in range(12):
         a = 2.*pi*(i+.417)/12.
@@ -1424,10 +1570,10 @@ def park():
         if i%3==0:
             lamp(f.child(walk(d)+1.691,d,.031),.963,False,True)
     for i in range(19):
-        x = rng.uniform(-19.911,2.137)
+        x = rng.uniform(-18.711,7.137)
         g = bank_frame(x)
         visitor(g.child(.0,rng.uniform(-2.474,-.974),.016,rng.uniform(-99.,91.)),rng,.219)
-    for x in (-19.61,-13.314,-8.381,-4.617,-2.911,1.717,4.137,9.314,11.351,15.364):
+    for x in (-17.61,-14.314,-10.381,-7.617,-1.911,2.717,6.137,9.314,12.351,15.964):
         bench(bank_frame(x).child(d=-.471,z=.02,turn=180.))
     for j in range(3):
         g = bank_frame(-5.386+1.417*j)
@@ -1451,23 +1597,14 @@ def ivy(f,rng):
 
 
 def culvert():
-    """String courses and rings along the masonry bridge approach."""
+    """Barred outfalls and ivy on the quay of Saint-Cyprien, upstream of the bridge."""
     rng = Random(1721)
-    f = bridge.child(d=-bank)
-    for u in (-25.941,-23.743,-21.567,-19.257):
-        f.box(u,-.031,.741,.163,.119,1.339,'Breakwater')
-        f.box(u,-.084,1.257,.277,.133,.083,'Sandstone')
-        g = f.child(u+.397,-.019,.786)
-        g.tube((.0,.0,.0),(.0,-.106,.0),.041,'Cast iron',n=6)
-        points = [(.107*sin(i*pi/5),-.086,.107*cos(i*pi/5)-.073) for i in range(11)]
-        g.line(points,.014,'Cast iron',n=5)
-    for z in (.341,1.166):
-        f.box(-22.47,-.024,z,7.741,.101,.069,'Sandstone')
-    for x in (-24.237,-20.673):
-        arch(f.child(x,-.011,.211),.774,.439,.389,.089,'Cornice','Hollow',deep=True)
+    for x in (-10.237,-17.673):
+        f = city.child(x,-.139,.171)
+        arch(f,.774,.339,.389,.111,'Cornice','Hollow',n=10,deep=True)
         for j in range(-2,3):
-            f.box(x+.151*j,-.067,.569,.024,.051,.737-.047*j*j,'Cast iron')
-    for x in (-36.39,-30.341,-28.973,.297,3.611,6.727):
+            f.box(.131*j,-.039,.273,.021,.043,.557-.047*j*j,'Cast iron')
+    for x in (-36.39,-30.341,-28.973,-21.413,-14.219,-7.971,5.311,7.927):
         ivy(city.child(x,-.141,.17),rng)
 
 
@@ -1515,8 +1652,8 @@ def violet_garden():
                 patch(beds.child(u,v),rng.uniform(.316,.541),rng.choice(palette),rng,True)
     for i in range(276):
         x = rng.uniform(-23.761,23.431)
-        d = rng.uniform(-89.713,-36.431)
-        if d>route(x)[0]-5.131 or abs(x-walk(d))<3.61 or hypot(x-.297,d+55.491)<7.117:
+        d = rng.uniform(-89.713,-42.431)
+        if d>lawn(x)-.984 or abs(x-walk(d))<3.61 or hypot(x-.297,d+55.491)<7.117:
             continue
         r = rng.uniform(.107,.331)
         a = rng.uniform(-3.14,3.14)
@@ -1529,14 +1666,109 @@ def violet_garden():
             leaf(p,point,r,.051,t,.093,'Plane leaf %d'%rng.randint(2,6))
     for i in range(15):
         angle = i*2.*pi/15
-        u,v = 19.467+2.76*cos(angle),-39.797+2.76*sin(angle)
+        u,v = 18.2+2.76*cos(angle),-58.3+2.76*sin(angle)
         patch(beds.child(u,v),.721,palette[(i//3)%6],rng)
+
+
+def hull(f,stations,bottom,side,line):
+    """Loft a hull through (x, half beam, sheer), stern first. line is the height of the boot top."""
+    last = None
+    for x,r,z in stations:
+        ring = [(x,r*u,h) for u,h in ((-.71,-.091),(-.969,line),(-1.,z),(1.,z),(.969,line),(.71,-.091))]
+        if last:
+            for i,mat in enumerate((bottom,side,'Deck',side,bottom)):
+                f.face([last[i],ring[i],ring[i+1],last[i+1]],mat)
+        else:
+            f.face(ring,side)
+        last = ring
+
+
+def vedette(f,rng):
+    """A glazed sightseeing boat on its round from the quay of the Daurade."""
+    hull(f,((-2.317,.337,.291),(-2.131,.421,.283),(-1.107,.473,.271),(.691,.471,.283),
+            (1.519,.389,.314),(2.071,.217,.353),(2.393,.013,.397)),'Bordeaux','White paint',.073)
+    f.box(-.437,.0,.459,3.071,.741,.357,'Smoke glass')
+    for s in (-1,1):
+        side = f.child(-.437,.374*s,.0,180. if s>0 else .0)
+        for i in range(9):
+            panel(side,(i-4)*.337,-.007,.463,.281,.267,panes[(3*i+2)%7 if i%3 else 3])
+        side.box(.0,-.004,.301,3.093,.026,.053,'Bordeaux')
+    f.box(-.437,.0,.659,3.217,.817,.047,'White paint')
+    f.box(1.237,.0,.451,.397,.561,.331,'White paint')
+    panel(f.child(1.441,.0,.0,90.),.0,-.003,.507,.497,.171,'Smoke glass')
+    for s in (-1,1):
+        f.tube((-1.917,.369*s,.859),(.971,.369*s,.859),.011,'Tin',n=4)
+        for i in range(6):
+            x = -1.917+.5776*i
+            f.tube((x,.369*s,.68),(x,.369*s,.859),.009,'Tin',n=4)
+    for i in range(9):
+        visitor(f.child(-1.703+.293*i,rng.uniform(-.246,.239),.683,rng.uniform(.0,360.)),rng,.221,i%3==0)
+    f.tube((-2.217,.0,.28),(-2.341,.0,.813),.012,'Tin',n=4)
+    for i,tone in enumerate(('Lapis','White paint','Scarlet')):
+        f.box(-2.391-.083*i,.0,.727,.083,.013,.151,tone)
+
+
+def peniche(f,tone,rng):
+    """A canal barge lived in at its mooring, with a wheelhouse aft and pots on the hatches."""
+    hull(f,((-2.913,.327,.411),(-2.717,.437,.387),(-1.913,.463,.357),(1.891,.463,.357),
+            (2.537,.411,.393),(2.887,.193,.447),(2.971,.017,.459)),'Maroon',tone,.139)
+    for s in (-1,1):
+        f.box(-.017,.4707*s,.317,3.843,.021,.047,'Butter')
+    f.box(.363,.0,.423,2.917,.631,.153,'White paint')
+    f.box(.363,.0,.511,2.997,.691,.031,'Celadon' if tone=='Lapis' else 'Bordeaux')
+    for s in (-1,1):
+        side = f.child(.363,.3155*s,.0,180. if s>0 else .0)
+        for i in range(8):
+            panel(side,(i-3.5)*.347,-.004,.429,.187,.081,pane(rng,True))
+    f.box(-1.657,.0,.577,.723,.577,.471,'Varnish')
+    f.box(-1.657,.0,.827,.831,.683,.037,'White paint')
+    for turn,d,w in ((.0,.2885,.587),(180.,.2885,.587),(90.,.3615,.441),(-90.,.3615,.441)):
+        panel(f.child(-1.657,.0,.0,turn),.0,-d-.005,.673,w,.187,pane(rng,True))
+    for i in range(6):
+        x = -.817+.471*i
+        f.box(x,rng.uniform(-.197,.193),.561,.151,.117,.071,'Clay')
+        f.lump(x,.0,.633,.113,.149,.081,rng.choice(('Moss','Berries','Moss','Carnation')),rng,n=5,bands=2)
+    f.tube((2.417,.0,.39),(2.417,.0,.983),.013,'Mast',.008,n=5)
+
+
+def eight(f,tone,rng):
+    """A rowing eight and its cox, blades at the catch."""
+    last = None
+    for x,r in ((-1.527,.007),(-1.137,.046),(-.411,.066),(.531,.066),(1.129,.043),(1.517,.006)):
+        ring = [(x,-r,.077),(x,-.6*r,-.011),(x,.6*r,-.011),(x,r,.077)]
+        if last:
+            for i in range(3):
+                f.face([last[i],ring[i],ring[i+1],last[i+1]],tone)
+            f.face([last[3],ring[3],ring[0],last[0]],'Sail')
+        last = ring
+    for i in range(9):
+        x = 1.071-.243*i
+        shirt = 'Toulouse violet' if i<8 else 'Canary'
+        f.tube((x,.0,.071),(x+.021,.0,.209),.041,shirt,.034,n=5)
+        f.lump(x+.027,.0,.244,.026,.027,.033,'Skin',n=5,bands=2)
+        if i<8:
+            s = 1 if i%2 else -1
+            f.tube((x-.061,.047*s,.143),(x+.137,.587*s,.031),.008,'Sail',n=4)
+            f.box(x+.151,.627*s,.027,.043,.123,.031,'Scarlet')
+
+
+def boats():
+    rng = Random(1968)
+    vedette(Frame('Bateau toulousain',8.137,-8.361,.0,166.),rng)
+    eight(Frame('Aviron',17.917,-18.347,.0,157.),'Sail',rng)
+    eight(Frame('Aviron',2.367,-20.471,.0,151.),'Canary',rng)
+    for x,tone,bow in ((22.917,'Lapis',.0),(29.613,'Black paint',180.)):
+        peniche(city.child(x,-.731,.0,bow,name='Péniches'),tone,rng)
+    for x,d,turn,tone in ((14.913,-26.137,23.,'Teal'),(23.361,-9.417,-31.,'Orange'),(21.717,-29.263,-12.,'White paint')):
+        skiff = Frame('Barques',x,d,.0,turn)
+        punt(skiff,tone)
+        visitor(skiff.child(-.171,.0,.127,-90.),rng,.219,True)
 
 
 def jetty():
     """A short floating pontoon for the river club and sculls lashed to the ends."""
     rng = Random(1985)
-    frame = bank_frame(6.57).child(3.594,.676,-high)
+    frame = bank_frame(landings[1][0]).child(3.594,.676,-high)
     f = frame.child(1.61,3.971)
     f.box(.0,.0,.1,1.21,6.88,.114,'Jetty')
     for i in range(44):
@@ -1566,6 +1798,10 @@ def jetty():
 group('10  •  Pont Neuf')
 garonne()
 crossing()
+# The river mirrors the lit vaults, not the lamps hidden under them.
+for ob in sc.objects:
+    if ob.type=='LIGHT' and ob.name.startswith(('Ocre','Ouïe')):
+        ob.visible_glossy = False
 group('20  •  Saint-Cyprien')
 quays()
 chapel()
@@ -1574,17 +1810,21 @@ hospice()
 clocher()
 cours()
 group('50  •  Coteaux')
-pyrenees()
-faubourgs()
 pink_city()
+plaine()
+sunflowers()
+pyrenees()
+pech_david()
 group('60  •  Les quais')
 embankment()
 landing()
 patio()
 bridgeheads()
+tounis()
 moorings()
 park()
 culvert()
 jetty()
+boats()
 violet_garden()
 finish()

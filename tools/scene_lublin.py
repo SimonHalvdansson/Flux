@@ -3,9 +3,9 @@
 Local u follows the old line of the walls towards the cathedral.
 v goes from Plac Łokietka between the two gates and up Bramowa.
 """
-from math import radians
+from math import hypot, radians
 from random import Random
-from city_districts import District, ridge
+from city_districts import District
 from city_kit import city_paving, roof_trim
 from city_plots import Plots, fit_plot
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers, tricolour
@@ -14,7 +14,9 @@ from hillside import TreeSpan, aim_camera, foliage, key, lighting, moments
 incline=10.71
 distance=219.457
 eye=xyz(0,-distance*cos(radians(incline)),4.286+distance*sin(radians(incline)))
-aim_camera(eye,incline,sky_distance=307)
+aim_camera(eye,incline,sky_distance=480)
+import backdrop as bd
+
 gate=(-.381,.423)
 axis=radians(-16.33)
 plots=Plots()
@@ -22,6 +24,11 @@ plots=Plots()
 
 def move(x,d,a,u,v):
     return x+cos(a)*u-sin(a)*v,d+sin(a)*u+cos(a)*v
+
+
+def skip(rng,n):
+    """Pass over the numbers of houses and trees that have gone, so that the rest stay as they are."""
+    rng.getrandbits(32*n)
 
 
 def site(u,v,z=0):
@@ -173,12 +180,13 @@ def bulb(p,x,y,z,profile,top,rib,r,h,n=16):
 
 group('09  •  Przedbramie')
 def ground(i,j):
+    # The setts end behind the houses along the walls, where the lanes of the far city begin.
     x=(i-70)*.83
-    d=-123+.891*j
-    return xyz(x,d,-.138*max(0,d-28.41)**1.679)
+    end=13.3-.293*min(x,30)+.7*max(0,x-30)
+    return xyz(x,-123+(123+end)*j/150,0)
 
 
-grid_mesh('Grouted joints',140,191,ground,'Setts')
+grid_mesh('Grouted joints',140,150,ground,'Setts')
 
 
 def arcade(p,x,y,r,z,w,h,L,m):
@@ -736,13 +744,30 @@ for i in range(-3,4):
             p.vertical(u,road+j*.717+k*.147,contact-.003,2.081,.012,'Dark bronze',n=5)
 draw(p,'Królewska • sieć')
 group('16  •  Wzgórze Zamkowe')
-# The low neo-Gothic range and the Romanesque keep on Castle Hill.
-castle=(-9.283,21.747)
+# The low neo-Gothic range and the Romanesque keep on Castle Hill. The Old Town falls away
+# in front of it towards the meadows of the Bystrzyca.
+town=bd.City('Stare Miasto',1317,start=-2.,near=26.,far=82.,level=.02,top=.437,turn=axis,
+             cell=(10.6,8.8),storey=.74,pitch=.5,shrink=.4,haze=(.05,.44))
+castle=(-9.8,38.)
 castle_axis=.124
+
+
+def castle_hill(x,d):
+    r=hypot((x-castle[0])/8.8,(d-castle[1])/7.1)
+    t=min(1.,max(0.,(r-.52)/.48))
+    return town.base(d)+.03+1.7*(1-t*t*(3-2*t))
+
+
+p=city_parts()
+slope=[(castle[0]+8.8*r*cos(j*pi/18),castle[1]+7.1*r*sin(j*pi/18)) for r in (.5,.62,.74,.87,1.) for j in range(36)]
+p.add([(x,d,castle_hill(x,d)) for x,d in slope],
+      [tuple(range(36))]+[(36*i+j,36*i+36+j,36*i+36+(j+1)%36,36*i+(j+1)%36) for i in range(4) for j in range(36)],'Grass')
+bd.veil(p,.1).draw('Wzgórze Zamkowe • stoki',0,0,0)
 p=city_parts()
 panel(p,0,0,-.131,10.073,2.583,4.873,'Lime masonry')
 panel(p,0,0,3.341,10.131,2.731,1.746,'Limewash')
 panel(p,0,0,4.957,10.277,2.817,.131,'Lime')
+panel(p,0,0,3.217,10.171,2.787,.121,'Pale stone')
 panel(p,0,-.711,.341,2.611,2.114,5.537,'Bone white')
 panel(p,0,-.681,5.711,2.731,2.291,.163,'Lime')
 for i in range(-16,17):
@@ -751,6 +776,7 @@ for s in (-1,1):
     for i in range(5):
         x=s*(1.774+.641*i)
         lancet(p,x,-1.514,3.617,.261,1.147,'Amber glass' if i==2 else 'Gallery glass')
+        lancet(p,x,-1.374,2.217,.297,.731,'Gallery glass' if i%2 else 'cool')
     for x,y,h in [(s*1.247,-1.771,6.713),(s*4.999,-1.371,5.583)]:
         p.vertical(x,y,1.614,h-.317,.143,'Lime',n=8)
         p.vertical(x,y,h-.383,h-.211,.184,'Pale stone',n=8)
@@ -787,7 +813,14 @@ for j in range(18):
         p.vertical(X,Y,5.773,6.091,.061,'Recess',n=5)
 p.vertical(x,y,6.417,6.981,.28,'Lime masonry',n=8)
 p.vertical(x,y,6.947,7.184,.393,'Zinc',.031,n=8)
-p.draw('Zamek • donżon',*castle,0,castle_axis)
+bd.put(p,'Zamek • donżon',*castle,castle_hill(*castle)-1.13,castle_axis,haze=.09,flood=.3,scale=.74)
+# Broad stairs climb the slope to the portal.
+p=city_parts()
+for i in range(12):
+    for w,h,m in ((1.77,.07,'Pale stone' if i%2 else 'Travertine'),(2.13,.03,'Limestone')):
+        steps=[move(*castle,castle_axis,s*w/2,-1.31-.46*(i+t)) for s,t in ((-1,1),(1,1),(1,0),(-1,0))]
+        p.face([(x,d,castle_hill(x,d)+h) for x,d in steps],m)
+bd.veil(p,.09).draw('Wzgórze Zamkowe • schody',0,0,0)
 
 group('17  •  Światła')
 def flood(label,p,power,size,tint,target=None):
@@ -813,16 +846,11 @@ for u,v,z,U,V,Z,w,c in [(-2.371,-6.747,.743,-1.337,-4.747,2.11,31,'ffca83'),
     flood('Brama • elewacja',xyz(*site(u,v,z)),w,.736,c,xyz(*site(U,V,Z)))
 for v in (-3.611,-1.116,1.411):
     flood('Przejazd • lampy',xyz(*site(.411,v,1.439)),3.414,.227,'ffab53')
-for x in (-12.661,-7.137):
-    flood('Zamek • mury',xyz(x,17.634,3.171),42,1.231,'ffe3b7',xyz(*castle,5.241))
-
-
 # A warm wash from the streetlamp catches the red enamel after dusk.
 flood('Królewska • latarnia',xyz(*site(bus[0]-.321,bus[1]-1.631,1.592)),
       9.513,.763,'ffce8d',xyz(*site(bus[0],bus[1],.377)))
-for s in (-1,1):
-    flood('Ziutek • reflektory',xyz(*site(bus[0]+1.827,bus[1]+s*.241,.437)),
-          .921,.213,'ffe3a6',xyz(*site(bus[0]+2.934,bus[1]+s*.411,.026)))
+flood('Ziutek • reflektory',xyz(*site(bus[0]+1.827,bus[1],.437)),
+      1.842,.281,'ffe3a6',xyz(*site(bus[0]+2.934,bus[1],.026)))
 
 group('18  •  Nowy Ratusz')
 hall=(-12.387,-19.541)
@@ -882,13 +910,6 @@ for x in (-3.811,0,3.811):
     flood('Ratusz • kolumny',xyz(*site(*move(*hall,hall_axis,x,-3.023),1.044)),
           29.167,.781,'ffca81',xyz(*site(*move(*hall,hall_axis,x,0),2.916)))
 group('19  •  Dachy i wzgórza')
-ridge('Czwartek',6732,58.47,-2.643,.927,.556,
-      ['68806e','355848','385443','486653','547345','769057'],trees=344)
-ridge('Wieniawa',2822,49.53,-1.227,1.047,.348,
-      ['6d8135','4a5c26','44643c','5a713b','789f44','798d4a'],trees=437)
-grid_mesh('Wooded ridge • Lublin',131,31,
-          lambda i,j: xyz(i-66,30+j,-.119-.146*j-.026*max(0,j-16)**2),'Grass')
-
 # Corners and shopfronts are fixed before infilling the back streets.
 # Each townhouse starts at its shop window and extends into the block.
 for u,v,a,w,L,h,n,b,m,r,k in [
@@ -909,10 +930,7 @@ plots.reserve(*site(0,-1.521)[:2],4.94,8.17,axis,fixed=True)
 plots.reserve(*site(*ty)[:2],3.08,3.08,axis,fixed=True)
 plots.reserve(*site(*move(*cathedral,inclination,0,4.19))[:2],6.26,10.31,axis+inclination,fixed=True)
 plots.reserve(*site(*move(*hall,hall_axis,0,2.921))[:2],10.211,10.47,axis+hall_axis,fixed=True)
-plots.reserve(*move(*castle,castle_axis,0,1.176),10.511,6.42,castle_axis,fixed=True)
 
-horizon=District('Far mansards • dachy',1682,.317)
-town=District('Śródmieście',1347,.186)
 edge=District('Królewskie domy',1639,.069,spaced_dormers=True)
 roofs=Random(8034)
 
@@ -947,22 +965,11 @@ def street_row(city,x,X,d,s,h,z=-.181,turn=0,local=False,rich=False):
         x+=w+roofs.uniform(.093,.317)
 
 
-for d,s,h,z in [(46.771,2.146,2.347,-3.711),(43.874,2.473,2.343,-3.011),
-                (40.764,2.673,2.544,-2.343),(37.747,2.917,2.447,-1.771)]:
-    street_row(horizon,-52.37,52.74,d,s,h,z)
-for d,s,h,z in [(34.474,3.117,2.611,-1.047),(31.381,3.141,2.614,-.573),
-                (27.711,3.643,2.773,-.316)]:
-    street_row(town,-47.411,47.416,d,s,h,z)
-for d in (23.914,19.474,15.217,10.713):
-    street_row(town,-44.176,-16.043,d,4.811,3.946)
-    street_row(town,16.471,44.163,d,4.551,3.674)
-street_row(town,-3.814,14.513,23.313,4.741,3.447)
-street_row(town,-4.113,6.171,18.717,4.311,3.669)
-street_row(town,-15.617,2.617,14.743,4.213,3.211)
-street_row(town,-15.713,3.411,10.714,4.117,3.711)
-street_row(edge,-28.713,-2.343,5.411,4.279,3.817,local=True)
+# The far city has taken the place of the rows behind the walls.
+skip(roofs,4954)
+street_row(edge,-7.476,-2.343,5.411,4.279,3.817,local=True)
 street_row(edge,11.117,36.614,6.077,4.679,3.843,local=True)
-street_row(edge,-42.119,-20.447,-.216,4.574,4.016,local=True)
+skip(roofs,91)
 street_row(edge,22.971,49.314,1.611,4.317,4.082,local=True)
 # The short pedestrian approach west of the Kraków Gate.
 street_row(edge,-43.341,-23.374,-17.961,5.271,4.741,local=True)
@@ -1025,6 +1032,7 @@ surface('Auburn','aa572e',.718,texture=('693322',(2.76,2.484,.326),.016))
 # A short, wide crown above a walking-height understory. Large figures
 # of leaflets are reserved for the trees nearest the camera.
 wood=Random(12573)
+skip(wood,121858)
 twigs=Random(19317)
 greens=['182e24','365932','497139','668431','87a43b','a4ba43',
         '425c27','799732','9cbb4a','c5a838','db903d','30604f','94a751']
@@ -1158,20 +1166,7 @@ def grove(x,d,z,h,spread=1,yellow=False):
 
 
 plant=Random(8023)
-for x,d,h in [(-16.616,18.911,4.674),(-13.614,18.114,4.161),
-              (-11.217,17.941,4.433),(-9.413,17.333,3.684),
-              (-6.414,18.517,4.119),(-4.473,18.317,4.317),(-3.117,13.784,4.197),
-              (.714,13.427,3.746),(2.713,10.713,4.261),(12.691,11.617,4.711),
-              (16.311,13.766,5.213),(18.661,16.117,5.119),(-22.157,9.113,4.017),
-              (-25.417,10.314,4.173),(25.171,8.644,4.571)]:
-    grove(x,d,0,h)
-for i in range(31):
-    x=-45.141+i*2.871
-    d=(21.671 if i%2 else 17.347)+plant.uniform(-.133,.123)
-    if abs(x)>16:
-        grove(x,d,0,plant.uniform(4.711,6.641),plant.uniform(.831,1.184))
-leaves_flush()
-
+skip(plant,142)
 # Keep a clear sightline to the clock, the gateway and the trolley.
 for u,v,h,autumn in [(-17.616,-6.471,3.714,False),(-12.671,-6.341,2.861,False),
                      (-8.377,-6.713,2.516,True),(-3.641,-5.417,2.157,False),
@@ -1307,9 +1302,9 @@ for u,v,n,a,m in [
         (13.573,-24.117,2,-pi/2,['Linen','Pine green']),(12.717,-32.737,3,-pi/2,['Linen']),
         (18.017,-21.691,2,-pi/2,['Madder']),(18.017,-27.114,2,-pi/2,['Linen','Aegean'])]:
     tables('Kawiarnia • parasole',u,v,n,a,m)
-    for j in range(n):
-        X,Y=move(u,v,a,(j+.5-.5*n)*2.088,.457)
-        flood('Kawiarnia • stoliki',xyz(*site(X,Y,.811)),2.711,.231,'ffa552')
+    # One lamp for each terrace.
+    X,Y=move(u,v,a,0,.457)
+    flood('Kawiarnia • stoliki',xyz(*site(X,Y,.947)),2.711*n,.417,'ffa552')
 p=city_parts()
 for i,(x,y) in enumerate([(-12.171,-8.147),(-7.713,-8.341),(6.174,-7.917),
                           (11.141,-7.714),(14.411,-7.871),(-5.237,-19.416),
@@ -1426,7 +1421,8 @@ for j in range(7):
                      (.144+h,.057),(.211+h,.026)],'Jet',5)
         for s in (-1,1):
             rail(p,u+.011*s,y,.168+h,u+.135*s,y+.047,.111,.009,'Jet',4)
-    flood('Fontanny • dysze',xyz(*site(u,v,.217)),.913,.647,'8ecaf9')
+    if j%3==0:
+        flood('Fontanny • dysze',xyz(*site(u,v,.217)),2.131,.747,'8ecaf9')
     for U in (-1.217,11.341):
         if j<5:
             lamp_post(p,U,v-.738,pavement,1.811,.914,j==3)
@@ -1452,3 +1448,165 @@ strollers('Deptak • przechodnie',137749,[(*site(u,v,.047),n) for u,v,n in [
            (9.377,-51.634,2),(11.364,-55.611,1),(14.417,-58.141,3),
            (18.441,-58.411,1),(13.47,-67.711,3),(18.357,-73.744,2),
            (24.617,-74.117,2),(28.673,-79.417,1)]],palette,scale=.547)
+
+group('25  •  Dolina Bystrzycy')
+# Two rows close the block between the walls and the lanes of the far city.
+street_row(edge,-42.119,-18.7,-.216,4.574,4.016,local=True)
+street_row(edge,-44.317,-19.1,5.411,4.279,3.817,local=True)
+# The camera looks east. Behind the roofs of the Old Town the castle stands over the valley of the
+# Bystrzyca. The estates of Kalinowszczyzna, Tatary and Bronowice climb the far bank to the striped
+# fields of the loess upland. The avenues and towers of the modern centre are behind the viewer.
+see=town.lens
+
+
+def dominicans():
+    """The long nave of the Dominicans with its Renaissance gable and domed chapels."""
+    p=city_parts()
+    panel(p,0,3.9,-.4,2.3,7.8,2.9,'Limewash')
+    p.add([(-1.29,.04,2.41),(1.29,.04,2.41),(0,.04,3.67),(-1.29,7.91,2.41),(1.29,7.91,2.41),(0,7.91,3.67)],
+          [(0,3,5,2),(4,1,2,5)],'Cherry tile')
+    outline=[(1.23,2.31),(1.23,2.63),(.99,2.67),(.87,2.96),(.63,3.13),(.56,3.44),(.31,3.61),(.19,3.89),(0,4.07)]
+    polygon(p,[(-1.23,2.31)]+outline+[(-x,z) for x,z in outline[-2:0:-1]],-.07,.17,'Bone white')
+    for z,w in ((2.27,2.53),(3.07,1.51),(3.53,.91)):
+        panel(p,0,-.09,z,w,.23,.09,'Pale stone')
+    for x in (-1.06,-.41,.41,1.06):
+        panel(p,x,-.05,0,.17,.13,2.29,'Pale stone')
+    lancet(p,0,-.11,1.17,.37,.93,'Gallery glass')
+    lancet(p,0,-.11,0,.53,.87,'Oak')
+    for s in (-1,1):
+        panel(p,1.47*s,3.7,-.4,.67,6.9,1.71,'Limewash')
+        roof=[(1.87*s,.19,1.27),(1.87*s,7.21,1.27),(1.13*s,7.21,1.93),(1.13*s,.19,1.93)]
+        p.face(roof if s>0 else roof[::-1],'Sienna tile')
+    for i in range(6):
+        y=.83+1.19*i
+        panel(p,1.17,y,1.97,.06,.31,.37,'Gallery glass')
+        if i not in (1,4):
+            panel(p,1.82,y,.31,.06,.29,.71,'Gallery glass')
+        panel(p,1.85,y+.59,-.4,.17,.17,1.53,'Pale stone')
+    for y in (2.03,5.57):
+        panel(p,2.11,y,-.4,1.23,1.27,1.87,'Bone white')
+        panel(p,2.11,y,1.45,1.37,1.41,.11,'Pale stone')
+        lathe(p,2.11,y,[(1.5,.55),(1.97,.55)],'Bone white',8,pi/8)
+        lathe(p,2.11,y,[(1.95,.64),(2.19,.57),(2.41,.36),(2.51,.13)],'Turret copper',12)
+        lathe(p,2.11,y,[(2.47,.11),(2.71,.11),(2.74,.16),(2.97,.01)],'Turret copper',8)
+        lancet(p,2.11,y-.7,.29,.37,.79,'Gallery glass')
+    lathe(p,0,4.3,[(3.5,.17),(3.99,.17),(4.03,.23),(4.27,.11),(4.71,.01)],'Turret copper',8)
+    return p
+
+
+def sight(u,top,parts,turn=axis,**look):
+    return town.put(parts,*town.spot(u,top),turn,**look)
+
+
+town.reserve(*site(*ty)[:2],3.2,3.2,axis)
+town.reserve(*site(*move(*cathedral,inclination,0,4.6))[:2],6.7,11.3,axis+inclination)
+town.reserve(*castle,16.6,13.2)
+town.reserve(-10.4,25.7,9.4,9.8,axis)
+town.put(dominicans(),-4.85,25.2,-.5,name='Dominikanie • bazylika',scale=.93,haze=.06,flood=.34)
+# Trees on the slopes of Castle Hill and around the square at its foot.
+for j in range(26):
+    a,r=2.399*j,.71+.29*((j*.618)%1)
+    x,d=castle[0]+8.8*r*cos(a),castle[1]+7.1*r*sin(a)
+    if d>castle[1]+1 or x<castle[0]-3.6 and j%2:
+        town.tree(x,d,.37+.21*((j*.382)%1),castle_hill(x,d)-.05)
+for j in range(12):
+    x,d=move(-11.2,25.9,axis,(j%6-2.5)*1.39,4.1-3.7*(j//6)+.4*sin(2.4*j))
+    town.tree(x,d,.39+.13*((j*.618)%1))
+# The avenue under Castle Hill and the road to Zamość. The river stays hidden by the roofs.
+town.avenue([(-52,45.),(-24,44.2),(-9,47.2),(4,46.4),(20,44.4),(52,46.)],2.1)
+town.avenue([(3.05,46.6),(3.15,58.),(3.35,70.),(3.65,81.6)],1.7)
+
+# Czwartek with the white church of St Nicholas, and the Orthodox cathedral below it.
+town.hill(-24.4,42.,6.4,1.5,5.4)
+town.put(bd.church(3.7,0,wall='white',roof='redtile',crossing='turret'),-24.4,42.,-.7,name='Święty Mikołaj',flood=.3)
+for j in range(15):
+    a=2.399*j
+    town.tree(-24.4+4.4*cos(a),42.+3.7*sin(a),.41+.21*((j*.618)%1))
+sight(-11.1,.4605,bd.church(4.1,2,wall='cream',roof='copper',cap='copper',head='onion',nave=.6),-.6,
+      name='Cerkiew Przemienienia Pańskiego',flood=.3)
+sight(-9.3,.4465,bd.church(3.1,0,wall='white',roof='redtile',crossing='turret'),-.8,name='Święta Agnieszka',flood=.3)
+# Tatary: the stacks of the truck factory.
+for u,h in ((-3.24,4.7),(-2.66,4.4)):
+    sight(u,.4392,bd.chimney(h,steam=2.7),name='Tatary • komin')
+sight(2.03,.4411,bd.church(4.1,1,wall='cream',roof='redtile',cap='copper',head='pyramid',nave=.8),-.5,
+      name='Święty Michał',flood=.36)
+# The brick mill by the river in Bronowice.
+sight(11.4,.4535,bd.skyscraper(2.7,4.4,1.7,style='slab',tone='a8543c',podium=False,pitch=.27,storey=.41),
+      name='Młyn Krauzego')
+sight(12.9,.4527,bd.chimney(4.1,tone='a65b45',bands=None),name='Młyn Krauzego • komin')
+estates=Random(1968)
+for i in range(21):
+    u=-21.3+2.13*i+estates.uniform(-.5,.5)
+    if min(abs(u+2.95),abs(u-1.75))<1.1:
+        continue
+    sight(u,estates.choice((.4383,.4397,.4415)),
+          bd.skyscraper(estates.uniform(.95,1.6),estates.choice((1.,1.7,2.4)),.6,style='slab',podium=False,
+                        pitch=.16,storey=.17,tone=estates.choice(('efe7da','e9dcc6','f3ede2','e2c6ae','d7dde0'))),
+          axis+estates.choice((0.,0.,.5,-.4)),name=f'Bronowice {i+1}')
+quarters=Random(1317)
+
+
+def kinds(x,d):
+    u=x*see.scale(d)
+    if hypot((x-castle[0])/9.,(d-castle[1]+4.)/12.)<1:
+        return 'park'
+    if d<32:
+        return quarters.choice(('old','old','old','old','quarter'))
+    if d<46:
+        return quarters.choice(('quarter','old','quarter','villas','park'))
+    if d<60:
+        # Meadows and tall trees along the Bystrzyca.
+        return quarters.choice(('field','park','field','park','villas'))
+    if u>7:
+        return quarters.choice(('estate','villas','quarter','industry','industry','copse'))
+    return quarters.choice(('estate','villas','villas','quarter','villas','copse'))
+
+
+def behind(x,d):
+    # Everything up to the back walls of the houses along the old line of the walls is in place.
+    return cos(axis)*(d-gate[1])-sin(axis)*(x-gate[0])>8.6
+
+
+town.fill(kinds=kinds,where=behind,leafy=.6,lit=.36,lamps=4,apron=.5,floors=(2,3,3,4),slabs=(4,5,5,7),
+          roof=('gable','hip','gable'),rise=.4,crops=('93ab5c','86a055','a5b56a','7d984f'),
+          walls=('efdfc0','e4c08f','dca88a','cfd3c4','e9d6b0','d8a08c','f0e8d8'),
+          roofs=('b35a40','a24b36','bd6a4b','8d4a3b','8b8f93','a9533a'))
+town.stats()
+
+# Long strips of wheat, rape and loess, with ravines full of trees between them.
+fields=bd.plain('Płaskowyż Świdnicki',1569,near=81.6,far=128.,level=town.base(81.6),top=.4045,turn=.15,shrink=.42,
+                cell=(2.7,17.),haze=(.24,.44),paint=60.,fill=False)
+for x,d,r,h,l in ((-41,106,14,.8,10),(-17,113,13,.6,9),(5,101,11,.5,8),(24,111,14,.9,10),(47,104,12,.7,9)):
+    fields.hill(x,d,r,h,l)
+gully=Random(1944)
+for a,b in (((-36,87),(-24,121)),((-21,88),(-27,106)),((-9,86),(-1,118)),((2.4,90),(12,112)),((15,86),(24,119)),
+            ((29,88),(22,104)),((38,87),(47,120))):
+    for i in range(38):
+        t=i/37
+        x=a[0]+(b[0]-a[0])*t+1.3*sin(9*t+a[0])+gully.uniform(-.3,.3)
+        d=a[1]+(b[1]-a[1])*t+gully.uniform(-.3,.3)
+        fields.tree(x,d,gully.uniform(.3,.56)*(1-.4*t))
+# Two villages with white churches among the fields.
+for u,top in ((6.15,.4153),(-9.9,.4128),(14.6,.4162)):
+    x,d=fields.spot(u,top)
+    k=fields.size(d)
+    fields.put(bd.church(3.3*k,1,wall='white',head='helm',cap='copper',storeys=2),x,d,-.8,name='Wieś • kościół',flood=.34)
+    p=city_parts()
+    for j in range(13):
+        a=2.399*j
+        r=(.9+.31*j)*k
+        X,Y=x+1.9*r*cos(a),d+1.1*r*sin(a)
+        w,L,h,z=.97*k,.71*k,.43*k,fields.ground(X,Y)
+        panel(p,X,Y,z-.2,w,L,h+.2,'Limewash')
+        p.add([(X-.55*w,Y-.6*L,z+h),(X+.55*w,Y-.6*L,z+h),(X+.55*w,Y,z+1.9*h),(X-.55*w,Y,z+1.9*h),
+               (X+.55*w,Y+.6*L,z+h),(X-.55*w,Y+.6*L,z+h)],[(0,1,2,3),(3,2,4,5)],'Sienna tile' if j%3 else 'Cherry tile')
+        for e in (-.24,.24):
+            pane(p,X+e*w,Y-L/2-.02,z+.3*h,.2*w,.45*h,'honey' if (j+(e>0))%3 else 'smoke')
+        fields.reserve(X,Y,w,L)
+        fields.tree(X+.9*w,Y+.4*L,.34*k)
+    bd.veil(p,fields.air(d)).draw('Valley • Wsie na wyżynie',0,0,0)
+fields.fill(kinds=lambda x,d: gully.choices(('field','copse'),(.974,.026))[0],paving='93905a',lamps=0,glow=.12,
+            roofs=('a65a41','8c4c3a','74504a'),walls=('efe6d6','e6d3b0','d9b48e'),
+            crops=('eecb6c','d6a35a','93b25c','5f8646','f2dfa4','b07a50','cfc56e','6f9450'))
+bd.hills('Lasy pod Świdnikiem',[(-34,.35),(-25,.6),(-18,.32),(-11,.12),(-6,.19),(-1,.36),(4,.2),(9,.42),(15,.74),(21,.5),(27,.3),(34,.5)],
+         d=150.,foot=.4049,haze=.4,sky=.1,rugged=.2,seed=4,canopy=.1,lights=45)
