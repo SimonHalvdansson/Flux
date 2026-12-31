@@ -12,7 +12,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -84,15 +86,19 @@ private fun ProgressRing(share: Float) {
     })
 }
 
+/** What the panel was opened for. A download that ends while nobody looks must not turn into an offer to remove it. */
+internal enum class Errand { Download, Removal }
+
 /**
  * Everything about one download: size and companions before it starts, progress and cancel while it runs, the reason
- * when it fails, and removal once it is on the phone. [reveal] drives the surface and its content together.
+ * when it fails, and removal once it is on the phone. Without an [errand] the panel leaves. [reveal] drives the surface
+ * and its content together.
  */
 @Composable
 internal fun DeliveryPanel(
     scene: Scene,
     store: SceneStore,
-    open: Boolean,
+    errand: Errand?,
     reveal: Float,
     allow: () -> Unit,
     close: () -> Unit,
@@ -100,10 +106,13 @@ internal fun DeliveryPanel(
 ) {
     val context = LocalContext.current
     val now = store.delivery(scene)
-    // Hold the last face while the panel leaves. A finished download must not turn into an offer to remove it.
-    val held = remember(scene) { arrayOf(now) }
-    val finished = now == Delivery.Here && held[0] is Delivery.Coming
-    if (open && !finished) held[0] = now
+    // The download has arrived, or the pack is gone already.
+    val finished = errand != null && (errand == Errand.Download) == (now == Delivery.Here)
+    // Hold the last face while the panel leaves. After a rotation there may be none, so show the last step.
+    val held = remember(scene) {
+        arrayOf(if (!finished) now else if (now == Delivery.Here) Delivery.Coming(1, 1) else Delivery.Here)
+    }
+    if (errand != null && !finished) held[0] = now
     val face = held[0]
     LaunchedEffect(finished) { if (finished) close() }
     val freed by produceState(0L, scene, face == Delivery.Here) {
@@ -127,7 +136,11 @@ internal fun DeliveryPanel(
     ) {
         GlassPane(LocalScene.current, Color(0xd80d172b), Modifier.matchParentSize().tapBarrier(), 30.dp, 26.dp)
         CompositionLocalProvider(LocalContentColor provides Color.White) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // At the largest font sizes the text is taller than a small phone in landscape.
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Ink(
                     stringResource(
                         when (face) {
@@ -169,7 +182,9 @@ internal fun DeliveryPanel(
                                         else if (state.bytes > 0 && state.done >= state.bytes)
                                             stringResource(R.string.scene_download_unpacking)
                                         else if (state.bytes == 0L) stringResource(R.string.scene_download_asking)
-                                        else stringResource(R.string.scene_download_progress, size(state.done), size(state.bytes))
+                                        else stringResource(R.string.scene_download_progress, size(state.done), size(state.bytes)),
+                                        // A screen reader would read out every step. It finds them at the bar.
+                                        aloud = state.held,
                                     )
                                     ProgressBar(state.share)
                                 }
@@ -198,8 +213,11 @@ internal fun DeliveryPanel(
 }
 
 @Composable
-private fun Detail(text: String) =
-    Ink(text, 15, 560, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Color(0xffe0ecff), breaks = LineBreak.Paragraph)
+private fun Detail(text: String, aloud: Boolean = true) =
+    Ink(
+        text, 15, 560, if (aloud) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
+        Color(0xffe0ecff), breaks = LineBreak.Paragraph,
+    )
 
 @Composable
 private fun ProgressBar(share: Float) {

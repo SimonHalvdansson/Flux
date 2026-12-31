@@ -21,7 +21,7 @@ scenes/pack.gradle                               the build script of all packs
 3. The panel shows the progress. It can be hidden, and the download can be cancelled. Google Play may wait for Wi-Fi; the user can let it go on over mobile data.
 4. The preview fades into the full scene. "Use scene" and "Frame" appear, and a bin that removes the pack again, unless one of its cities is on the dashboard.
 
-After an update of the app, or on a new phone with a restored backup, the pack of the chosen city can be missing. The dashboard then shows the preview and fetches the pack again, without asking a second time, but only over an unmetered network.
+After an update of the app, or on a new phone with a restored backup, the pack of the chosen city can be missing. The dashboard then shows the preview and fetches the pack again, without asking a second time, but only over an unmetered network. It tries whenever the app is opened.
 
 The code is in [`SceneStore.kt`](../app/src/main/java/io/github/simonhalvdansson/flux/SceneStore.kt) (where files are, downloads), [`SceneDelivery.kt`](../app/src/main/java/io/github/simonhalvdansson/flux/SceneDelivery.kt) (button and panel) and [`SceneGallery.kt`](../app/src/main/java/io/github/simonhalvdansson/flux/SceneGallery.kt). Open every file of a scene with `Context.openScene(path)`, never with `assets.open`.
 

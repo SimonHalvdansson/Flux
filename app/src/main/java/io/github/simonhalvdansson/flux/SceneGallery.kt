@@ -179,7 +179,7 @@ internal fun SceneGallery(
                     scaleX = 1f - .055f * progress
                     scaleY = scaleX
                 }.then(if (framing) Modifier.clearAndSetSemantics {} else Modifier),
-                group, { group = it }, pager, store, { store.confirm(consent) }, cancel,
+                group, { group = it }, pager, store, { store.confirm(scene, consent) }, cancel,
                 frame = {
                     draft.moveTo(saved)
                     editing = true
@@ -218,8 +218,12 @@ private fun GalleryControls(
     val expansion by predictiveExpansion(browsing, .93f) { browsing = false }
     val reveal = expansion.coerceIn(0f, 1f)
     val scene = choices[index]
-    var asking by rememberSaveable { mutableStateOf(false) }
-    val offer by predictiveExpansion(asking, .93f) { asking = false }
+    // The panel belongs to the scene it was opened for. Hold that one while it leaves.
+    var errand by rememberSaveable(scene) { mutableStateOf<Errand?>(null) }
+    val asking = errand != null
+    val subject = remember { arrayOf(scene) }
+    if (asking) subject[0] = scene
+    val offer by predictiveExpansion(asking, .93f) { errand = null }
     // The download panel takes the place of the title and the buttons.
     val yielding = Modifier.graphicsLayer { alpha = (1f - 1.8f * offer).coerceIn(0f, 1f) }
         .then(if (asking) Modifier.clearAndSetSemantics {} else Modifier)
@@ -258,7 +262,9 @@ private fun GalleryControls(
             val iconOnly = actionSpace < 160.dp + 130.dp * scale || scale > 1.25f
             val checkOnly = actionSpace < 140.dp + 80.dp * scale
             FlowRow(
-                Modifier.align(Alignment.TopStart).fillMaxWidth(),
+                // Out of reach for a screen reader as well while the download panel is open.
+                Modifier.align(Alignment.TopStart).fillMaxWidth()
+                    .then(if (asking) Modifier.clearAndSetSemantics {} else Modifier),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -313,7 +319,7 @@ private fun GalleryControls(
                         Lens(
                             Modifier.testTag("download-scene"),
                             radius = 26.dp, tint = tint, small = true,
-                            click = { if (!pager.isScrollInProgress) asking = true },
+                            click = { if (!pager.isScrollInProgress) errand = Errand.Download },
                         ) { DownloadLabel(delivery, short = checkOnly) }
                         return@Row
                     }
@@ -321,7 +327,7 @@ private fun GalleryControls(
                         Lens(
                             Modifier.testTag("remove-scene"),
                             radius = 26.dp, tint = tint, small = true,
-                            click = { if (!pager.isScrollInProgress) asking = true },
+                            click = { if (!pager.isScrollInProgress) errand = Errand.Removal },
                         ) {
                             Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
                                 Glyph(R.drawable.ic_delete, R.string.scene_remove, 20)
@@ -451,11 +457,11 @@ private fun GalleryControls(
             Spacer(
                 Modifier.matchParentSize().background(Color.Black.copy(.26f * offer.coerceIn(0f, 1f)))
                     .clearAndSetSemantics {}
-                    .clickable(interactionSource = null, indication = null) { asking = false }
+                    .clickable(interactionSource = null, indication = null) { errand = null }
             )
             BoxWithConstraints(controls) {
                 DeliveryPanel(
-                    scene, store, asking, offer.coerceIn(0f, 1f), allow, { asking = false },
+                    subject[0], store, errand, offer.coerceIn(0f, 1f), allow, { errand = null },
                     Modifier.align(if (sideBySide()) Alignment.BottomEnd else Alignment.BottomCenter)
                         .widthIn(max = 372.dp).fillMaxWidth(),
                 )

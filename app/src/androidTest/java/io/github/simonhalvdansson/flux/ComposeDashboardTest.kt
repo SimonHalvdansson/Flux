@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.test.*
@@ -148,6 +149,54 @@ class ComposeDashboardTest {
         ui.runOnIdle { input.backCompleted() }
         panel.assertDoesNotExist()
         ui.onNodeWithTag("download-scene").assertIsDisplayed()
+    }
+
+    @Test
+    fun theDownloadPanelLeavesWithItsCity() {
+        assumeFalse("Zürich is inside this APK", SceneStore.of(context).has(Scene.ZURICH))
+        screen {
+            SceneGallery(Scene.ZURICH.ordinal, null, remember { SceneTilt() }, false, {}, {}) { _, _ -> }
+        }
+        // A keyboard reaches the tabs behind the open panel. A finger and a screen reader don't.
+        val houses = requireNotNull(
+            ui.onNodeWithText("Houses").fetchSemanticsNode().config[SemanticsActions.OnClick].action
+        )
+        ui.onNodeWithTag("download-scene").performClick()
+        ui.onNodeWithTag("scene-delivery").assertIsDisplayed()
+        ui.onNodeWithText("Houses").assertDoesNotExist()
+        ui.runOnIdle { houses() }
+        ui.onNodeWithTag("scene-delivery").assertDoesNotExist()
+        ui.onNodeWithText("Houses").assertIsSelected()
+        ui.onNodeWithTag("use-scene").assertIsDisplayed()
+    }
+
+    @Test
+    fun theDownloadPanelIsStillThereAfterARotation() {
+        assumeFalse("Zürich is inside this APK", SceneStore.of(context).has(Scene.ZURICH))
+        prefs.edit().clear().commit()
+        val restore = StateRestorationTester(ui)
+        restore.setContent {
+            FluxTheme(prefs = prefs) {
+                SceneGallery(Scene.ZURICH.ordinal, null, remember { SceneTilt() }, false, {}, {}) { _, _ -> }
+            }
+        }
+        ui.onNodeWithTag("download-scene").performClick()
+        restore.emulateSavedInstanceStateRestore()
+        ui.onNodeWithTag("scene-delivery").assertIsDisplayed()
+    }
+
+    @Test
+    fun aDownloadThatEndedUnseenIsNotOfferedForRemoval() {
+        // Paris is always on the phone, as a city is that arrived while the gallery was being recreated.
+        val store = SceneStore.of(context)
+        var errand by mutableStateOf<Errand?>(Errand.Download)
+        screen { DeliveryPanel(Scene.PARIS, store, errand, 1f, {}, { errand = null }) }
+        ui.runOnIdle { assertNull(errand) }
+        ui.onNodeWithText(context.getString(R.string.scene_remove_confirm)).assertDoesNotExist()
+        // It is in no pack either, so there is nothing to count.
+        ui.runOnIdle { errand = Errand.Removal }
+        ui.onNodeWithText(context.getString(R.string.scene_remove_confirm)).assertIsDisplayed()
+        assertEquals(0, store.size(Scene.PARIS))
     }
 
     @OptIn(ExperimentalTestApi::class)

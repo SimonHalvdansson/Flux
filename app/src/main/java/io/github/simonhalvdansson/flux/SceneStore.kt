@@ -45,13 +45,16 @@ internal fun scenePacks(lines: Sequence<String>): Map<String, List<String>> =
         .map { it.split(Regex("\\s+")) }
         .associate { it.first() to it.drop(1) }
 
+/** Play's code for a phone without the official Play Store. The library uses it, but gives it no public name. */
+internal const val NO_PLAY_STORE = -11
+
 /** The message for a code of [AssetPackErrorCode]. */
 internal fun deliveryProblem(code: Int) = when (code) {
     AssetPackErrorCode.NETWORK_ERROR -> R.string.scene_problem_network
     AssetPackErrorCode.INSUFFICIENT_STORAGE -> R.string.scene_problem_space
     AssetPackErrorCode.APP_UNAVAILABLE, AssetPackErrorCode.PACK_UNAVAILABLE, AssetPackErrorCode.INVALID_REQUEST,
     AssetPackErrorCode.API_NOT_AVAILABLE, AssetPackErrorCode.APP_NOT_OWNED,
-    AssetPackErrorCode.UNRECOGNIZED_INSTALLATION -> R.string.scene_problem_store
+    AssetPackErrorCode.UNRECOGNIZED_INSTALLATION, NO_PLAY_STORE -> R.string.scene_problem_store
     else -> R.string.scene_problem_other
 }
 
@@ -111,8 +114,10 @@ internal class SceneStore private constructor(private val context: Context) {
     }
 
     /** Bytes of a downloaded pack on the phone. */
-    fun size(scene: Scene): Long =
-        folders[packOf[scene.folder]]?.walk()?.filter { it.isFile }?.sumOf { it.length() } ?: 0
+    fun size(scene: Scene): Long {
+        val pack = packOf[scene.folder] ?: return 0
+        return folders[pack]?.walk()?.filter { it.isFile }?.sumOf { it.length() } ?: 0
+    }
 
     private fun update(pack: AssetPackState) {
         if (pack.name() !in packs) return
@@ -134,13 +139,13 @@ internal class SceneStore private constructor(private val context: Context) {
         }
     }
 
-    private fun Task<AssetPackStates>.follow(pack: String) {
-        addOnSuccessListener { it.packStates().values.forEach(::update) }
+    private fun Task<AssetPackStates>.follow(pack: String, current: () -> Boolean = { true }) {
+        addOnSuccessListener { if (current()) it.packStates().values.forEach(::update) }
         addOnFailureListener { failure ->
             val code = (failure as? AssetPackException)?.errorCode ?: AssetPackErrorCode.INTERNAL_ERROR
             Log.w("SceneStore", "$pack: error $code")
             val cell = cell(pack)
-            if (cell.value != Delivery.Here) cell.value = Delivery.Offered(cell.value.bytes, code)
+            if (current() && cell.value != Delivery.Here) cell.value = Delivery.Offered(cell.value.bytes, code)
         }
     }
 
@@ -152,7 +157,8 @@ internal class SceneStore private constructor(private val context: Context) {
         if (known == Delivery.Here) return
         // Clear an earlier error, so that a second attempt shows that something is happening.
         if (known is Delivery.Offered && known.problem != null) cell.value = Delivery.Offered(known.bytes)
-        play.getPackStates(listOf(pack)).follow(pack)
+        // The user may start the download before the answer is here. Then the answer is out of date.
+        play.getPackStates(listOf(pack)).follow(pack) { known is Delivery.Coming || cell.value !is Delivery.Coming }
     }
 
     fun fetch(scene: Scene) {
@@ -182,18 +188,27 @@ internal class SceneStore private constructor(private val context: Context) {
     }
 
     /** Play's own question about mobile data, or about an app it doesn't know. */
-    fun confirm(launcher: ActivityResultLauncher<IntentSenderRequest>) {
-        try {
+    fun confirm(scene: Scene, launcher: ActivityResultLauncher<IntentSenderRequest>) {
+        val pack = packOf[scene.folder] ?: return
+        val shown = try {
             play.showConfirmationDialog(launcher)
         } catch (failure: RuntimeException) {
             Log.w("SceneStore", "No confirmation to show", failure)
+            return
+        }
+        // The library only knows a question that Play asked while this process was running. After a restart
+        // the download has to begin again, so that Play asks once more.
+        if (!shown) {
+            play.cancel(listOf(pack))
+            play.fetch(listOf(pack)).follow(pack)
         }
     }
 
     /**
      * Packs become invalid with an update of the app until Play has brought them up to date, and a restored
      * backup names a scene that a new phone doesn't have. Fetch what the user had chosen before, without
-     * asking again, but never over a metered network.
+     * asking again, but never over a metered network. Call it at every start, since the phone may have been
+     * on mobile data or offline the last time.
      */
     fun restore(scene: Scene) {
         val pack = packOf[scene.folder] ?: return

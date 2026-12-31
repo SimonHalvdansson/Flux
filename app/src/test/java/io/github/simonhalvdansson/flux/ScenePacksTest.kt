@@ -81,7 +81,7 @@ class ScenePacksTest {
         assertEquals(R.string.scene_problem_network, deliveryProblem(AssetPackErrorCode.NETWORK_ERROR))
         assertEquals(R.string.scene_problem_space, deliveryProblem(AssetPackErrorCode.INSUFFICIENT_STORAGE))
         for (code in listOf(AssetPackErrorCode.APP_NOT_OWNED, AssetPackErrorCode.API_NOT_AVAILABLE,
-            AssetPackErrorCode.PACK_UNAVAILABLE, AssetPackErrorCode.UNRECOGNIZED_INSTALLATION))
+            AssetPackErrorCode.PACK_UNAVAILABLE, AssetPackErrorCode.UNRECOGNIZED_INSTALLATION, NO_PLAY_STORE))
             assertEquals(R.string.scene_problem_store, deliveryProblem(code))
         assertEquals(R.string.scene_problem_other, deliveryProblem(AssetPackErrorCode.INTERNAL_ERROR))
         assertEquals(R.string.scene_problem_other, deliveryProblem(-9999))
