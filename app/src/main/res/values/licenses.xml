@@ -5,6 +5,7 @@
     <string name="license_project">Project website</string>
     <string name="license_row_description">%1$s, %2$s, by %3$s</string>
     <string name="license_earth_notice">The globe uses Natural Earth’s public-domain map data, created by Tom Patterson, Nathaniel Vaughn Kelso, and contributors.</string>
+    <string name="license_geonames_notice">City coordinates are adapted from the GeoNames geographical database (www.geonames.org). Flux selected city centres, rounded coordinates and matched them to electricity price areas. Licensed under Creative Commons Attribution 4.0.\n\nhttps://creativecommons.org/licenses/by/4.0/</string>
     <string name="license_product_sans_notice">Google retains the rights to Product Sans. Google’s font licensing page gives the usage terms for this typeface.</string>
     <string name="license_notice_unavailable">Visit the project website to read its license.</string>
     <style name="FluxLicenseLabel">

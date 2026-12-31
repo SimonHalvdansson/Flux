@@ -39,6 +39,8 @@ python tools/pack_previews.py --prune              # drop previews of scenes tha
 
 `tools/register_scene.py` puts a new scene straight into the pack given with `--pack NAME`, see [`tools/HILLSIDE.md`](../tools/HILLSIDE.md).
 
+For each new city, add its scene ID, price area and centre coordinates to [scene-cities.csv](../app/src/main/assets/globe/scene-cities.csv). Keep the largest city first in each area. The picker previews that city the first time someone opens Cities without a saved city. **Find a nearby city** asks for approximate location on demand and compares it with the centres on the phone, up to 100 km away. It never changes the price area or downloads a pack. `CitySuggestionsTest` checks coverage.
+
 Keep in mind:
 
 * Google Play takes at most **100 packs** in one bundle. Put new cities into the pack of their region first.

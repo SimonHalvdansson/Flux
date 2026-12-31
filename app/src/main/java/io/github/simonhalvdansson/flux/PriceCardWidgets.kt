@@ -19,6 +19,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.work.Constraints
+import androidx.work.BackoffPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.util.concurrent.TimeUnit
 
 // Preserve the receiver name so Android also updates already placed planner widgets.
 class PlanWidget : PriceCardReceiver() {
@@ -70,8 +72,13 @@ abstract class PriceCardReceiver : GlanceAppWidgetReceiver() {
 
     override fun onEnabled(context: Context) {
         WidgetPresenceUtils.ensureUpdateJobScheduled(context)
+        requestPrices(context)
+    }
+
+    private fun requestPrices(context: Context) {
         val request = OneTimeWorkRequestBuilder<InitialWidgetPrices>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 2, TimeUnit.MINUTES)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork("initial-widget-prices", ExistingWorkPolicy.KEEP, request)
     }
@@ -86,7 +93,13 @@ abstract class PriceCardReceiver : GlanceAppWidgetReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             BOUNDARY, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
-            Intent.ACTION_LOCALE_CHANGED -> requestUpdate(context, javaClass)
+            Intent.ACTION_LOCALE_CHANGED -> {
+                requestUpdate(context, javaClass)
+                // The hourly job may have been deferred while offline or in Doze.
+                // Only external triggers schedule work. A refresh broadcasts its
+                // own redraw and must never create a network retry loop.
+                requestPrices(context)
+            }
             else -> super.onReceive(context, intent)
         }
     }
@@ -94,7 +107,7 @@ abstract class PriceCardReceiver : GlanceAppWidgetReceiver() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         if (appWidgetIds.isEmpty()) return
         glanceAppWidget.revision.update { it + 1 }
-        // A non-waking redraw only reads cached prices. Network updates use the shared price job.
+        // Keep the redraw non-waking. All widget types share one coverage check.
         val quarter = 15 * 60_000L
         val boundary = (System.currentTimeMillis() / quarter + 1) * quarter + 1000
         context.getSystemService(AlarmManager::class.java)
@@ -119,13 +132,30 @@ abstract class PriceCardReceiver : GlanceAppWidgetReceiver() {
     }
 }
 
-/** A widget placed before Flux has been opened can populate as soon as the network is available. */
+/** Check the current interval and the next boundary, including holes in a partial response. */
+internal fun needsWidgetPrices(rows: List<PriceFetcher.PriceEntry>, now: Instant): Boolean {
+    val index = CurrentPriceResolver.findCurrentIndex(rows, now)
+    val current = rows.getOrNull(index) ?: return true
+    if (!CheapestWindowResolver.isUsable(current)) return true
+    val end = current.endTime.toInstant()
+    if (end > now.plusSeconds(15 * 60)) return false
+    val next = rows.getOrNull(CurrentPriceResolver.findCurrentIndex(rows, end))
+    return next == null || !CheapestWindowResolver.isUsable(next)
+}
+
 class InitialWidgetPrices(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
         val context = applicationContext
         if (WidgetPresenceUtils.hasAnyWidgetInstances(context)) {
-            val entries = CurrentPriceResolver.getAdjustedEntries(context, PriceRepository.getPreferences(context))
-            if (CurrentPriceResolver.findCurrentIndex(entries) < 0) PriceRepository.refreshCachedPrices(context)
+            val prefs = PriceRepository.getPreferences(context)
+            fun missing(): Boolean {
+                val json = prefs.getString(PriceRepository.KEY_JSON_DATA, null) ?: return true
+                return needsWidgetPrices(CurrentPriceResolver.sourceRows(json), Instant.now())
+            }
+            if (missing()) {
+                PriceRepository.refreshCachedPrices(context)
+                if (runAttemptCount < 2 && missing()) return Result.retry()
+            }
         }
         return Result.success()
     }

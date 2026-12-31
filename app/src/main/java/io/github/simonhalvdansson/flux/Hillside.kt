@@ -1,6 +1,5 @@
 package io.github.simonhalvdansson.flux
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -62,13 +61,14 @@ internal fun rememberHillsideLight(
     region: Pair<String, String>,
     lifecycle: Lifecycle,
     fixed: Int? = null,
+    initialLight: HillsideLight? = null,
 ): HillsideLight? {
     val context = LocalContext.current.applicationContext
     // Keep the last exposure on screen while a new location is resolved, including
     // when switching from the fixed clock back to local sunlight.
     val light by
         produceState<HillsideLight?>(
-            fixed?.let { HillsideLight.fixed(it) },
+            fixed?.let { HillsideLight.fixed(it) } ?: initialLight,
             region,
             lifecycle,
             fixed,
@@ -416,6 +416,8 @@ internal fun Hillside(
     live: Boolean = true,
     skyAlpha: Float = 1f,
     gallery: GalleryStills? = null,
+    preload: GalleryStills? = null,
+    onSceneDrawn: (() -> Unit)? = null,
     // Both the gallery and Frame preview the first dashboard tab.
     pan: () -> Float = { -1f },
 ) {
@@ -454,11 +456,16 @@ internal fun Hillside(
         } else if (ready) reveal.animateTo(1f, tween(260))
         else reveal.snapTo(0f)
     }
-    val approach = remember(live) {
-        Animatable(if (gallery == null && ValueAnimator.areAnimatorsEnabled()) 0f else 1f)
+    // Keep the neighbouring still at its starting crop. Settling the pager
+    // must not reset an outgoing page or move a still before GL has a frame.
+    val approach = remember(scene, wide) {
+        Animatable(if (tilt.motionEnabled) 0f else 1f)
     }
-    LaunchedEffect(approach, ready, fallback, here) {
-        if (ready || fallback || !here) approach.animateTo(1f, tween(1100, easing = LinearOutSlowInEasing))
+    LaunchedEffect(approach, live, ready, fallback, here, tilt.motionEnabled) {
+        if (!tilt.motionEnabled) approach.snapTo(1f)
+        else if (live && (ready || fallback || !here)) {
+            approach.animateTo(1f, tween(if (gallery == null) 1100 else 720, easing = LinearOutSlowInEasing))
+        }
     }
     // Only the preview, sky decorations and lightweight renderer are
     // transformed as layers. Zooming a finished model image would soften
@@ -479,12 +486,17 @@ internal fun Hillside(
         // static fallback stays at half resolution and reuses the preview
         // until the decode succeeds.
         val sample = if (fallback) 2 else 4
+        val cache = gallery ?: preload
         val still by
-            produceState(gallery?.get(scene), scene, wide, exposure, sample, here) {
-                val next = if (!fallback && gallery != null) gallery.load(scene)
+            produceState(cache?.get(scene), scene, wide, exposure, sample, here) {
+                val next = if (!fallback && cache != null) cache.load(scene)
                 else withContext(Dispatchers.IO) { scene.still(context, exposure, sample, wide) }
                 if (next != null) value = next
             }
+        if (onSceneDrawn != null && still != null && LocalFirstFrame.current) LaunchedEffect(scene) {
+            withFrameNanos {}
+            onSceneDrawn()
+        }
         val arriving by remember(approach, reveal) {
             derivedStateOf { approach.value < .47f || reveal.value < 1f }
         }
@@ -523,7 +535,8 @@ internal fun Hillside(
                     val angle = pan()
                     val frame = current()
                     val crop = if (model) frame.crop(view, angle, approach.value) else SceneCrop(bias)
-                    it.show(light, angle, crop, frame.eye(view, tilt.offset), paused, tilt.motionEnabled)
+                    val eye = frame.eye(view, tilt.offset) * approach.value
+                    it.show(light, angle, crop, eye, paused, tilt.motionEnabled)
                 },
                 modifier =
                     Modifier.fillMaxSize().graphicsLayer {

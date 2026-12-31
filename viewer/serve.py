@@ -49,6 +49,8 @@ def assets(revision, unfinished=True):
     paths={'/'+name:here/name for name in ['index.html','app.js','style.css','catalog.json','dashboard.js','dashboard.css','status.js','status.css']}
     paths['/']=here/'index.html'
     paths['/status']=here/'status.html'
+    for name in ('icons', 'icons.js', 'icons.css'):
+        paths['/'+name] = here/('icons.html' if name == 'icons' else name)
     font = 'font/google_sans_flex_rounded_variable.ttf'
     paths['/'+font]=root/'app/src/main/res'/font
     for path in vendor.files: paths['/three/'+path]=vendor.path/path
@@ -90,6 +92,16 @@ class StudioServer(ThreadingHTTPServer):
             super().server_bind()
 
 class Handler(BaseHTTPRequestHandler):
+    def needs_export(self, file, key, wide):
+        if not file.is_file():
+            return True
+        if not self.server.from_scripts:
+            return False
+        # A pull can replace both the camera and the artwork while the local
+        # studio still has a model from a previous bake, including legacy gzip.
+        mesh = art(key)/('wide' if wide else '')/'villa.mesh'
+        return mesh.is_file() and mesh.stat().st_mtime_ns > file.stat().st_mtime_ns
+
     def do_GET(self):
         path=urlsplit(self.path).path
         if path=='/status.json':
@@ -101,7 +113,7 @@ class Handler(BaseHTTPRequestHandler):
         model=path in models
         # A new export may have replaced the file since the routes were built.
         if model: file=viewer_model(path.removeprefix('/model/'))
-        if model and not file.is_file() and self.server.blender:
+        if model and self.server.blender and self.needs_export(file, *models[path]):
             # Only the local studio may trigger Blender, never third-party embeds.
             if self.headers.get('Sec-Fetch-Site') != 'same-origin':
                 self.send_error(403)
@@ -109,7 +121,7 @@ class Handler(BaseHTTPRequestHandler):
             # Blender uses substantial memory and publishes each file atomically.
             with export_lock:
                 file=viewer_model(path.removeprefix('/model/'))
-                if not file.is_file():
+                if self.needs_export(file, *models[path]):
                     self.log_message('Generating %s', path)
                     try:
                         export_camera(self.server.blender, *models[path], self.server.from_scripts)

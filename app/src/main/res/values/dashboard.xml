@@ -123,6 +123,10 @@
     <string name="scene_remove_confirm">Remove</string>
     <string name="scene_keep">Keep</string>
     <string name="scene_index_here">On this phone</string>
+    <string name="scene_nearby">Find a nearby city</string>
+    <string name="scene_locating">Finding a nearby city…</string>
+    <string name="scene_location_denied">Location access is off. Choose a city from the list.</string>
+    <string name="scene_location_missing">No nearby city found. Choose a city from the list.</string>
     <string name="scene_index_play">From Google Play</string>
     <string name="scene_problem_network">Google Play can’t be reached. Check your connection and try again.</string>
     <string name="scene_problem_space">There isn’t enough free space on this phone.</string>

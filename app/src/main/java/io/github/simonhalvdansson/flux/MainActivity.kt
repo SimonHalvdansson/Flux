@@ -3,6 +3,8 @@ package io.github.simonhalvdansson.flux
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -40,10 +42,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.chrisbanes.haze.hazeSource
 import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
 import io.github.simonhalvdansson.flux.PriceFetcher.PriceEntry
+import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -60,6 +64,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private var route by mutableStateOf<Intent?>(null)
+    @Volatile private var opening: OpeningScene? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,9 +81,57 @@ class MainActivity : ComponentActivity() {
             finish()
             return
         }
+        // Resolve the local sky and start decoding in parallel with cold Compose
+        // startup. The normal renderer can join this decode or proceed on its own.
+        val config = resources.configuration
+        val wide = DashboardLayout(config.screenWidthDp.dp, config.screenHeightDp.dp, config.fontScale).wide
+        lifecycleScope.launch(Dispatchers.IO) {
+            val context = applicationContext
+            val prefs = PriceRepository.getPreferences(context)
+            val country = PriceRepository.getSelectedCountryCode(context, prefs)
+            val area = PriceRepository.getSelectedArea(prefs, country)
+            val light = AppearancePreferences.fixedMinutes(prefs)?.let { HillsideLight.fixed(it) } ?: try {
+                val city = GlobeAtlas.marketLocation(context, country, area) ?: return@launch
+                HillsideLight.at(Instant.now(), city.latitude, city.longitude)
+            } catch (_: IOException) {
+                return@launch
+            }
+            val stills = GalleryStills(context, light.nearest, wide)
+            opening = OpeningScene(light, wide, stills)
+            stills.load(AppearancePreferences.scene(prefs))
+        }
         PriceUpdateScheduler.schedulePriceUpdateJob(this)
         if (savedInstanceState == null) route = intent
-        setContent { FluxTheme(regional = true) { Dashboard(route) { route = null } } }
+        // The chart's position is measured in the first layout. Give Compose
+        // the next pass to place it over the still before Android reveals the
+        // window. Never block the splash on network, Play delivery or EGL.
+        var composed = false
+        var firstFrame by mutableStateOf(true)
+        val decor = window.decorView
+        decor.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            private var deadline = 0L
+            override fun onPreDraw(): Boolean {
+                val now = SystemClock.uptimeMillis()
+                if (deadline == 0L) deadline = now + 350
+                if (!composed && now < deadline) {
+                    decor.postInvalidateOnAnimation()
+                    return false
+                }
+                decor.viewTreeObserver.removeOnPreDrawListener(this)
+                opening = null
+                if (decor.isHardwareAccelerated) {
+                    decor.viewTreeObserver.registerFrameCommitCallback { firstFrame = false }
+                } else decor.post { firstFrame = false }
+                return true
+            }
+        })
+        setContent {
+            CompositionLocalProvider(LocalFirstFrame provides firstFrame) {
+                FluxTheme(regional = true, initialLight = opening?.light) {
+                    Dashboard(route, opening = opening, onSceneDrawn = { composed = true }) { route = null }
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -87,6 +140,8 @@ class MainActivity : ComponentActivity() {
         route = intent
     }
 }
+
+internal class OpeningScene(val light: HillsideLight, val wide: Boolean, val stills: GalleryStills)
 
 internal data class Market(val country: String, val zone: String) {
     val region = requireNotNull(RegionConfig.getCountry(country))
@@ -103,6 +158,8 @@ internal fun ComponentActivity.Dashboard(
     // The framing editor supplies the background, gesture layer and controls.
     // Reuse the real price and chart layout without starting another data refresh.
     preview: Scene? = null,
+    opening: OpeningScene? = null,
+    onSceneDrawn: (() -> Unit)? = null,
     handled: () -> Unit,
 ) {
     val prefs = LocalSettings.current
@@ -150,6 +207,10 @@ internal fun ComponentActivity.Dashboard(
                     withContext(Dispatchers.IO) {
                         PriceRepository.refreshCachedPrices(applicationContext)
                     }
+                    // Let the preference listener deliver the new document before
+                    // switching the placeholder from loading to unavailable.
+                    withFrameNanos {}
+                    clock = Instant.now()
                     loading = false
                 }
                 delay(900250L - System.currentTimeMillis() % 900000L)
@@ -181,7 +242,9 @@ internal fun ComponentActivity.Dashboard(
         remember(rows, clock, market) {
             AveragePriceSummaryResolver.resolveSurroundingDays(rows, code)
         }
-    val current = remember(rows, clock) { CurrentPriceResolver.findCurrentEntry(rows) }
+    val current = remember(rows, clock) {
+        rows.getOrNull(CurrentPriceResolver.findCurrentIndex(rows, clock))
+    }
     val light = LocalSun.current
     val darkSky = light?.darkSky ?: night
     val pan by
@@ -237,7 +300,10 @@ internal fun ComponentActivity.Dashboard(
         ) {
             if (light != null) {
                 if (preview == null) key(scene, wide) {
-                    Hillside(scene, light, layout, tilt, { frameSettings }) { pan }
+                    val preload = opening?.takeIf { it.wide == wide && it.light.nearest == light.nearest }
+                    Hillside(scene, light, layout, tilt, { frameSettings }, live = !LocalFirstFrame.current,
+                        preload = preload?.stills,
+                        onSceneDrawn = onSceneDrawn) { pan }
                 }
                 val shade by animateFloatAsState(if (darkSky) 1f else 0f, tween(420))
                 val sky by
@@ -394,6 +460,9 @@ internal fun ComponentActivity.Dashboard(
                     },
                     contentAlignment = Alignment.TopCenter,
                 ) { quote ->
+                    // The outgoing loading card is still composed during the fade.
+                    // It must not briefly become an error when a price arrives.
+                    val waiting = loading || (quote.current == null && current != null)
                     Column(
                         Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -401,14 +470,14 @@ internal fun ComponentActivity.Dashboard(
                         PriceHero(
                             quote.current,
                             quote.market,
-                            loading,
+                            waiting,
                             expanded,
                             priceSize,
                             toggle = if (preview != null) null else ({ expanded = !expanded }),
                         )
                         if (
                             preview == null && quote.current == null &&
-                                !loading &&
+                                !waiting &&
                                 (prefs.getBoolean(PriceUpdateJobService.KEY_API_ERROR, false) ||
                                     quote.rows.none { it.endTime.toInstant() > clock })
                         )

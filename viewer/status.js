@@ -242,6 +242,7 @@ function fill(id, selector, items, create, rows = Infinity) {
 function heading(id, text, empty) {
     write($(`#${id} .heading p`), text);
     $(`#${id} > .empty`).hidden = !empty;
+    $('#'+id).classList.toggle('vacant', empty);
 }
 
 function showNotices() {
@@ -294,9 +295,9 @@ const job = (() => {
         link.hidden = meter.hidden = spent.hidden = left.hidden = !running;
         if (!running) {
             state.show('held', 'Idle');
-            write(name, 'Nothing is rendering');
-            write(step, worker === false ? 'The render worker is not running.' : paused ? 'The queue is paused.' :
-                crowded && pending.length ? 'Waiting for disk space.' : pending.length ? 'The next scene is about to start.' : 'The queue is empty.');
+            write(name, paused ? 'Queue paused' : !pending.length ? 'Queue empty' :
+                crowded ? 'Waiting for disk space' : worker === false ? 'Waiting for a worker' : 'Starting next scene');
+            write(step, worker === false ? 'Render worker stopped' : worker ? 'Render worker running' : '');
             return;
         }
         const elapsed = Math.max(0, now-running.started), remaining = average && average-elapsed;
@@ -371,10 +372,14 @@ function render() {
     write($('#next small'), pending[0]?.starts ? 'Estimated start' : '');
 
     const current = having('rendering', 'encoding', 'review');
+    $('#now').hidden = !current.length;
     fill('now', '.cards', current, card(progress));
     heading('now', '', !current.length);
 
     const fresh = having('drawing', 'held').filter(scene => !scene.live), revised = having('revising', 'held', 'planned').filter(scene => scene.live);
+    const heldOnly = fresh.length + revised.length > 0 && [...fresh, ...revised].every(scene => scene.state === 'held');
+    $('#drawing').classList.toggle('held', heldOnly);
+    write($('#drawing h2'), heldOnly ? 'On hold' : 'Being drawn');
     fill('drawing', '.tiles', fresh, card(progress));
     fill('drawing', '.lines', revised, line(scene => ({held: 'On hold', planned: 'Planned'})[scene.state] ?? ago(scene.updated)), 4);
     $('#drawing > h3').hidden = !revised.length;

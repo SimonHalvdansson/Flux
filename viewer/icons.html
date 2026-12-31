@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f6f4">
+  <title>Flux · Icon studies</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/icons.css">
+  <script src="/icons.js" defer></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="/" aria-label="Flux scene studio"><svg viewBox="0 0 32 32" width="32" height="32"><path fill="currentColor" d="M2 27 11 7Q16-3 21 7L30 27 16 17Z"/></svg>Flux</a>
+  <span class="divider"></span>Design studio
+  <button id="theme" aria-label="Switch to dark background"></button>
+</header>
+<main>
+  <h1>Icon studies<span>.</span></h1>
+  <nav aria-label="Compare designs">
+    <div class="filters"><button id="all" aria-pressed="true">All designs <b>20</b></button><button id="saved" aria-pressed="false">Shortlist <b>0</b></button></div>
+    <div class="tools">
+      <label>Size <input type="range" id="size" min="38" max="144" value="108" step="2" aria-label="Preview size"></label>
+      <div class="masks" aria-label="Launcher shape">
+        <button data-mask="round" aria-label="Rounded square" aria-pressed="true"><i></i></button>
+        <button data-mask="circle" aria-label="Circle" aria-pressed="false"><i></i></button>
+        <button data-mask="square" aria-label="Unmasked" aria-pressed="false"><i></i></button>
+      </div>
+    </div>
+  </nav>
+  <div id="grid"></div>
+  <p id="empty" hidden>Tap the heart on a design to keep it here.</p>
+</main>
+<dialog aria-labelledby="name">
+  <div class="detail">
+    <button id="close" aria-label="Close"></button>
+    <div id="stage"></div>
+    <section>
+      <div id="number"></div><h2 id="name"></h2>
+      <p id="idea"></p><div id="sizes"></div>
+      <div class="actions"><button id="prev" aria-label="Previous"></button><button id="next" aria-label="Next"></button>
+      <button id="like" aria-label="Shortlist"></button><a id="download">Save SVG</a></div>
+    </section>
+  </div>
+</dialog>
+</body>
+</html>

@@ -57,6 +57,20 @@ class ComposeDashboardTest {
     }
 
     @Test
+    fun citiesStartInThePriceAreaAndOnlyPreviewTheSuggestion() {
+        var preview = Scene.ALPINE.ordinal
+        screen {
+            SceneGallery(Scene.ALPINE.ordinal, null, remember { SceneTilt() }, false,
+                { preview = it }, {}) { _, _ -> fail("The user has not applied a city") }
+        }
+        ui.onNodeWithText("Cities").performClick()
+        ui.onNodeWithText("Oslo").assertIsDisplayed()
+        ui.runOnIdle { assertEquals(Scene.OSLO.ordinal, preview) }
+        ui.onNodeWithTag("browse-cities").performClick()
+        ui.onNodeWithTag("nearby-city").assertIsDisplayed()
+    }
+
+    @Test
     fun galleryUsesTheRightSceneWhenReturningToACity() {
         var chosen: Scene? = null
         var preview = Scene.OSLO.ordinal
@@ -417,13 +431,15 @@ class ComposeDashboardTest {
         ui.onNodeWithText("Standard").assertIsDisplayed()
     }
 
-    private fun outlookScreen(state: OutlookState, input: DirectNavigationEventInput) {
+    private fun outlookScreen(state: OutlookState, input: DirectNavigationEventInput): android.view.View {
+        lateinit var view: android.view.View
         val zone = market.region.getZoneId()
         val rows = MainWidgetRenderDataResolver.buildSampleEntries(zone)
         val date = rows.first().startTime.atZoneSameInstant(zone).toLocalDate()
         val days = (-1..1).map { AveragePriceSummaryResolver.resolveDay(rows, market.country, it, date, zone) }
         val quote = QuoteFrame(market, rows, rows.first(), days)
         screen {
+            view = androidx.compose.ui.platform.LocalView.current
             BackInput(input)
             var day by remember { mutableIntStateOf(-1) }
             val origin = remember { DayTransition() }
@@ -442,6 +458,7 @@ class ComposeDashboardTest {
             DashboardOutlook(state, data, rememberScrollState(), expansion, hide, false)
             DailySheet(days, day, market, progress, origin) { day = -1 }
         }
+        return ui.runOnIdle { view }
     }
 
     @Test
@@ -470,16 +487,35 @@ class ComposeDashboardTest {
     @Test
     fun draggingPastTheFirstPageLeavesTheCardInPlaceForAndroidOverscroll() {
         val state = OutlookState()
-        outlookScreen(state, DirectNavigationEventInput())
+        val view = outlookScreen(state, DirectNavigationEventInput())
         val card = ui.onNodeWithTag("outlook")
-        val start = card.fetchSemanticsNode().boundsInRoot
-        ui.onRoot().performTouchInput {
-            down(start.center)
-            moveBy(Offset(start.width * .32f, 0f), 80)
+        val node = card.fetchSemanticsNode()
+        val start = node.boundsInRoot
+        // Android's stretch redraws until UP, so Espresso cannot become idle
+        // between MOVE and UP. Dispatch to the same Compose view throughout.
+        val down = SystemClock.uptimeMillis()
+        fun send(action: Int, elapsed: Long, dx: Float) {
+            val event = MotionEvent.obtain(down, down + elapsed, action, start.center.x + dx, start.center.y, 0)
+            try {
+                assertTrue(view.dispatchTouchEvent(event))
+            } finally {
+                event.recycle()
+            }
         }
-        ui.runOnIdle { assertEquals(0f, state.slide, 0f) }
-        assertEquals(start.left, card.fetchSemanticsNode().boundsInRoot.left, 1f)
-        ui.onRoot().performTouchInput { up() }
+        val pull = start.width * .32f
+        ui.runOnUiThread {
+            send(MotionEvent.ACTION_DOWN, 0, 0f)
+            send(MotionEvent.ACTION_MOVE, 80, pull)
+        }
+        ui.mainClock.advanceTimeBy(32)
+        ui.runOnUiThread {
+            try {
+                assertEquals(0f, state.slide, 0f)
+                assertEquals(start.left, node.boundsInRoot.left, 1f)
+            } finally {
+                send(MotionEvent.ACTION_UP, 112, pull)
+            }
+        }
         ui.runOnIdle { assertEquals(0, state.tab) }
         card.performTouchInput { swipeLeft() }
         ui.runOnIdle { assertEquals(1, state.tab) }

@@ -1,5 +1,4 @@
 /* The status page. Loaded after style.css, which sets the header and colours. */
-@font-face{font-family:"Flux Rounded";src:url("/font/google_sans_flex_rounded_variable.ttf") format("truetype");font-weight:100 900;font-display:swap}
 :root{
     --ink:#f2f3ee;--soft:#b7bfba;--dim:#98a29d;--line:#323735;--edge:#39403c;--panel:#1a2020;--accent:#d5eead;
     --busy:#f2bf6b;--draw:#8fc1f2;--check:#c9b4f6;--fail:#f59c88;--done:#b5dc86;
@@ -45,7 +44,8 @@ input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outlin
 #counts a:last-child{border-top-right-radius:23px}
 #counts a+a{border-left:1px solid var(--line)}
 #counts a:hover{background:#ffffff08}
-#counts strong{font-size:clamp(30px,3.5vw,46px);line-height:1.05;font-weight:430;letter-spacing:-.04em}
+#counts strong{font-size:clamp(30px,3.5vw,46px);line-height:1.05;font-weight:535;letter-spacing:-.04em}
+#counts [data-count=live] strong{color:var(--accent)}
 #counts span{margin-top:6px;font-size:14px;font-weight:530}
 #counts small{min-height:18px;margin-top:2px}
 #render{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);border-top:1px solid var(--line)}
@@ -67,6 +67,25 @@ input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outlin
 #next .line small{display:none}
 #next .line{padding-block:4px}
 
+/* Keep an empty queue to one line. Counter links can still open empty lists. */
+#fresh:not(:empty)::before{content:"";display:inline-block;width:6px;height:6px;margin:0 8px 2px 0;border-radius:50%;background:var(--done)}
+#job.idle{padding-block:15px}
+#job.idle:has(+ #next[hidden]){grid-column:1/-1}
+#job.idle .text{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+#job.idle .state{color:var(--soft);padding-right:14px;border-right:1px solid var(--edge)}
+#job.idle h2{margin:0;font-size:15px;font-weight:560;letter-spacing:0}
+#job.idle p{margin:0 0 0 auto;font-size:13px}
+#job.idle .times,#job.idle p:empty,#drawing.vacant:not(:target),#waiting.vacant:not(:target){display:none}
+#drawing.held{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 20px;margin-top:26px}
+#drawing.held .heading{margin:0}
+#drawing.held h2{font-size:16px;font-weight:560;color:var(--soft);letter-spacing:0}
+#drawing.held .tiles{display:flex;flex-wrap:wrap;gap:14px}
+#drawing.held .card,#drawing.held .card div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0}
+#drawing.held .card figure.blank,#drawing.held .card .state{display:none}
+#drawing.held .card figure{width:32px;border-radius:7px;align-self:center}
+#drawing.held .card p{font-size:14px}
+#drawing.held + .vacant + #finished .heading{margin-top:32px}
+
 .heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 16px;margin:clamp(44px,6.4vh,68px) 0 18px}
 .heading p,.empty{color:var(--soft);font-size:14px}
 .heading p{margin-left:auto}
@@ -79,6 +98,7 @@ figure.blank img{display:none}
 .tiles .blank{display:grid;place-items:center;color:var(--dim);font-size:13px}
 .tiles .blank:after{content:'No preview yet'}
 figure:not(.loaded) img{opacity:0}
+.loaded img{transition:opacity .25s,transform .45s var(--ease)}
 .card{display:block;border-radius:15px}
 .card figure{border-radius:15px}
 .card div{display:grid;align-content:start;gap:2px;min-width:0;margin:10px 1px 0}
@@ -113,6 +133,8 @@ ol.lines .unqueued .line:before{content:''}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th{padding:0 18px 9px 0;color:var(--dim);font-size:13px;font-weight:450;text-align:left}
 td{padding:9px 18px 9px 0;border-top:1px solid #262c2b}
+tbody tr{transition:background-color .16s}
+tbody tr:hover{background-color:#ffffff06}
 th:last-child,td:last-child{padding-right:0}
 .number{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rank{width:56px;color:var(--dim);font-variant-numeric:tabular-nums}
@@ -165,5 +187,23 @@ input:hover,select:hover{border-color:#56605a}
     input{flex-basis:100%}
     td,th{padding-right:12px}
     .rank{width:40px}
+    #job.idle p{margin:0;width:100%}
+    #drawing.held{gap:7px 14px}
+    #drawing.held .tiles{flex:1 1 185px}
+    #drawing.held .card p{order:1;flex-basis:100%}
+    form select{min-width:0;width:0}
+    #scenes td:first-child{width:43%}
+    #scenes :is(td,th){padding-right:6px;font-size:13px}
+    #scenes .line{gap:7px}
+    #scenes .line figure{width:26px}
+    #scenes .line strong{white-space:normal;overflow-wrap:anywhere}
+    #counts a{padding-inline:12px}
+    #counts small{font-size:12px}
+    #counts span{font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+    #content:not([hidden]){animation:rise .35s var(--ease)}
+    .card[href] figure{transition:translate .35s var(--ease)}
+    .card[href]:hover figure{translate:0 -3px}
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}.state:before{animation:none!important}.meter div,.card,#counts a,input,select{transition:none}}

@@ -936,6 +936,7 @@ private val notices =
             "https://www.naturalearthdata.com/about/terms-of-use/",
             0,
         ),
+        Notice("GeoNames", "GeoNames contributors", "CC BY 4.0", null, "https://www.geonames.org/", 0),
         Notice("OkHttp", "Square", "https://square.github.io/okhttp/", 0),
         Notice("Okio", "Square", "https://square.github.io/okio/", 0),
         Notice(
@@ -972,6 +973,7 @@ private fun NoticeBody(item: Notice) {
                     }
                 }.value
             item.name == "Natural Earth" -> stringResource(R.string.license_earth_notice)
+            item.name == "GeoNames" -> stringResource(R.string.license_geonames_notice)
             item.name == "Product Sans" -> stringResource(R.string.license_product_sans_notice)
             else -> stringResource(R.string.license_notice_unavailable)
         }

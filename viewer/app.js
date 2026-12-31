@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const $ = id => document.getElementById(id);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const catalog = await (await fetch('/catalog.json')).json();
 const collections = new Map();
 for (const {id,name,description,collection='Energy'} of catalog) {
@@ -25,6 +26,7 @@ for (const {id,name,description,collection='Energy'} of catalog) {
     const thumb=tile.querySelector('img');
     thumb.loading='lazy';
     thumb.src='/thumb/'+id;
+    tile.style.setProperty('--delay',Math.min(tiles.length,7)*19+'ms');
     tiles.push(tile);
     group.append(new Option(name,id));
 }
@@ -35,6 +37,17 @@ for (const [name,{tiles,tab}] of collections) {
 }
 function showCollection(name='Houses') {
     if ($('tiles').dataset.collection === name) return;
+    const previous=$('collections').querySelector('[aria-pressed=true]');
+    const next=collections.get(name).tab;
+    if (previous && !$('gallery').hidden && !reduceMotion.matches) {
+        // Move just the selection, leaving the labels and counts stationary.
+        const offset=previous.offsetLeft-next.offsetLeft;
+        const scale=previous.offsetWidth/next.offsetWidth;
+        next.animate([
+            {transform:`translateX(${offset}px) scaleX(${scale})`},
+            {transform:'none'}
+        ],{duration:310,easing:'cubic-bezier(.2,.82,.25,1)',pseudoElement:'::before'});
+    }
     for (const [key,{tab}] of collections) tab.setAttribute('aria-pressed',String(key===name));
     $('tiles').dataset.collection=name;
     $('tiles').replaceChildren(...collections.get(name).tiles);
@@ -43,13 +56,17 @@ showCollection();
 
 let engine, controls, scene, camera, model, light, ambient, depthTarget;
 const dashboard = createDashboard();
-let wide=false, wire=false, playing=true, baked=true, token=0, elapsed=0, last=0;
+let wide=false, wire=false, playing=!reduceMotion.matches, baked=true, token=0, elapsed=0, last=0;
 let lamps=[], spinning=[], movingCasters=[], gradients=[], pair='', mapTicket=0, dirty=true;
 const maps = new Map();
 let homeDir, homeEye, uniforms, vehicle, activePair='';
 const vec = arr => new T.Vector3(...arr);
 const rgb = arr => new T.Color(...arr);
-const setStatus = message => $('status').textContent = message;
+function setStatus(message, loading=false) {
+    $('stage').classList.toggle('loading',loading);
+    $('stage').classList.toggle('failed',!!message && !loading && !model);
+    $('status').textContent = message;
+}
 
 function init() {
     if (engine) return;
@@ -162,17 +179,30 @@ function dispose() {
     model=null;spinning=[];movingCasters=[];gradients=[];vehicle=null;
 }
 
+let galleryScroll=0;
 async function openScene() {
     const site=catalog.find(item=>item.id===location.hash.slice(1));
     const ticket=++token;
+    if(site && !$('gallery').hidden) galleryScroll=scrollY;
+    const returning=!site && !$('stage').hidden;
     $('gallery').hidden=!!site;
     $('stage').hidden=!site;
     dispose();
-    if(!site) {document.title='Flux · Landscapes';return;}
+    if(!site) {
+        document.title='Flux · Landscapes';
+        if(returning) {
+            scrollTo(0,galleryScroll);
+            const tile=$('tiles').querySelector('a[href="#'+CSS.escape($('place').value)+'"]');
+            tile?.focus({preventScroll:true});
+            tile?.scrollIntoView({block:'nearest'});
+        }
+        return;
+    }
     showCollection(site.collection ?? 'Energy');
     $('place').value=site.id;
     document.title=site.name+' · Flux';
-    setStatus('Loading '+site.name+'…');
+    $('guide').hidden=wide;
+    setStatus('Loading '+site.name+'…',true);
     try {
         init();
         const key=site.id+(wide?'-wide':'');
@@ -610,7 +640,7 @@ async function loadMaps(a,b) {
     if(id!==mapTicket)return;
     releaseMaps(source);
     activePair=a+b;
-    setStatus('');
+    if (!$('stage').classList.contains('loading')) setStatus('');
     textures.forEach((tex,i)=>{
         // Match Android's encoded-space blending and premultiplied uploads.
         tex.colorSpace=T.NoColorSpace;
@@ -626,6 +656,7 @@ async function loadMaps(a,b) {
 }
 function updateTime() {
     const h=Number($('hour').value), m=Math.round(h*60);
+    $('hour').style.setProperty('--progress',h/24*100+'%');
     $('time').value=[Math.floor(m/60),m%60].map(v=>String(v).padStart(2,'0')).join(':');
     if(!model)return;
     const frames=model.userData.timeline;
@@ -719,6 +750,8 @@ function frame(now) {
         if(live && playing)engine.shadowMap.needsUpdate=true;
     }
     engine.render(scene,camera);
+    // Keep the previous camera out of view until its replacement has lighting.
+    if(activePair && $('stage').classList.contains('loading'))setStatus('');
     dirty=false;
 }
 function pressed(id,on){$(id).setAttribute('aria-pressed',String(on));dirty=true;}
@@ -727,19 +760,21 @@ $('hour').oninput=updateTime;
 $('reset').onclick=()=>reset();
 $('lens').onchange=()=>reset();
 $('guide').onclick=()=>{
-    pressed('guide',dashboard.hidden);
+    pressed('guide',$('guide').getAttribute('aria-pressed')!=='true');
     resize();
 };
-$('play').onclick=()=>{
-    playing=!playing;
-    $('play').textContent=playing?'Ⅱ':'▶';
+function setPlaying(value) {
+    playing=value;
     $('play').setAttribute('aria-label',playing?'Pause':'Play');
     dirty=true;
-};
+}
+$('play').onclick=()=>setPlaying(!playing);
+setPlaying(playing);
+reduceMotion.addEventListener('change',()=>{if(reduceMotion.matches)setPlaying(false)});
 $('wire').onclick=()=>{
     wire=!wire;pressed('wire',wire);
     model?.traverse(o=>{if(o.isMesh)o.material.wireframe=wire;});
-    engine.shadowMap.needsUpdate=true;
+    if(engine)engine.shadowMap.needsUpdate=true;
 };
 $('bake').onclick=()=>{baked=!baked;pressed('bake',baked);};
 for(const name of ['landscape','portrait']) $(name).onclick=()=>{
@@ -749,13 +784,20 @@ for(const name of ['landscape','portrait']) $(name).onclick=()=>{
     openScene();
 };
 window.addEventListener('keydown',e=>{
-    if($('stage').hidden||['INPUT','SELECT'].includes(e.target.tagName))return;
-    if(e.key==='Escape')location.hash='';
+    if($('stage').hidden || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey)return;
+    if(e.key==='Escape'){location.hash='';return;}
+    if(['INPUT','SELECT'].includes(e.target.tagName))return;
     if(e.key==='r')reset();
     if(e.key==='w')$('wire').click();
-    if(e.code==='Space'){e.preventDefault();$('play').click();}
+    if(e.code==='Space' && !e.target.closest('button')){e.preventDefault();$('play').click();}
 });
 pressed('portrait',!wide);
 pressed('landscape',wide);
-window.addEventListener('hashchange',openScene);
+window.addEventListener('hashchange',()=>{
+    if(document.startViewTransition && !reduceMotion.matches) {
+        // Snapshot the controls only. A first Blender export can take seconds.
+        document.startViewTransition(()=>{openScene()});
+    } else openScene();
+});
+updateTime();
 openScene();

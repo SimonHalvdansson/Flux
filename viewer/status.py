@@ -193,8 +193,15 @@ def snapshot():
         elif key in dropped:
             state = 'failed'
             result = {'ok': False, 'problem': 'The queue stopped while the files were being encoded.'}
-        times = [noted, newest and newest['updated'], result and result.get('finished')]
-        if key not in live:
+        # A checkout rewrites hundreds of thumbnails within seconds. release.py
+        # records the publication in progress.json, which travels with the art.
+        # Retain the actual mtime for cache keys and newer local queue work.
+        publication = in_app and in_app['updated']
+        if in_app and state == entry.get('state') == 'live' and noted:
+            publication = noted
+        times = [noted, publication if newest is in_app else newest and newest['updated'],
+                 result and result.get('finished')]
+        if key not in live and not noted:
             times.append(modified(DRAFTS/(key+'.json')))
         note = entry.get('note') or ''
         if key in lit or running and key == running['id'] and running.get('light'):
@@ -212,7 +219,7 @@ def snapshot():
             # The picture in the app, then whichever picture is the most recent.
             'image': in_app or newest,
             'latest': newest,
-            'published': in_app and in_app['updated'],
+            'published': publication,
             'starts': starts.get(key),
             'result': result and {name: result.get(name) for name in ('ok', 'finished', 'minutes', 'problem')
                                   if name != 'minutes' or result['finished']-result['started'] < ASLEEP},

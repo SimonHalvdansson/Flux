@@ -64,6 +64,7 @@ internal val LocalSun = compositionLocalOf<HillsideLight?> { null }
 internal fun FluxTheme(
     regional: Boolean = false,
     prefs: SharedPreferences = PriceRepository.getPreferences(LocalContext.current),
+    initialLight: HillsideLight? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -84,6 +85,7 @@ internal fun FluxTheme(
                 market,
                 LocalLifecycleOwner.current.lifecycle,
                 remember(generation) { AppearancePreferences.fixedMinutes(prefs) },
+                initialLight,
             )
         } else null
     val dark = light?.darkSky ?: isSystemInDarkTheme()

@@ -1,8 +1,10 @@
 package io.github.simonhalvdansson.flux
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.BiasAlignment
@@ -24,6 +26,9 @@ import dev.chrisbanes.haze.glass.OpticalSizeValue
 import dev.chrisbanes.haze.glass.RefractionProfile
 import dev.chrisbanes.haze.glass.hazeGlass
 
+// Keep the first dashboard frame independent of runtime shader compilation.
+internal val LocalFirstFrame = compositionLocalOf { false }
+
 /** One continuous optical surface. Keep the type, chart and touch targets outside it. */
 @Composable
 internal fun GlassPane(
@@ -33,6 +38,10 @@ internal fun GlassPane(
     expansion: Float? = null,
 ) {
     val shape = remember(radius) { RoundedCornerShape(radius) }
+    if (LocalFirstFrame.current) {
+        Spacer(modifier.background(tint.copy(alpha = .72f), shape))
+        return
+    }
     val source = remember(input) { HazeInput.Sources(input) }
     val pressed = rememberUpdatedState(press)
     val dark = tint.red < .5f

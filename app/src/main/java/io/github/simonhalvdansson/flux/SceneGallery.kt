@@ -1,5 +1,8 @@
 package io.github.simonhalvdansson.flux
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.widget.Toast
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -62,8 +65,10 @@ import dev.chrisbanes.haze.hazeSource
 import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
 import java.text.Collator
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal enum class SceneGroup(val title: Int) {
     Houses(R.string.scenes_houses), Energy(R.string.scenes_energy), Cities(R.string.scenes_cities)
@@ -105,6 +110,22 @@ internal fun SceneGallery(
     // The state of the pack arrives through the store, whatever the user answers.
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {}
     val prefs = LocalSettings.current
+    val app = LocalContext.current.applicationContext
+    val centers by produceState(emptyList<CityCenter>(), app) {
+        value = withContext(Dispatchers.IO) {
+            app.assets.open("globe/scene-cities.csv").bufferedReader().useLines(::cityCenters)
+        }
+    }
+    // Seed the hidden pager once. Never move it under the user's finger or
+    // overwrite a restored city, even if the pack list arrives late.
+    var visitedCities by rememberSaveable { mutableStateOf(start.isCity) }
+    LaunchedEffect(centers, visitedCities) {
+        if (!visitedCities && centers.isNotEmpty()) {
+            val area = PriceRepository.getSelectedArea(prefs, PriceRepository.getSelectedCountryCode(app, prefs))
+            val local = centers.firstOrNull { it.area == area } ?: return@LaunchedEffect
+            pagers.getValue(SceneGroup.Cities).requestScrollToPage(groups.getValue(SceneGroup.Cities).indexOf(local.scene))
+        }
+    }
     val saved = remember(prefs, scene) { AppearancePreferences.framing(prefs, scene) }
     var editing by rememberSaveable { mutableStateOf(false) }
     val draft = rememberSaveable(saver = FramingDraft.saver) { FramingDraft(SceneFraming.Standard) }
@@ -179,7 +200,10 @@ internal fun SceneGallery(
                     scaleX = 1f - .055f * progress
                     scaleY = scaleX
                 }.then(if (framing) Modifier.clearAndSetSemantics {} else Modifier),
-                group, { group = it }, pager, store, { store.confirm(scene, consent) }, cancel,
+                group, {
+                    if (it == SceneGroup.Cities) visitedCities = true
+                    group = it
+                }, pager, store, centers, { store.confirm(scene, consent) }, cancel,
                 frame = {
                     draft.moveTo(saved)
                     editing = true
@@ -206,6 +230,7 @@ private fun GalleryControls(
     choose: (SceneGroup) -> Unit,
     pager: androidx.compose.foundation.pager.PagerState,
     store: SceneStore,
+    centers: List<CityCenter>,
     allow: () -> Unit,
     cancel: () -> Unit,
     frame: () -> Unit,
@@ -393,7 +418,7 @@ private fun GalleryControls(
                 ) {
                     if (browsing || reveal > 0f) {
                         CityIndex(
-                            choices, store, index, reveal, indexHeight,
+                            choices, store, centers, index, reveal, indexHeight, browsing,
                         ) { page ->
                             browsing = false
                             scope.launch { pager.animateScrollToPage(page) }
@@ -514,11 +539,43 @@ private class IndexRow(val pages: List<Int>, val title: Int? = null)
 private fun CityIndex(
     choices: List<Scene>,
     store: SceneStore,
+    centers: List<CityCenter>,
     current: Int,
     reveal: Float,
     available: Dp,
+    open: Boolean,
     select: (Int) -> Unit,
 ) {
+    val context = LocalContext.current
+    var locating by remember { mutableStateOf(false) }
+    val permission = Manifest.permission.ACCESS_COARSE_LOCATION
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) locating = true
+        else Toast.makeText(context, R.string.scene_location_denied, Toast.LENGTH_SHORT).show()
+    }
+    val choose by rememberUpdatedState(select)
+    LaunchedEffect(open, locating, centers) {
+        if (open && locating && centers.isNotEmpty()) {
+            val nearby = context.nearbyScene(centers)
+            locating = false
+            if (nearby == null) Toast.makeText(context, R.string.scene_location_missing, Toast.LENGTH_SHORT).show()
+            else choose(choices.indexOf(nearby))
+        }
+    }
+    val locate = @Composable {
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("nearby-city")
+                .clip(CircleShape).background(Color.White.copy(.12f))
+                .clickable(enabled = open && !locating, role = Role.Button) {
+                    if (context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) locating = true
+                    else request.launch(permission)
+                }.padding(8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Ink(stringResource(if (locating) R.string.scene_locating else R.string.scene_nearby),
+                15, 680, color = Color.White, align = TextAlign.Center)
+        }
+    }
     val locale = LocalConfiguration.current.locales[0]
     val resources = LocalResources.current
     val columns = if (LocalDensity.current.fontScale > 1.15f) 1 else 2
@@ -536,11 +593,12 @@ private fun CityIndex(
         else section(R.string.scene_index_here, mine) + section(R.string.scene_index_play, others)
     }
     val selectedRow = rows.indexOfFirst { current in it.pages }
-    val list = rememberLazyListState((selectedRow - 1).coerceAtLeast(0))
+    val compact = available < 150.dp || LocalDensity.current.fontScale > 1.6f
+    val list = rememberLazyListState((selectedRow - if (compact) 0 else 1).coerceAtLeast(0))
     // Measure the list at its open height throughout the gesture. Reveal it
     // upwards from the title so the rows never reflow under the finger.
-    LazyColumn(
-        Modifier.fillMaxWidth().testTag("city-index")
+    Column(
+        Modifier.fillMaxWidth()
             .clipToBounds()
             .layout { measurable, constraints ->
                 val content = measurable.measure(constraints)
@@ -548,41 +606,47 @@ private fun CityIndex(
                 layout(content.width, visible) { content.place(0, visible - content.height) }
             }
             .heightIn(max = available)
-            .graphicsLayer { alpha = ((reveal - .28f) / .72f).coerceIn(0f, 1f) }
-            .fadeListEdges(list),
-        state = list, contentPadding = PaddingValues(vertical = 8.dp),
+            .graphicsLayer { alpha = ((reveal - .28f) / .72f).coerceIn(0f, 1f) },
     ) {
-        items(rows.size) { i ->
-            rows[i].title?.let {
-                Ink(
-                    stringResource(it), 13, 680,
-                    Modifier.padding(start = 8.dp, top = if (i == 0) 2.dp else 12.dp, bottom = 4.dp).semantics { heading() },
-                    Color(0xffb9cdec),
-                )
-                return@items
-            }
-            val pages = rows[i].pages
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                pages.forEach { page ->
-                    val scene = choices[page]
-                    val active = page == current
-                    Box(
-                        Modifier.weight(1f).heightIn(min = 48.dp)
-                            .testTag("browse-" + scene.folder)
-                            .pressTab(active) { select(page) }
-                            .padding(vertical = 3.dp)
-                            .background(if (active) Color(0xffd5f6ff) else Color.Transparent, CircleShape)
-                            .padding(horizontal = 6.dp, vertical = 9.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val name = stringResource(scene.title)
-                        // A word that doesn't fit half the width would break in the middle.
-                        val long = columns > 1 && name.split(' ').maxOf { it.length } > 13
-                        Ink(name, if (long) 13 else 15, if (active) 730 else 580,
-                            color = if (active) Color(0xff12344a) else Color.White, align = TextAlign.Center)
-                    }
+        if (!compact) locate()
+        LazyColumn(
+            Modifier.fillMaxWidth().testTag("city-index").fadeListEdges(list),
+            state = list, contentPadding = PaddingValues(vertical = 8.dp),
+        ) {
+            if (compact) item("nearby", contentType = "action") { locate() }
+            items(rows.size, key = { rows[it].title ?: choices[rows[it].pages.first()].folder },
+                contentType = { if (rows[it].title == null) "cities" else "section" }) { i ->
+                rows[i].title?.let {
+                    Ink(
+                        stringResource(it), 13, 680,
+                        Modifier.padding(start = 8.dp, top = if (i == 0) 2.dp else 12.dp, bottom = 4.dp).semantics { heading() },
+                        Color(0xffb9cdec),
+                    )
+                    return@items
                 }
-                if (pages.size < columns) Spacer(Modifier.weight(1f))
+                val pages = rows[i].pages
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    pages.forEach { page ->
+                        val scene = choices[page]
+                        val active = page == current
+                        Box(
+                            Modifier.weight(1f).heightIn(min = 48.dp)
+                                .testTag("browse-" + scene.folder)
+                                .pressTab(active) { select(page) }
+                                .padding(vertical = 3.dp)
+                                .background(if (active) Color(0xffd5f6ff) else Color.Transparent, CircleShape)
+                                .padding(horizontal = 6.dp, vertical = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val name = stringResource(scene.title)
+                            // A word that doesn't fit half the width would break in the middle.
+                            val long = columns > 1 && name.split(' ').maxOf { it.length } > 13
+                            Ink(name, if (long) 13 else 15, if (active) 730 else 580,
+                                color = if (active) Color(0xff12344a) else Color.White, align = TextAlign.Center)
+                        }
+                    }
+                    if (pages.size < columns) Spacer(Modifier.weight(1f))
+                }
             }
         }
     }

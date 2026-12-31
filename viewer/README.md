@@ -10,7 +10,13 @@ Open [the gallery](http://127.0.0.1:8765/) and choose Houses, Energy or Cities. 
 
 ## Follow the work
 
+After pulling updated scenes on a machine with older Blender files, use `python viewer/serve.py --from-scripts`. The studio rebuilds missing views and views older than their packaged camera mesh from the current scripts. The other working files stay in place.
+
+The [icon studies](http://127.0.0.1:8765/icons) compare 20 launcher designs at different sizes and mask shapes. The heart saves a shortlist in this browser. Open a design to compare small sizes, cycle with the arrow keys or save its unmasked SVG.
+
 Open [the status page](http://127.0.0.1:8765/status), also linked from the gallery, to see what is rendering, waiting, being drawn or recently finished, and which cities come next. It merges `catalog.json`, `drafts/`, `roadmap.json`, `progress.json` and the render queue in `build/queue/state.json` every few seconds. The last three may be missing. Set a scene’s state with `python tools/scene_queue.py note review bonn --text "Check the bridge"`. The states are `planned`, `drawing`, `ready`, `review`, `live`, `revising` and `held`. While the queue has a scene, the queue decides its state. A finished render stays in review until a newer note says otherwise or the picture in the app changes. Only the catalog makes a scene live. The [scene guide](../docs/scenes/README.md) says what is open, which small flaws are known and how a scene gets from the script into the app.
+
+Publication dates use the live notes recorded by the release tool. Pulling the collection onto another machine changes thumbnail file timestamps, so those only serve as the fallback for releases without a dated live note.
 
 ## Review a scene
 

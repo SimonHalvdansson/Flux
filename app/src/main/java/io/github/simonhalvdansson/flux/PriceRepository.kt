@@ -212,7 +212,10 @@ object PriceRepository {
         var json: String? = null
         if (usable) {
             try {
-                json = serialize(result.entries)
+                // A publisher may roll over to tomorrow before midnight or
+                // temporarily omit part of today. Keep valid same-market rows.
+                val cached = prefs.getString(KEY_JSON_DATA, null)?.let(CurrentPriceResolver::sourceRows).orEmpty()
+                json = serialize(mergePrices(cached, result.entries, now))
             } catch (e: JSONException) {
                 Log.w(TAG, "Unable to store fetched prices", e)
             }
@@ -231,6 +234,21 @@ object PriceRepository {
                 .apply()
         }
         WidgetPresenceUtils.updateAllWidgets(appContext)
+    }
+
+    internal fun mergePrices(
+        cached: List<PriceFetcher.PriceEntry>,
+        published: List<PriceFetcher.PriceEntry>,
+        now: Instant,
+    ): List<PriceFetcher.PriceEntry> {
+        // Revisions can also change an hourly price to quarters or vice versa.
+        // Never let an older quote shadow a published interval.
+        val retained = cached.filter { old ->
+            old.endTime.toInstant() > now && CheapestWindowResolver.isUsable(old) &&
+                published.none { it.startTime.isBefore(old.endTime) && it.endTime.isAfter(old.startTime) }
+        }
+        return if (retained.isEmpty()) published
+        else (published + retained).sortedBy { it.startTime.toInstant() }
     }
 
     @JvmStatic
