@@ -52,6 +52,16 @@ android {
     if ('all' in inside) inside = packs
     assetPacks = (packs - inside).collect { ":scenes:$it".toString() }
     sourceSets.main.assets.srcDirs(inside.collect { rootProject.file("scenes/$it/src/main/assets") })
+
+    // The scene tests read these files straight from the repository. Gradle has to know, or a changed picture would
+    // get the result of the last run instead of a test.
+    testOptions.unitTests.all {
+        inputs.files(
+            fileTree('src/main/assets'),
+            rootProject.fileTree('scenes') { include '*/src/main/assets/**' },
+            rootProject.file('viewer/catalog.json'),
+        ).withPropertyName('sceneFiles').withPathSensitivity(PathSensitivity.RELATIVE)
+    }
 }
 
 dependencies {
