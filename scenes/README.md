@@ -60,6 +60,8 @@ Keep in mind:
 
 Set `JAVA_HOME` and `ANDROID_HOME` first, as in [AGENTS.md](../AGENTS.md#build-check). The APK with everything is the simplest way to see all cities on a phone without Google Play. It takes about two minutes to build and one to install.
 
+A signed bundle with all packs takes about two minutes, 10 GB of free disk and almost 5 GB of memory, because the Android plugin holds the whole bundle in memory while it signs it. That is why `gradle.properties` gives Gradle 6 GB. If `signReleaseBundle` stops with "Java heap space" or doesn't come to an end, a smaller `org.gradle.jvmargs` in `~/.gradle/gradle.properties` is the likely reason.
+
 After folders have moved, a build in an old checkout can stop with "Duplicate resources". Run `./gradlew :app:mergeDebugAssets --rerun` once.
 
 ## Trying the downloads
