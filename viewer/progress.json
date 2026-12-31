@@ -1,0 +1,1729 @@
+{
+ "scenes": {
+  "aachen": {
+   "note": "New city: the cathedral with its glass choir, the town hall and the Katschhof, the Aachen Forest",
+   "state": "live",
+   "updated": 1798091406
+  },
+  "aalborg": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798131074
+  },
+  "aarhus": {
+   "note": "New foreground: a festival park with a stage, tents, a pond and a lane of small coloured houses",
+   "state": "live",
+   "updated": 1798654760
+  },
+  "aix": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798224337
+  },
+  "albacete": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798191793
+  },
+  "alcala": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798151428
+  },
+  "alcorcon": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798191793
+  },
+  "algeciras": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798270338
+  },
+  "alicante": {
+   "note": "Boats and a near shore for the empty water",
+   "state": "live",
+   "updated": 1798243444
+  },
+  "almada": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798151429
+  },
+  "almere": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798129006
+  },
+  "almeria": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798148422
+  },
+  "alpine": {
+   "note": "Deeper backdrop: a lake with a village, a viaduct, a cable car and the snowy Bernese Alps behind the house",
+   "state": "live",
+   "updated": 1798080296
+  },
+  "amadora": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798151429
+  },
+  "amersfoort": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798204490
+  },
+  "amiens": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798255433
+  },
+  "amsterdam": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798675281
+  },
+  "angers": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798204491
+  },
+  "annecy": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798261358
+  },
+  "antwerp": {
+   "note": "The zoo, the harbour cranes and the Scheldt plain behind the station",
+   "state": "live",
+   "updated": 1798663066
+  },
+  "apeldoorn": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798175659
+  },
+  "arad": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798232977
+  },
+  "arnhem": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798183344
+  },
+  "athens": {
+   "note": "Clearer foreground: tiled roofs and richer colours on the nearest houses",
+   "state": "live",
+   "updated": 1798109263
+  },
+  "augsburg": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798669296
+  },
+  "badajoz": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798221763
+  },
+  "badalona": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798127121
+  },
+  "barcelona": {
+   "note": "The sea moves now and meets the beach; black specks on the walks removed",
+   "state": "live",
+   "updated": 1798119051
+  },
+  "bari": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798685852
+  },
+  "basel": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798175659
+  },
+  "beacon": {
+   "note": "Deeper backdrop: a fishing village, islands behind islands, sails, a steamer and a second lighthouse",
+   "state": "live",
+   "updated": 1798076961
+  },
+  "belgrade": {
+   "note": "New foreground: a carousel, a bandstand with dancers and stalls along the winding walk, ball courts below the fortress wall",
+   "state": "live",
+   "updated": 1798654760
+  },
+  "bergen": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798687366
+  },
+  "berlin": {
+   "note": "New foreground: a beach bar with palms, a round wooden theatre and a full lawn on the left bank, a market on the right, boats on the Spree",
+   "state": "live",
+   "updated": 1798657800
+  },
+  "bern": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798249190
+  },
+  "bialystok": {
+   "note": "New city: the Branicki Palace with its court and formal garden, the town and the forests behind",
+   "state": "live",
+   "updated": 1798084944
+  },
+  "bielefeld": {
+   "note": "Deeper backdrop: the old town, the Kunsthalle, the Spinnerei and Porta Westfalica below the castle",
+   "state": "live",
+   "updated": 1798102339
+  },
+  "bielskobiala": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798204491
+  },
+  "bilbao": {
+   "note": "New foreground: a funicular climbing from the river, a farmhouse, vines, sheep and a terrace",
+   "state": "live",
+   "updated": 1798654760
+  },
+  "biogas": {
+   "note": "The meadow and the maize now reach the edges of the landscape view",
+   "state": "live",
+   "updated": 1798111946
+  },
+  "bochum": {
+   "note": "The city park, the Ruhrstadion, the university and the Ardey hills behind the winding tower; clearer houses in front",
+   "state": "live",
+   "updated": 1798095519
+  },
+  "bologna": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798682818
+  },
+  "bonn": {
+   "note": "New city: the minster and Münsterplatz, the Rhine with the Siebengebirge and the Post Tower",
+   "state": "live",
+   "updated": 1798246522
+  },
+  "bordeaux": {
+   "note": "New city: Place de la Bourse in the water mirror, the Garonne, the spires and the Landes forest",
+   "state": "live",
+   "updated": 1798053353
+  },
+  "braga": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798144622
+  },
+  "braila": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798216132
+  },
+  "brasov": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798122987
+  },
+  "bratislava": {
+   "note": "Deeper backdrop: Slavín, the Kamzík tower, the old town's towers, the new high-rises and the Little Carpathians; sharper 3D model",
+   "state": "live",
+   "updated": 1798651901
+  },
+  "braunschweig": {
+   "note": "New city: Burgplatz with the lion, Dankwarderode Castle and the cathedral, the Harz with the Brocken behind",
+   "state": "live",
+   "updated": 1798100560
+  },
+  "breda": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798164033
+  },
+  "bremen": {
+   "note": "The Weser side, the windmill and the ports behind the town hall",
+   "state": "live",
+   "updated": 1798243444
+  },
+  "brescia": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798153829
+  },
+  "brest": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798240636
+  },
+  "brno": {
+   "note": "New foreground: a wide park meadow with paths, a beer garden, a pavilion and a tram on the curved street",
+   "state": "live",
+   "updated": 1798661297
+  },
+  "brussels": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798669289
+  },
+  "bucharest": {
+   "note": "New foreground: an orchestra under a light canopy before the Athenaeum, rows of white chairs, rose beds, cafés and a horse cab",
+   "state": "live",
+   "updated": 1798654759
+  },
+  "budapest": {
+   "note": "New foreground: a brick church, a café square with a fountain, a tram and a roof terrace, ships and rowers on the Danube",
+   "state": "live",
+   "updated": 1798657800
+  },
+  "burgas": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798164032
+  },
+  "burgos": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798187680
+  },
+  "bydgoszcz": {
+   "note": "The old town's spires, the water tower and the wooded edge of the valley behind the granaries; clearer houses in front",
+   "state": "live",
+   "updated": 1798089498
+  },
+  "bytom": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798235742
+  },
+  "cagliari": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798196174
+  },
+  "cartagena": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798135995
+  },
+  "cascais": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798121107
+  },
+  "castellon": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798171790
+  },
+  "catania": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798687368
+  },
+  "charleroi": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798151428
+  },
+  "chemnitz": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798109263
+  },
+  "city": {
+   "note": "An old town with a tram avenue, towers and hills behind the house",
+   "state": "live",
+   "updated": 1798082755
+  },
+  "clermont": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798227138
+  },
+  "cluj": {
+   "note": "New city: St Michael's Church, the red-roofed old town, the Someș with its footbridge and Feleacu hill behind; sharper 3D model",
+   "state": "live",
+   "updated": 1798053352
+  },
+  "coal": {
+   "note": "Deeper backdrop: a mining valley with tips, a winding tower, brick rows, cooling towers and a coal train behind the station",
+   "state": "live",
+   "updated": 1798067024
+  },
+  "coimbra": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798212224
+  },
+  "cologne": {
+   "note": "New foreground: river steps full of people, a beer garden, an excursion ship, a barge and rowers; lower evening sun",
+   "state": "live",
+   "updated": 1798252823
+  },
+  "constanta": {
+   "note": "New city: the Casino on the Black Sea, the Carol I mosque, the cathedral, Ovid's square and the port",
+   "state": "live",
+   "updated": 1798052108
+  },
+  "copenhagen": {
+   "note": "Boats and a near shore for the empty water",
+   "state": "live",
+   "updated": 1798229790
+  },
+  "cordoba": {
+   "note": "Deeper backdrop: the white old town, the Alcázar, the hermitages and the Sierra Morena",
+   "state": "live",
+   "updated": 1798264357
+  },
+  "coruna": {
+   "note": "New city: the Tower of Hercules on its headland, surf, and the white city between its bays",
+   "state": "live",
+   "updated": 1798056934
+  },
+  "craiova": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798127121
+  },
+  "czestochowa": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798153829
+  },
+  "darmstadt": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798179558
+  },
+  "debrecen": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798153828
+  },
+  "denbosch": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798208177
+  },
+  "dijon": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798208178
+  },
+  "dortmund": {
+   "note": "The real city behind the stadium: the U-Tower, the church towers, the Florian tower and the wooded ridge",
+   "state": "live",
+   "updated": 1798267526
+  },
+  "dresden": {
+   "note": "New foreground: an open-air cinema, a beer garden, a balloon being filled, sheep, a second paddle steamer and canoes; lower evening sun",
+   "state": "live",
+   "updated": 1798258692
+  },
+  "duisburg": {
+   "note": "Lower evening sun, far steelworks back in view, black specks removed",
+   "state": "live",
+   "updated": 1798119051
+  },
+  "dusseldorf": {
+   "note": "New foreground: an open quay with a harbour crane, a sand beach with a bar, a skate area and food trucks, a marina and passing ships",
+   "state": "live",
+   "updated": 1798657800
+  },
+  "edinburgh": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798675281
+  },
+  "eindhoven": {
+   "note": "New city: the Evoluon behind its pond, with Strijp-S, the stadium and the centre on the horizon",
+   "state": "live",
+   "updated": 1798063272
+  },
+  "elche": {
+   "note": "Black wedge at the footbridge and the dark strip under the old bridge removed",
+   "state": "live",
+   "updated": 1798119051
+  },
+  "enschede": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798208460
+  },
+  "erfurt": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798139161
+  },
+  "espoo": {
+   "note": "Rounded granite shoulders, trees, bench and paths",
+   "state": "live",
+   "updated": 1798087213
+  },
+  "essen": {
+   "note": "The Ruhr behind the colliery: the Tetraeder, spoil heaps, the canal bridge and Scholven's cooling towers",
+   "state": "live",
+   "updated": 1798097791
+  },
+  "famalicao": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798238216
+  },
+  "feira": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798238216
+  },
+  "ferrara": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798267527
+  },
+  "florence": {
+   "note": "New view to the north: San Lorenzo, Santa Maria Novella, San Marco, Fiesole and the Apennines behind the dome",
+   "state": "live",
+   "updated": 1798097791
+  },
+  "foggia": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798235742
+  },
+  "frankfurt": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798651901
+  },
+  "freiburg": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798122988
+  },
+  "fuenlabrada": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798167720
+  },
+  "gaia": {
+   "note": "The Douro gorge with the Maria Pia bridge, the town climbing to Monte da Virgem and the hills behind",
+   "state": "live",
+   "updated": 1798258693
+  },
+  "galati": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798135995
+  },
+  "gas": {
+   "note": "Deeper backdrop: a rock town with a viaduct, olive terraces, a gas terminal and snowy mountains across the bay",
+   "state": "live",
+   "updated": 1798069371
+  },
+  "gdansk": {
+   "note": "Clearer foreground: tiled roofs and richer colours on the nearest houses",
+   "state": "live",
+   "updated": 1798107062
+  },
+  "gdynia": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798122987
+  },
+  "gelsenkirchen": {
+   "note": "New city: the Nordstern tower and the red twin arches over the canal, with the gardens in front and the spoil tips behind",
+   "state": "live",
+   "updated": 1798054769
+  },
+  "geneva": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798148421
+  },
+  "genoa": {
+   "note": "Boats and a near shore for the empty water",
+   "state": "live",
+   "updated": 1798235742
+  },
+  "geothermal": {
+   "note": "Deeper backdrop: more boreholes, a second hall, a lagoon, turf houses, a church, a glacier and a volcano",
+   "state": "live",
+   "updated": 1798075100
+  },
+  "getafe": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798164032
+  },
+  "ghent": {
+   "note": "New city: the Graslei on the Leie, the three towers and the Flemish plain; sharper 3D model",
+   "state": "live",
+   "updated": 1798054224
+  },
+  "gijon": {
+   "note": "New city: San Lorenzo beach, San Pedro, Cimavilla with the Elogio del Horizonte and El Musel",
+   "state": "live",
+   "updated": 1798053352
+  },
+  "gliwice": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798196174
+  },
+  "gondomar": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798179557
+  },
+  "gothenburg": {
+   "note": "Deeper backdrop: the river out to sea under the Älvsborg bridge, Majorna, Masthugg church and Karlatornet",
+   "state": "live",
+   "updated": 1798054770
+  },
+  "gottingen": {
+   "note": "Drawn, left out of the app for now",
+   "state": "held",
+   "updated": 1798652381
+  },
+  "granada": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798121107
+  },
+  "graz": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798685843
+  },
+  "grenoble": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798218683
+  },
+  "groningen": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798116665
+  },
+  "guimaraes": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798200259
+  },
+  "haarlem": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798167721
+  },
+  "haarlemmermeer": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798200258
+  },
+  "hagen": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798171791
+  },
+  "hague": {
+   "note": "Towers, the canal and the greenhouses out to the horizon",
+   "state": "live",
+   "updated": 1798669294
+  },
+  "halle": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798131073
+  },
+  "hamburg": {
+   "note": "Boats and a near shore for the empty water",
+   "state": "live",
+   "updated": 1798240636
+  },
+  "hamm": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798191793
+  },
+  "hanover": {
+   "note": "New backdrop: the Leine, Linden's towers, Herrenhausen and the spoil heaps behind the town",
+   "state": "live",
+   "updated": 1798666497
+  },
+  "heidelberg": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798216131
+  },
+  "helsingborg": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798218683
+  },
+  "helsinki": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798671994
+  },
+  "heraklion": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798179558
+  },
+  "herne": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798216131
+  },
+  "hospitalet": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798142296
+  },
+  "huelva": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798238216
+  },
+  "hydro": {
+   "note": "Deeper backdrop: a long reservoir with farms, an upper power station with penstocks and snowy peaks",
+   "state": "live",
+   "updated": 1798072229
+  },
+  "hydrogen": {
+   "note": "Deeper backdrop: a white village, solar terraces, greenhouses, a gas jetty and the Sierra Nevada across the bay",
+   "state": "live",
+   "updated": 1798067826
+  },
+  "iasi": {
+   "note": "New city: the Palace of Culture, two old churches, the Palas lake and Cetățuia among the hills",
+   "state": "live",
+   "updated": 1798053353
+  },
+  "ingolstadt": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798243444
+  },
+  "innsbruck": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798255434
+  },
+  "jerez": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798142296
+  },
+  "jonkoping": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798227138
+  },
+  "jyvaskyla": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798224337
+  },
+  "karlsruhe": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798687370
+  },
+  "kassel": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798164032
+  },
+  "katowice": {
+   "note": "New city: the Spodek arena, the black KTW towers and the avenue, with the Beskids and Tatras behind",
+   "state": "live",
+   "updated": 1798087213
+  },
+  "kaunas": {
+   "note": "New city: the castle where the Nemunas and the Neris meet",
+   "state": "live",
+   "updated": 1798663394
+  },
+  "kiel": {
+   "note": "Black lines along the decks of the ferry removed",
+   "state": "live",
+   "updated": 1798111947
+  },
+  "kielce": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798187681
+  },
+  "klaipeda": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798212223
+  },
+  "kosice": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798133203
+  },
+  "kragujevac": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798176021
+  },
+  "krakow": {
+   "note": "New backdrop: the Florian Gate, the Barbican, the northern districts and the uplands with their castles",
+   "state": "live",
+   "updated": 1798249189
+  },
+  "krefeld": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798129006
+  },
+  "kristiansand": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798224337
+  },
+  "larissa": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798204490
+  },
+  "lausanne": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798232976
+  },
+  "leeuwarden": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798261358
+  },
+  "leganes": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798159580
+  },
+  "lehavre": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798200258
+  },
+  "leiden": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798270339
+  },
+  "leipzig": {
+   "note": "The ring, the towers and the works beyond the old town hall",
+   "state": "live",
+   "updated": 1798661297
+  },
+  "leiria": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798229789
+  },
+  "lemans": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798229789
+  },
+  "leverkusen": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798167720
+  },
+  "liege": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798159580
+  },
+  "lille": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798125087
+  },
+  "linkoping": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798171791
+  },
+  "linz": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798144621
+  },
+  "lisbon": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798073789
+  },
+  "livorno": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798218684
+  },
+  "ljubljana": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798687373
+  },
+  "lleida": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798227138
+  },
+  "loch": {
+   "note": "Deeper backdrop: a tower castle on its islet, a harbour village, a ferry and snow-capped hills across the water",
+   "state": "live",
+   "updated": 1798061638
+  },
+  "lodz": {
+   "note": "New backdrop: factory chimneys, St Stanislaus Kostka's spires, the power station and the city out to the low hills",
+   "state": "live",
+   "updated": 1798661297
+  },
+  "logrono": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798221763
+  },
+  "london": {
+   "note": "Deeper backdrop: Butler's Wharf in front, the Shard, St Paul's, the City and the Tower of London on their true sides",
+   "state": "live",
+   "updated": 1798267526
+  },
+  "loures": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798125389
+  },
+  "lubeck": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798139161
+  },
+  "lublin": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798095520
+  },
+  "ludwigshafen": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798187680
+  },
+  "lulea": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798196174
+  },
+  "lund": {
+   "note": "Deeper backdrop: the university, the brick campus, ESS, white churches, wind turbines and Romeleåsen behind the cathedral",
+   "state": "live",
+   "updated": 1798104686
+  },
+  "luxembourg": {
+   "note": "Pale platforms on the towers",
+   "state": "live",
+   "updated": 1798675278
+  },
+  "lyon": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798679176
+  },
+  "maastricht": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798270339
+  },
+  "madrid": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798672002
+  },
+  "magdeburg": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798114221
+  },
+  "mainz": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798133203
+  },
+  "malaga": {
+   "note": "Sun moved in from the edge, painted again",
+   "state": "live",
+   "updated": 1798685845
+  },
+  "malmo": {
+   "note": "Deeper backdrop: the Öresund Bridge, Copenhagen, a wind farm and airliners",
+   "state": "live",
+   "updated": 1798104686
+  },
+  "mannheim": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798669291
+  },
+  "marbella": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798208177
+  },
+  "marseille": {
+   "note": "Deeper backdrop: the Old Port with its pontoons, the town behind it up to the hills, curved sails and a promenade; sharper 3D model",
+   "state": "live",
+   "updated": 1798054769
+  },
+  "matosinhos": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798187680
+  },
+  "messina": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798139161
+  },
+  "milan": {
+   "note": "Deeper backdrop: the Velasca, Pirelli and UniCredit towers, the central station, the Grigne and the Resegone behind the Duomo",
+   "state": "live",
+   "updated": 1798100559
+  },
+  "miskolc": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798252822
+  },
+  "modena": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798175659
+  },
+  "monchengladbach": {
+   "note": "New city: the Abteiberg with the minster, Hollein's museum and terraced gardens above the Geroweiher",
+   "state": "live",
+   "updated": 1798089498
+  },
+  "montpellier": {
+   "note": "New foreground: an esplanade with fountains, a carousel, market stalls and lawns",
+   "state": "live",
+   "updated": 1798661297
+  },
+  "mostoles": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798142296
+  },
+  "mulheim": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798179558
+  },
+  "munich": {
+   "note": "Deeper backdrop: the true skyline to the north with the Olympic Tower, the Theatine Church and the Allianz Arena",
+   "state": "live",
+   "updated": 1798054769
+  },
+  "munster": {
+   "note": "New city: Prinzipalmarkt with St Lambert's, the cathedral, the Aasee and the Baumberge hills",
+   "state": "live",
+   "updated": 1798663063
+  },
+  "murcia": {
+   "note": "Deeper backdrop: the Segura with its bridges, Monteagudo and the red sierras",
+   "state": "live",
+   "updated": 1798054769
+  },
+  "nantes": {
+   "note": "The Loire, the island and Rezé behind the castle; moat and bridge landing repaired",
+   "state": "live",
+   "updated": 1798246521
+  },
+  "naples": {
+   "note": "Deeper backdrop: the port with Castel Nuovo, the Vomero, towns along Vesuvius, the Sorrento peninsula and Capri",
+   "state": "live",
+   "updated": 1798056290
+  },
+  "neuss": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798216132
+  },
+  "nice": {
+   "note": "Boats and a near shore for the empty water",
+   "state": "live",
+   "updated": 1798238216
+  },
+  "nijmegen": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798171790
+  },
+  "nis": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798111947
+  },
+  "norrkoping": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798235741
+  },
+  "novisad": {
+   "note": "Bridge approaches, terrain and tree levels, wooded ridge",
+   "state": "live",
+   "updated": 1798264358
+  },
+  "nuclear": {
+   "note": "Deeper backdrop: a river town, a chateau, a railway viaduct, fields and wooded hills behind the plant",
+   "state": "live",
+   "updated": 1798065454
+  },
+  "nuremberg": {
+   "note": "New backdrop: the castle on its rock, St Lorenz, the old town and the Franconian hills",
+   "state": "live",
+   "updated": 1798666502
+  },
+  "oberhausen": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798144622
+  },
+  "odense": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798144622
+  },
+  "odivelas": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798175659
+  },
+  "oeiras": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798175659
+  },
+  "offshore": {
+   "note": "Deeper backdrop: a crane ship, a transformer platform, ships, more turbines, clouds and the coast with its lighthouse",
+   "state": "live",
+   "updated": 1798070026
+  },
+  "oil": {
+   "note": "The sea runs on to the horizon without the dark line that the last tab showed",
+   "state": "live",
+   "updated": 1798082754
+  },
+  "oldenburg": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798191794
+  },
+  "olsztyn": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798200259
+  },
+  "oradea": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798187681
+  },
+  "orebro": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798212223
+  },
+  "oslo": {
+   "note": "Boats and a near shore for the empty water",
+   "state": "live",
+   "updated": 1798232977
+  },
+  "osnabruck": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798200259
+  },
+  "ostrava": {
+   "note": "New city: the Vítkovice furnaces with the Bolt Tower, the brick colony and the Beskydy mountains",
+   "state": "live",
+   "updated": 1798082754
+  },
+  "oulu": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798135995
+  },
+  "oviedo": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798133203
+  },
+  "paderborn": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798216131
+  },
+  "padua": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798148421
+  },
+  "palermo": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798682821
+  },
+  "palma": {
+   "note": "Deeper backdrop: the old town, the Tramuntana mountains, windmills and Bellver Castle's hill",
+   "state": "live",
+   "updated": 1798666500
+  },
+  "pamplona": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798148421
+  },
+  "paris": {
+   "note": "Deeper backdrop: Notre-Dame, the Panthéon, Les Invalides, the Montparnasse Tower and the towers on the Seine, each where you would see it",
+   "state": "live",
+   "updated": 1798059669
+  },
+  "parma": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798156832
+  },
+  "patras": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798139162
+  },
+  "pecs": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798252823
+  },
+  "perugia": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798208177
+  },
+  "piraeus": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798183344
+  },
+  "pitesti": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798240636
+  },
+  "ploiesti": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798191793
+  },
+  "plovdiv": {
+   "note": "The city, its hills and the Rhodopes behind the ancient theatre; tiled roofs and richer colours in front",
+   "state": "live",
+   "updated": 1798062802
+  },
+  "plzen": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798167721
+  },
+  "polder": {
+   "note": "Meadow strips, a canal with mills, a church village and Rotterdam in the distance",
+   "state": "live",
+   "updated": 1797970332
+  },
+  "porto": {
+   "note": "New city: the Ribeira across the Douro, cathedral hill, Luís I bridge and the Atlantic; sharper 3D model",
+   "state": "live",
+   "updated": 1798054047
+  },
+  "potsdam": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798171791
+  },
+  "poznan": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798671999
+  },
+  "prague": {
+   "note": "New foreground: tour boats, pedal boats and ice breakers on the river, a carousel, stalls and a beer garden on the banks; lower evening sun",
+   "state": "live",
+   "updated": 1798258693
+  },
+  "prato": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798159580
+  },
+  "radom": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798164032
+  },
+  "ravenna": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798216332
+  },
+  "regensburg": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798221763
+  },
+  "reggiocalabria": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798179558
+  },
+  "reggioemilia": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798187680
+  },
+  "reims": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798183344
+  },
+  "rennes": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798127121
+  },
+  "rhodes": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798255433
+  },
+  "riga": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798671996
+  },
+  "rimini": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798224337
+  },
+  "rome": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798675273
+  },
+  "rostock": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798151429
+  },
+  "rotterdam": {
+   "note": "Black dashes along the riverside walk removed",
+   "state": "live",
+   "updated": 1798116665
+  },
+  "ruse": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798264357
+  },
+  "rzeszow": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798156832
+  },
+  "saarbrucken": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798179558
+  },
+  "sabadell": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798131073
+  },
+  "saintetienne": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798183344
+  },
+  "salamanca": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798227138
+  },
+  "salerno": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798651901
+  },
+  "salzburg": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798212224
+  },
+  "sansebastian": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798167720
+  },
+  "santander": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798183345
+  },
+  "seixal": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798156832
+  },
+  "setubal": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798246521
+  },
+  "seville": {
+   "note": "New backdrop: the city, Carmona and the hills behind the Plaza de España",
+   "state": "live",
+   "updated": 1798249189
+  },
+  "sintra": {
+   "note": "Palace foundations, paths, rock shelves, forest",
+   "state": "live",
+   "updated": 1798084944
+  },
+  "sofia": {
+   "note": "Deeper backdrop: the city up to Vitosha; the cathedral turned to face the right way",
+   "state": "live",
+   "updated": 1798651902
+  },
+  "solar": {
+   "note": "Extremadura plains: a hill town with its castle, olive groves, farms, a power line to the pass and the sierra",
+   "state": "live",
+   "updated": 1797977808
+  },
+  "solingen": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798204490
+  },
+  "sosnowiec": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798191794
+  },
+  "split": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798212223
+  },
+  "starazagora": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798240636
+  },
+  "stavanger": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798196173
+  },
+  "stockholm": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798688651
+  },
+  "strasbourg": {
+   "note": "New foreground: a roof terrace with flower beds, a market and a carousel on the quay, excursion boats and a café barge",
+   "state": "live",
+   "updated": 1798657801
+  },
+  "stuttgart": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798679174
+  },
+  "sundsvall": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798196174
+  },
+  "szczecin": {
+   "note": "The city behind the terraces: castle, cathedral, philharmonic, towers and shipyard cranes",
+   "state": "live",
+   "updated": 1798261358
+  },
+  "szeged": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798212223
+  },
+  "tallinn": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798682826
+  },
+  "tampere": {
+   "note": "New city: Tammerkoski with its two dams, the Finlayson and Tampella mills, Näsinneula and the lake",
+   "state": "live",
+   "updated": 1798093657
+  },
+  "taranto": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798171790
+  },
+  "tarragona": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798229789
+  },
+  "terrassa": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798125087
+  },
+  "thessaloniki": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798685850
+  },
+  "tilburg": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798129006
+  },
+  "timisoara": {
+   "note": "Drawn: Victory Square with the Orthodox cathedral, the Bega canal and the Banat plain",
+   "state": "live",
+   "updated": 1798107062
+  },
+  "torun": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798167720
+  },
+  "toulon": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798183344
+  },
+  "toulouse": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798679184
+  },
+  "tours": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798249189
+  },
+  "trieste": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798156832
+  },
+  "tromso": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798159580
+  },
+  "trondheim": {
+   "note": "Boats and a near shore for the empty water",
+   "state": "live",
+   "updated": 1798243444
+  },
+  "turin": {
+   "note": "Black specks where the paths cross removed",
+   "state": "live",
+   "updated": 1798116665
+  },
+  "turku": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798148421
+  },
+  "ulm": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798261358
+  },
+  "umea": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798270339
+  },
+  "uppsala": {
+   "note": "New city: the cathedral above the Fyris, with the castle and Lake Ekoln behind",
+   "state": "live",
+   "updated": 1798075786
+  },
+  "utrecht": {
+   "note": "Deeper backdrop: the canal running on, the Rijn en Zon windmill, and the chimneys and wind turbines of Lage Weide",
+   "state": "live",
+   "updated": 1798107062
+  },
+  "valencia": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798679179
+  },
+  "valladolid": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798688653
+  },
+  "vantaa": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798148422
+  },
+  "varna": {
+   "note": "New foreground: a pedestrian street with cafés and a carousel, a striped market by the clock tower and yards with vines",
+   "state": "live",
+   "updated": 1798651902
+  },
+  "vasteras": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798208178
+  },
+  "venice": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798675276
+  },
+  "verona": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798679181
+  },
+  "vienna": {
+   "note": "The inner city and the Schneeberg behind the Belvedere",
+   "state": "live",
+   "updated": 1798664361
+  },
+  "vigo": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798688656
+  },
+  "vilafranca": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798218683
+  },
+  "villeurbanne": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798200259
+  },
+  "vilnius": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798682824
+  },
+  "vineyard": {
+   "note": "Deeper backdrop: a village with its church and gate tower, vineyards on the slopes and castles below the Vosges",
+   "state": "live",
+   "updated": 1798060724
+  },
+  "vitoria": {
+   "note": "New city: San Miguel above the Virgen Blanca square, the old town, Gorbea and Anboto",
+   "state": "live",
+   "updated": 1798095520
+  },
+  "volos": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798246521
+  },
+  "warsaw": {
+   "note": "Sharper 3D model: roofs, window frames and trees closer to the picture",
+   "state": "live",
+   "updated": 1798685848
+  },
+  "wave": {
+   "note": "Deeper backdrop: sea stacks, an arch, a harbour village, a lighthouse headland, a castle ruin and mountains in haze",
+   "state": "live",
+   "updated": 1798077343
+  },
+  "wiesbaden": {
+   "note": "New city: the Russian church on the Neroberg, the vineyard, the city and the Rhine",
+   "state": "live",
+   "updated": 1798080296
+  },
+  "wind": {
+   "note": "Deeper backdrop: a fishing village with a church, a bridge, a ferry, a lighthouse and snowy fells",
+   "state": "live",
+   "updated": 1798071755
+  },
+  "wroclaw": {
+   "note": "Clearer foreground: tiled roofs and richer colours on the nearest houses",
+   "state": "live",
+   "updated": 1798109263
+  },
+  "wuppertal": {
+   "note": "Black specks on the railway's pylons removed, sharper model",
+   "state": "live",
+   "updated": 1798121107
+  },
+  "wurzburg": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798264357
+  },
+  "zaanstad": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798204489
+  },
+  "zabrze": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798221763
+  },
+  "zagreb": {
+   "note": "Lower evening sun",
+   "state": "live",
+   "updated": 1798682828
+  },
+  "zaragoza": {
+   "note": "New foreground: a tiled fountain, a pergola, a playground, a landing stage and a gravel bar with herons; lower evening sun",
+   "state": "live",
+   "updated": 1798255433
+  },
+  "zielonagora": {
+   "note": "New city",
+   "state": "live",
+   "updated": 1798252822
+  },
+  "zurich": {
+   "note": "Boats and a near shore for the empty water",
+   "state": "live",
+   "updated": 1798232977
+  }
+ }
+}

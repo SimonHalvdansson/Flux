@@ -60,9 +60,11 @@ Keep in mind:
 
 Set `JAVA_HOME` and `ANDROID_HOME` first, as in [AGENTS.md](../AGENTS.md#build-check). The APK with everything is the simplest way to see all cities on a phone without Google Play. It takes about two minutes to build and one to install.
 
+Android Studio takes the same options in its settings, under *Build, Execution, Deployment › Compiler › Command-line Options*, for example `-Pscenes=dk_aarhus`. Take them out again before a release, or the cities end up in the app itself.
+
 A signed bundle with all packs takes about two minutes, 10 GB of free disk and almost 5 GB of memory, because the Android plugin holds the whole bundle in memory while it signs it. That is why `gradle.properties` gives Gradle 6 GB. If `signReleaseBundle` stops with "Java heap space" or doesn't come to an end, a smaller `org.gradle.jvmargs` in `~/.gradle/gradle.properties` is the likely reason.
 
-After folders have moved, a build in an old checkout can stop with "Duplicate resources". Run `./gradlew :app:mergeDebugAssets --rerun` once.
+After folders have moved, a build in an old checkout can stop with "Duplicate resources". Run `./gradlew :app:mergeDebugAssets --rerun` once. A debug APK can also keep gaps from an earlier build with other packs, which makes it hundreds of MB too large. `./gradlew :app:packageDebug --rerun` writes it anew, with about 330 MB.
 
 ## Trying the downloads
 

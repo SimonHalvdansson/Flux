@@ -21,22 +21,16 @@ The studio shows everything at once: `python viewer/serve.py`, then [the gallery
 ## Open work
 
 <!-- open:start -->
-State of the bake queue on 30 December, 21:36. The [status page](http://127.0.0.1:8765/status) shows the present one.
-
-| Scenes | What | Which | Why |
-| --- | --- | --- | --- |
-| 2 | Baked, not yet looked at | Antwerp, Münster | Check with `round.py` and publish with `release.py` |
-| 12 | Redrawn, full bake | Kaunas, Vienna, Hanover, Palma, Nuremberg, The Hague, Mannheim, Augsburg, Brussels, Helsinki, Poznań, Riga | The script is finished, the app shows the older picture |
-| 16 | Sharper 3D model, model only | Madrid, Edinburgh, Amsterdam, Málaga, Warsaw, Thessaloniki, Bari, Bergen, Catania, Graz, Karlsruhe, Ljubljana, Stockholm, Valencia, Valladolid, Vigo | The picture stays as it is |
-
-What is in the app already works in its older version. To leave a scene out, run `python tools/scene_queue.py remove ID`. Its script, sun and tree rows are the new ones, so a later bake picks everything up.
+Nothing waits for a bake or a check (31 December, 04:44).
 <!-- open:end -->
 
-After that, the most useful things are the [known flaws](#known-flaws), the [doubts in the log](log.md#doubts-that-remain) and the [missing cities](#cities-that-are-not-in-the-app).
+Beyond the queue, the most useful things to do are the [known flaws](#known-flaws), the [doubts in the log](log.md#doubts-that-remain) and the [missing cities](#cities-that-are-not-in-the-app).
 
 ## Change a scene
 
-The commands are in [tools/studio](../../tools/studio/README.md#from-an-idea-to-the-app). In short: edit `tools/scene_ID.py`, preview, `review.py`, `finish.py`, bake, look at the sheets, `release.py`. The app always holds a complete set, because a bake waits on a stage until it has been looked at.
+The commands are in [tools/studio](../../tools/studio/README.md#from-an-idea-to-the-app). In short: edit `tools/scene_ID.py`, look at it with `preview_scene.py`, check and queue it with `finish.py`, bake with `scene_queue.py run`, look at the sheets of `round.py`, publish with `release.py`. The app always holds a complete set, because a bake waits on a stage until it has been looked at.
+
+Some older scenes fail a check that is newer than they are. Run `python tools/studio/review.py ID` before the change as well. If only the same complaints are left afterwards, `python tools/studio/enqueue.py ID "What is new"` queues the scene without the checks.
 
 | What changed | What to do | Time |
 | --- | --- | --- |
@@ -49,7 +43,7 @@ The commands are in [tools/studio](../../tools/studio/README.md#from-an-idea-to-
 
 ## Add a city
 
-* **Göttingen** is drawn and checked. `python tools/studio/finish.py gottingen` bakes it, `python tools/studio/release.py gottingen --pack de_hanover` takes it into the app.
+* **Göttingen** is drawn and checked. `python tools/studio/finish.py gottingen` queues it and `python tools/scene_queue.py run` bakes it. After a look at the sheets of `python tools/studio/round.py 1`, `python tools/studio/release.py gottingen --pack de_hanover` takes it into the app.
 * **Twelve more have directions**, see [below](#cities-that-are-not-in-the-app). Their drafts in `viewer/drafts` hold the sky and the framing. Draw `tools/scene_ID.py` as [drawing.md](drawing.md) says.
 * Remove `paused` from `viewer/roadmap.json` when the list goes on. The status page shows that note.
 * New cities belong into a pack. There may be 100 packs, and there are 92.
@@ -76,10 +70,7 @@ None of these stands out on a phone held normally. Pixel counts refer to the 345
 
 | Scene | What can be seen | How to repair it |
 | --- | --- | --- |
-| Luxembourg | Three turret tops at the right of the landscape view look black in the painting. The 3D model is right. | The turrets are hollow. Put a platform inside each, full bake |
-| Stuttgart | Hair-thin dark line between the lawn and the paving | Separate the two faces, full bake |
 | Messina | Thin black line at the lower left | End the grid `Stretto di Messina` under the Faro headland, full bake |
-| Verona | A street at the far left of the landscape view lies within centimetres of the lawn and turns black at full tilt | Repaired in the script, needs a full bake |
 | Maastricht | 162 px black where two planks of a boat meet, 128 px of gaps | Separate the planks |
 | Salerno | 123 px of gaps at the mountains, 25 px bare at the edge | |
 | Sofia | 275 px black where a roof and its iron ridge lie in one plane. The dawn sun is hidden by Vitosha. | Lift the ridge |
@@ -93,16 +84,20 @@ None of these stands out on a phone held normally. Pixel counts refer to the 345
 | Radom | The right-hand mill is cut by the edge of the phone | |
 | Hospitalet | 402 px between slats | |
 | Turku, Geneva | Small patches that differ from the painting | |
+| Karlsruhe | On the outermost tab the fields behind the forest lie in its shade and look like a grey-blue river | Carry the fields on above the forest floor, full bake |
 | Sundsvall, Trondheim | Water under the bridge and under the landing stage is lighter than around it | |
 | Gdańsk | Light flecks | |
-| Bydgoszcz | The low sun stands behind the time card, as the skyline leaves no other place | |
-| Belgrade, Dortmund | The dawn sun is hidden by 60 % and 92 % | |
+| Amsterdam, Białystok, Bordeaux, Bydgoszcz, Cluj-Napoca, Constanța, Eindhoven, Espoo, Gelsenkirchen, Gothenburg, Katowice, Lisbon, Lublin, Mönchengladbach, Murcia, Ostrava, Plovdiv, Porto, Rotterdam, Sintra | The low sun stands behind the time card on the phone | `suns.py ID` names a free place, `skyrow.py ID --sun X Z` sets it, then a full bake |
+| Cartagena, Marseille | The same behind the price card. Cartagena has no free place | |
+| Bari, Barcelona, Iași, Madrid, Naples | The sun touches the edge of a card. Bari has no better place | |
+| Gijón | Half of the evening sun stands behind a hill | |
+| Athens, Belgrade, Braga, Cascais, Dortmund, Granada, Košice, Lille, Lisbon, Messina, Niš, Sabadell, Sofia, Vigo | The dawn sun stands behind hills or houses, by 60 to 100 % | It mirrors the evening sun, so moving one moves the other |
 | Brno, Amsterdam, Trondheim, Warsaw | The evening sun stands on the side where it cannot be, see [the log](log.md#wrong-directions) | Settle the bearing first, then full bake |
 | Gaia, Würzburg, Stara Zagora | Tile ribs darker, nearest vines softer, dome greyer than painted | |
 
 Bare or black spots of less than about 200 px, only at full tilt or only when enlarged: Albacete (tent interiors by day), Almería, Angers, Annecy, Bern, Cagliari, Elche, Feira, Heidelberg, Jyväskylä, Klaipėda, Kraków, Magdeburg, Marbella, Mülheim, Nijmegen, Perugia, Pitești, Ploiești, Reggio Emilia, Santander, Seville, Solingen, Tampere, Tours, Västerås, Volos, Zaragoza, and the hydrogen, offshore, oil, gas and coal scenes.
 
-Lyon, Loures and Hospitalet have a small repair in the script and in the finished model. Only the painting still shows the older state. If Seixal is baked in full again, look at the slit in its foreground, which its present model has closed by hand.
+Loures and Hospitalet have a small repair in the script and in the finished model. Only the painting still shows the older state. If Seixal is baked in full again, look at the slit in its foreground, which its present model has closed by hand.
 
 ## Cities that are not in the app
 
@@ -126,8 +121,8 @@ Lyon, Loures and Hospitalet have a small repair in the script and in the finishe
 
 ```sh
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ANDROID_HOME=~/Library/Android/sdk
-/bin/sh ./gradlew :app:assembleDebug
-/bin/sh ./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
 (cd tools && python -m unittest test_pack_models)
 ```
 
@@ -139,7 +134,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" A
 
 | | |
 | --- | --- |
-| `build/mobile/ID/hill_*.png` | The lossless renders. `python tools/pack_landscapes.py ID` encodes them again, for instance at another quality. Alpine, Tuscany, Azulejo and Málaga have none. |
+| `build/mobile/ID/hill_*.png` | The lossless renders. `python tools/pack_landscapes.py ID` encodes them again, for instance at another quality. Alpine, Tuscany and Azulejo have none. |
 | `build/mobile/ID/ID.blend` | The saved scene, from which `--surfaces` lights the model again. It is built from the script if it is missing. |
 | `build/models` | Passes of the 3D models. `tidy.py` deletes them once a scene is published, so an atlas can't be encoded again without a bake. |
 | `build/iteration/stage` | Finished bakes that wait for a look |

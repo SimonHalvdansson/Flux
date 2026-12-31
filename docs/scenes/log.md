@@ -29,9 +29,10 @@ The app had to be complete at every moment. A scene only changed after its new v
 | 24 December | → 201 | All countryside and energy scenes finished. The last six older cities without a real backdrop redrawn: Florence, Milan, Bilbao, Bielefeld, Lund, Malmö. Low sun moved in 41 cities. |
 | 25 December | → 322 | 36 cities that had been drawn before their research was done were compared with it and corrected. All 283 cities of the first list in the app by 19:48. First round of new foregrounds begun. |
 | 26 December | → 346 | First and second round of foregrounds finished, third begun. Work stopped at 08:41. |
-| 30 December | 347 | Work went on at 18:24. Salerno was the last new city, then no more were added. The last foregrounds were drawn and most of them published. Göttingen was finished but held back. The cities were divided into download packs. |
+| 30 December | 347 | Work went on at 18:24. Salerno was the last new city, then no more were added. The last foregrounds were drawn and most of them published. Göttingen was finished but held back. The cities were divided into download packs, and the app learned to fetch them. |
+| 31 December | 347 | The last bakes, until a quarter to five in the morning. The two nights gave Brno and Montpellier new foregrounds, 30 cities a lower evening sun, Luxembourg closed turret tops, and 13 cities a sharper 3D model under the same picture. Everything went to GitHub. |
 
-At the end the app held 326 cities, 13 energy scenes and 8 houses. On the evening of 30 December these bakes were still running or waiting: Brno and Montpellier with new foregrounds, 16 cities with a lower sun (Leipzig, Łódź, Münster, Antwerp, Kaunas, Vienna, Hanover, Palma, Nuremberg, The Hague, Mannheim, Augsburg, Brussels, Helsinki, Poznań, Riga), and 16 sharper 3D models without a new picture.
+At the end the app held 326 cities, 13 energy scenes and 8 houses, and nothing waited for a bake. The cities with a lower sun are Leipzig, Łódź, Münster, Antwerp, Kaunas, Vienna, Hanover, Palma, Nuremberg, The Hague, Mannheim, Augsburg, Brussels, Helsinki, Poznań, Riga, Valencia, Graz, Stuttgart, Rome, Lyon, Verona, Venice, Zagreb, Palermo, Vilnius, Toulouse, Tallinn, Bologna and Málaga.
 
 ## The list of cities
 
@@ -73,7 +74,7 @@ Some things are drawn larger than they are, because they would not read on a pho
 * **The evening sun belongs in the west.** Older scenes followed no rule. Now the bearing of the view decides: between 90 and 270° the sun stands on the right, otherwise on the left. At dawn it stands mirrored.
 * **The disc has to be seen.** On the phone it used to stand behind the time card in many cities. It moved below the card, to about `v` .316. Where the skyline is too high it stands in the gap between price and time, at about .249: Brașov, Terrassa, Craiova, Rennes, Oulu, Móstoles, Copenhagen, Oslo, Nice, Szczecin and Budapest.
 * **Only the disc moved, not the light.** The lighting of a scene that had been judged good stayed as it was.
-* **Left as they are,** because the sun can be seen or because there is no free place: Madrid, Belgrade, Edinburgh, Amsterdam, Málaga, Warsaw, Thessaloniki, Bari, Bergen, Catania, Graz, Karlsruhe, Ljubljana, Stockholm, Valencia, Valladolid, Vigo, Bydgoszcz and Cartagena.
+* **All cities checked.** On 30 December `tools/studio/suns.py` went over every city. In 39 the disc still stood behind a card or touched one. Thirteen of the best known were baked again that night, and Málaga, where the disc touched the edge of the phone. The others are in the [known flaws](README.md#known-flaws).
 
 ### Foregrounds
 
@@ -97,7 +98,7 @@ The first round filled bare water in Copenhagen, Oslo, Zürich, Genoa, Nice, Ham
 
 ### Delivery
 
-2.5 GB of scenes are too much for one app. On 30 December the cities were divided into 92 packs that Google Play delivers on request. They hold 318 cities, three to five neighbours each, and take 8 to 36 MB. The app itself keeps the 8 houses, the 13 energy scenes and 8 capitals. `app/src/main/assets/scene_packs.txt` holds the table, `tools/scene_paths.py` finds and moves scenes.
+2.4 GB of scenes are too much for one app. On 30 December the cities were divided into 92 packs that Google Play delivers on request. They hold 318 cities, one to five neighbours each, and take 7 to 34 MB. The app itself keeps the 8 houses, the 13 energy scenes and 8 capitals. `app/src/main/assets/scene_packs.txt` holds the table, `tools/scene_paths.py` finds and moves scenes.
 
 Limits of Google Play, as read on that day: 500 MB for the base, 1.5 GB for one pack, 30 GB for all packs on request, 100 packs. The base should stay below 200 MB, because larger downloads ask before they use mobile data.
 
@@ -225,10 +226,10 @@ The first tab shows a strip of ground that is not in the picture when the phone 
 
 ### Single scenes
 
-* Luxembourg: hollow turret tops look black in the painting. A platform inside would close them.
+* Luxembourg: hollow turret tops looked black in the painting. Each turret got a platform inside.
 * Haarlem, Breda, Nijmegen and Groningen: neck gables without an end wall leave a dark slit.
 * Cagliari: the flamingos were too small, and pink on pink water. They became larger and coral red.
-* Verona and Lyon: streets and lawns within centimetres of each other. Repaired in the scripts.
+* Verona and Lyon: streets and lawns within centimetres of each other. Repaired in the scripts, and both baked again.
 
 ## Wrong directions
 
