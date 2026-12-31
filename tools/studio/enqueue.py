@@ -37,3 +37,4 @@ if __name__ == '__main__':
     if args.site not in scenes():
         parser.error(f'unknown scene {args.site}')
     print(*enqueue(args.site, args.text, args.after))
+    scene_queue.unattended()

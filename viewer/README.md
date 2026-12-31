@@ -1,12 +1,12 @@
 # Flux scene studio
 
-Run the studio from the repository root. The studio builds each missing 3D view with Blender the first time you open it and caches it for later visits. The first load can take a while. To prepare every view in advance, run `python viewer/serve.py --export all` before starting the server.
+Run the studio from the repository root. The studio builds each missing 3D view with Blender the first time you open it and caches it for later visits. That takes about 12 seconds per view. `python viewer/serve.py --export all` prepares every view in advance, which takes hours.
 
 ```sh
 python viewer/serve.py
 ```
 
-Open [the gallery](http://127.0.0.1:8765/) and choose Houses, Energy or Cities. Each place has a direct link, such as [Wind farm](http://127.0.0.1:8765/#wind) or [Stockholm](http://127.0.0.1:8765/#stockholm). Use Python 3.10 or later, Blender 5.2 or 5.3 for export, and a browser with WebGL 2 and AVIF support. The first server run caches the pinned Three.js modules and license from npm after verifying the package integrity. The server binds to loopback and serves an explicit file list. Use `--port 8766` to change ports.
+Open [the gallery](http://127.0.0.1:8765/) and choose Houses, Energy or Cities. Each place has a direct link, such as [Wind farm](http://127.0.0.1:8765/#wind) or [Stockholm](http://127.0.0.1:8765/#stockholm). Use Python 3.10 or later, Blender 5.3 for export, and a browser with WebGL 2 and AVIF support. The first server run caches the pinned Three.js modules and license from npm after verifying the package integrity. The server binds to loopback and serves an explicit file list. Use `--port 8766` to change ports.
 
 ## Follow the work
 

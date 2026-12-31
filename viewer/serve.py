@@ -181,7 +181,8 @@ if __name__=='__main__':
         exe=find_blender(args)
         if not exe:
             sys.exit('Blender is required for export. Specify the executable with --blender.')
-        for scene in catalog:
+        # Drafts may have no script yet, so "all" leaves them out.
+        for scene in read_catalog(unfinished=False) if args.export=='all' else catalog:
             key=scene['id']
             if args.export in ('all',key):
                 for wide in (False,True):

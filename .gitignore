@@ -15,5 +15,6 @@ gradle/gradle-daemon-jvm.properties
 /viewer/__pycache__/
 /viewer/.cache-path
 /scenes/*/build/
+/app/release/
 hs_err_pid*.log
 replay_pid*.log

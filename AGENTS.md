@@ -31,7 +31,7 @@ On a Mac:
 
 ```sh
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ANDROID_HOME=~/Library/Android/sdk
-/bin/sh ./gradlew assembleDebug
+./gradlew assembleDebug
 ```
 
 Notes:
@@ -82,9 +82,9 @@ A plain APK can't download cities, because Google Play only serves apps that wer
 
 ## Blender scene review
 
-Start with [docs/scenes/README.md](docs/scenes/README.md). It says what is open and which rules are easy to break. The usual way is the bake queue: `python tools/studio/finish.py <scene-id>`, then `round.py` and `release.py` as described in [tools/studio/README.md](tools/studio/README.md). It bakes on a stage, so nothing reaches the app before somebody has looked at it.
+Start with [docs/scenes/README.md](docs/scenes/README.md). It says what is open and which rules are easy to break. The usual way is the bake queue: look at the change (`tools/preview_scene.py`), check and queue it (`tools/studio/finish.py`), bake (`tools/scene_queue.py run`), lay out the result (`tools/studio/round.py`) and publish it (`tools/studio/release.py`). [tools/studio/README.md](tools/studio/README.md) has these commands one after the other. A bake waits on a stage, so nothing reaches the app before somebody has looked at it. Previews and the queue need macOS or Linux.
 
-Whenever a Blender landscape changes, regenerate both camera variants and the gallery image in the same pass. Register any new scene in `viewer/catalog.json` (`tools/register_scene.py` does that and the rest). To work without the queue, follow `viewer/README.md` to bake both Android renderers with `python tools/pack_landscapes.py --bake <scene-id>` followed by `python tools/pack_models.py --bake <scene-id>`, then run `python viewer/serve.py --export <scene-id>` from this directory. Use `--export all` for shared material, geometry, or exporter changes. Packing the portrait assets also writes `viewer/thumbnails/<scene-id>.webp` from the evening render. Include it alongside scene changes. A city in a pack also needs its small previews: `python tools/pack_previews.py <scene-id>`. On a fresh checkout run `python viewer/serve.py --export all` once to regenerate the local model cache with Blender.
+Whenever a Blender landscape changes, regenerate both camera variants and the gallery image in the same pass. Register any new scene in `viewer/catalog.json` (`tools/register_scene.py` does that and the rest). To work without the queue, follow `viewer/README.md` to bake both Android renderers with `python tools/pack_landscapes.py --bake <scene-id>` followed by `python tools/pack_models.py --bake <scene-id>`, then run `python viewer/serve.py --export <scene-id>` from this directory. Use `--export all` for shared material, geometry, or exporter changes. It takes hours for all scenes. Packing the portrait assets also writes `viewer/thumbnails/<scene-id>.webp` from the evening render. Include it alongside scene changes. A city in a pack also needs its small previews: `python tools/pack_previews.py <scene-id>`. A fresh checkout has no models for the studio. It builds the view of a scene with Blender when you open it for the first time, in about 12 seconds.
 
 Run `python viewer/serve.py` and open [the local scene studio](http://127.0.0.1:8765/). Check the thumbnail, reset framing, free orbit, wireframe, lighting at noon and night, and motion in both orientations. Keep generated Blender, GLB, and Three.js caches outside app resources and version control. Commit pictures only in their final form, since git keeps every version of them (5 to 10 MB per city). This workflow runs independently of the Android emulator.
 

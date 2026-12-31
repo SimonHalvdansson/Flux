@@ -2001,7 +2001,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if (args.recover_samples or args.recover_foliage) and (args.bake or args.proof):
         parser.error('Recovery requires existing production bakes')
-    for site in SITES if 'all' in args.sites else args.sites:
+    for site in [entry['id'] for entry in catalog(unfinished=False)] if 'all' in args.sites else args.sites:
         if args.camera != 'wide' or site not in layers.TWO_SETS:
             build(site,False,args)
         if args.camera != 'portrait' and site in layers.TWO_SETS:

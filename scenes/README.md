@@ -58,6 +58,8 @@ Keep in mind:
 ./gradlew :app:assembleDebug -Pscenes=all        # everything in one APK, 2.4 GB
 ```
 
+Set `JAVA_HOME` and `ANDROID_HOME` first, as in [AGENTS.md](../AGENTS.md#build-check). The APK with everything is the simplest way to see all cities on a phone without Google Play. It takes about two minutes to build and one to install.
+
 After folders have moved, a build in an old checkout can stop with "Duplicate resources". Run `./gradlew :app:mergeDebugAssets --rerun` once.
 
 ## Trying the downloads
@@ -79,4 +81,5 @@ The app then fetches its packs from a folder on the phone. This shows the whole 
 * Test one download from an internal track, also over mobile data and with an update from the version before.
 * The library brings a foreground service of the type `dataSync` that unpacks downloads. The Play Console asks what it is for: "Unpacks city scenes that the user has chosen to download".
 * Upload the bundle, not an APK. With all packs it is about 2.4 GB, so the upload takes a while.
+* Android Studio writes the signed bundle to `app/release`, which git ignores. GitHub refuses files above 100 MB.
 * Limits as of December 2026: 500 MB for the app itself, 1.5 GB per pack, 30 GB for all packs on demand, 100 packs ([Play Console Help](https://support.google.com/googleplay/android-developer/answer/9859372)).

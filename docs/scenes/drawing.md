@@ -22,7 +22,7 @@ A scene is one Python script, `tools/scene_ID.py`, that builds geometry in Blend
 6. Run the checks and look at evening, day, night, dawn and the outermost tab.
 7. Queue the bake, look at the result, then register the scene in the app.
 
-Run all commands from the repository root. You need Blender 5.2 or 5.3 and Python with NumPy and Pillow 11.3 or newer. Working files go to `build/`, which git ignores.
+Run all commands from the repository root. You need macOS or Linux, Blender 5.3 as `blender` on the `PATH`, and Python 3.10 or newer with NumPy, SciPy and Pillow 11.3 or newer. Working files go to `build/`, which git ignores.
 
 ## What a good scene looks like
 
@@ -339,7 +339,7 @@ python tools/preview_scene.py ID --overlaps                 # faces in one plane
 
 Pictures land in `build/previews`. `ID-full-PHASE.jpg` is the whole frame with guides for the phone and the landscape band. `ID-phone-PHASE.jpg` is what a phone shows, with the areas of price, time and chart shaded. Judge depth on the phone picture and the corners on the full one. The low sun and all verdicts use the standard framing of the phone, which is about 1.24 times larger than the widest one.
 
-`--check` prints one line per verdict. All must end in `ok`.
+`--check` prints one line per verdict. All must end in `ok`. Some older scenes fail a check that is newer than they are, so run it before a change as well and compare.
 
 | Line | Question | If not |
 | --- | --- | --- |

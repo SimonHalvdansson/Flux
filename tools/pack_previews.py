@@ -2,7 +2,7 @@
 
     python tools/pack_previews.py              every city of scene_packs.txt whose preview is missing or older than its pictures
     python tools/pack_previews.py aarhus oslo  these, whatever their age
-    python tools/pack_previews.py --prune      also delete previews of scenes that are part of the app
+    python tools/pack_previews.py --prune      delete previews of scenes that are part of the app, make none
 
 Both keep the whole width and height of the painting, so the app can crop them for a phone and for a wide window. The lossless
 render is used where it exists, otherwise the published picture.
@@ -52,7 +52,7 @@ def main():
     parser.add_argument('--jobs', type=int, default=3)
     args = parser.parse_args()
     optional = [site for scenes in packs().values() for site in scenes]
-    sites = args.sites or [site for site in optional if stale(site)]
+    sites = args.sites or ([] if args.prune else [site for site in optional if stale(site)])
     with ThreadPoolExecutor(args.jobs) as pool:
         for site, size in pool.map(make, sites):
             print(f'{site}: {size/1000:.0f} kB', flush=True)

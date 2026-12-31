@@ -32,6 +32,7 @@ def main():
             with scene_queue.state() as data:
                 data['pending'] = order(data)
             print('queued:', *data['pending'], flush=True)
+            scene_queue.unattended()
     sys.exit(not good)
 
 

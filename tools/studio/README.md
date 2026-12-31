@@ -4,7 +4,7 @@ Small scripts that check, bake and publish the scenes. They build on `tools/prev
 
 Run them from the repository root. `--help` prints what a script is for, how to call it and how to read its output.
 
-They need Python 3.10 or later with NumPy, SciPy and Pillow 11.3 or later, `blender` 5.3 on the `PATH`, and a C++ compiler for `phone.cpp` (on a Mac `xcode-select --install`). `release.py` runs the Android tests, which need a JDK and the Android SDK.
+They need macOS or Linux, Python 3.10 or later with NumPy, SciPy and Pillow 11.3 or later, `blender` 5.3 on the `PATH`, and a C++ compiler for `phone.cpp` (on a Mac `xcode-select --install`). `release.py` runs the Android tests, which need a JDK and the Android SDK.
 
 ## From an idea to the app
 
@@ -32,6 +32,8 @@ python tools/studio/release.py delft --pack nl_hague --say "delft: new city"
 python tools/studio/opennow.py
 python tools/studio/tidy.py 20
 ```
+
+In step 4 `finish.py` refuses a scene that fails a check. Some older scenes fail one that is newer than they are. Run `review.py` before the change too, and if only the same complaints are left, queue the scene with `python tools/studio/enqueue.py delft "What is new"`.
 
 `release.py` commits nothing. Without `--pack` it names the packs of the same country. During a long queue let `disk_guard.py` run beside the worker.
 

@@ -85,7 +85,8 @@ def move_points(site):
 def publish(site, live, pack, remark, row):
     """Move one scene and return its line for the log."""
     staged, target = art(site, STAGE), art(site)
-    note = json.loads(scene_queue.PROGRESS.read_text())['scenes'].get(site, {}).get('note') or ''
+    noted = json.loads(scene_queue.PROGRESS.read_text())['scenes'] if scene_queue.PROGRESS.is_file() else {}
+    note = noted.get(site, {}).get('note') or ''
     kind = 'new city' if site not in live else 'model only' if same(staged/'day.avif', target/'day.avif') else 'redrawn'
     if kind == 'model only':
         note = MODEL

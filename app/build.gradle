@@ -48,8 +48,9 @@ android {
     // Only an app bundle can hand its packs to Google Play. A plain APK shows the previews of those cities, unless
     // -Pscenes=dk_aarhus,no_bergen (or -Pscenes=all) puts the packs into the APK itself.
     def packs = findProject(':scenes')?.childProjects?.keySet() ?: []
-    def inside = providers.gradleProperty('scenes').getOrNull()?.split(',') ?: []
+    def inside = providers.gradleProperty('scenes').getOrElse('').tokenize(', ')
     if ('all' in inside) inside = packs
+    if (inside - packs) throw new GradleException("-Pscenes names packs that this build does not have: ${(inside - packs).join(', ')}. They are listed in app/src/main/assets/scene_packs.txt")
     assetPacks = (packs - inside).collect { ":scenes:$it".toString() }
     sourceSets.main.assets.srcDirs(inside.collect { rootProject.file("scenes/$it/src/main/assets") })
 

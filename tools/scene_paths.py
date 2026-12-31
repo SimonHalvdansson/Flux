@@ -81,25 +81,30 @@ def move(site, target):
     if old.exists():
         old.rename(new)
     TABLE.write_text('\n'.join(lines)+'\n')
-    # Leave no empty module behind.
-    for folder in list(old.parents)[:6]:
-        if folder == ROOT or ROOT not in folder.parents or folder == ROOT/'scenes' or any(folder.iterdir()):
-            break
-        folder.rmdir()
+    tidy(old)
     print(f'{site}: {new.relative_to(ROOT)}')
     if target != 'app' and not preview(site).is_file():
         print(f'Make its preview: python tools/pack_previews.py {site}')
 
 
+def tidy(folder):
+    """Leave no empty module behind after a scene has moved."""
+    for parent in list(folder.parents)[:6]:
+        if parent == ROOT or ROOT not in parent.parents or parent == ROOT/'scenes' or any(parent.iterdir()):
+            break
+        parent.rmdir()
+
+
 def sync(names=()):
-    """Move every folder of these packs (or of all) that is still in the app."""
-    for name, scenes in packs().items():
-        for site in scenes if not names or name in names else ():
-            old, new = ROOT/APP/site, ROOT/pack_folder(name, site)
-            if old.is_dir() and not new.exists():
-                new.parent.mkdir(parents=True, exist_ok=True)
-                old.rename(new)
-                print(f'{site}: {new.relative_to(ROOT)}')
+    """Move every folder to where the table says, or only those that belong into these packs. A scene without a line belongs to the app."""
+    home = {site: ROOT/pack_folder(name, site) for name, scenes in packs().items() if not names or name in names for site in scenes}
+    for old in [*(ROOT/APP).glob('*'), *(ROOT/'scenes').glob('*/src/main/assets/hillside/*')]:
+        new = home.get(old.name, old if names else ROOT/APP/old.name)
+        if old.is_dir() and old != new and not new.exists():
+            new.parent.mkdir(parents=True, exist_ok=True)
+            old.rename(new)
+            tidy(old)
+            print(f'{old.name}: {new.relative_to(ROOT)}')
 
 
 def size(folder):

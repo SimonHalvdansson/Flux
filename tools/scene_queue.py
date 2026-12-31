@@ -125,6 +125,9 @@ def published(site):
     """
     blend = ROOT/'build/mobile'/site/(site+'.blend')
     source, target = art(site), art(site, STAGE)
+    # Without the lossless paintings the model could not take over their colours.
+    if not blend.with_name('hill_day.png').is_file():
+        return False
     # Alpine lies in the folder that holds all the others, so it cannot be copied like them.
     if site == 'alpine' or not blend.is_file() and not restore(site, source):
         return False
@@ -190,6 +193,16 @@ def finish(site, tasks, begun, drawn, kept, light=False):
         data['done'].append({'id': site, 'ok': not problem, 'started': begun, 'finished': time.time(),
                              'minutes': minutes, 'problem': problem, 'light': light})
     announce(site, 'FAILED '+problem if problem else 'finished', minutes, 'min')
+
+
+def unattended():
+    """Say so if nobody works through the queue. A worker holds this lock for as long as it lives."""
+    with open(FOLDER/'.worker', 'a') as single:
+        try:
+            fcntl.flock(single, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+    print('No worker is running. Start one in a terminal of its own: python tools/scene_queue.py run')
 
 
 def take():
@@ -330,6 +343,8 @@ def main():
         print('encoding', ' '.join(data['encoding']) or '-')
         print('pending ', ' '.join(s+('(model)' if s in data['surfaces'] else '') for s in data['pending']) or '-')
         print('done    ', ' '.join(r['id']+('' if r['ok'] else '!') for r in data['done']) or '-')
+        if data['pending']:
+            unattended()
 
 
 if __name__ == '__main__':
