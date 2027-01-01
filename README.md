@@ -16,4 +16,4 @@ In PowerShell, quote the local path argument as `'-PdioramaDir=../Diorama'` to k
 
 Debug and sideload APKs include offline previews. Tap **Download** in the city picker to see the size, then confirm to fetch one city from the pinned Diorama revision on GitHub. The app checks each file's length and SHA-256 before making it available offline. Build an optimized APK with `./gradlew :app:assembleSideload`. It uses the local debug signing key, which you need for subsequent updates.
 
-The release bundle uses Google Play Asset Delivery. Set `-PdirectScenes=false` for local Play pack tests. Flux includes the real-world collections. The fictional Games pack is available in Elsewhere.
+The release bundle uses Google Play Asset Delivery. Set `-PdirectScenes=false` for local Play pack tests.

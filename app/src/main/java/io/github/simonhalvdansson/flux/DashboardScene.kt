@@ -13,24 +13,24 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun rememberHillsideLight(
+internal fun rememberSceneLight(
     region: Pair<String, String>,
     lifecycle: Lifecycle,
     fixed: Int? = null,
-    initialLight: HillsideLight? = null,
-): HillsideLight? {
+    initialLight: SceneLight? = null,
+): SceneLight? {
     val context = LocalContext.current.applicationContext
     // Keep the last exposure on screen while a new location is resolved, including
     // when switching from the fixed clock back to local sunlight.
     val light by
-        produceState<HillsideLight?>(
-            fixed?.let { HillsideLight.fixed(it) } ?: initialLight,
+        produceState<SceneLight?>(
+            fixed?.let { SceneLight.fixed(it) } ?: initialLight,
             region,
             lifecycle,
             fixed,
         ) {
             if (fixed != null) {
-                value = HillsideLight.fixed(fixed)
+                value = SceneLight.fixed(fixed)
                 return@produceState
             }
             val city =
@@ -48,7 +48,7 @@ internal fun rememberHillsideLight(
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     val now = Instant.now()
-                    value = HillsideLight.at(now, city.latitude, city.longitude)
+                    value = SceneLight.at(now, city.latitude, city.longitude)
                     delay(60_000L - now.toEpochMilli() % 60_000L)
                 }
             }
@@ -57,9 +57,9 @@ internal fun rememberHillsideLight(
 }
 
 @Composable
-internal fun Hillside(
+internal fun DashboardScene(
     scene: Scene,
-    light: HillsideLight,
+    light: SceneLight,
     layout: DashboardLayout,
     tilt: SceneTilt,
     framing: () -> SceneFraming,
@@ -72,7 +72,7 @@ internal fun Hillside(
 ) {
     val prefs = LocalSettings.current
     val model = remember(prefs, LocalVersion.current) { AppearancePreferences.usesModel(prefs) }
-    io.github.simonhalvdansson.diorama.Hillside(
+    io.github.simonhalvdansson.diorama.SceneCanvas(
         scene, light, layout.wide, layout.aspect, tilt, framing,
         requested = model, firstFrame = LocalFirstFrame.current, live = live,
         skyAlpha = skyAlpha, gallery = gallery, preload = preload, onSceneDrawn = onSceneDrawn, pan = pan,

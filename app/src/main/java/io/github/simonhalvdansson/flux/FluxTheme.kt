@@ -59,13 +59,13 @@ internal val LocalVersion = compositionLocalOf { 0 }
 internal val LocalMenu = staticCompositionLocalOf { MenuState() }
 
 internal val LocalNight = compositionLocalOf { false }
-internal val LocalSun = compositionLocalOf<HillsideLight?> { null }
+internal val LocalSun = compositionLocalOf<SceneLight?> { null }
 
 @Composable
 internal fun FluxTheme(
     regional: Boolean = false,
     prefs: SharedPreferences = PriceRepository.getPreferences(LocalContext.current),
-    initialLight: HillsideLight? = null,
+    initialLight: SceneLight? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -82,7 +82,7 @@ internal fun FluxTheme(
                     val country = PriceRepository.getSelectedCountryCode(context, prefs)
                     country to PriceRepository.getSelectedArea(prefs, country)
                 }
-            rememberHillsideLight(
+            rememberSceneLight(
                 market,
                 LocalLifecycleOwner.current.lifecycle,
                 remember(generation) { AppearancePreferences.fixedMinutes(prefs) },

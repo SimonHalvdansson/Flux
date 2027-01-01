@@ -79,7 +79,7 @@ private val collections = SceneGroup.entries.filter { it in groups }
 @Composable
 internal fun SceneGallery(
     initial: Int,
-    light: HillsideLight?,
+    light: SceneLight?,
     tilt: SceneTilt,
     night: Boolean,
     change: (Int) -> Unit,
@@ -172,7 +172,7 @@ internal fun SceneGallery(
                         key(wide) {
                             val item = scenes[i]
                             val frame = remember(prefs, item) { AppearancePreferences.framing(prefs, item) }
-                            Hillside(
+                            DashboardScene(
                                 item, light, layout, tilt,
                                 framing = {
                                     if (framing && item == scene) frame.towards(draft.visible, progress) else frame

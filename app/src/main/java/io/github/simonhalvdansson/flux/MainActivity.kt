@@ -91,9 +91,9 @@ class MainActivity : ComponentActivity() {
             val prefs = PriceRepository.getPreferences(context)
             val country = PriceRepository.getSelectedCountryCode(context, prefs)
             val area = PriceRepository.getSelectedArea(prefs, country)
-            val light = AppearancePreferences.fixedMinutes(prefs)?.let { HillsideLight.fixed(it) } ?: try {
+            val light = AppearancePreferences.fixedMinutes(prefs)?.let { SceneLight.fixed(it) } ?: try {
                 val city = GlobeAtlas.marketLocation(context, country, area) ?: return@launch
-                HillsideLight.at(Instant.now(), city.latitude, city.longitude)
+                SceneLight.at(Instant.now(), city.latitude, city.longitude)
             } catch (_: IOException) {
                 return@launch
             }
@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-internal class OpeningScene(val light: HillsideLight, val wide: Boolean, val stills: GalleryStills)
+internal class OpeningScene(val light: SceneLight, val wide: Boolean, val stills: GalleryStills)
 
 internal data class Market(val country: String, val zone: String) {
     val region = requireNotNull(RegionConfig.getCountry(country))
@@ -302,7 +302,7 @@ internal fun ComponentActivity.Dashboard(
             if (light != null) {
                 if (preview == null) key(scene, wide) {
                     val preload = opening?.takeIf { it.wide == wide && it.light.nearest == light.nearest }
-                    Hillside(scene, light, layout, tilt, { frameSettings }, live = !LocalFirstFrame.current,
+                    DashboardScene(scene, light, layout, tilt, { frameSettings }, live = !LocalFirstFrame.current,
                         preload = preload?.stills,
                         onSceneDrawn = onSceneDrawn) { pan }
                 }
