@@ -44,6 +44,8 @@ surface('Fier verde','5d766c',.5,.3)
 surface('Lemn','7d5236',.6,texture=('513322',(4.,4.,.6),.012))
 surface('Pânză','fbf3e0',.7)
 surface('Glob','ffe2a8',.3,glow=5.)
+surface('Cadran','fff2d4',.42,glow=.47)
+surface('Cruce','ffcf57',.34,.51,glow=.38)
 tigle = ('Țiglă','Țiglă închisă','Țiglă deschisă','Țiglă veche','Țiglă brună','Țiglă')
 tencuieli = ('Tencuială crem','Tencuială ocru','Tencuială galbenă','Tencuială roz','Tencuială gri','Tencuială verde',
              'Tencuială crem','Tencuială albastră','Tencuială albă','Tencuială cărămizie')
@@ -200,6 +202,13 @@ def fereastra_gotica(f, u, y, z, w, h, glass='smoke', m='Cioplitură', k=1., lig
     for i in range(1,lights):
         f.block(u+(i/lights-.5)*w,y-.026,z+foot/2,.03,.028,foot,m)
     archivolt(f,u,y-.04,z+foot+.2*w,.17*w,.17*w,.035,.03,m,10,0,2*pi)
+    if lights >= 3:
+        for s in (-1,1):
+            archivolt(f,u+s*.248*w,y-.035,z+foot-.021*w,.235*w,.253*w,.026,.019,m,8)
+        for i in range(6):
+            a=i*pi/3
+            f.tube((u,y-.063,z+foot+.2*w),(u+.173*w*cos(a),y-.063,z+foot+(.2+.173*sin(a))*w),
+                   .012,m,n=4)
 
 
 def contrafort(f, u, y, w, trepte, m, slope=1.1):
@@ -238,7 +247,11 @@ def disc(q, u, v, w, r, m, n=16):
 def cadran(f, y, z, r):
     """A clock face at half past seven."""
     disc(f,0,y-.012,z,r,'Fier')
-    disc(f,0,y-.02,z,.88*r,'Tencuială albă')
+    disc(f,0,y-.02,z,.88*r,'Cadran')
+    for i in range(12):
+        a=i*pi/6
+        f.tube((.69*r*cos(a),y-.031,z+.69*r*sin(a)),
+               (.84*r*cos(a),y-.031,z+.84*r*sin(a)),.011,'Fier',n=4)
     for a,l,w in ((-.5*pi,.7*r,.024),(-.77*pi,.45*r,.034)):
         f.face([(l*t*cos(a)+s*w*sin(a),y-.028,z+l*t*sin(a)-s*w*cos(a)) for t,s in ((0,-1),(1,-1),(1,1),(0,1))][::-1],'Fier')
 
@@ -283,8 +296,8 @@ def turn(t):
             r = .6*(12.3-z)/3.3
             t.block(r*cos(a),r*sin(a),z,.07,.07,.09,'Piatră albă')
     lathe(t,0,0,[(12.12,.05),(12.2,.12),(12.3,.12),(12.36,.04)],'Cioplitură',8)
-    t.block(0,0,12.62,.035,.035,.6,'Aur')
-    t.block(0,0,12.7,.28,.035,.035,'Aur')
+    t.block(0,0,12.62,.054,.054,.6,'Cruce')
+    t.block(0,0,12.7,.383,.046,.051,'Cruce')
 
 
 def cor(c, u, w, v0, v1, v2, h, ridge, glass):
@@ -838,11 +851,91 @@ for s in (-1,1):
         q.tube((s*.68,v,.0),(s*.68,v,h),.022,'Fier verde',n=4)
     for v in (-2.42,2.42):
         q.block(s*.62,v,-.56,.3,.36,.9,'Piatră de râu')
+    for i in range(1,n,2):
+        v,h=top[i]
+        q.vertical(s*.68,v,h,h+.092,.026,'Bronz',n=6)
+        q.vertical(s*.68,v,h+.071,h+.147,.043,'Glob',.035,n=6)
+    for v in (-2.35,0,2.35):
+        lamp('Pod • lumină',xyz(*q.point(s*.51,v,.42)),6.27,.125,'ffc488')
+    lamp('Pod • apă',xyz(*q.point(s*.75,0,-.25)),6.42,.284,'ffd8ad')
     for v in (-3.95,3.95):
         q.block(s*.8,v,.34,.34,.34,.72,'Piatră albă')
         q.block(s*.8,v,.73,.42,.42,.07,'Granit deschis')
         felinar(q,s*.8,v,.76,.62)
 p.draw('Podul Elisabeta',0,0,0)
+
+
+landing=-4.97
+bank_angle=atan2(mijloc(landing+.5)-mijloc(landing-.5),1.)
+
+
+def felinare_pe_apa():
+    """A summer installation on the Someș. Each little boat is folded
+    from four sides and a pair of triangular creases, with light inside."""
+    group('14a  •  Someș Delivery')
+    surface('Pergament','ffecb6',.66,glow=1.64)
+    surface('Lampion corai','ff6542',.56,glow=.88)
+    surface('Lampion auriu','ffae24',.57,glow=1.19)
+    surface('Lampion alb','fffcf0',.54,glow=.93)
+    surface('Lampion turcoaz','54cbc1',.61,glow=.56)
+    tones=('Lampion corai','Lampion auriu','Lampion alb','Lampion turcoaz')
+    b=city_parts()
+    def tangent(x):
+        return atan2(mijloc(x+.5)-mijloc(x-.5),1.)
+    # Each sheet has a different colour on the reverse. The lamps
+    # follow the bends, leaving the main channel and the piers clear.
+    for i,(x,o,k,a) in enumerate((
+            (-14.2,-1.04,.56,-.17),(-12.93,.17,.44,.242),(-10.17,.42,.71,-.078),
+            (-8.57,-.23,.67,.244),(-7.471,.172,.434,-.172),(-6.41,-.531,.93,.213),
+            (-4.21,.181,.64,-.274),(-3.343,-.375,.49,-.183),(-2.307,.241,.947,.151),
+            (-.741,.952,.586,-.017),(.007,.394,.497,.181),(3.351,.173,.654,-.25),
+            (4.477,-.496,.792,.247),(5.466,-.212,.419,-.156),(6.317,.621,.684,-.334),
+            (7.399,.348,.478,.17),(9.32,.372,.907,.287),(11.483,-.374,.677,-.172),
+            (12.378,-.641,.548,.187),(14.109,-.161,.864,-.34),(16.747,.774,.458,-.24))):
+        f=Loc(b,x,mal(x,o),apa,tangent(x)+a,k)
+        for s in (-1,1):
+            tip=(s*.567,0,.276)
+            for side in (-1,1):
+                edge=(s*.288,side*.153,.014)
+                corner=(0,side*.195,.178)
+                f.face([tip,corner,edge],tones[i%4])
+                f.face([edge,corner,(0,side*.123,-.041)],tones[(i+1)%4])
+                f.face([tip,edge,(s*.239,0,-.028)],'Pergament')
+            f.face([(-.235,0,.094),(0,s*.061,.081),(0,0,.464)],'Pergament')
+            f.face([(0,s*.061,.081),(.235,0,.094),(0,0,.464)],'Pergament')
+        if k>.61:
+            lamp('Lampion • apă',xyz(*f.point(0,-.114,.249)),3.41*k,.139*k,'ffbd68')
+    b.draw('Bărcuțe de hârtie',0,0,0)
+
+    # Timber steps cut into the bank, a slatted deck and a landing.
+    b=city_parts()
+    x=landing
+    f=Loc(b,x,mijloc(x),apa,bank_angle)
+    for i in range(8):
+        v=2.06+i*.208
+        z=.237+i*.111
+        f.block(0,v,z*.5,2.243,.218,z,'Lemn')
+        f.block(0,v-.014,z,2.297,.223,.044,'c28a55')
+        for s in (-1,1):
+            f.block(s*1.126,v,z+.081,.151,.22,.136,'Lemn')
+            if i%2==0:
+                f.block(s*1.13,v-.113,z+.089,.087,.012,.046,'Glob')
+    for i in range(30):
+        f.block((i-14.5)*.155,1.458,.217,.149,.994,.089,'c58c57' if i%4 else 'Lemn')
+    for u in (-2.14,-.876,.876,2.14):
+        f.block(u,1.48,.117,.116,.897,.142,'Lemn')
+        f.vertical(u,1.092,-.135,.384,.071,'Lemn',n=8)
+        f.vertical(u,1.092,.377,.41,.078,'Glob',n=8)
+    b.draw('Ponton de vară',0,0,0)
+    strollers('La apă',701,[(*f.point(u,v,.264),n) for u,v,n in
+              ((-1.839,1.433,2),(-.713,1.521,1),(.367,1.29,2),(1.592,1.463,2))],
+              ['d45034','fff2df','f4bb42','2f859b'],.366)
+    for u in (-1.738,1.71):
+        lamp('Ponton • lemn',xyz(*f.point(u,1.291,.689)),5.34,.202,'ffbd6d')
+
+
+felinare_pe_apa()
+group('14b  •  Podul Horea')
 p = city_parts()
 q = Loc(p,*oras(-29.2,5.2),0.,grid-pi/2)
 q.block(0,0,-.07,2.4,7.7,.2,'Granit')
@@ -856,16 +949,20 @@ for s in (-1,1):
     for v in (-3.7,0.,3.7):
         felinar(q,s*1.2,v,.34,1.05,2)
 p.draw('Podul Horea',0,0,0)
-# A railing along the promenade, open at the footbridge.
+# Leave the full width of the stairs and the bridge clear.
 p = city_parts()
+lo,hi = (landing-3.64*sin(bank_angle)+s*1.19*cos(bank_angle) for s in (-1,1))
 xs = [-16.8+.62*i for i in range(66)]
+xs = sorted([x for x in xs if not lo-.18<x<hi+.18]+[lo,hi])
 for a,b in zip(xs,xs[1:]):
-    if not 1.1 < (a+b)/2 < 3.6:
+    if not (1.1 < (a+b)/2 < 3.6 or lo<=a and b<=hi):
         A, B = (a,mal(a,3.64)), (b,mal(b,3.64))
         p.block(*A,.2,.035,.035,.4,'Fier verde')
+        if b==lo:
+            p.block(*B,.2,.035,.035,.4,'Fier verde')
         for z in (.2,.38):
             p.tube((*A,z),(*B,z),.014,'Fier verde',n=4)
-for x in (-13.4,-10.2,-7.1,-4.,-1.2,5.4,8.2,11.6,15.,18.4):
+for x in (-13.4,-10.2,-7.1,-5.63,-1.2,5.4,8.2,11.6,15.,18.4):
     banca(p,x,mal(x,4.35),atan2(mijloc(x+.5)-mijloc(x-.5),1.)+pi,.03)
 p.draw('Splai • balustradă',0,0,0)
 
@@ -1315,7 +1412,7 @@ sus += [(x,mal(x,-5.62),0.,2) for x in (-9.,-6.3,-3.4,3.4,6.8,10.2,13.8)]
 strollers('Pe trepte',10,sus,haine,.36,ground=lambda x,d,z: deal(x,d)+(.06 if abs(x) < 1.7 else .0))
 
 p, lumini = city_parts(), []
-stalpi = [(x,mal(x,3.86),.02,1.5) for x in (-15.6,-12.5,-9.4,-6.2,-3.4,5.6,8.7,11.8,15.4,19.)]
+stalpi = [(x,mal(x,3.86),.02,1.5) for x in (-15.6,-12.5,-9.4,-6.2,-2.35,5.6,8.7,11.8,15.4,19.)]
 stalpi += [(ulita(d)+s*1.0,d,.0,1.7) for d,s in ((-21.4,1),(-18.4,-1),(-15.2,1),(-12.,-1),(-9.4,1))]
 stalpi += [(x,d,.04,1.5) for x,d in ((-4.4,-19.5),(-2.4,-16.9),(.3,-18.),(-.2,-21.6))]
 stalpi += [(*oras(u,v),.045,1.6) for u,v in ((-3.2,-2.4),(-.4,-5.2),(2.6,-3.),(2.9,1.9),(7.,-1.2),(7.1,3.6),(6.7,8.),(-3.4,8.1),(-3.,12.2))]

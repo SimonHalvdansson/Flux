@@ -150,7 +150,10 @@ def buoy(x,d,level):
 def banks(coast):
     group('12  •  Breakwater' if coast else '12  •  Tailrace')
     level=-1.33 if coast else -1.62
-    wide=city_view or 'wide' in args
+    # The lighthouse and the dam share one mobile mesh across orientations.
+    # Generate the same shoreline for the two paintings too. Changing the
+    # scatter bounds changes every rock and tree as the 3D view takes over.
+    start,end=-107,28
     # Form continuous, meandering sills. Sheltered ground sits behind a low
     # shelf of wet rock, with a few detached skerries just below the surface.
     surface('Crowberry','74844c',.8,texture=('394429',(1.31,1.18,3.54),.067))
@@ -182,15 +185,14 @@ def banks(coast):
             else:
                 taper=max(0,d-22)**2*.27
             return xyz(sign*x,d,level+min(rise,1.28 if coast else 5.1)+noise-taper)
-        start,end=(-107,28) if wide else (-148,28)
         # The far banks are still visible past the old rectangular boundary
         # at x=19. Carry their slopes across the widest camera's outer rays.
-        width=19 if wide else 13
-        reach=(43 if wide else 26) if coast else (28 if wide else 17)
+        width=19
+        reach=43 if coast else 28
         grid_mesh('Shore turf',138,645,lambda i,j:
                   bank(3+(reach-3)*((i if sign>0 else 138-i)/138),start+(end-start)*j/645),'Crowberry')
         for i in range(242):
-            d=rand(start,22 if wide else -17)
+            d=rand(start,22)
             x=edge(d)+rand(-.84,1.8)
             if x>width+1: continue
             r=rand(.41,1.49)
@@ -203,7 +205,7 @@ def banks(coast):
                     rock(xyz(sign*(x-r*rand(.86,2.06)),d+rand(-1.3,1.3),level-.16*r1),
                          (r1,1.32*r1,.52*r1))
         for i in range(1840):
-            d=rand(start,22 if wide else -17)
+            d=rand(start,22)
             x=rand(5,width)
             if x<edge(d)+.62: continue
             h=rand(.23,.69)*(.78+.28*cos(x*.71+d*.53))
@@ -246,7 +248,7 @@ def banks(coast):
                         pine(p-up*.2,h*rand(.43,1.15),rand(1.04,1.32))
         # A ragged stand of spruce carries the planted gorge over the
         # shoulder, now visible from above the hydropower reservoir.
-        if not coast and wide:
+        if not coast:
             rng.seed(208+sign)
             for i in range(40):
                 p=bank(rand(16.4,26.7),rand(2.4,21.6))
@@ -274,6 +276,13 @@ sc.render.filepath=str(out/'preview.png')
 if 'review' in args:
     # The second Blender script exports the in-memory geometry without rebaking.
     pass
+elif 'prepare-portrait' in args:
+    # CPU preparation during the preceding city's bake. Leave the normal
+    # .blend alone until the queue claims this revision for rendering.
+    if not city_view or 'wide' in args:
+        raise ValueError('Only a city portrait can be prepared')
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/(name+'.preparing.blend')),compress=True)
 elif 'export' in args:
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(out/(name+'.blend')),compress=True)

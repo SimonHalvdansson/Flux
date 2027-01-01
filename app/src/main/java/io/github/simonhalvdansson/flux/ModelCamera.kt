@@ -65,12 +65,18 @@ internal class ModelCamera(val reference: SceneCamera, private val pivot: Float)
     }
 }
 
-/** FLM3 stores six delta-coded vertex attributes, triangle indices and
- * a single shared coverage texture. Decode directly into the upload buffer. */
+private const val DELTA_BLOCK = 8192
+
+/** Both formats store six delta-coded vertex attributes, triangle indices
+ * and one shared coverage texture. Decode directly into the upload buffer. */
 internal class ModelData(input: InputStream) {
     private val header = ByteBuffer.allocate(100).order(ByteOrder.LITTLE_ENDIAN).also {
         DataInputStream(input).readFully(it.array())
-        check(it.int == 0x334d4c46) { "Expected FLM3" }
+    }
+    private val narrow = when (header.int) {
+        0x334d4c46 -> false // FLM3
+        0x344d4c46 -> true  // FLM4
+        else -> error("Unsupported scene model")
     }
     val solidCount = header.int
     val count = header.int
@@ -102,35 +108,20 @@ internal class ModelData(input: InputStream) {
             val chunk = ByteBuffer.allocate(32768).order(ByteOrder.LITTLE_ENDIAN)
             val words = chunk.asShortBuffer()
             val ints = chunk.asIntBuffer()
+            val codes = if (narrow) ByteArray(DELTA_BLOCK + 2) else null
             // De-interleave on disk to give the compressor long, coherent
             // runs. Interleave for a single cache-friendly GPU vertex fetch.
             val packed = buffer.asShortBuffer()
             for (lane in 0..5) {
-                var offset = 0
-                var value = 0
-                while (offset < vertices) {
-                    val n = minOf(words.capacity(), vertices - offset)
-                    stream.readFully(chunk.array(), 0, n * 2)
-                    for (i in 0 until n) {
-                        value += words.get(i)
-                        packed.put((offset + i) * 6 + lane, value.toShort())
-                    }
-                    offset += n
+                stream.deltas(vertices, 2, chunk.array(), codes, { words.get(it).toInt() }) { i, value ->
+                    packed.put(i * 6 + lane, value.toShort())
                 }
             }
             buffer.position(vertexBytes)
             val indices = buffer.asIntBuffer()
-            var offset = 0
-            var index = 0
-            while (offset < count) {
-                val n = minOf(ints.capacity(), count - offset)
-                stream.readFully(chunk.array(), 0, n * 4)
-                for (i in 0 until n) {
-                    index += ints.get(i)
-                    check(index in 0 until vertices) { "Invalid model index" }
-                    indices.put(index)
-                }
-                offset += n
+            stream.deltas(count, 4, chunk.array(), codes, { ints.get(it) }) { _, index ->
+                check(index in 0 until vertices) { "Invalid model index" }
+                indices.put(index)
             }
             buffer.position(alphaOffset)
             while (buffer.hasRemaining()) {
@@ -141,6 +132,48 @@ internal class ModelData(input: InputStream) {
             check(stream.read() == -1) { "Trailing model data" }
         }
         buffer.rewind()
+    }
+}
+
+/** FLM4 puts the common small steps first. Each -128 consumes one original
+ * little-endian word. The running sum continues through block boundaries. */
+private inline fun DataInputStream.deltas(
+    count: Int,
+    width: Int,
+    words: ByteArray,
+    codes: ByteArray?,
+    word: (Int) -> Int,
+    put: (Int, Int) -> Unit,
+) {
+    var offset = 0
+    var value = 0
+    while (offset < count) {
+        if (codes == null) {
+            val n = minOf(words.size / width, count - offset)
+            readFully(words, 0, n * width)
+            for (i in 0 until n) {
+                value += word(i)
+                put(offset + i, value)
+            }
+            offset += n
+        } else {
+            val n = minOf(DELTA_BLOCK, count - offset)
+            readFully(codes, 0, n + 2)
+            val wide = (codes[0].toInt() and 255) or ((codes[1].toInt() and 255) shl 8)
+            check(wide <= n) { "Invalid model block length" }
+            readFully(words, 0, wide * width)
+            var next = 0
+            for (i in 0 until n) {
+                val delta = codes[i + 2]
+                value += if (delta == Byte.MIN_VALUE) {
+                    check(next < wide) { "Missing wide delta" }
+                    word(next++)
+                } else delta.toInt()
+                put(offset + i, value)
+            }
+            check(next == wide) { "Unused wide delta" }
+            offset += n
+        }
     }
 }
 

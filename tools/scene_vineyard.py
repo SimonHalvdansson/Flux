@@ -4,7 +4,9 @@ The view goes west-northwest, about 300 degrees, from the edge of the Rhine plai
 three castles of Ribeauvillé on the left, Haut-Kœnigsbourg on the right and the summer evening sun
 between them. The angles are drawn closer together than they are.
 """
+from math import degrees
 from random import Random
+from hillside import key, moments
 from country_homes import (Frame, arch_stones, broadleaf, camera, coping, finish,
                            flower_cluster, lane, laying_course, leaf, leafy_crown,
                            pot, sward, wall, window)
@@ -516,6 +518,8 @@ surface('Weathered track', 'efd1a3', texture=('a77e4d', (6.1, 5.7, 3.), .047))
 surface('Dry verge', 'b2975d', texture=('776236', (2.5, 2.9, 3.), .062))
 surface('Mellow oak', '91603a', texture=('5e4127', (15, 15, 3), .022))
 surface('Unlit slit', '2a2226', texture=('1d181c', (2., 2., 2.), .01))
+for i, tint_ in enumerate(('5c4821', '8f5725', 'b65b21', 'd17d23', 'ecaa2f')):
+    surface('October leaf %d' % i, tint_, .74)
 
 
 def trail(d):
@@ -531,6 +535,89 @@ def grade(x, d):
     lane = min(1., max(0., abs(x-trail(d))-track_width(d)-.12))
     roll = .205*sin(.317*x-.13*d)+.124*cos(.59*x+.455*d)+.042*sin(2.41*x+1.31*d)
     return -.107 + along*.055 + min(1., -along*.35)*(.19*lane+roll*(.27+.73*lane))
+
+
+def vendanges():
+    """A handcart returning to the cellar, with the last baskets still coming in."""
+    surface('Madder red', 'bf3926', texture=('6d1713', (5, 24, 19), .004))
+    surface('Linen', 'fff3cf', texture=('c1ae83', (19, 22, 18), .002))
+    surface('Indigo', '364662', texture=('192638', (16, 12, 14), .003))
+    surface('Ochre cotton', 'e59424', texture=('a25e1a', (11, 8, 8), .004))
+    surface('Suntan', 'c98256')
+    iron, red = 'Wrought iron', 'Madder red'
+    d = -12.7
+    x = trail(d)
+    turn = atan2(1., trail(d+.5)-trail(d-.5))
+    a, b = cos(turn), sin(turn)
+    z = grade(x,d)
+    w = Frame('Vendanges • handcart', x, d, z, degrees(turn))
+
+    def floor(u, v):
+        return grade(x+a*u-b*v, d+b*u+a*v)-z
+
+    def picker(p, shirt, stride, pulling):
+        # The pickers face along +x. The brim and ribbon give them a silhouette at phone size.
+        for side in (-1, 1):
+            step = side*stride
+            p.lump(step+.049, side*.126, .074, .165, .073, .069, 'Chestnut', n=8)
+            knee = (.088+step*.45, side*.12, .494)
+            p.tube((step, side*.126, .097), knee, .077, 'Indigo', .089)
+            p.tube(knee, (0, side*.103, .91), .09, 'Indigo', .11)
+            cuff = (.053, side*.233, 1.116)
+            hand = (-.061, side*.309, .884) if pulling else (.393, side*.258, 1.007)
+            p.tube((.104, side*.164, 1.337), cuff, .091, shirt, .074)
+            p.tube(cuff, hand, .058, 'Suntan', .043)
+            p.lump(*hand, .061, .059, .074, 'Suntan')
+        p.tube((0, 0, .83), (.09, 0, 1.335), .189, shirt, .218, n=9)
+        p.lump(.09, 0, 1.312, .212, .242, .12, shirt)
+        p.tube((.08, 0, 1.35), (.12, 0, 1.454), .112, red)
+        p.lump(.137, 0, 1.545, .146, .131, .173, 'Suntan', n=9, bands=6)
+        p.lump(.054, 0, 1.583, .113, .139, .137, 'Chestnut')
+        p.tube((.135, 0, 1.622), (.135, 0, 1.652), .301, 'Rye straw', .283, 16)
+        p.tube((.135, 0, 1.644), (.135, 0, 1.783), .183, 'Rye straw', .135, 11)
+        p.tube((.135, 0, 1.658), (.135, 0, 1.707), .187, red, .163, 11)
+        if not pulling:
+            harvest(p.child(.406, 0, .648, 90.))
+
+    # The axle follows the crossfall and both shafts end at the puller's hands.
+    axles = [(0., s*.609, .493+floor(0.,s*.609)) for s in (-1,1)]
+    w.tube(*axles, .069, iron)
+    start = floor(1.95,0.)
+    for s, axle in zip((-1,1),axles):
+        hub = w.child(*axle)
+        for k in range(12):
+            t = k*pi/6
+            hub.tube((0,0,0), (.445*cos(t),0,.445*sin(t)), .028, red, .019, 5)
+        for radius, gauge, mat in ((.435,.046,red), (.478,.022,iron)):
+            hub.line([(radius*cos(i*pi/16), 0, radius*sin(i*pi/16)) for i in range(33)], gauge, mat, 6)
+        hub.tube((0, -s*.098, 0), (0, s*.086, 0), .12, red, .085, 9)
+        hub.tube((0, s*.081, 0), (0, s*.112, 0), .058, 'Brasswork')
+        w.beam((-.84, s*.309, .532), (1.959, s*.309, start+.883), .073, .066, red)
+        for t in (-1,1):
+            w.box(t*.799, s*.452, .809, .074, .067, .543, red)
+        for i in range(3):
+            mat = 'Summer oak' if i < 2 else red
+            w.box(.013, s*.499, .748+i*.124, 1.709, .043, .104, mat)
+            w.box(s*.843, 0, .744+i*.124, .051, .942, .107, mat)
+    w.box(0,0,.633,1.724,1.023,.11,'Mellow oak')
+    harvest(w.child(-.427, .038, .69, 37.))
+    harvest(w.child(.339, -.054, .69, -39.))
+    # A tall rear lamp picks out the far wheel and the curved edge of the lane.
+    w.line([(-.811,-.46,1.),(-.811,-.46,1.591),(-1.029,-.46,1.591),(-1.029,-.46,1.48)],.021,iron)
+    chimney = surface('Amber glass', 'f0ba79', .23, glow=3.)
+    source = chimney.node_tree.nodes['Principled BSDF'].inputs['Emission Strength']
+    for frame, phase in moments:
+        key(source,'default_value',dict(day=0, evening=.94, night=4., dawn=1.2, dusk=2.5)[phase],frame)
+    w.tube((-1.029,-.46,1.218),(-1.029,-.46,1.467),.082,'Amber glass',.104,6)
+    for side in (-1,1):
+        w.tube((-1.029,-.46+side*.089,1.227),(-1.029,-.46+side*.098,1.481),.013,iron,n=5)
+    for h in (1.202,1.472):
+        w.tube((-1.029,-.46,h),(-1.029,-.46,h+.044),.121,iron,.084,6)
+    w.light('Storm lantern',(-1.084,-.543,1.187),17.,.14,'ffb95b')
+    picker(w.child(1.95, 0, start), 'Linen', .259, True)
+    d2 = -22.8
+    x2 = trail(d2)-.31
+    picker(Frame('Vendanges • returning picker',x2,d2,grade(x2,d2),104.),'Ochre cotton',-.227,False)
 
 
 def vineyard():
@@ -604,7 +691,10 @@ def vineyard():
             for k in range(2):
                 px = x+(k-.5)*.516
                 center = (px, depth(px)+rng.uniform(-.064, .065), t+rng.uniform(-.052, .128))
-                leafy_crown(fruit, center, rng.uniform(.423, .562), rng.uniform(.32, .414), rng, 'Vine', 48)
+                # The first copper leaves turn in patches, with greener rows between.
+                autumn = sin(.63*px+.71*row)+.77*cos(.93*px-1.35*row)>1.07
+                leafy_crown(fruit, center, rng.uniform(.423, .562), rng.uniform(.32, .414), rng,
+                            'October' if autumn else 'Vine', 48)
                 if rng.random() < .65:
                     px, pd = px+rng.uniform(-.093, .182), center[1]-.284
                     for j in range(4):
@@ -1198,6 +1288,23 @@ def next_village():
     x, d, z, m = rise(6.35, 790.)
     bd.put(bd.church(36*m, wall='ecdcb8', trim='c39d82', roof='8d4a3b', cap='54606a', head='needle', slim=1.05, nave=.62),
            'Beblenheim • église', x, d, z, -2.2, haze=share, flood=.5, paint=True)
+    # As the phone tilts, a narrow band of the painted hill comes out from
+    # behind the last street. Continue the orchards down into that band.
+    verger, rng = city_parts(), Random(3401)
+    pears, apples = ([tint('Verger', c, share=.24) for c in tones] for tones in
+                     (('475731', '738540', 'a5ae55'), ('63572f', '929142', 'c7aa51')))
+    for i in range(3):
+        u = -23.+rng.uniform(-.45, .25)
+        while u < 23.:
+            y = 307.+34.*i+9.*sin(.83*u+i*.4)+rng.uniform(-5., 5.)
+            h = rng.uniform(6.4, 10.) if i else rng.uniform(4., 7.1)
+            # Keep the stork silhouetted against the rows of vines.
+            if 5.6 < u < 8.65:
+                h = min(h, 7.45)
+            arbre(verger, floor(u, y), h, rng.uniform(5., 8.1), apples if rng.random() < .27 else pears,
+                  rng, sides=7, sprays=0)
+            u += rng.uniform(.51, .94)
+    verger.draw('Valley • Verger', 0, 0, 0)
 
 
 def castle(name, at, turn, size, tones, build, flood):
@@ -1317,5 +1424,6 @@ coteaux()
 next_village()
 vosges()
 vineyard()
+vendanges()
 cottages()
 finish()

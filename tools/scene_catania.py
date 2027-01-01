@@ -62,9 +62,11 @@ for name,tone,shade in (
         ('Tela gialla','e3b04b','b98630'), ('Corteccia','715b4b','4b3a30')):
     surface(name,tone,.74,texture=(shade,(5.,5.,7.),.012))
 surface('Ghisa','2f2d30',.42,.45)
-surface('Vasca','2f6f78',.08)
 surface('Velo d’acqua','b9d3d6',.12)
 surface('Lume','ffce7c',.3,glow=5.4)
+surface('Legno dorato','f1ad42',.35,.34)
+surface('Incarnato','cd936c',.74)
+surface('Cerino','ffe8b1',.3,glow=3.1)
 surface('Bronzo','6c6748',.4,.5)
 for family,tones in dict(
         Ficus=('1f3420','2b4526','37552b','486733','5d7a3b','748c47','8fa056'),
@@ -473,7 +475,13 @@ def fontana():
     for i,r in enumerate((1.62,1.48,1.34)):
         turned(f,((.07*i,r),(.07*i+.07,r),(.07*i+.07,.2)),'Calcare',8,phase=pi/8)
     turned(f,((.2,1.16),(.5,1.2),(.53,1.24),(.58,1.24),(.58,1.08),(.36,1.06)),'Marmo',24)
-    f.face([radial(1.07,i*pi/12,.49) for i in range(24)],'Vasca')
+    # The Ionian coast is outside the upright frame. Give the basin its
+    # own water mesh so the elephant also casts a moving reflection.
+    bowl = f.child(name='Acqua • Fontana')
+    for i in range(24):
+        a,b = i*pi/12,(i+1)*pi/12
+        bowl.face([radial(.45,a,.536),radial(1.11,a,.536),radial(1.11,b,.536),
+                   radial(.45,b,.536)],'Fjord')
     m = 'Marmo'
     f.box(0.,0.,.62,1.36,1.0,.9,m)
     f.box(0.,0.,1.1,1.48,1.12,.09,m)
@@ -486,6 +494,7 @@ def fontana():
         f.tube((.42*s,-.52,.78),(.36*s,-.53,1.08),.11,m,.08,n=6)
         f.lump(.35*s,-.54,1.17,.07,.07,.09,m,n=6)
         f.tube((.86*s,-.52,.72),(1.02*s,-.6,.56),.06,m,n=5)
+        f.line([(.62*s,-.645,.769),(.643*s,-.761,.719),(.65*s,-.793,.532)],.017,'Velo d’acqua',n=5)
         f.box(0.,.43*s,1.42,.62,.06,.36,'Calcare')
     e = f.child(z=1.8,name='Elefante')
     e.x,e.d,e.z = e.x*1.22,e.d*1.22,e.z*1.2
@@ -874,9 +883,12 @@ def ground():
     grid_mesh('Road bed',90,150,lambda i,j:(lambda d:xyz(-54.+(54.+coast(d))*i/90.,d,quota(d)))(-88.+j),'Basolato')
     grid_mesh('Ionio',64,150,lambda i,j:(lambda d:xyz(coast(d)-.3+.6*i,d,quota(d)-.5))(-88.+j),'Fjord')
     f = Frame('Molo • banchina')
-    for i,(g,l) in enumerate(tratti(f,quai([(coast(d),d) for d in range(-86,60,4)],2.))):
+    # Keep the vertical quay between the paving and the water all the way to
+    # the back of the grid, where the two surfaces are still half a unit apart.
+    shore = [(coast(d),d) for d in range(-86,63,4)]
+    for i,(g,l) in enumerate(tratti(f,quai(shore,2.))):
         e = .006*(i%2)
-        g.box(0.,-.12,-.72,l+.03,.3+e,1.5,'Conci')
+        g.box(0.,-.12,-.72,l+.03,.3+e,1.53,'Conci')
         g.box(0.,-.02,.05+e,l+.04,.44+2.*e,.09,'Calcare')
     f = Frame('Marble tiles • piazza')
     x,d = via(-1.5),-1.5
@@ -1536,6 +1548,74 @@ def luci():
         f.light('Cupole',(x,d,z+quota(d)),w,.25,'ffd9a4',(tx,td,tz+quota(td)))
 
 
+def candelora(f, cloth, flowers, order):
+    """A guild's gilded wooden tower, borne on two poles through Piazza del Duomo."""
+    oro = 'Legno dorato'
+    for s in (-1,1):
+        f.tube((s*.254,-.69,.361),(s*.254,.69,.361),.031,'Legno',n=5)
+        for j in (-1,0,1):
+            g = f.child(.365*s,.482*j)
+            for t in (-1,1):
+                g.tube((.044*t,.057*t*s,.017),(.043*t,0.,.2),.027,'Basalto',n=4)
+                g.tube((.07*t,0.,.323),(.087*t,.073,.274),.024,cloth,n=4)
+            g.tube((0.,0.,.177),(0.,0.,.358),.074,cloth,.092,n=6)
+            g.lump(0.,0.,.41,.055,.052,.071,'Incarnato',n=5,bands=2)
+            g.tube((0.,0.,.43),(0.,.01,.471),.061,'Tela',.04,n=6)
+    f.box(0.,0.,.438,.639,.661,.126,oro)
+    f.box(0.,0.,.54,.53,.56,.117,cloth)
+    turned(f,((.573,.24),(.614,.35),(.653,.367),(.677,.292)),oro,8,phase=pi/8)
+    # A tiny figure in each niche, framed by carved columns and a scalloped crown.
+    turned(f,((.649,.189),(1.103,.181)),cloth,6,closed=True)
+    for i in range(6):
+        g = f.child(turn=i*60.)
+        g.tube((0.,-.286,.656),(0.,-.268,1.095),.03,oro,.024,n=5)
+        g.tube((0.,-.268,.968),(0.,-.268,1.092),.027,oro,.061,n=5)
+        h = f.child(turn=i*60.+30.)
+        h.tube((0.,-.214,.69),(0.,-.211,.912),.062,'Marmo',.034,n=5)
+        h.lump(0.,-.209,.946,.036,.038,.044,oro,n=5,bands=2)
+        g.tube((0.,-.289,1.156),(0.,-.4,1.35),.024,oro,.015,n=4)
+        g.tube((0.,-.4,1.329),(0.,-.4,1.448),.033,'Cerino',.021,n=5)
+        g.lump(0.,-.4,1.471,.026,.026,.051,'Lume',n=5,bands=2)
+    turned(f,((1.053,.252),(1.091,.341),(1.183,.315),(1.25,.175),(1.364,.097)),oro,8)
+    h = 1.53+order*.106
+    turned(f,((1.29,.108),(h,.093),(h+.097,.162)),cloth,8)
+    turned(f,((h,.119),(h+.086,.202),(h+.122,.204),(h+.179,.06)),oro,8)
+    for i in range(10):
+        a = i*pi/5
+        f.lump(*radial(.204,a,h+.116+.052*sin(a*3)),.083,.072,.092,
+               flowers if i%3 else 'Tela',n=5,bands=2)
+    f.tube((0.,0.,h+.12),(0.,0.,h+.327),.059,'Tela',.046,n=6)
+    f.lump(0.,0.,h+.372,.055,.055,.11,'Lume',n=6,bands=3)
+    f.light('Candelora',(0.,-.531,1.316),7.,.13,'ffb769')
+
+
+def festa():
+    group('15  •  Festa di Sant’Agata')
+    for i,(x,d,c,m) in enumerate(corteo):
+        candelora(Frame('Candelore',x,d,.021,19.+5.*i),c,m,(1,2,0)[i])
+    # Small rosettes and two sweeps of light recede down Via Etnea.
+    arches = Frame('Luminarie')
+    for d in (14.7,19.4,23.8,28.,32.,35.8,39.4,42.8):
+        g = arches.child(via(d),d,quota(d),2.29)
+        k = shrink(d)
+        g.x,g.d,g.z = g.x*k,g.d*k,g.z*k
+        for s in (-1,1):
+            g.tube((s*1.043,0.,.01),(s*1.043,0.,2.365),.017,'Ghisa',n=4)
+            for j in range(8):
+                u = (j+.48)/8
+                g.lump(s*(.196+.853*u),0.,2.297-.282*sin(u*pi),.024,.029,.034,'Lume',n=4,bands=2)
+            g.line([(s*(.192+.854*j/8),0.,2.315-.28*sin(j*pi/8)) for j in range(9)],.011,'Tela gialla',n=3)
+        for i in range(8):
+            a = i*pi/4
+            g.tube((.054*sin(a),0.,2.29+.054*cos(a)),(.211*sin(a),0.,2.29+.211*cos(a)),
+                   .033,'Cerino' if i%2 else 'Lume',.019,n=4)
+        g.lump(0.,0.,2.29,.074,.06,.074,'Rosso 0',n=6,bands=2)
+
+
+corteo = ((-1.91,2.31,'Tela blu','Rosso 2'),(-.437,-1.87,'Rosso 1','Tela gialla'),
+          (1.63,-5.06,'Tela verde','Rosso 0'))
+
+
 def gente():
     rng = Random(208)
     palette = ('b84a3a','e2d4bb','3d5670','c89a4b','6b7f5a','8a4a5c','f0ece2','2f3f55','a9b7c4','d6795a')
@@ -1549,6 +1629,7 @@ def gente():
     def square():
         x,d = rng.uniform(-6.6,4.),rng.uniform(-13.,10.5)
         clear = hypot(x-via(-1.5),d+1.5)>1.95 and (x-duomo[0])*.53+(d-duomo[1])*.848<-2.1 or d>6.5 and x<-.6
+        clear = clear and all(hypot(x-u,d-v)>1.1 for u,v,_,_ in corteo)
         return (x,d) if clear else (None,None)
     crowd('Gente • piazza',34,square,.4)
     crowd('Gente • sagrato',7,lambda:(lambda u:(duomo[0]+u*.848-1.05,duomo[1]-u*.53-1.72))(rng.uniform(-3.6,3.6)),.4,2)
@@ -1589,6 +1670,7 @@ citta()
 porto()
 verde()
 luci()
+festa()
 gente()
 traffico()
 etna()

@@ -96,18 +96,21 @@ def mattone(name, chiaro, scuro, rosso, chiazza, corso=.075, colate=.3):
     return name
 
 
-mattone('Mattone classense','d9b099','b98d76','c9957c','e6cbb3')
-mattone('Mattone chiaro','e6c6ae','c8a48c','d8ae94','efdcc6',.075,.1)
-mattone('Mattone in ombra','a68470','86655a','967262','b49684')
+mattone('Mattone classense','c48b69','8a533d','aa5838','ecbc92',.063,.44)
+mattone('Mattone chiaro','daaa85','b67854','c58964','efd0a4',.075,.16)
+mattone('Mattone in ombra','7d4831','512d29','864231','945642')
 mattone('Rudere','c98f73','a06a52','b57a5f','d9b397',.085,.35)
-for name,tone,shade in (('Coppi antichi','c08060','8a5742'), ('Coppi','c9764f','924c34'), ('Coppi chiari','d39570','a5664a')):
+for name,tone,shade in (('Coppi antichi','bd6743','67372c'), ('Coppi','c9764f','924c34'), ('Coppi chiari','d39570','a5664a')):
     city_pantiles(name,tone,shade,rib=.12,course=.075)
 for name,tone,shade in (('Marmo','ece4d6','cfc2ae'), ('Pietra','cfc3b0','a89a86'), ('Crema','f1e0c0','d9c196'), ('Ocra','e8b672','c98f50'), ('Rosa','e6b198','cc8b70')):
     surface(name,tone,.82,texture=(shade,(2.4,2.6,2.9),.012))
 for name,tone,rough,metal in (('Ferro','3b3e42',.45,.35), ('Ombra','372d28',.85,0.), ('Legno','8a5b3d',.7,0.), ('Legno chiaro','bf9467',.7,0.), ('Portone','6e4630',.6,0.), ('Transenna','cfc4ac',.7,0.)):
     surface(name,tone,rough,metal)
-alabastro = surface('Alabastro','77796c',.32,.1,glow=.55)
+alabastro = surface('Alabastro','342722',.65,glow=.12)
 alabastro.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = color('ffbd74')
+vetro = surface('Vetro ambrato','282123',.64,glow=.47)
+vetro.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = color('ffa240')
+surface('Bronzo scuro','514135',.54,.51,texture=('262923',(3.,4.,5.),.013))
 
 
 def prato(name, scuro, chiaro, secco):
@@ -386,7 +389,7 @@ def vetrata(q, at, luce, y, m='Alabastro', grata='Transenna', righe=4, arco=8):
     giro = [(c+w/2*cos(pi*i/arco),imposta+w/2*sin(pi*i/arco)) for i in range(arco+1)] if tondo else [(c+w/2,imposta),(c-w/2,imposta)]
     q.face([at(u,y,z) for u,z in [(c-w/2,s),(c+w/2,s),*giro]],m)
     if grata:
-        t = .045*w
+        t = .024*w
         for u in (c-.17*w,c+.17*w):
             z = volta(luce,u)
             q.face([at(u-t,y-.05,s),at(u+t,y-.05,s),at(u+t,y-.05,z),at(u-t,y-.05,z)],grata)
@@ -467,15 +470,19 @@ def basilica():
     # The front of the nave: two broad strips, three arches on marble columns, a stepped cornice along the gable.
     colmo = lambda u: GRONDA+.75+(COLMO-GRONDA)*(1.-abs(u)/NAVATA)
     luci = [(1.72*i,1.36,10.3,13.35,True) for i in (-1,0,1)]
-    traforo(q,fronte,-NAVATA,NAVATA,0.,colmo,luci+[(s*.86,.3601,10.3,12.95,False) for s in (-1,1)],'Mattone classense',.75,tagli=(0.,))
+    traforo(q,fronte,-NAVATA,NAVATA,0.,colmo,luci+[(s*.86,.3601,10.3,12.95,False) for s in (-1,1)],'Mattone classense',.75,tagli=(0.,),dentro='Mattone in ombra')
     for luce in luci:
-        vetrata(q,fronte,luce,.62)
-        ghiera(q,fronte,luce,.34,.08,'Mattone chiaro',10)
+        vetrata(q,fronte,luce,.62,'Vetro ambrato',grata='Ferro')
+        ghiera(q,fronte,luce,.32,.18,'Mattone chiaro',10)
+    # The putlog holes run in courses above the three-light window.
+    for z,n in ((15.,5),(17.2,3)):
+        for i in range(-n,n+1):
+            q.block(1.14*i,-.018,z,.2,.062,.21,'Mattone in ombra')
     for s in (-1,1):
         colonnina(q,s*.86,.34,10.3,13.15)
         q.block(s*2.72,.34,13.1,.36,.7,.22,'Marmo')
         lesena(q,fronte,s*(NAVATA-.85),1.7,0.,tuple(colmo(s*(NAVATA-.85)+t*.85)-.62 for t in (-1,1)),.34,'Mattone classense')
-        for z,h,o in ((-.62,.3,.4),(-.32,.32,.56)):
+        for z,h,o in ((-.62,.3,.48),(-.32,.32,.68)):
             u0, u1 = (-NAVATA-.02,0.) if s < 0 else (0.,NAVATA+.02)
             fascione(q,fronte,u0,u1,0.,h,o,'Mattone chiaro',salita=(colmo(u0)+z,colmo(u1)+z))
         u0, u1 = (-NAVATA,0.) if s < 0 else (0.,NAVATA)
@@ -484,7 +491,8 @@ def basilica():
         a, b = (s*(NAVATA+.1),colmo(NAVATA)-.02), (0.,colmo(0.)-.02)
         corners = [(a[0],-.68,a[1]+.03),(a[0],.7,a[1]+.03),(b[0],.7,b[1]+.03),(b[0],-.68,b[1]+.03)]
         falda(q,*(corners[::-1] if s > 0 else corners),'Coppi antichi',.16,'Mattone chiaro')
-    fascione(q,fronte,-2.95,2.95,9.98,.32,.2,'Marmo')
+    fascione(q,fronte,-2.95,2.95,9.98,.32,.36,'Marmo')
+    fascione(q,fronte,-2.85,2.85,9.81,.17,.21,'Mattone in ombra')
     q.face([(-NAVATA,.76,10.),(NAVATA,.76,10.),(NAVATA,.76,colmo(NAVATA)-.1),(0.,.76,colmo(0.)-.1),(-NAVATA,.76,colmo(NAVATA)-.1)][::-1],'Mattone classense')
     # The fronts of the aisles, half hidden by the porch.
     for s in (-1,1):
@@ -501,25 +509,30 @@ def basilica():
         eave = [(s*(LATO+.6),.12,8.3),(s*(LATO+.6),LUNGA,8.3)]
         top = [(s*NAVATA,LUNGA,11.95),(s*NAVATA,.12,11.95)]
         falda(q,*((eave+top) if s > 0 else [eave[1],eave[0],top[1],top[0]]),'Coppi antichi')
-    q.tube((0.,.75,COLMO+.36),(0.,LUNGA+.3,COLMO+.36),.2,'Coppi chiari',n=6)
+    for i in range(54):
+        a=.75+(LUNGA-.45)*i/54
+        q.tube((0.,a,COLMO+.38),(0.,a+(LUNGA-.45)/54,COLMO+.38),
+               .24,'Coppi chiari' if i%4 else 'Coppi',.19,n=8)
     # The long sides: a blind arcade on flat strips, a window in every bay, a cornice of bricks on edge.
     passo = LUNGA/CAMPATE
     for s in (1,-1):
         for semi,z0,z1,sill,imposta,raggio in ((LATO,0.,8.2,2.9,5.05,1.5),(NAVATA,11.6,GRONDA,12.75,14.35,1.42)):
             lato = (lambda u,y,z,k=semi: (k-y,u,z)) if s > 0 else (lambda u,y,z,k=semi: (-k+y,LUNGA-u,z))
-            fondo = lambda u,y,z: lato(u,y+.24,z)
+            fondo = lambda u,y,z: lato(u,y+.4,z)
             if s < 0:                    # nobody sees the north side
                 q.face([lato(0.,0.,z0),lato(LUNGA,0.,z0),lato(LUNGA,0.,z1),lato(0.,0.,z1)],'Mattone classense')
                 continue
             nicchie = [((i+.5)*passo,passo-.95,z0+(.5 if z0 == 0. else .02),imposta+.05,True) for i in range(CAMPATE)]
-            traforo(q,lato,0.,LUNGA,z0,z1,[(c,w,a,z1-1.15-w/2,True) for c,w,a,b,_ in nicchie],'Mattone classense',.24,arco=10)
-            finestre = [(c,raggio,sill,imposta,True) for c,*_ in nicchie]
-            traforo(q,fondo,0.,LUNGA,z0,z1-.6,finestre,'Mattone classense',.42)
-            for luce in finestre:
-                vetrata(q,fondo,luce,.34)
-                ghiera(q,fondo,luce,.26,.05,'Mattone chiaro',8)
-            fascione(q,lato,0.,LUNGA,z1-.38,.38,.42,'Mattone chiaro')
-            fascione(q,lato,0.,LUNGA,z1-.86,.16,.16,'Mattone chiaro')
+            traforo(q,lato,0.,LUNGA,z0,z1,[(c,w,a,z1-1.15-w/2,True) for c,w,a,b,_ in nicchie],'Mattone classense',.4,arco=10,dentro='Mattone in ombra')
+            finestre = [(c,raggio+.24,sill-.19,imposta,True) for c,*_ in nicchie]
+            traforo(q,fondo,0.,LUNGA,z0,z1-.6,finestre,'Mattone classense',.5,dentro='Mattone in ombra')
+            for i,luce in enumerate(finestre):
+                vetrata(q,fondo,luce,.45,'Vetro ambrato' if (i+sill)%4<2 else 'Alabastro',grata='Ferro')
+                ghiera(q,fondo,luce,.26,.13,'Mattone chiaro',8)
+                u=luce[0]
+                fascione(q,fondo,u-1.15,u+1.15,sill-.42,.23,.29,'Pietra')
+            fascione(q,lato,0.,LUNGA,z1-.38,.38,.48,'Mattone in ombra')
+            fascione(q,lato,0.,LUNGA,z1-.86,.16,.17,'Mattone in ombra')
             dentelli(q,lato,0.,LUNGA,z1-.7,.32,.56,.3,'Mattone chiaro')
     # The end of the nave with the apse. Only the last tab sees a corner of it.
     q.face([(NAVATA,LUNGA,0.),(-NAVATA,LUNGA,0.),(-NAVATA,LUNGA,GRONDA),(0.,LUNGA,COLMO),(NAVATA,LUNGA,GRONDA)],'Mattone classense')
@@ -536,14 +549,17 @@ def basilica():
     assi = 4.9,8.75,12.6
     luci = [(s*(a+t*.74),1.22,1.5,3.25,True) for s in (-1,1) for a in assi for t in (-1,1)]
     porta = 0.,2.7,.0,3.2,True
-    traforo(q,ardica,-mezza,mezza,0.,5.6,luci+[porta]+[(s*a,.2601,1.5,2.95,False) for s in (-1,1) for a in assi],'Mattone classense',.6)
+    traforo(q,ardica,-mezza,mezza,0.,5.6,luci+[porta]+[(s*a,.2601,1.5,2.95,False) for s in (-1,1) for a in assi],'Mattone classense',.6,dentro='Mattone in ombra')
     for luce in luci:
-        vetrata(q,ardica,luce,.5,righe=3)
+        vetrata(q,ardica,luce,.54,'Vetro ambrato' if abs(luce[0])<6 else 'Alabastro',grata='Ferro',righe=3)
     for s in (-1,1):
         for a in assi:
             colonnina(q,s*a,-ARDICA+.3,1.5,3.12,.1)
-            ghiera(q,ardica,(s*a,2.9,0.,3.42,True),.26,.07,'Mattone chiaro',12)
-            fascione(q,ardica,s*a-1.5,s*a+1.5,1.28,.22,.14,'Marmo')
+            ghiera(q,ardica,(s*a,2.9,0.,3.42,True),.24,.145,'Mattone in ombra',12,gambe=1.92)
+            fascione(q,ardica,s*a-1.5,s*a+1.5,1.23,.27,.26,'Marmo')
+            fascione(q,ardica,s*a-1.5,s*a+1.5,.96,.27,.17,'Mattone in ombra')
+        a,b=sorted((s*1.75,s*mezza))
+        fascione(q,ardica,a,b,0.,.38,.24,'Pietra')
         for u in (2.85,6.82,10.68,mezza-.45):
             lesena(q,ardica,s*u,.9,0.,4.95,.2,'Mattone classense')
         q.block(s*1.55,-ARDICA-.05,1.6,.42,.5,3.2,'Marmo')
@@ -557,13 +573,17 @@ def basilica():
         traforo(q,side,0.,ARDICA,0.,alto,[luce],'Mattone classense',.5)
         vetrata(q,side,luce,.4,righe=3)
         ghiera(q,side,luce,.26,.07,'Mattone chiaro',10)
-    ghiera(q,ardica,porta,.42,.16,'Marmo',12)
+    ghiera(q,ardica,porta,.42,.3,'Marmo',12)
+    ghiera(q,ardica,(0.,3.54,0.,3.2,True),.17,.12,'Mattone in ombra',12)
     q.face([(1.35*cos(pi*i/12),-ARDICA+.44,3.2+1.35*sin(pi*i/12)) for i in range(13)],'Alabastro')
     q.block(0.,-ARDICA+.3,3.14,2.7,.4,.24,'Marmo')
     q.block(0.,-ARDICA-.6,.09,4.4,1.3,.18,'Pietra')
-    fascione(q,ardica,-mezza,mezza,5.22,.38,.4,'Mattone chiaro')
+    fascione(q,ardica,-mezza,mezza,5.22,.38,.45,'Mattone in ombra')
     dentelli(q,ardica,-mezza,mezza,4.96,.26,.5,.24,'Mattone chiaro')
     falda(q,(-mezza-.4,-ARDICA-.75,5.62),(mezza+.4,-ARDICA-.75,5.62),(mezza+.4,-.02,8.55),(-mezza-.4,-.02,8.55),'Coppi antichi',.2)
+    for i in range(90):
+        u=(i-44.5)*(2*mezza+.8)/90
+        q.tube((u,-ARDICA-.83,5.61),(u,-ARDICA-.27,5.84),.123,'Coppi chiari' if i%3 else 'Coppi',.096,n=6)
     p.draw('Sant’Apollinare in Classe',0,0,0)
 
 
@@ -1546,6 +1566,13 @@ def vicino():
             cipresso(x,d,h)
         else:
             albero(x,d,h,CHIOME[kind],26,11,1.2,.82,.28)
+    # Frame the nave with an umbrella pine at the turn of the lane and
+    # two smaller ones beyond the campanile. Keep the middle of the lawn open.
+    pino(6.54,-1.75,4.12,114,.375)
+    pino(-7.94,5.3,4.08,102,.368)
+    pino(-8.92,7.36,5.01,114,.37)
+    for x,d,h in ((7.8,4.28,2.92),(8.2,5.74,3.39),(7.9,6.65,2.8)):
+        cipresso(x,d,h,176)
     raccogli('Pinus pinea')
     for (u,v),(s,t),h in (((-9.05,-25.),(-9.05,-2.9),.5),((14.3,-60.),(14.3,-27.2),.6),((-8.9,-60.),(-8.9,-27.4),.55),((16.,-12.6),(34.,-12.6),.5),((15.4,-26.2),(36.,-26.2),.55),((7.2,-11.6),(7.2,-3.),.36)):
         n = round(hypot(s-u,t-v)/(.6*h))       # wild hedges between the fields
@@ -1573,6 +1600,38 @@ papaveri()
 # ---------------------------------------------------------------------------------------------------------------------
 group('21  •  Vita')
 panni = ['c94b3c','f2ece0','3f6f9f','e0b04a','5d8a5a','d9d2c4','8a4f7d','2f4858','e58b6b','7fb0c4']
+
+
+def bufale():
+    """Seven bronze silhouettes on the grass, in two groups either side of the walk."""
+    p = city_parts()
+    for u,v,a,chin in [(-10.3,8.76,.14,.38),(-8.8,8.17,2.91,.89),(-8.06,7.25,.53,.32),
+                       (-9.81,6.41,-.14,1.),(-.96,10.88,-.47,.41),(.4,9.75,2.86,1.06),
+                       (1.33,11.08,3.45,.34)]:
+        q = Posto(p,*piano(u,v),0.,a,.373)
+        dark='Bronzo scuro'
+        # Curved back and heavy shoulders, tapering towards the belly.
+        profile=[(-1.,1.01,.14,.29),(-.84,1.11,.39,.44),
+                 (-.28,1.03,.42,.48),(.38,1.09,.43,.52),(.65,1.16,.36,.42)]
+        rings=[(x,ry*cos(tau*j/8),h+rz*sin(tau*j/8))
+               for x,h,ry,rz in profile for j in range(8)]
+        faces=[(j+i,j+k,j+k+8,j+i+8) for j in range(0,32,8)
+               for i in range(8) for k in [(i+1)%8]]
+        q.add(rings,faces+[tuple(range(7,-1,-1)),tuple(range(32,40))],dark)
+        q.tube((.36,0.,1.26),(.97,0.,chin+.21),.32,dark,.25)
+        q.tube((.97,0.,chin+.21),(1.29,0.,chin-.12),.24,dark,.16)
+        q.tube((-.96,0.,1.25),(-1.14,.06,.47),.039,dark,.063,5)
+        for s in (-1,1):
+            for b in (-1,1):
+                knee=(b*.77,.24*s,.53)
+                q.tube((b*.62-.07,.22*s,1.02),knee,.17,dark,.093,6)
+                q.tube(knee,(b*(.78-.13*s),.25*s,-.01),.083,dark,.065,5)
+            q.tube((1.04,.1*s,chin+.29),(.84,.52*s,chin+.35),.073,dark,.051,6)
+            q.tube((.84,.52*s,chin+.35),(.78,.56*s,chin+.56),.051,dark,.014,6)
+    p.draw('Bufale',0.,0.,0.)
+
+
+bufale()
 
 
 def gente():
@@ -1681,7 +1740,7 @@ def luci():
     # Floodlights: the front, the long side, the bell tower and its openings, the museum behind.
     q = Posto(None,*piano(*CHIESA),0.,griglia,KC)
     fari = city_parts()
-    for a,b,w,s in (((-11.,-24.,2.6),(-5.,0.,9.5),150.,.26),((11.,-24.,2.6),(5.,0.,9.5),150.,.26),((0.,-9.,8.6),(0.,0.,15.),30.,.2),((-32.,1.,2.6),(-20.6,13.4,17.),112.,.26),((-14.,-1.,8.),(-20.6,13.4,28.),56.,.2),((-29.,-2.,2.6),(-20.6,13.4,33.),110.,.26),
+    for a,b,w,s in (((-11.,-24.,2.6),(-5.,0.,9.5),150.,.26),((11.,-24.,2.6),(5.,0.,9.5),150.,.26),((0.,-9.,8.6),(0.,0.,15.),30.,.2),((-32.,1.,2.6),(-20.6,13.4,17.),112.,.26),((-17.6,-3.,8.6),(-20.6,13.4,28.),56.,.2),((-29.,-2.,2.6),(-20.6,13.4,33.),110.,.26),
                     ((26.,8.,2.6),(15.,8.,6.),50.,.26),((26.,22.,2.6),(15.,22.,6.),50.,.26),((26.,36.,2.6),(15.,36.,6.),50.,.26),((26.,50.,2.6),(15.,50.,6.),50.,.26),((17.4,14.,10.),(7.7,16.,15.),20.,.2),((17.4,34.,10.),(7.7,36.,15.),20.,.2)):
         luci_.append((q.point(*a),q.point(*b),w,s,'ffc987'))
         if a[2] < 3.:
@@ -1691,7 +1750,7 @@ def luci():
     fari.draw('Proiettori',0,0,0)
     luci_.append((q.point(0.,-4.6,3.4),None,5.,.1,'ffc27a'))
     for z in (24.4,29.,33.6):
-        luci_.append((q.point(-20.6,13.4,z-1.),None,3.4,.12,'ffbf73'))
+        luci_.append((q.point(-20.6,13.4,z-1.),None,10.4,.12,'ffbf73'))
     for a,b,w in (((4.2,-2.4,2.2),None,7.),((-3.6,-6.2,2.3),None,6.),((-2.6,-5.2,2.7),None,4.),((8.4,-9.,4.2),(6.,-8.,0.),26.)):
         luci_.append((CASA_Q.point(*a),CASA_Q.point(*b) if b else None,w,.12,'ffc27a'))
     luci_.append((FIENILE_Q.point(0.,-1.2,3.8),None,8.,.14,'ffc27a'))

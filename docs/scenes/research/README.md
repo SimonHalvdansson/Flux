@@ -55,34 +55,37 @@ Pictures from the web are for looking at only. Nothing from them goes into the r
 2018.openhouseporto.com 360cities.net 9staedte.de aachen-tourismus.de aachenerdom.de abcdef.wiki
 academia-lab.com academic.ru advisor.travel aluprof.com ancient-history-sites.com anuala.ro archello.com
 architectuurcentrumeindhoven.nl architizer.com archiweb.cz aroundus.com artsandculture.google.com
-atlasobscura.com atomium.be aviewoncities.com bg.wikipedia.org bialystok.pl bing.com bordeaux-tourism.co.uk
-braunschweig.de braunschweigerdom.de britannica.com burgen-web.de ca.wikipedia.org campaners.com castles.nl
-cfcsl.com classicistranieri.com colorline.com commons.m.wikimedia.org commons.wikimedia.org
-comunitatvalenciana.com construpedia.ai cope.es core.ac.uk cs.tierient.com cs.wikipedia.org culture.pl
+atlasobscura.com atomium.be aviewoncities.com baritoday.it bg.wikipedia.org bialystok.pl bing.com bordeaux-tourism.co.uk
+brabantsdagblad.nl brasovcity.ro braunschweig.de braunschweigerdom.de britannica.com burgen-web.de ca.wikipedia.org campaners.com castles.nl
+cataniatoday.it cfcsl.com classicistranieri.com colorline.com commons.m.wikimedia.org commons.wikimedia.org
+comune.prato.it comunitatvalenciana.com construpedia.ai cope.es core.ac.uk corriere.it corrieredelmezzogiorno.corriere.it
+cs.tierient.com cs.wikipedia.org culture.pl
 da.wikipedia.org dbpedia.org de-academic.com de.abcdef.wiki de.linkfang.org de.m.wikipedia.org
 de.wikibrief.org de.wikipedia.org de.zxc.wiki dein-nrw.de destinationuppsala.se detailedpedia.com dewiki.de
-diccionario.sensagent.com dlab.epfl.ch dolnivitkovice.cz doxologia.ro dp6.nl dzieje.pl ecured.cu
-el.wikipedia.org en-academic.com en.advisor.travel en.m.wikipedia.org en.wikipedia.org es-academic.com
+diccionario.sensagent.com dlab.epfl.ch dolnivitkovice.cz doxologia.ro dp6.nl dzieje.pl ecured.cu enciclopedia.castellscat.cat
+el.wikipedia.org elperiodicodearagon.com en-academic.com en.advisor.travel en.m.wikipedia.org en.wikipedia.org es-academic.com
 es.hispanopedia.com es.m.wikipedia.org es.wikiloc.com es.wikipedia.org eu.wikipedia.org
-europeanheritageawards.eu euskadi.eus evoluon.dse.nl fi.wikipedia.org finnisharchitecture.fi floornature.com
-fr-academic.com fr.academic.ru fr.wikipedia.org franco.wiki frankfurt-rhein-main.de funes.world
+europeanheritageawards.eu euskadi.eus evoluon.dse.nl farodevigo.es fi.wikipedia.org finnisharchitecture.fi floornature.com
+fr-academic.com fr.academic.ru fr.wikipedia.org france3-regions.francetvinfo.fr franco.wiki frankfurt-rhein-main.de funes.world
 gallery.hungaricana.hu gasteizhoy.com gaz.wiki german-architects.com gl.wikipedia.org goodfreephotos.com
 google.com.my gpsmycity.com graztourismus.at grokipedia.com hasajacezajace.com heritageoftimisoara.ro
 hisour.com hr.wikipedia.org hu.wikipedia.org hurks.nl idealista.com idealista.it istockphoto.com
 it.wikipedia.org italia.it jimcontent.com juliedawnfox.com kartat.tampere.fi kennis.cultureelerfgoed.nl
-kiddle.co kids.kiddle.co kiel-sailing-city.de kuladig.de lansstyrelsen.se lietuva.love lifeinnorway.net
-linkfang.org lonelyplanet.com mapcarta.com mapio.net maps.apple.com marble.nd.edu matec-conferences.org
-mcid.mcah.columbia.edu merian.de monumentum.fr museedupatrimoine.fr museum-abteiberg.de mycityhunt.com
-mycityhunt.de mycityhunt.es mycityhunt.fr mycityhunt.it niedersachsen-tourism.com nina.az ninos.kiddle.co
+kiddle.co kids.kiddle.co kiel-sailing-city.de kuladig.de lansstyrelsen.se laopinioncoruna.es laopiniondemurcia.es laverdad.es
+lietuva.love lifeinnorway.net
+linkfang.org lonelyplanet.com lrt.lt mapcarta.com mapio.net maps.apple.com marble.nd.edu matec-conferences.org
+mcid.mcah.columbia.edu merian.de monumentum.fr moravskoslezsky.denik.cz museedupatrimoine.fr museum-abteiberg.de mycityhunt.com
+mycityhunt.de mycityhunt.es mycityhunt.fr mycityhunt.it napolitoday.it niedersachsen-tourism.com nina.az ninos.kiddle.co
 nl.m.wikipedia.org nl.wikipedia.org no.wikipedia.org nrw-tourism.com nrw-tourismus.de openstreetmap.org
 overpass-api.de paginas.fe.up.pt palatulculturii.ro pl.wikipedia.org profit.ro pt.wikipedia.org
 re-thinkingthefuture.com reise.wenzlaff.de reisekumpel.ruhr riunet.upv.es ro.wikipedia.org romania-insider.com
-romaniatourism.com ryo.co sbp.de second.wiki sensagent.com sk.wikipedia.org skyscrapercity.com slaskie.travel
-spain.info spodekkatowice.pl sr.wikipedia.org structurae.info structurae.net sv.wikipedia.org svenskakyrkan.se
-tampere.fi theculturetrip.com thisiseindhoven.com tierient.com tititudorancea.com tourism.euskadi.eus
+romaniatourism.com ryo.co sardegnaturismo.it sbp.de second.wiki sensagent.com sk.wikipedia.org skyscrapercity.com slaskie.travel
+soydezaragoza.es spain.info spodekkatowice.pl sr.wikipedia.org structurae.info structurae.net sv.wikipedia.org svenskakyrkan.se
+tampere.fi theculturetrip.com thisiseindhoven.com tierient.com tititudorancea.com tourism.euskadi.eus ts.fi
 turismoasturias.es umb.edu.pl uniper.energy unserlexikon.de upload.wikimedia.org uu.se veikkos-archiv.com
 visitgreece.gr visitljubljana.com visitoslo.com visitportoandnorth.travel visitportugal.com visittampere.fi
 visitverona.it vitoria-gasteiz.org vivirasturias.com wanderlog.com welcometoromania.eu wenzlaff.de
 whc.unesco.org wiesbaden.de wiki2.org wikibrief.org wikidata.org wikifox.org wikimedia.org wikimili.com
-wikimonde.com wikipedia.org wikivoyage.org wikiwand.com wikizero.com yadda.icm.edu.pl zabytek.pl
+wikimonde.com wikipedia.org wikivoyage.org wikiwand.com wikizero.com www.marseille.fr www.radio.bialystok.pl
+wuppertal.de wz.de yadda.icm.edu.pl zabytek.pl
 ```

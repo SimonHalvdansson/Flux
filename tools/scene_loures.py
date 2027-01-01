@@ -104,7 +104,8 @@ for name,tone,shade in (
 for name,tone in (
         ('Branco','fbf8f0'), ('Encarnado','c8352b'), ('Azul','2467a8'), ('Azul claro','69aed2'), ('Azul escuro','22395a'), ('Verde','2f7d55'), ('Amarelo','f3c33e'), ('Laranja','ea772c'), ('Rosa forte','dd6b8c'), ('Lilás','9e8fc6'),
         ('Turquesa','3ab1ab'), ('Cinza','b9b7b0'), ('Preto','26262b'), ('Pele','dba078'), ('Pele morena','ae7450'), ('Pele clara','edbb98'), ('Cabelo','3a2a22'), ('Cabelo claro','a8804e'), ('Borracha','2b2b2f'), ('Sombra','40372f'),
-        ('Flamingo','f4b0aa'), ('Flamingo vivo','e96f6d'), ('Pena branca','fbf7ef'), ('Pena preta','2c2a2e')):
+        ('Flamingo','f4b0aa'), ('Flamingo vivo','e96f6d'), ('Pena branca','fbf7ef'), ('Pena preta','2c2a2e'),
+        ('Asa escarlate','f1545d'), ('Pena rosa','ffd8cb')):
     surface(name,tone,.6)
 surface('Tirante','fdfbf5',.5)
 surface('Ferro','4a5054',.42,.4)
@@ -709,6 +710,31 @@ def gull(f, l, bank):
     f.lump(.2*l,0.,.03*l,.055*l,.045*l,.045*l,'Pena branca',n=5,bands=2)
 
 
+def flying_flamingo(f, length, lift, bank):
+    """The long neck is straight in flight. Black primaries unfold behind a scarlet leading edge."""
+    f.x *= length
+    f.d *= length
+    f.z *= length
+    f.lump(0,0,0,.154,.066,.061,'Pena rosa',n=9,bands=4)
+    f.tube((.091,0,.004),(.354,0,.045),.029,'Flamingo',.016,n=7)
+    f.lump(.364,0,.045,.04,.027,.028,'Pena rosa',n=7,bands=3)
+    f.tube((.39,0,.048),(.428,0,.033),.019,'Flamingo vivo',.014,n=5)
+    f.tube((.428,0,.033),(.444,0,.002),.015,'Pena preta',.006,n=5)
+    for s in (-1,1):
+        f.tube((-.08,s*.026,-.021),(-.523,s*.016,-.035),.009,'Flamingo vivo',.006,n=4)
+        f.tube((-.52,s*.016,-.035),(-.56,s*.018,-.041),.011,'Pena preta',.005,n=4)
+        # Front, bend at the wrist, outer wing and swept tips, in spanwise sections.
+        a = lift + s*bank
+        prev = None
+        for y,h,x,w in ((.023,.02,.106,.209),(.20,.41*a+.06,.061,.19),(.363,.76*a+.054,.092,.192),
+                        (.49,.95*a+.023,.027,.173),(.6,a,-.058,.103),(.64,a-.022,-.127,.025)):
+            row = [(x-t*w,s*y,h+dz) for t,dz in ((0.,0.),(.30,.019),(.57,.011),(1.,-.023))]
+            if prev:
+                for k,m in enumerate(('Flamingo','Asa escarlate','Pena preta')):
+                    f.face([prev[k],row[k],row[k+1],prev[k+1]][::s],m)
+            prev = row
+
+
 # Flocks as (x, d, spread to the side, spread in depth, number, kind).
 bandos = (-120.,712.,34.,16.,46,'flamingo'), (-38.,706.,22.,12.,30,'flamingo'), (-7.,668.,12.,10.,14,'flamingo'), (-250.,706.,40.,16.,34,'flamingo'), (-52.,300.,9.,16.,9,'flamingo'), (52.,236.,10.,9.,7,'flamingo'), \
          (-92.,252.,6.,14.,8,'flamingo'), (-4.,226.,14.,6.,5,'flamingo'), (24.,640.,16.,14.,20,'avocet'), (-76.,424.,8.,20.,9,'avocet'), (40.,478.,8.,18.,10,'avocet'), (96.,292.,8.,14.,7,'avocet'), (-30.,412.,16.,8.,6,'egret'), (70.,344.,9.,12.,5,'egret')
@@ -735,6 +761,11 @@ def birds(rng):
     f = Frame('Gaivotas')
     for x,d,z in ((-64.,560.,42.),(-58.,566.,46.),(-71.,556.,38.),(20.,470.,34.),(26.,474.,37.),(-30.,300.,20.),(74.,330.,24.),(130.,640.,60.),(138.,646.,56.),(-160.,520.,40.),(-150.,528.,44.),(-20.,690.,30.)):
         gull(f.child(*mini(x,d,z),rng.uniform(0.,360.)),3.4*escala(d),rng.uniform(-.12,.12))
+    # A small group crosses above the nearest creek. Exaggerate their size as for the birds at the waterline.
+    for x,d,z,a,lift,bank in ((16,245,76,27,.34,-.08),(14,237,69,34,-.22,-.1),(7,227,70,27,.11,.07),
+                              (-1,222,68,32,.32,.06),(-6,245,71,24,-.09,-.11),(-12,215,71,30,-.17,.04)):
+        bird,k = small('Flamingos em voo',x,d,z,a)
+        flying_flamingo(bird,5.*k,lift,bank)
 
 
 # --- The bridge ------------------------------------------------------------------------------
@@ -1188,7 +1219,13 @@ def varino(f, l, paint, band, sail, wind=1.):
     for s in (-1,1):
         f.lump(.42*l,s*.058*l,.125*l,.045*l,.012*l,.03*l,'Amarelo',n=6,bands=2)
     f.box(-.3*l,0.,.13*l,.17*l,.15*l,.06*l,'Azul claro')
+    f.lump(-.5*l,0.,.18*l,.02*l,.02*l,.018*l,'Candeeiro',n=6,bands=3)
+    for side,tone in ((1,'Luz vermelha'),(-1,'Luz verde')):
+        f.lump(.36*l,.095*l*side,.143*l,.02*l,.018*l,.016*l,tone,n=6,bands=3)
+        f.box(-.3*l,side*.077*l,.128*l,.105*l,.009*l,.027*l,'Candeeiro')
     f.tube((.1*l,0.,.06*l),(.04*l,0.,1.02*l),.016*l,'Tábua',.009*l,n=5)
+    f.tube((.04*l,0.,1.02*l),(.04*l,0.,1.1*l),.005*l,'Ferro',n=4)
+    f.face([(.04*l,0.,1.095*l),(-.115*l,.02*l*wind,1.054*l),(.04*l,0.,1.032*l)],band)
     f.tube((.08*l,.02*l*wind,.17*l),(-.44*l,.12*l*wind,.21*l),.011*l,'Tábua',n=4)
     f.tube((.06*l,.02*l*wind,.63*l),(-.3*l,.11*l*wind,.99*l),.01*l,'Tábua',n=4)
     cloth(f,((.07*l,.02*l*wind,.19*l),(-.43*l,.12*l*wind,.23*l),(-.29*l,.11*l*wind,.97*l),(.055*l,.02*l*wind,.62*l)),(0.,.08*l*wind,0.),sail)
@@ -1309,6 +1346,9 @@ def clam_diggers(rng):
 def lights():
     """Projectors on the pylons, pools of light on the road and the lamps of the walkway."""
     dim = dict(dawn=.16,evening=.05,dusk=.7)
+    for x,d,turn,l,*_ in varinos[:2]:
+        glow((x,d-.21*l,.21*l),6.*(escala(d)/.06)**2,.13,'ffca7c','Lanterna do varino',
+             (x,d,.56*l),**dim)
     for s,watts in ((0.,330.),(vao,130.)):
         x, d, a = (float(np.interp(s,_s,q)) for q in (_X,_D,_a))
         for side in (-1,1):
@@ -1322,7 +1362,7 @@ def lights():
         x, d = beside(p,largo+.5)
         solar_lamp(x,d,estrado-.4)
         if i%40 == 6 or d < 330.:
-            glow((x,d-.6,estrado+3.8),24.*(escala(d)/.15)**2,.1,'ffd6a0','Candeeiro do passadiço',**dim)
+            glow((x,d-.6,estrado+3.8),39.*(escala(d)/.15)**2,.1,'ffd6a0','Candeeiro do passadiço',**dim)
     x, d = mirante[-1][:2]
     glow((x+3.,d-5.,estrado+4.6),9.,.15,'ffd6a0','Candeeiro do miradouro',**dim)
     for at,to,watts,tone in (((214.,1640.,6.),(236.,1700.,70.),46.,'dfeaff'),((262.,1650.,20.),(250.,1700.,118.),40.,'ffe9cf'),((470.,2090.,8.),(474.,2230.,30.),26.,'ffdcb0'),((500.,2470.,10.),(520.,2560.,70.),20.,'fff0dc'),((610.,2530.,10.),(628.,2620.,70.),18.,'fff0dc')):

@@ -300,17 +300,25 @@ def curtain(plan,foot,height,batter,gatehouse=False):
         if omitted:
             continue
 
-        # The straight pieces beside the gate have no batter, so their stones stand out square to the wall.
-        square=((D-d)/length,(x-X)/length) if spread[i]==spread[(i+1)%n]==(0,0) else (0,0)
+        # The gate and stair have vertical jambs. At *each* straight end
+        # stand the stones off the wall normally. Applying this only when
+        # both ends were straight pinched the last stone in a course to
+        # zero thickness, leaving a black seam above the inner walk.
+        def edge(j,z,offset):
+            u,v,_=corner(j,z,offset)
+            if spread[j%n]==(0,0):
+                u+=offset*(D-d)/length
+                v+=offset*(x-X)/length
+            return u,v
 
         def slab(z0,z1,outer,inner,m,t0=0,t1=1):
             vs=[]
             for z in (z0,z1):
                 for offset in (outer,inner):
-                    a,b,_=corner(i,z,offset)
-                    U,V,_=corner(i+1,z,offset)
+                    a,b=edge(i,z,offset)
+                    U,V=edge(i+1,z,offset)
                     for t in (t0,t1):
-                        vs.append((a+(U-a)*t+square[0]*offset,b+(V-b)*t+square[1]*offset,z))
+                        vs.append((a+(U-a)*t,b+(V-b)*t,z))
             p.add(vs,[(0,2,3,1),(4,5,7,6),(0,1,5,4),(1,3,7,5),(3,2,6,7),(2,0,4,6)],m)
 
         slab(height-.241,height-.14,.12,-.176,'Lintel')
@@ -370,7 +378,7 @@ curtain(citadel,middle-.116,upper,.274)
 p=city_parts()
 for i in range(15):
     y=.074-(i+.5)*.246
-    h=upper-i*(upper-middle)/15
+    h=upper-i*(upper-middle)/15+(.014 if i==0 else 0)
     p.block(0,y,(middle+h)/2-.062,1.765,.258,h-middle+.124,'Terrace stones')
     for s in (-1,1):
         p.block(s*.947,y,(middle+h)/2+.042,.232,.254,h-middle+.21,'Bastion trim')
@@ -1768,7 +1776,7 @@ def broad(x,d,h,tint=LIME,wide=1.,ends=58,n=11,low=.34,bloom=None):
         c=x+w*cos(a),d+w*sin(a),z+h*(low+.04+(.88-low)*t)
         if j%3==1:
             twigs.tube((x,d,z+(low+.05)*h),c,.011*h,'Bark',.003*h,4)
-        leafy(xyz(*c),.12*h*wide**.5,.095*h,tint,n,.045*h+.09)
+        leafy(xyz(*c),.12*h*wide**.5,.095*h,tint,n,.058*h+.09)
         if bloom and j%3 and t>.2:
             p=xyz(*c)+xyz(cos(a),sin(a),0)*.07*h+up*.07*h
             for i in range(2):
@@ -1776,7 +1784,7 @@ def broad(x,d,h,tint=LIME,wide=1.,ends=58,n=11,low=.34,bloom=None):
                 for k in range(2):
                     s,e=xyz(cos(k*pi/2+a),sin(k*pi/2+a),0)*.034, up*(.032*h+.04)
                     leafage.face([q-e*.5,q-s,q+e,q+s],bloom)
-    inner(x,d,z,h,.25*wide,low+.06,.86,80,tint,.052*h)
+    inner(x,d,z,h,.25*wide,low+.06,.86,80,tint,.089*h)
     row.finish()
 
 
@@ -1974,6 +1982,17 @@ def on(x,d,lift=.03):
     return lawn(x,d)+lift
 
 
+surface('Mirror glass','8fb5c0',.27,.52,('284654',(4.,2.,3.),.009))
+surface('Carved enamel','145061',.361,.22,('133348',(6.,4.,2.),.014))
+
+
+def cameo(f,x,y,z,a,w,h,m):
+    """Raised oval enamel panels on the drum and on the scalloped fascia."""
+    g=Corner(f,x,y,z,a)
+    for factor,depth,tint in ((1.,.009,'Gilt'),(.796,.021,m)):
+        g.face([(depth,w*factor*cos(i*tau/10),h*factor*sin(i*tau/10)) for i in range(10)],tint)
+
+
 def merry(f,x,d,z,r,h):
     """The old carousel: a striped tent over two rings of horses."""
     g=Corner(f,x,d,z,.13)
@@ -1983,7 +2002,11 @@ def merry(f,x,d,z,r,h):
     for i in range(12):                                  # the drum with its mirrors
         a,b=i*tau/12,(i+1)*tau/12
         p,q=[(.3*r*cos(t),.3*r*sin(t)) for t in (a,b)]
-        g.face([(*p,low),(*q,low),(*q,eave),(*p,eave)],(gold,'fff1cf','c23b3a','cfe3ea')[i%4])
+        g.face([(*p,low),(*q,low),(*q,eave),(*p,eave)],('Carved enamel','a13331')[i%2])
+        g.vertical(*p,low,eave,.033,'Gilt',n=5)
+        cameo(g,(p[0]+q[0])/2,(p[1]+q[1])/2,1.06,(a+b)*.5,.139,.641,'Mirror glass')
+        lathe(g,*p,[(.24,.054),(.31,.076),(.43,.029)],'Gilt',6)
+        g.vertical(*p,1.672,1.787,.067,'Lantern bulb',.048,n=6)
     e,m=1.13*r,.42*r
     for i in range(n):
         a,b,c=i*tau/n,(i+1)*tau/n,(i+.5)*tau/n
@@ -1993,32 +2016,46 @@ def merry(f,x,d,z,r,h):
         g.face([(e*p[0],e*p[1],rim),(e*q[0],e*q[1],rim),(m*q[0],m*q[1],neck),(m*p[0],m*p[1],neck)],tone)
         g.face([(m*p[0],m*p[1],neck),(m*q[0],m*q[1],neck),(0,0,.95*h)],tone)
         g.face([(e*p[0],e*p[1],eave-.02*h),(e*o[0],e*o[1],eave-.065*h),(e*q[0],e*q[1],eave-.02*h),
-                (e*q[0],e*q[1],rim),(e*p[0],e*p[1],rim)],(gold,'fff4de')[i%2])
+                (e*q[0],e*q[1],rim),(e*p[0],e*p[1],rim)],'Carved enamel')
+        low_rim=eave-.02*h
+        peak=(e*o[0],e*o[1],eave-.065*h)
+        for t in (p,q):
+            g.tube((e*t[0],e*t[1],low_rim),peak,.022,'Gilt',n=5)
+        g.tube((e*p[0],e*p[1],rim),(e*q[0],e*q[1],rim),.029,'Gilt',n=5)
+        g.tube((e*p[0],e*p[1],rim),(m*p[0],m*p[1],neck),.014,gold,n=4)
+        cameo(g,e*o[0],e*o[1],eave+.011,c,.171,.157,('b82928','fff0c9')[i%2])
+        g.tube(peak,(peak[0],peak[1],peak[2]-.122),.047,'Lantern bulb',.018,6)
         g.face([(.3*r*q[0],.3*r*q[1],eave),(.3*r*p[0],.3*r*p[1],eave),(e*p[0],e*p[1],eave-.01),(e*q[0],e*q[1],eave-.01)],'f3dca4')
         lathe(g,e*p[0]*1.02,e*p[1]*1.02,[(rim-.02,.02),(rim+.03,.055),(rim+.08,.02)],'Lantern bulb',5)
         if i%2:
             lathe(g,.72*r*p[0],.72*r*p[1],[(eave-.09,.015),(eave-.05,.045),(eave-.01,.015)],'Lantern bulb',5)
     lathe(g,0,0,[(.94*h,.12),(.965*h,.05),(.98*h,.09),(1.01*h,.09),(1.03*h,.02),(1.12*h,.008)],'Gilt',8)
-    g.face([(0,0,1.12*h),(.34,.02,1.1*h),(.34,.02,1.05*h),(0,0,1.055*h)],'c8362f')
+    g.face([(0,0,1.12*h),(.243,-.04,1.121*h),(.581,.083,1.094*h),
+            (.401,.01,1.071*h),(.58,.082,1.036*h),(.246,-.041,1.053*h),(0,0,1.055*h)],'b82928')
     for i in range(18):
         k,s=(.88,1.) if i%2 else (.62,.86)
         a=i*tau/18+.1
         u,v,w=k*r*cos(a),k*r*sin(a),low+.13+.1*(1+sin(2.3*i))
-        g.tube((u,v,low),(u,v,eave),.018,'Gilt',n=5)
+        g.tube((u,v,low),(u,v,eave),.025,'Gilt',n=6)
         steed(g,u,v,w,a+pi/2,('fbf6ea','6b4028','fbf6ea','2b2a2e','c98f57')[i%5],('c8362f','2f5f9a','e2a53a')[i%3],s)
         if i%3:
-            child(g,u,v,w+.12*s,a+pi/2,'sit')
+            child(g,u,v,w+.247*s,a+pi/2,'sit')
 
 
 def steed(f,u,v,w,a,m,saddle,k=1.):
     """A carved horse in full stride."""
-    g=Corner(f,u,v,w,a,.62*k)
+    g=Corner(f,u,v,w,a,.728*k)
     g.tube((-.26,0,.24),(.24,0,.27),.1,m,.1,n=8)
     g.tube((.2,0,.28),(.38,0,.52),.08,m,.048,n=6)
     g.tube((.35,0,.53),(.52,0,.42),.052,m,.034,n=6)
+    g.tube((.448,0,.487),(.503,0,.449),.063,saddle,.048,n=6)
     g.tube((.17,0,.38),(.34,0,.58),.026,gold,.02,n=4)
-    g.tube((-.28,0,.3),(-.42,0,.12),.04,gold,.014,n=4)
+    g.tube((-.25,0,.3),(-.439,0,.147),.042,gold,.072,n=5)
+    g.tube((-.439,0,.147),(-.54,0,.126),.072,gold,.019,n=5)
     for s in (-1,1):
+        g.tube((.341,.026*s,.536),(.301,.044*s,.643),.034,m,.007,n=5)
+        g.tube((.411,.049*s,.513),(.053,.09*s,.374),.012,saddle,n=4)
+        g.block(-.052,.099*s,.262,.23,.024,.146,saddle)
         for (x,z),(X,Z) in (((.2,.2),(.38,.12)),((.38,.12),(.36,-.04)),((-.22,.2),(-.36,.08)),((-.36,.08),(-.46,-.05))):
             g.tube((x,.05*s,z),(X,.055*s,Z),.036,m,.024,n=4)
     g.block(-.02,0,.35,.2,.21,.04,saddle)
@@ -2037,6 +2074,12 @@ g=Corner(f,carousel[0]+3.7,carousel[1]-1.,2.53,.5,1.15)  # the ticket booth
 g.block(0,0,.5,.62,.62,1.,'2f5f9a')
 g.block(0,-.33,.66,.4,.02,.4,'honey')
 g.block(0,-.36,.44,.52,.12,.04,white)
+for s in (-1,1):
+    g.vertical(.287*s,-.318,.055,1.012,.036,'Gilt',n=6)
+g.block(0,-.346,.911,.52,.082,.11,'Carved enamel')
+for i in range(5):
+    g.block((i-2)*.096,-.396,.915,.045,.022,.068,'Lantern bulb')
+lathe(g,0,0,[(.906,.446),(.995,.488)],'Gilt',4,pi/4)
 lathe(g,0,0,[(1.,.5),(1.05,.54),(1.42,.05),(1.5,.03)],'c8362f',4,pi/4)
 f.draw('Carousel',0,0,0)
 plaza('Ground cover • carousel',*carousel,4.6,.043,r0=2.42)
@@ -2358,7 +2401,10 @@ for k,(o,d) in enumerate(((-2.7,-46.8),(-2.6,-43.6),(2.6,-51.8),(2.75,-55.4),(2.
 f.draw('Promenade • stalls and strollers',0,0,0)
 for (x,d),power in ((by(-1.6,-57.6),42),(by(1.2,-41.4),38),((9.,-14.6),44)):
     lamp('Stall lanterns',xyz(x,d,on(x,d,1.7)),power,.4,'ffca8c')
-lamp('Carousel lights',xyz(carousel[0],carousel[1]-2.6,4.4),60,.4,'ffce90',xyz(*carousel,3.2))
+for i in range(5):
+    a=i*tau/5-.32
+    lamp('Carousel lights',xyz(carousel[0]+1.52*cos(a),carousel[1]+1.52*sin(a),4.255),
+         12.2,.34,'ffca82')
 lamp('Bandstand lights',xyz(mx,md-.3,mz+2.05),80,.35,'ffd098')
 lamp('Old wall',xyz(*moat.at(12.4,-3.6,1.1)[:2],3.2),130,.5,'ffc27e',xyz(*moat.at(12.6,0,0)[:2],2.6))
 

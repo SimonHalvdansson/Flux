@@ -292,7 +292,8 @@ ufer_weg = line([(-33.,-12.9),(-20.,-13.1),(-10.,-13.9),(-4.,-14.9),(1.,-15.6),(
 band('Gravel',ufer_weg,-.2,.2,'Kies',.03)
 band('Gravel',line([(1.,-15.6),(.4,-13.4),(-.6,-11.9)]),-.2,.2,'Kies',.035)
 
-laub = [foliage('Laub '+h,h) for h in ('3f6130','5a8537','76a043','9ab84f','bcc75c','2f4c2a','6f2a34','94423f','c98fa0')]
+laub = [foliage('Laub '+h,h) for h in ('3f6130','5a8537','76a043','9ab84f','bcc75c','2f4c2a','6f2a34','94423f','c98fa0',
+                                        'df8597','f4b0bb','ffe1d6','fff0da','a94e69','93a440','537e44')]
 
 
 class Hain:
@@ -310,9 +311,14 @@ class Hain:
         span = TreeSpan(x,d,z,self.leaves)
         self.wood.vertical(x,d,z-.1,z+.6*h,.026*h+.012,'Bark',.018*h,5)
         middle, tall, first = h*(1+trunk)/2, h*(1-trunk)/2, look.uniform(0,pi)
-        lobes = [(0.,0.,-.05,.82),(look.uniform(-.1,.1),look.uniform(-.1,.1),.42,.58)]
-        lobes += [(.47*cos(first+j*2*pi/5),.47*sin(first+j*2*pi/5),look.uniform(-.36,.18),look.uniform(.48,.62))
-                  for j in range(5)]
+        lobes = [(0.,0.,-.05,.73),(look.uniform(-.24,.24),look.uniform(-.24,.24),.49,.59)]
+        for j in range(5):
+            t = first+j*2*pi/5+look.uniform(-.23,.23)
+            length = look.uniform(.42,.69)
+            a,b,c = length*cos(t),length*sin(t),look.uniform(-.43,.3)
+            lobes.append((a,b,c,look.uniform(.4,.62)))
+            if r>.43:
+                self.wood.tube((x,d,z+.27*h),(x+r*a,d+r*b,z+middle+tall*c),h*.016,'Bark',h*.007,5)
         total = sum(q*q for *_,q in lobes)
         for a,b,c,q in lobes:
             m, start = max(8,round(n*q*q/total)), look.uniform(0,2*pi)
@@ -329,7 +335,7 @@ class Hain:
                 l = max(.04,r*look.uniform(.085,.14))
                 i = look.choice(tones)
                 if s < -.2 and look.random() < .6:
-                    i = 0 if core == 5 else 6
+                    i = 0 if core == 5 else 9 if core == 13 else 6
                 self.leaves.face([xyz(px+w.x,pd+w.y,pz+w.z) for w in (-along*l,wide*l*.62,along*l,-wide*l*.62)],i)
         ring = [[xyz(x+r*q*cos(j*pi/3),d+r*q*sin(j*pi/3),z+middle+tall*c) for j in range(6)]
                 for c,q in ((-.8,.4),(-.1,.78),(.62,.5))]
@@ -1049,10 +1055,39 @@ for x,d,h,r,n,tones in (
         (2.5,-4.3,1.1,.45,200,(1,2,3,3)),(9.7,-16.6,2.1,.95,320,rot),(-16.8,-13.4,1.9,.8,280,rot)):
     if frei(x,d,.5*r):
         hain.baum(x,d,h,r,n,tones)
-# Willows at the water.
-for x,d,h,r in ((2.7,-16.2,2.1,1.05),(-6.4,-14.55,1.8,.85),(-4.9,-23.4,1.7,.8)):
-    if frei(x,d,.6):
-        hain.baum(x,d,h,r,420,(2,3,3,4),droop=.9,trunk=.08)
+# Willows at the water. Bend the branch ends down in long uneven curtains,
+# keeping small gaps so the water, path and people still show through.
+def weide(x,d,h,r):
+    rng = Random(round(535*x+31*d))
+    hain.baum(x,d,h,r,400,(1,2,2,3,14,15),z=flat,droop=.85,trunk=.4)
+    span = TreeSpan(x,d,flat,hain.leaves)
+    for i in range(13):
+        a = 2.4*i
+        u,v = r*cos(a),r*sin(a)
+        y = flat+h*rng.uniform(.59,.8)
+        hain.wood.tube((x,d,flat+.39*h),(x+.81*u,d+.81*v,y),.037,'Bark',.012,5)
+        low = rng.uniform(.09,.4)
+        for j in range(8):
+            t = a+j*.079-.25
+            w = rng.uniform(.77,1.12)
+            length = y-flat-h*low*rng.uniform(.65,1.4)
+            tip = xyz(x+.71*u,d+.71*v,y)
+            tone = rng.choice((1,2,2,3,3,4,14,15))
+            for k in range(1,7):
+                s = k/6
+                q = w*(.81+.24*sin(s*2.9))
+                end = xyz(x+r*q*cos(t)+.07*s,d+r*q*sin(t),y+.08*sin(s*6.2)-length*s)
+                hain.leaves.leaf(tip,end,.038-.022*s,t+pi/2,tone)
+                for side in (-1,1):
+                    leaf = end+Vector((.083*sin(t)*side,.083*cos(t)*side,-.097))
+                    hain.leaves.leaf(tip.lerp(end,.72),leaf,.019,t,rng.choice((tone,tone,3,14)))
+                tip = end
+    span.finish()
+
+
+for x,d,h,r in ((2.1,-16.23,1.96,1.05),(-6.48,-15.43,2.26,1.12),(-4.98,-22.29,1.89,.96),(-14.1,-21.91,2.06,1.2)):
+    weide(x,d,h,r)
+    frei(x,d,.6)
 # Limes along the road, with a gap in front of the parterre and the steps.
 for i,(x,d) in enumerate(beside(weiher_strasse,.86)[2::4]):
     if not -2.9 < x < 1.2 and not 3.4 < x < 8.4 and frei(x,d,.4):
@@ -1086,6 +1121,13 @@ for x,d,n,wide,deep in ((-7.6,-6.9,5,.8,.3),(-4.4,-6.2,4,.5,.3),(-2.6,-3.6,6,1.3
         k = streu.uniform(.22,.4)
         if frei(x_,d_,.8*k):
             hain.baum(x_,d_,1.5*k,k,46,streu.choice(((1,2,3),(0,1,2),(2,3,4),(1,2,8),(6,7,7))),trunk=.02)
+# A handful of flowering cherries pick out the curves of the hill and pond.
+for x,d,h,r in ((-10.19,-14.75,1.17,.71),(-8.54,-15.09,1.56,.95),(-4.12,-15.64,1.08,.62),
+                (-2.76,-15.76,1.38,.85),(-1.35,-15.82,.94,.69),(4.36,-20.17,1.42,.89),
+                (4.87,-21.54,1.76,1.31),(-9.36,-22.67,1.59,1.02),(-8.18,-21.97,1.21,.8)):
+    hain.baum(x,d,h,r,480,(8,9,10,10,11,11,12),trunk=.35,core=13)
+    for _ in range(7):
+        bunt(x+grün.uniform(-r,r),d+grün.uniform(-.41,.41),flat,.62,.28,24,(0,2,2),.042)
 hain.done()
 
 group('29  •  Geropark')
@@ -1142,15 +1184,78 @@ for _ in range(90):
     if sin(1.7*x+side) > .1:
         k = .055*streu.uniform(.7,1.3)
         geropark.face([(x+k*cos(a*pi/3),d+k*sin(a*pi/3),pond+.014) for a in range(6)],'Laub 76a043')
+
+# Two shallow benches curve into the pond opposite the old town. Set every
+# tread from the same arc so the radial cuts line up across all three rows.
+def seeufer(s,t):
+    return 1.13-.61*s*s+t,-19.09+1.72*s+.32*s*t
+
+
+for j in range(36):
+    s = j/18-1
+    for i in range(3):
+        t, z = .29*i,pond+.074+.068*i
+        corners = [seeufer(s+a/18,t+b) for a,b in ((0,0),(.986,0),(.986,.29),(0,.29))]
+        geropark.add([(*pt,k) for k in (pond-.045,z) for pt in corners],
+                     [(0,1,5,4),(1,2,6,5),(3,0,4,7),(4,7,6,5)],
+                     ('b47c50','d4a76e','cc945c','d9aa6f','c58d5f')[j%5])
+        if (j+2)%6==0 and i==1:
+            x,d = seeufer(s,t-.01)
+            geropark.block(x,d,z-.022,.016,.061,.013,'opal')
+            lamp('Steg',xyz(x-.09,d,z-.018),.84,.057,'ffad49')
+band('Gravel',line([(2.91,-20.82),(2.38,-22.19),(1.83,-22.79),(.37,-22.91),(-1.91,-23.66),
+                    (-5.2,-24.24),(-8.45,-23.42),(-13.49,-23.85)]),-.19,.19,'Kies',.028)
+lathe(geropark,.73,-22.97,[(flat-.01,1.91),(flat+.036,1.91)],'Kies',32,stretch=.69)
+
+# A travelling ice-cream bar with a scalloped awning under the trees.
+wagen = Bau(geropark,.58,-22.47,flat+.042,-.14)
+wagen.block(0,0,.161,.92,.417,.235,'22665f')
+wagen.block(0,0,.283,1.02,.464,.041,'edd9b9')
+for u in (-.38,.38):
+    for v in (-.207,.207):
+        wagen.vertical(u,v,.27,.593,.012,'timber',n=5)
+        side = .04 if v>0 else -.04
+        wagen.tube((u,v,.079),(u,v+side,.079),.081,'iron',n=12)
+        wagen.tube((u,v+side,.079),(u,v+side*1.14,.079),.043,'f4eacc')
+for j in range(13):
+    u = (j-6)*.085
+    m = 'e55533' if j%2==0 else 'fff1ca'
+    for side in (-1,1):
+        wagen.face([(u-.0425,0,.67),(u+.0425,0,.67),(u+.0425,side*.38,.535),(u-.0425,side*.38,.535)],m)
+        wagen.face([(u-.0425,side*.38,.535),(u+.0425,side*.38,.535),
+                    (u+.0425,side*.38,.503),(u,side*.38,.48),(u-.0425,side*.38,.503)],m)
+    if j%2 and j<9:
+        wagen.block(u,-.1,.325,.109,.131,.044,('f2a6a4','723827','d8dc7f','fbe59a')[j//2])
+wagen.block(.323,0,.37,.132,.147,.126,'f4ebc8')
+wagen.block(.323,-.085,.391,.114,.024,.071,'Fensterlicht')
+for i in range(3):
+    wagen.block((i-1)*.273,-.216,.178,.192,.011,.111,'f0c77a')
+lamp('Eiswagen',xyz(.6,-22.8,flat+.479),4.4,.17,'ffcb79')
+for i,(x,d,a) in enumerate(((-.33,-23.26,.2),(1.75,-22.88,-.3),(1.02,-23.69,.4))):
+    tisch = Bau(geropark,x,d,flat+.037,a)
+    lathe(tisch,0,0,[(0,.041),(.113,.016),(.129,.141),(.145,.141)],'b07851',10)
+    for j in range(3):
+        seat = Bau(tisch,0,0,0,2*pi*j/3)
+        lathe(seat,.21,0,[(0,.032),(.074,.033),(.079,.052),(.09,.052)],'2e756f',6)
+        seat.block(.262,0,.126,.014,.086,.091,'2e756f')
+    if i<2:
+        tisch.vertical(0,0,.125,.622,.012,'f0dfbe',n=6)
+        for j in range(10):
+            a,b = pi*j/5,pi*(j+1)/5
+            m = 'fff0c6' if j%2 else ('e58534' if i else 'd55036')
+            tisch.face([(0,0,.612),(.353*cos(a),.353*sin(a),.47),(.353*cos(b),.353*sin(b),.47)],m)
+        lamp('Schirm',xyz(x,d,flat+.426),1.7,.13,'ffce89')
 geropark.draw('Geropark',0,0,0)
 rohr, ufergrün = Batch(laub), Random(29)
-for _ in range(620):
-    x, side = ufergrün.uniform(-24.,1.2), ufergrün.choice((-1,1,1))
-    if sin(.9*x+2.2*side) < .15:
+for _ in range(3600):
+    x, side = ufergrün.uniform(-17.,.46), ufergrün.choice((-1,1,1))
+    if sin(1.45*x+2.2*side)+.6*cos(3.11*x+side) < -.46:
         continue
-    d = ufer(x,side)-side*ufergrün.uniform(.0,.16)
-    a, h = xyz(x,d,pond-.02), ufergrün.uniform(.16,.34)
-    rohr.leaf(a,a+Vector((ufergrün.uniform(-.06,.06),ufergrün.uniform(-.06,.06),h)),.016,ufergrün.uniform(0,pi),ufergrün.choice((1,2,3,4)))
+    d = ufer(x,side)-side*ufergrün.uniform(-.19,.27)
+    a, h = xyz(x,d,pond-.02), ufergrün.uniform(.18,.42)
+    rohr.leaf(a,a+Vector((ufergrün.uniform(-.11,.11),ufergrün.uniform(-.11,.11),h)),.021,ufergrün.uniform(0,pi),ufergrün.choice((1,2,3,4,14)))
+    if ufergrün.random()<.06:
+        bunt(x,d+side*.21,flat,.27,.17,11,(0,1,3,3,5),.24)
 rohr.flush('Quayside planting')
 for x,d,r in ((1.75,-14.1,.46),(-1.7,-13.3,.4),(-7.2,-14.95,.34),(-12.4,-14.75,.4),(4.5,-16.,.4)):
     ring = [(x+r*cos(a*pi/10),d+.8*r*sin(a*pi/10)) for a in range(21)]
@@ -1247,6 +1352,8 @@ leute('Besucher • Terrassen',13,[(x,.5*(saum(i,x)+saum(i-1,x))+.12,oben-stufe*
 leute('Spaziergänger • Geroweiher',17,[(x,d,flat+.05,k) for x,d,k in ((-17.,-13.3,2),(-11.6,-13.75,3),(-8.,-14.25,2),(-4.6,-14.8,2),
       (-2.,-15.2,3),(1.2,-15.7,2),
       (3.2,-18.4,2),(3.1,-21.2,3),(.2,-12.9,2),(2.4,-24.2,2),(6.6,-16.,2),(8.,-20.6,4),(13.4,-19.4,3),(-7.,-22.8,2),(-12.4,-23.,2))])
+leute('Am Wasser',61,[(.38,-23.03,flat+.04,3),(1.27,-22.61,flat+.04,2),(1.72,-18.36,flat+.08,2),
+      (1.32,-20.32,flat+.08,2),(-2.36,-23.77,flat+.034,3)])
 leute('Passanten • Unterstadt',19,[(*stadt(p,q),flat+.05,k) for p,q,k in ((.62,-3.4,2),(-.62,-6.4,2),(.62,-8.2,3),(-.62,-12.4,2),
       (.62,-15.,2),(-.62,-19.6,3),(.64,-23.,2),
       (-.62,-28.,2),(.62,-30.,2),(-3.,-1.9,2),(4.6,-1.9,3),(9.,-1.9,2),(-9.,-1.9,2))])
@@ -1319,6 +1426,11 @@ def laterne(x,d,watt=0.,h=.52,z=None):
         lamp('Laterne',xyz(x,d,z+h+.14),watt,.07,'ffbd74')
 
 
+for x,d in ((-8.56,-23.52),(-5.82,-24.56),(-3.17,-24.17),(-.91,-23.02),(1.82,-23.7)):
+    laterne(x,d,7.,.41,flat)
+for x,d,h in ((-8.56,-15.09,1.31),(-2.86,-15.74,1.19),(-6.58,-15.44,1.69),
+              (-9.36,-22.61,1.41),(-5.18,-22.37,1.61),(4.46,-21.47,1.54)):
+    lamp('Blütenlicht',xyz(x+.31,d-.53,flat+.18),10.,.17,'ffcd91',xyz(x,d,flat+h))
 for i,(x,d) in enumerate(beside(stieg,.4)[4::9]):
     laterne(x,d,6. if i%2 == 0 else 0.)
 for i,(x,d) in enumerate(beside(weiher_strasse,-.72)[10:-4:4]):

@@ -617,6 +617,8 @@ def waters(name, X, D):
     used = np.zeros((X.shape[0]-1,n-1),bool)
     for i,j in ((0,0),(1,0),(1,1),(0,1)):
         used |= off[i:X.shape[0]-1+i,j:n-1+j] > np.where(D[i:X.shape[0]-1+i,j:n-1+j] > 34.,-1.2,-.6)
+    # Keep the distant swell under the coarse cells of the far headland.
+    used |= (D[:-1,:-1] > 82.) & (off[:-1,:-1] > -3.)
     i, j = np.nonzero(used)
     ob = mesh(name,points,np.stack((i*n+j,(i+1)*n+j,(i+1)*n+j+1,i*n+j+1),1).tolist(),'Fjord',True)
     for label,values in fields.items():
@@ -1223,6 +1225,11 @@ def carabela(f, l, paint, rng):
             f.tube((x*l,0.,.76*h*l),((x+.03)*l,s*.13*l,.28*l),.0035*l,'Hierro',n=3)
     f.tube((-.46*l,-.02*l,.5*l),(-.18*l,.02*l,.78*l),.007*l,'Madera',n=4)
     f.tube((-.45*l,-.02*l,.52*l),(-.19*l,.02*l,.79*l),.015*l,'Vela',n=5)
+    # Oil lamps on the castles and a low, warm wash over the folded sails.
+    for x,z in ((-.432,.406),(.36,.348)):
+        f.tube((x*l,0.,(z-.061)*l),(x*l,0.,(z+.132)*l),.012*l,'Madera',n=5)
+        f.lump(x*l,0.,(z+.116)*l,.024*l,.024*l,.036*l,'Luz de popa',n=6,bands=2)
+    brillo(f,'Carabela • velas',(.02*l,-.46*l,.375*l),4.8,.15,'ffbf78',(.05*l,0.,.77*l))
     for u in (-.3,-.05,.2):
         f.box(u*l,0.,.02*l,.03*l,.34*l,.09*l,'Hormigón')
 
@@ -1866,7 +1873,7 @@ def tripulante(f, x, d, z, l, tone):
     f.tube((x,d-.01*l,z+.105*l),(x,d-.01*l,z+.125*l),.022*l,'Blanco',.012*l,n=5)
 
 
-def velero(f, l, band, wind=1., spinnaker=None):
+def velero(f, l, band, wind=1., spinnaker=None, *, regatta=False):
     """A racing dinghy with its crew sitting out."""
     casco(f,l,.29*l,'Blanco',band,.72,True)
     m = 1.36*l
@@ -1876,6 +1883,20 @@ def velero(f, l, band, wind=1., spinnaker=None):
     crew = {'Rojo':'Azul marino','Azul':'Naranja','Verde':'Rojo'}.get(band,'Amarillo')
     for x in (-.3,-.17):
         tripulante(f,x*l,-.12*l*wind,.12*l,l,crew)
+    if regatta:
+        # The burgee has the white over red of Cantabria. Let it stream with the
+        # prevailing wind on both legs of the course, clear of the head of the sail.
+        tip = (.05*l,.05*l*wind,m)
+        f.tube(tip,(tip[0],tip[1],m+.113*l),.006*l,'Acero',n=4)
+        for z,cloth in ((.107,'Blanco'),(.013,'Rojo')):
+            f.face([(tip[0],tip[1],m+.06*l),(tip[0],tip[1],m+z*l),
+                    (tip[0]-.19*l*wind,tip[1]+.052*l*wind,m+.047*l)],cloth)
+        f.lump(*tip,.016*l,.016*l,.019*l,'Luz de popa',n=5,bands=2)
+        f.lump(-.465*l,0.,.144*l,.019*l,.021*l,.019*l,'Luz de popa',n=5,bands=2)
+        for s,tone in ((1,'Luz roja'),(-1,'Luz verde')):
+            f.lump(.315*l,s*.091*l,.135*l,.018*l,.018*l,.018*l,tone,n=5,bands=2)
+        brillo(f,'Regata • cubierta',(-.095*l,-.035*l,.208*l),1.33*l,.066,'ffdda1',
+               (.05*l,0.,.72*l),evening=.04)
     if not spinnaker:
         vela(f,(.5*l,0.,.14*l),(.02*l,.13*l*wind,.2*l),(.09*l,.04*l*wind,.9*m),(0.,.09*l*wind,0.),'Vela',4)
         return
@@ -1886,7 +1907,13 @@ def velero(f, l, band, wind=1., spinnaker=None):
         rows.append([(.42*l+.34*l*sin(pi*(.12+.72*t))*cos(1.35*u)-.28*l*t*t,wind*(.1*l+w*sin(1.35*u)),.28*l+(.89*m-.28*l)*t) for u in (-1.,-.66,-.33,0.,.33,.66,1.)])
     for j,(low,up) in enumerate(zip(rows,rows[1:])):
         for i in range(6):
-            f.face([low[i],low[i+1],up[i+1],up[i]],spinnaker[0] if (i in (2,3)) != (j > 4) else spinnaker[1])
+            if band == 'Verde':
+                stripe = j in (1,4)
+            elif band == 'Azul marino':
+                stripe = (j-i//2)%5 in (1,2)
+            else:
+                stripe = (i in (2,3)) != (j > 4)
+            f.face([low[i],low[i+1],up[i+1],up[i]],spinnaker[0] if stripe else spinnaker[1])
     tack, clew = sorted((rows[0][0],rows[0][-1]),key=lambda p: abs(p[1]))
     f.tube((.09*l,0.,.22*l),tack,.008*l,'Acero',n=4)
     f.tube(clew,(-.42*l,.06*l*wind,.13*l),.004*l,'Hierro',n=3)
@@ -1992,11 +2019,14 @@ def boya(x, d, r=.2):
     f = Frame('Boyas',x,d,mar(d)-.05)
     f.tube((0.,0.,0.),(0.,0.,2.6*r),r,'Naranja',.86*r,n=12)
     f.tube((0.,0.,1.1*r),(0.,0.,1.6*r),1.02*r,'Blanco',.96*r,n=12)
+    f.tube((0.,0.,2.59*r),(0.,0.,3.04*r),.23*r,'Hierro',n=6)
+    f.lump(0.,0.,3.1*r,.26*r,.26*r,.33*r,'Luz roja',n=6,bands=2)
+    brillo(f,'Boya',(0.,0.,3.2*r),1.9,.064,'ff5231')
 
 
 def barcos(rng):
     for x,d,turn,l,band,spi in regata:
-        velero(Frame('Regata',x,d,mar(d)+.02,turn),l,band,-1. if spi else 1.,spi)
+        velero(Frame('Regata',x,d,mar(d)+.02,turn),l,band,-1. if spi else 1.,spi,regatta=True)
     boya(13.3,-14.3)
     boya(-.6,-18.6)
     lancha_de_pasaje(rng)

@@ -3,7 +3,7 @@
 The camera looks east-south-east (110 degrees), so the evening sun stands on the right. One unit is about six metres. The Maine comes
 from the left and runs to the right and towards the viewer. On the map it does so at 38 degrees to the picture, here at 27, which turns
 the river front of the castle a little more towards us. The castle shows its western corner: the river front on the left of it, the
-side of the boulevard on the right. It has its seventeen towers, all cut down to the height of the walls, on half their real distances.
+side of the boulevard on the right. It has its seventeen towers at half their real intervals. The Tour du Moulin rises above the others.
 From left to right as on the map: Ronceray abbey on the near bank, Pont de Verdun, the cathedral at the top of its long stairs,
 the castle, Pont de la Basse-Chaîne. The bridges and the abbey have moved in from beyond the edges, the cathedral stands closer.
 """
@@ -18,6 +18,7 @@ aim_camera(xyz(0.,-focus*cos(pente),cible+focus*sin(pente)),pitch,480.)
 sc['orbit_target'] = tuple(xyz(0.,0.,cible))
 
 import backdrop as bd  # reads the camera above
+from city_details import ground_patch
 from city_plots import Plots
 from civic import arch, archivolt, lathe, rings, strollers, tricolour
 
@@ -42,7 +43,9 @@ for name,tone,shade in (
 for name,tone,shade in (('Tuffeau','f3e8d2','dbc9a7'), ('Tuffeau ancien','e8d9ba','c9b48c'), ('Pierre du quai','bdb09c','958973'), ('Moellon','8f8780','67615f')):
     city_bond(surface(name,tone,.8,texture=(shade,(2.6,2.8,3.1),.013)),True)
 # Schist lies in thin beds.
-surface('Schiste','565963',.82,texture=('383a45',(1.7,1.7,12.),.03))
+city_bond(surface('Schiste','655f60',.82,texture=('414149',(1.7,1.7,12.),.03)),True,course=.097)
+city_bond(surface('Tuffeau patiné','d8cbb4',.84,texture=('b7a992',(2.2,2.2,3.8),.023)),True,course=.125)
+surface('Étendard','1d4072',.77)
 surface('Rocher','8f867b',.9,texture=('5d575a',(2.3,2.3,13.),.05))
 surface('Rocher sombre','6f6a6b',.9,texture=('4a474d',(2.3,2.3,13.),.05))
 for name,tone,shade in (('Ardoise','566274','3a4454'), ('Ardoise bleue','61708a','424f66'), ('Ardoise sombre','485263','323b4a'), ('Ardoise claire','707c8e','505a6a')):
@@ -307,6 +310,10 @@ for s0,s1 in ((-62.,CALE[0]),(CALE[1],62.)):
 q = Cadre(p,*rive(CALE[0],-15.6),0.,-FLOT)
 L, B = CALE[1]-CALE[0], 5.4
 cale = lambda v: -.1-1.3*v/B
+# The sides change places with the sloping towpath where the slipway
+# enters the Maine. Run the paving underneath both returns at that joint.
+ground_patch('Pavé', (CALE[0]-.35,CALE[0]+2.35), (-15.8,-9.8),
+             lambda u,v: min(cale(v+15.6),terrain(*rive(CALE[0],v))), cells=(6,12), place=rive, below=.05)
 q.face([(0,0,cale(0)),(L,0,cale(0)),(L,B,cale(B)),(0,B,cale(B))],'Pavé')
 for k in range(1,10):
     z = cale(.42*k)
@@ -368,17 +375,29 @@ def fruit(z, z0):
     return .32*max(0.,1.-(z-z0)/1.25)**1.3
 
 
+MOULIN = HAUT+1.19
+
+
 def tour(p, x, d, r, z0, n=36):
     def ring(a, z, b, h, m):
         c = [(cos(tau*i/n),sin(tau*i/n)) for i in range(n)]
         p.add([(x+u*a,d+v*a,z) for u,v in c]+[(x+u*b,d+v*b,h) for u,v in c],[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)],m)
     for lo,hi,m in couches(z0-.5):
-        ring(r+fruit(lo,z0),lo,r+fruit(hi,z0),hi,m)
-    ring(r+.05,HAUT-.12,r+.05,HAUT,'Tuffeau')
-    ring(r,HAUT-.12,r+.05,HAUT-.12,'Tuffeau')
-    ring(r+.05,HAUT,r-.2,HAUT,'Tuffeau')
-    ring(r-.2,HAUT,r-.2,HAUT-.16,'Tuffeau ancien')
-    p.face([(x+(r-.2)*cos(tau*i/n),d+(r-.2)*sin(tau*i/n),HAUT-.16) for i in range(n)],'Pavé clair')
+        ring(r+fruit(lo,z0),lo,r+fruit(hi,z0),hi,'Tuffeau patiné' if m=='Tuffeau' else m)
+    h = MOULIN if (x,d)==NORD else HAUT
+    if h > HAUT:
+        ring(r,HAUT-.12,r,HAUT+.225,'Tuffeau patiné')
+        ring(r,HAUT+.225,r,h-.12,'Schiste')
+        for i in range(10):
+            g = Cadre(p,x,d,HAUT+.314,tau*i/10)
+            g.block(0.,-r,.238,.21,.062,.476,'Tuffeau ancien')
+            plat(g,0.,-r-.034,.048,.131,.384,'Meurtrière')
+        lathe(p,x,d,[(h-.16,.876),(h-.112,.876),(h-.112,.641),(h-.06,.641),(h-.06,.431),(h-.016,.431)],'Ardoise claire',24)
+    ring(r+.05,h-.12,r+.05,h,'Tuffeau')
+    ring(r,h-.12,r+.05,h-.12,'Tuffeau')
+    ring(r+.05,h,r-.2,h,'Tuffeau')
+    ring(r-.2,h,r-.2,h-.16,'Tuffeau ancien')
+    p.face([(x+(r-.2)*cos(tau*i/n),d+(r-.2)*sin(tau*i/n),h-.16) for i in range(n)],'Pavé clair')
 
 
 p = city_parts()
@@ -399,13 +418,28 @@ for (a,b,*_),(c,e,*_) in zip(tours,tours[1:]+tours[:1]):
     z0 = min(za,zb)
     for lo,hi,m in couches(z0-.4):
         hi = min(hi,CHEMIN-.1)
-        p.face([au(0,.2+fruit(lo,z0),lo),au(1,.2+fruit(lo,z0),lo),au(1,.2+fruit(hi,z0),hi),au(0,.2+fruit(hi,z0),hi)],m)
+        p.face([au(0,.2+fruit(lo,z0),lo),au(1,.2+fruit(lo,z0),lo),au(1,.2+fruit(hi,z0),hi),au(0,.2+fruit(hi,z0),hi)],'Tuffeau patiné' if m=='Tuffeau' else m)
     p.face([au(0,.25,CHEMIN-.1),au(1,.25,CHEMIN-.1),au(1,.25,CHEMIN),au(0,.25,CHEMIN)],'Tuffeau')
     p.face([au(0,.2,CHEMIN-.1),au(1,.2,CHEMIN-.1),au(1,.25,CHEMIN-.1),au(0,.25,CHEMIN-.1)][::-1],'Tuffeau')
     p.face([au(0,.25,CHEMIN),au(1,.25,CHEMIN),au(1,.12,CHEMIN),au(0,.12,CHEMIN)],'Tuffeau')
     p.face([au(1,.12,CHEMIN-.12),au(0,.12,CHEMIN-.12),au(0,.12,CHEMIN),au(1,.12,CHEMIN)],'Tuffeau ancien')
     p.face([au(0,.12,CHEMIN-.12),au(1,.12,CHEMIN-.12),au(1,-.3,CHEMIN-.12),au(0,-.3,CHEMIN-.12)],'Pavé clair')
     p.face([au(1,-.3,COUR),au(0,-.3,COUR),au(0,-.3,CHEMIN-.12),au(1,-.3,CHEMIN-.12)],'Moellon')
+    if (a,b) in (NORD,OUEST) or (c,e)==OUEST:
+        # Temporary banners hung clear of the stone. The gold lily is sewn
+        # on the front of each one, the hem following its two pointed tails.
+        f = Cadre(p,*au(.5,.386,CHEMIN),atan2(e-b,c-a))
+        f.tube((-.552,0.,.09),(.552,0.,.09),.03,'Or',n=6)
+        for side in (-1,1):
+            f.tube((side*.43,0.,.09),(side*.43,.32,-.016),.023,'Fonte',n=5)
+            f.face([(0.,0.,-1.273),(side*.394,-.051,-1.539),(side*.394,-.01,.09),(0.,0.,.09)][::side],'Étendard')
+            f.face([(0.,0.,-1.341),(side*.394,-.051,-1.607),(side*.394,-.051,-1.539),(0.,0.,-1.273)][::side],'Or')
+            lobe = [(0.,-.077,-.77),(side*.106,-.077,-.568),(side*.196,-.077,-.534),
+                    (side*.24,-.077,-.594),(side*.231,-.077,-.683)]
+            for start,end in zip(lobe,lobe[1:]):
+                f.tube(start,end,.042,'Or',n=5)
+        f.face([(0.,-.078,-1.056),(.089,-.078,-.525),(0.,-.078,-.298),(-.089,-.078,-.525)],'Or')
+        f.block(0.,-.085,-.777,.338,.04,.064,'Or')
 p.draw('Château • courtines',0,0,0)
 mesh('Castle hill',[xyz(x,d,COUR) for x,d,*_ in tours],[tuple(range(len(tours)))],'Sable')
 # Arrow slits.
@@ -418,7 +452,23 @@ for x,d,k,i in tours:
     for j,o in enumerate((-.75,0.,.75)):
         f = Cadre(p,x,d,0.,face+o)
         for z in ((3.62,5.16) if j%2 else (4.39,5.93)):
-            plat(f,0,-GROSSE-.004,z,.1,.34,'Meurtrière')
+            f.block(0,-GROSSE,z+.17,.187,.041,.415,'Tuffeau ancien')
+            plat(f,0,-GROSSE-.025,z,.085,.34,'Meurtrière')
+            plat(f,0,-GROSSE-.026,z+.076,.142,.051,'Meurtrière')
+    # The pale caps used to read as featureless discs in the view from the Maine.
+    h = MOULIN if (x,d)==NORD else HAUT
+    for j in range(16):
+        a = tau*j/16
+        b = tau*(j+1)/16
+        u,v = x+GROSSE*.89*cos(a), d+GROSSE*.89*sin(a)
+        p.vertical(u,v,h,h+.162,.016,'Fonte',n=4)
+        p.tube((u,v,h+.153),(x+GROSSE*.89*cos(b),d+GROSSE*.89*sin(b),h+.153),.014,'Fonte',n=4)
+        if j%4==2:
+            p.vertical(u,v,h+.155,h+.24,.041,'Verre de lanterne',n=6)
+    for j in range(6):
+        f = Cadre(p,x,d,HAUT-.437,face+(j-2.5)*.48)
+        f.block(0.,-GROSSE-.019,0.,.147,.103,.211,'Tuffeau ancien')
+        plat(f,0.,-GROSSE-.075,-.036,.075,.083,'Meurtrière')
 p.draw('Château • meurtrières',0,0,0)
 
 
@@ -612,6 +662,10 @@ def pont_de_pierre(p, bout, n, large, tablier, m='Pierre du quai'):
         fleche = tablier((i+j)/2)-.26-naissance
         for f,u in ((q,(i+j)/2),(Cadre(q,L,0,0,pi),L-(i+j)/2)):
             archivolt(f,u,-H-.03,naissance,(j-i)/2,fleche,.12,.04,'Tuffeau ancien',14)
+        # Grazing light across the vault, clear of the moving water.
+        u = (i+j)/2
+        feu('Pont de Verdun • voûte',xyz(*q.point(u,-.61,EAU+.29)),31.,.35,'ffc582',
+            xyz(*q.point(u,-.49,naissance+fleche)))
     for k in range(n-1):
         u = arches[k][1]+pile/2
         for v in (-1,1):
@@ -1277,7 +1331,6 @@ def gabare(q, L=3.6):
         for j in range(m):
             f = [at(i,j+1),at(i+1,j+1),at(i+1,j),at(i,j)]
             q.face(f,'Voile' if j != 2 else 'b8553c')
-            q.face(f[::-1],'Voile' if j != 2 else 'b8553c')
     q.block(-.26*L,0,.33,.62,.5,.26,'Bois')
     planche(q,[(-.26*L-.37,-.31,.45),(-.26*L+.37,-.31,.45),(-.26*L-.37,0.,.54),(-.26*L+.37,0.,.54)],'Ardoise claire',.025)
     planche(q,[(-.26*L-.37,0.,.54),(-.26*L+.37,0.,.54),(-.26*L-.37,.31,.45),(-.26*L+.37,.31,.45)],'Ardoise claire',.025)
@@ -1287,6 +1340,13 @@ def gabare(q, L=3.6):
         lathe(q,u,-.15,[(.18,.07),(.25,.08),(.32,.07)],'Bois rouge',8)
     q.vertical(-.41*L,.06,.22,.5,.04,'2f3e50',.045,6)
     lathe(q,-.41*L,.06,[(.49,.02),(.53,.034),(.57,.014)],'c1845a',6)
+    q.vertical(.07*L,0.,2.73,2.946,.013,'Bois',n=4)
+    q.face([(.07*L,0.,2.738),(.07*L,0.,2.94),(-.092*L,.064,2.862)],'b8553c')
+    for s in (-1,1):
+        q.block(-.26*L,.253*s,.351,.347,.021,.098,'honey')
+        q.vertical(.389*L,s*.184,.302,.48,.012,'Fonte',n=5)
+        q.vertical(.389*L,s*.184,.48,.58,.046,'Verre de lanterne',n=6)
+    feu('Gabare • voile',xyz(*q.point(1.435,-.21,.61)),14.,.12,'ffcc88',xyz(*q.point(.49,0.,1.373)))
 
 
 def toue(q, L=2.3):
@@ -1660,6 +1720,9 @@ for i in range(7):                                         # beside the stairs
 for i in range(2,len(crete)-2,2):
     x, d, n = crete[i]
     top = pied(x-1.7*cos(n),d-1.7*sin(n))
+    if i%14 in (0,2,4):
+        massif(x-.16*cos(n),d-.16*sin(n),top,.303,(13,14,14))
+        buisson(x-.48*cos(n),d-.48*sin(n),top-.055,.416,marronnier)
     if wood.random() < .42:                                # along the edge
         buisson(x-.1*cos(n),d-.1*sin(n),top-.04,wood.uniform(.2,.36),(saule,tilleul,platane)[i%3])
     if wood.random() < .34:                                # on a ledge
@@ -1746,6 +1809,10 @@ x, d, z = g.point(0,0,.006)
 strollers('Guinguette • clients',3,[(*g.point(u,v)[:2],z,n) for u,v,n in ((-1.75,.1,2),(-.6,.15,1),(.5,.25,2),(1.6,.1,2),(2.75,-.9,1),(-1.7,1.1,1),(.45,-1.1,2),(1.5,1.2,1))],habits,.34)
 strollers('Quai Ligny • passants',4,gens([rive(s+r.uniform(-.5,.5),12.05) for s in (-34.,-27.,-20.,-17.,-12.,-9.,-5.4,-2.,1.,3.6,5.9,7.4,10.4,16.,21.)],(1,2,2,3))
           +gens([rive(s,14.75) for s in (-33.,-28.,-24.,-20.,-17.,-15.4,-14.2)],(2,2,3))+gens([(-6.4+r.uniform(-.5,.5),d) for d in (.6,2.4,4.7,6.6,9.,11.2,13.)],(1,2,2),.2),habits,.33)
+strollers('Château • chemin de ronde',17,
+          [(x+u,d+v,(MOULIN if (x,d)==NORD else HAUT)-.147,n)
+           for x,d,k,i in tours if k<2 for u,v,n in ((-.431,-.404,2),(.357,-.494,1))]
+          +[(NORD[0]+.12,NORD[1]+.11,MOULIN-.012,3)],habits,.352)
 strollers('Château • visiteurs',5,[(*cour(a,b),COUR+.03,n) for a,b,n in ((1.4,4.9,2),(4.9,4.4,3),(5.1,6.6,2),(3.6,4.7,2),(10.6,4.2,2),(9.9,6.3,3),(8.,6.1,2))]
           +[(11.4,1.4,COUR+.03,3),(12.9,-.6,COUR+.03,2),(14.4,.9,COUR+.03,2),(16.,2.2,COUR+.03,2),(12.6,3.4,COUR+.03,2)]
           +gens([douve(k,3.75) for k in (2.6,5.2,7.6,10.4,13.2)],(1,2,2))+gens([douve(k,6.75) for k in (3.8,6.6,9.4,12.)],(2,2,3))

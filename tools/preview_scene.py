@@ -210,7 +210,7 @@ def gaps(sc, site, local, eye, cosine, sine, focal):
             kinds[ob.name] = model_layers.layer(site, ob)
         except (AttributeError, IndexError):
             continue
-        if kinds[ob.name] == 'sky' and ob.name not in ('Sky', 'Afterglow', 'Sky • northern lights'):
+        if kinds[ob.name] == 'sky' and model_layers.forms_skyline(ob.name):
             start, matrix = len(verts), local.to_4x4() @ ob.matrix_world
             verts.extend(matrix @ v.co for v in ob.data.vertices)
             faces.extend(tuple(start+i for i in q.vertices) for q in ob.data.polygons)
@@ -318,23 +318,24 @@ def ripples(sc, site, local, eye, cosine, sine):
     import bpy
     import numpy as np
     from mathutils import Vector
-    from model_layers import HAZY_WATER
+    from model_layers import layer
     from scene_cache import catalog
-    marked = bool(next(item for item in catalog() if item['id'] == site).get('water'))
+    entry = next(item for item in catalog() if item['id'] == site)
+    marked, focal = bool(entry.get('water')), entry['perspectiveDistance']
     span, shown = {}, set()
     graph, watch = bpy.context.evaluated_depsgraph_get(), local.transposed() @ eye
     for ob in sc.objects:
         if ob.type != 'MESH' or not ob.data.vertices or ob.hide_render or not ob.data.materials:
             continue
-        # The same materials as in export_hillside.py. Barcelona paints a still sea with one of its own.
-        if ob.data.materials[0] is None or ob.data.materials[0].name not in ('Fjord', 'Seine', 'Tagus', 'Whitewater', *HAZY_WATER):
+        # Follow the exporter's layer assignments, including named meshes
+        # such as Barcelona's Mediterranean and the glints on its surface.
+        if ob.data.materials[0] is None or layer(site, ob) != 'water':
             continue
         points = np.empty(len(ob.data.vertices)*3, np.float32)
         ob.data.vertices.foreach_get('co', points)
         matrix = np.array(local.to_4x4() @ ob.matrix_world)
         x, d, z = (points.reshape(-1,3) @ matrix[:3,:3].T + matrix[:3,3] - np.array(eye)).T
         axis = np.maximum(d*cosine-z*sine, .01)
-        focal = next(item for item in catalog() if item['id'] == site)['perspectiveDistance']
         seen = (np.abs(x)*focal/axis < 21.12) & (np.abs(d*sine+z*cosine)*focal/axis < 22.35)
         if seen.any():
             span[ob.name] = int(seen.sum())
@@ -580,8 +581,10 @@ def daylight(sc, site, local, eye, cosine, sine, focal, bias):
         if not said.startswith('ok'):
             poor += 1 if phase == 'dawn' else 2
         print(f'SUN {phase} at {u:.2f}, {v:.3f}', said, flush=True)
-    if poor > 1:
-        # The evening counts most. Look for open sky below the cards first, then for the gap between them.
+    if poor:
+        # Search at dawn too. An open evening does not imply that the
+        # mirrored position is clear. Prefer a clear pair below the cards,
+        # then the gap, over hiding most of either disc behind a ridge.
         best = None
         for step in range(0, 26):
             for way in ((1, -1) if step else (1,)):
@@ -600,7 +603,7 @@ def daylight(sc, site, local, eye, cosine, sine, focal, bias):
                     if evening > 5:
                         continue
                     dawn = sum(covered(spot(-across, high)[0], 12).values())
-                    cost = evening*.12+min(dawn, 13)*.05+step*.045+(1.2 if wanted < .3 else 0)
+                    cost = evening*.12+min(dawn, 13)*.09+step*.045+(.66 if wanted < .3 else 0)
                     if best is None or cost < best[0]:
                         best = cost, across, high, u, v, evening, dawn
         if best:
@@ -710,7 +713,8 @@ def in_blender():
     start = monotonic()
     # Blender holds on to the memory until it quits, so keep the turn just as long.
     global place
-    place = turn(OUT/'.processor', OUT/'.gpu')
+    slots = ('.gpu', '.processor') if sys.platform == 'win32' else ('.processor', '.gpu')
+    place = turn(*(OUT/name for name in slots))
     if place.__enter__().name == '.processor':
         sc.cycles.device = 'CPU'
     print('WAITED', round(monotonic()-start), flush=True)
@@ -769,12 +773,12 @@ def board(path, city, full, camera=None):
 
 
 def launch(argv):
-    import fcntl
     import os
     import subprocess
     import time
     sys.path.insert(0, str(ROOT/'tools'))
     from scene_cache import catalog
+    from render_memory import turn
     opts = options(argv)
     entry = {scene['id']: scene for scene in catalog()}.get(opts.site)
     if entry is None:
@@ -790,24 +794,11 @@ def launch(argv):
     # Everything after this belongs to the second script.
     command.append('\x1f'.join(argv))
     start = time.monotonic()
-    slot = None
-    while slot is None:
-        for i in range(SLOTS):
-            handle = open(OUT/f'.slot-{i}', 'w')
-            try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                slot = handle
-                break
-            except BlockingIOError:
-                handle.close()
-        else:
-            time.sleep(1)
-    waited = time.monotonic()-start
     # The same scene may be looked at from several sides at once.
     log = OUT/f'{opts.site}-{os.getpid()}.log'
-    with log.open('w') as stream:
+    with turn(*(OUT/f'.slot-{i}' for i in range(SLOTS))), log.open('w') as stream:
+        waited = time.monotonic()-start
         result = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
-    slot.close()
     lines = log.read_text(errors='replace').splitlines()
     log.replace(OUT/f'{opts.site}.log')
     camera = None

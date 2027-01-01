@@ -179,7 +179,8 @@ def glass_doors(side):
                 tube(b,[shutter(t,l+(h-l)*j/5,side,-.089) for j in range(6)],
                      .034,weld,5)
             if i%2==0:
-                for k in (l,h):
+                # The adjoining sections share the central hinge pin.
+                for k in ((l,h) if l==0. else (h,)):
                     b.tube(shutter(t,k,side,.13),shutter(t,k,side,-.111),.053,rim,n=6)
     for i in range(-17,18):
         a,c = (i-.5)/18,(i+.5)/18
@@ -324,6 +325,69 @@ def pool():
         shelter = .336+.138*cos(.143*v)
         return xyz(*turia(u,v),pool_z+shelter*z)
     grid_mesh('Inlet',196,214,ripple,'Fjord')
+
+
+def caiacs():
+    """Clear kayaks for two on the lake. Leave the long reflection of the
+    eye open between them. The paddles dip on opposite sides of the boats."""
+    group('10  •  Caiacs de vidre')
+    for name,tint in (('Taronja','ee5922'),('Groc','ffbf19'),('Blau','087ca2'),('Marí','1e354b'),
+                      ('Rostre','bb784e'),('Salpicadura','c7f1ec'),('Banyador','319692')):
+        surface(name,tint,.42)
+    for u,v,angle,trim,pair,phase in ((-10.57,-16.6,-.36,'Blau',True,1),
+                                      (-7.55,-25.4,.21,'Taronja',True,-1),
+                                      (1.14,-25.9,2.39,'Groc',False,1),
+                                      (5.38,-15.,2.96,'Taronja',True,-1)):
+        b = city_parts()
+        l = 1.21 if pair else .94
+        # A continuous see-through shell. The two narrow, polished rims
+        # and four hoops still catch the sun where the hull is invisible.
+        def at(a,t):
+            fullness = (.019+.981*sin(pi*a))**.7
+            return ((a-.5)*l,.119*fullness*sin(t),.082-.111*fullness*cos(t)+.032*(1.-fullness))
+        patch(b,18,10,lambda a,t: at(a,pi*(t-.5)),glass,reverse=True)
+        for s in (-1,1):
+            tube(b,[at(i/18,s*pi*.5) for i in range(19)],.011,frame,5)
+            tube(b,[at(i/18,s*1.18) for i in range(19)],.007,trim,5)
+            # Short broken highlights along the outside of the bow wave.
+            for row in range(2):
+                tube(b,[(l*(.48-.71*t),s*(.047+.142*t+.026*row+.044*sin(pi*t)),.006)
+                        for t in [(j+2*row)/10 for j in range(8)]],.005-row*.002,'Salpicadura',3)
+        for a in (.18,.39,.63,.84):
+            tube(b,[at(a,pi*(j/8-.5)) for j in range(9)],.006,weld,4)
+        for s in (-1,1):
+            b.block(s*.442*l,0.,.094,.072,.078,.032,trim)
+        b.vertical(.445*l,0.,.11,.137,.017,'Wall light',n=6)
+        people = ((-.256,phase,'Groc'),(.12,-phase,'Taronja')) if pair else ((-.126,phase,'Blau'),)
+        for x,s,vest in people:
+            b.block(x,0.,.057,.113,.134,.032,'Marí')
+            b.block(x-.056,0.,.098,.019,.118,.11,'Marí')
+            b.vertical(x,0.,.075,.209,.049,vest,.066,n=8)
+            b.vertical(x,0.,.139,.157,.06,'Marí',n=8)
+            b.vertical(x+.012,0.,.209,.279,.041,'Rostre',.037,n=8)
+            b.vertical(x+.025,0.,.275,.286,.053,milk,n=8)
+            b.vertical(x+.012,0.,.286,.317,.04,trim,.021,n=8)
+            # Hands on the shaft, bent knees and feet resting in the bow.
+            def shaft(t):
+                return Vector((x+.093+.103*t,s*.341*t,.18-.178*t))
+            for sign in (-1,1):
+                tube(b,[(x,sign*.031,.081),(x+.098,sign*.034,.117),(x+.192,sign*.044,.042)],.021,'Banyador')
+                sleeve = (x,.059*sign*s,.193)
+                elbow = (x+.025,.102*sign*s,.148-.025*sign)
+                b.tube(sleeve,elbow,.026,milk,n=6)
+                b.tube(elbow,shaft(sign*.34),.017,'Rostre',n=6)
+            b.tube(shaft(-1.),shaft(1.),.009,dark,n=5)
+            # A flat, flared blade, broadest just short of its tip.
+            for sign in (-1,1):
+                blade = [shaft(sign*t)+Vector((w,0.,w*.66)) for t,w in
+                         ((.68,0.),(.82,.036),(.98,.046),(1.077,.023),(1.077,-.023),(.98,-.046),(.82,-.036))]
+                panel(b,blade,trim)
+            tip = shaft(1.)
+            for radius in (.069,.124):
+                tube(b,[(tip.x+radius*cos(j*.52),tip.y+radius*.68*sin(j*.52),.007) for j in range(10)],.005,'Salpicadura',3)
+        ob = place(b,'Estany • caiac',u,v,0.,angle)
+        ob.scale = (1.25,1.25,1.25)
+        wash('Estany • fanal',(*rotate(u,v,angle,.46*l,-.06),.37),(u,v,.16),1.8,.093,'ffca7d')
 
 
 # The city behind the park, with streets turned away from the line of sight.
@@ -1499,6 +1563,7 @@ def walks():
 
 hemisferic()
 pool()
+caiacs()
 banks()
 opera_house()
 ciutat()

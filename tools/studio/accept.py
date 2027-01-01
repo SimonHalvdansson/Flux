@@ -21,9 +21,11 @@ import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage
 
-from common import LIGHTS, ROOT, STAGE, art, each, label, out, save, scenes, version, versions, weight
+from common import LIGHTS, ROOT, STAGE, art, each, label, out, review_output, save, scenes, version, versions, weight
 import lasttab
 from phone import painting, read_mesh, skin, view
+from review_io import replace_text, stamps
+from screen import VIEWS, assess, record, sample
 
 CHECKS = 'edgetest', 'leaffold', 'holesea', 'holes', 'missing', 'darkgap', 'patchgap', 'veils', 'blackwhy'
 
@@ -50,7 +52,7 @@ def black(live, flat):
 
 
 def board(site, base):
-    """Draw the board and return the lines about it."""
+    """Return the board's lines and compact samples for regression screening."""
     scene, current = scenes()[site], art(site)
     before, after = (weight(folder)/1e6 if folder.is_dir() else 0 for folder in (current, art(site, base)))
     meshes = [read_mesh(site, wide, base) for wide in (False, True)]
@@ -62,12 +64,15 @@ def board(site, base):
     def put(image, x, y, size, text):
         sheet.paste(label(image.resize(size, Image.Resampling.LANCZOS), text), (x, y))
     dark = []
+    samples = {label: {} for label in VIEWS}
     for i, light in enumerate(LIGHTS):
         gaps = []
         for mesh in meshes:
             texture = skin(mesh, light)
-            live, flat = view(mesh, light, 1500, texture=texture), painting(scene, mesh.wide, light, base)
+            colours, _, kinds, _ = view(mesh, light, 1500, texture=texture, layers_too=True)
+            live, flat = Image.fromarray(colours), painting(scene, mesh.wide, light, base)
             small = flat.resize(live.size, Image.Resampling.LANCZOS)
+            samples[VIEWS[mesh.wide]][light] = sample(live, small, kinds)
             gaps.append(difference(small, live))
             if light == 'day':
                 dark += [f'{size} at {site}:{"wide" if mesh.wide else "tall"}:{x:.3f}:{y:.3f}' for size, x, y in black(live, small)]
@@ -88,12 +93,17 @@ def board(site, base):
     lines.append('water    '+('ok' if wet == bool(scene.get('water')) else
                              f'the model has {"some" if wet else "none"}, the catalog says otherwise: set "water" and hasWater, then masks.py {site}'))
     save(sheet, 'reports', f'{site}.jpg')
-    return lines
+    return lines, samples
 
 
 def inspect(job):
     """One part of the report, in a process of its own."""
-    name, site, base = job
+    name, site, base, folder = job
+    with review_output(folder):
+        return check(name, site, base)
+
+
+def check(name, site, base):
     try:
         if name == 'board':
             return board(site, base)
@@ -105,15 +115,34 @@ def inspect(job):
             # Its smaller spots, and faces seen from the back, hardly ever show on a phone.
             look = partial(look, least=120, reasons=('plane', 'void'))
         return [f'{name:8} {line}' for line in look(site, base)]
-    except Exception as error:
-        return [f'{name:8} {type(error).__name__}: {error}'[:300]]
+    except (Exception, SystemExit) as error:
+        lines = [f'{name:8} {type(error).__name__}: {error}'[:300]]
+        return (lines, {}) if name == 'board' else lines
+
+
+def evaluate(site, base, quick=False, *, reference=None, folder=None):
+    """One pass serves the existing text report, the board and the machine-readable verdict."""
+    before = stamps(site, base)
+    names = ('board', 'lasttab', *(() if quick else CHECKS))
+    parts = each(inspect, [(name, site, base, folder) for name in names], 5)
+    lines, samples = next(parts)
+    for part in parts:
+        lines.extend(part)
+    where = {STAGE: 'on the stage', ROOT: 'published'}.get(base, base)
+    text = '\n'.join([f'{site}: {where}', *('  '+line for line in lines)])+'\n'
+    if reference is None and base != ROOT:
+        reference = ROOT
+    result = assess(site, base, reference, 'quick' if quick else 'full', lines, samples)
+    with review_output(folder):
+        report_file = out('reports', f'{site}.txt')
+        result['report'] = str(report_file.relative_to(ROOT).as_posix())
+        record(result, base, before)
+        replace_text(report_file, text)
+    return text, result
 
 
 def report(site, base, quick=False):
-    parts = each(inspect, [(name, site, base) for name in ('board', 'lasttab', *(() if quick else CHECKS))], 5)
-    where = {STAGE: 'on the stage', ROOT: 'published'}.get(base, base)
-    text = '\n'.join([f'{site}: {where}', *('  '+line for lines in parts for line in lines)])+'\n'
-    out('reports', f'{site}.txt').write_text(text)
+    text, _ = evaluate(site, base, quick)
     return text
 
 

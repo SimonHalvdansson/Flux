@@ -356,10 +356,13 @@ def pitch(p,w,L,eave,rise,tile,curved):
     shape=[(eave+rise*j/steps,.5*w*profile(j/steps,curved)+.071)
            for j in range(steps+1)]
     for s in (-1,1):
-        for (z,x),(Z,X) in zip(shape,shape[1:]):
-            points=[(s*x,z-.124),(s*(x+.104),z+.031),
-                    (s*(X+.037),Z+.069),(s*X,Z-.104)]
-            polygon(p,points if s>0 else points[::-1],-.173,L+.317,tile)
+        # Run one fascia up each side. Separate slabs used to share a
+        # narrow triangle at the end of every course on the curved roof.
+        points=[(s*shape[0][1],eave-.124)]
+        points.extend((s*(x+.104-.067*j/steps),z+.031+.038*j/steps)
+                      for j,(z,x) in enumerate(shape))
+        points.extend((s*x,z-.104) for z,x in reversed(shape[1:]))
+        polygon(p,points if s>0 else points[::-1],-.173,L+.317,tile)
         # Eaves with a continuous fascia, iron gutter and a downpipe.
         a=s*(w*.5+.117)
         panel(p,a, L*.5,eave-.166,.107,L+.353,.184,'Walnut')
@@ -693,7 +696,7 @@ def cable(t):
 
 p=city_parts()
 for i in range(24):
-    rail(p,*cable(i/12-1),*cable((i+1)/12-1),.017,'Balance',5)
+    rail(p,*cable(i/12-1),*cable((i+1)/12-1),.023,'Balance',5)
 for s in (-1,1):
     x,y,z=cable(s)
     lathe(p,x,y,[(quay,.167),(quay+.314,.117),(z-.314,.051),(z,.061)],'Pitch',7)
@@ -730,8 +733,8 @@ p.tube((1.514,-.211,.413),(1.694,-.211,.384),.059,'Leaf gold',.004,n=4)
 for s in (-1,1):
     p.add([(-1.504,-.211,.856),(-1.584,-.211,.856+s*.086),
            (-1.414,-.211,.841+s*.069),(-1.351,-.211,.829)],[(0,1,2,3)],bronze)
-draw(p,'Brda • krok nad wodą',*cable(-.051))
-flood('Brda • figura',xyz(*site(wire-.911,middle-2.114,3.113)),9.347,.541,
+draw(p,'Brda • krok nad wodą',*cable(-.051)).scale=(1.19,)*3
+flood('Brda • figura',xyz(*site(wire-.911,middle-2.114,3.113)),12.671,.541,
       'ffb766',xyz(*site(wire,middle-.691,3.153)))
 
 # The companion swallow on the high side of the rope.
@@ -1702,7 +1705,15 @@ group('22  •  Tramwaj wodny')
 surface('Solar cell','344372',.344,.736,('152036',(3.741,2.714,1.771),.011))
 surface('Sunflowers','ffd257',.371,.231,('db8917',(1.173,3.471,.841),.017))
 surface('Fenders','195391',.617,texture=('143674',(1.371,1.417,.931),.014))
-surface('Saloon','6193ac',.327,.674,('163145',(.717,1.417,.371),.011))
+saloon=surface('Saloon','6193ac',.327,.573,('163145',(.717,1.417,.371),.011))
+window_light=saloon.node_tree.nodes['Principled BSDF']
+window_light.inputs['Emission Color'].default_value=color('ffc66d')
+for frame,phase in moments:
+    key(window_light.inputs['Emission Strength'],'default_value',
+        lighting[phase][-1]*dict(day=.0,evening=.36,night=1.42,dusk=1.19,dawn=.63)[phase],frame)
+surface('Port lamp','ff5137',.273,glow=3.2)
+surface('Starboard lamp','23d783',.273,glow=3.2)
+tram_at=(3.121,-13.306,-.262)
 p=city_parts()
 for z,Z,l,L,w,W,m in [(-.214,.083,2.331,2.581,.634,.743,'Pitch'),
                       (.077,.337,2.581,2.741,.741,.771,'Boat white'),
@@ -1720,14 +1731,23 @@ for s in (-1,1):
         x=i*.547
         panel(p,x,s*.691,.496,.049,.066,.524,'Boat white')
         if i%2==0:
-            p.tube((x,s*.769,.413),(x+.031,s*.823,.116),.069,'Fenders',.084,n=7)
+            p.tube((x,s*.742,.509),(x,s*.829,.347),.021,'Rigging',n=4)
+            p.tube((x,s*.829,.371),(x+.031,s*.862,.124),.089,'Fenders',.094,n=7)
+            oval(p,x,s*.836,.37,.083,.081,.086,'Fenders',7)
+            oval(p,x+.031,s*.862,.139,.086,.079,.083,'Fenders',7)
         if i<4 and i%3:
             shade=visitors[(i+4+3*s)%len(visitors)]
-            panel(p,x+.261,s*.711,.496,.241,.033,.114,shade)
-            oval(p,x+.276,s*.719,.653,.057,.023,.067,'Mullion',7)
+            oval(p,x+.262,s*.698,.547,.138,.037,.109,shade,7)
+            oval(p,x+.276,s*.714,.706,.067,.043,.084,'cc8c65',7)
+            oval(p,x+.265,s*.714,.758,.074,.047,.056,'Walnut' if i%2 else 'Pitch',7)
     panel(p,0,s*.714,.911,4.341,.083,.059,'Sunflowers')
     rail(p,-2.516,s*.714,.537,2.516,s*.714,.537,.027,'Boat white')
     buoy(p,s*1.393,-.767,.507,.133)
+    panel(p,0,s*.746,.838,4.341,.026,.029,'Bridge strip')
+    panel(p,.0,s*.769,.228,4.716,.031,.085,'Sunflowers')
+    panel(p,1.977,s*.801,.989,.19,.091,.079,'Port lamp' if s>0 else 'Starboard lamp')
+    rail(p,2.511,.611*s,.431,2.511,.611*s,.599,.023,'Railing')
+    oval(p,2.511,.611*s,.618,.064,.064,.056,'Wall lamp',7)
 panel(p,0,0,.954,4.943,1.577,.063,'Boat white')
 for j in range(4):
     y=(j-1.5)*.373
@@ -1737,15 +1757,37 @@ for j in range(4):
         panel(p,x,y,1.017,.457,.354,z-1.017,'Solar cell')
         panel(p,x,y,z,.011,.357,.004,'Seams')
 p.vertical(2.647,0,.384,.927,.017,'Wrought iron',n=6)
-draw(p,'Brda • Słonecznik',-15.741,-8.313,0,.147)
-tricolour('Słonecznik • bandera',*site(*move(-15.741,-8.313,.147,2.647,0),.919),
-          .316,['Boat white','Madder'],axis+.171)
+panel(p,-1.926,0,1.131,.286,.236,.074,'Boat white')
+p.vertical(-1.926,0,1.083,1.513,.019,'Railing',n=5)
+panel(p,-1.926,0,1.452,.056,.476,.047,'Boat white')
+oval(p,-1.926,0,1.546,.043,.041,.051,'Wall lamp',6)
+# Broken wakes, narrow and brightest where they peel off the bow. The
+# outer ripples keep clear of the pair of mallards along the quay.
+froth=Random(72)
+for s in (-1,1):
+    for i in range(107):
+        t=froth.random()
+        u=2.511-7.738*t
+        v=s*(.777+t*.83+froth.uniform(-.12,.22)*(.31+1.43*t))
+        a,b=froth.uniform(.087,.383),froth.uniform(.011,.065)
+        p.face([(u-a,v+.109*a*s,.031),(u-.31*a,v-b,.038),(u+a,v-.11*a*s,.029),(u,v+b,.041)],
+               froth.choice(('95c6c1','a3d6d4','6ba4a7','e3efdc') if t<.37 else ('7da9a7','589699','a4c7c6')))
+        if i<32:
+            x=froth.uniform(-5.117,-2.663)
+            y=s*froth.uniform(.077,.66)
+            p.face([(x-.253,y,.036),(x,y-.037,.027),(x+.187,y,.03),(x,y+.061,.04)],'7faeaa')
+draw(p,'Brda • Słonecznik',*tram_at[:2],0,tram_at[2])
+tricolour('Słonecznik • bandera',*site(*move(*tram_at,2.647,0),.919),
+          .316,['Boat white','Madder'],axis+tram_at[2])
+for u in (-1.816,1.921):
+    flood('Słonecznik • pokład',xyz(*site(*move(*tram_at,u,-1.199),.73)),1.517,.223,'ffcd8c',
+          xyz(*site(*move(*tram_at,u,-.647),.254)))
 
 
 group('23  •  Kaczki')
 for u,v,a,drake in [(26.311,-15.488,.641,True),(25.633,-15.843,.476,False),
-                    (24.941,-15.587,.479,False),(-.377,-14.143,-.741,True),
-                    (.294,-13.441,-.417,False)]:
+                    (24.941,-15.587,.479,False),(-1.413,-15.843,-.741,True),
+                    (-.911,-16.301,-.417,False)]:
     p=city_parts()
     body='f6eee1' if drake else 'c18a56'
     head='20523d' if drake else '614533'

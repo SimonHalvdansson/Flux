@@ -46,7 +46,7 @@ Keep in mind:
 * Google Play takes at most **100 packs** in one bundle. Put new cities into the pack of their region first.
 * A pack arrives as a whole. Stay below about 40 MB, or a single city becomes a long wait.
 * Moving a scene to another pack makes users who had it download it again.
-* The app itself should stay small. Every scene in it costs 5 to 10 MB for everybody. Google warns users on mobile data above 200 MB; today the app is about 280 MB, most of it the energy scenes (110 MB), the houses (88 MB) and the 8 cities (51 MB).
+* Keep the base app small. Each included scene costs 2 to 12 MB on every phone. The [31 December release APK](../docs/scenes/log.md#24-scenes-revisited) measured 256.44 MB on disk. The energy scenes use 101 MB, the houses 74 MB, the 8 cities 49 MB and the previews 28 MB. Play download sizes vary by device.
 
 `ScenePacksTest` checks the table, the folders, the previews and these limits.
 

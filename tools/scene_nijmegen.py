@@ -23,6 +23,7 @@ sc['orbit_target'] = tuple(xyz(0.,0.,target))
 import backdrop as bd  # reads the camera above
 from city_kit import city_bond, city_pantiles, city_parts
 from civic import arch, archivolt, lathe, polygon, rings, saloon, strollers, tricolour
+from dutch_gables import gabled_roof
 from hillside import TreeSpan, color, foliage, key, moments
 
 lot, lens = Random(1936), bd.Lens()
@@ -689,7 +690,11 @@ def barbarossa(p, x, d, z):
 p = city_parts()
 q = aan_kade(p)
 stadsmuur(q,-.4,1.15,1.46,-.8,.5,.22,4)
-stadsmuur(q,1.6,3.32,1.46,-.8,.34,.22,0)
+stadsmuur(q,1.6,3.423,1.46,-.8,.34,.22,0)
+# Turn the brickwork into the slope alongside the first café. From upstream
+# the gap between the bastion and the corner of the gable is in full view.
+q.block(3.333,1.993,-.211,.228,.882,1.28,'Stadsmuur')
+q.block(3.333,1.997,.456,.271,.947,.076,'Hardsteen')
 q.block(-.4,3.,0.,.24,3.1,2.4,'Graniet')          # the wing wall beside the abutment
 q.block(-.4,3.,1.22,.32,3.2,.06,'Hardsteen')
 lathe(q,2.5,1.5,[(-.8,.68),(.36,.62)],'Stadsmuur',18)                      # the old bastion with the glass pavilion on top of it
@@ -841,33 +846,6 @@ daken = ('Pannen','Pannen donker','Pannen zwart','Pannen','Leien','Pannen oud')
 doek = ('c8392c','2f6f8f','3f8f6a','d9a441','8f2f28','35506b')
 
 
-def spiegel(rechts):
-    """Close the right half of a gable, given from the foot to the top, into a full outline."""
-    return [(-rechts[0][0],rechts[0][1]),*rechts,*((-u,h) for u,h in rechts[:0:-1])]
-
-
-def topgevel(q, soort, w, z, rise, y, dik, muur, dek):
-    """Stepped, bell-shaped and spout gables. y is the front, z the eaves."""
-    a = w/2
-    if soort == 'trap':
-        n = 5 if w > 1.8 else 4
-        s = a/n
-        polygon(q,spiegel([(a-s*k,z+rise*(k+t)/n+(.06 if t else .06*(k > 0))) for k in range(n) for t in (0,1)]),y,dik,muur)
-        for k in range(n):
-            for t in (-1,1) if k < n-1 else (0,):
-                q.block(t*(a-s*(k+.5)),y+dik/2,z+rise*(k+1)/n+.08,(s if t else 2*s)+.05,dik+.06,.04,dek)
-        return
-    if soort == 'klok':
-        r = [(a,z),(a,z+.1*rise),(.9*a,z+.2*rise),(.7*a,z+.34*rise),(.52*a,z+.55*rise),(.42*a,z+.8*rise),(.42*a,z+.92*rise),(.2*a,z+1.06*rise)]
-    else:
-        r = [(a,z),(a,z+.1*rise),(.2*a,z+.9*rise),(.2*a,z+1.12*rise)]
-    polygon(q,spiegel(r),y,dik,muur)
-    for (u,h),(U,H) in zip(r[1:],r[2:]):
-        for t in (-1,1):
-            q.tube((t*u,y,h),(t*U,y,H),.03,dek,n=4)
-    q.block(0,y+dik/2,r[-1][1],2*r[-1][0]+.08,dik+.06,.045,dek)
-
-
 def dakkapel(q, u, v0, t, h, k, w, f, muur, dak):
     """A dormer t metres up a roof of pitch k that starts at v0 and the height h."""
     v, z = v0+t, h+k*t
@@ -937,9 +915,7 @@ def huis(p, x, d, z, turn, w, l, h, lagen, muur, dak, stijl='trap', rise=None, *
     k = 0.
     if stijl in ('trap','klok','tuit'):
         rise = rise or .74*w
-        zadel(q,0,.06,w,l-.24,h,rise,dak,None,.04)
-        for y in (-b,b-.16):
-            topgevel(q,stijl,w,h,rise,y,.16,muur,lijst)
+        gabled_roof(q,stijl,w,l,h,rise,dak,muur,lijst)
         for u,v in ((-.18*w,.12),(.18*w,.12),(0,.5)):
             raam(q,u,-b,h+v*rise,.24*s,.4*s,lijst,fijn)
     elif stijl == 'lijst':                # the ridge along the street
@@ -1779,33 +1755,53 @@ def meeuw(p, x, d, z, turn, k=1.):
             q.face(v[::s],'d9dee2')
 
 
+def vierdaagse(q):
+    """Day one, following the route away from town. Teams spread out on the closed roadway."""
+    keuze = Random(1607)
+    # Start each party with a colour bearer. The large gaps between teams
+    # are deliberate so the cream handrails stay legible against the road.
+    groepen = (
+        (-24.,6,'348e96'), (-20.,7,'f3ba48'), (-15.7,6,'488aca'), (-12.,7,'b54939'),
+        (-8.2,6,'217bc6'), (-4.5,8,'e77732'), (-.7,6,'3b96be'), (2.5,7,'247a61'),
+        (6.4,8,'296ab3'), (10.3,6,'e87533'), (13.9,7,'3192bb'), (17.8,5,'dc4c3c'), (21.,6,'4289bf'))
+    for i,(begin,n,kleur) in enumerate(groepen):
+        for rij in range(n):
+            for j in range(4):
+                drager = rij == 0 and j == 1
+                if not drager and keuze.random() < .24:
+                    continue
+                u = begin+rij*.427+keuze.uniform(-.09,.09)
+                v = (j-1.5)*.319+keuze.uniform(-.054,.054)
+                h = keuze.uniform(.336,.426)
+                pas = keuze.choice((-1,1))*keuze.uniform(.032,.074)
+                jas = keuze.choice((kleur,kleur,kleur,'f0efe5','313e56'))
+                for s in (-1,1):
+                    q.tube((u+s*pas,v+s*.036,DEK),(u,v+s*.026,DEK+h*.48),.021,'354052',n=4)
+                q.vertical(u,v,DEK+h*.41,DEK+h*.81,.047,jas,.065,n=5)
+                q.vertical(u-.016,v,DEK+h*.8,DEK+h,.041,keuze.choice(('bc8059','dba57a','795039')),n=5)
+                q.vertical(u-.014,v,DEK+h*.94,DEK+h*1.05,.054,keuze.choice(('Wit','343137',kleur)),.032,n=5)
+                if keuze.random()<.45:
+                    q.block(u+.064,v,DEK+h*.63,.069,.103,.119,keuze.choice(('465253','cf6628','264569')))
+                if drager:
+                    q.tube((u,v-.04,DEK+h*.74),(u-.09,v-.064,DEK+.24),.021,jas,n=4)
+                    q.tube((u-.06,v-.06,DEK+.18),(u-.1,v-.06,DEK+.99),.014,'Wit',n=4)
+                    tricolour('Vaandel',*q.punt(u-.1,v-.06,DEK+.97),.59,
+                              ('2065ab','fcfaf1',kleur) if i%3 else ('b3282d','f4f1ea','24458c'),.22)
+                elif j == 0 and rij%2 == 1:
+                    q.block(u-.029,v-.054,DEK+h*.68,.039,.019,.034,'Booglamp')
+        if i in (4,6,8,10,11):
+            lichten.append((q.punt(begin+.84,-.4,DEK+.92),20.))
+
+
 r = Random(1589)
 brug = Vak(None,*NOORD,0.,KOERS)
 p = city_parts()
-q = Vak(p,*NOORD,0.,KOERS)
-for u,v,m in ((-24.,-.55,'2f6f8f'),(3.4,.37,'e2ad55')):       # a truck and a bus of the town
-    s = 1 if v < 0 else -1
-    f = Vak(q,u,v if m != '2f6f8f' else -.37,DEK,0. if s > 0 else pi)
-    if m == 'e2ad55':
-        f.block(0,0,.3,1.9,.36,.44,m)
-        f.block(0,0,.36,1.86,.375,.19,'smoke')
-        f.block(-.02,0,.36,1.92,.3,.17,'honey')
-        f.block(0,0,.535,1.86,.34,.04,'Wit')
-    else:
-        f.block(-.16,0,.36,1.3,.38,.5,'e6e3da')
-        f.block(.68,0,.28,.32,.36,.36,m)
-        f.block(.8,0,.35,.1,.33,.14,'smoke')
-    for a in (-.62,-.42,.62):
-        for w in (-1,1):
-            f.tube((a,w*.13,.09),(a,w*.185,.09),.09,'iron',n=9)
-p.draw('Bus',0,0,0)
+vierdaagse(Vak(p,*NOORD,0.,KOERS))
+p.draw('Vierdaagse',0,0,0)
 for a,o,m in ((.3,-.37,'e9e6df'),(.62,.37,'35557a')):
     x, d, u, v = oprit[int(a*len(oprit))]
     saloon('Auto',x-v*o,d+u*o,op_weg(x-v*o,d+u*o)+.012,.78,atan2(v,u)+(pi if o > 0 else 0.),m)
-for u,v,m in ((-19.,.37,'e9e6df'),(-15.2,-.37,'b8403a'),(-10.6,.37,'35557a'),(-7.4,-.37,'e9e6df'),(-3.6,.37,'3c3f45'),(.6,-.37,'5d7f5a'),(6.4,.37,'b8403a'),(8.6,-.37,'d9d6cf'),(11.4,-.37,'35557a'),
-              (12.8,.37,'e9e6df'),(16.6,-.37,'c9b48a'),(18.4,.37,'3c3f45'),(21.6,-.37,'b8403a')):
-    x, d, _ = brug.punt(u,v)
-    saloon('Auto',x,d,DEK+.004,.78,KOERS+(0. if v < 0 else pi),m)
+
 for s,o,m,k in ((6.2,.88,'35557a',0.),(9.,.88,'e9e6df',0.),(14.6,.88,'b8403a',pi),(19.4,.88,'3c3f45',0.),(26.,.88,'c9b48a',pi)):
     saloon('Auto',*kade(s,o),KADE+.018,.78,GEVEL+k,m)
 strollers('Op de Waalbrug',14,[(*brug.punt(u,-1.13)[:2],DEK+.02,n) for u,n in ((-17.,2),(-9.4,1),(-4.8,2),(.4,1),(3.8,2),(7.6,3),(10.4,1),(14.2,2),(18.6,2),(21.8,1))],kleding,.34)

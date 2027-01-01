@@ -365,10 +365,10 @@ def terreno():
 def cantos():
     """A meadow just below the first fields of the kit, where the tilted phone looks past their outer corner."""
     v, f = [], []
-    for xs in (np.linspace(-37.,-20.,12),np.linspace(20.,37.,12)):
+    for xs in (np.linspace(-37.,-12.,17),np.linspace(20.,37.,12)):
         k = len(v)
         v += [xyz(x,fim(x)+o,z) for x in xs.tolist() for o,z in ((-.4,.27),(.5,.17),(4.,.16),(10.,.16))]
-        f += [(k+4*i+j,k+4*i+4+j,k+4*i+5+j,k+4*i+1+j) for i in range(11) for j in range(3)]
+        f += [(k+4*i+j,k+4*i+4+j,k+4*i+5+j,k+4*i+1+j) for i in range(len(xs)-1) for j in range(3)]
     mesh('Road bed',v,f,'Relva',True)
 
 
@@ -483,6 +483,26 @@ for s in (-1,0,1):
     frieze(PORTA,.46*s,-.14,[(.86,.16,.1),(1.12,.18,.3)],'Cantaria')
 ameias(PORTA,-.62,.62,-.27,1.6,m,.42,.24,.22,.14)
 polygon(PORTA,[(-.15,.98),(-.13,.8),(0,.67),(.13,.8),(.15,.98)],-.06,.055,'Cantaria clara')   # a plain shield
+
+
+def pendao(q, x, cor):
+    """A festival hanging over the gate tower, with gold selvedges and a pair of chevrons."""
+    q.tube((x-.5,-.64,2.8),(x+.5,-.64,2.8),.029,'Madeira velha',n=7)
+    for s in (-1,1):
+        q.tube((x+s*.47,-.64,2.8),(x+s*.47,-.4,2.8),.027,'Ferro',n=6)
+        q.tube((x+s*.5,-.64,2.8),(x+s*.54,-.64,2.8),.053,'Pano ouro',n=8)
+    for a,b,m in ((0.,.28,cor),(.28,.36,'ouro'),(.36,.49,cor),(.49,.57,'ouro'),(.57,1.,cor)):
+        for u,v in zip((-.4,-.34,-.16,0.,.16,.34),(-.34,-.16,0.,.16,.34,.4)):
+            pts = []
+            for r,t in ((u,b),(v,b),(v,a),(u,a)):
+                point = 1.-abs(r)/.4
+                drop = t*1.86+min(t/.28,1.)*.25*point
+                pts.append((x+r,-.64-(.056+.035*cos(17*r))*sin(t*pi)-.07*t*t,2.8-drop))
+            q.face(pts,'Veste '+('ouro' if abs(u+v) > .7 else m))
+
+
+for s,cor in ((-1,'rubro'),(1,'azul')):
+    pendao(PORTA,s*l/2,cor)
 R.face([(x,d,.0) for x,d in ((-5.9,4.),(-2.7,1.),(0.,.1),(2.6,.4),(4.1,3.9),(3.9,9.2),(-.4,12.3),(-5.7,10.))],'Saibro')
 
 # The keep: an almost square block, four corner turrets under steep stone cones.
@@ -523,7 +543,7 @@ for i,j in ((-1,-1),(1,-1),(1,1),(-1,1)):
     lathe(g,0,0,[(H+.78,.68),(H+1.1,.68),(H+1.14,.75),(H+1.22,.75),(H+1.26,.67),(H+2.3,.35),(H+3.38,.045)],'Coruchéu',16,pi/16)
     lathe(g,0,0,[(H+3.34,.05),(H+3.4,.1),(H+3.48,.11),(H+3.56,.08),(H+3.62,.015)],'Cantaria clara',8)
     PONTAS.append(g.ponto(0,0,H+3.6))
-K.face([(-W/2+.3,-L/2+.3,H-.19),(W/2-.3,-L/2+.3,H-.19),(W/2-.3,L/2-.3,H-.19),(-W/2+.3,L/2-.3,H-.19)],'Lajedo')
+K.face([(-W/2+.03,-L/2+.03,H-.19),(W/2-.03,-L/2+.03,H-.19),(W/2-.03,L/2-.03,H-.19),(-W/2+.03,L/2-.03,H-.19)],'Lajedo')
 MASTRO = K.ponto(-.1,.2,H-.2)
 K.tube((-.1,.2,H-.3),(-.1,.2,H+3.7),.035,'Madeira clara',.024,8)
 lathe(K,-.1,.2,[(H+3.68,.02),(H+3.73,.06),(H+3.8,.05),(H+3.84,.01)],'Pano ouro',7)
@@ -792,8 +812,8 @@ for k,f,span,y in lados(q,3.9,4.):
             janela(f,u,y,.34,.26,.5)
         for i in range(4):                                        # the arcade of the ground floor
             u = (i-1.5)*.88
-            polygon(f,[(u-.34,w0),(u+.34,w0),(u+.34,-.56)]+[(u+.34*cos(a),-.56+.34*sin(a)) for a in np.linspace(.25,pi-.25,8)]+[(u-.34,-.56)],y-.04,.04,'Cantaria clara')
-            polygon(f,[(u-.26,w0),(u+.26,w0),(u+.26,-.58)]+[(u+.26*cos(a),-.58+.27*sin(a)) for a in np.linspace(.25,pi-.25,8)]+[(u-.26,-.58)],y-.046,.04,'Interior')
+            polygon(f,[(u-.34,w0),(u+.34,w0),(u+.34,-.56)]+[(u+.34*cos(a),-.56+.34*sin(a)) for a in np.linspace(.25,pi-.25,8)]+[(u-.34,-.56)],y-.06,.052,'Cantaria clara')
+            polygon(f,[(u-.26,w0),(u+.26,w0),(u+.26,-.58)]+[(u+.26*cos(a),-.58+.27*sin(a)) for a in np.linspace(.25,pi-.25,8)]+[(u-.26,-.58)],y-.075,.04,'Interior')
 pronto(b,'Igreja matriz')
 livre.reserve(IGREJA[0]+.9,IGREJA[1],9.,11.,0.,fixed=True)
 
@@ -1618,6 +1638,22 @@ for i,t in ((0,.3),(1,.5),(4,.4),(3,.55)):
 for u,v,w in ((-1.5,-3.2,.0),(1.6,-3.25,.0),(.3,-3.4,.0),(-.5,-4.9,meio_igreja),(1.4,-5.,meio_igreja),(.2,-2.85,.0)):
     x, d, z = I.ponto(u,v,w)
     alguem(x,d,sorte.uniform(0,tau),z)
+# Two heralds on the gate towers. The long bells flare just over the parapet.
+for s,cor in ((-1,'rubro'),(1,'azul')):
+    x,d,z = PORTA.ponto(s*1.325,-.075,2.75)
+    q = Peca(GENTE[1],x,d,z,-1.44+.55*s,.39)
+    figura(q,'Veste '+cor,'Veste creme',maos=((.31,-.02,1.62),(.55,.02,1.7)),chapeu='Veste ouro',passo=.17)
+    q.tube((.08,0,1.59),(1.27,0,1.89),.031,'Pano ouro',.064,n=6)
+    q.tube((1.24,0,1.88),(1.54,0,1.96),.062,'Pano ouro',.19,n=9)
+    q.tube((1.53,0,1.96),(1.55,0,1.968),.128,'Interior',n=9)
+    q.face([(.72,-.014,1.74),(.72,-.014,1.21),(.92,-.014,1.08),(1.12,-.014,1.31),(1.12,-.014,1.84)],'Veste '+cor)
+    brazier = Peca(GENTE[1],*PORTA.ponto(s*1.84,-.323,2.75))
+    tocheiro(brazier,0,0,0,1.37)
+    luzes.append(('Arauto',brazier.ponto(-.13*s,-.18,.7),4.8,.087,'ffc170'))
+    g = Peca(GENTE[1],*PORTA.ponto(s*.582,-.14,.05))
+    g.tube((0,.144,0),(0,0,.12),.031,'Ferro',n=5)
+    tocheiro(g,0,0,0,.77)
+    luzes.append(('Porta • Facho',g.ponto(0,-.13,.33),6.,.086,'ffab56'))
 for i,q in enumerate(GENTE):
     pronto(q,'Festa • gente '+str(i))
 print('GENTE',quantos[0],flush=True)

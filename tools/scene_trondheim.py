@@ -92,8 +92,8 @@ def tide(i,j):
 grid_mesh('Nidelva',102,665,tide,'Fjord')
 stain('Pitch tar','60524a','281f20')
 stain('Tide mark','393234','171619')
-stain('Gate red','b82b20','831715')
-stain('Gate cap','de4e2a','a32317')
+stain('Gate red','cc3927','8c201b')
+stain('Gate cap','ec6240','ae2e1f')
 stain('Oxide primer','771816','511111')
 stain('Railing','433c3a','211f23')
 stain('Footway','b69977','715748',(6,.41,4))
@@ -101,6 +101,8 @@ stain('Deck end','92684b','523626',(.42,7,5))
 stain('Caulk','716457','524137')
 surface('Portal lantern','ffcd75',.28,.14,glow=7.6)
 surface('Brass acorn','d49a42',.32,.54)
+surface('Rescue orange','ff531b',.48,glow=.094)
+surface('Reflector','fff2d7',.43,glow=.17)
 city_bond(surface('Pier granite','aba295',texture=('6a6460',(2.4,2,.91),.021)),True)
 surface('Cut granite','dbccaf',texture=('998877',(2,4,5),.013))
 surface('Wet stone','635a56',texture=('3b3740',(3,3,.84),.039))
@@ -185,8 +187,27 @@ def portal(a):
     p.vertical(0,-.26,5.78,6.28,.045,'iron',n=8)
     lantern(p,0,-.26,5.41,.296)
     p.draw('Lykkens Portal',*river(0,a),0,angle,.011)
-    lamp('Gate lantern',point(0,a-.6,5.28),52,.51,'ffc471')
-    lamp('Carved timber',point(-.8,a-2.29,5.64),59,2.43,'ffb961',point(.24,a,6.91))
+    lamp('Gate lantern',point(0,a-.6,5.28),79,.51,'ffc471')
+    lamp('Carved timber',point(.96,a-2.29,5.64),91,2.33,'ffb961',point(.24,a,6.91))
+    lamp('Gate post',point(3.62,a-1.94,3.98),48,1.64,'ffcd85',point(2.65,a,5.14))
+
+
+def lifebuoy(p,a):
+    # Hang the ring outside the rail. Two bent steel arms sit behind it.
+    z=deck+.532
+    for sign in (-1,1):
+        y=a+sign*.19
+        p.block(3.061,y,z+.058,.115,.044,.701,'iron')
+        p.block(3.148,y,z-.282,.254,.05,.059,'iron')
+    def rim(t,r):
+        return 3.196,a+r*cos(t),z+r*sin(t)
+    for j in range(24):
+        t,u=j*pi/12,(j+1)*pi/12
+        p.tube(rim(t,.349),rim(u,.349),.088,
+               'Reflector' if (j+1)%6<2 else 'Rescue orange',n=7)
+        p.tube(rim(t,.461),rim(u,.461),.015,'Reflector',n=4)
+        if j%6==0:
+            p.tube(rim(t,.392),rim(t,.461),.027,'Reflector',n=4)
 
 
 def bridge():
@@ -226,6 +247,8 @@ def bridge():
                 beam(p,k+s*.44,1.028,k+s*2.26,1.963,x-.349*side,.142,.234,'Gate red',True)
         for b in (-2.72,-.98,.98,2.72):
             p.block(b,(a+u)/2,1.941,.266,u-a,.236,'Pitch tar')
+    for a in (-32.211,-21.143,-11.38):
+        lifebuoy(p,a)
     p.draw('Bakklandet footbridge',*river(0,0),0,angle)
     for a in spans[1:-1]:
         p=city_parts()
@@ -242,6 +265,9 @@ def bridge():
             for z in (.372,1.13):
                 p.block(x+s*(.11-.1*z),0,z,.065,1.618,.089,'iron')
         p.draw('Granite cutwater',*river(0,a),0,angle,.009)
+        if a in gates:
+            # Small shielded lights on the inner edge of the two gates.
+            lamp('Cutwater',point(3.08,a+1.49,1.86),8.4,.68,'ffab55',point(3.63,a,.42))
     for a in gates:
         portal(a)
 
@@ -337,7 +363,8 @@ def warehouse(b,a,w,h,r,colour,roof,floors,kind):
         for side in (-1,1):
             for offset in ((.223,.371) if double else (.324,)):
                 glass=prng.choice(glasses)
-                if colour==0 and b>0 and i==1 and side<0:
+                if (colour==0 and b>0 and i==1 and side<0) or (
+                        -29.<b<25. and i and (i+kind+side)%4==0 and offset<.36):
                     glass='honey'
                 pane(p,w*offset*side,z,min(w*(.09 if double else .13),s*.361),
                      s*(.466 if double else .526),glass,trim,2 if detail else 1)
@@ -1010,8 +1037,9 @@ for b in (-15.92,-9.49,-5.363):
 city_rail(*river(-18.338,-.18),*river(-3.452,-.18),1.851,.716,style='iron')
 for b in (-17,-13.18,-8.62,-5.41):
     city_planter(*river(b,.689),1.869,1.576,.519,.404,'Pitch tar',angle)
-for b,a in ((6.61,-2.36),(11.91,-2.12),(22.3,-2.38),(-21.11,-2.65),(-26.71,-2.16)):
-    lamp('Wharf lantern',point(b,a-.32,1.728),8.3,.386,'ffaa52')
+for b,a in ((6.61,-2.36),(11.91,-2.12),(17.15,-3.25),(22.3,-2.38),(-21.11,-2.65),(-26.71,-2.16)):
+    # Pools of reflected light in front of the timber piles.
+    lamp('Wharf lantern',point(b,a-.65,1.914),15.6,.492,'ffae5d')
 
 group('19  •  East bank landing')
 # The bridge meets a small stone abutment. A lower floating jetty lies beside
@@ -2129,6 +2157,14 @@ def landing_stage():
         p.block(u,(w/2+near)/2,z-.05-.005*((i*i+i//3)%3),.258,w/2-near,.09,tones[(i*i+i//2)%3])
     for u0,u1,v in ((0.,l,w/2-.1),(0.,l,.1-w/2),(5.02,l,-2.2)):
         p.block((u0+u1)/2,v,z-.2,u1-u0,.13,.2,'Pitch tar')
+    # A rubbing strake and a pair of tyre fenders protect the faering
+    # alongside. Carry the dark timber down behind the gunwale so the
+    # narrow strip of river under the jetty stays in shadow at full tilt.
+    for i in range(3):
+        p.block(2.52,-.68,.525-.154*i,4.99,.14,.15,'Pitch tar' if i<2 else 'Tide mark')
+    for u in (1.64,4.27):
+        p.ring(u,-.823,.511,.24,'Rubber','Rubber',1,12)
+        p.tube((u,-.83,.744),(u,-.676,z-.012),.017,'Painter',n=5)
     for u,v,h in ((1.1,.86,.12),(1.1,-.86,.12),(3.1,.88,.6),(3.1,-.88,.6),(5.1,.86,.12),(4.9,-2.3,.62),(7.5,.88,.62),(7.5,-2.42,.62)):
         p.vertical(u,v,-.6,z+h,.12,'Pitch tar',.11,8)
         p.vertical(u,v,-.6,.33,.127,'Tide mark',n=8)

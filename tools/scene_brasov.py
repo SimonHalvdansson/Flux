@@ -20,7 +20,7 @@ sc['orbit_target'] = tuple(xyz(0.,0.,target))
 import backdrop as bd  # reads the camera above
 from city_plots import Plots
 from civic import archivolt, frieze, lathe, rings, strollers, tricolour
-from hillside import TreeSpan, color, foliage
+from hillside import TreeSpan, color, foliage, key, moments
 
 plots, paint = Plots(), Random(1477)
 
@@ -37,7 +37,14 @@ for name,tone,shade in (('Piatră neagră','706b65','423f3b'), ('Cioplitură','9
 for name in ('Piatră neagră','Piatră de zid','Piatră turn'):
     city_bond(material(name),course=.155)
 city_paving(material('Caldarâm'),.42,.21,.07)
-surface('Vitraliu','35383f',.62,texture=('1d2026',(3.,3.,3.),.004),glow=.16)
+# The October organ recital. Warm panes with a border of blue glass in the
+# stone tracery, lit from inside as the street lamps come up.
+for name,shade,glow,strength in (('Vitraliu','394c58','ffbd68',.92),('Sticlă albastră','315677','57aada',.75),
+                                 ('Sticlă aurie','94653e','ffb544',1.7),('Sticlă albă','75878c','ffe3ae',1.5)):
+    node = surface(name,shade,.4,texture=('232531',(3.,3.,3.),.003)).node_tree.nodes['Principled BSDF']
+    node.inputs['Emission Color'].default_value = color(glow)
+    for frame,phase in moments:
+        key(node.inputs['Emission Strength'],'default_value',strength*dict(day=0.,evening=.22,dusk=.88,night=1.,dawn=.05)[phase],frame)
 for name,tone,shade in (('Țiglă','a7694c','724739'), ('Țiglă închisă','88553f','5a3a2e'), ('Țiglă deschisă','bb845e','8c5f47'),
                         ('Țiglă veche','977560','675144'), ('Țiglă roșie','a65e44','733f2e'), ('Țiglă arsă','7f5b48','584033'),
                         ('Țiglă neagră','664a40','40302a'), ('Țiglă sfat','704a3e','493129')):
@@ -182,9 +189,26 @@ def fereastra_gotica(f, u, y, z, w, h, lights=3, glass='Vitraliu', m='Cioplitur�
     f.add([(a,y-s,b) for line,s in ((0,0.),(0,.06),(1,.06),(1,0.)) for a,b in lines[line]],
           [(q*n+j,(q+1)*n+j,(q+1)*n+j+1,q*n+j+1) for q in range(3) for j in range(n-1)],m)
     foot = h-.95*w
+    if glass == 'Vitraliu' and foot > .35:
+        # Each lancet has a roundel framed in the blue border, and two
+        # fine saddle bars. The tower's open louvres stay dark.
+        for i in range(lights):
+            axis = u+((i+.5)/lights-.5)*w
+            r = .44*w/lights
+            amber = (i+lights)%2
+            flach(f,axis-r,axis+r,z+.05,z+foot,y-.016,'Sticlă albastră')
+            flach(f,axis-.7*r,axis+.7*r,z+.116,z+foot-.04,y-.020,'Sticlă albă' if amber else glass)
+            mid = z+.54*foot
+            f.face([(axis+r*cos(a*pi/4),y-.024,mid+1.45*r*sin(a*pi/4)) for a in range(8)],
+                   'Sticlă aurie' if amber else 'Sticlă albastră')
+        for height in (.28,.78):
+            f.block(u,y-.033,z+foot*height,w,.015,.017,'Fier')
     for i in range(1,lights):
         f.block(u+(i/lights-.5)*w,y-.026,z+foot/2+.05,.026,.028,foot+.1,m)
     for a,b,r in ((-.24*w,.12*w,.2*w),(.24*w,.12*w,.2*w),(0.,.46*w,.2*w)):
+        if glass == 'Vitraliu':
+            f.face([(u+a+(r-.023)*cos(t*pi/4),y-.019,z+foot+b+(r-.023)*sin(t*pi/4)) for t in range(8)],
+                   'Sticlă albastră' if a else 'Sticlă aurie')
         archivolt(f,u+a,y-.036,z+foot+b,r-.02,r-.02,.022,.024,m,8,0,2*pi)
     f.block(u,y-.04,z-.03,w+.16,.1,.06,m)
 
@@ -1054,7 +1078,7 @@ for i,letter in enumerate('BRASOV'):
         b.face([(x,front,z) for x,z in pts],'Litere')
 bd.put(b,'Literele de pe Tâmpa',0,0,0,haze=.02,paint=True)
 
-for i,h in enumerate(('24402d','30502f','3f6236','557a3d','70913f','8aa552')):
+for i,h in enumerate(('1b392f','2e4c36','3d643a','5a793e','899740','aba144','8f4c26','be602c','d88737','dfa540','edc462')):
     foliage(f'Pădure {i}',h)
 woods = city_parts()
 for _ in range(5300):
@@ -1069,7 +1093,7 @@ for _ in range(5300):
         continue
     side = tampa.slope(u-.35,t)[2]-tampa.slope(u+.35,t)[2]
     tone = 2.1+1.1*side+r.uniform(-1.1,1.1)+.9*sin(1.7*u+7.*t)
-    h = r.uniform(.28,.44)/lens.scale(d)
+    h = r.uniform(.25,.45)/lens.scale(d)
     if sin(2.2*u+1.3)+sin(5*t+.7*u) > .9 or r.random() < .06:
         # Firs between the beeches.
         w, m = .36*h, f'Pădure {max(0,min(3,round(tone-.9)))}'
@@ -1077,7 +1101,11 @@ for _ in range(5300):
         for z0,z1,q_ in ((.05,.72,1.),(.4,1.08,.66)):
             woods.add([(x+q_*w*cos(a+i*pi/3),d+q_*w*sin(a+i*pi/3),z+z0*h) for i in range(6)]+[(x,d,z+z1*h)],[(i,(i+1)%6,6) for i in range(6)],m)
     else:
-        w, m = .42*h, f'Pădure {max(0,min(5,round(tone)))}'
+        # The beeches turn a stand at a time. A few red maples remain in
+        # the cooler gullies, along with the dark spires of the firs.
+        autumn = .85*sin(.72*u+9*t)+.53*sin(2.7*u-8.4*t)+.65*cos(1.35*u+2.6*t)+.46*sin(18*u+53*t)
+        tint = max(6,min(10,round(6.4+.64*tone+.76*sin(1.8*u)))) if autumn>.5 and tone>.35 else max(0,min(5,round(tone)))
+        w, m = .45*h, f'Pădure {tint}'
         a = r.uniform(0,2)
         rows = [[(x+q_*w*cos(a+i*pi/3)*(1.12 if i%2 else .92),d+q_*w*sin(a+i*pi/3),z+t_*h) for i in range(6)] for t_,q_ in ((-.05,.7),(.38,1.),(.78,.72))]
         woods.add(rows[0]+rows[1]+rows[2]+[(x,d,z+h)],[(i+6*j,(i+1)%6+6*j,(i+1)%6+6*j+6,i+6*j+6) for j in (0,1) for i in range(6)]
@@ -1090,6 +1118,8 @@ for i in range(170):
     if sign[0]-.1 < u < sign[1]+.1:
         h *= .6
     a, w, m = r.uniform(0,2), .46*h, f'Pădure {r.choice((1,2,2,3,3,4))}'
+    if sin(.72*u)+.48*sin(2.7*u)+.65*cos(1.35*u) > .64:
+        m = f'Pădure {7+i%4}'
     rows = [[(x+q_*w*cos(a+i_*pi/3),d+q_*w*sin(a+i_*pi/3),z+t_*h) for i_ in range(6)] for t_,q_ in ((-.2,.8),(.36,1.),(.76,.7))]
     woods.add(rows[0]+rows[1]+rows[2]+[(x,d,z+h)],[(i_+6*j,(i_+1)%6+6*j,(i_+1)%6+6*j+6,i_+6*j+6) for j in (0,1) for i_ in range(6)]
               +[(12+i_,12+(i_+1)%6,18) for i_ in range(6)],m)
@@ -1112,9 +1142,10 @@ for s in (-.07,.07):
 for t,s in ((.3,-.07),(.66,.07)):
     x, z = lens.at(rope(t)[0]+s,rope(t)[1],span)
     b.block(x,span-.1,z-.09/k,.03/k,.03/k,.18/k,'Fier')
-    b.block(x,span-.1,z-.28/k,.3/k,.2/k,.24/k,'Cabină')
-    b.block(x,span-.1,z-.25/k,.31/k,.21/k,.1/k,'honey')
-    b.block(x,span-.1,z-.15/k,.33/k,.23/k,.03/k,'Pânză')
+    b.block(x,span-.1,z-.31/k,.412/k,.22/k,.304/k,'Cabină')
+    for col in (-1,0,1):
+        b.block(x+.128*col/k,span-.1-.115/k,z-.26/k,.106/k,.017/k,.132/k,'honey' if col != 1 else 'amber')
+    b.block(x,span-.1,z-.15/k,.43/k,.25/k,.03/k,'Pânză')
 for (u,top),w,h in ((upper,.62,.32),(lower,.72,.36)):
     d = tampa.slope(u,.1 if u > -4. else .95)[1]-.8
     x, z = lens.at(u,top,d)
@@ -1127,9 +1158,10 @@ bd.put(b,'Telecabina Tâmpa',0,0,0,haze=.04,paint=True)
 
 group('17  •  Copaci')
 crowns = Batch([foliage('Frunze '+h,h) for h in
-                ('2c472c','3b5e33','527b39','6f9641','93ab4c','4b6f45','7c9f56','a3b765','c3c979','345a3c','587f3f','213d2c','2d5038','41684a')])
+                ('2c472c','3b5e33','527b39','6f9641','93ab4c','4b6f45','7c9f56','a3b765','c3c979','345a3c','587f3f','213d2c','2d5038','41684a',
+                 '66391f','a64a23','db7829','edaa3c','efc25a','b78d2e','774320','a36f25')])
 twigs, wood = city_parts(), Random(5150)
-linden, beech, birch, maple, fir = (0,1,2,3), (0,1,10,3), (10,3,4,7), (1,2,3,4), (11,12,13,9)
+linden, beech, birch, maple, fir = (0,1,2,3), (0,1,10,3), (20,21,19,18), (14,15,16,17), (11,12,13,9)
 
 
 def sprig(p, r, h, shade, n, leaf=1.):

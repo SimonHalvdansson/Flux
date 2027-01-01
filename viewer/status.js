@@ -45,6 +45,18 @@ function around(time) {
     return (today ? '' : weekday.format(rounded)+' ')+hours.format(rounded);
 }
 const stage = ({stage}) => STAGES[stage] ?? (stage.startsWith('models') ? '3D model, step 3 of 3' : stage);
+const activity = scene => data.queue.activity?.[scene.id];
+const task = work => [work.processor, work.label].filter(Boolean).join(' · ');
+
+function elapsedTime(start) {
+    const seconds = Math.max(0, Math.floor(now-start));
+    return Math.floor(seconds/60)+'m '+String(seconds%60).padStart(2, '0')+'s';
+}
+
+function timerText(node, start) {
+    set(node, 'data-start', start);
+    write(node, start ? elapsedTime(start)+' elapsed' : '');
+}
 
 function make(tag, name, ...children) {
     const node = document.createElement(tag);
@@ -142,6 +154,8 @@ function card(describe) {
 }
 function progress(scene) {
     const note = scene.note || scene.description;
+    const work = activity(scene);
+    if (work) return {note, label: work.steps[work.index], when: task(work)};
     if (scene.state === 'rendering') return {note, when: stage(data.queue.running)};
     if (scene.state === 'encoding') return {note, when: 'Packing the files'};
     if (scene.state === 'review' && scene.result?.ok) return {note, when: 'Rendered '+ago(scene.result.finished)};
@@ -164,8 +178,8 @@ function line(side) {
             point(link, scene, scene.latest);
             image.show(scene.latest);
             write(name, scene.name);
-            write(note, scene.note || scene.description);
-            set(note, 'title', scene.note);
+            write(note, scene.wait || scene.note || scene.description);
+            set(note, 'title', scene.wait || scene.note);
             write(end, side(scene));
             node.classList.toggle('unqueued', scene.state === 'ready');
         }};
@@ -252,7 +266,10 @@ function showNotices() {
     if (trouble) notices.push({id: 'trouble', text: trouble+(data ? ` This is the status from ${hours.format(received)}.` : ' Trying again.')});
     if (waiting && queue.worker === false) notices.push({id: 'worker', urgent: true, text: `The render worker is not running, and ${waiting}. Start it with`, command: 'python tools/scene_queue.py run'});
     else if (waiting && queue.paused) notices.push({id: 'paused', text: `The queue is paused${queue.running ? ' after this scene' : ''}, and ${waiting}. Continue with`, command: 'python tools/scene_queue.py resume'});
-    else if (waiting && queue.full) notices.push({id: 'full', urgent: true, text: `The disk is almost full, and ${waiting}. Rendering needs 5 GB, and ${(queue.free/1024**3).toFixed(1)} GB is free.`});
+    else if (waiting && queue.full) {
+        const needed = (queue.minimumFree ?? 5*1024**3)/1024**3;
+        notices.push({id: 'full', urgent: true, text: `The disk is almost full, and ${waiting}. Rendering needs ${+needed.toFixed(1)} GiB, and ${(queue.free/1024**3).toFixed(1)} GiB is free.`});
+    }
     for (const {name,older} of problems) notices.push({id: name, text: `${name} cannot be read.${older ? ' Showing its last complete version.' : ''}`});
     sync($('#notices'), notices, () => {
         const text = make('span'), command = make('code');
@@ -282,35 +299,106 @@ function showCounts() {
     show('cities', roadmap ? digits.format(counts.covered) : '–', roadmap ? `Of the ${counts.cities} largest` : 'No roadmap yet');
 }
 
+// Each segment is a finished, current or future milestone. Elapsed time
+// alone does not imply a render has completed a particular step.
+function timeline() {
+    const node = make('ol', 'steps');
+    return {node, show(work) {
+        node.hidden = !work;
+        if (!work) return;
+        const items = work.steps.map((label, index) => ({id: index, label, current: work.index, wideReady: work.wideReady}));
+        sync(node, items, () => {
+            const node = make('li');
+            return {node, update(item) {
+                write(node, item.label);
+                const ready = item.label === 'Wide' && item.wideReady;
+                const state = item.id < item.current || ready ? 'Complete' : item.id === item.current ? 'Current' : 'Pending';
+                set(node, 'data-step', state);
+                set(node, 'aria-label', item.label+' · '+state);
+                set(node, 'aria-current', item.id === item.current ? 'step' : null);
+            }};
+        });
+    }};
+}
+
+function parallel() {
+    const image = picture(), name = make('strong'), age = make('small'), step = make('p'), steps = timeline();
+    const link = make('a', '', image.node);
+    const node = make('li', '', link, make('div', 'text', make('div', 'pair', name, age), step, steps.node));
+    return {node, update(scene) {
+        const work = activity(scene);
+        point(link, scene, scene.latest);
+        set(link, 'aria-label', scene.name);
+        image.show(scene.latest);
+        write(name, scene.name);
+        timerText(age, work?.started);
+        write(step, progress(scene).when);
+        steps.show(work);
+    }};
+}
+
+function performanceStats(pending) {
+    const {machine, throughput, average} = data.queue;
+    const items = [];
+    function metric(id, value, tip) { items.push({id, value, tip}); }
+    if (throughput) metric('Recent pace', throughput.toFixed(1)+' scenes/h', 'Based on the latest completed renders');
+    if (pending.at(-1)?.starts && average) {
+        const eta = pending.at(-1).starts+average;
+        metric('Queue left', '≈ '+roughly(eta-now), 'Estimated finish around '+around(eta));
+    }
+    if (Number.isFinite(machine?.cpu)) metric('CPU', machine.cpu+'%', 'Total processor use');
+    if (machine?.ram > 0) metric('RAM free', (machine.free/1024).toFixed(1)+' GiB', 'Available system memory');
+    if (Number.isFinite(machine?.gpu)) metric('GPU', machine.gpu+'%', machine.name+' · whole device');
+    if (machine?.vram > 0) metric('VRAM', (machine.memory/1024).toFixed(1)+' / '+(machine.vram/1024).toFixed(1)+' GiB', machine.name+' · whole device');
+    $('#performance').hidden = !items.length;
+    sync($('#performance'), items, () => {
+        const title = make('small'), value = make('strong'), node = make('li', '', title, value);
+        return {node, update(item) {
+            write(title, item.id);
+            write(value, item.value);
+            set(node, 'title', item.tip);
+        }};
+    });
+}
+
 const job = (() => {
     const image = picture(), state = badge(), name = make('h2'), step = make('p');
     const fill = make('div'), meter = make('div', 'meter', fill), spent = make('span'), left = make('span');
     meter.setAttribute('role', 'progressbar');
     const link = make('a', '', image.node);
-    const text = make('div', 'text', state.node, name, step, meter, make('p', 'times', spent, left));
+    const steps = timeline();
+    const text = make('div', 'text', state.node, name, step, steps.node, meter, make('p', 'times', spent, left));
     $('#job').append(link, text);
     return scene => {
         const {running,average,worker,paused,full: crowded,pending} = data.queue;
-        $('#job').classList.toggle('idle', !running);
-        link.hidden = meter.hidden = spent.hidden = left.hidden = !running;
-        if (!running) {
+        const work = scene && activity(scene);
+        steps.show(work);
+        timerText(spent, work?.started || running?.started);
+        $('#job').classList.toggle('idle', !scene);
+        link.hidden = !scene;
+        meter.hidden = left.hidden = !running;
+        spent.hidden = !running && !work?.started;
+        if (!scene) {
             state.show('held', 'Idle');
             write(name, paused ? 'Queue paused' : !pending.length ? 'Queue empty' :
                 crowded ? 'Waiting for disk space' : worker === false ? 'Waiting for a worker' : 'Starting next scene');
             write(step, worker === false ? 'Render worker stopped' : worker ? 'Render worker running' : '');
             return;
         }
-        const elapsed = Math.max(0, now-running.started), remaining = average && average-elapsed;
         point(link, scene, scene.latest);
         set(link, 'aria-label', scene.name);
         image.show(scene.latest);
-        state.show('rendering');
+        state.show(scene.state, work ? 'Step '+(work.index+1)+' of '+work.steps.length+' · '+work.steps[work.index] : undefined);
         write(name, scene.name);
-        write(step, stage(running));
+        if (!running) {
+            write(step, progress(scene).when);
+            return;
+        }
+        const elapsed = Math.max(0, now-running.started), remaining = average && average-elapsed;
+        write(step, work ? task(work) : stage(running));
         const percent = average ? Math.min(97, Math.round(100*elapsed/average)) : 0;
         set(fill, 'style', `width:${percent}%`);
-        meter.hidden = !average;
-        write(spent, duration(elapsed)+' so far');
+        meter.hidden = !!work || !average;
         write(left, !average ? 'No estimate yet' : remaining > 60 ? `About ${roughly(remaining)} left` :
             elapsed < 1.3*average ? 'Almost done' : 'Longer than usual');
         set(meter, 'aria-label', 'Progress for '+scene.name);
@@ -364,8 +452,23 @@ function render() {
     const recent = (a,b) => (b.updated ?? 0)-(a.updated ?? 0);
     const having = (...states) => states.flatMap(state => scenes.filter(scene => scene.state === state).sort(recent));
     showCounts();
-    job(byId.get(queue.running?.id));
+    const first = queue.running?.id ?? queue.encoding[0];
+    job(byId.get(first));
+    sync($('#parallel'), queue.encoding.filter(id => id !== first).map(id => byId.get(id)), parallel);
     const pending = queue.pending.map(id => byId.get(id));
+    performanceStats(pending);
+    for (const [i, scene] of pending.entries()) {
+        const prep = queue.preparing ?? queue.activity?.[first]?.preparing;
+        const source = prep?.id === scene.id ? (prep.camera === 'both' ? 'Both cameras ready' :
+            prep.camera === 'portrait' ? 'CPU preparing portrait' : 'CPU preparing wide view') :
+            queue.prepared?.includes(scene.id) ? (queue.portraitReady ? 'Both cameras ready' : 'Wide geometry ready') :
+            queue.scripts?.includes(scene.id) ? 'Script ready' : 'Queued';
+        const previous = i ? pending[i-1] : byId.get(queue.running?.id);
+        const reason = queue.paused ? 'Queue paused' : queue.full ? 'Waiting for disk space' :
+            queue.worker === false ? 'Waiting for a worker' : !i && queue.hold ? queue.hold :
+            previous ? 'After '+previous.name : 'Next to start';
+        scene.wait = source+' · '+reason;
+    }
     const arrival = scene => scene.state === 'ready' ? 'Not queued' : scene.starts ? around(scene.starts) : '';
     sync($('#next ol'), pending.slice(0, 4), line(arrival));
     $('#next').hidden = !pending.length;
@@ -415,6 +518,15 @@ function render() {
     showScenes();
     write($('#fresh'), trouble ? '' : 'Updated '+hours.format(received));
 }
+
+// Only the elapsed counters tick between polls. A background tab stays idle.
+setInterval(() => {
+    if (document.hidden || !data || trouble) return;
+    now = data.now+(performance.now()-data.clock)/1000;
+    for (const node of document.querySelectorAll('#work [data-start]')) {
+        write(node, elapsedTime(Number(node.dataset.start))+' elapsed');
+    }
+}, 1000);
 
 async function refresh() {
     clearTimeout(timer);

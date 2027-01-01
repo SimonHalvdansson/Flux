@@ -4,6 +4,7 @@ from random import Random
 
 import numpy as np
 
+from city_kit import city_pantiles
 from country_homes import Frame, finish, haze, leaf
 from hillside import aim_camera, color, focus, foliage, key, moments
 
@@ -60,13 +61,17 @@ cantaria('Muro','b1a48e','887a66','6f6251',.2,xyz(1.,1.,0.))
 for name,tone,shade in (
         ('Cal','f1ebdc','cfc4ae'), ('Crema','eddcb4','c9ae7e'), ('Ocre','e0b46a','b58544'), ('Rosa','e3b7a0','bb8570'),
         ('Celeste','b5cad2','88a3b0'), ('Verdoso','c0c9ae','929d7e'), ('Terra','cc8f6c','9d6347'), ('Gris','c6c6c1','9a9a96'),
-        ('Granito','d6cbb7','ab9d87'), ('Cornixa','a89d89','716858'), ('Sombra','4b443f','2c2826'), ('Tella','c2744d','904c32'), ('Tella vella','ae6b4b','7b4733'),
-        ('Tella clara','cc845b','9d5c3d'), ('Tella parda','9d6c51','704838'), ('Tella vella clara','b87a59','85503a'), ('Tella parda clara','ab7c61','7c5341'), ('Lousado','7f7c80','56555c'), ('Cal afastada','efe6d8','cfc3b2'), ('Crema afastada','e8d5b4','c8af88'),
+        ('Granito','d6cbb7','ab9d87'), ('Cornixa','a89d89','716858'), ('Sombra','4b443f','2c2826'),
+        ('Tella clara','cc845b','9d5c3d'), ('Tella vella clara','b87a59','85503a'), ('Tella parda clara','ab7c61','7c5341'), ('Lousado','7f7c80','56555c'), ('Cal afastada','efe6d8','cfc3b2'), ('Crema afastada','e8d5b4','c8af88'),
         ('Rosa afastada','deb9a6','ba907c'), ('Tella afastada','bb7859','94573f'), ('Batea','5f4d42','3f332d'), ('Lousa','a59a88','7d7262'), ('Lousa clara','c8bca6','a09480'), ('Asfalto','6d6b6e','4b4a4e'),
         ('Peirao','b3a995','877c6a'), ('Formigón','c5c0b5','9a948a'), ('Terraza','b9a58e','8d7a66'), ('Barro','bd7a58','8b5038'),
         ('Zinc','a9b0b1','7d8587'), ('Herba','7c9150','57703c'), ('Monte','5d7844','3f5a34'), ('Area','ead6ac','c8ad7c'),
         ('Rocha','9d9282','6f665b'), ('Casca','7a5f49','50392c'), ('Madeira','8a6246','5c3e2c'), ('Bronce','5b6250','383d33')):
     surface(name,tone,.78,texture=(shade,(2.5,2.8,3.1),.012))
+# Keep the raised hip caps. Bake the small pantiles into the slope, where the
+# phone's depth rounding used to expose dark dots between the overlapping ribs.
+for name,tone,shade in (('Tella','d08560','ab5c3b'), ('Tella vella','be7759','914e36'), ('Tella parda','ad795d','82503c')):
+    city_pantiles(name,tone,shade,rib=.15,course=.091)
 for name,tone in (
         ('Branco','fbf8ef'), ('Vermello','c23a30'), ('Azul','2566a0'), ('Azul claro','6aa3c4'), ('Verde','2f7a5a'), ('Amarelo','f0bb3e'),
         ('Laranxa','e6752f'), ('Mariño','25364d'), ('Porta','5b3c2c'), ('Porta verde','35594a'), ('Pel','d79a70'), ('Pel escura','9a6444'),
@@ -74,6 +79,10 @@ for name,tone in (
     surface(name,tone,.55)
 surface('Ferro','2e3335',.42,.4)
 surface('Inox','c3c9cb',.25,.7)
+surface('Latón','e3a953',.36,.51)
+surface('Marfil','f4e6cc',.45,glow=.42)
+surface('Índigo','244c65',.68,texture=('387894',(8.,2.,3.),.018))
+surface('Patina','45796b',.41,.22,('274049',(3.,7.,5.),.011))
 surface('Aceiro','6f7679',.36,.5)
 surface('Granito negro','2b2c31',.22,.1)
 surface('Cristal','2f4350',.2,.3)
@@ -327,13 +336,13 @@ def spandrel(f, width, head, rise, thickness, mat, top, n=9):
 pairs = {'Tella':'Tella clara','Tella vella':'Tella vella clara','Tella parda':'Tella parda clara'}
 
 
-def roof(f, loop, z, slope, gables=(), mat='Tella', over=.11, step=.15, tiles=True):
+def roof(f, loop, z, slope, gables=(), mat='Tella', over=.11, gable_over=.05):
     """A tiled roof. Every side rises inwards at the same pitch, except the ones listed as gables."""
     lines = sides(loop)
     rising = [i for i in range(len(loop)) if i not in gables]
     wide = [(-1e3,-1e3),(1e3,-1e3),(1e3,1e3),(-1e3,1e3)]
     for i,(u,v,c) in enumerate(lines):
-        wide = half(wide,-u,-v,(over if i in rising else .05)-c)
+        wide = half(wide,-u,-v,(over if i in rising else gable_over)-c)
     for i in rising:
         u, v, c = lines[i]
         part = wide
@@ -351,23 +360,6 @@ def roof(f, loop, z, slope, gables=(), mat='Tella', over=.11, step=.15, tiles=Tr
             t = u*x+v*d-c
             if any(j > i and abs(p*x+q*d-r-t) < 1e-4 and abs(p*a[0]+q*a[1]-r-u*a[0]-v*a[1]+c) < 1e-4 for j,(p,q,r) in enumerate(lines) if j in rising):
                 f.tube((*a,z+slope*(u*a[0]+v*a[1]-c)+.012),(*b,z+slope*(u*b[0]+v*b[1]-c)+.012),.034,pairs.get(mat,mat),n=4)
-        if not tiles:
-            continue
-        # Rows of rounded tiles, each clipped to its slope.
-        along = [x*v-d*u for x,d in part]
-        low, high = min(along), max(along)
-        n = max(1,round((high-low)/step))
-        w, ridge = .3*(high-low)/n, pairs.get(mat,mat)
-        for k in range(n):
-            s, ts = low+(high-low)*(k+.5)/n, []
-            for (a,b),(c1,e) in rims:
-                p, q = a*v-b*u-s, c1*v-e*u-s
-                if p*q < 0:
-                    k1 = p/(p-q)
-                    ts.append(u*(a+k1*(c1-a))+v*(b+k1*(e-b))-c)
-            if len(ts) > 1 and max(ts)-min(ts) > .14:
-                rows = [(v*(s+o)+u*(t+c),v*(t+c)-u*(s+o),z+slope*t+l) for t in (min(ts),max(ts)-.03) for o,l in ((-w,0.),(0.,.032),(w,0.))]
-                f.shape(rows,[(0,1,4,3),(1,2,5,4),(0,2,1)],ridge if k%3 else mat)
 
 
 def gable(lines, rising, a, b):
@@ -595,7 +587,7 @@ def house(f, lot, eave, rng, tone, near, style):
     if flat:
         azotea(f,lot,eave,tone,rng)
     else:
-        roof(f,lot,eave,pitch,gables,rng.choice(style['roofs']),tiles=d > -70. and in_view(x,d,eave,0.))
+        roof(f,lot,eave,pitch,gables,rng.choice(style['roofs']))
     if not in_view(x,d,eave):
         return
     for a,b in zip(lot,lot[1:]+lot[:1]):
@@ -663,13 +655,14 @@ def bell_tower(f, clock):
             g.box(s*.375,-.03,1.82,.17,.06,1.5,'Perpiaño')
         n, face = 18, clock and a in (0,3)
         g.face([(.255*cos(2*pi*i/n),-.05,.44+.255*sin(2*pi*i/n)) for i in range(n)],'Cornixa')
-        g.face([(.215*cos(2*pi*i/n),-.056,.44+.215*sin(2*pi*i/n)) for i in range(n)],'Cal' if face else 'Perpiaño')
+        g.face([(.215*cos(2*pi*i/n),-.056,.44+.215*sin(2*pi*i/n)) for i in range(n)],'Marfil' if face else 'Perpiaño')
         if face:
+            g.tube((0,-.054,.44),(0,-.083,.44),.023,'Latón',n=8)
             for i in range(12):
                 t = pi*i/6
-                g.beam((.16*cos(t),-.061,.44+.16*sin(t)),(.195*cos(t),-.061,.44+.195*sin(t)),.018,.008,'Ferro')
-            g.beam((0.,-.063,.44),(-.085,-.063,.5),.026,.008,'Ferro')
-            g.beam((0.,-.063,.44),(.05,-.063,.6),.02,.008,'Ferro')
+                g.beam((.143*cos(t),-.063,.44+.143*sin(t)),(.195*cos(t),-.063,.44+.195*sin(t)),.023,.008,'Ferro')
+            g.beam((0.,-.073,.44),(-.085,-.073,.5),.032,.01,'Ferro')
+            g.beam((0.,-.076,.44),(.05,-.076,.6),.027,.009,'Ferro')
         else:
             g.face([(.07*cos(2*pi*i/8),-.062,.44+.07*sin(2*pi*i/8)) for i in range(8)],'Cornixa')
         # The arch of the belfry, open all the way through.
@@ -688,7 +681,9 @@ def bell_tower(f, clock):
         for z,k in ((1.5,.72),(2.2,.42)):
             h.box(0.,-.012,z,.24,.03,k,'Perpiaño escuro')
     f.box(0.,0.,1.04,1.02,1.02,.04,'Sombra')
-    lathe(f,[(1.44,.235),(1.5,.225),(1.58,.17),(1.78,.145),(1.87,.07)],'Bronce',14)
+    lathe(f,[(1.44,.235),(1.49,.232),(1.52,.201),(1.56,.171),(1.78,.145),(1.87,.07),(1.919,.058)],'Patina',14)
+    lathe(f,[(1.46,.24),(1.484,.232)],'Latón',14)
+    f.tube((-.435,0,1.98),(.435,0,1.98),.043,'Ferro',n=6)
     f.prism([(-.2,1.88),(.2,1.88),(.13,2.3),(0.,2.36),(-.13,2.3)],-.05,.1,'Madeira')
     cornice(f,r,c,2.6,.2,.2)
     q, e = .6, .21
@@ -732,10 +727,34 @@ def portal(f):
     f.box(0.,-.04,1.68,1.08,.08,.13,'Granito')
     f.box(0.,-.012,.94,.84,.03,1.4,'Porta')
     for x in (-.2,.2):
-        for z,h in ((.5,.4),(1.02,.46)):
-            f.box(x,-.03,z,.28,.02,h,'Madeira')
+        for z,h in ((.578,.372),(1.02,.46)):
+            f.box(x,-.03,z,.28,.022,h,'Madeira')
+            f.box(x,-.045,z,.216,.016,h-.07,'Porta')
+        f.tube((x*.318,-.026,.899),(x*.318,-.081,.899),.029,'Latón',n=8)
+        f.line([(x*.318+.033*cos(i*pi/5),-.083,.863+.04*sin(i*pi/5)) for i in range(11)],.009,'Latón',n=4)
     f.box(0.,-.034,1.48,.74,.02,.2,'Madeira')
     f.lump(0.,-.2,1.8,.045,.045,.07,'Farol',n=6,bands=3)
+
+
+def reloxo(f):
+    """A decliner: unequal hour angles and a tilted style on the right return.
+    The face is turned towards the camera to keep it in view."""
+    f.box(0,0,0,1.012,.044,1.121,'Cornixa')
+    f.box(0,-.026,0,.974,.027,1.043,'Granito')
+    f.box(0,-.046,.564,1.077,.118,.048,'Perpiaño')
+    f.box(0,-.047,-.543,1.062,.122,.069,'Perpiaño escuro')
+    f.box(0,-.039,.358,.898,.013,.018,'Bronce')
+    origin = (-.092,-.051,.276)
+    for i,angle in enumerate((-71,-51,-33,-19,-7,3,13,22,33,47,64,84)):
+        a = radians(angle)
+        u,v = sin(a),cos(a)
+        length = min((.517 if u>0 else .33)/abs(u),.724/v)
+        end = (origin[0]+u*length,-.055,origin[2]-v*length)
+        f.beam(origin,end,.014,.008,'Bronce')
+        f.tube(end,(end[0],-.067,end[2]),.026 if i%3==2 else .018,'Ferro',n=5)
+    f.tube(origin,(origin[0],-.07,origin[2]),.066,'Latón',n=12)
+    f.tube(origin,(.027,-.419,-.123),.019,'Ferro',.011,n=6)
+    f.tube((.047,-.048,-.167),(.006,-.371,-.063),.013,'Ferro',n=5)
 
 
 def modillions(f, a, b, n):
@@ -759,23 +778,32 @@ def cathedral():
         c.box(s*(half_c+1.15)*.5,-out*.5+.03,.36,half_c-1.15+.05,out+.2,.24,'Granito')
         c.box(s*1.86,-out-.012,2.45,.92,.03,3.7,'Perpiaño')
     c.box(0.,-out*.5+.05,4.3,2.3,out+.1,.2,'Perpiaño')
-    for z,h,e,mat in ((4.46,.11,.045,'Granito'),(4.63,.28,0.,'Perpiaño'),(4.8,.07,.1,'Granito'),(4.915,.17,.3,'Cornixa')):
-        c.box(0.,-out*.5+.05-e*.5,z,2*half_c+2*e,out+.1+e,h,mat)
+    # Butt the four projecting courses against the matching courses
+    # on the nave. Their horizontal faces used to occupy the same plane.
+    for z,h,e,lip,mat in ((4.46,.11,.045,.045,'Granito'),(4.63,.28,0.,0.,'Perpiaño'),
+                          (4.8,.07,.1,.1,'Granito'),(4.915,.17,.3,.22,'Cornixa')):
+        c.box(0.,-(out+e+lip)*.5,z,2*half_c+2*e,out+e-lip,h,mat)
     for x in (-1.5,1.5):
         panel(c,x,-out-.004,4.62,.16,.12,'Sombra')
     modillions(c,(-half_c-.12,-out-.16,4.79),(half_c+.12,-out-.16,4.79),17)
     for s in (-1,1):
         modillions(c,(s*3.2,-.13,4.79),(s*3.75,-.13,4.79),2)
     rise = 1.46
-    c.prism([(-half_c-.06,5.),(half_c+.06,5.),(0.,5.+rise-.12)],-out,1.9+out,'Perpiaño')
+    # The stone core reaches into the sloping cornice at both corners
+    # and into the nave roof behind it. No band of sky under the eaves.
+    run = half_c+.36
+    c.prism([(-run+.021,4.976),(run-.021,4.976),(0.,5.+rise+.011)],-out,1.999+out,'Perpiaño')
     for s in (-1,1):
-        a, b = (s*(half_c+.36),.77,5.03), (0.,.77,5.03+rise)
+        a, b = (s*run,.77,5.03), (0.,.77,5.03+rise)
         c.beam(a,b,.15,2.38,'Cornixa')
         c.beam((a[0]*.99,.8,a[2]+.1),(0.,.8,b[2]+.1),.05,2.3,'Zinc')
         for i in range(9):
             t = (i+.75)/9.5
-            c.box(a[0]*(1.-t),-out-.17,5.02+rise*t-.1,.11,.2,.085,'Cornixa')
+            c.box(a[0]*(1.-t),-out-.105,5.02+rise*t-.1,.11,.243,.09,'Cornixa')
     c.box(0.,-out-.03,5.66,.42,.08,.3,'Granito')
+    for i in range(-4,5):
+        a = radians(14*i)
+        c.beam((0.,-out-.077,5.57),(.164*sin(a),-out-.077,5.59+.163*cos(a)),.019,.023,'Cornixa')
     # A low tiled roof covers the three naves at once.
     roof(f,[(-wide*.5,1.95),(wide*.5,1.95),(wide*.5,long),(-wide*.5,long)],5.,.36,(0,2),over=.2)
     for d in (1.95,long):
@@ -797,8 +825,15 @@ def cathedral():
             arch(g.child(0.,0.,.3),.62,1.,.31,.09,'Granito','Porta',n=8)
             g.box(0.,-.3,.14,1.3,.6,.28,'Lousa clara')
     portal(f)
+    reloxo(f.child(3.05,-.008,3.312))
     for s in (-1,1):
         bell_tower(f.child(s*2.72,.98,tall),s > 0)
+        # Lanterns either side of the entrance.
+        x = 1.316*s
+        f.line([(x,-.19,2.296),(x,-.456,2.296),(x,-.456,2.195)],.024,'Ferro',n=5)
+        lathe(f.child(x,-.456),[(1.92,.068),(2.146,.106)],'Farol',4,pi/4)
+        lathe(f.child(x,-.456),[(2.142,.152),(2.224,.039)],'Ferro',4,pi/4)
+        f.light('Entrada',(x,-.476,2.033),5.7,.17,'ffd197')
 
 
 def floodlights():
@@ -1260,6 +1295,76 @@ def streets(rng):
 terrace = [(-7.4,-16.2),(6.6,-16.2),(6.5,-4.),(5.3,0.),(1.7,5.6),(-2.,8.4),(-10.6,4.4),(-9.2,-6.)]
 
 
+def ostras(rng):
+    """Four oyster sellers from Rúa Pescadería, brought up to the square."""
+    f = Frame('A Pedra • ostras',1.314,-10.701,.031,22.)
+    for i in range(4):
+        g = f.child(1.115*i)
+        colour = 'Índigo' if i%2==0 else 'Patina'
+        g.box(0,0,.133,.873,.294,.257,colour)
+        g.box(0,0,.269,.936,.328,.04,'Inox')
+        for s in (-1,1):
+            x = .443*s
+            g.tube((x,.174,0),(x,.174,.913),.023,'Madeira',n=5)
+            g.tube((x,.174,.462),(x,-.268,.769),.014,'Madeira',n=5)
+            g.box(.407*s,-.154,.139,.036,.02,.205,'Branco')
+        # Wavy canvas, with the scallops low over the counter.
+        for j in range(7):
+            a,b = (j-3.5)*.155,(j-2.5)*.155
+            m = colour if j%2==0 else 'Branco'
+            g.face([(a,-.375,.748),(b,-.375,.748),(b,.412,.976),(a,.412,.976)],m)
+            g.face([(a,-.375,.748),(a,-.375,.687),((a+b)/2,-.375,.655),
+                    (b,-.375,.687),(b,-.375,.748)],m)
+        g.tube((-.54,-.213,.772),(.54,-.213,.772),.018,'Madeira',n=5)
+        g.tube((-.54,.198,.893),(.54,.198,.893),.017,'Madeira',n=5)
+        for s in (-1,1):
+            g.lump(s*.294,-.217,.708,.038,.038,.049,'Lámpada',n=6,bands=3)
+        g.light('A Pedra • posto',(0.,-.216,.618),2.19,.19,'ffdc94')
+        for k in (-1,0,1):
+            t = g.child(k*.292,-.036,.287)
+            t.tube((0,0,0),(0,0,.027),.112,'Branco',.128,n=9)
+            for j in range(6):
+                a = pi*j/3
+                x,d = .082*cos(a),.082*sin(a)
+                t.tube((x,d,.026),(x,d,.066),.035,'Aceiro',.04,n=6)
+                t.tube((x,d,.063),(x,d,.072),.033,'Marfil',.026,n=5)
+            t.lump(0.,0.,.063,.046,.036,.031,'Amarelo',n=5,bands=2)
+        # An apron and cap, a hand reaching over the ice.
+        x = rng.choice((-.154,.037,.22))
+        g.tube((x,.247,.079),(x,.247,.394),.064,'Branco',.081,n=6)
+        g.box(x,.175,.282,.103,.018,.167,colour)
+        for s in (-1,1):
+            g.tube((x+s*.074,.247,.367),(x+s*.107,.083,.337),.019,'Pel',n=5)
+        g.lump(x,.212,.432,.055,.055,.067,'Pel',n=7,bands=3)
+        g.tube((x,.212,.466),(x,.21,.496),.061,'Branco',.049,n=7)
+        for j in range(3):
+            person(g.child(-.344+.307*j,-.411-.173*(j%2)-rng.random()*.108,.002,169.+rng.uniform(-16.,32.)),rng,.406)
+    # Two fish boxes and a short chalkboard propped up against the end.
+    for j,turn in enumerate((0.,-12.)):
+        g = f.child(-.769,.028,.158*j,turn)
+        g.box(0,0,.081,.364,.281,.14,'Azul' if j else 'Azul claro')
+        g.box(0,0,.147,.297,.234,.023,'Mariño')
+    f.box(-.744,-.374,.213,.312,.104,.436,'Madeira')
+    f.box(-.744,-.433,.216,.263,.022,.382,'Mariño')
+    for i in range(5):
+        f.box(-.744,-.446,.314-.048*i,.192-.035*(i%3),.009,.013,'Branco')
+
+
+def floreiras(rng):
+    """Terracotta tubs by the church steps, with sprays of pink flowers."""
+    for s in (-1,1):
+        for j in range(3):
+            g = nave.child(.25+s*(4.41-.24*j),-1.128+.398*j,.111+j*.144,name='Floreiras')
+            lathe(g,[(0.,.106),(.222,.174),(.236,.189),(.269,.189)],'Barro',10)
+            lathe(g,[(.263,.162),(.284,.158)],'Casca',10)
+            for k in range(9):
+                a,h = 2.401*k,rng.uniform(.347,.473)
+                u,v = cos(a),sin(a)
+                g.tube((0.,0.,.272),(.154*u,.154*v,h),.022,'Verde',.056,5)
+                g.lump(.161*u,.161*v,h+.027,.066,.06,.049,
+                       ('Rosa forte','Vermello','Branco','Rosa forte')[k%4],n=5,bands=2)
+
+
 def square(rng):
     """Praza da Igrexa: paving, palms, a cruceiro, parasols, and a balustrade above the port."""
     f = Frame('Praza da Igrexa')
@@ -1302,7 +1407,12 @@ def square(rng):
         bench(f.child(x,d,.03,a))
     for x,d,on in ((-5.,-14.9,1),(.2,-15.2,1),(4.4,-8.6,1),(-6.4,-9.,1),(5.9,-5.2,1),(4.,1.4,1)):
         lamppost(f.child(x,d,.03,22.),1.15,light=bool(on),watts=13.)
+    ostras(Random(1837))
+    floreiras(Random(1296))
     spots = [(rng.uniform(-6.,6.),rng.uniform(-15.8,-8.6),.03,rng.randint(1,3)) for _ in range(38)]
+    stalls = Frame('A Pedra • ostras',1.314,-10.701,0.,22.)
+    stalls = [world(stalls,u,v) for u,v in ((-1.2,-1.14),(4.08,-1.14),(4.08,.69),(-1.2,.69))]
+    spots = [s for s in spots if not inside(stalls,s[0],s[1])]
     spots = [s for s in spots if not inside([world(nave,*p) for p in ((-4.4,-1.2),(4.4,-1.2),(4.4,2.),(-4.4,2.))],s[0],s[1])]
     spots += [(5.9-.1*i,-8.6+1.1*i,.03,rng.randint(1,2)) for i in range(5)]+[(4.4,.4,.03,2),(3.2,2.4,.03,2),(2.1,4.1,.03,1)]
     spots += [(*world(nave,x,-1.7),.03,2) for x in (-1.4,.3,1.8)]
@@ -1441,7 +1551,7 @@ def arcades(rng):
         panel(g,0.,.592,.5,w-.1,.98,rng.choice((vidros[4],vidros[3],'Porta')))
         for u in (-w*.5+.1,0.,w*.5-.1):
             g.box(u,.12,.4,.2,.24,.8,'Granito')
-            g.box(u,.12,.8,.26,.3,.06,'Granito')
+            g.box(u,.12,.8,.2 if u else .26,.3,.06,'Granito')
         for u in (-1,1):
             spandrel(g.child(u*(w*.25-.025)),w*.5-.25,.82,(w*.5-.25)*.4,.24,'Granito',1.13*k,n=7)
         g.box(0.,-.01,1.13*k,w,.05,.06,'Granito')
@@ -1455,7 +1565,10 @@ def arcades(rng):
                 if (i+j)%2:
                     balcony(g,u*w,z+.1,.5,rng)
         g.box(0.,-.02,top-.03,w,.1,.07,'Granito')
-        roof(g,[(-w*.5,0.),(w*.5,0.),(w*.5,2.9),(-w*.5,2.9)],top,.42,(1,3),rng.choice(('Tella','Tella vella','Tella parda')))
+        # Adjacent houses share their gable line. An overhang here puts both
+        # neighbours' tiles in the same plane when their storey counts match.
+        roof(g,[(-w*.5,0.),(w*.5,0.),(w*.5,2.9),(-w*.5,2.9)],top,.42,(1,3),
+             rng.choice(('Tella','Tella vella','Tella parda')),gable_over=0.)
         g.box(w*.3,1.5,top+.72,.24,.2,.5,'Cal')
         if i%2:
             f.light('Soportais',(x+w*.5,.3,.7),7.,.1,'ffbf78')
@@ -1749,6 +1862,9 @@ def water():
         d = -56.+(horizon+56.)*(j/230.)**.9
         left = across(shore,d)-3. if d < 44. else -4.5-34.*ease((d-44.)/5.)
         x = left+(37.-left)*i/200.
+        # O Morrazo runs three metres past the open horizon. Keep the
+        # last few rows under its sloping tip as the camera tilts.
+        d += 3.45*ease((d-48.5)/2.5)*ease((x-8.2)/2.)
         roll = .7*sin(.746*x+.681*d)+.4*cos(1.413*x-.841*d)
         froth = 0.
         for a,b,yaw,l,power in wakes:

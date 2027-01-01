@@ -1748,13 +1748,81 @@ def agiou_andreou(rng):
             lantern_post(posts.child(x,d,.03,street.turn(s)-90.),.95,1,5.5 if i%4 == 0 else None)
         elif rng.random() < .8:
             x, d = street.at(s+.9,.95)
-            parasol(f.child(x,d,.03),.4,rng.choice(cloths))
+            cloth = rng.choice(cloths)
+            if min(abs(d+19.1),abs(d+27.8)) > 1.35:
+                parasol(f.child(x,d,.03),.4,cloth)
         for _ in range(2):
             x, d = street.at(s+rng.uniform(0.,2.),rng.uniform(-.6,1.3))
-            spots.append((x,d,.03,rng.choice((1,1,2,2,3))))
+            count = rng.choice((1,1,2,2,3))
+            if not -32. < d < -15.:
+                spots.append((x,d,.03,count))
         s += 2.05
         i += 1
     people('Αγίου Ανδρέου • κόσμος',spots,rng)
+
+
+def karnavali():
+    """A make-believe procession down Agiou Andreou. Two floats from a
+    carnival workshop, a smiling sun and a tiny ship with a star for a sail."""
+    r = Random(1829)
+    def on_route(d,u=0.):
+        s = street.station(d)
+        return Frame('Καρναβάλι',*street.at(s,u),.044,street.turn(s)-90.)
+    for i,d in enumerate((-19.1,-27.8)):
+        f = on_route(d,-.05)
+        base,trim = ('Teal','Pale blue') if i else ('Wine','Orange')
+        f.box(0.,0.,.254,1.12,1.77,.29,base)
+        f.box(0.,0.,.425,1.22,1.84,.063,trim)
+        for s in (-1,1):
+            for y in (-.59,.57):
+                f.tube((.48*s,y,.15),(.586*s,y,.15),.146,'Rubber',n=10)
+                f.tube((.59*s,y,.15),(.599*s,y,.15),.086,'Gold',n=8)
+            for j in range(8):
+                f.lump(s*.594,(j-3.5)*.217,.326,.047,.058,.056,'Bulb' if j%2 else 'Yellow',n=6,bands=2)
+            person(f.child(.345*s,.615,.464),r,.38)
+        for j in range(7):
+            f.lump((j-3)*.177,-.9,.281,.065,.061,.086,'Bulb' if j%2 else trim,n=6,bands=2)
+        f.light('Φώτα',(.0,-.77,.56),3.2,.17,'ffbd58' if not i else '62c9ff',(.0,.0,1.31))
+        f.light('Φώτα',(.0,-1.32,.26),.72,.13,'ffcd7c')
+        if not i:
+            p = f.child(0.,0.,1.28,-21.)
+            for j in range(16):
+                a = j*pi/8
+                def sun(offset,radius,y):
+                    return (radius*cos(a+offset),y,radius*sin(a+offset))
+                p.face([sun(-.194,.48,0.),sun(.195,.48,0.),sun(.06,.968 if j%2 else .798,.05)],'Orange' if j%2 else 'Red')
+                p.tube(sun(0.,.55,-.01),sun(.06,.912 if j%2 else .758,.024),.068,'Yellow',.011,n=5)
+                p.lump(*sun(0.,.61,-.064),.039,.043,.039,'Lamp glass',n=6,bands=2)
+            p.lump(0.,0.,0.,.599,.362,.6,'Yellow',n=18,bands=8)
+            for s in (-1,1):
+                p.lump(.19*s,-.347,.071,.06,.052,.085,'Navy',n=8,bands=4)
+                p.lump(.31*s,-.304,-.105,.092,.054,.067,'Orange',n=8,bands=3)
+            p.line([(.251*cos(pi*j/10),-.349,-.146-.104*sin(pi*j/10)) for j in range(11)],.027,'Wine',n=5)
+            p.lump(0.,-.38,-.052,.076,.094,.073,'Orange',n=8,bands=4)
+        else:
+            p = f.child(0.,0.,.47,18.)
+            p.tube((0.,0.,0.),(0.,0.,1.694),.035,'Gold',n=5)
+            p.lump(.0,.0,.206,.743,.248,.244,'Blue',n=12,bands=4)
+            for j in range(5):
+                p.lump((j-2)*.239,-.21,.241,.055,.048,.061,'Bulb',n=6,bands=3)
+            for j in range(10):
+                def point(k):
+                    a = pi*.5+k*pi/5
+                    q = .67 if k%2==0 else .32
+                    return (q*cos(a),-.049,1.013+q*sin(a))
+                p.face([point(j),point(j+1),(.0,-.22,1.013)],'Orange' if j%2 else 'Yellow')
+            p.lump(.0,-.251,1.013,.122,.069,.122,'Bulb',n=7,bands=4)
+            p.light('Άστρο',(.0,-.568,.835),1.88,.146,'ffd98e',(.0,.0,1.09))
+    for i in range(38):
+        d = -15.6-.413*i
+        if min(abs(d+19.1),abs(d+27.8)) < 1.3:
+            continue
+        for side in (-1,1):
+            f = on_route(d,r.uniform(.11,.45)*side-.04)
+            person(f,r,.37)
+            if i%3==0:
+                f.tube((.072,0.,.183),(.081,0.,.639),.012,'Timber',n=5)
+                f.lump(.081,0.,.68,.112,.107,.139,r.choice(('Pink','Orange','Yellow','Blue','Red')),n=7,bands=4)
 
 
 def plateia(rng):
@@ -2148,6 +2216,14 @@ def castle_hill(rng):
                 q = [(x0+(i+a)*step,d0+(j+b)*step) for a,b in ((0,0),(1,0),(1,1),(0,1))]
                 f.face([(*p,town_ground(*p)-.02) for p in q],'Dry grass' if (sin(1.7*x+.8*d)+sin(2.3*d-.9*x)) > -.55 else 'Rock')
     g = Frame('Σκάλες Αγίου Νικολάου')
+    # The districts leave a strip free for the stair and its trees. Carry
+    # the hillside down below the landings to the lane behind the church.
+    verge = Frame('Road bed')
+    for i in range(18):
+        for j in range(20):
+            x,d = 7.75+.5*i,8.5+.5*j
+            verge.face([(u,v,town_ground(u,v)-.112) for u,v in
+                        ((x,d),(x+.5,d),(x+.5,d+.5),(x,d+.5))],'Dry grass')
     n = 46
     for i in range(n):
         s = steps_line.length*(i+.5)/n
@@ -2270,6 +2346,11 @@ def paving():
         d += 1.
     while d < 33.:
         f.face([(quay.x(d,.12),d,-.02),(quay.x(d,5.),d,-.02),(quay.x(d+1.,5.),d+1.,-.02),(quay.x(d+1.,.12),d+1.,-.02)],'Paving')
+        if d >= 26.:
+            # Carry the shore behind the last roofs. A sideways look past
+            # the dome used to reveal the gulf under the end of this road.
+            f.face([(quay.x(d,5.),d,-.02),(14.,d,-.14),
+                    (14.,d+1.,-.14),(quay.x(d+1.,5.),d+1.,-.02)],'Dry grass')
         d += 1.
 
 
@@ -2283,6 +2364,7 @@ for name,tone,gain in (('Bridge glow','eef2f6',1.7),('Cable','eef3f8',.9)):
         key(bs.inputs['Emission Color'],'default_value',color('3f86ff' if name == 'Bridge glow' else 'cfe2ff'),frame)
 group('05  •  Gulf')
 harbour(Random(11))
+karnavali()
 finish()
 gulf()
 mountains()

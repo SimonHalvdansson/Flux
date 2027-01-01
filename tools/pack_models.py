@@ -22,6 +22,7 @@ import surface_samples
 from scene_cache import catalog, source_blend
 from scene_paths import art
 from city_skies import SKIES
+from render_memory import render_finished
 
 ROOT = Path(__file__).resolve().parents[1]
 SITES = {entry['id']:entry for entry in catalog()}
@@ -166,10 +167,18 @@ def corners(quad, is_quad=None):
     return triangles[np.column_stack((np.ones_like(is_quad),is_quad)).ravel()].reshape(-1,6)
 
 
-def draw_order(vertices, front):
+def draw_order(vertices, front, *, ground_paving=False):
     triangles = vertices.reshape(-1,3,6)
     key = triangles[:,:,1].mean(axis=1)
     order = np.argsort(key//8 if front else -key,kind='stable')
+    if ground_paving and not front:
+        # A whole quay can be a single pair of translucent triangles.
+        # Their centres can lie in front of a tree rooted on the quay,
+        # cutting the tree in half. Paint the ground decals first, keeping
+        # the depth order within each group and the opaque depth test.
+        paving = triangles[order,0,3] == layers.PAVING
+        if paving.any():
+            order = np.concatenate((order[paving], order[~paving]))
     return triangles[order].reshape(-1,6)
 
 
@@ -801,7 +810,7 @@ class Patch:
 # Local quay angle, origin x/d, far and near bank, stationary hull boxes.
 RIVER_BANKS = {
     'gdansk': (35.739, 1.914, 5.762, -4.24, -34.46,
-               ((-13.58,-6.81,4.25,1.43), (2.23,-31.18,9.2,1.65))),
+               ((-13.58,-6.81,4.25,1.43), (2.23,-31.18,9.2,1.65), (-15.4,-17.3,.96,2.4))),
     'lyon': (28.113, -.317, -.273, 0., -24.57,
              ((-9.46,-2.6,2.64,.95), (-5.24,-11.42,2.64,1.10),
               (22.37,-5.24,2.19,.91), (0.,-21.30,1.74,1.3))),
@@ -1545,6 +1554,18 @@ class Pack:
             travel = np.zeros_like(depth)
         elif site == 'gas':
             travel = 1-depth/self.horizon
+        elif site == 'oil':
+            # Only the long streak from the platform follows the camera.
+            # Let it die out toward the shore. The launch, its wake and
+            # the buoy each have their own contact with the water.
+            fade = np.clip((d+40.)/18.,0.,1.)
+            travel *= fade*fade*(3.-2.*fade)
+            launch, buoy = layers.oil_water_marks(self.wide)
+            for (cx,cd),width,breadth in ((launch,3.5,2.2),(buoy,1.3,1.3)):
+                side = (np.abs(x-cx)-width)/4.
+                along = (np.abs(d-cd)-breadth)/5.
+                near = np.clip(np.maximum(side,along),0.,1.)
+                travel *= near*near*(3.-2.*near)
         elif site == 'coal':
             # The reflections start at the timber fenders along the quayside.
             travel = (-d-5.073)/(-self.eye[1]-5.073)
@@ -1790,7 +1811,12 @@ class Pack:
             # screen might need. Separate portrait models omit the rest.
             first = (triangles[keep] if separate else
                      np.concatenate((triangles[keep],triangles[~keep]))).reshape(-1,6)
-        total = np.concatenate((first,draw_order(np.concatenate(self.alpha),False))) if self.alpha else first
+        total = first
+        if self.alpha:
+            # Zagreb uses the paving shader on a pitched tile roof.
+            alpha = draw_order(np.concatenate(self.alpha), False,
+                               ground_paving=self.view['site'] != 'zagreb')
+            total = np.concatenate((first, alpha))
         if not np.isfinite(total).all():
             raise ValueError(f"{self.source}: non-finite vertex data")
         lower = total[:,:3].min(axis=0)
@@ -1868,7 +1894,10 @@ class Pack:
         dest = self.target/(label+'.avif')
         # Keep the full atlas dimensions at every exposure. Give the
         # two brightest bakes extra precision for fine sunlit detail.
-        quality = (68 if city else 66) if label in ('day','evening') else 64
+        if city:
+            quality = 64 if label in ('day','evening') else 60
+        else:
+            quality = 61 if label in ('day','evening') else 57
         Image.fromarray(atlas).save(dest,quality=quality,speed=7 if self.proof else 2,
                                     max_threads=4,subsampling='4:2:0')
         print(dest.name,dest.stat().st_size,'bytes',flush=True)
@@ -1957,8 +1986,13 @@ def build(site, wide, args):
         # some OptiX versions a previous transparent pass leaves the entire
         # bake black, despite Blender reporting a successful operation.
         kept = args.surfaces and passes_fit(site, work)
-        for part in ('surfaces',) if kept else ('environment', 'surfaces'):
-            subprocess.run(command+['--only',part],cwd=ROOT,check=True)
+        from render_pipeline import headroom, light_city
+        if (args.overlap or args.stagger) and not kept and city and not args.proof and headroom():
+            light_city(command, ROOT, stagger=args.stagger)
+        else:
+            for part in ('surfaces',) if kept else ('environment', 'surfaces'):
+                subprocess.run(command+['--only',part],cwd=ROOT,check=True)
+        render_finished()
     check_source(site, wide, work, args.proof, args.destination)
     if args.proof:
         Pack(work,dest,True,wide).encode()
@@ -1985,6 +2019,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('sites',nargs='+',choices=[*SITES,'all'])
     parser.add_argument('--bake',action='store_true',help='Recompute lighting in Blender before packing')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--overlap', action='store_true', help='Prepare city surfaces during environment lighting on Windows')
+    mode.add_argument('--stagger', action='store_true', help='Also allow overlapping GPU passes with sufficient headroom')
     parser.add_argument('--proof',action='store_true',help='Evening only, keep the test model off the APK')
     parser.add_argument('--surfaces',action='store_true',
                         help='With --bake: light the architecture again and keep the passes of ground and foliage, '

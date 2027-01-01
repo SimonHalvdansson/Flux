@@ -6,10 +6,29 @@ processor, which is about as fast at that size. A render that still runs out of 
 is repeated once others have finished.
 """
 from contextlib import contextmanager
+import os
+from pathlib import Path
 import time
 
 SHORTAGE = 'Insufficient Memory'
 PAUSES = 15, 30, 60, 120
+
+
+def try_lock(handle):
+    """Acquire a lock until close. Leave contention to the caller."""
+    if os.name == 'nt':
+        import msvcrt
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def render_finished():
+    """Allow the queue to start another GPU job while this packer encodes."""
+    if marker := os.environ.get('FLUX_DONE'):
+        Path(marker).touch()
 
 
 @contextmanager
@@ -18,13 +37,12 @@ def turn(*paths):
 
     The system releases it if the process dies.
     """
-    import fcntl
     while True:
         for path in paths:
-            with open(path, 'w') as handle:
+            with open(path, 'a+b') as handle:
                 try:
-                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except BlockingIOError:
+                    try_lock(handle)
+                except (BlockingIOError, PermissionError):
                     continue
                 yield path
                 return

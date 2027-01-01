@@ -8,7 +8,8 @@ and passing river traffic forward into the composition.
 from math import atan2, radians, tau, hypot
 from random import Random
 from city_districts import District
-from city_kit import city_bond
+from city_kit import city_bond, city_material
+from country_homes import Frame, finish as finish_frames
 from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers, tricolour
 from hillside import aim_camera
 
@@ -47,12 +48,16 @@ taxi,glass,bronze = 'Yellow enamel','Cab windows','20323d'
 red,green = 'Red beacon','Green signal'
 
 
-def wave(i,j):
-    x,d = (i-269)*.221,-48.13+j*.166
+def river_level(x,d):
     warp = x+.336*sin(d*.622+x*.49)+.137*cos(.771*x-1.182*d)
     z = .019*cos(warp*.478+d*2.112)+.013*sin(warp*.861-d*1.593)
     z += .009*cos(warp*.74+d*6.539)+.004*sin(warp*1.374-11.83*d)
-    return xyz(x,d,z)
+    return z
+
+
+def wave(i,j):
+    x,d = (i-269)*.221,-48.13+j*.166
+    return xyz(x,d,river_level(x,d))
 
 
 grid_mesh('Inlet',538,493,wave,'Fjord')
@@ -141,7 +146,7 @@ for u in [-1,1]:
         x0 = -2.661-t*25.317
         start = x0,y0,deck-.021
         end = anchorage(7.914+5.061*t,u)
-        stay.tube(start,end,.022,cable,n=6)
+        stay.tube(start,end,.027,cable,n=6)
         ferrule(start,end,.054,.061,steel)
         ferrule(end,start,.018,.042,steel)
         stay.block(x0,y0,deck+.022,.211,.152,.204,shadow)
@@ -183,6 +188,8 @@ for i in range(19):
         lane.vertical(x,.2465*u,deck+.737,deck+.762,.012,bronze,n=4)
         lane.tube((x,0,deck+.693),(x,.721*u,deck+1.16),.024,steel,.019,5)
         lane.block(x,u*.721,deck+1.143,.091,.208,.046,'opal')
+    for k in range(4):
+        lane.block(x+.842*k,-1.817,deck-.112,.094,.041,.058,'opal')
 for u in [-1,1]:
     lane.block(mid,.2465*u,deck+.757,length,.015,.014,bronze)
 span(lane,'Trambaan')
@@ -226,8 +233,17 @@ def glass_wall(b,w,d,low,high,floors,cols,*,back=False,strip=False,shade=None):
             return [(offset,-bevel-depth,z),(-bevel-depth,-offset,z),
                     (-offset,bevel+depth,z),(bevel+depth,offset,z)][side]
 
+        # Adjoining rooms on the same floor stay lit in small groups.
+        tenancies=Random(501+round(w*708+d*273+low*71)+side)
         for i in range(floors):
             h = low+i*step
+            rowlights={}
+            if tenancies.random()<.66:
+                for _ in range(1+int(tenancies.random()<.32)):
+                    start=tenancies.randrange(number)
+                    glow=tenancies.choice(('Kantoor','Kantoor','Lux','Keerlicht'))
+                    for k in range(start,start+tenancies.randint(1,4)):
+                        rowlights[k]=glow
             if i%6==0:
                 luminous = summer.randint(0,number-1)
             if i==0:
@@ -250,6 +266,7 @@ def glass_wall(b,w,d,low,high,floors,cols,*,back=False,strip=False,shade=None):
                     m = choice(office)
                 if shade and not bright and (shade=='Langs de Maas' or (side%2==0 and i%13<7)):
                     m = shade
+                m=rowlights.get(j,m)
                 b.add([at(left,bottom,.018),at(right,bottom,.018),
                        at(right,top,.018),at(left,top,.018)],[(0,1,2,3)],m)
         for j in range(number+1):
@@ -317,12 +334,28 @@ top = city_parts()
 top.add([(x,y,quay_level) for x,y in corners],[tuple(range(len(corners)))],concrete)
 top.draw('Road bed',0,0,0)
 dock.draw('Kop van Zuid',0,0,0)
-for a,b in list(zip(corners,corners[1:]))[:12]:
+
+
+def kerb_joint(corner):
+    """Cut the stone coping to meet on the bisector of every bend."""
+    if corner in (0,12):
+        return 0.
+    x,y=corners[corner]
+    u,v=corners[corner-1]
+    X,Y=corners[corner+1]
+    half=(atan2(Y-y,X-x)-atan2(y-v,x-u))*.5
+    return sin(half)/cos(half)
+
+
+for segment,(a,b) in enumerate(zip(corners[:12],corners[1:])):
     w = hypot(b[0]-a[0],b[1]-a[1])
     n = max(2,round(w/.721))
     angle = atan2(b[1]-a[1],b[0]-a[0])
     curb = city_parts()
-    curb.block(w*.5,.286,.628,w+.061,.717,.086,'Coping')
+    start,end=kerb_joint(segment),kerb_joint(segment+1)
+    outline=[(-.0725*start,-.0725),(w+.0725*end,-.0725),
+             (w-.6445*end,.6445),(.6445*start,.6445)]
+    rings(curb,[[(x,y,z) for x,y in outline] for z in (.585,.671)],'Coping')
     curb.block(w*.5,-.037,.121,w+.031,.119,.176,bronze)
     for i in range(n):
         u = (i+.5)*w/n
@@ -455,14 +488,39 @@ for u in [-1,1]:
     tower.vertical(0,0,4.479,4.627,.105,sign,.031,n=7)
     tower.tube((-.149,0,4.828),(.151,0,4.828),.032,sign,.014,5)
     tower.draw('Hotel New York • koepel',x,d,quay_level,facade)
-    lamp('Koninginnenhoofd',xyz(x,d-1.081,quay_level+1.181),1.625,.669,'ffce93',
+    lamp('Koninginnenhoofd',xyz(x,d-1.081,quay_level+1.181),9.25,.669,'ffce93',
          xyz(x,d,quay_level+2.474))
+    lamp('Avondlicht',xyz(x,d-.871,quay_level+3.329),4.51,.39,'ffdea2',
+         xyz(x,d,quay_level+4.187))
 pole = city_parts()
 pole.vertical(0,0,2.958,4.753,.021,white,.012,n=5)
 pole.draw('Vlaggenmast',*hotel,quay_level)
 tricolour('Rood wit blauw',*hotel,quay_level+4.694,.923,('bf3229','f6f5eb','205092'),facade+.141)
 
 group('16  •  Watertaxi')
+surface('Maas foam','deedf1',.39,glow=.17)
+surface('Maas spray','9ebec7',.42)
+
+
+def wake(x,d,a,length,beam,seed):
+    """Follow the chine, then spread into a V and a foaming propeller wash."""
+    r=Random(seed)
+    foam=Frame('Maas • hekgolf')
+    for s in (-1,1):
+        for i in range(98):
+            t=(i+r.uniform(.17,.83))/98
+            u=length*(.439-1.419*t)
+            radius=beam*(.127+.419*min(1.,5*t)+.449*t+.571*t*t)
+            v=radius*s*r.uniform(.861,1.263)
+            if t>.66 and i%3:
+                v*=r.uniform(.018,.373)
+            px,pd=rotate(x,d,a,u,v)
+            h=river_level(px,pd)
+            fleck=foam.child(px,pd,h+.008,a*180/pi)
+            fleck.lump(0,0,0,r.uniform(.041,.127)*(1.-.34*t),r.uniform(.016,.054),
+                       .023,r.choice(('Maas foam','Maas spray','Maas spray')),r,n=5,bands=2)
+
+
 def launch(x,d,a,L,paint):
     b = city_parts()
     def hull(h,w,l):
@@ -486,11 +544,77 @@ def launch(x,d,a,L,paint):
     b.block(-.067*L,0,.318*L,.126*L,.031*L,.018*L,bronze)
     b.vertical(-.116*L,0,.293*L,.357*L,.009*L,white,n=4)
     b.vertical(-.116*L,0,.353*L,.374*L,.012*L,'opal',n=6)
+    for s in (-1,1):
+        b.block(-.071*L,.136*L*s,.084*L,.612*L,.013*L,.017*L,bronze)
+        b.block(.218*L,.101*L*s,.258*L,.043*L,.031*L,.026*L,red if s>0 else green)
     b.draw('Watertaxi',x,d,0,a)
+    if d<0 and L>2.5:
+        wake(x,d,a,L,L*.262,409)
 
 
 launch(-1.417,-3.217,-.44,2.652,taxi)
 launch(19.493,-13.069,2.418,2.724,taxi)
+
+
+def binnenvaart(x,d,a):
+    """A low Rhine freighter with corrugated containers and a raised wheelhouse aft."""
+    f=Frame('Binnenvaart • dek',x,d,0,a*180/pi)
+    b=city_parts()
+    def hull(w,z):
+        return [(u,w*v,z) for u,v in ((-3.93,-.61),(-3.643,-.934),(-3.227,-1.),
+                 (2.987,-1.),(3.544,-.792),(3.96,-.258),(3.96,.258),(3.544,.792),
+                 (2.987,1.),(-3.227,1.),(-3.643,.934),(-3.93,.61))]
+    rings(b,[hull(.501,-.137),hull(.55,.127)],'923826')
+    rings(b,[hull(.55,.119),hull(.572,.34)],bronze)
+    rings(b,[hull(.581,.339),hull(.578,.376)],white)
+    b.draw('Binnenvaart • romp',x,d,0,a)
+    f.box(.41,0,.412,5.88,1.077,.093,bronze)
+    colours=('ad392d','426f82','ddb052','9c3a23','354763','508a89','b7653c')
+    for i in range(7):
+        u=-2.021+.813*i
+        for j in (-1,0,1):
+            v=.334*j
+            for k in range(2 if (i in (0,1,4,5) or (i==2 and j)) else 1):
+                h=.625+.341*k
+                m=colours[(6*i+j+k*2)%len(colours)]
+                f.box(u,v,h,.797,.324,.337,m)
+                for s in (-1,1):
+                    f.box(u+.401*s,v,h,.012,.289,.283,m)
+                if j==1:
+                    for rib in range(12):
+                        f.box(u+.061*(rib-5.5),v+.165,h,.022,.023,.275,m)
+                    f.box(u+.236,v+.182,h+.061,.125,.014,.069,'e1cfb6')
+    f.box(-3.107,0,.481,1.111,.901,.223,white)
+    f.box(-3.091,0,.638,.933,.836,.141,'255876')
+    f.box(-3.097,0,.718,1.056,.911,.083,white)
+    f.box(-3.158,0,.823,.384,.503,.312,shadow)
+    f.box(-3.163,0,1.037,.611,.737,.241,glass)
+    f.box(-3.163,0,1.178,.693,.834,.064,white)
+    for s in (-1,1):
+        for j in range(4):
+            f.box(-3.163+.196*(j-1.5),s*.377,1.037,.028,.021,.241,white)
+        f.box(-3.151,s*.383,1.049,.141,.017,.186,city_material('honey'))
+        f.box(-2.853,s*.391,1.19,.063,.052,.048,red if s>0 else green)
+        f.line([(3.02,s*.511,.511),(3.426,s*.461,.511),(3.824,s*.191,.511)],.017,white,n=5)
+        for u,v in ((3.022,.511),(3.426,.461),(3.824,.191)):
+            f.tube((u,s*v,.365),(u,s*v,.518),.014,white,n=4)
+        for j in range(8):
+            u=-3.267+.874*j
+            f.tube((u,.574*s,.166),(u+.071,.574*s,.416),.064,'1c2526',n=8)
+    f.tube((-3.164,0,1.19),(-3.164,0,1.557),.018,steel)
+    f.box(-3.164,0,1.51,.231,.037,.037,white)
+    f.lump(-3.164,0,1.584,.037,.036,.039,city_material('opal'))
+    f.box(3.641,0,.47,.271,.261,.19,bronze)
+    f.box(3.643,0,.589,.277,.092,.064,city_material('opal'))
+    f.light('Deklicht',(3.521,.089,.711),1.771,.131,'ffd28b')
+    for i in (-1.744,.331,2.383):
+        f.box(i,.59,.386,.097,.071,.049,city_material('opal'))
+        f.light('Laadruim',(i,.824,.53),.82,.119,'ffc378',(i,.473,.731))
+    f.light('Stuurhuis',(-3.153,.484,1.146),.753,.143,'ffbe64')
+    wake(x,d,a,7.91,1.137,1996)
+
+
+binnenvaart(5.31,-9.481,pi+.059)
 
 
 # The southern approach descends towards the street on a fill. The north
@@ -583,7 +707,7 @@ def skyline(label,x,d,base,w,t,h,stacks,angle,haze,style,offset=0):
                        for dx,dz in [(0,.252),(1,.252),(1,.82),(0,.82)]],[(0,1,2,3)],m)
     for i in range(-5,6):
         if i%2==1 or i in [-4,4] or offset:
-            block.block(i*w*.099,0,h*.5,.037 if offset!=3 else .076,t+.087,h,trim)
+            block.block(i*w*.1,0,h*.5,.037 if offset!=3 else .076,t+.087,h,trim)
     for u in [-1,1]:
         block.vertical(.377*w*u,t*.39,h,h+.311,.031,steel,n=4)
         block.vertical(.377*w*u,t*.39,h+.308,h+.363,.04,red,n=4)
@@ -626,7 +750,7 @@ for i,(x,d,w,t,z,stories) in enumerate([
         d = min(d,47.)
         stories = round(.728*stories)
     a = uniform(-.463,.441)
-    skyline('Zuid • kantoren',x,d,.589,w,t,z,stories,a,d*.0066+.067,style,i%4)
+    skyline('Zuid • kantoren',x,d,.589,w,t,z,stories,a,d*.0057+.055,style,i%4)
     right = .5*(w*cos(a)+t*abs(sin(a)))+.17
     far = .5*(t*cos(a)+w*abs(sin(a)))+.17
     towers.append((x-right,x+right,d-far,d+far))
@@ -785,7 +909,11 @@ for edge,(a,b) in enumerate(zip(front,front[1:])):
         if -37<a[0]-u<40 and (i+2)%5:
             x,d = rotate(*a,angle,u,2.277+uniform(-.178,.143))
             h = uniform(1.649,3.411)
-            if not on_approach(x,d):
+            # Leave a viewing terrace on the bend opposite the hotel.
+            if .18<x<9.61:
+                city_planter(x,d,.704,1.48,.419,.331,brick,angle)
+                city_lamp(x,d-.593,.704,1.31,'modern',power=1.743)
+            elif not on_approach(x,d):
                 city_tree(x,d,.7,h,1.36,well=True)
         elif i%2==0:
             x,d = rotate(*a,angle,u,1.611)
@@ -926,8 +1054,8 @@ for j,(v,half,length) in enumerate([(7.44,.691,6.879),(9.038,1.467,8.231),(9.823
     bed.block(0,0,.057,length,2*half,.139,concrete)
     bed.block(0,0,.122,length-.216,2*half-.219,.061,'Lawn')
     for sign in (-1,1):
-        bed.block(.5*sign*(length-.101),0,.136,.101,2*half,.052,tufa)
-        bed.block(0,sign*(half-.048),.136,length-.2,.096,.052,tufa)
+        bed.block(.5*sign*(length-.101),0,.145,.101,2*half,.037,tufa)
+        bed.block(0,sign*(half-.048),.145,length-.202,.096,.037,tufa)
         # Slatted seats on the two sides facing the water and the lamps.
         for side in (-1,1):
             x = side*length*.266
@@ -976,7 +1104,7 @@ for j in range(6):
         stone = choice(clay)
         wh.house(ux,vy,quay_level,3.216,6.541,height,levels,stone,
                  choice(['zinc','tile','slate','redtile','6e727a']),face,
-                 style='front' if gable else 'flat',bays=4,
+                 style='front' if gable else 'terrace',bays=4,
                  rise=rise,chimneys=1+(i+j)%3,roof_detail=True)
         b = city_parts()
         if gable:
@@ -1066,6 +1194,8 @@ def spido(x,d,a,length):
 
 
 spido(-8.517,-8.433,.198,5.784)
+wake(-8.517,-8.433,.198,5.784,1.113,717)
+finish_frames()
 spido(28.117,-10.305,pi+.213,5.912)
 for j in range(11):
     x = 15.94+j*2.049

@@ -18,16 +18,29 @@
 <main>
   <h1>Icon studies<span>.</span></h1>
   <nav aria-label="Compare designs">
-    <div class="filters"><button id="all" aria-pressed="true">All designs <b>20</b></button><button id="saved" aria-pressed="false">Shortlist <b>0</b></button></div>
+    <div class="filters">
+      <button id="filter-all" aria-pressed="true">All <b></b></button>
+      <button id="filter-new" aria-pressed="false">New <b></b></button>
+      <button id="filter-saved" aria-pressed="false">Shortlist <b>0</b></button>
+      <button id="filter-sources" aria-pressed="false">References <b></b></button>
+    </div>
     <div class="tools">
-      <label>Size <input type="range" id="size" min="38" max="144" value="108" step="2" aria-label="Preview size"></label>
-      <div class="masks" aria-label="Launcher shape">
-        <button data-mask="round" aria-label="Rounded square" aria-pressed="true"><i></i></button>
-        <button data-mask="circle" aria-label="Circle" aria-pressed="false"><i></i></button>
-        <button data-mask="square" aria-label="Unmasked" aria-pressed="false"><i></i></button>
+      <label id="picker" hidden>
+        <select id="direction" aria-label="Design direction"><option value="">All directions</option></select>
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </label>
+      <div id="previewTools">
+        <label>Size <input type="range" id="size" min="20" max="144" value="108" step="2" aria-label="Preview size"></label>
+        <div class="masks" role="group" aria-label="Launcher shape">
+          <button data-mask="round" aria-label="Rounded square" aria-pressed="true"><i></i></button>
+          <button data-mask="circle" aria-label="Circle" aria-pressed="false"><i></i></button>
+          <button data-mask="square" aria-label="Unmasked" aria-pressed="false"><i></i></button>
+        </div>
       </div>
     </div>
   </nav>
+  <p id="credits" hidden>80 marks selected from 320 in the <a href="https://www.ycombinator.com/companies" target="_blank" rel="noopener noreferrer">Y Combinator directory</a>.
+    Each links to its company profile. Logos belong to their owners.</p>
   <div id="grid"></div>
   <p id="empty" hidden>Tap the heart on a design to keep it here.</p>
 </main>
@@ -37,7 +50,7 @@
     <div id="stage"></div>
     <section>
       <div id="number"></div><h2 id="name"></h2>
-      <p id="idea"></p><div id="sizes"></div>
+      <p id="idea"></p><a id="inspiration" hidden></a><div id="sizes"></div>
       <div class="actions"><button id="prev" aria-label="Previous"></button><button id="next" aria-label="Next"></button>
       <button id="like" aria-label="Shortlist"></button><a id="download">Save SVG</a></div>
     </section>

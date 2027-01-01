@@ -520,11 +520,19 @@ surface('Rose granite','c2aa8f',.75,texture=('746256',(1.889,1.457,1.147),.063))
 
 fountain=(2.773,-57.914)
 basin=-6.117
+lake=(-4.417,-31.371,-6.713)
+
+
+def inlet(x,d):
+    """Distance from the curving middle of the pond in bank radii."""
+    v=(d-lake[1])/8.461
+    u=(x-lake[0]-.671*sin(3.237*v))/6.171
+    return hypot(u,v)
 
 
 def path(d):
     return (1.314+3.713*sin(.167*(d+42.717))+.837*cos(.317*d)
-            +7.477*ease((d+27.113)/12.761))
+            +1.676*exp(-((d+27.841)/4.117)**2)+7.477*ease((d+27.113)/12.761))
 
 
 def terrain(x,d):
@@ -548,6 +556,12 @@ def terrain(x,d):
     path_z=-6.611+.511*sin(.113*d+.427)+1.473*t
     w=(1-ease((abs(x-path(d))-1.214)/2.117))*(1-ease((d+21.4)/9.1))
     z+=w*(path_z-z)
+    # Sink the bed under the animated water. The raised lip of ground
+    # extends under the mossy coping even on the coarser phone grid.
+    bank=inlet(x,d)
+    if bank<1.66:
+        bed=lake[2]-.97+1.347*ease((bank-.817)/.254)
+        z=bed+(z-bed)*ease((bank-1.19)/.47)
     r=hypot(x-fountain[0],d-fountain[1])
     return z+(basin-z)*(1-ease((r-5.118)*.237))
 
@@ -558,6 +572,112 @@ def mountain(i,j):
 
 
 grid_mesh('Castle hill',244,361,mountain,'Fern floor')
+
+
+def vale_dos_lagos():
+    """A quiet reach of the lakes, brought nearer to the fountain.
+    Pointed merlons echo the Moorish castle on the ridge."""
+    group('13b  •  Vale dos Lagos')
+    x,d,level=lake
+    nt=material('Fjord').node_tree
+    bs=nt.nodes['Principled BSDF']
+    bs.inputs['Roughness'].default_value=.103
+    nt.nodes['Bump'].inputs['Distance'].default_value=.014
+    greens=bs.inputs['Base Color'].links[0].from_node.color_ramp
+    greens.elements[0].color,greens.elements[1].color=color('17443c'),color('739044')
+    def water(i,j):
+        u,v=(i-36)*.2,(j-46)*.2
+        # Follow the bend so the four corners stay below the bank.
+        ripple=.008*sin(3.127*u+6.037*v)+.004*cos(7.647*u-5.193*v)
+        return xyz(x+u+.671*sin(3.237*v/8.461),d+v,level+ripple-.86*ease((hypot(u/6.171,v/8.461)-1.02)/.107))
+    grid_mesh('Lago da Pena',72,92,water,'Fjord')
+
+    def edge(a,r,z):
+        v=r*sin(a)
+        return 6.171*r*cos(a)+.671*sin(3.237*v),8.461*v,z
+    rng=Random(672)
+    p=city_parts()
+    for i in range(89):
+        a,b=2*pi*i/89,2*pi*(i+1)/89
+        cap=rng.uniform(.333,.453)
+        front=rng.uniform(.943,.96)
+        rings(p,[[edge(a,front,h),edge(a,1.064,h),edge(b,1.064,h),edge(b,front,h)]
+                 for h in (-.618,cap)],rng.choice(('Granite lichen','Coarse granite','Joint granite')))
+        X,Y,Z=edge((a+b)*.5,.986,cap)
+        if i%5!=1:
+            oval(p,X,Y,Z,.318,.316,.138,rng.choice(('697a26','839f44','4d7121')),7)
+        if i%3==1:
+            for k in range(8):
+                X,Y,_=edge(a+.007*k,rng.uniform(.919,.96),0)
+                p.tube((X,Y,-.081),(X+rng.uniform(-.121,.11),Y+.131,rng.uniform(.393,.811)),
+                       .032,'56792e',.004,n=4)
+    p.draw('Vale • margem de musgo',x,d,level)
+
+    p=city_parts()
+    # Leave open space under the arch between the two small towers.
+    p.vertical(0,0,-.491,.141,1.66,'Granite lichen',1.47,n=14)
+    p.vertical(0,0,.133,.217,1.46,'Carved stone',n=14)
+    for u,v,r,h in ((-.747,.076,.582,1.97),(.797,.071,.486,1.48)):
+        lathe(p,u,v,[(.176,1.056*r),(.391,1.042*r),(.497,r),(h,r*.926)],'Pale stone',14)
+        crown(p,u,v,h,r*.967,9,.223,'Carved stone',corbel=False)
+        for j in range(5):
+            a=2*j*pi/5
+            X,Y=move(u,v,a,0,-r*.97)
+            wedge(p,X,Y,.267,.217,.093,.373,a,'Embrasure')
+            wedge(p,X,Y,.893,.09,.074,.258,a,'Embrasure')
+    for v in (-.317,.29):
+        archivolt(p,0,v,.562,.384,.411,.224,.086,'Carved stone')
+        battlements(p,0,v,1.091,.967,.211,'Pale stone',n=5)
+    panel(p,0,0,1.043,1.141,.654,.083,'Pale stone')
+    for i in range(7):
+        panel(p,0,-.597-.137*i,.183-.032*i,.564,.143,.056,'Granite lichen')
+    p.draw('Vale • pateira',x-1.447,d+1.764,level,-.292)
+    lamp('Vale • castelo',xyz(x-1.637,d-.157,level+.536),8.617,.48,'ffca73',
+         xyz(x-1.446,d+1.634,level+.891))
+
+    def swan(u,v,a):
+        p=city_parts()
+        oval(p,0,0,.122,.534,.252,.209,'Lime',14)
+        for s in (-1,1):
+            oval(p,-.107,s*.134,.219,.427,.144,.193,'Lime')
+            for j in range(4):
+                p.tube((-.076,s*.17,.257),(-.644+j*.061,s*.164,.464-j*.054),
+                       .113,'Pale stone' if j%2 else 'Lime',.012,n=6)
+        neck=[(.287,.211,.124),(.441,.346,.103),(.476,.493,.071),(.419,.633,.067),
+              (.396,.803,.067),(.469,.919,.083),(.558,.947,.085)]
+        for (X,Z,r),(U,W,q) in zip(neck,neck[1:]):
+            p.tube((X,0,Z),(U,0,W),r,'Lime',q,n=9)
+        oval(p,.577,0,.937,.151,.108,.113,'Lime')
+        oval(p,.679,0,.933,.054,.109,.068,'1e242b')
+        p.tube((.697,0,.899),(.841,0,.823),.056,'ed6f1d',.02,n=7)
+        for i in range(3):
+            for s in (-1,1):
+                last=None
+                for j in range(15):
+                    t=.553+j*.164
+                    at=(.773*cos(t)-.13*i,s*(.367+.109*i)*sin(t),.019)
+                    if last: p.tube(last,at,.011,'a6b995',n=4)
+                    last=at
+        p.draw('Lago • cisne',x+u,d+v,level,a)
+    swan(1.076,-1.163,-.357)
+    swan(2.871,-2.174,2.674)
+    lamp('Vale • reflexo',xyz(x+2.177,d-3.931,level+3.477),18.63,1.417,'ffebc7',
+         xyz(x+1.637,d-1.691,level+.271))
+    p=city_parts()
+    for a in (1.717,2.573,3.914,4.497,5.427):
+        for i in range(9):
+            X,Y,_=edge(a+rng.uniform(-.271,.241),rng.uniform(.713,.881),0)
+            r=rng.uniform(.091,.164)
+            p.vertical(X,Y,.009,.023+r*.094,r,rng.choice(('76a138','617e36','9cb251')),n=7)
+            if i%4: continue
+            for j in range(6):
+                t=j*pi/3
+                p.tube((X,Y,.035),(X+r*cos(t)*.75,Y+r*sin(t)*.75,.124),.034,'fff0df',.017,n=4)
+            p.vertical(X,Y,.034,.107,.033,'ffce46',n=5)
+    p.draw('Lago • nenúfares',x,d,level)
+
+
+vale_dos_lagos()
 
 # Each landing carries straight runs of steps clear of the boulders.
 start_x,start_d=path(-15.074),-15.074
@@ -828,8 +948,10 @@ for j,(x,d) in enumerate(ridge_wall):
         for i in range(6):
             u=L*(i+.5)/6
             t=terrain(X+u*cos(a),D+u*sin(a))+1.314
-            panel(p,u,0,t-2.831,L/6+.013,.461,2.817,'Castle ashlar')
-            panel(p,u,0,t-.046,L/6+.017,.517,.111,'Carved stone')
+            # Step the face at each joint. Courses still lap at the back, but
+            # adjacent stones no longer share a sliver of visible surface.
+            panel(p,u,0,t-2.831,L/6+.013,.461+.019*(i%2),2.817,'Castle ashlar')
+            panel(p,u,0,t-.046,L/6+.017,.517+.019*(i%2),.111,'Carved stone')
             panel(p,u,0,t+.031,L*.091,.363,.239,'Rough stone')
         castle.finish(p,X,D,0,a)
     if j in (3,6,8): continue
@@ -1092,6 +1214,7 @@ for i in range(31):
         d=-4.317-i*3.711+forest_rng.uniform(-1.171,1.184)
         if abs(x)>43+.221*d: continue
         if abs(x-path(d))<3.417 or hypot(x-fountain[0],d-fountain[1])<8.183: continue
+        if inlet(x,d)<1.23: continue
         if abs(x-2.417)<6.584 and -77<d< -63: continue
         z=terrain(x,d)
         u,v=court(x,d)
@@ -1105,6 +1228,8 @@ for i in range(31):
         if -30<d and x< -15.414:
             H*=.711+.289*ease((abs(x+23.714)-3.714)*.17)
         if ramp_height(x,d,1.451) is not None: H*=.274
+        if d<lake[1] and abs(x-lake[0])<7.9:
+            H=min(H,.871+(lake[1]-d-6.167)*.176)
         if H<1.411: continue
         fine=abs(x)<16.371 and -98.771<d< -7.433
         if (i+3*j)%13==2:
@@ -1424,6 +1549,14 @@ def lantern(x,d,z,h=.817,a=0):
 for d in (-103.711,-88.731,-77.416,-67.613,-51.447,-40.281,-31.771,-21.81,-16.487):
     x=path(d)+1.417
     lantern(x,d,terrain(x,d),1.183,.13)
+for d in (-43.67,-35.08,-27.834,-24.374):
+    x=path(d)-1.471
+    lantern(x,d,terrain(x,d),1.318,-.14)
+for a in (1.241,2.34,3.13,5.881):
+    v=1.091*sin(a)
+    x=lake[0]+6.731*cos(a)+.671*sin(3.237*v)
+    d=lake[1]+8.461*v
+    lantern(x,d,terrain(x,d),1.46,a)
 for x,y in [(-5.816,-6.671),(6.871,-5.311),(-6.387,5.471)]:
     lantern(*spring(x,y,.119),1.331,facing)
 for i,(x,y,z) in enumerate(ramp):
@@ -1577,6 +1710,7 @@ for x,d,h,w,m in [
         (-16.414,-71.617,6.713,1.374,5),(17.714,-72.741,6.713,1.141,10)]:
     z=terrain(x,d)
     if abs(x)<13.31 and d> -9: h=min(h,-.711-z)
+    if inlet(x,d)<1.114: continue
     if h>.771 and ramp_height(x,d,1.413) is None:
         camellia(x,d,z,h,w,m)
 flush()
@@ -1594,6 +1728,7 @@ for j in range(17):
     d=-89.117+j*4.214
     x=path(d)+(-1 if j%2 else 1)*2.213
     if hypot(x-fountain[0],d-fountain[1])<6.947: continue
+    if inlet(x,d)<1.107: continue
     camellia(x,d,terrain(x,d),garden.uniform(1.271,2.317),1.471,(j%4)*5)
 flush()
 flowers.flush('Crown clusters • fountain shrubs')['breeze']=.276
@@ -1638,7 +1773,7 @@ for i in range(53):
     x=6.167+i*.431
     u,v,_=site(x,-18.841)
     z=(terrain(u,v)-rock_level)/scale+.284
-    panel(p,x,-18.841,z-2.383,.461,2.711,2.393,'Paving')
+    panel(p,x,-18.841,z-2.383,.437,2.711+.023*(i%2),2.393,'Paving')
     if i%3==0:
         p.vertical(x,-19.917,z,z+1.214,.064,'Wrought iron',n=5)
         oval(p,x,-19.917,z+1.241,.094,.09,.093,'Leaf gold',5)
@@ -1729,6 +1864,7 @@ for j in range(23):
     d=-83.334+j*2.781
     x=path(d)+(1 if j%2 else -1)*garden.uniform(2.417,3.873)
     if hypot(x-fountain[0],d-fountain[1])<5.413: continue
+    if inlet(x,d)<1.071: continue
     fern(x,d,garden.uniform(1.691,3.233))
 for x,d,h in [(7.136,-56.811,3.614),(6.317,-61.864,2.617),
               (-1.617,-59.716,2.817),(-1.341,-61.413,1.974)]:

@@ -1379,6 +1379,8 @@ surface('Dæksplanker','c39c6e',.62,0,('95714b',(3.1,3.4,4.),.006))
 surface('Tanet sejl','8f4527',.8,0,('652c1b',(2.6,2.9,3.4),.014))
 surface('Skibsgrøn','2c6149',.42,.05,('1c4636',(1.4,1.8,2.2),.006))
 surface('Mønje','c4442c',.5,.04)
+surface('Lucialys','ffbb63',.31,glow=10.)
+surface('Lucia • rød','ff4526',.28,glow=3.4)
 surface('Vandblå','2d5f8f',.42,.05)
 surface('Lys okker','e9bd80',.68,0,('d3a064',(1.1,1.2,1.4),.006))
 surface('Trætjære','2a2624',.5,.05,('1a1817',(1.4,1.8,2.2),.006))
@@ -1627,10 +1629,13 @@ def rundfart(q, L=17.6, B=4.4, r=stille):
     for s in (-1,1):
         for i in range(9):
             q.block(-.36*L+i*1.45,s*(.465*B-.05),.7,.3,.06,.1,'opal')
+        for i in range(14):
+            x = -.427*L+i*1.12
+            q.block(x,s*1.022*halv(x/L),.8+løft(x),.214,.126,.124,'Lucialys')
         for i in range(5):
             q.lathe((-.3+.15*i)*L,s*(1.012*halv(-.3+.15*i)+.1),[(.2,.05),(.28,.11),(.6,.11),(.7,.05)],'Oxford',6)
     q.vertical(.47*L,0,1.,1.5,.03,'iron',n=4)
-    q.vertical(.47*L,0,1.5,1.66,.07,'opal',n=6)
+    q.vertical(.47*L,0,1.5,1.74,.109,'Lucialys',n=6)
     x, d, z = q.where(-.5*L-.3,0,2.7)
     q.tube((-.49*L,0,.9),(-.5*L-.34,0,2.8),.035,'Varnish',.025,5)
     return x, d, z
@@ -1657,12 +1662,14 @@ def picnicbåd(q, med=True, r=stille):
         q.face([(1.25*cos(a),1.25*sin(a),2.3),(1.25*cos(c),1.25*sin(c),2.3),(0,0,2.72)],'Hull' if i%2 else 'Mønje')
 
 
-def kajak(q, farve, r=stille, fase=0.):
+def kajak(q, farve, r=stille, fase=0., hvid=False):
     """A sea kayak with its paddler, one blade in the water."""
     spindel(q,[(u*2.5,0,.1+.16*u*u,.3*max(.05,1-u*u)**.7,.17*max(.15,1-u*u)**.5) for u in (-1.,-.8,-.5,-.15,.2,.55,.82,1.)],farve,7)
     krop(q,[(-.1,0,.22,.32,.24),(-.1,0,.3,.3,.22)],'Oxford',8)
     f = Sted(q,-.15,0,-.44,0.,1.76)
     frakke, hud = r.choice(('e2a93b','c8402f','3f7d6d','dd6a3a')), r.choice(huder)
+    if hvid:
+        frakke = 'Hull'
     krop(f,[(0,0,.42,.074,.1),(.01,0,.6,.066,.09),(.02,0,.77,.07,.122),(.015,0,.835,.034,.05)],frakke)
     krop(f,[(.03,0,.82,.03,.032),(.035,0,.89,.055,.05),(.03,0,.96,.043,.04)],hud)
     krop(f,[(.0,0,.88,.057,.058),(.01,0,.955,.06,.058),(.015,0,1.005,.028,.028)],r.choice(haar))
@@ -1673,6 +1680,51 @@ def kajak(q, farve, r=stille, fase=0.):
         q.face([(p[0]-.1,p[1],p[2]),(p[0]+.1,p[1],p[2]),(p[0]+.08,p[1]*1.32,p[2]+g*1.1),(p[0]-.08,p[1]*1.32,p[2]+g*1.1)],'Hull')
     for t in (-1,1):
         f.tube((.02,t*.12,.79),(.3,t*.3,.62-.1*t*s),.03,frakke,.022,4)
+
+
+def lucia():
+    """A loose procession of candlelit kayaks, following the tour boat through Nyhavn."""
+    b = Parts()
+    r = Random(1312)
+    for i,(u,top,turn,tone) in enumerate((
+            (-5.84,.631,131.,'Mønje'),(-4.63,.662,148.,'Lys okker'),
+            (-3.17,.643,153.,'Vandblå'),(-2.37,.679,141.,'Mønje'),
+            (-1.05,.659,159.,'df9822'),(-.25,.705,146.,'Hull'),
+            (1.04,.681,171.,'Mønje'),(2.35,.713,162.,'e7a234'),
+            (3.39,.672,193.,'Skibsgrøn'),(4.67,.696,182.,'Mønje'),
+            (5.85,.664,210.,'Hull'),(7.32,.681,204.,'e7ac29'))):
+        q = flyder(b,u,top,turn)
+        kajak(q,tone,r,(-1)**i,i%3!=1)
+        # A low garland along both decks, with warm lamps and a few red berries.
+        for s in (-1,1):
+            for j in range(7):
+                t = j/6
+                x = s*(.68+1.64*t)
+                z = .318+.061*sin(pi*t)
+                if j:
+                    q.tube(previous,(x,0,z),.059,'Skibsgrøn',n=5)
+                previous = (x,0,z)
+                if j%2==0:
+                    q.vertical(x,0,z-.021,z+.157,.081,'Lucia • rød' if j==2 and i%2 else 'Lucialys',.063,n=5)
+        # A paper star on alternating sterns. Others carry a tiny spruce or a candle wreath.
+        if i%3==0:
+            q.vertical(-1.66,0,.23,1.62,.033,'Tømmer',n=5)
+            center = (-1.66,0,1.63)
+            star = [(-1.66+rad*sin(j*pi/5),0,1.63+rad*cos(j*pi/5))
+                    for j in range(10) for rad in [.435 if j%2==0 else .192]]
+            q.add([center]+star,[(0,j+1,(j+1)%10+1) for j in range(10)],'Lucialys')
+        elif i%3==1:
+            q.vertical(-1.64,0,.26,.63,.067,'Tømmer')
+            for j in range(3):
+                q.vertical(-1.64,0,.54+.27*j,1.18+.27*j,.423-j*.083,'Skibsgrøn',.018,n=7)
+            q.vertical(-1.64,0,1.619,1.8,.112,'Lucialys',.02,n=5)
+        else:
+            q.vertical(-.145,0,1.267,1.355,.213,'Skibsgrøn',n=9)
+            for j in range(5):
+                q.vertical(-.145+.163*cos(j*2*pi/5),.163*sin(j*2*pi/5),1.34,1.544,.04,'Lucialys',n=4)
+        lamp('Santa Lucia',xyz(*q.where(-1.07,.02,.92)),28,.238,'ffad46')
+        kølvand('Kølvand • Lucia',*chart(u,top),turn,5.,.72,13,.44)
+    b.draw('Lucia • kajakoptog',0,0,0)
 
 
 def jolle(q, L, farve, r=stille, roer=True):
@@ -2112,11 +2164,15 @@ def på_vandet():
     q = flyder(b,4.3,.598,196.)
     x, d, z = rundfart(q)
     dannebrog_flag(x,d,z,1.5,.2)
-    lamp('Kanalrundfart • lampe',xyz(*q.where(-1.,0,3.)),110,1.,'ffbe78')
+    for x in (-4.4,4.4):
+        lamp('Kanalrundfart • lampe',xyz(*q.where(x,0,2.65)),131,.82,'ffbe78')
     b.draw('Kanalrundfart',0,0,0)
     kølvand('Kølvand • rundfart',*chart(4.3,.598),196.,17.6,4.4,80)
+    lucia()
     b = Parts()
-    picnicbåd(flyder(b,-4.8,.747,28.))
+    picnic = flyder(b,-4.8,.747,28.)
+    picnicbåd(picnic)
+    lamp('Picnic • lanterne',xyz(*picnic.where(.3,0,1.93)),42,.24,'ffb25c')
     kajak(flyder(b,-14.8,.81,20.),'e2a93b')
     kajak(flyder(b,-12.4,.784,38.),'c8402f',fase=-1)
     jolle(flyder(b,15.6,.66,150.),4.6,'Vandblå')

@@ -51,6 +51,12 @@ def look(site, base):
     loss, share = np.zeros((5, len(WEIGHTS))), 0.
     for i, light in enumerate(LIGHTS):
         paint = Image.open(RENDERS/site/f'hill_{light}.png').convert('RGB')
+        # Some energy scenes put the vapour in the moving foreground.
+        # Comparing against the bare background rewards invisible steam.
+        foreground = RENDERS/site/f'wind_{light}.png'
+        if foreground.is_file():
+            with Image.open(foreground) as moving:
+                paint.paste(moving, mask=moving.getchannel('A'))
         ground = np.asarray(view(bare, light, 1800, texture=skin(mesh, light))).astype(np.float32)
         h, w = ground.shape[:2]
         f, g = paint.height/h, scale*rise/h

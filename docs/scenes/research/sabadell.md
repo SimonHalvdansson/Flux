@@ -20,6 +20,8 @@
 
 ## Horizon and housing
 
+- The river path and restored woodland are based on the [Parc Fluvial del Ripoll](https://web.sabadell.cat/ripoll-fluvial). The bends, clearings and tree groups are illustrative.
+
 - single source — La Mola · 1,103 m (41.6413, 2.0179 · 320° · 12.4 km) <https://mapcarta.com/N575175366>
 - single source — Montcau · 1,056 m, farther right (41.67506, 2.00465 · 326° · 16.1 km) <https://mapcarta.com/37459738>
 - single source — Montserrat · 1,236 m, far left (41.59167, 1.83778 · 280° · 23.3 km) <https://en.wikipedia.org/wiki/Montserrat_(mountain)>

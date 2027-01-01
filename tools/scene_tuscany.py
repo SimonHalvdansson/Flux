@@ -33,6 +33,11 @@ surface('Florentine red', 'af5234', texture=('883e29', (7., 9., 8.), .015))
 surface('Green bottle', '425531', .18, .21)
 surface('Tuscan urn', 'cb7346', texture=('994322', (6., 7., 9.), .016))
 surface('Iris blue', '545680', texture=('2e315f', (4., 8., 8.), .006))
+surface('Ginestra', 'ffc122', .71)
+surface('Saffron', 'f28e0d', .76)
+surface('Girasole', '5f3119', .84, texture=('281b16', (36., 33., 40.), .004))
+for i, tone in enumerate(('653b85','9055aa','ab79ce','c593e3','dbb7f0')):
+    surface('Glicine %d' % i, tone, .71)
 carved = ('Honey travertine', 'Tumbled stone', 'Dry lime', 'Tumbled stone')
 
 
@@ -285,6 +290,51 @@ def pergola(rng):
     lamp_shade(f.child(.167, 0, 2.866))
 
 
+def glicine():
+    """A twisting trunk on the corner pier and long flower trusses over the loggia."""
+    root = house.child(d=-length/2-.187, name='Glicine • trunk')
+    crown = root.child(name='Sedum & catmint • glicine')
+    rng = Random(172)
+    for s in (-1,1):
+        path = [(-5.087+s*.084*cos(i*.78), .063*sin(i*.78), i*.182) for i in range(19)]
+        root.line(path, .049 if s==1 else .026, 'Aged limb')
+        path = [path[-1]]
+        for j in range(55 if s==1 else 32):
+            x = -5.05+j*.121
+            d = -.081+.109*cos(j*.287+s)
+            z = 3.51+.144*sin(2.65*x+s)+.107*cos(.63*j+.15)-.23*max(0.,1.-j*.121)
+            path.append((x,d,z))
+            for _ in range(6):
+                p = (x+rng.uniform(-.154,.164),d+rng.uniform(-.109,.103),z+rng.uniform(-.127,.2))
+                leaf(crown,p,.263,.091,rng.random()*pi*2,rng.uniform(-.18,.07),'Vine leaf %d'%rng.randrange(5))
+            if rng.random() < .51:
+                continue
+            length_ = rng.uniform(.319,.722)
+            for i in range(7):
+                a = i*2.4
+                r = .083-.007*i
+                crown.lump(x+.046*cos(a),d-.147+.04*sin(a),z-.026-i*length_/6,
+                           r,r,1.41*r,'Glicine %d'%min(4,i//2+rng.randint(0,1)),rng,6,3)
+        crown.line(path,.029,'Branch',5)
+    # The cable dips through the flowers between three wall brackets.
+    bulbs = surface('Festa', 'f6e1bb', .26, glow=5.)
+    output = bulbs.node_tree.nodes['Principled BSDF'].inputs['Emission Strength']
+    for t, phase in moments:
+        key(output,'default_value',dict(day=0., evening=.89, night=5., dawn=.3, dusk=4.)[phase],t)
+    for i in range(3):
+        x = (i-1.5)*bay
+        root.line([(x,.219,3.354),(x,-.461,3.479),(x,.225,3.51)],.022,'Wrought iron',5)
+    for j in range(2):
+        wire = [((j-1.5+i/16)*bay,-.448,3.479-.436*sin(pi*i/16)) for i in range(17)]
+        root.line(wire,.014,'Wrought iron',4)
+        for i in range(2,16,3):
+            x,d,z = wire[i]
+            root.tube((x,d,z+.01),(x,d,z-.11),.026,'Wrought iron',n=5)
+            root.lump(x,d,z-.164,.057,.057,.079,'Festa',n=7,bands=4)
+            if i in (5,11):
+                root.light('Festa',(x,d-.085,z-.248),6.,.164,'ffbc69')
+
+
 def casale():
     rng = Random(981)
     thickness = .618
@@ -346,6 +396,7 @@ def casale():
             house.box(x, y+.056, z, .131, .141, .034, 'Umber joinery')
     lean_to(rng)
     pergola(rng)
+    glicine()
     vine = [(-4.952+.054*sin(j*1.99), -4.296, .223*j+.163) for j in range(12)]
     vine += [(-4.956+.142*j, -4.29, 2.771+.688*sin(.174*j)) for j in range(12)]
     tendrils(house, vine, rng, .396, .166)
@@ -394,6 +445,58 @@ def ground(x, d):
     rise = min(1., max(0., (abs(x-axis(d))-lane_width(d))*.78))
     hummock = .281*cos(x*.384+.22*d)+.11*sin(1.37*x+.383*d)+.043*sin(1.98*d+2.131*x)
     return -.045 + .049*outside + min(1., -.295*outside)*(.152*rise + (.17+.83*rise)*hummock)
+
+
+def girasoli():
+    """Loose groups of sunflowers turning in the same direction along the white road."""
+    rng = Random(619)
+    stems = Frame('Sedum & catmint • girasoli')
+    for side, center_d, count, depth in ((1,-11.,16,3.1),(-1,-13.31,13,3.),
+                                         (1,-21.32,19,3.2),(-1,-30.,26,4.7),
+                                         (1,-37.,16,4.1),(-1,-47.,21,4.2)):
+        for k in range(count):
+            d = center_d+depth*(k/count-.5)+rng.uniform(-.15,.15)
+            x = axis(d)+side*(lane_width(d)+.53+.522*(k%3)+rng.uniform(-.139,.139))
+            h = rng.uniform(1.08,1.693)+.083*(k%3)
+            f = stems.child(x,d,ground(x,d),rng.uniform(-30,52))
+            f.line([(0,0,-.065),(-.049,.025,.64*h),(0,0,h)],.021,'Vine leaf 1',4)
+            for j in range(6):
+                a = 2.399*j+rng.uniform(-.55,.55)
+                leaf(f,(-.014,0,h*(.265+j*.126)),.341,.127,a,rng.uniform(-.113,.123),'Lime leaf %d'%rng.randrange(1,5))
+            r = rng.uniform(.151,.227)
+            f.lump(0,0,h,.55*r,.29*r,.539*r,'Girasole',n=9,bands=3)
+            for j in range(14):
+                a = j*pi/7
+                def petal(t, radius, y):
+                    return radius*cos(t),y+.27*radius*sin(t),h+radius*sin(t)
+                f.face([petal(a,.35*r,.014),petal(a-.263,.72*r,-.032),
+                        petal(a,r*rng.uniform(.919,1.12),rng.uniform(-.071,.012)),petal(a+.263,.72*r,-.031)],
+                       'Ginestra' if j%4 else 'Saffron')
+
+
+def galline():
+    """A few hens scratching at the bend. One has stopped with its chicks."""
+    surface('Comb', 'bf291b')
+    surface('Marans', '253129', .42)
+    f = Frame('Galline')
+    for d, offset, turn_, colour, peck in ((-13.79,.286,-21.,'Canvas',False),(-14.21,.98,160.,'Florentine red',True),
+                                            (-15.73,.651,43.,'Marans',False),(-16.42,1.12,-31.,'Canvas',True)):
+        x = axis(d)+offset
+        hen = f.child(x,d,ground(x,d),turn_)
+        for s in (-1,1):
+            hen.tube((.019,.065*s,0),(.023,.061*s,.194),.014,'Saffron',n=4)
+            hen.tube((-.119,s*.043,.29),(-.31,s*.077,.434),.088,'Marans' if colour!='Canvas' else 'Canvas',.016,6)
+        hen.lump(0,0,.249,.211,.149,.161,colour,n=9,bands=5)
+        h = .098 if peck else .455
+        hen.tube((.103,0,.264),(.214,0,h),.118,colour,.06,7)
+        hen.lump(.217,0,h,.08,.071,.079,colour)
+        hen.lump(.21,0,h+.079,.058,.019,.041,'Comb')
+        hen.tube((.256,0,h-.009),(.327,0,h-.052),.033,'Saffron',.006,5)
+    for d, offset in ((-14.48,-.04),(-14.207,-.279),(-14.62,-.573),(-15.,-.31)):
+        x = axis(d)+offset
+        chick = f.child(x,d,ground(x,d),43.)
+        chick.lump(0,0,.09,.079,.061,.075,'Ginestra')
+        chick.lump(.065,0,.162,.049,.05,.051,'Saffron')
 
 
 def lavender(f, size, rng):
@@ -707,6 +810,8 @@ def hills():
 valley_air()
 hills()
 olive_grove()
+girasoli()
+galline()
 tractor()
 casale()
 finish()

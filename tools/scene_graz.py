@@ -88,6 +88,19 @@ def stadt(x, d):
     return z+.7*exp(-((x-12.5)/4)**2-((d-8)/4)**2)
 
 
+# Kaiser-Franz-Josef-Kai to the shoulder below the upper station.
+TAL = (-7.16,9.23)
+LAUF = (4.39,8.12)
+STRECKE = hypot(*LAUF)
+STEIGUNG = .6
+GLEIS = 1.087
+
+
+def bahnort(x,d):
+    u,v = x-TAL[0],d-TAL[1]
+    return (u*LAUF[0]+v*LAUF[1])/STRECKE,(v*LAUF[0]-u*LAUF[1])/STRECKE
+
+
 @lru_cache(None)
 def berg(x, d, rough=1.):
     """The Schlossberg: cliffs towards the river and the town, a long back behind."""
@@ -112,6 +125,12 @@ def berg(x, d, rough=1.):
     steep = rough*(1-.9*calm)*min(1.,max(0.,(6.6-z)/1.2))*min(1.,max(0.,z/1.5))
     face = smooth((14-d)/3)*smooth((5-x)/4)
     z += steep*(.2*face*sin(tau*(z+.2*sin(.9*x))/1.5)+.17*sin(1.9*x+.8*d)+.12*sin(3.1*d-1.3*x)+.08*sin(5.3*x+2.*d))
+    # A shallow cutting and an embankment where the line meets the slope.
+    u,v = bahnort(x,d)
+    if 2.6 < u < STRECKE+1.5 and abs(v)<1.6:
+        f = smooth((u-2.6)/1.7)*smooth((1.6-abs(v))/.72)*smooth((STRECKE+1.5-u)/.8)
+        rail = GLEIS+STEIGUNG*min(u,STRECKE)
+        z += f*(max(rail-.52,min(rail-.273,z))-z)
     return z
 
 
@@ -230,9 +249,6 @@ ramp.elements[0].color, ramp.elements[1].color = color('1f5a50'),color('4f9a84')
 bs.inputs['Roughness'].default_value = .12
 quai = steps(0.,MUR.station(30.6),1.1)
 seite = lambda k,o: lambda s: k*(breite(MUR.at(s)[1])+o)
-b = city_parts()
-band(b,MUR,quai,[(seite(-1,.25),0.),(seite(-1,-2.6),0.),(0.,0.),(seite(1,-2.6),0.),(seite(1,.1),0.)],'Fjord')
-b.draw('Mur',0,0,0)
 auf = lambda h: lambda x,d,s: stadt(x,d)+h
 b = city_parts()
 band(b,MUR,quai,[(seite(-1,.95),auf(.05)),(seite(-1,.45),.22),(seite(-1,-.35),-.3)],'Uferwiese')
@@ -873,7 +889,7 @@ for z in (.85,1.72,2.68):
     b.block(0,0,z,5.72,2.52,.08,'stone')
 frieze(b,0,0,[(2.7,5.66,2.46),(3.4,4.9,1.3),(3.46,4.8,1.2)],'slate')
 for u in (-2.3,0.,2.3):
-    w = 1.5 if u == 0 else 1.
+    w = 1.5 if u == 0 else 1.04
     b.block(u,-1.2,1.35,w,.3,3.3,'f3ead6')
     frieze(b,u,-.75,[(3.,w+.1,1.2),(3.1,w+.1,1.2),(3.8 if u else 3.5,.4 if u else 1.2,.4 if u else 1.1)],'Patina dunkel')
 for j,z in enumerate((.12,1.,1.85)):
@@ -901,6 +917,90 @@ for name,x,d,a,w,l,b in (
     b.draw(name,x,d,stadt(x,d)-.1,a)
     plots.reserve(x,d,w,l,a,fixed=True)
 
+def schlossbergbahn():
+    """Glass-roofed cars pass one another above the brick viaduct."""
+    angle = atan2(LAUF[1],LAUF[0])
+    plots.reserve(TAL[0]+LAUF[0]*.5,TAL[1]+LAUF[1]*.5,STRECKE+1.07,1.68,angle,fixed=True)
+    q = city_parts()
+    red,steel = 'cc3f32','47515b'
+    def grade(s):
+        return GLEIS+STEIGUNG*s
+    def spur(s):
+        return .356*smooth((2.68-abs(s-STRECKE*.5))/1.63)
+    def point(s,v,h=0.):
+        return (s,v,grade(s)+h)
+    for j in range(1,7):
+        s = .667*j
+        h = grade(s)-.2
+        q.block(s,0.,h*.5,.206,.731,h,'Bruchstein')
+        q.block(s,0.,h-.073,.353,.882,.149,'Stiege')
+    sections = steps(0.,STRECKE,.256)
+    def girder(s):
+        w = spur(s)+.347
+        return [point(s,v,z) for v,z in ((-w,-.251),(w,-.251),(w,-.081),(-w,-.081))]
+    for a,b in zip(sections,sections[1:]):
+        rings(q,[girder(a),girder(b)],'Bruchstein',False)
+        for sign in (-1,1):
+            def post(t,h):
+                return point(t,sign*(spur(t)+.326),h)
+            q.tube(post(a,.104),post(b,.104),.013,'Inselstahl',n=4)
+            q.vertical(a,post(a,0.)[1],grade(a)-.107,grade(a)+.109,.011,steel,n=4)
+        for k in (1,-1) if spur(a)+spur(b) else (1,):
+            for side in (-.158,.158):
+                q.tube(point(a,k*spur(a)+side,-.025),point(b,k*spur(b)+side,-.025),.032,'zinc',n=4)
+    for i in range(3,len(sections)-3,4):
+        u = sections[i]
+        q.vertical(u,-spur(u)-.328,grade(u)+.08,grade(u)+.169,.029,'Foyer',n=6)
+    # The glass canopy follows the incline. Its three passenger bays step
+    # up the hill and the pale frames give away the slope from across the river.
+    for sign in (-1,1):
+        s = .5*STRECKE+.18*sign
+        def car(u,v,h):
+            return point(s+u,sign*.356+v,h)
+        for j in range(3):
+            u = (j-1)*.401
+            q.block(*car(u,0.,.162),.392,.522,.284,red)
+            q.block(*car(u,0.,.371),.385,.505,.233,'honey' if j==1 else 'cool')
+            # Flush blue-grey roof panels between the pale cross-members.
+            q.face([car(u+a,v,.57) for a,v in ((-.169,-.216),(.169,-.216),(.169,.216),(-.169,.216))],
+                   'honey' if j==1 else 'cool')
+        for h,w,m in ((.03,.544,steel),(.205,.55,red),(.56,.561,'Liftglas')):
+            a,b = -.613,.613
+            points = [car(u,v,t) for u in (a,b) for v,t in
+                      ((-w/2,h-.049),(w/2,h-.049),(w/2,h),(-w/2,h))]
+            rings(q,[points[:4],points[4:]],m)
+        for side in (-1,1):
+            q.tube(car(-.62,side*.268,.556),car(.62,side*.268,.556),.022,'joinery',n=5)
+            q.tube(car(-.617,.161*side,.148),car(-.65,.161*side,.148),.041,'Foyer',n=5)
+            q.block(*car(.621*side,0.,.317),.021,.456,.181,'curtain')
+            q.block(*car(.637*side,0.,.317),.019,.021,.187,'joinery')
+        for u in (-.603,-.202,.202,.603):
+            q.tube(car(u,-.277,.556),car(u,.277,.556),.021,'joinery',n=5)
+            for side in (-1,1):
+                q.tube(car(u,side*.262,.161),car(u,side*.262,.543),.019,'joinery',n=4)
+    for s in (0.,STRECKE):
+        z = grade(s)
+        q.block(s,0.,z-.329,1.041,1.22,.68,'Bruchstein')
+        q.block(s,0.,z+.016,1.142,1.284,.063,'Stiege')
+        q.block(s,0.,z+.371,.826,.93,.666,'curtain')
+        for end in (-1,1):
+            for u in (-.462,.462):
+                q.block(s+u,end*.5,z+.359,.102,.118,.719,'Kalkputz')
+            for u in (-.316,-.113,.113,.316):
+                q.block(s+u,end*.475,z+.362,.175,.031,.417,'honey')
+                q.block(s+u,end*.501,z+.293,.193,.022,.021,'joinery')
+            q.block(s+end*.434,0.,z+.619,.026,.795,.083,red)
+            q.block(s+end*.448,0.,z+.62,.031,.318,.039,'Foyer')
+        q.block(s,0.,z+.717,1.246,1.372,.077,'joinery')
+        rings(q,[[(s+u*w,v*l,z+h) for u,v in ((-1,-1),(1,-1),(1,1),(-1,1))]
+                 for h,w,l in ((.749,.678,.721),(.988,.392,.082))],ZIEGEL[2])
+        q.block(s,0.,z+.989,.862,.178,.039,red)
+        lamp('Schloßbergbahn',xyz(TAL[0]+s*cos(angle)-.43,TAL[1]+s*sin(angle)-.51,z+.48),
+             3.21,.127,'ffca83')
+    q.draw('Schloßbergbahn',*TAL,0.,angle)
+
+
+schlossbergbahn()
 group('17  •  Stadt')
 
 
@@ -1046,11 +1146,18 @@ class Viertel:
                 b.face(cheek[::f],wand)
                 b.face(flach[::f],dach)
         if not gauben and art != 'mansarde':
+            previous = None
             for i in range(r.choice((0,1,2,2))):
                 u, v0 = r.uniform(-.7,.7)*breit, -r.uniform(.45,.62)*q
+                glass = r.choice(('cool','cool','amber'))
+                if previous is not None and abs(u-previous) < .25*m:
+                    u = (-.7 if previous >= 0 else .7)*breit
+                    if abs(u-previous) < .25*m:
+                        continue
+                previous = u
                 v1 = v0+.26*m
                 y0, y1 = hoehe(v0)+.02,hoehe(v1)+.02
-                b.face([P(u-.11*m,v0,y0),P(u+.11*m,v0,y0),P(u+.11*m,v1,y1),P(u-.11*m,v1,y1)],r.choice(('cool','cool','amber')))
+                b.face([P(u-.11*m,v0,y0),P(u+.11*m,v0,y0),P(u+.11*m,v1,y1),P(u-.11*m,v1,y1)],glass)
         for i in range(r.choice((1,1,2,2,3))):
             u = r.uniform(-.8,.8)*ende[-1]
             v = r.choice((-1,1))*r.uniform(.05,.3)*q
@@ -1117,15 +1224,22 @@ group('18  •  Geidorf')
 fern = bd.City('Geidorf',713,near=30.,far=108.,top=.419,level=.55,turn=.32,shrink=.4,cell=(7.8,6.4),
                storey=.42,pitch=.33,street=.5,haze=(.06,.5))
 fern.reserve(1.6,46.,10.4,32.)
-spiegel = lambda x,d,s: fern.base(max(30.,d))-.55*fern.size(d)
+def spiegel(x,d,s):
+    return (fern.base(max(30.,d))-.55*fern.size(d))*smooth((s-quai[-1])/1.6)
+
+
 fern.river([p for p in MUR.p if p[1] > 24.],2*breite(34.),drop=.55)
 # The water itself is the same as in front. Keep the lamps of the streets out of it.
 fern._water = lambda *_: None
 lichter = fern.spark
 fern.spark = lambda x,d,height=1.: abs(MUR.near(x,d)[0]) > breite(d)-.2 and lichter(x,d,height)
 b = city_parts()
-band(b,MUR,steps(MUR.station(29.8),MUR.station(107.5),1.6),[(seite(-1,.25),spiegel),(0.,spiegel),(seite(1,.25),spiegel)],'Fjord')
-b.draw('Mur • Weinzödl',0,0,0)
+# Share one cross-section where the flat city water meets the falling distance.
+# Two overlapping surfaces used to leave a fine line across the river on tilt.
+river = quai+steps(quai[-1],MUR.station(107.5),1.6)[1:]
+band(b,MUR,river,[(seite(-1,.25),spiegel),(seite(-1,-2.6),spiegel),(0.,spiegel),
+                  (seite(1,-2.6),spiegel),(seite(1,.25),spiegel)],'Fjord')
+b.draw('Mur',0,0,0)
 fern.hill(*MUR.at(MUR.station(66.),-10.4)[:2],3.8,2.4)
 fern.avenue([(-40.,36.),(-20.,39.5),(-12.6,41.),(-5.,42.5),(6.,46.)],1.5)
 fern.avenue([(-46.,72.),(-20.,76.),(-12.,77.5),(-4.,79.),(8.,82.)],1.5)
@@ -1290,6 +1404,9 @@ for _ in range(5200):
     if all(hypot(x-a,d-c) > .46*(h+k)/2+.18 for a,c,k in wald):
         wald.append((x,d,h))
 for x,d,h in sorted(wald,key=lambda t: t[1]):
+    u,v = bahnort(x,d)
+    if -.8<u<STRECKE+1.3 and -1.8<v<1.19:
+        continue
     baum(x,d,h,1.1,fein=d < 27)
 
 hof = city_parts()

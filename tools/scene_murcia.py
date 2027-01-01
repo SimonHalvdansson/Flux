@@ -1145,9 +1145,106 @@ def paving():
                     tone = rng.choice(('Mármol I','Mármol II','Mármol III','Mármol II'))
                     paver(p,(u-2)*.566,(v-2)*.566,.017,.559,.559,tone)
             for s in (-1,1):
-                paver(p,.0,1.553*s,.019,h,.067,'Sandstone')
+                paver(p,.0,1.553*s,.019,h-.003,.058,'Sandstone')
             paver(p,1.547,1.547,.021,.471,.471,'Moulding')
             paver(p.child(1.547,1.547,turn=45.),.0,.0,.031,.261,.261,'Porphyry')
+
+
+def ofrenda():
+    """The spring procession reaches the cathedral. A tide of red and white
+    carnations spreads from the image on the steps towards the square."""
+    rng = Random(1739)
+    altar = city.child(.0,-1.261,.061,name='Ofrenda • Manto de claveles')
+    for i in range(3):
+        altar.box(0,-.32,.086*i,2.86-.14*i,1.31-.1*i,.109,'Porphyry' if i<2 else 'Moulding')
+    altar.box(0,-.28,.427,1.447,.617,.642,'Scarlet')
+    altar.box(0,-.28,.741,1.631,.721,.083,'Gold leaf')
+    # Full skirt with stripes radiating from the small gilt reliquary.
+    for j in range(10):
+        s = (j+.5)/10
+        n = 27-2*j
+        for i in range(n):
+            t = (i+.5)/n*2-1
+            a = t*1.27
+            x = (1.336-.982*s)*sin(a)
+            d = -.31-(.612-.377*s)*cos(a)
+            z = .191+.681*s+.053*abs(t)
+            m = 'Sail' if j in (0,8) or abs(round(4*t))%2 else ('Berries' if i%3 else 'Scarlet')
+            altar.lump(x,d,z,.098,.079,rng.uniform(.064,.09),m,rng,n=6,bands=2)
+    figure(altar.child(0,-.284,.817),.432,'Gold leaf',1,True)
+    for i in range(21):
+        a = i*pi/20
+        r = .271 if i%2==0 else .222
+        altar.tube((.164*cos(a),-.217,1.177+.164*sin(a)),(r*cos(a),-.217,1.177+r*sin(a)),
+                   .014,'Gilt',.004,n=4)
+    for s in (-1,1):
+        altar.light('Luz de la ofrenda',(s*.857,-1.31,.627),3.9,.239,'ffca84',(.137*s,-.431,.816))
+        for i in range(3):
+            c = altar.child((1.473+.219*i)*s,-.166,.106)
+            h = .797-.156*i
+            profile(c,[(0,.089),(.074,.071),(.147,.023),(h-.189,.02),(h-.137,.061)],'Cast brass',7)
+            profile(c,[(h-.137,.04),(h,.057),(h+.034,.007)],'Lamp glass',7)
+
+    # Invented arch at the square entrance, after the spring flower arches
+    # elsewhere in the centre. The centre stays open along the procession.
+    arco = city.child(-1.481,-13.817,.029,name='Arco de primavera')
+    for s in (-1,1):
+        q = arco.child(1.641*s)
+        q.box(0,0,.207,.556,.571,.413,'Porphyry')
+        q.box(0,0,.425,.607,.61,.047,'Cornice')
+        q.tube((0,0,.449),(0,0,1.167),.134,'Moss',n=9)
+        for i in range(18):
+            a = i*2.4
+            q.lump(.114*cos(a),.109*sin(a),.472+i*.039,.118,.121,.108,
+                   rng.choice(('Lemon grass','Moss','Berries','Carnation','Sail')),rng,n=5,bands=2)
+        q.light('Primavera',(s*-.412,-.214,.563),4.65,.244,'ffcd80',(0,0,1.586))
+    for i in range(39):
+        a,b = i*pi/39,(i+1)*pi/39
+        p = (1.641*cos(a),0,1.149+.977*sin(a))
+        q = (1.641*cos(b),0,1.149+.977*sin(b))
+        arco.tube(p,q,.124,'Moss',n=6)
+        for j in range(6):
+            t = j*pi/3+.37*i
+            arco.lump(p[0]+.111*cos(a)*cos(t),.121*sin(t),p[2]+.107*sin(a)*cos(t),
+                      .119,.117,.104,rng.choice((('Berries','Scarlet','Carnation'),('Sail','Sail','Canary'),
+                      ('Bougainvillea','Bougainvillea light','Carnation'))[(i//4)%3]),rng,n=5,bands=2)
+        if i%2==1:
+            arco.lump(p[0]-.19*cos(a),-.13,p[2]-.189*sin(a),.036,.035,.04,'Lamp glass',n=6,bands=2)
+
+    fila = city.child(z=.033,name='Peñas huertanas • Desfile')
+    for i in range(43):
+        d = -2.719-.291*i
+        x = -1.45+1.31*max(0,1-i/27)+.31*sin(.21*i)
+        for side in (-1,1):
+            if rng.random()<.15:
+                continue
+            u = x+side*rng.uniform(.163,.342)
+            v = d+rng.uniform(-.063,.062)
+            f = fila.child(u,v,0,rng.uniform(153,194))
+            visitor(f,rng,.248)
+            if (i+side)%3:
+                # A flared embroidered skirt and a shallow basket of flowers.
+                mat = ('Emerald','Berries','Canary','Scarlet','Azure')[(i//6)%5]
+                profile(f,[(.022,.085),(.046,.076),(.101,.039)],mat,8)
+                profile(f,[(.033,.084),(.047,.079)],'Sail',8)
+                f.tube((0,-.066,.123),(0,-.071,.164),.041,'Wicker',.064,n=6)
+                f.lump(0,-.073,.185,.073,.064,.051,rng.choice(('Sail','Carnation','Berries')),rng,n=6,bands=2)
+            if i in (2,12,22,33):
+                t = .119*side
+                f.tube((t,0,.024),(t,0,.741),.011,'Gilt',n=5)
+                f.box(t,0,.656,.283,.014,.017,'Cast brass')
+                panel(f,t,0,.512,.247,.288,'Scarlet' if i%2 else 'Teal')
+                panel(f,t,-.009,.397,.244,.023,'Gilt')
+                f.lump(t,-.013,.529,.051,.013,.061,'Gold leaf',n=6,bands=2)
+    for i in range(32):
+        d = rng.uniform(-12.87,-3.173)
+        for side in (-1,1):
+            x = (-2.823 if side<0 else .001)+rng.uniform(-.223,.253)
+            visitor(fila.child(x,d,0,-75*side),rng,.218)
+        if i%8==0:
+            d = -3.46-i*.357
+            for x in (-3.424,.761):
+                lamp(fila.child(x,d),.654,False)
 
 
 def square_life():
@@ -1167,6 +1264,8 @@ def square_life():
             lamp(row.child(u,-.287),.827,True,True)
     for i in range(29):
         x,d = rng.uniform(-3.776,1.361),rng.uniform(-18.917,-2.141)
+        if d > -14.374 and -3.41 < x < .774:
+            continue
         g = f.child(x,d,.0,rng.uniform(-130.,131.))
         visitor(g,rng,.233)
         if i%3:
@@ -1286,10 +1385,11 @@ def pergola(f,w,b,mat):
 def detail_row(f,w,b,h,rise,flat,seed,near):
     rng = Random(seed)
     if flat:
-        f.box(.0,-.486*b,h+.097,w,.077,.217,'Pale courses')
-        f.box(.0,.486*b,h+.097,w,.077,.217,'Pale courses')
+        # Set parapets in from the edge of the roof slab. A proportional
+        # offset used to put several faces flush with the tiles below.
         for s in (-1,1):
-            f.box(.486*w*s,.0,h+.097,.081,b,.234,'Limestone')
+            f.box(.0,(.5*b-.064)*s,h+.119,w-.117,.077,.172,'Pale courses')
+            f.box((.5*w-.067)*s,.0,h+.123,.081,b-.044,.187,'Limestone')
         if rng.random()<.47:
             pergola(f.child(-.163*w,-.087*b,h+.074),w*.473,b*.63,'Sandstone')
     else:
@@ -1794,6 +1894,7 @@ nave()
 episcopal()
 paving()
 square_life()
+ofrenda()
 cafe_fronts()
 group('30  •  Casco antiguo')
 barrios()

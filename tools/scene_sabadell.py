@@ -118,7 +118,8 @@ def vessant():
     link(geo.outputs['Normal'],up.inputs[0])
     fine = noise(3.4,6.)
     grass = blend(span(noise(.32),.38,.62),blend(span(fine,.3,.7),color('5d7336'),color('8c9d4e')),blend(span(fine,.3,.7),color('8a8547'),color('b9aa62')))
-    clay = blend(span(fine,.28,.7),color('7c4c34'),color('bd8159'))
+    strata = blend(span(noise(.7),.42,.58),color('b07650'),color('deab70'))
+    clay = blend(span(fine,.29,.66),color('80472b'),strata)
     link(blend(span(add(noise(1.5),up.outputs[2],-.42),.52,.66),clay,grass),bs.inputs['Base Color'])
     bump = new('ShaderNodeBump')
     bump.inputs['Strength'].default_value, bump.inputs['Distance'].default_value = .4,.06
@@ -224,6 +225,19 @@ def ribbon(f, line, a, b, z, mat, edge=0.):
 
 def signed(line, x, d):
     """Metres from places to a polyline, positive on its right-hand side."""
+    # Each tree and house samples one point. Avoid allocating arrays
+    # at every segment of the river when planting the valley.
+    if not np.ndim(x) and not np.ndim(d):
+        x, d, best, side = float(x), float(d), 1e9, 1.
+        for p,q in zip(line,line[1:]):
+            u, v = q[0]-p[0], q[1]-p[1]
+            t = max(0.,min(1.,((x-p[0])*u+(d-p[1])*v)/max(1e-9,u*u+v*v)))
+            a, b = x-p[0]-t*u, d-p[1]-t*v
+            r = hypot(a,b)
+            if r < best-1e-9:
+                side = 1. if a*v-b*u >= 0. else -1.
+            best = min(best,r)
+        return side*best
     x, d = np.asarray(x,float), np.asarray(d,float)
     best, side = np.full(np.broadcast(x,d).shape,1e9), np.ones(np.broadcast(x,d).shape)
     for p,q in zip(line,line[1:]):
@@ -316,7 +330,7 @@ def terra(x, d):
 
 def ribera():
     """The valley as one net of ribs that follow the edge, the terraces, the stream and the far bank."""
-    east = (.7,1.5,2.5,3.7,5.1,6.7,8.8,8.9,10.9,13.1,15.4,15.5,17.9,20.9,24.3,28.3,33.3,39.3,46.3)
+    east = (.7,1.27,1.5,2.5,3.7,5.1,6.7,8.8,8.9,10.9,13.1,15.4,15.5,17.9,20.9,24.3,28.3,33.3,39.3,46.3)
     walls = [.12,.25,.6,1.,1.4,1.8,1.9,2.6,3.2]+[v for a in feixes[1:] for v in (a-.02,a+.02)+((a+.6,a+1.2) if a < 12. else ())]
     line = [p for p in vora if p[0] > -36. and -28. < p[1] < 15.]+[p for p in vora if 15.4 < p[1] < 121.][::2]
     index, ends = [], []
@@ -344,7 +358,14 @@ def ribera():
         n = min(100,len(ribs)-1-i)
         points = [tuple(xyz(X[a,b],D[a,b],Z[a,b])) for a in range(i,i+n+1) for b in range(count)]
         faces = [(a*count+b,a*count+b+count,a*count+b+count+1,a*count+b+1) for a in range(n) for b in range(count-1)]
-        mesh('Bank',points,faces,['Vessant','Còdol'],True,[int(first+4 <= b < first+6) for a in range(n) for b in range(count-1)])
+        # The gravel towpath follows a rib of the bank. The width shrinks
+        # at the same rate as the stream, with no separate coplanar mesh.
+        def bank_material(a,b):
+            if b == first+11 and 1.8 < D[i+a,b] < 86.:
+                return 2
+            return int(first+4 <= b < first+6)
+        mesh('Bank',points,faces,['Vessant','Còdol','Sauló'],True,
+             [bank_material(a,b) for a in range(n) for b in range(count-1)])
 
 
 def aigua(name, line, half, level, mat='Fjord', n=6):
@@ -457,10 +478,10 @@ def torre():
         return 1.62-.5*(z-.14)/5.2
     for i in range(8):
         g = f.child(turn=45.*i+22.5-90.)
-        fust(g,[(.1,pier(.1),.36,.42),(.42,pier(.4),.35,.4),(.48,pier(.45),.28,.33)],'Crema')
+        fust(g,[(.1,pier(.1),.36,.42),(.42,pier(.4),.35,.4),(.48,pier(.45),.28,.33)],'Pedra')
         fust(g,[(.44,pier(.44),.25,.3),(5.2,pier(5.2),.18,.22)],'Crema')
         for z in (1.75,3.4):
-            fust(g,[(z,pier(z),.27,.31),(z+.09,pier(z),.27,.31)],'Crema')
+            fust(g,[(z,pier(z),.27,.31),(z+.09,pier(z),.27,.31)],'Crema fosca')
         fust(g,[(5.12,pier(5.1),.23,.27),(5.24,pier(5.1),.23,.27),(5.34,pier(5.1),.29,.34),(5.42,pier(5.1),.29,.34)],'Crema')
         fust(g,[(5.4,1.13,.19,.24),(5.86,1.2,.2,.46)],'Crema')
     # The stair climbs one and a half turns, a flight from pier to pier.
@@ -493,7 +514,7 @@ def torre():
         fust(g,[(6.1,1.16*k,.24,.12),(7.78,1.13*k,.22,.12)],'Crema')
         fust(g,[(8.04,1.02*k,.24,.22),(9.12,1.*k,.22,.22)],'Crema')
         g = f.child(turn=45.*i).child(0.,-1.145)
-        g.box(0.,-.005,6.95,.58,.03,1.22,'Crema fosca')
+        g.box(0.,-.005,6.95,.58,.03,1.22,'Pedra')
         for x in (-.31,-.105,.105,.31):
             g.box(x,-.02,6.95,.05,.05,1.3,'Crema')
         for z in (6.3,7.6):
@@ -1299,9 +1320,49 @@ def passeig(rng):
         banc(f.child(x,d,.03,degrees(p[2])+180.*(i%2)))
 
 
+def mirador(rng):
+    """The dry-stone lip of the promenade, with flowering shrubs spilling over the wall."""
+    wall, soil = Frame('Passeig • mur de pedra'), Frame('Troncs')
+    rim = [p for p in vora if -14.8 < float(llarg(*p[:2])) < 2.24]
+    marge(wall,rim,.37,-.81,-.045,rng)
+    for i,p in enumerate(rim):
+        if i%10 in (4,5,6,7):
+            continue
+        for j in range(1+i%3):
+            r = .28+.205*j
+            x,d = beside(p,r)
+            root = soil.child(x,d,max(terra(x,d),-.04) if j == 0 else terra(x,d)-.03)
+            mata(root,rng.uniform(.22,.34),rng,'Alzina',(None,1,6,3)[(i//7)%4] if j < 2 else None)
+    # At this height the allotment walls run almost parallel to the
+    # railings. A few fruit trees break up the long face of bare clay.
+    for i,p in enumerate(rim[3:-3:7]):
+        x,d = beside(p,1.91)
+        arbre(soil.child(x,d,terra(x,d)-.07,rng.uniform(0.,360.)),rng.uniform(1.65,2.27),
+              rng.uniform(.62,.88),rng,'Olivera' if i%3 else 'Plàtan',7)
+    line = [p for p in vora if -36. < p[0] and p[1] < 9.2]
+    for i,p in enumerate(p for p in line[6::9] if p in rim):
+        x,d = beside(p,-.52)
+        persona(wall.child(x,d,.032,degrees(p[2])-90.),rng,.43,hat=i%3 == 0)
+        if i%2 == 0:
+            x,d = beside(p,-.86)
+            persona(wall.child(x,d,.032,degrees(p[2])-90.),rng,.36)
+
+
 def parc(rng):
     """Umbrella pines, cypresses and shrubs behind the tower, on the lawns of the hospital."""
     soil = Frame('Troncs')
+    # Leave a continuous way through the lawn to the twin paths at the lake.
+    path = smooth([(-5.23,6.25),(-5.83,7.16),(-5.68,8.31),(-6.02,10.08),
+                   (-7.05,11.33),(-7.48,13.29),(-7.01,15.21),(-7.36,17.14)],.26)
+    ribbon(Frame('Gravel • camí del llac'),path,-.245,.245,.069,'Sauló',.038)
+    garden = Frame('Camí • fanals')
+    for i,p in enumerate(path):
+        if i in (5,16,29,37):
+            fanal(garden.child(*beside(p,-.4),.05),1.14,True,5.)
+        elif i in (8,9,18,32):
+            persona(garden.child(*beside(p,.05),.065,degrees(p[2])-90.),rng,.4,hat=i==18)
+        if i%10 < 6:
+            mata(soil.child(*beside(p,.47),.043),rng.uniform(.135,.24),rng,'Alzina',i//10%4)
     for x,d,h,r in ((-3.7,6.9,2.9,1.15),(-1.3,8.7,3.2,1.25),(1.3,9.2,3.,1.15),(3.2,7.8,3.1,1.2),(3.3,4.6,2.7,1.05),(-9.6,12.6,3.3,1.3),(-3.,13.6,3.4,1.3),(-.2,15.2,3.,1.15),(4.,14.9,3.2,1.2)):
         pi_pinyer(soil.child(x,d,.02,rng.uniform(0.,360.)),h,r,rng)
     for x,d,h in ((-2.4,14.9,2.9),(-2.,15.3,2.5),(2.2,14.7,2.8),(-10.6,14.6,3.),(1.9,5.7,2.2),(-11.2,14.,2.6)):
@@ -1386,6 +1447,60 @@ def riberes(rng):
         if on_bridge(x,d):
             print('TREE ON THE BRIDGE',x,d)
         arbre(soil.child(x,d,terra(x,d)-.05,rng.uniform(0.,360.)),h,r,rng,rng.choice(('Plàtan','Alzina','Pollancre')),8)
+
+
+def parc_fluvial(rng):
+    """Sunny clearings and pockets of woodland above the path along the Ripoll."""
+    soil, walkers = Frame('Troncs'), Frame('Caminants')
+    # The path is part of Bank. Set walkers to its middle, and the reeds
+    # between its edge and the water. Keep a few gaps to see the bends.
+    for i,p in enumerate(p for p in llera if 3. < p[1] < 68.):
+        d = p[1]
+        k, half = town.size(d), float(mig(d))
+        if i in (12,13,31,51,52,79,92):
+            x,y = beside(p,(half+.97)*k)
+            persona(walkers.child(x,y,terra(x,y)-.025,degrees(p[2])-90.),rng,.42*k,hat=i%3 == 0)
+        if i%2 or cos(.75*d) > .84:
+            continue
+        for side in (-1,1):
+            if rng.random() < (.25 if side < 0 else .53):
+                continue
+            x,y = beside(p,side*(half+.39)*k)
+            root = soil.child(x,y,terra(x,y)-.045,rng.uniform(0.,360.))
+            if side < 0 and d < 36. and i%6 == 0:
+                canyar(root,.43*k,.91*k,rng,6)
+            else:
+                mata(root,rng.uniform(.24,.47)*k,rng,'Olivera' if side > 0 else 'Plàtan')
+    # The two sides read quite differently: a line of light poplars
+    # in the damp valley bottom and stone pines backlit along the rim.
+    for i,p in enumerate(p for p in llera[::4] if 12.5 < p[1] < 63.):
+        k = town.size(p[1])
+        x,d = beside(p,-k*(float(mig(p[1]))+rng.uniform(.97,1.94)))
+        root = soil.child(x,d,terra(x,d)-.09,rng.uniform(0.,360.))
+        if i%6 in (0,1,3):
+            arbre(root,rng.uniform(2.1,3.6)*k,.61*k,rng,'Pollancre',5,flat=1.96)
+        else:
+            mata(root,.7*k,rng,'Alzina')
+    for p in [p for p in vora if 13.8 < p[1] < 56.][::5]:
+        k = town.size(p[1])
+        x,d = beside(p,-k*rng.uniform(.32,1.12))
+        if 22. < d < 26. or 37. < d < 42.:
+            continue
+        pi_pinyer(soil.child(x,d,terra(x,d)-.11,rng.uniform(0.,360.)),rng.uniform(2.4,3.6)*k,
+                  rng.uniform(1.,1.43)*k,rng,7)
+    for p in [p for p in vora if 14. < p[1] < 51.][::2]:
+        k = town.size(p[1])
+        for band in (1.25,3.1,4.55):
+            if sin(.77*p[1]-.32*band)+rng.random() < .09:
+                continue
+            x,d = beside(p,k*(band+rng.uniform(-.54,.54)))
+            if float(signed(llera_,x,d)) > -3.35*k:
+                continue
+            root = soil.child(x,d,terra(x,d)-.13,rng.uniform(0.,360.))
+            if rng.random() < .63:
+                mata(root,rng.uniform(.48,1.01)*k,rng,rng.choice(('Alzina','Olivera')))
+            else:
+                pi_blanc(root,rng.uniform(1.78,2.65)*k,rng.uniform(.72,1.04)*k,rng,6)
 
 
 def horta_est(rng):
@@ -1528,6 +1643,7 @@ group('11  •  Torre de l’Aigua')
 torre()
 
 passeig(Random(1922))
+mirador(Random(1934))
 places(Random(1918))
 parc(Random(1967))
 llums()
@@ -1545,6 +1661,7 @@ horta_est(Random(1930))
 cases_est(Random(1700))
 cingles(Random(1862))
 riberes(Random(1944))
+parc_fluvial(Random(2002))
 
 group('14  •  Passeig i cases')
 f = Frame('Road bed • plataforma')
@@ -1661,10 +1778,10 @@ eix_macia(Random(1992))
 town.put(sant_felix(),*town.spot(-8.1,.474),.3,name='Sant Fèlix',flood=.35,haze=.05,scale=1.04)
 town.put(bd.skyscraper(5.4,1.6,1.6,style='glass'),*town.spot(-5.6,.447),.35,name='Torre Millenium',haze=.12)
 town.put(bd.skyscraper(4.2,1.4,1.4,style='glass'),*town.spot(-4.5,.449),.35,name='Eix Macià',haze=.12)
-for i,(u,top,w,l,h) in enumerate(((1.9,.497,5.,2.,3.),(3.7,.487,3.4,2.2,3.8),(3.2,.474,5.4,2.2,4.6))):
+for i,(u,top,w,l,h) in enumerate(((1.55,.497,4.7,2.,2.83),(3.2,.487,3.3,2.2,3.6),(3.2,.474,5.4,2.2,4.32))):
     x, d = town.spot(u,top)
     town.put(bd.skyscraper(h,w,l,style='ribbon' if i%2 else 'slab',podium=False),x,d,.5,name='Hospital Parc Taulí %d'%i,haze=.05)
-for i,(u,top,h) in enumerate(((-12.6,.468,4.4),(-16.8,.45,3.6),(1.,.446,3.2),(-2.6,.452,3.4),(13.6,.462,4.),(18.6,.452,3.6))):
+for i,(u,top,h) in enumerate(((-12.6,.468,4.4),(-16.8,.45,3.6),(1.,.446,3.2),(-2.6,.452,3.4),(-10.2,.455,3.5),(18.6,.452,3.6))):
     town.put(bd.chimney(h,r=.05*h,tone='b0634a',bands=None,lights=False),*town.spot(u,top),0.,name='Xemeneia %d'%i)
 veg, soil = Random(7), Frame('Troncs')
 for i in range(640):
@@ -1672,10 +1789,10 @@ for i in range(640):
     k = town.size(d)
     x = veg.uniform(4.,32.)
     r, q = float(signed(vora_,x,d)), float(signed(llera_,x,d))
-    if not (r > .3*k and abs(q) > (float(mig(d))+.9)*k and q < 9.*k and abs(lens.see(x,d,0.)[0]) < 25.):
+    if not (r > .3*k and abs(q) > (float(mig(d))+1.5)*k and q < 9.*k and abs(lens.see(x,d,0.)[0]) < 25.):
         continue
-    if d > 62.:
-        town.tree(x,d,veg.choice((.34,.42,.5,.6))*k,terra(x,d)-.05)
+    if d > 52.:
+        town.tree(x,d,veg.choice((.56,.65,.78,.9))*k,terra(x,d)-.05)
     elif i%3 == 0 or r < 1.6*k and d < 34.:
         g = soil.child(x,d,terra(x,d)-.04,veg.uniform(0.,360.))
         pi_blanc(g,veg.uniform(1.6,2.3)*k,veg.uniform(.6,.8)*k,veg,5 if d < 34. else 3) if i%2 else arbre(g,veg.uniform(1.4,2.)*k,veg.uniform(.6,.85)*k,veg,veg.choice(('Alzina','Pollancre')),5 if d < 34. else 3)

@@ -1008,17 +1008,30 @@ line = [-70.+.8*i for i in range(100)]
 obruba(p,[posun(potok,.23)(t) for t in line],[posun(potok,.36)(t) for t in line],0.,.085,dip=.05)
 obruba(p,[posun(potok,-.23)(t) for t in line[::-1]],[posun(potok,-.36)(t) for t in line[::-1]],0.,.085,dip=.05)
 x, d = fountain
+surface('Modrý prúd','53c1eb',.246,.12,glow=1.77)
+surface('Fialový prúd','bf71cf',.252,.11,glow=1.65)
+surface('Zlatý prúd','ffd685',.23,.147,glow=1.73)
+jets = ('Modrý prúd','Fialový prúd','Zlatý prúd','Fialový prúd')
 for r,top,w in ((1.62,.2,.2),(.78,.27,.12)):
     lathe(p,x,d,[(0.,r+w/2),(top,r+w/2),(top,r-w/2),(0.,r-w/2)],'Žula',32,caps=False)
 for i in range(20):
     a = i*pi/10
-    pts = [(x+(1.36-.62*t)*cos(a),d+(1.36-.62*t)*sin(a),.16+2.3*t*(1-t)) for t in (0.,.25,.5,.75,1.)]
+    pts = [(x+(1.36-.62*t)*cos(a),d+(1.36-.62*t)*sin(a),.16+(2.4+.67*(i%2))*t*(1-t))
+           for t in (0.,.16,.33,.5,.67,.84,1.)]
     for u,v in zip(pts,pts[1:]):
-        p.tube(u,v,.012,'Foam',n=3)
+        p.tube(u,v,.019,jets[i%4],n=4)
+    if i%5==0:
+        lamp('Fontána • svetlo',xyz(x+.92*cos(a),d+.92*sin(a),.39),6.1,.266,
+             ('529cff','dd5aba','a86cff','5cd2ef')[i//5])
 for r,h,n in ((0.,2.1,1),(.42,1.35,8)):
     for i in range(n):
         a = i*pi/4
-        lathe(p,x+r*cos(a),d+r*sin(a),[(.18,.034),(.18+.7*h,.024),(.18+h,.004)],'Foam',5)
+        height = h+.319*(i%2)
+        lathe(p,x+r*cos(a),d+r*sin(a),[(.18,.056),(.18+.747*height,.028),
+              (.18+height,.011)],jets[i%4],6)
+        for k in range(3):
+            lathe(p,x+(r+.034*k)*cos(a),d+(r+.034*k)*sin(a),
+                  [(height+.12-.093*k,.007),(height+.163-.093*k,.022),(height+.206-.093*k,.009)],'Foam',5)
 p.draw('Hrajúca fontána',0,0,0)
 p = city_parts()
 lathe(p,x,d,[(.1,1.58),(.14,1.56)],'Fjord',32,caps=True)
@@ -1248,7 +1261,7 @@ for i in range(12):
     if i < 11:
         strom(east(d+2.)-2.2,d+2.,.03,wood.uniform(1.5,1.9),1.05,maple)
 listie()
-for x,d,h in ((4.2,-12.9,1.8),(6.7,-13.4,2.),(8.9,-7.9,1.8),(9.2,-4.4,1.7),(5.4,-10.9,1.5),(9.9,1.,1.7),(-8.5,2.2,1.5),(-9.6,5.6,1.7),(-9.9,8.2,1.8),(-5.3,5.2,1.6),
+for x,d,h in ((5.17,-12.9,1.8),(6.7,-13.4,2.),(8.9,-7.9,1.8),(9.2,-4.4,1.7),(5.4,-10.9,1.5),(9.9,1.,1.7),(-8.5,2.2,1.5),(-9.6,5.6,1.7),(-9.9,8.2,1.8),(-5.3,5.2,1.6),
               (-4.9,8.4,1.8),(-11.,13.9,1.9),(-10.5,16.,1.9),(-4.2,13.4,1.9),(-3.6,15.6,1.9),(-1.6,11.4,2.),(1.8,10.6,2.),(4.4,9.8,1.9)):
     strom(x,d,ground(x,d),h,1.05,(linden,chestnut)[int(10*h)%2])
 listie()
@@ -1273,7 +1286,7 @@ def travnik(p, corners, n=6):
 
 
 lawns = (((-10.,2.6),(-8.2,1.9),(-8.2,8.),(-10.9,8.7)), ((-6.4,3.9),(-4.7,4.4),(-4.5,8.9),(-6.,8.7)), ((-11.4,13.3),(-8.8,13.6),(-8.6,16.6),(-11.6,16.4)),
-         ((-5.5,13.5),(-3.,12.9),(-2.7,16.1),(-5.3,16.5)), ((2.2,-14.6),(7.5,-14.),(8.2,-10.8),(3.6,-10.8)), ((8.3,-9.6),(9.9,-9.4),(10.2,-2.4),(8.3,-2.7)))
+         ((-5.5,13.5),(-3.,12.9),(-2.7,16.1),(-5.3,16.5)), ((4.83,-14.6),(7.5,-14.),(8.2,-10.8),(3.6,-10.8)), ((8.3,-9.6),(9.9,-9.4),(10.2,-2.4),(8.3,-2.7)))
 p, q = zelen, city_parts()
 for corners in lawns:
     line = [(x,d) for x,d,_ in travnik(p,corners)[:-1]]
@@ -1360,6 +1373,103 @@ for at,to,watts in (((-2.8,-9.6,.4),(-1.8,-3.6,4.2),170.), ((2.4,-9.4,.4),(1.5,-
                     ((20.6,-9.4,.4),(20.,-6.,1.6),50.)):
     lamp('Dóm • reflektor',xyz(*at),watts,.6,'ffd3a0',xyz(*to))
 
+# The Peace Marathon runs down Hlavná. The course follows the east bank
+# of the stream, with an intermediate timing gate below the cathedral.
+surface('Trasa','148399',.628)
+surface('Cieľ','ee5840',.594)
+surface('Časomiera','fff4cf',.33,glow=1.48)
+pace = Random(1924)
+lane, split = 3.087, -13.681
+course = posun(potok,lane)
+
+
+def bearing(t):
+    x,d = course(t-.15)
+    u,v = course(t+.15)
+    return atan2(x-u,v-d)
+
+
+def runner(p,t,offset,lead):
+    f = Plot(p,*course(t),.027,bearing(t))
+    q = Plot(f,offset,scale=pace.uniform(.94,1.11))
+    vest = pace.choice(('Cieľ','Trasa','ffd548','f6eee6','e87194','Trasa','e67328'))
+    skin = pace.choice(('e5a17d','965938','703f32','d78865'))
+    stride = pace.choice((-1,1))*pace.uniform(.74,1.)
+    q.tube((0.,0.,.148),(0.,-.022,.275),.041,vest,.047,6)
+    q.block(0.,-.065,.228,.056,.01,.042,'Plátno')
+    q.vertical(0.,-.031,.28,.345,.034,skin,n=7)
+    q.vertical(0.,-.029,.324,.362,.038,'413044' if lead else 'Plátno',.024,n=6)
+    for s in (-1,1):
+        tr = s*stride
+        knee = (.022*s,-.059*tr,.094)
+        shoe = (.024*s,-.114*tr+.049,.019 if tr>0 else .054)
+        q.tube((s*.021,0.,.157),knee,.023,'213359',.015,n=4)
+        q.tube(knee,shoe,.015,skin,.011,n=4)
+        q.tube(shoe,(shoe[0],shoe[1]-.047,shoe[2]),.015,'Plátno',n=4)
+        elbow = (.104*s,-.03,.313) if lead else (.063*s,.059*tr,.21)
+        q.tube((.04*s,-.019,.269),elbow,.016,skin,.013,n=4)
+        wrist = (.062*s,-.052,.406) if lead else (.058*s,elbow[1]-.067,.227-.04*tr)
+        q.tube(elbow,wrist,.013,skin,.011,n=4)
+
+
+def marathon():
+    p = city_parts()
+    for i in range(30):
+        t = -7.031-.481*i
+        columns = 2 if i<21 else 1
+        for j in range(columns):
+            if i==28 or pace.random()<.146:
+                continue
+            runner(p,t+pace.uniform(-.094,.094),.327*(j-.5)+pace.uniform(-.097,.097),False)
+    runner(p,-22.533,.126,True)
+    gate = Plot(p,*course(split),.024,bearing(split))
+    for s in (-1,1):
+        gate.block(.892*s,0.,.537,.189,.215,1.087,'Trasa')
+        gate.block(.892*s,0.,.118,.283,.293,.219,'Cieľ')
+        gate.block(.892*s,0.,.89,.237,.278,.137,'Plátno')
+        for k in range(4):
+            gate.block(.892*s,-.119,.374+.113*k,.116,.037,.062,
+                       'Plátno' if k%2 else 'Cieľ')
+    gate.block(0.,0.,1.139,2.144,.29,.289,'Cieľ')
+    gate.block(0.,-.148,1.125,.967,.052,.271,'233259')
+    gate.block(0.,-.148,1.299,2.22,.121,.041,'Časomiera')
+    for v in (-.414,.438):
+        lamp('Maratón • brána',xyz(*gate.point(0.,v,.884)),6.8,.193,'ffce96')
+    # A small split clock and chequered ends read from across the square.
+    for i,n in enumerate((1,5,4,8)):
+        x=(i-1.5)*.18+(-.034 if i<2 else .034)
+        for k in {1:(1,2),5:(0,2,3,5,6),4:(1,2,5,6),8:range(7)}[n]:
+            u,z=((0.,.093),(.052,.047),(.052,-.047),(0.,-.093),
+                 (-.052,-.047),(-.052,.047),(0.,0.))[k]
+            gate.block(x+u,-.181,1.128+z,.094 if u==0 else .022,.014,.08 if u else .021,'Časomiera')
+    for i in range(2):
+        gate.block(0.,-.182,1.088+.076*i,.026,.012,.027,'Časomiera')
+        for s in (-1,1):
+            for k in range(5):
+                gate.block(s*(.575+.108*k),-.163,1.083+.108*i,.106,.019,.106,
+                           'Plátno' if (i+k)%2 else 'Trasa')
+    for s in (-1,1):
+        edge = posun(potok,lane+s*.817)
+        for j in range(24):
+            t=-7.033-j*.686
+            if abs(t-.328-split)<.558:
+                continue
+            x,y = edge(t)
+            u,v = edge(t-.656)
+            p.vertical(x,y,.02,.252,.017,'Trasa',n=5)
+            p.face([(x,y,.053),(u,v,.053),(u,v,.228),(x,y,.228)],
+                   ('Cieľ','Plátno','Trasa','Trasa')[j%4])
+            if j%5==2 and abs(t-split)>1.21:
+                f = Plot(p,x,y,.024,bearing(t))
+                f.vertical(0.,0.,0.,1.023,.017,'Trasa',n=4)
+                f.face([(0.,0.,.319),(.196*s,.015,.56),(.224*s,.0,.911),
+                        (.077*s,-.019,1.104),(0.,0.,1.015)],'Cieľ' if j%2 else 'Trasa')
+                if s==1:
+                    lamp('Maratón • trať',xyz(x,y,1.034),3.72,.28,'ffddaa')
+    p.draw('Medzinárodný maratón mieru',0,0,0)
+
+
+marathon()
 summer = ['c9503f','f1e6d2','3f6a8f','e2ad55','5e7f63','8d5f86','d98a70','eff0ea','39506a','b7c3b0']
 walks = []
 for _ in range(330):
@@ -1373,4 +1483,15 @@ for _ in range(330):
 walks += [(r.uniform(-4.,3.),r.uniform(-8.6,-5.6),.03,r.choice((2,2,3))) for _ in range(16)]
 walks += [(theatre[0]+r.uniform(-2.4,2.4),r.uniform(16.9,18.2),.03+ground(0.,17.5),2) for _ in range(9)]
 walks += [(-6.4+r.uniform(-.6,.6),r.uniform(-4.,1.),.03,2) for _ in range(6)]
+def clear_course(x,d):
+    if -14.8<d<-10.57 and 3.48<x<8.1:
+        return False
+    return not (-25.<d<-4.8 and abs(x-potok(d)-3.45)<1.272)
+
+
+walks = [(x,d,z,n) for x,d,z,n in walks if clear_course(x,d)]
+for j in range(25):
+    x,y = posun(potok,lane+1.189)(-8.2-j*.581)
+    if east(y)-x>2.81 and clear_course(x,y) and flags.fits(x,y,.502,.507):
+        walks.append((x,y,.027,pace.choice((1,2,2,3))))
 strollers('Košičania',11,walks,summer,.33)

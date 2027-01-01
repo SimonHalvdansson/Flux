@@ -56,16 +56,21 @@ def report(sc, C, S, limit=40, brief=False):
 
     # Bucket by direction, offset and place. Large faces meet the small ones in a coarser grid.
     buckets,large = defaultdict(list),set()
+    # A vertical sheet (notably the spray in Geneva) can put hundreds of
+    # faces at different heights in one horizontal cell. Compute the bounds
+    # once per face and reject disjoint pairs before keeping them in seen.
+    bounds = [(q.min(0).tolist(), q.max(0).tolist()) for _,_,q,_,_,_ in faces]
     def places(i, cell):
         name,mat,q,n,o,a = faces[i]
-        lo,hi = np.floor(q.min(0)/cell).astype(int),np.floor(q.max(0)/cell).astype(int)
+        lo,hi = np.floor(np.asarray(bounds[i])/cell).astype(int)
         k = tuple(np.round(n*40).astype(int))
         for z in range(int(np.floor((o-GAP)/.004)),int(np.floor((o+GAP)/.004))+1):
             for x in range(lo[0],hi[0]+1):
                 for y in range(lo[1],hi[1]+1):
                     yield cell,k,z,x,y
     for i,(name,mat,q,n,o,a) in enumerate(faces):
-        if np.prod(np.floor(q.max(0)/.5)[:2]-np.floor(q.min(0)/.5)[:2]+1) > 200:
+        lo,hi = np.floor(np.asarray(bounds[i])/.5)
+        if (hi[0]-lo[0]+1)*(hi[1]-lo[1]+1) > 200:
             large.add(i)
             for key in places(i,8.):
                 buckets[key].append(i)
@@ -138,13 +143,16 @@ def report(sc, C, S, limit=40, brief=False):
         for m,i in enumerate(ids):
             if key[0] == 8. and i not in large:
                 break
+            (x0,y0,z0),(x1,y1,z1) = bounds[i]
             for j in ids[m+1:]:
+                (u0,v0,w0),(u1,v1,w1) = bounds[j]
+                if (z0-1e-4 > w1 or w0-1e-4 > z1 or x0-1e-4 > u1 or u0-1e-4 > x1
+                        or y0-1e-4 > v1 or v0-1e-4 > y1):
+                    continue
                 if (i,j) in seen:
                     continue
                 seen.add((i,j))
                 a,b = faces[i],faces[j]
-                if (a[2].min(0)-1e-4 > b[2].max(0)).any() or (b[2].min(0)-1e-4 > a[2].max(0)).any():
-                    continue
                 if a[3]@b[3] < .9998 or np.abs((b[2]-a[2][0])@a[3]).max() > GAP or (a[2][0]-eye)@a[3] >= 0:
                     continue
                 if max(dim.get(a[1],1.),dim.get(b[1],1.)) < .05:

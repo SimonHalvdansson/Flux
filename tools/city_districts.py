@@ -111,6 +111,20 @@ class District:
                    for u,k in ((-a-.047*s,e),(a+.047*s,e),(0,ridge))],
                   [(0,2,5,3),(2,1,4,5)], roof)
             p.block(0,-b,e+.29*rafter,.34*s,.055*s,.365*rafter,r.choice(panes))
+        elif style == 'terrace':
+            # Keep the roof inside the parapet. The edge of a full-width
+            # slab shares a plane with the stone and can bake black lines.
+            p.block(0,0,e+.039*s,w-.16*s,depth-.16*s,.078*s,roof)
+            for side in (-1,1):
+                p.block(0,side*(b-.04*s),e+.103*s,w,.08*s,.206*s,'stone')
+                p.block(side*(a-.04*s),0,e+.103*s,.08*s,depth-.16*s,.206*s,'stone')
+            # A row of low planters on the sunny side of a glazed stair.
+            p.block(-.11*a,.241*b,e+.181*s,.612*a,.47*b,.221*s,'zinc')
+            for j in (-1,0,1):
+                p.block((j*.191-.11)*a,.241*b,e+.297*s,.165*a,.396*b,.018*s,'cool')
+                p.block(j*.457*a,-.586*b,e+.152*s,.371*a,.23*b,.157*s,'brick')
+                p.block(j*.457*a,-.586*b,e+.254*s,.323*a,.183*b,.116*s,'739045')
+            ridge = e+.089*s
         elif style == 'flat':
             p.block(0,0,e+.036*s,w,depth,.072*s,roof)
             if roof_detail:

@@ -100,9 +100,17 @@ def monte(x, d):
     if e > w:
         return low-.3*(e-w)*smooth((d+5)/3)
     z = low+(z-low)*(1-e/w)**1.75
-    # The Tajo de San Pedro, a bare scar that the river has cut into the hill.
-    q = ((x-1.4)/2.3)**2
-    return z-1.5*exp(-q*q)*smooth((e-.5)/.7)*(1-smooth((e-1.7)/3.2))
+    # Tajo de San Pedro. Two converging faces break through the wooded
+    # slope. Cut narrow gullies along the fall line of the conglomerate.
+    q = x-1.4-.112*(e-1.)
+    if abs(q)>2.62 or e>4.4:
+        return z
+    exposed = 1.-smooth((abs(q)-1.481)/1.139)
+    lip = .562+.513*abs(q)+.05*sin(7.*q)+.026*sin(19.*q)
+    cut = smooth((e-lip)/.767)*(1.-smooth((e-1.85)/2.55))
+    line = q+.063*sin(3.8*e+q)
+    rough = .081*sin(7.81*line)+.09*sin(17.56*line)+.062*cos(4.*e+3.1*q)
+    return z+exposed*(rough*smooth((e-.41)/.446)-cut*(1.516-.27*abs(q)))
 
 
 @lru_cache(None)
@@ -194,12 +202,14 @@ def talud(name, light, dark, under, leaf):
 
 
 talud('Ladera','c79a69','93683f','505c2e','7f8347')
+surface('Tajo • sol','d8ab82',.92,texture=('925f42',(2.47,1.84,8.6),.071))
+surface('Tajo • sombra','c99c76',.93,texture=('835338',(2.47,1.84,8.6),.071))
 plots = Plots()
 
 group('10  •  Terreno y Darro')
 
 
-def malla(name, xs, ds, height, keep, mat):
+def malla(name, xs, ds, height, keep, mat, zone=None):
     """A ground mesh on the crossings of two lists of coordinates."""
     index, vs, fs = {}, [], []
     for i,x in enumerate(xs):
@@ -207,11 +217,24 @@ def malla(name, xs, ds, height, keep, mat):
             if keep(x,d):
                 index[i,j] = len(vs)
                 vs.append(xyz(x,d,height(x,d)))
+    ids = []
     for (i,j),k in index.items():
         q = index.get((i+1,j)),index.get((i+1,j+1)),index.get((i,j+1))
         if None not in q:
             fs.append((k,*q))
-    return mesh(name,vs,fs,mat,True)
+            if zone:
+                ids.append(zone((xs[i]+xs[i+1])*.5,(ds[j]+ds[j+1])*.5))
+    return mesh(name,vs,fs,mat,True,ids)
+
+
+def tajo(x,d):
+    if not (-1.3<x<4.3 and -9.4<d<-4.1):
+        return 0
+    e = CEJA.near(x,d)[0]
+    q = x-1.4-.33*(e-1.)+.136*sin(5.*e)
+    if .559+.487*abs(q)+.091*sin(8.3*q)<e<3.46+.24*sin(3.83*q) and abs(q)<1.97:
+        return 1 if q<0. else 2
+    return 0
 
 
 agua = lambda x,d: orilla(x)-.7+.5*smooth((-2.5-x)/1.6)
@@ -219,9 +242,11 @@ ancho = lambda x,d: abs(x) < min(66.,lens.reach(d)+5)
 malla('Road bed',steps(-66,66,1.1),steps(-94,30,1.1),
       lambda x,d: ladera(x,d) if RIO.near(x,d)[0] > cauce(x)+.75 else agua(x,d)-.5,
       lambda x,d: ancho(x,d) and RIO.near(x,d)[0] > -1.2,'Empedrado')
-malla('Castle hill',steps(-66,-17,1.1)[:-1]+steps(-17,12.,.5)+steps(12.,48,1.2)[1:],steps(-15,8,.5)+steps(8,40,1.)[1:],
+malla('Castle hill',steps(-66,-17,1.1)[:-1]+steps(-17,-2,.5)[:-1]+steps(-2,5,.145)+steps(5,12.,.5)[1:]+steps(12.,48,1.2)[1:],
+      steps(-15,-9,.5)[:-1]+steps(-9,-4,.135)+steps(-4,8,.5)[1:]+steps(8,40,1.)[1:],
       lambda x,d: max(monte(x,d),cerro(x,d)) if RIO.near(x,d)[0] < -cauce(x)-.45 else agua(x,d)-.5,
-      lambda x,d: ancho(x,d) and RIO.near(x,d)[0] < 1.2 and (x < 14 or d < 1),'Ladera')
+      lambda x,d: ancho(x,d) and RIO.near(x,d)[0] < 1.2 and (x < 14 or d < 1),
+      ['Ladera','Tajo • sol','Tajo • sombra'],tajo)
 
 wasser = material('Fjord')
 bs = wasser.node_tree.nodes['Principled BSDF']
@@ -373,9 +398,29 @@ def alzar(name, x, d, a, w, l, techo, mat='Tapial', huecos=(), **more):
     P = giro(0,0,0)
     torre(b,w,l,techo-z,1.6,mat,**more)
     for lado,u,y,ww,hh,m,arco in huecos:
-        vano(b,P,w/2,l/2,lado,u,y-z,ww,hh,m,arco,o=.045)
+        # The lower openings sit further out on the battered base.
+        vano(b,P,w/2,l/2,lado,u,y-z,ww,hh,m,arco,marco='Ladrillo' if w>1.6 else None,
+             g=.041,o=.018+.02*(techo+.16-y))
+    if w>1.6:
+        agujales(b,w,l,techo-z)
     b.draw(name,x,d,z,a)
     return z
+
+
+def agujales(b,w,l,h):
+    """Short horizontal runs of putlog holes, following the batter of the tower."""
+    p = giro(0,0,0)
+    for side,width in ((0,w),(1,l),(-1,l)):
+        n = max(3,round(width/.285))
+        for row in range(7):
+            z = h-.197-.504*row
+            if z<.122:
+                break
+            for k in range(n):
+                u = ((k+.5)/n-.5)*width
+                if .117 < abs(u) < .34 or (7*row+3*k+side)%6==0:
+                    continue
+                vano(b,p,w/2,l/2,side,u,z,.048,.039,'Tierra',o=.011+.02*(h+.16-z))
 
 
 for name,x,d,a,w,l,techo in (('Torre de los Picos',-14.6,10.4,-.3,1.05,1.,6.7),
@@ -401,6 +446,7 @@ group('12  •  Palacios nazaríes')
 COMARES = -7.6,-.6,-.56
 b = city_parts()
 torre(b,3.05,2.75,4.1,3.6,paso=.3)
+agujales(b,3.05,2.75,4.1)
 for f in (-1,0,1,2):
     half = 1.375 if f%2 else 1.525
     for u in (-.92,0.,.92):
@@ -961,7 +1007,8 @@ for phase,v,sol,k,cielo,q in (('evening',luz['evening'][0],'ff9d8c',1.,'c3b6ee',
     lighting[phase] = v,sol,k*luz[phase][2],cielo,q*luz[phase][4],luz[phase][5]
 bd.mountains('Sierra Nevada',[(-31,2.4),(-26,2.7),(-21.5,3.),(-18,2.8),(-15,3.35),(-12.8,3.1),(-11.3,3.9),(-10,3.45),(-8.4,4.15),(-7.1,3.5),
                               (-5.6,3.5),(-4.3,4.1),(-3,3.45),(-1.6,3.25),(-.2,2.95),(1.1,2.65),(2.6,2.8),(4.2,2.1),(6.,1.6),(8.,1.05),(10.,.6),(14.,.3),(31,.2)],
-             d=186.,foot=.4355,haze=.3,sky=.12,rugged=.85,snow=1.55,treeline=.2,rock=('9a92a0','6f6878'),cover=('6d7a6a','8b8a6c'),seed=12)
+             d=186.,foot=.4355,haze=.323,sky=.155,rugged=.608,snow=2.094,treeline=.2,rock=('847c89','635c72'),
+             cover=('6d7a6a','8b8a6c'),seed=12,spread=12.8,detail=1.45)
 lighting.update(luz)
 bd.mountains('Dornajo y Huenes',[(-31,2.),(-25,2.2),(-20,1.7),(-15,1.9),(-11,1.35),(-7.6,1.55),(-4.6,1.1),(-2,1.35),(.8,1.6),(2.6,1.25),(5,1.),(7.6,.62),(10,.3),(31,.1)],
              d=152.,foot=.436,haze=.24,sky=.08,rugged=.6,treeline=.62,rock=('b9a68c','8d7c70'),cover=('5d6c4c','84875a'),seed=31,detail=.85)
@@ -1069,7 +1116,7 @@ def umbria(x, d):
     if RIO.near(x,d)[0] > -cauce(x)-.7 or not plots.fits(x,d,.7,.7):
         return False
     e = CEJA.near(x,d)[0]
-    if e < .45 or (abs(x-1.4) < 2.4 and .3 < e < 3.9):
+    if e < .45 or (abs(x-1.4) < 1.32+.172*e and .3 < e < 3.9):
         return False
     if hypot(x-COMARES[0],d-COMARES[1]) < 2.35:
         return False
@@ -1274,6 +1321,9 @@ def alameda(x, d):
 
 
 bosque(380,-15.,12.,.5,30.,1.75,.72,alameda,lambda x,d,h: arbol(x,d,h,1.1,fein=0,ton=tinte()))
+for x,d,h in ((-1.56,-5.26,1.93),(-1.11,-5.04,1.42),(-.842,-5.36,1.039),
+              (3.85,-6.68,1.309),(4.38,-6.95,1.89),(4.75,-7.17,1.572)):
+    cipres(x,d,h,n=19)
 for k in range(6):
     arbol(*giro(*PLAZA)(6.4+2.5*k,2.1)[:2],laub.uniform(.95,1.15),1.1,z=.08)
 macetas.draw('Albaicín • geraniums',0,0,0)
@@ -1343,25 +1393,29 @@ b.draw('Microbús',*P(10.6,1.05)[:2],.04,PLAZA[2])
 
 # Four flags fly from the Vela tower, its bell hangs in an open gable.
 b = city_parts()
-for k,(u,v,bandas) in enumerate(((-1.02,-1.02,('2f7d46','f6f2ea','2f7d46')),(-.34,-1.02,('c8332c','f0c02f','f0c02f','c8332c')),
-                                (.34,-1.02,('2c4c9c',)),(1.02,-1.02,('b32d33','2f7d46')))):
+for k,(u,v,bandas) in enumerate(((-1.06,-1.02,('2f7d46','f6f2ea','2f7d46')),(-.54,-1.02,('c8332c','f0c02f','f0c02f','c8332c')),
+                                (.587,-1.02,('2c4c9c',)),(1.09,-1.02,('b32d33','2f7d46')))):
     x, d, _ = VP(u,v)
     b.vertical(x,d,7.8,9.25,.018,'joinery',.012,n=5)
     alto = .4/len(bandas)
     for j,tela in enumerate(bandas):
         for i in range(5):
-            (p,q),(e,f) = ((.11*g,.05*sin(1.5*g+k)*min(1,g)) for g in (i,i+1))
+            (p,q),(e,f) = ((.091*g,.091*sin(1.5*g+k)*min(1,g)) for g in (i,i+1))
             b.face([(x+p,d+q,9.2-alto*(j+1)-.015*i),(x+e,d+f,9.2-alto*(j+1)-.015*(i+1)),
                     (x+e,d+f,9.2-alto*j-.015*(i+1)),(x+p,d+q,9.2-alto*j-.015*i)],tela)
-P = giro(*VP(.1,.55)[:2],VELA[2],7.9)
+P = giro(*VP(-.042,.55)[:2],VELA[2],7.9)
 for u in (-.3,.3):
-    caja(b,P,u-.09,u+.09,-.1,.1,0,.62,'Ladrillo',False)
-frontis = [(-.39,.62),(.39,.62),(.39,.78),(0,1.02),(-.39,.78)]
+    caja(b,P,u-.09,u+.09,-.1,.1,0,.95,'Ladrillo',False)
+    caja(b,P,u-.122,u+.122,-.124,.121,.78,.91,'Tapial claro')
+frontis = [(-.39,.95),(.39,.95),(.39,1.086),(0,1.339),(-.39,1.086)]
 for v in (-.1,.1):
     b.face([P(u,v,z) for u,z in (frontis if v < 0 else frontis[::-1])],'Ladrillo')
-b.face([P(-.39,-.1,.78),P(0,-.1,1.02),P(0,.1,1.02),P(-.39,.1,.78)],TEJA[0])
-b.face([P(.39,-.1,.78),P(.39,.1,.78),P(0,.1,1.02),P(0,-.1,1.02)],TEJA[0])
-lathe(b,*P(0,0)[:2],[(8.2,.17),(8.28,.12),(8.42,.09),(8.5,.03)],'bronze',10)
+b.face([P(-.478,-.163,1.032),P(0,-.163,1.339),P(0,.163,1.339),P(-.478,.163,1.032)],TEJA[0])
+b.face([P(.478,-.163,1.032),P(.478,.163,1.032),P(0,.163,1.339),P(0,-.163,1.339)],TEJA[0])
+lathe(b,*P(0,0)[:2],[(8.273,.043),(8.331,.043),(8.336,.187),(8.414,.123),
+                       (8.626,.106),(8.692,.042),(8.913,.042)],'bronze',12)
+b.tube(P(-.442,0.,.778),P(.442,0.,.778),.048,'timber',n=6)
+lamp('Campana',xyz(*P(0.,.184,.524)),1.31,.117,'ffbf77')
 b.draw('Banderas y campana de la Vela',0,0,0)
 
 group('22  •  Luz')

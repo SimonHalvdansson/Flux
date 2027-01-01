@@ -41,7 +41,8 @@ city_bond(surface('Тухла','b9775a',.86,texture=('94583f',(2.4,2.6,3.1),.02)
 for name,tone,shade in (('Керемида','c4603f','8f3d28'), ('Керемида светла','d27a52','a2512f'), ('Керемида стара','a9553c','78382a'), ('Керемида тъмна','96482f','6a3022')):
     city_pantiles(name,tone,shade,rib=.1,course=.062)
 surface('Ламарина','8e9698',.45,.5,('70787b',(1.,1.,3.),.006))
-surface('Олово','8d979d',.42,.45,('6a747b',(1.6,1.6,2.2),.008))
+surface('Олово','8599a9',.42,.38,('657888',(1.6,1.6,2.2),.008))
+surface('Фалц','a1b4be',.46,.34)
 surface('Мед','6d9f8a',.45,.4,('4b7a68',(2.,2.,2.4),.008))
 surface('Дограма','f0e8d8',.6)
 surface('Дъски','6a4a35',.62,texture=('4a3223',(9.,.8,1.),.004))
@@ -52,6 +53,12 @@ surface('Злато','e8b548',.3,.65,('b57f26',(4.,4.,4.),.004))
 surface('Бронз','6f6a58',.42,.5,('4c4a3e',(5.,5.,4.),.01))
 surface('Кестен','9a5a34',.4)
 surface('Фенер','ffe2a8',.3,glow=5.)
+stapka = bd._Graph(surface('Подсветка','ffe0a0',.38,glow=1.))
+stapka.set(stapka.bs.inputs['Emission Strength'],
+           stapka.daily(dict(day=0.,evening=.65,dawn=1.2,dusk=3.2,night=4.)))
+surface('Изида','145162',.6)
+surface('Кехлибар','e79735',.56)
+surface('Балдахин','991f38',.85)
 surface('Прожектор','fff0cf',.3,glow=7.)
 surface('Огън','ffb04a',.4,glow=6.)
 surface('Нотен лист','fff3d6',.5,glow=1.4)
@@ -278,19 +285,24 @@ for k in range(REDOVE):                                            # benches of 
         last = m
         for e in (0,1):
             a, b = pi*(i+e/2)/n, pi*(i+e/2+.5)/n
-            T.face([pol(r-.05,b,z),pol(r-.05,a,z),pol(r+STAP,a,z),pol(r+STAP,b,z)][::-1],m)
+            T.face([pol(r-.05,b,z),pol(r-.05,a,z),pol(r+STAP,a,z),pol(r+STAP,b,z)],m)
             T.face([pol(r-.05,a,z-.07),pol(r-.05,b,z-.07),pol(r-.05,b,z),pol(r-.05,a,z)][::-1],m)
             T.face([pol(r,a,z-VIS if k else 0.),pol(r,b,z-VIS if k else 0.),pol(r,b,z-.07),pol(r,a,z-.07)][::-1],'Мрамор стар')
     for a in STALBI:                                               # half steps make the stairs
         f = Rama(T,*pol(r-STAP/2,a,0.)[:2],0.,a-pi/2)
         f.block(0,.12,z-VIS*.75,.58,STAP/2+.02,VIS/2,'Мрамор топъл')
+        # A pair of small lamps recessed into brass fittings on the riser.
+        for u in (-.21,.21):
+            f.block(u,-.022,z-VIS*.75,.119,.022,.08,'Бронз')
+            f.face([(u-.046,-.038,z-.23),(u+.046,-.038,z-.23),
+                    (u+.046,-.038,z-.173),(u-.046,-.038,z-.173)],'Подсветка')
 n = 40
 for i in range(n):                                                 # walk and wall round the top
     a, b = pi*i/n, pi*(i+1)/n
     T.face([pol(R1,a,VRAH),pol(R1+.45,a,VRAH),pol(R1+.45,b,VRAH),pol(R1,b,VRAH)],'Мрамор стар')
     for z0,z1,m in ((VRAH,VRAH+.34,'Градеж'),(VRAH+.34,VRAH+.46,'Тухла')):
         T.face([pol(R1+.45,a,z0),pol(R1+.45,b,z0),pol(R1+.45,b,z1),pol(R1+.45,a,z1)][::-1],m)
-    T.face([pol(R1+.38,b,VRAH+.56),pol(R1+.38,a,VRAH+.56),pol(R1+.92,a,VRAH+.56),pol(R1+.92,b,VRAH+.56)][::-1],'Мрамор топъл')
+    T.face([pol(R1+.38,b,VRAH+.56),pol(R1+.38,a,VRAH+.56),pol(R1+.92,a,VRAH+.56),pol(R1+.92,b,VRAH+.56)],'Мрамор топъл')
     T.face([pol(R1+.38,a,VRAH+.46),pol(R1+.38,b,VRAH+.46),pol(R1+.38,b,VRAH+.56),pol(R1+.38,a,VRAH+.56)][::-1],'Мрамор топъл')
     T.face([pol(R1+.92,a,VRAH+.46),pol(R1+.92,b,VRAH+.46),pol(R1+.92,b,VRAH+.56),pol(R1+.92,a,VRAH+.56)],'Мрамор топъл')
     z, k = -.1, 0
@@ -298,6 +310,27 @@ for i in range(n):                                                 # walk and wa
         t = min(VRAH+.46,z+(.55 if k%2 == 0 else .12))
         T.face([pol(R1+.85,a,z),pol(R1+.85,b,z),pol(R1+.85,b,t),pol(R1+.85,a,t)],'Градеж' if k%2 == 0 else 'Тухла')
         z, k = t, k+1
+for a in STALBI:
+    f = Rama(T,*pol(R1+.65,a,VRAH+.55),a-pi/2)
+    lathe(f,0,0,[(0,.19),(.075,.2),(.1,.12),(.28,.09),(.36,.22),(.41,.22)],'Бронз',8)
+    lathe(f,0,0,[(.41,.164),(.6,.19),(.7,.12)],'Подсветка',8)
+    lathe(f,0,0,[(.7,.2),(.75,.21),(.84,.04),(.93,.01)],'Злато',8)
+def silk(u, w):
+    return u,-.102+.042*cos(15*u),w
+
+
+for i in range(6):
+    # A gold hem follows the pointed tail of each ceremonial standard.
+    a = pi*(i+.5)/6
+    f = Rama(T,*pol(R1+.68,a,VRAH+.54),a-pi/2)
+    f.vertical(0,0,0,1.41,.033,'Бронз',n=6)
+    f.tube((-.44,-.05,1.28),(.44,-.05,1.28),.032,'Злато',n=6)
+    for j in range(6):
+        x, y = -.36+.12*j, -.24+.12*j
+        lo, hi = .22+.84*abs(x), .22+.84*abs(y)
+        f.face([silk(x,lo),silk(y,hi),silk(y,hi+.076),silk(x,lo+.076)],'Злато')
+        f.face([silk(x,lo+.076),silk(y,hi+.076),silk(y,1.28),silk(x,1.28)],'Балдахин')
+    f.face([(0,-.16,.59),(.176,-.16,.86),(0,-.16,1.13),(-.176,-.16,.86)],'Злато')
 for s in (-1,1):                                                   # stepped walls at both ends of the half circle
     y0, y1 = -.52, .0
     for k in range(-1,REDOVE+2):
@@ -404,6 +437,20 @@ Q.block(0,(SC0+SC1)/2,SCZ/2-.03,2*SCU,SC0-SC1,SCZ-.06,'Черно')
 for i in range(20):                                                # boards
     v = lerp(SC0,SC1,(i+.5)/20)
     Q.block(0,v,SCZ-.03,2*SCU+.08,(SC0-SC1)/20-.012,.06,'Дъски')
+# A painted sun under the soloist. The gold rim and each ray share edges
+# with the blue ground so that the flattened model has no overlapping faces.
+def sun(r, a):
+    return r*cos(a),-5.35+r*sin(a),SCZ+.009
+
+
+for i in range(32):
+    a, b = tau*i/32, tau*(i+1)/32
+    Q.face([sun(0,0),sun(.55,a),sun(.55,b)],'Кехлибар')
+    for r0,r1 in ((.55,.66),(1.5,1.63)):
+        Q.face([sun(r0,a),sun(r1,a),sun(r1,b),sun(r0,b)],'Злато')
+    Q.face([sun(.66,a),sun(1.44,a if i%2 else b),sun(.66,b)],'Кехлибар')
+    r0, r1 = (1.44,.66) if i%2 else (.66,1.44)
+    Q.face([sun(r0,a),sun(1.5,a),sun(1.5,b),sun(r1,b)],'Изида')
 for s in (-1,1):                                                   # steps at both ends
     for k in range(3):
         Q.block(s*(SCU+.2+.24*k),(SC0+SC1)/2,(SCZ-.12-.13*k)/2,.24,1.6,SCZ-.12-.13*k,'Дъски')
@@ -422,6 +469,9 @@ for s in (-1,1):                                                   # scenery: tw
     x = Rama(Q,s*.86,-8.6,SCZ)
     x.block(0,0,.16,.5,.5,.32,'Мрамор топъл')
     rings(x,[[(a*r,b*r,z) for a,b in ((-1,-1),(1,-1),(1,1),(-1,1))] for z,r in ((.32,.17),(2.3,.11),(2.5,.01))],'Злато')
+    for w in (.43,.59,1.93,2.09):
+        width = .36-.06*(w-.32)
+        x.block(0,0,w,width,width,.077,'Изида')
     x = Rama(Q,s*(SCU-.45),-4.3,SCZ)
     for k in range(3):
         a = tau*k/3
@@ -989,6 +1039,12 @@ for k in range(12):
     for d0,d1 in ((12.95,NACH),(NACH,RAB)):
         ulici.face([nad(a,d0,.045),nad(b,d0,.045),nad(b,d1,.045),nad(a,d1,.045)],ASF)
 
+# Link the paving where the terraces step down behind the church and at
+# the eastern edge of town. The higher avenues still carry their markings.
+for a,b,near,far in ((5.1,8.6,29,36),(17.5,22.,34,45)):
+    for d in range(near,far):
+        ulici.face([nad(a,d,-.20),nad(b,d,-.20),nad(b,d+1,-.20),nad(a,d+1,-.20)],ASF)
+
 
 def platno(i, v0, v1, w, m, du=0., dz=.045, step=1.2):
     """A strip along an avenue."""
@@ -1104,13 +1160,15 @@ def prozorec(q, u, y, z, w, h, steklo, ramka='Мазилка бяла'):
     quad(q,u-.06*w,y-.022,z,.016,h-.02,'Дограма')
 
 
-def kupol(q, u, v, z, r, rise, tones, n=24, steps=7):
+def kupol(q, u, v, z, r, rise, tones, n=24, steps=7, seam=0.):
     """A dome of standing sheets."""
     rows = [(r*cos(1.5*k/steps),z+rise*sin(1.5*k/steps)) for k in range(steps+1)]
     for i in range(n):
         a, b = tau*i/n, tau*(i+1)/n
         for (r0,z0),(r1,z1) in zip(rows,rows[1:]):
             q.face([(u+r0*cos(a),v+r0*sin(a),z0),(u+r0*cos(b),v+r0*sin(b),z0),(u+r1*cos(b),v+r1*sin(b),z1),(u+r1*cos(a),v+r1*sin(a),z1)],tones[i%len(tones)])
+            if seam and not i%2:
+                q.tube((u+r0*cos(a),v+r0*sin(a),z0),(u+r1*cos(a),v+r1*sin(a),z1),seam,'Фалц',n=4)
 
 
 def krast(q, u, v, z, h):
@@ -1243,7 +1301,7 @@ def dzhamijata(x, d, z):
     lathe(q,0,0,[(H+.5,2.06),(H+.56,2.12),(H+.61,2.12),(H+.66,1.95)],'Мрамор топъл',n,pi/n)
     for k in range(n):
         prozorec(Rama(q,0,0,0,tau*k/n),0,-2.04*cos(pi/n)-.004,H+.17,.2,.3,'amber','Мрамор топъл')
-    kupol(q,0,0,H+.64,1.88,1.34,('Олово','Олово старо'),32,9)
+    kupol(q,0,0,H+.64,1.88,1.34,('Олово','Олово старо'),32,9,seam=.021)
     top = H+.64+1.33
     lathe(q,0,0,[(top-.02,.13),(top+.03,.1),(top+.07,.03),(top+.13,.055),(top+.19,.02),(top+.23,.035),(top+.28,.012),(top+.36,.01)],'Злато',8)
     archivolt(q,0,-.012,top+.43,.06,.06,.022,.024,'Злато',12,radians(125),radians(415))
@@ -1259,7 +1317,7 @@ def dzhamijata(x, d, z):
 
 
 surface('Мед стара','5f8f7c',.45,.4,('446f5f',(2.,2.,2.4),.008))
-surface('Олово старо','7f8b92',.42,.45,('5f6a72',(1.6,1.6,2.2),.008))
+surface('Олово старо','768da0',.42,.38,('586c7d',(1.6,1.6,2.2),.008))
 hramove = city_parts()
 OP = mjasto(-4.55,3.55)
 operata(*OP,zemya(OP[1]+.6))

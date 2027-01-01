@@ -5,7 +5,7 @@ from civic import archivolt, lathe, rings, strollers, tricolour
 from hillside import Batch, TreeSpan, aim_camera, color, foliage, key, moments
 
 # Frame the dome, passing train and launch together. The camera looks north-east
-# over Museum Island. The TV tower stands clear of the clock, on its right.
+# over Museum Island. The TV tower stands clear of the town hall clock.
 distance, elevation = 294, 12.
 angle = elevation*pi/180
 aim_camera(xyz(0,-distance*cos(angle),.95+distance*sin(angle)),elevation)
@@ -255,6 +255,28 @@ def baldachin(parts,f):
         pinnacle(parts,q+Z*.167,.497)
 
 
+def musician(parts,a):
+    """A bronze angel on a projecting console, with folded wings and a flared trumpet."""
+    f = Front(parts,radial(a)*2.728+Z*5.925,a)
+    p = f.pt
+    f.block(0,-.022,-.064,.381,.397,.219,cornice)
+    f.block(0,.014,.045,.442,.458,.063,pale)
+    parts.profile(p(0,0,.061),[(0,.159),(.06,.145),(.14,.153),(.369,.093),
+                               (.428,.083),(.56,.133),(.636,.055)],verde,9)
+    parts.profile(p(0,.019,.659),[(0,.051),(.07,.087),(.14,.075),(.18,.033)],mint,8)
+    for s in (-1,1):
+        # A scalloped trailing edge, brightest where the two outer feathers catch the sun.
+        for j in range(4):
+            root = p(.061*s,-.045,.529-j*.03)
+            tip = p((.295-.019*j)*s,-.298,.974-.166*j)
+            parts.tube(root,tip,.071,mint if j==0 else verde,.015,n=5)
+        parts.tube(p(.103*s,0,.591),p(.129*s,.165,.493),.052,verde,.035,n=6)
+        parts.tube(p(.129*s,.165,.493),p(.027*s,.236,.71),.034,mint,n=5)
+    parts.tube(p(0,.056,.714),p(0,.409,.832),.022,brass,.034,n=6)
+    parts.tube(p(0,.386,.824),p(0,.551,.876),.026,gold,.106,n=9)
+    parts.tube(p(0,.552,.876),p(0,.566,.881),.081,brass,n=8)
+
+
 def cathedral():
     church = Details(.63,-7.06,.17,-.204)
     group('09  •  Berliner Dom')
@@ -284,9 +306,7 @@ def cathedral():
             church.post(radial(angle)*2.62+Z*5.391,.238,.037,pale)
             church.block(radial(angle)*2.625+Z*5.666,.106,.093,.128,pale,angle)
         if j%2==1:
-            base = radial(a)*2.54+Z*5.78
-            church.block(base,.314,.298,.34,cornice,a)
-            pinnacle(church,base+Z*.165,.665)
+            musician(church,a)
 
     # The gilded cupola and cross.
     church.profile(v(0,0,8.285),[(0,.41),(.14,.515),(.236,.525),(.276,.367)],verde,32)
@@ -362,6 +382,15 @@ def cathedral():
     for j in range(17):
         church.post(f.pt((j-8)*.19,.16,3.09),.332,.046,pale)
     f.block(0,.16,3.401,3.35,.226,.085,pale)
+    # Gilded rosettes in the spandrels above the door.
+    for side in (-1,1):
+        p = f.pt(side*.836,.253,2.327)
+        church.tube(p,p+f.t*.059,.156,verde,n=12)
+        church.tube(p+f.t*.056,p+f.t*.09,.091,gold,n=9)
+        for j in range(8):
+            t = j*pi/4
+            q = p+f.t*.071+(f.u*cos(t)+Z*sin(t))*.127
+            church.tube(q,q+f.t*.033,.025,mint,n=4)
     baldachin(church,f)
     for i in range(7):
         f.block(0,.81-.113*i,.027+.033*i,3.775-.082*i,1.78-.23*i,.058,pale)
@@ -372,6 +401,11 @@ def cathedral():
         church.profile(q,[(0,.127),(.184,.098),(.251,.153),(.312,.114),(.521,.047)],verde,12)
         church.post(q+Z*.517,.112,.061,gold,.077,n=10)
         pinnacle(church,f.pt(sign*1.94,.18,3.17),.81)
+        for j in range(3):
+            post = f.pt(sign*1.821,.83+j*.271,.526)
+            church.post(post,.266,.033,brass,n=6)
+            church.profile(post+Z*.253,[(0,.032),(.057,.067),(.169,.056)],light,6)
+            church.post(post+Z*.419,.083,.08,verde,.012,n=6)
     church.draw('Museum Island • sandstone carving')
 
     for u in (-3.46,-1.43,1.43,3.46):
@@ -383,7 +417,7 @@ def cathedral():
              church.at(p.x*2.14,p.y*2.14,6.68))
     for u in (-3.49,3.49):
         lamp('Turret wash',church.at(u,-3.86,3.26),14,.47,'ffb477',church.at(u,-2.96,4.64))
-    lamp('Lantern',church.at(0,-.87,8.76),8.13,.226,'ffbb63')
+    lamp('Lantern',church.at(0,-.87,8.76),12.13,.226,'ffbb63')
     lamp('Dome wash',church.at(-3.06,-3.44,7.36),51,2.46,'ffe3b9',church.at(-.76,-1.99,7.15))
     lamp('Portal',church.at(0,-4.47,1.38),4,.35,'ffad56')
 
@@ -2086,11 +2120,23 @@ def spreeboot(f,l,w,farbe,dach=None):
     for y,t in ((-.27,-.8),(-.12,.1),(.1,.1),(.27,.9)):   # guests on the bow
         mensch(f,.365*l+leute.uniform(-.1,.1),y*w,.48,t,leute.choice(['stuhl','steht']),.46)
     if dach:
-        for k in range(5):
-            f.block(p+.45+.5*k,0,1.86+.004*k,.49,.84*w,.03,dach if k%2 else 'fbf6ea')
+        # An awning over the rear seats with a scalloped valance and a string of bulbs.
+        for k in range(7):
+            x = p+.14+.412*k
+            m = dach if k%2==0 else 'fbf6ea'
+            for s in (-1,1):
+                y = .445*w*s
+                f.face([(x-.206,0,2.054),(x-.206,y,1.882),(x+.206,y,1.882),(x+.206,0,2.054)][::-s],m)
+                f.face([(x-.206,y,1.882),(x+.206,y,1.882),(x+.206,y,1.795),
+                        (x+.118,y,1.725),(x,y,1.695),(x-.118,y,1.725),(x-.206,y,1.795)][::s],m)
         for s in (-1,1):
             for k in range(3):
-                f.vertical(p+.3+1.1*k,s*.4*w,1.04,1.86,.015,weiss,n=4)
+                f.vertical(p+.12+1.28*k,s*.4*w,1.04,1.915,.022,weiss,n=4)
+            f.vertical(q-.18,s*.444*w,1.04,1.916,.017,weiss,n=4)
+            lichter(f,(p+2.68,s*.4*w,1.89),(q-.18,s*.444*w,1.909),13,.164)
+        f.tube((p-.05,0,2.046),(p+2.81,0,2.046),.021,weiss,n=4)
+        for u,h in ((p+1.28,1.765),(q-1.41,1.952)):
+            lamp('Spree • Sommerabend',xyz(*f.at(u,0,h)),4.81,.39,'ffbd73')
     f.vertical(-.482*l,0,.44,1.95,.018,weiss,n=5)
     f.vertical(-.482*l,0,1.95,2.02,.03,light,n=5)
 
@@ -2155,6 +2201,17 @@ def floss(f):
     g.block(.87,-.36,.5,.03,.36,.32,amber)
     g.block(-.2,-.712,.48,.46,.03,.32,amber)
     g.block(-.2,-.716,.48,.03,.036,.34,'fff1d8')
+    for s in (-1,1):
+        g.block(-.2+s*.345,-.743,.481,.194,.062,.383,'497468')
+        for j in range(4):
+            g.block(-.2+s*.345,-.784,.37+j*.074,.188,.026,.029,'659986')
+    for j in range(12):
+        a,t = j*pi/6,(j+1)*pi/6
+        g.tube((.489+.192*cos(a),-.742,.536+.192*sin(a)),
+               (.489+.192*cos(t),-.742,.536+.192*sin(t)),
+               .05,weiss if j%3==0 else 'dc4127',n=6)
+    lichter(g,(-.987,-.854,.733),(1.026,-.854,.733),10,.077)
+    lamp('Spree • Hütte',xyz(*g.at(.71,-1.114,.609)),1.633,.18,'ffb75b')
     g.vertical(-.45,-.35,.95,1.72,.055,'2b2d33',n=8)      # stove pipe with its cap
     g.vertical(-.45,-.35,1.76,1.82,.1,'2b2d33',.03,n=8)
     for a in (0,2.1,4.2):
@@ -2164,6 +2221,7 @@ def floss(f):
             f.vertical(x,y,.2,1.05,.03,'8a5a35',n=5)
     lichter(f,(.42,-1.08,1.03),(1.95,-1.08,1.03),8,.09)
     lichter(f,(1.95,-1.08,1.03),(1.95,1.08,1.03),10,.12)
+    lamp('Spree • Floß',xyz(*f.at(1.355,.13,1.078)),3.45,.26,'ffbd74')
     tisch(f,1.15,.25,.232,3,a=.5)
     mensch(f,1.75,-.95,.23,-.9,'kante')
     f.tube((1.85,-1.02,.5),(2.7,-1.9,.95),.01,'d9c9a0',n=3)   # a fishing rod
@@ -2314,12 +2372,33 @@ def volksbuehne(h):
 def fountain(r):
     """Neptune's fountain in front of the town hall."""
     b = city_parts()
-    lathe(b,0,0,[(0,r),(.2*r,r),(.2*r,.9*r),(.12*r,.9*r)],'b0705c',18)
-    lathe(b,0,0,[(.13*r,.89*r),(.14*r,.01*r)],'5f8fa8',18)
-    lathe(b,0,0,[(.1*r,.3*r),(.34*r,.2*r),(.5*r,.34*r),(.56*r,.3*r),(.9*r,.09*r),(1.05*r,.02*r)],verde,8)
+    lathe(b,0,0,[(0,1.16*r),(.062*r,1.16*r),(.072*r,1.02*r)],'cdb49b',28)
+    lathe(b,0,0,[(.064*r,r),(.2*r,r),(.2*r,.9*r),(.12*r,.9*r)],'b0705c',28)
+    lathe(b,0,0,[(.135*r,.899*r),(.14*r,.01*r)],'548da2',28)
+    lathe(b,0,0,[(.1*r,.3*r),(.34*r,.2*r),(.5*r,.34*r),(.56*r,.3*r),(.57*r,.071*r),
+                  (.72*r,.13*r),(.839*r,.162*r),(.86*r,.051*r),(.97*r,.085*r),(1.011*r,.027*r)],verde,11)
+    def point(x,y,h):
+        return (r*x,r*y,r*h)
+    b.tube(point(-.13,0,.813),point(-.257,0,.889),.043*r,mint,n=5)
+    b.tube(point(.111,0,.813),point(.24,-.1,.602),.041*r,mint,n=5)
+    b.tube(point(-.271,0,.469),point(-.271,0,1.251),.021*r,mint,n=5)
+    for s in (-1,1):
+        b.tube(point(-.271,0,1.067),point(-.271+.08*s,0,1.131),.02*r,brass,n=4)
+        b.tube(point(-.271+.08*s,0,1.131),point(-.271+.093*s,0,1.219),.019*r,brass,n=4)
+    stream = bd._spark('a9d7e0',1.69)
     for i in range(4):
         a = i*pi/2+.5
-        b.tube((.62*r*cos(a),.62*r*sin(a),.1*r),(.55*r*cos(a),.55*r*sin(a),.46*r),.11*r,verde,.05*r,n=5)
+        c,s = cos(a),sin(a)
+        b.tube(point(.62*c,.62*s,.1),point(.55*c,.55*s,.46),.11*r,verde,.05*r,n=5)
+        b.tube(point(.95*c,.95*s,.217),point(.93*c,.93*s,.415),.078*r,verde,n=6)
+        b.vertical(.93*r*c,.93*r*s,.397*r,.511*r,.061*r,mint,.032*r,n=5)
+        for j in range(9):
+            t = j/8
+            u = .561+.304*t
+            q = point(u*c,u*s,.446-.294*t+.853*t*(1.-t))
+            if j:
+                b.tube(p,q,.017*r,stream,n=4)
+            p = q
     return b
 
 
@@ -2364,7 +2443,12 @@ def horizon():
     stand(bd.church(5.5,0,wall='brick',roof='redtile'),5.2,16.2,-.61,name='Marienkirche • nave',flood=.3)
     stand(bd.tower(5.7,.82,wall='cdbfa6',head='helm',cap='copper',share=.6,storeys=3),4.72,12.6,-.61,
           name='Marienkirche • tower',flood=.4)
-    stand(fountain(.95),6.35,8.4,.2,name='Neptunbrunnen')
+    stand(fountain(1.24),6.35,8.4,.2,name='Neptunbrunnen',flood=.21)
+    # Leave the axis through the fountain free. The lower trees frame the Red Town Hall.
+    for i,(u,d) in enumerate(((5.14,5.95),(5.09,8.36),(5.18,10.6),(7.62,6.11),(7.69,8.75),(7.77,11.21))):
+        x,y = at(u,d)
+        linden(x,y,town.ground(x,y),1.95+.26*cos(i*2.7),1.41,well=False)
+    leaves.flush('Rathausforum • Linden')['breeze'] = .31
     town.reserve(*at(6.2,5.5),7.6,11.,-.1)
     fernsehturm(*at(5.82,24.5))
     rathaus(*at(7.72,14.6),-.2)

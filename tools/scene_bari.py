@@ -7,7 +7,7 @@ import numpy as np
 from country_homes import Frame, finish, haze, leaf
 from hillside import aim_camera, color, focus, foliage, key, moments, sunrise, sunset
 
-pitch, target = 15., 2.
+pitch, target = 13.83, 2.
 angle = radians(pitch)
 aim_camera(xyz(0., -focus*cos(angle), target+focus*sin(angle)), pitch, 470.)
 sc['orbit_target'] = tuple(xyz(0., 0., target))
@@ -77,6 +77,8 @@ surface('Quadrante','fff3d8',.5,glow=.85)
 surface('Maiolica verde','4f9a7c',.32)
 surface('Maiolica gialla','e8bd52',.32)
 surface('Ghisa','2f3a36',.42,.4)
+surface('Oro','edb956',.29,.55,('aa6132',(6.,10.,3.),.008))
+surface('Velluto','a32233',.6,texture=('6b212b',(5.,4.,.6),.016))
 surface('Zinco','bfc4c4',.35,.45)
 surface('Cristallo','2f4350',.22,.3)
 surface('Lampada','ffd58c',.32,glow=6.2)
@@ -319,6 +321,10 @@ def protiro(f):
     arch(f,.5,.72,.25,.075,'Pietra chiara','Porta',n=10)
     arch(f.child(0.,-.03),.66,.72,.33,.05,'Stucco',n=10)
     for s in (-1,1):
+        for j in range(3):
+            f.box(.119*s,-.024,.259+j*.181,.194,.022,.153,'Noce')
+            f.box(.119*s,-.04,.259+j*.181,.149,.018,.119,'Porta')
+        f.tube((.062*s,-.023,.41),(.062*s,-.062,.41),.019,'Oro',n=7)
         f.box(s*.47,-.27,.13,.17,.3,.26,'Pietra chiara')
         f.lump(s*.47,-.3,.33,.075,.17,.09,'Stucco',n=6)
         f.lump(s*.47,-.47,.38,.05,.06,.055,'Stucco',n=6)
@@ -327,6 +333,10 @@ def protiro(f):
         f.box(s*.47,-.13,1.1,.1,.32,.08,'Pietra chiara')
     f.prism([(-.6,1.13),(.6,1.13),(0.,1.56)],-.36,.36,'Pietra di Trani')
     f.face([(-.36,-.366,1.15),(.36,-.366,1.15),(0.,-.366,1.4)],'Pietra in ombra')
+    ring(f.child(0.,-.371,1.247),.09,.024,'Stucco',10)
+    for i in range(9):
+        a = .109+.365*i
+        f.tube((.365*cos(a),-.068,.72+.365*sin(a)),(.365*cos(a),-.097,.72+.365*sin(a)),.024,'Pietra esposta',n=6)
     for s in (-1,1):
         f.beam((s*.66,-.18,1.1),(0.,-.18,1.6),.045,.42,'Pietra chiara')
     f.lump(0.,-.3,1.68,.06,.1,.08,'Stucco',n=6)
@@ -462,7 +472,8 @@ def basilica():
         testata(f.child(s*3.9,11.4,0.,90.*s),1.24,5.,5.94)
     cross = f.child(0.,11.4,0.,90.)
     cross.box(0.,0.,2.5,2.4,7.4,5.,'Pietra di Trani')
-    tetto(cross,1.24,-3.9,3.9,5.,5.98,.08)
+    # Project the terracotta verge beyond the limestone gable.
+    tetto(cross,1.24,-3.964,3.964,5.,5.98,.08)
     for s in (-1,1):
         west = f.child(s*2.8,10.18)
         archetti(west,(-1.04,4.96),(1.04,4.96),.17)
@@ -993,6 +1004,38 @@ def flotta(rng):
     for x,d,l,yaw,tone in ((8.7,18.6,1.9,96.,'Blu mare'),(8.5,8.8,1.7,68.,'Blu mare'),(9.2,13.6,1.6,-104.,'Rosso'),(3.6,19.4,1.7,-86.,'Turchese')):
         peschereccio(f.child(x,d,sea+.03,yaw),l,tone,rng)
     m = Frame('Adriatico • barche')
+    # Gozzi and a fishing boat waiting offshore, dressed for 8 May.
+    flags = Random(1087)
+    for i,(x,d,angle) in enumerate(((-.72,43.924,11.),(-3.709,44.7,-20.),(-4.309,48.1,26.),
+                                     (.05,47.12,171.),(2.63,42.07,147.),(-2.397,42.24,-19.))):
+        g = m.child(x,d,sea+.022,angle)
+        if i:
+            gozzo(g,1.474,'Turchese' if i%2 else 'Blu mare',flags,True)
+            g.tube((.132,0,.162),(.132,0,.965),.015,'Lino',n=5)
+            for j,cloth in enumerate(('Verde','Lino','Rosso')):
+                g.box(.084-.097*j,.004,.887,.097,.019,.186,cloth)
+            for u in (-.287,.341):
+                g.tube((u,-.045,.147),(u,-.048,.299),.046,'Lino',.069,6)
+                g.lump(u,-.051,.337,.036,.034,.043,'Pelle',n=6,bands=3)
+        else:
+            peschereccio(g,3.376,'Velluto',flags)
+            for a,b in (((-1.395,0,.613),(-.965,0,1.539)),((-.965,0,1.539),(.067,0,2.07)),
+                        ((.067,0,2.07),(1.638,0,.822))):
+                n = 6 if a[0]<-.1 else 9
+                last = a
+                for j in range(n):
+                    t = (j+1)/n
+                    u,v,z = tuple(a[k]+t*(b[k]-a[k]) for k in range(3))
+                    pt = (u,v,z-.129*sin(t*pi))
+                    g.tube(last,pt,.009,'Cima',n=4)
+                    g.face([last,(u-.044,.01,pt[2]-.184),pt],('Rosso','Lino','Verde','Giallo')[j%4])
+                    if j%2==1:
+                        g.lump(*pt,.029,.029,.029,'Lampadina',n=5,bands=2)
+                    last = pt
+            g.tube((-.965,0,.437),(-.965,0,1.54),.024,'Smalto',n=5)
+            g.tube((-1.395,0,.41),(-1.395,0,.613),.014,'Legno',n=4)
+            g.tube((1.638,0,.524),(1.638,0,.822),.014,'Legno',n=4)
+            g.light('Peschereccio • festa',(-.307,-.182,1.491),5.3,.16,'ffcb70')
     for x,d,l,yaw,tone in ((-.9,35.4,1.35,24.,'Blu mare'),(7.6,37.4,1.2,38.,'Turchese'),(-1.8,46.,.86,12.,'Blu mare'),
                            (5.6,43.6,.92,-32.,'Giallo'),(8.8,47.6,.74,18.,'Rosso'),(1.2,54.4,.52,28.,'Blu mare'),(11.2,41.2,1.02,-12.,'Blu notte'),
                            (-4.6,53.2,.56,-20.,'Rosso'),(6.9,55.2,.46,8.,'Turchese'),(13.4,37.6,.94,30.,'Verde')):
@@ -1224,15 +1267,17 @@ def ringhiera(f, x, z, w, reach, rng, flowers=True):
 def finestra(f, x, z, w, h, shut, rng, detail=True):
     if detail:
         f.box(x,-.004,z+h*.5,w+.07,.03,h+.07,'Pietra chiara')
-        panel(f,x,-.021,z+h*.5,w,h,vetro(rng))
+        # Give the glazing its own depth above the light surround. The
+        # previous 2 mm of relief vanished in the near houses at phone precision.
+        panel(f,x,-.03,z+h*.5,w,h,vetro(rng))
     else:
         panel(f,x,-.012,z+h*.5,w,h,vetro(rng))
     how = rng.random()
     if how < .3:
-        f.box(x,-.028,z+h*.5,w*.96,.018,h*.97,shut)
+        f.box(x,-.05,z+h*.5,w*.96,.018,h*.97,shut)
     elif how < .78:
         for s in (-1,1):
-            f.box(x+s*w*.76,-.03,z+h*.5,w*.46,.02,h*.98,shut)
+            f.box(x+s*w*.76,-.041,z+h*.5,w*.46,.02,h*.98,shut)
 
 
 def facciata(f, a, b, top, rng, shut, detail=True, ground=True, gap=.62):
@@ -2052,7 +2097,7 @@ def portico():
         g = f.child(-2.7+5.4*(i+.5)/7)
         spandrel(g,.63,.72,.31,.2,'Pietra di Trani',1.3)
         arch(g,.63,.72,.31,.04,'Pietra chiara')
-    f.box(0.,.12,1.36,5.4,.24,.16,'Pietra di Trani')
+    f.box(0.,.12,1.36,5.4,.296,.16,'Pietra di Trani')
     tegole(f,(-2.8,-.1,1.42),(2.8,-.1,1.42),(2.8,1.42,1.86),(-2.8,1.42,1.86))
     for x in (-1.5,1.5):
         f.light('Portico',(x,.5,1.),1.6,.12,'ffc27c')
@@ -2100,6 +2145,98 @@ def cassa_armonica(f):
         lathe(f,[(z,r),(z+.03,r)],'Lino',8,lid=False)
     f.lump(0.,0.,2.16,.07,.07,.1,'Lampada',n=7)
     f.light('Cassa armonica',(0.,0.,1.1),7.,.3,'ffd9a0')
+    # The band is waiting under the lights. Leave the front open for
+    # a conductor with the first page of music on a black stand.
+    for j in range(7):
+        a = radians(-12.+34.*j)
+        g = f.child(.621*cos(a),.591*sin(a),.27,34.*j-109.)
+        for s in (-1,1):
+            g.tube((s*.051,.021,.0),(s*.026,.0,.239),.024,'Blu notte',n=4)
+            g.tube((s*.07,.0,.335),(s*.086,-.118,.244),.023,'Lino',n=5)
+        g.tube((0,0,.208),(0,0,.376),.058,'Lino',.084,n=7)
+        g.lump(0,-.012,.418,.043,.046,.052,'Pelle',n=6)
+        g.tube((0,-.015,.438),(0,0,.476),.06,'Blu notte',.075,n=7)
+        if j==2:
+            g.tube((0,-.016,.231),(0,-.164,.231),.123,'Velluto',n=9)
+            g.tube((0,-.164,.231),(0,-.176,.231),.115,'Lino',n=9)
+        else:
+            g.tube((.012,-.047,.388),(.086,-.171,.293),.012,'Oro',.021,7)
+            g.tube((.086,-.171,.293),(.085,-.262,.302),.021,'Oro',.076,8)
+    h = f.child(0.,-.411,.269)
+    persona(h.child(turn=180.),Random(815),.5)
+    h.tube((0,.154,0),(0,.154,.311),.015,'Ghisa',n=5)
+    h.box(0,.154,.337,.223,.027,.137,'Ghisa')
+    h.box(0,.133,.341,.191,.012,.109,'Lino')
+
+
+def processione():
+    """A gilded canopy coming down from the basilica to the waterfront.
+    The two poles rest on the shoulders of four pairs of bearers."""
+    f = Frame('Festa di San Nicola',-5.718,-10.163,.017,60.)
+    oro, rosso = 'Oro','Velluto'
+    for s in (-1,1):
+        x = .267*s
+        f.tube((x,-.903,.346),(x,.903,.346),.027,'Noce',n=7)
+        for j,d in enumerate((-.786,-.523,.523,.786)):
+            g = f.child(x+.073*s,d,0.)
+            for t in (-1,1):
+                g.tube((.054*t,.044*t,.018),(.023*t,0.,.211),.022,'Blu notte',.029,5)
+            g.tube((0.,0.,.18),(0.,0.,.352),.051,'Lino',.075,7)
+            g.tube((0.,0.,.216),(0.,0.,.247),.059,rosso,n=7)
+            g.tube((-.057*s,0,.317),(-.07*s,-.094,.287),.02,'Lino',n=5)
+            g.tube((-.07*s,-.094,.287),(-.071*s,-.129,.349),.016,'Pelle',n=5)
+            g.tube((.06*s,0,.316),(.057*s,.048,.205),.02,'Pelle',n=5)
+            g.lump(0.,-.012,.38,.041,.041,.053,'Pelle',n=6)
+            g.tube((0.,-.004,.402),(0.,0.,.443),.044,'Capelli' if j%2 else 'Lino',.041,7)
+        for sign in (-1,1):
+            g = f.child(.34*s,.32*sign)
+            lathe(g,[(.363,.045),(.592,.054),(.678,.024),(1.289,.024),(1.35,.065)],oro,8)
+            for h in (.646,1.209):
+                g.tube((0,0,h),(0,0,h+.06),.04,'Lampadina',n=7)
+    for z,w,h,m in ((.386,.842,.072,oro),(.487,.746,.132,rosso),(.571,.791,.044,oro)):
+        f.box(0,0,z,w,w,h,m)
+    for k in range(14):
+        t = 2*pi*k/14.
+        f.lump(.294*cos(t),.294*sin(t),.619,.074,.06,.059,('Rosa','Rosso','Lino')[k%3],n=5,bands=2)
+    lathe(f,[(.596,.145),(.659,.134),(.936,.109),(.981,.144),(1.034,.078)],rosso,10)
+    f.box(0,-.121,.824,.064,.039,.386,'Lino')
+    f.box(0,-.133,.928,.228,.035,.044,oro)
+    f.lump(0,-.013,1.092,.068,.07,.09,'Pelle',n=8)
+    f.lump(0,-.058,1.057,.061,.043,.066,'Lino',n=7)
+    lathe(f,[(1.123,.071),(1.196,.091),(1.285,.018)],oro,7)
+    f.tube((-.099,0,.986),(-.191,-.084,1.092),.043,rosso,.029,6)
+    f.tube((.088,0,.978),(.176,-.079,.858),.042,'Lino',n=6)
+    f.tube((.176,-.074,.594),(.176,-.074,1.219),.013,oro,n=5)
+    ring(f.child(.176,-.074,1.217),.054,.018,oro,9,.019)
+    f.box(0.,0.,1.36,.853,.841,.076,rosso)
+    f.box(0.,0.,1.403,.892,.88,.029,oro)
+    lathe(f,[(1.416,.412),(1.524,.37),(1.618,.256),(1.693,.083),(1.71,.03)],rosso,10)
+    for i in range(10):
+        a = i*pi/5
+        f.line([(r*cos(a),r*sin(a),h) for h,r in ((1.414,.414),(1.532,.374),(1.624,.266),(1.698,.083))],.013,oro,n=4)
+    croce(f,0.,0.,1.699,.244)
+    f.light('Baldacchino',(0.,-.206,1.27),1.77,.109,'ffca80')
+    f.light('Fiaccole',(-1.19,-1.16,1.918),16.,.316,'ffbe63',(0.,0.,.961))
+    # Lantern bearers at the head of the procession.
+    for s in (-1,1):
+        g = f.child(.398*s,-1.312)
+        lathe(g,[(.018,.09),(.269,.049),(.336,.067)],'Lino',7)
+        g.lump(0.,0.,.39,.042,.043,.052,'Capelli',n=7)
+        g.tube((0.,0.,.308),(.083*s,-.093,.284),.024,'Lino',n=6)
+        h = g.child(.083*s,-.093)
+        lathe(h,[(.104,.012),(.706,.014),(.731,.058)],oro,6)
+        lathe(h,[(.731,.047),(.862,.074)],'Lampada',5)
+        lathe(h,[(.862,.081),(.929,.014)],oro,5)
+    people = Random(805)
+    for i in range(15):
+        d = 1.86-.306*i
+        for s in (-1,1):
+            if people.random()<.16:
+                continue
+            g = f.child(s*people.uniform(.946,1.295),d+people.uniform(-.052,.052),0.,-90*s)
+            persona(g,people,.411)
+    for i in range(11):
+        persona(nave.child((-.156,.17)[i%2],-1.094-.152*i,.02,name='Pellegrini'),people,.389)
 
 
 def bancarella(f, cloth, rng):
@@ -2146,7 +2283,8 @@ def corte(rng):
     crowd = [(-6.3,-9.6,3),(-5.4,-11.,2),(-7.6,-10.4,2),(-3.6,-11.6,4),(-1.6,-9.2,2),(.2,-12.2,3),(1.9,-8.6,2),(3.,-3.4,3),(4.4,-1.4,2),(-4.9,-13.6,3),
              (-9.2,-10.8,3),(-7.9,-12.6,2),(-6.7,-14.2,3),(-.4,-14.2,3),(-3.,-14.9,3),(-1.4,-17.4,2),(-5.8,-7.6,2),(-3.4,-9.4,2),(1.6,-13.6,2),
              (5.6,-7.4,2),(7.3,-3.6,3),(-9.,1.4,2),(-7.6,9.6,2),(-9.6,3.8,3),(-10.8,-12.4,2),(6.4,.8,2),(8.3,-9.,2),(9.4,-8.4,3),(-.4,-7.2,2),(-2.8,-17.,2),(8.9,-.4,3)]
-    folla('Corte • gente',[(x,d,.016,n) for x,d,n in crowd],rng)
+    folla('Corte • gente',[(x,d,.016,n) for x,d,n in crowd if hypot(x+5.718,d+10.163)>2.16],rng)
+    processione()
 
 
 def strada(rng):
@@ -2202,7 +2340,7 @@ def luci():
     """Floodlights on the pale stone. The rest of the town makes do with its lamps."""
     f = nave
     for x in (-2.2,2.2):
-        f.light('Facciata',(x,-3.6,.1),46.,.4,'ffd3a0',(x*.45,0.,3.2))
+        f.light('Facciata',(x,-2.53,.16),39.,.4,'ffd3a0',(x*.45,0.,3.2))
     for x in (2.,6.2,9.6):
         f.light('Fianco',(6.6,x,.1),30.,.35,'ffcb92',(3.4,x+.4,2.4))
     f.light('Transetto',(7.6,11.6,.1),31.,.35,'ffcb92',(3.9,11.4,3.2))
@@ -2240,9 +2378,10 @@ haze(['Calce','Avorio','Crema','Tufo','Rosa antico','Ocra','Celeste','Terra','Pi
       'Basola chiara','Prato secco','Banchina','Scogliera','Sabbia','Stucco','Zinco','Smalto','Lino','Muraglia','Rosso','Blu mare',*vetri],8.,64.,.42)
 haze(['Corteccia',*('%s %d'%(k,i) for k in ('Pino','Leccio','Palma') for i in range(7))],22.,70.,.34)
 city_paving(material('Basole'),.74,.46,radians(turn))
-bd.mountains('Gargano',[(-24,.9),(-21,1.2),(-18.4,1.46),(-16,1.3),(-13.6,1.12),(-11,.74),(-8.4,.42),(-6.,.16),(-4.6,.0)],160.,.309,haze=.78,rugged=.45,sky=.2,detail=.7)
-bd.hills('Tavoliere',[(-24,.62),(-20.5,.7),(-17,.5),(-14.4,.4),(-11.6,.16),(-10,.0)],140.,.309,haze=.6,seed=3,detail=.6)
-bd.hills('Murge',[(4.6,.0),(7.4,.26),(10.6,.52),(14,.78),(17.5,.96),(24,1.12)],160.,.309,haze=.72,seed=4,detail=.6)
+waterline = lens.see(0.,horizon,sea)[1]+.001
+bd.mountains('Gargano',[(-24,.9),(-21,1.2),(-18.4,1.46),(-16,1.3),(-13.6,1.12),(-11,.74),(-8.4,.42),(-6.,.16),(-4.6,.0)],160.,waterline,haze=.78,rugged=.45,sky=.2,detail=.7)
+bd.hills('Tavoliere',[(-24,.62),(-20.5,.7),(-17,.5),(-14.4,.4),(-11.6,.16),(-10,.0)],140.,waterline,haze=.6,seed=3,detail=.6)
+bd.hills('Murge',[(4.6,.0),(7.4,.26),(10.6,.52),(14,.78),(17.5,.96),(24,1.12)],160.,waterline,haze=.72,seed=4,detail=.6)
 for loop,h in (([world(nave,*p) for p in ((-3.,0.),(3.8,0.),(3.8,12.6),(-3.,12.6))],4.6),
                ([world(Frame('x',5.5,-19.6,0.,turn),*p) for p in ((-2.,0.),(2.,0.),(2.,8.1),(-2.,8.1))],2.8)):
     segna(loop,h)

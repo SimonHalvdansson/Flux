@@ -36,6 +36,11 @@ surface('Blue stucco', '9ebbb2', texture=('648485', (2.45, 2.6, 4.), .016))
 surface('Cast iron', '253b36', .38, .63, ('12251e', (6, 5, 2), .008))
 surface('Bronze rain pipe', '645041', .371, .58)
 surface('Recessed footlight', 'ffc57b', .43, glow=1.781)
+surface('Orange peel', 'ff8919', .64, texture=('e55012', (19.,17.,18.), .003))
+surface('Douro lemon', 'ffdc3e', .63)
+surface('Canvas stripe', 'e8532d', .77, texture=('b23418', (12.,15.,12.), .004))
+surface('Market denim', '284562', .82)
+surface('Terra', 'c07c57')
 surface('Pavement chalk', 'fff3da', texture=('c6b4a9', (9., 11., 7.), .012))
 surface('Island limestone', 'ecd7be', texture=('b7a796', (11., 9., 6.), .013))
 surface('Black basalt', '43424a', texture=('2a2932', (8., 9., 6.), .014))
@@ -416,9 +421,91 @@ def wild_olive(root, h, rng, street_tree=False):
                              kind+' leaf %d' % rng.choice((1, 1, 2, 2, 3, 4)))
 
 
+def laranjeira(root, h, rng):
+    """A compact orange tree, with the fruit hanging just outside the crown."""
+    crown = root.child(name='Crown clusters • laranjeiras')
+    fork = (-.092,.034,.36*h)
+    root.line([(0,0,-.19),(.045,-.023,h*.191),fork],.041*h,'Branch')
+    for i in range(8):
+        a = 2.39996*i
+        r = h*rng.uniform(.175,.251) if i < 6 else h*.076
+        x, d = r*cos(a), r*sin(a)
+        z = (.589+.052*sin(6.71*a) if i < 6 else .785)*h
+        root.tube(fork,(x,d,z),h*.025,'Branch',h*.012)
+        w = h*rng.uniform(.174,.24)
+        leafy_crown(crown,(x,d,z),w,w*.944,rng,'Herbs',51)
+        for j in range(6):
+            t = a+rng.uniform(-1.33,1.33)
+            u = rng.uniform(-.71,.29)
+            span = w*sqrt(1-u*u)
+            crown.lump(x+span*cos(t),d+.87*span*sin(t),z+.91*w*u,.087,.091,.09,'Orange peel',rng,6,3)
+
+
+def fruit_stall():
+    """A fruit stand on the calçada, shaded by a scalloped market umbrella."""
+    rng = Random(642)
+    f = street.child(4.32, -5.463, -.005, -8., 'Laranjas • fruit stand')
+    cream = 'Cottage cream'
+    # The seams in the canvas run along the ribs. Bow the hem between them.
+    mast = f.child(-.56, .48)
+    mast.tube((0,0,0),(0,0,.13),.367,'Cast iron',.231,10)
+    mast.tube((0,0,.126),(0,0,2.89),.036,'Painted cream',n=8)
+    mast.lump(0,0,2.913,.061,.061,.09,'Pale bronze')
+    for i in range(12):
+        mat = cream if i%2 else 'Canvas stripe'
+        def seam(j, r, z):
+            a = (i+j/4)*pi/6
+            return r*cos(a), r*sin(a), z-.049*r*sin(j*pi/4)
+        for j in range(4):
+            mast.face([(0,0,2.89), seam(j,.77,2.732), seam(j+1,.77,2.732)],mat)
+            mast.face([seam(j,.77,2.732),seam(j,1.57,2.391),
+                       seam(j+1,1.57,2.391),seam(j+1,.77,2.732)],mat)
+            mast.face([seam(j,1.57,2.391),seam(j,1.566,2.251-.083*sin(j*pi/4)),
+                       seam(j+1,1.566,2.251-.083*sin((j+1)*pi/4)),seam(j+1,1.57,2.391)],mat)
+        mast.line([(0,0,2.363),seam(0,.769,2.695),seam(0,1.575,2.366)],.017,'Walnut',5)
+    # A pair of wooden trestles and four tilted trays. Face the best fruit outwards.
+    for side in (-1,1):
+        for s in (-1,1):
+            f.tube((side*.911,s*.498,.008),(side*.911,-s*.348,.824),.049,'Chestnut',n=5)
+    f.box(0,0,.815,2.343,.888,.092,'Summer oak')
+    for i in range(4):
+        tray = f.child((i-1.5)*.572,0,.874)
+        tray.child(turn=90.).prism([(-.39,-.014),(.39,-.014),(.39,.414),(-.39,.172)],
+                                   -.262,.524,'Walnut')
+        for s in (-1,1):
+            tray.box(0,s*.391,.207+s*.105,.557,.035,.198,'Summer oak')
+            tray.child(s*.266,0,0,90.).beam((-.391,0,.119),(.391,0,.314),.202,.032,'Summer oak')
+        for j in range(5):
+            for k in range(4):
+                u,v = (k-1.5)*.126+rng.uniform(-.009,.009),(j-2)*.148
+                h = .349+v*.31+rng.uniform(-.02,.02)
+                tray.lump(u,v,h,.074,.075,.091 if i==2 else .076,
+                          ('Orange peel','Douro lemon','Lime leaf 3','Orange peel')[i],rng,7,4)
+                if not (k+2*j)%5:
+                    leaf(tray,(u,v,h+.065),.116,.043,rng.random()*pi*2,.037,'Lime leaf 1')
+    # A linen blouse, indigo apron and folded head scarf beside the stand.
+    p = f.child(1.459,-.163,turn=-72.)
+    for side in (-1,1):
+        p.tube((side*.118,0,0),(side*.109,0,.831),.083,'Market denim',.097)
+        p.tube((side*.198,0,1.357),(side*.274,-.126,1.096),.093,cream,.077)
+        p.tube((side*.274,-.126,1.096),(side*.192,-.421,1.286),.063,'Terra',.046)
+        p.lump(side*.192,-.421,1.286,.072,.066,.059,'Terra')
+    p.tube((0,0,.887),(0,0,1.367),.188,cream,.223,10)
+    p.lump(0,0,1.327,.24,.157,.131,cream)
+    p.tube((0,0,.388),(0,0,.98),.359,'Market denim',.199,10)
+    p.box(0,-.189,1.146,.314,.048,.389,'Market denim')
+    p.tube((0,0,1.396),(0,0,1.578),.089,'Terra')
+    p.lump(0,-.042,1.592,.15,.151,.184,'Terra',n=10,bands=6)
+    p.lump(0,.011,1.693,.166,.176,.148,'Canvas stripe',n=9,bands=5)
+    p.lump(.152,.078,1.661,.087,.125,.082,'Canvas stripe')
+    mast.lump(.03,0,2.21,.111,.111,.144,'Recessed footlight')
+    mast.light('Largo • fruit seller',(.673,-.737,2.134),25.,.29,'ffcf96')
+
+
 def square():
     rng = Random(254)
     calçada(rng)
+    fruit_stall()
     for x, d, t, w, depth, h, tone in [
         (-10.582, .161, 2., 7.235, 5.79, 6.108, 'Ochre plaster'),
         (11.247, .476, -1., 7.367, 6.294, 6.452, 'Vermilion plaster'),
@@ -493,11 +580,40 @@ def join_flights(start, end, rng):
                         rng.choice(basalt if row in (8, 9) else stones))
 
 
+def glazed_riser(f, y, h, rise, odd):
+    """A row of indigo lozenges on white glazed tile, below the stone nosing."""
+    bottom, top = h-rise-.004, h-.061
+    f.box(0, y-.011, (bottom+top)/2, steps_width, .016, top-bottom, 'Faience white')
+    for i in range(15):
+        u = steps_width*((i+.5)/15-.5)
+        half = steps_width/30-.007
+        f.face([(u,y-.027,bottom), (u+half,y-.027,(bottom+top)/2),
+                (u,y-.027,top),(u-half,y-.027,(bottom+top)/2)],
+               'Royal blue' if (odd+i)%2 else 'Glazed indigo')
+
+
+def urn(p, rng, bloom):
+    """Painted finials on the turns, with a little spill of geraniums."""
+    p.box(0,0,.324,.47,.472,.634,'Lioz')
+    p.box(0,0,.664,.532,.538,.081,'Moulding')
+    p.tube((0,0,.699),(0,0,.796),.164,'Cobalt',.091,10)
+    p.tube((0,0,.79),(0,0,.939),.102,'Chalk glaze',.24,12)
+    p.tube((0,0,.93),(0,0,1.109),.24,'Faience white',.264,12)
+    p.tube((0,0,1.037),(0,0,1.097),.268,'Royal blue',.27,12)
+    p.tube((0,0,1.101),(0,0,1.162),.288,'Glazed indigo',.296,12)
+    flowers = p.child(name='Sedum & catmint • geraniums')
+    leafy_crown(flowers,(0,0,1.231),.342,.212,rng,'Lime',31)
+    for i in range(6):
+        a = i*pi/3
+        flower_cluster(flowers,.246*cos(a),.246*sin(a),rng.uniform(1.186,1.451),.17,rng,bloom,9)
+
+
 def stairway():
     runs = ((angle, 8, .463, .161), (-38., 9, .528, .166), (37., 10, .539, .157),
             (-8., 10, .486, .157), (-29., 10, .498, .162), (22., 10, .552, .153),
             (-8., 23, .539, .149))
     rng = Random(989)
+    flower_rng = Random(693)
     banks = {-1: [], 1: []}
     half = steps_width/2
     x, d = foot
@@ -516,6 +632,8 @@ def stairway():
                 u = ((k+.5)/count-.5)*steps_width
                 f.box(u, mid-.02, h-.032, steps_width/count-.011, tread+.045, .064,
                       rng.choice(('Lioz', 'Island limestone', 'Lioz cor de rosa')))
+            if i < n-1:
+                glazed_riser(f, mid-tread*.5, h, rise, i)
             for side in (-1, 1):
                 u = side*(half+.171)
                 f.box(u, mid, h-.023, .311, tread+.024, 1.016, 'Fitted granite')
@@ -527,10 +645,14 @@ def stairway():
                             -.174, .348, rng.choice(retaining))
                 stone.prism([(-run, .488), (run, .488), (run, .592+rise), (-run, .592)],
                             -.189, .378, rng.choice(stones))
+                stone.face([(-run,-.049,.601),(run,-.049,.601+rise),
+                            (run,.049,.601+rise),(-run,.049,.601)],'Cobalt')
+                if i == 0 and (j == 0 or (j < 6 and side*turn < 0)):
+                    urn(f.child(u, mid, h+.12),flower_rng,'Rose' if j%2 == 0 else 'Lilac')
                 if i==n//2 and side*turn>0:
                     f.box(side*(half-.019), mid, h+.357, .042, .244, .14, 'Bronze rain pipe')
                     f.box(side*(half-.044), mid, h+.345, .013, .183, .059, 'Recessed footlight')
-                    f.light('Escada footlight', (side*(half-.089), mid, h+.34), .674, .163, 'ffba72',
+                    f.light('Escada footlight', (side*(half-.089), mid, h+.34), 5.4, .163, 'ffba72',
                             (.821*side, mid-.351, h-.046))
         x += n*tread*sin(theta)
         d -= n*tread*cos(theta)
@@ -672,7 +794,11 @@ def garden_side(side, stations, rng):
                     (15.936, -23.132, 3.273), (19.623, -37.619, 6.149)):
         u, v = side*x, d+(1.21 if side>0 else -3.164)
         if grade(u, v)<-1:
-            wild_olive(trees.child(u, v, ground(u, v)-.106), h, rng)
+            tree = trees.child(u, v, ground(u, v)-.106)
+            if (side < 0 and x == 8.15) or (side > 0 and x == 7.127):
+                laranjeira(tree, h, rng)
+            else:
+                wild_olive(tree, h, rng)
 
     # Short grasses and sunroses continue alongside the last flight,
     # visible below the turn when the entire slope is in frame.

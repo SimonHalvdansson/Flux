@@ -17,7 +17,8 @@ from civic import tricolour
 from country_homes import Frame, finish, haze, leaf, wall
 from hillside import aim_camera, color, focus, foliage, key, moments, sunrise, sunset
 
-pitch, target = 15., 2.
+# A low view past the theatre opens the harbour mouth at dawn and sunset.
+pitch, target = 13.21, 2.36
 angle = radians(pitch)
 aim_camera(xyz(0., -focus*cos(angle), target+focus*sin(angle)), pitch, 470.)
 sc['orbit_target'] = tuple(xyz(0., 0., target))
@@ -465,52 +466,80 @@ def ruina(a, fila):
 
 
 def cavea(rng):
-    """Three zones of seats in white limestone, cut by stairs. The upper one is partly a ruin."""
+    """Three banks of limestone. The original upper courses fade into bare rock."""
     g = teatro.child(name='Worn stone')
     verde = teatro.child(name='Terrace flowers • cávea')
     r, z = primera, .12
     for zona,(filas,fondo,alto,paso,salto) in enumerate(zonas):
         cuneos = (4,4,8)[zona]
-        for fila in range(filas):
-            z += alto
-            media = .15/r
-            for k in range(cuneos):
-                a0, a1 = -pi/2+pi*k/cuneos+media*(k > 0), -pi/2+pi*(k+1)/cuneos-media*(k < cuneos-1)
-                n = max(1,round((a1-a0)*r/(.46 if zona < 2 else .34)))
-                for i in range(n):
-                    p, q = a0+(a1-a0)*i/n, a0+(a1-a0)*(i+1)/n
-                    caida = zona == 2 and ruina((p+q)*.5,fila)
-                    h, s, e = z-rng.uniform(.0,.007), r, r+fondo+.004
-                    mat = rng.choice(('Caliza blanca',)*7+('Caliza',)*3+('Caliza gastada',)*(1+2*zona))
-                    if caida:
-                        h, s = z-rng.uniform(.015,.13), r+rng.uniform(-.05,.05)
-                        mat = rng.choice(('Roca','Roca','Arenisca','Arenisca','Caliza gastada','Tierra'))
-                        if rng.random() < .045:
-                            verde.lump(*polo(r+.1,(p+q)*.5),h+.05,.12,.12,.08,'Olivo %d'%rng.randint(1,4),rng,n=6,bands=3)
-                    u, v, c, b = polo(s,p), polo(s,q), polo(e,q), polo(e,p)
-                    # Darker fronts keep the rows apart under a high sun.
-                    g.face([(*u,z-alto-.03),(*v,z-alto-.03),(*v,h),(*u,h)],'Contrahuella' if mat.startswith('Caliza') else mat)
-                    g.face([(*u,h),(*v,h),(*c,h),(*b,h)],mat)
-                    # The rows end in a clean side along the stairs.
-                    for esquina,(m,o) in ((i == 0 and k > 0,(b,u)),(i == n-1 and k < cuneos-1,(v,c))):
-                        if esquina:
-                            g.face([(*m,z-alto-.12),(*o,z-alto-.12),(*o,h),(*m,h)],'Contrahuella' if mat.startswith('Caliza') else mat)
-            for k in range(1,cuneos):
-                a = -pi/2+pi*k/cuneos
-                if zona == 2 and ruina(a,fila):
-                    anillo(g,r,r+fondo,z-.09,'Tierra',a-media,a+media,1)
-                    continue
-                for j in range(2):
-                    s, t, h = r+fondo*j*.5, r+fondo*(j+1)*.5, z-alto*.5*(1-j)
-                    u, v, c, b = polo(s,a-media), polo(s,a+media), polo(t,a+media), polo(t,a-media)
-                    g.face([(*u,h-alto*.5-.02),(*v,h-alto*.5-.02),(*v,h),(*u,h)],'Caliza gastada')
-                    g.face([(*u,h),(*v,h),(*c,h),(*b,h)],'Caliza gastada')
-            r += fondo
-        anillo(g,r,r+paso,z,'Caliza' if zona < 2 else 'Arenisca clara')
+        # Give every seat in a wedge the same radial seams. A worn
+        # front edge is also the back of the preceding tread.
+        count = round((pi*(r+.5*filas*fondo)/cuneos-.3)/(.422 if zona<2 else .306))
+        for k in range(cuneos):
+            left, right = -pi/2+pi*k/cuneos, -pi/2+pi*(k+1)/cuneos
+
+            def row(j):
+                radius = r+fondo*j
+                a,b = left+.15/radius*(k>0), right-.15/radius*(k<cuneos-1)
+                points = []
+                for i in range(count+1):
+                    u = i/count
+                    t = a+(b-a)*u
+                    loss = zona==2 and ruina(t,j)
+                    shift = .033*sin(22.*t+2.7*j)*sin(u*pi) if loss and j<filas else 0.
+                    wear = rng.uniform(.019,.078) if loss else rng.uniform(.001,.006)
+                    points.append((*polo(radius+shift,t),z+(j+1)*alto-wear))
+                return points
+
+            edge = row(0)
+            foot = [(x,y,z-.024) for x,y,_ in edge]
+            for j in range(filas):
+                following = row(j+1)
+                # Round off some of the broken edges without lowering
+                # the fronts past their footings or opening up the sides.
+                lift = .004 if j<filas-1 else 0.
+                back = [(x,y,edge[i][2]+lift) for i,(x,y,_) in enumerate(following)]
+                for i in range(count):
+                    angle = left+(right-left)*(i+.5)/count
+                    if zona==2 and ruina(angle,j):
+                        mat = rng.choice(('Arenisca clara','Caliza gastada','Arenisca','Arenisca clara'))
+                        front = 'Arenisca' if mat!='Arenisca' else 'Roca'
+                        if rng.random()<.038:
+                            verde.lump(*polo(r+(j+.5)*fondo,angle),edge[i][2]+.027,.095,.071,.052,
+                                       'Olivo %d'%rng.randint(1,4),rng,n=6,bands=3)
+                    else:
+                        mat = rng.choice(('Caliza blanca',)*9+('Caliza',)*4+('Caliza gastada',)*(1+zona))
+                        front = 'Contrahuella'
+                    g.face([foot[i],foot[i+1],edge[i+1],edge[i]],front)
+                    g.face([edge[i],edge[i+1],back[i+1],back[i]],mat)
+                for side in (0,-1):
+                    if (side==0 and not k) or (side==-1 and k==cuneos-1):
+                        continue
+                    a,b = edge[side],back[side]
+                    g.face([(*a[:2],a[2]-.179),(*b[:2],b[2]-.179),b,a][::1 if side else -1],'Caliza gastada')
+                foot,edge = back,following
+            # Return the worn top step to the level of the circular walk.
+            for a,b in zip(foot,foot[1:]):
+                g.face([a,b,(*b[:2],z+filas*alto),(*a[:2],z+filas*alto)],'Caliza gastada')
+        # Separate, half-height steps for the narrow radial aisles.
+        for k in range(1,cuneos):
+            a = -pi/2+pi*k/cuneos
+            for j in range(2*filas):
+                s,t,h = r+fondo*j*.5,r+fondo*(j+1)*.5,z+alto*(j+1)*.5
+                u,v,c,b = polo(s,a-.156/s),polo(s,a+.156/s),polo(t,a+.156/t),polo(t,a-.156/t)
+                g.face([(*u,h-alto*.5-.016),(*v,h-alto*.5-.016),(*v,h),(*u,h)],'Caliza gastada')
+                g.face([(*u,h),(*v,h),(*c,h),(*b,h)],'Caliza' if zona<2 else 'Caliza gastada')
+                # Where the rock is worn down a stair rises above the
+                # seats. Carry the exposed cheeks past the seating edge.
+                for m,o in ((b,u),(v,c)):
+                    g.face([(*m,h-.115),(*o,h-.115),(*o,h),(*m,h)],'Contrahuella')
+        r += filas*fondo
+        z += filas*alto
+        anillo(g,r-.014,r+paso+.018,z+.001,'Caliza' if zona<2 else 'Arenisca clara',n=64)
         r += paso
         if salto:
-            for i in range(44):
-                a, b = -pi/2+pi*i/44, -pi/2+pi*(i+1)/44
+            for i in range(64):
+                a, b = -pi/2+pi*i/64, -pi/2+pi*(i+1)/64
                 g.face([(*polo(r,a),z-.02),(*polo(r,b),z-.02),(*polo(r,b),z+salto),(*polo(r,a),z+salto)],'Caliza')
             z += salto
     return z
@@ -600,11 +629,16 @@ def columna(f, h, r, rota=None):
         return
     top = h-.2*(h**.5)
     torno(f,[(.11,r),(.45*h,.98*r),(top,.84*r)],'Travertino rojo',12,lid=False)
+    torno(f,[(top-.042,.88*r),(top-.024,1.02*r),(top-.004,.914*r)],'Mármol',10)
     c = h-top
     torno(f,[(top-.01,.98*r),(top+.12*c,.92*r),(top+.5*c,1.22*r),(top+.8*c,1.62*r),(h-.03,1.7*r)],'Mármol',12)
     for i in range(8):
         a = pi*i/4
-        f.lump(1.42*r*cos(a),1.42*r*sin(a),top+.46*c,.3*r,.3*r,.2*c,'Mármol',n=4,bands=2)
+        u,v = cos(a),sin(a)
+        f.tube((.9*r*u,.9*r*v,top+.09*c),(1.52*r*u,1.52*r*v,top+.624*c),
+               .176*r,'Caliza blanca',.344*r,5)
+        if i%2:
+            f.lump(1.71*r*u,1.71*r*v,top+.733*c,.381*r,.381*r,.129*c,'Mármol',n=6,bands=2)
     f.box(0.,0.,h-.018,3.3*r,3.3*r,.036,'Mármol')
 
 
@@ -666,8 +700,12 @@ def escena(rng):
     cinta(f,entera,-.17,.17,z+.21,z+.27,'Mármol')
     for part in ([p for p in line if abs(p[0]) < 1.24],[p for p in line if 1.84 < p[0] < 3.9]):
         cinta(f,part,-.13,.13,z+.27,z+.355,'Mármol gris')
-        cinta(f,part,-.08,.08,z+.355+alto,z+.455+alto,'Mármol gris')
+        cinta(f,part,-.08,.08,z+.345+alto,z+.455+alto,'Mármol gris')
         cinta(f,part,-.14,.14,z+.455+alto,z+.52+alto,'Mármol')
+    for x,d,a in entera[1:-1:2]:
+        g = f.child(x,d,z,degrees(a))
+        g.box(0,-.108,.068,.073,.047,.103,'Caliza blanca')
+        g.box(0,-.132,.172,.082,.063,.052,'Mármol')
     for x,d in ((-.34,-1.72),(.36,-1.72),(2.6,-1.74),(-2.84,-1.76)):
         estatua(f.child(x,d,suelo),.62)
     # The ashlar wall behind the columns stands no higher than a man. Its doors lead to the garden.
@@ -728,6 +766,14 @@ def focos():
         teatro.light('Teatro • Columnas',(x,-3.2,.2),17.,.16,'ffc98c',(x,-1.6,1.7))
     for x in (-2.,2.):
         teatro.light('Teatro • Escena',(x,-.7,.4),12.,.16,'ffdcab',(x*1.2,-1.8,1.5))
+    # Small shaded lights pick out the walk at the base of the upper tier.
+    for i in range(-3,4):
+        a = i*pi/8 + .081
+        x,d = polo(4.937,a)
+        g = teatro.child(x,d,1.581,-degrees(a),name='Teatro • Luz de paso')
+        g.box(0,0,0,.137,.075,.098,'Bronce')
+        g.box(0,-.042,-.013,.092,.013,.028,'Bombilla')
+        g.light('Teatro • Paseo',(0,-.116,.005),1.23,.106,'ffc68b',(0,-.426,-.18))
 
 # --- People, traffic and street furniture ------------------------------------------------------
 
@@ -2638,7 +2684,9 @@ def fuerte_navidad(rng):
 def horizonte_montes():
     """Bare ochre headlands on either side of the mouth, each with its fort, and paler ranges behind them."""
     def crest(*points):
-        return [(u,(skyline-top)*lens.rise) for u,top in points]
+        # The profiles were drawn against a horizon at .3068 of the frame.
+        # Hold their height above the sea when changing the camera pitch.
+        return [(u,(.3068-top)*lens.rise) for u,top in points]
     seca = dict(rock=('b8906a','93705a'),cover=('8c8558','a3935f'),treeline=.55,rugged=.55,detail=.8)
     bd.mountains('Sierra de la Fausilla',crest((-31.,.262),(-27.,.2575),(-23.5,.264),(-20.,.2685),(-16.6,.2655),(-14.,.272),(-11.6,.2815),(-9.4,.2905),(-7.6,.2965),(-6.2,.3006)),
                  165.,skyline,haze=.56,sky=.12,skirt=lambda u: 0. if u > -7.4 else 2.6,seed=4,**seca)

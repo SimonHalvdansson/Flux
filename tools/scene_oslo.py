@@ -92,11 +92,11 @@ def marble(corners,cols,rows,thickness,edge=True):
             p = point(j,0)
             rod(p+up*.006,p-up*(thickness-.006),.005,'Stone bedding',n=5)
 
-def curtain(bl,br,tr,tl,bays,levels=2,posts=.052):
+def curtain(bl,br,tr,tl,bays,levels=2,posts=.052,shared_start=False):
     mesh('Fjord glazing',[bl,br,tr,tl],[(0,1,2,3)],glazing)
     # Return the glass fins into the gallery, normal to each frontage.
     offset = up.cross(br-bl).normalized()*.173
-    for i in range(bays+1):
+    for i in range(1 if shared_start else 0,bays+1):
         u = i/bays
         a,b = bl.lerp(br,u),tl.lerp(tr,u)
         if (b-a).length < .04:
@@ -237,13 +237,16 @@ base_a = A-up*A.z
 tip = A.lerp(B,.915)
 curtain(base_a,tip-up*tip.z,tip-up*.433,A-up*.433,12,3,.064)
 curtain(D,C,I-up*.579,H-up*.579,13,3,.063)
-curtain(C,G,J-up*.579,I-up*.579,9,3,.063)
+# The two long frontages share the entire inclined mullion from C to I.
+curtain(C,G,J-up*.579,I-up*.579,9,3,.063,shared_start=True)
 curtain(W-up*W.z,base_a,A-up*.38,W-up*.38,8,3)
 curtain(G,N,xyz(13.46,8.86,3.13),J-up*.58,4,2)
 curtain(M-up*M.z,N-up*N.z,N,M,9,1)
 stop = T.lerp(V,.239)
 curtain(stop-up*.25,F,V-up*.25,stop-up*.243,6,1,.048)
-curtain(F,M,M,V-up*.245,4,1,.047)
+# Recess this triangular window into the low wing, under the V–M marble fascia.
+inset = up.cross(M-F).normalized()*.023
+curtain(F+inset,M+inset,M+inset,V-up*.245+inset,4,1,.047)
 beam(T,V,.079,'Bianco Carrara')
 for j in range(8):
     t = j/7
@@ -918,7 +921,7 @@ def exhibition_hall(x,d):
                         screen.panel(c+(q-p)*.5+front*.019,across*width+front*.017,
                                      -front*.019,(q-p)*.471,mat)
     screen.flush('Bent screen')
-    plate('Roof terrace',[corner(*a,7.44) for a in corners],.094,'Titanium')
+    plate('Roof terrace',[corner(1.029*a,1.029*b,7.44) for a,b in corners],.094,'Titanium')
 
 
 exhibition_hall(26.33,6.53)
@@ -1728,15 +1731,19 @@ def beside(p):
     return cos(yaw)*p.x-sin(yaw)*p.y,sin(yaw)*p.x+cos(yaw)*p.y,p.z
 
 
+def wood_smoke(smoke, amount):
+    """A wood fire makes far less smoke than the power stations this shape was drawn for."""
+    cover = smoke.data.attributes['Cover'].data
+    share = np.empty(len(cover),np.float32)
+    cover.foreach_get('value',share)
+    cover.foreach_set('value',amount*share)
+
+
 # The ovens are lit. Pale smoke stands over the three pipes.
 for k,p in enumerate((dock(-1.19+2.72*.26,.661,1.28+.8),dock(1.31+1.74*.26,.661,1.06+.8),
                       xyz(-20.3+.75*cos(.12)+.62*sin(.12),5.2-.75*sin(.12)+.62*cos(.12),waterline+2.28))):
     smoke = bd.plume('Badstue',*beside(p),2.7,mouth=.1,lean=.62,wide=.2,haze=.3,seed=3+k,paint=False)
-    # A wood fire makes far less of it than the power stations this shape was drawn for.
-    cover = smoke.data.attributes['Cover'].data
-    share = np.empty(len(cover),np.float32)
-    cover.foreach_get('value',share)
-    cover.foreach_set('value',.55*share)
+    wood_smoke(smoke,.55)
 
 
 group('12  •  Above Bjørvika')
@@ -1958,7 +1965,7 @@ def skrog(q, plan, lag, bunn, dekk, skyv=lambda u,w: 0.):
 
 # --- Boats and rafts ---
 
-def badstue(q, panel='Ospepanel', L=9., B=5.4, l=5.4, b=3.5, h=2.55, u0=.6, v0=.45, gjester=5, r=nær):
+def badstue(q, panel='Ospepanel', L=9., B=5.4, l=5.4, b=3.5, h=2.55, u0=.6, v0=.45, gjester=5, r=nær, rund=False):
     """A floating sauna: a cabin on a raft, one gable all window, a stove pipe, a terrace on the roof and a ladder into the fjord."""
     for s in (-1,1):
         q.block(0,s*.33*B,.05,L-.3,.26*B,.62,'Brygge skygge')
@@ -1991,11 +1998,20 @@ def badstue(q, panel='Ospepanel', L=9., B=5.4, l=5.4, b=3.5, h=2.55, u0=.6, v0=.
     y = v0-b/2
     q.block(u0+.3*l,y-.07,z+.98,.85,.08,1.96,'Lakkert furu')
     q.block(u0+.3*l,y-.12,z+1.35,.4,.05,.55,'Badstue ild')
-    q.block(u0-.18*l,y-.07,z+1.6,2.1,.08,.72,'Badstue ild')
-    for i in (-1,0,1):
-        q.block(u0-.18*l+1.03*i,y-.11,z+1.6,.07,.08,.8,'Tjæret panel')
+    if rund:
+        # Recessed, round stove window with a laminated timber surround.
+        cx = u0-.21*l
+        for R,d,m in ((1.04,.102,'Tjæret panel'),(.966,.144,'Bryggeplank lys'),(.856,.168,'Badstue ild')):
+            q.tube((cx,y-d+.046,z+1.48),(cx,y-d,z+1.48),R,m,n=32)
+        for i in (-1,1):
+            q.block(cx+i*.32,y-.184,z+1.48,.066,.058,1.62,'Tjæret panel')
+        q.block(cx,y-.202,z+1.19,1.63,.048,.072,'Tjæret panel')
+    else:
+        q.block(u0-.18*l,y-.07,z+1.6,2.1,.08,.72,'Badstue ild')
+        for i in (-1,0,1):
+            q.block(u0-.18*l+1.03*i,y-.11,z+1.6,.07,.08,.8,'Tjæret panel')
     for i in range(7):
-        q.vertical(u0-.18*l-.95+.27*i,y-.17,z+.02,z+.02+.24*(1+i%3),.12,'Never',n=5)
+        q.vertical(u0-.18*l-.95+.27*i,y-.32 if rund else y-.17,z+.02,z+.02+.24*(1+i%3),.12,'Never',n=5)
     # Roof terrace.
     t = z+h
     q.block(u0,v0,t+.06,l+.36,b+.36,.12,'Tjæret panel')
@@ -2570,6 +2586,48 @@ def strandbrygga():
     løv.draw('Birch canopy • Strandbrygga',0,0,0)['breeze'] = .34
 
 
+def loke(q):
+    """The little red sauna out on the fjord. Towels dry on the rail, swimmers use the low side."""
+    roof = badstue(q,'Rødmalt panel',9.6,5.6,5.6,3.6,2.6,.7,.4,6,Random(11),rund=True)
+    for x,m in ((-.94,'Skrog blå'),(.053,'b8292f')):
+        for j in range(9):
+            w = roof+.983-.113*j
+            y = -1.57+.052*sin(j*.73)
+            q.face([(x+u,yy,zz) for u,yy,zz in
+                    ((-.4,y,w),(.4,y,w),(.4,-1.57+.052*sin((j+1)*.73),w-.113),
+                     (-.4,-1.57+.052*sin((j+1)*.73),w-.113))],
+                   'Skrog hvit' if j in (1,6,8) else m)
+        q.block(x,-1.506,roof+.967,.804,.186,.046,m)
+    # Two rails to the sun deck and a line of warm bulbs round the porch.
+    for v in (1.14,1.76):
+        q.pipe([(-2.88,v,.54),(-2.37,v,roof+.65),(-2.09,v,roof+.67),(-2.09,v,roof)],.048,'Bryggestål')
+    for j in range(9):
+        w = .77+j*.31
+        u = -2.88+.51*(w-.54)/(roof+.11)
+        q.tube((u,1.14,w),(u,1.76,w),.053,'Bryggeplank lys',n=5)
+    for x in (-4.41,-2.19):
+        q.vertical(x,-2.38,.54,3.08,.049,'Lakkert furu',n=6)
+    cable = []
+    for i in range(17):
+        t = i/16
+        p = (-4.41+2.22*t,-2.38,3.04-1.43*t*(1-t))
+        cable.append(p)
+        if i%2:
+            q.vertical(*p[:2],p[2]-.16,p[2],.063,'Lysekjede',.044,n=6)
+    q.pipe(cable,.018,'Graphite rim',4)
+    q.vertical(3.47,-1.38,roof,roof+2.55,.048,'Skrog hvit',.034,n=6)
+    norsk_flagg(*q.where(3.47,-1.38,roof+2.48),1.14,.24)
+    smoke = bd.plume('Loke',*q.where(2.548,.832,roof+1.62),1.47,
+                     mouth=.061,lean=.78,wide=.185,haze=.32,seed=92,paint=False)
+    wood_smoke(smoke,.48)
+    for u,v,turn in ((-3.9,1.4,pi),(-3.4,-1.6,-2.2)):
+        folk(q,u,v,.56,turn,False,True)
+    folk(q,-4.5,.5,.6,pi,True,True)
+    lamp('Badstue • glød',xyz(*q.where(-3.6,.4,2.1)),26,.2,'ffac55')
+    lamp('Loke • terrassen',xyz(*q.where(-3.4,-2.,2.4)),9,.17,'ffb367')
+    lamp('Loke • lykt',xyz(*q.where(.22,-2.38,2.74)),7,.16,'ffba75')
+
+
 def badstuene():
     """Three saunas on lines along the far edge of the boardwalk, and one that has gone out for a swim."""
     group('28  •  Badstuflåter')
@@ -2588,12 +2646,8 @@ def badstuene():
         b.draw(navn,0,0,0)
     lamp('Badstue • glød',xyz(*Sted(brygge(Deler()),9.2,4.1,0.,0.).where(-3.9,.4,2.)),22,.2,'ffac55')
     b = Deler()
-    q = flyter(b,-5.5,.9285,34.,.58)
-    badstue(q,'Rødmalt panel',9.6,5.6,5.6,3.6,2.6,.7,.4,6,Random(11))
-    for u,v,turn in ((-3.9,1.4,pi),(-3.4,-1.6,-2.2)):
-        folk(q,u,v,.56,turn,False,True)
-    folk(q,-4.5,.5,.6,pi,True,True)
-    lamp('Badstue • glød',xyz(*q.where(-3.6,.4,2.1)),26,.2,'ffac55')
+    q = flyter(b,.624,.721,31.,.56)
+    loke(q)
     b.draw('Badstue • Loke',0,0,0)
 
 
@@ -2601,7 +2655,7 @@ def på_fjorden():
     """The ferry, the old pilot cutter, a motor boat and what swims and paddles between them."""
     group('29  •  Trafikken på fjorden')
     for navn,bygg,u,top,turn,k,L,B,n,s_,flagg in (('Øybåten',øybåt,-15.9,.674,17.,.47,23.,6.6,90,1.3,1.9),('Losskøyta',skøyte,12.4,.6957,197.,.5,11.2,4.,34,.8,1.5),
-                                                  ('Snekka',snekke,-3.1,.765,228.,.54,8.2,2.9,34,.8,1.1)):
+                                                  ('Snekka',snekke,-4.85,.797,220.,.54,8.2,2.9,34,.8,1.1)):
         b = Deler()
         q = flyter(b,u,top,turn,k)
         x, d, z = bygg(q)
@@ -2622,6 +2676,15 @@ def på_fjorden():
         svømmer(flyter(b,u,top,turn,.62),hette,bøye)
     b.draw('Badende i vannet',0,0,0)
     b = Deler()
+    for u,top,turn,farge in ((-3.19,.723,20.,'f0641e'),(-2.38,.748,142.,'e2de35'),(.66,.757,203.,'da386f')):
+        svømmer(flyter(b,u,top,turn,.57),farge,r=Random(round(top*1000)))
+    b.draw('Loke • svømmetur',0,0,0)
+    b = Deler()
+    for u,top,turn,farge,fase in ((-5.93,.917,28.,'edaa21',1),(-3.51,.887,33.,'c8402f',-1)):
+        kajakk(flyter(b,u,top,turn,.58),farge,Random(162+fase),fase)
+        kjølvann('Kjølvann • kajakk',u,top,turn,5.2,.7,14,.58,.39)
+    b.draw('Kajakker • Sørenga',0,0,0)
+    b = Deler()
     isfjell(flyter(b,4.05,.632,24.,.19))
     b.draw('Isfjellet utenfor operaen',0,0,0)
     b = Deler()
@@ -2629,7 +2692,7 @@ def på_fjorden():
         ærfugl(flyter(b,u,top,turn,.75),hann)
     b.draw('Ærfugl',0,0,0)
     b = Deler()
-    for u,top,h,turn in ((-9.6,.73,6.,20.),(-.7,.745,7.,160.),(18.,.77,7.,200.),(-19.,.8,5.,40.),(1.2,.86,5.,15.),(11.,.86,8.,140.)):
+    for u,top,h,turn in ((-9.6,.73,6.,20.),(-3.89,.745,7.,160.),(18.,.77,7.,200.),(-19.,.8,5.,40.),(1.2,.86,5.,15.),(11.,.86,8.,140.)):
         x, d = sjø(u,top)
         måke(b,x,d,waterline+mål*h,radians(turn),.68)
     b.draw('Måker over fjorden',0,0,0)

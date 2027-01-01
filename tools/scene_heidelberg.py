@@ -102,6 +102,9 @@ leuchten('Fensterlicht','ffb765','5b6a70',day=.03,evening=.3,dusk=.85,night=1.05
 leuchten('Schaufenster','ffbd72','6d7c80',day=.04,evening=.38,dusk=.9,night=1.05,dawn=.3)
 leuchten('Glashaus','ffdca4','8db3a8',day=0.,evening=.06,dusk=.18,night=.22,dawn=.05)
 leuchten('Laternenglas','ffe0a6','f4efe2',day=0.,evening=.7,dusk=2.4,night=3.4,dawn=.6)
+leuchten('Decklicht','ffdb88','fff1cf',day=.08,evening=1.4,dusk=3.4,night=5.2,dawn=.8)
+leuchten('Backbord','ff4d41','d33130',day=.1,evening=.9,dusk=2.4,night=3.7,dawn=.7)
+leuchten('Steuerbord','44ffe1','1f957e',day=.1,evening=.9,dusk=2.4,night=3.7,dawn=.7)
 SCHEIBEN = ('cool','smoke','Fensterlicht','cool','smoke','Fensterlicht','smoke','cool','smoke','Fensterlicht')
 KLEIDER = ('c9503f','f1e6d2','3f6a8f','e2ad55','5e7f63','8d5f86','d98a70','eff0ea','39506a','b7c3b0')
 HAAR = ('49342a','322a23','c9a279','dcc08a')
@@ -762,7 +765,14 @@ p.draw('Fahnenmast',0,0,0)
 FLUT = 'ffd3a2'                                     # the floodlights are whiter than the lanterns
 for u,v,w_,watt in ((-1.75,-1.45,.22,26.),(.65,-1.45,.22,26.),(-2.3,-3.9,-1.7,40.),(-.5,-4.1,-1.7,40.),(1.35,-3.9,-1.7,40.),(-6.1,-1.6,-1.1,44.),(-4.1,-1.7,-.5,34.),(-8.9,.7,-1.,44.),(-7.75,2.6,-.3,12.),(-10.9,.3,-1.6,24.),
                     (3.,-2.7,-1.3,38.),(4.9,-2.6,-1.3,38.),(3.9,.2,.2,9.),(6.2,-2.9,-1.6,42.),(8.5,-1.5,-1.4,34.),(6.4,-.1,-.2,10.),(-.4,4.4,.4,26.),(-3.6,1.9,.2,14.),(1.75,5.4,.9,14.),(4.6,3.2,.6,14.)):
-    lampen.append((q.ort(u,v,w_),watt,FLUT))
+    # The first moment of the Schlossbeleuchtung, before the fireworks.
+    # The keep glows red but the windows still pick out the gables in gold.
+    licht = lamp('Schlossbeleuchtung',xyz(*q.ort(u,v,w_)),watt,.16,FLUT)
+    licht.visible_glossy = False
+    for f,m in moments:
+        red = 'ff6246' if u < -3. or u > 2. or w_ < 0 else 'ff9270'
+        key(licht.data,'color',color(dict(night=red,dusk='ff905e').get(m,FLUT))[:3],f)
+        key(licht.data,'energy',watt*dict(dawn=.68,day=.145,evening=.74,dusk=1.23,night=2.34)[m],f)
 
 
 # --- The Old Bridge and its gate --------------------------------------------------------------------------------------
@@ -871,6 +881,13 @@ for u,v,w_,watt in ((-.35,0.,1.9,0.),(-1.8,-.2,1.6,26.),(1.8,-.4,1.6,26.)):
         lampen.append(((SÜD[0]+.95*cos(KURS)+u*cos(KURS+pi/2)-v*sin(KURS+pi/2)-.9*cos(KURS),SÜD[1]+.95*sin(KURS)+u*sin(KURS+pi/2)+v*cos(KURS+pi/2)-.9*sin(KURS),w_),watt))
 for i in range(5):                                  # floodlights at the piers
     lampen.append((steg.ort(-7.1+3.55*i,-2.3,.4),30.,FLUT))
+for i in range(BÖGEN):
+    u = (i+.5-BÖGEN/2)*LANG/BÖGEN
+    # Aim the uplights just inside the arch to reveal its curved soffit.
+    ob = lamp('Bogen',xyz(*steg.ort(u,-.16,.96)),5.,.26,'ffbf76',xyz(*steg.ort(u+.22,-.03,bahn(u)-.38)))
+    ob.visible_glossy = False
+    for f,m in moments:
+        key(ob.data,'energy',dict(day=0.,dawn=2.8,evening=1.,dusk=12.,night=18.)[m],f)
 
 
 # --- Plants -----------------------------------------------------------------------------------------------------------
@@ -2220,10 +2237,11 @@ def ausflugsschiff(p, x, d, a, L=3.7, W=1.):
     rings(q,[form(1.,.2),form(1.,.32)],'Lack weiß',caps=False)
     rings(q,[form(.99,.32),form(.94,.56)],'Schaufenster')
     rings(q,[form(1.,.56),form(1.02,.59),form(1.,.62)],'Lack weiß')
+    rings(q,[form(1.018,.269),form(1.018,.309)],'Lack blau',caps=False)
     for i in range(10):                             # posts between the panes
         u = (-.29+.056*i)*L
         for s in (-1,1):
-            q.tube((u,s*.413*W,.32),(u,s*.392*W,.57),.011,'Lack weiß',n=4)
+            q.tube((u,s*.413*W,.32),(u,s*.392*W,.57),.017,'Lack blau' if i%2 else 'Lack weiß',n=5)
     for s in (-1,1):                                # the open upper deck
         zug(q,[(-.3*L,s*.38*W,.84),(.17*L,s*.38*W,.84)],.011,'Stahl',4)
         for i in range(9):
@@ -2236,6 +2254,21 @@ def ausflugsschiff(p, x, d, a, L=3.7, W=1.):
                 sitzt(q,u,s*(.12+.11*(i%2))*W,.71,wurf.choice(KLEIDER),.36)
     q.block(.235*L,0,.72,.32,.36,.2,'Lack weiß')
     q.block(.235*L+.02,0,.76,.32,.38,.09,'smoke')
+    # Sunset cruise. An awning over the aft benches with the two forward
+    # rows left open to the view up the river.
+    for s in (-1,1):
+        for a in (-.302,-.062):
+            q.vertical(a*L,s*.355*W,.611,1.146,.015,'Lack weiß',n=5)
+        for i in range(6):
+            a,b = (-.315+.044*i)*L,(-.271+.044*i)*L
+            m = 'Tuch weiß' if i%2 else 'Lack rot'
+            q.face([(a,0.,1.227),(b,0.,1.227),(b,s*.411*W,1.144),(a,s*.411*W,1.144)][::s],m)
+            q.face([(a,s*.411*W,1.144),(b,s*.411*W,1.144),(b,s*.411*W,1.087),((a+b)/2,s*.411*W,1.056),(a,s*.411*W,1.087)][::s],m)
+            q.vertical((a+b)/2,s*.397*W,1.01,1.064,.024,'Decklicht',n=6)
+        q.vertical(.224*L,s*.194,.798,.861,.032,'Backbord' if s > 0 else 'Steuerbord',n=6)
+        q.tube((-.41*L,s*.415,.225),(-.388*L,s*.433,.42),.055,'Lack blau',n=7)
+        q.tube((.189*L,s*.484,.18),(.175*L,s*.481,.38),.055,'Lack blau',n=7)
+    lampen.append((q.ort(-.17*L,0.,1.04),.66,'ffc16d'))
     for i in range(3):
         sitzt(q,(-.44+.035*i)*L,(-.2+.2*i)*W,.24,wurf.choice(KLEIDER),.38)
     q.vertical(-.495*L,0,.25,.75,.012,'Lack weiß',n=4)

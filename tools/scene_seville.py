@@ -214,12 +214,29 @@ rectangle('Road bed',-116,116,-18.367,-17.58,paving+.021,'Brick paving')
 rectangle('Bank',-116,116,-147,-18.348,paving,'Foliage green')
 
 
+def radial_course(p,r,tangent,y,z,depth,height,m,first=False,last=False):
+    """Mitre adjacent stones at their radial plane. An exposed end needs a cap."""
+    a,b=y-depth/2,y+depth/2
+    l,h=(r+a)*tangent,(r+b)*tangent
+    plan=((-l,a),(l,a),(h,b),(-h,b))
+    lo,hi=[[(u,v,k) for u,v in plan] for k in (z-height/2,z+height/2)]
+    p.face(lo[::-1],m)
+    p.face(hi,m)
+    for i,visible in enumerate((True,last,True,first)):
+        if visible:
+            j=(i+1)%4
+            p.face([lo[i],lo[j],hi[j],hi[i]],m)
+
+
 def quay(a,r,L,sign,x=None,d=None,turn=0):
     # Local y points out of the water, towards the balustrade.
     p=city_parts()
     for z,t,b,m in [(.166,.666,.293,'Walls'),(.041,.237,.316,'Canal stain'),
                     (.508,.147,.357,'Footing'),(.611,.096,.423,'Cordovan marble')]:
-        p.block(0,sign*.098,z,L+.139,b,t,m)
+        if x is None:
+            radial_course(p,r,L/(2*r),sign*.098,z,b,t,m,a < -half+.02,a > half-.02)
+        else:
+            p.block(0,sign*.098,z,L,b,t,m)
     if x is None:
         place(p,'Plaza • canal edging',a,r)
     else:
@@ -327,9 +344,9 @@ def lattice(p,x,y,z,L,h,n,finish='Snow',rail='Cobalt',detail=True):
             p.block(u,y,z+.497*h,h*.152,.091,h*.641,finish)
 
 
-def loggia(p,x,y,z,w,spring,rise,top,detailed,upper=False):
+def loggia(p,x,y,z,w,spring,rise,top,detailed,upper=False,lap=.046):
     r=w*.406
-    vault(p,x,y,spring,r,rise,w+.046,top,.363,'Carmona',10)
+    vault(p,x,y,spring,r,rise,w+lap,top,.363,'Carmona',10)
     archivolt(p,x,y-.064,spring,r-.016,rise-.016,.073,.114,
               'Warm stone' if upper else 'New brick',10)
     if detailed:
@@ -419,11 +436,10 @@ def wing(a,b,first):
         detailed=abs(x)<27.631 and d> -29
         p=city_parts()
         i=first+j
-        p.block(0,.971,.563,w+.163,2.351,1.134,'Carmona')
-        p.block(0,.961,1.071,w+.198,2.382,.136,'Warm stone')
-        p.block(0,2.676,1.997,W+.177,2.399,4.093,'Carmona')
-        p.block(0,1.751,3.911,W+.132,3.773,.986,'Carmona')
-        p.block(0,1.761,3.391,W+.184,3.771,.181,'Warm stone')
+        for y,z,depth,height,mat in ((.971,.563,2.351,1.134,'Carmona'),(.961,1.071,2.382,.136,'Warm stone'),
+                                     (2.676,1.997,2.399,4.093,'Carmona'),(1.751,3.911,3.773,.986,'Carmona'),
+                                     (1.761,3.391,3.771,.181,'Warm stone')):
+            radial_course(p,radius,tan(delta/2),y,z,depth,height,mat,j==0,j==11)
         loggia(p,0,-.057,1.139,w,2.437,.688,3.441,detailed)
         doorway(p,0,1.466,1.167,w*.617,1.791,art.choice(panes),detailed)
         if detailed:
@@ -457,10 +473,10 @@ front=radius-1.336
 step_level=paving+.047
 
 
-def parapet(p,x,y,z,w,n):
+def parapet(p,x,y,z,w,n,shared=False):
     p.block(x,y,z+.087,w,.163,.174,'Marble shade')
     p.block(x,y,z+.376,w,.137,.077,'New brick')
-    for i in range(n+1):
+    for i in range(1 if shared else 0,n+1):
         u=x+(i/n-.5)*w
         p.block(u,y,z+.241,.134,.143,.417,'Carmona')
         if not i%3:
@@ -560,7 +576,7 @@ for j in range(5):
     x=(j-2)*2.241
     for i,(z,spring,rise,top,w) in enumerate([(1.188,2.584,.819,3.689,1.431),
                                                 (3.854,5.037,.731,6.161,1.312)]):
-        loggia(p,x,-.199,z,2.241,spring,rise,top,True,i==1)
+        loggia(p,x,-.199,z,2.241,spring,rise,top,True,i==1,lap=0.)
         doorway(p,x,1.432,z+.036,w,top-z-.226,'Lit window' if (i+j)%3 else 'Distant pane',True)
         for s in (-1,1):
             p.block(x+.684*s,.714,top-.218,.206,1.867,.128,'Beams')
@@ -572,7 +588,7 @@ for j in range(5):
         lattice(p,x,-.249,1.187,1.839,.398,8,'Marble shade','Cobalt',False)
     for z in (3.683,6.146,7.127):
         cornice(p,x,-.167,z,2.259,.437)
-    parapet(p,x,-.079,7.322,2.178,6)
+    parapet(p,x,-.079,7.322,2.241,6,shared=j>0)
 for s in (-1,1):
     for z,h in [(1.178,1.425),(3.847,1.231)]:
         for u in (-.117,.117):
@@ -737,6 +753,30 @@ def glazed_band(p,coords,y0,y1,m):
     rings(p,rows,m)
 
 
+for paper,tint in (('Amapola','e91d35'),('Azahar','fff0c1'),('Albero','ffab24')):
+    bs=surface(paper,tint,.82).node_tree.nodes['Principled BSDF']
+    bs.inputs['Emission Color'].default_value=color(tint)
+    for frame,phase in moments:
+        key(bs.inputs['Emission Strength'],'default_value',
+            dict(day=0.,dawn=.7,evening=.24,dusk=1.49,night=1.95)[phase],frame)
+
+
+def farolillos(p,y,k):
+    """Two swags of folded paper lanterns, tied below the three bridge lights."""
+    for a,b in ((-half_run,0.),(0.,half_run)):
+        def point(t):
+            return (a+(b-a)*t,y,1.532+(1-t)*over(a)+t*over(b)-.82*t*(1-t))
+        for i in range(9):
+            u,v,z=point(i/9)
+            p.tube((u,v,z),point((i+1)/9),.013,'Dark iron',n=3)
+            if not i:
+                continue
+            paper=('Azahar','Amapola','Azahar','Albero')[(i+k)%4]
+            lathe(p,u,v,[(z-.339,.057),(z-.28,.12),(z-.167,.145),(z-.081,.128),(z-.027,.057)],paper,8)
+            p.vertical(u,v,z-.037,z+.014,.057,'Brass',n=6)
+            p.vertical(u,v,z-.362,z-.334,.053,'Brass',n=6)
+
+
 for k,a in enumerate(bridges):
     stations=[half_run*(j/24-1) for j in range(49)]
     p=city_parts()
@@ -776,6 +816,7 @@ for k,a in enumerate(bridges):
                 z=over(x)
                 lathe(p,x,v,[(z+h,r) for h,r in [(.106,.064),(.218,.059),(.322,.031),(.424,.056)]],
                       'Snow' if i%2 else 'Lake blue',5)
+        farolillos(p,v,k)
         for j in range(5):
             x=(j-2)*.5*half_run
             z=over(x)
@@ -787,6 +828,10 @@ for k,a in enumerate(bridges):
     wash=lamp('Azure tiles',xyz(*on_bridge(a,.114,3.679,.738)),58,2.104,'fff0c1',
               xyz(*on_bridge(a,.083,1.151,1.583)))
     wash.visible_glossy=False
+    # Graze the patterned soffit on both approaches so the lamps reflect below the arch.
+    for s in (-1,1):
+        lamp('Puente • reflejo',xyz(*on_bridge(a,s*2.29,-.304,.422)),7.,.22,'ffb551',
+             xyz(*on_bridge(a,s*.9,.784,1.44)))
 
 footpaths=[]
 for j,a in enumerate(bridges):
@@ -979,6 +1024,8 @@ def skiff(x,d,t,paint,coat):
         if i:
             p.vertical(u,0,h+.104,h+.121,.101,'Straw hat',n=10)
             p.vertical(u,0,h+.119,h+.173,.061,'Straw hat',.047,n=8)
+    p.vertical(.726,0,.17,.387,.015,'Brass',n=5)
+    lathe(p,.726,0,[(.352,.019),(.389,.061),(.48,.044),(.505,.019)],'Warm lantern',7)
     p.draw('Plaza • rowing boat',x,d,.007,t)
 
 

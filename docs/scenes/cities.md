@@ -6,7 +6,7 @@ How to turn directions into a picture is explained in [drawing.md](drawing.md). 
 
 **Not in the app yet:** [Ede](#ede-ede), [Fürth](#fürth-furth), [Göttingen](#göttingen-gottingen), [Győr](#győr-gyor), [Heilbronn](#heilbronn-heilbronn), [Kuopio](#kuopio-kuopio), [Latina](#latina-latina), [Limoges](#limoges-limoges), [Mataró](#mataró-mataro), [Pforzheim](#pforzheim-pforzheim), [Rybnik](#rybnik-rybnik), [Wolfsburg](#wolfsburg-wolfsburg), [Zwolle](#zwolle-zwolle). Their directions matter most, because nothing else describes them. A finished drawing exists for Göttingen only. For all of them `viewer/drafts` holds the sky and the framing to start from.
 
-**Without written directions:** [Barcelona](../../tools/scene_barcelona.py), [Bari](../../tools/scene_bari.py), [Bergen](../../tools/scene_bergen.py), [Bonn](../../tools/scene_bonn.py), [Brussels](../../tools/scene_brussels.py) (with a [research note](research/brussels.md)), [Catania](../../tools/scene_catania.py), [Duisburg](../../tools/scene_duisburg.py), [Espoo](../../tools/scene_espoo.py), [Gdańsk](../../tools/scene_gdansk.py), [Graz](../../tools/scene_graz.py), [Karlsruhe](../../tools/scene_karlsruhe.py), [Lisbon](../../tools/scene_lisbon.py), [Ljubljana](../../tools/scene_ljubljana.py), [Lyon](../../tools/scene_lyon.py), [Málaga](../../tools/scene_malaga.py), [Mannheim](../../tools/scene_mannheim.py), [Marseille](../../tools/scene_marseille.py), [Münster](../../tools/scene_munster.py), [Rotterdam](../../tools/scene_rotterdam.py), [Sintra](../../tools/scene_sintra.py), [Thessaloniki](../../tools/scene_thessaloniki.py), [Wrocław](../../tools/scene_wroclaw.py), [Wuppertal](../../tools/scene_wuppertal.py). These scenes are older than this text, or their directions were not kept. The links lead to their scripts, the only description there is.
+**Without written directions:** [Bergen](../../tools/scene_bergen.py), [Bonn](../../tools/scene_bonn.py), [Brussels](../../tools/scene_brussels.py) (with a [research note](research/brussels.md)), [Duisburg](../../tools/scene_duisburg.py), [Ljubljana](../../tools/scene_ljubljana.py), [Lyon](../../tools/scene_lyon.py), [Málaga](../../tools/scene_malaga.py), [Mannheim](../../tools/scene_mannheim.py), [Münster](../../tools/scene_munster.py), [Thessaloniki](../../tools/scene_thessaloniki.py), [Wuppertal](../../tools/scene_wuppertal.py). These scenes are older than this text, or their directions were not kept. The links lead to their scripts, the only description there is.
 
 Each section can have these parts:
 
@@ -23,6 +23,8 @@ Each section can have these parts:
 ## A Coruña (coruna)
 
 [Script](../../tools/scene_coruna.py) · [research note](research/coruna.md) · drawn looking south (190°)
+
+**In the foreground.** A [kite gathering beside the tower](https://www.lavozdegalicia.es/amp/noticia/coruna/coruna/2024/10/06/cometas-salud-mental-ninos-coruna/00031728233215407632650.htm) gave us the three papaventos. Their colours pick up the points on the compass rose. All the tails stream out towards the water.
 
 The Tower of Hercules looking south-west from the sea. Surf on the rocks, the grassy headland with the compass-rose mosaic and paths, the square Roman lighthouse with its slanting band. Behind it the city on its isthmus: the curved beaches of Orzán and Riazor with the stadium, white glazed galleries, the Hercón tower, the port and the control tower on its mole on the left, the obelisk and Monte de San Pedro with its glass ball lift on the right. Horizon: the Artabrian coast, green hills with eucalyptus and turbines, the open Atlantic on the right with the sun over it.
 
@@ -70,6 +72,8 @@ Montagne Sainte-Victoire from the painters' garden on the Lauves hill above Aix-
 
 [Script](../../tools/scene_albacete.py) · [research note](research/albacete.md) · drawn looking west-north-west (282°)
 
+**In the foreground.** The [festival guide for Albacete](https://www.turismoenalbacete.com/images_web/guia-de-fiestas-y-tradiciones-populares-de-albacete-y-provincia.pdf#page=62) describes the parade that opens the September fair. Two grey horses bring a flower-trimmed float to the open gate. Local dress, the gold canopy and its lighting are miniature interpretations.
+
 The fairground looking west-north-west. The Puerta de Hierros, a tall wrought-iron and tile gate hung with lights, the broad promenade with its garlands and crowds in front, behind it the ring-shaped white fair building with its red roofs and the little temple in the middle, a big Ferris wheel and rides. The brick neo-Mudéjar bullring on the left, apartment blocks, a cutlery maker's tower house, the cathedral of San Juan and the green-domed Pasaje de Lodares on the right. Horizon: the endless plain of La Mancha with vineyards, saffron, white windmills and wind turbines, the Sierra de Alcaraz blue on the left.
 
 **From the research note.** The bullring lies far to the right of the gate (359°), not on the left. The cathedral and the Pasaje de Lodares are behind the viewer.
@@ -97,6 +101,8 @@ The Valderas castles looking north-east. Three small brick and stone castles fro
 ## Algeciras (algeciras)
 
 [Script](../../tools/scene_algeciras.py) · drawn looking north-north-east (20°)
+
+**In the foreground.** [Dolphin Safari Gibraltar](https://www.dolphinsafari.gi/learn-about-dolphins) lists common dolphins in the bay. A small group surfaces in four poses below the fishing boat. The precise marks, tail spray and spacing are invented, and the closest animal is enlarged for the phone.
 
 Algeciras in the far south of Spain, on the bay opposite Gibraltar, on a windy, very clear evening in June, looking north-north-east (20°) from the rocky point of San García. In front, filling the lower half, the deep-blue bay with small white crests: a wooden fishing boat in blue and white with nets and a crew in the middle of the phone picture, a fast white catamaran ferry to Africa with a broad wake, a larger car ferry, a pilot boat, two sailing boats, a freighter at anchor, a tug, gulls; on the near shore golden-brown rock ledges with rock pools, anglers with long rods, agaves, prickly pears, yellow broom, the stump of a round watch-tower, a path with walkers, a small sandy cove with bathers and parasols. On the left the town rises from the harbour: white and ochre houses with flat roofs, palms, the high square with its tiled fountain and the church of Our Lady of the Palm with a tall square bell tower in white and yellow, the white shallow dome of the market hall, a thin concrete shell of 1935, remains of the Moorish walls; in front of it the fishing harbour and a quay with ferries. Left of the middle the container port on its long mole: a row of very tall gantry cranes with raised arms, stacks of containers in many colours, one giant container ship, a slim control tower, a small lighthouse on the breakwater (no company names). In the middle far across the bay the tanks and slim chimneys of a refinery and the white houses of San Roque on a hill. On the right the Rock of Gibraltar, the landmark (moved in): one steep block of limestone 426 m high, its sheer pale northern cliff on the left, the long sharp crest falling to the right, green scrub on the near flank, houses and a harbour at its foot, a small cloud streaming from the crest. Behind the bay hills with cork oaks and dozens of wind turbines, then the jagged limestone sierras of Ronda in blue and violet one behind the other, a white village on a crest, up to a clear orange evening sky.
 
@@ -138,6 +144,8 @@ Over the Weerwater looking north. Sailing dinghies, reeds and a beach in front, 
 
 [Script](../../tools/scene_almeria.py) · [research note](research/almeria.md) · drawn looking east (100°)
 
+**In the foreground.** [Andalucía’s guide to flamenco](https://multimedia.andalucia.org/media/30C5694873514DF5BFE17164EAF1B940/doc/B5B23E6EEC5C443CA6273957F9E2180B/Guia_de_Andalucia_eleccion_natural.pdf#page=74) suggested a small performance above La Chanca. The stone terrace is invented. Two guitarists accompany dancers on the wooden floor, with lanterns above and a staircase down to the square.
+
 Above La Chanca looking east-south-east. Cube houses in white, ochre, blue and pink climbing the slope, caves above them. The long Alcazaba on its ridge to the left with walls, square towers and gardens, the wall running over the gully to San Cristóbal. The fortress-like cathedral, the port with a white ferry, the iron ore pier Cable Inglés with its arches, palms on the Rambla. Horizon: the Gulf of Almería, a silver plain of greenhouses, bare Sierra Alhamilla left, the volcanic cones of Cabo de Gata out in the sea.
 
 **Liberties and open points.** Moved: the Alcazaba to the middle, turned by 35° and shortened to a third, San Cristóbal, cathedral, harbour and mountains inwards. Invented: square with the Indalo, places of the caves, marina, ferries. Not checked: plan of the Alcazaba, heights of the cathedral and the ore pier, monument on San Cristóbal, distant churches, station, stadium, all colours, outlines of the mountains.
@@ -153,6 +161,8 @@ The Águas Livres aqueduct looking west-north-west. The tall stone arches stride
 ## Amersfoort (amersfoort)
 
 [Script](../../tools/scene_amersfoort.py) · [research note](research/amersfoort.md) · drawn looking south-south-east (160°)
+
+**In the foreground.** [Waterlijn’s Vestingvaart](https://www.amersfoort-rondvaarten.nl/vestingvaart/) follows the second city wall on the way to a visit to the Koppelpoort. The low open boat, canvas hood, passengers and turn out onto the Eem are an imagined moment. The ribs, dark pendants and pools of lantern light inside the vault keep the water passage legible at night.
 
 The Koppelpoort over the little river Eem, looking south-south-east (160°) from above the old harbour. A medieval brick gate for land and water in the middle: a single broad arch spans the river between two round towers with steep pointed slate caps, a projecting timber gallery runs above the arch in front of the wheel machinery, and the land gate with its own turrets stands beside it, stubs of the town wall on both sides. Almost directly behind it (162°) the slender Onze-Lieve-Vrouwetoren, 98 m high and freestanding, in tiers of pale stone and brick with a lantern on top. Farther left the St Joriskerk (139°) and at the outer left the Kamperbinnenpoort (126°); nearer on the right the Eemhuis (204°), a modern stack of glass and metal boxes; central station far right (220°). Old town of brick houses with red tiled roofs, stepped gables and trees. In front the Eem widens to the old harbour: historic sailing barges at the quays, rowing boats, a white drawbridge, café terraces, lime trees, bicycles. Horizon: flat land with church spires on the left, the low wooded ridge of the Utrecht hills on the right.
 
@@ -176,11 +186,15 @@ Amiens on the Somme on a mild morning in early September, looking south-west (23
 
 [Script](../../tools/scene_amsterdam.py) · drawn looking north-east
 
+The low, glazed cabin of the boat leaving the bridge takes its proportions from [a canal trip in Amsterdam](https://www.twopartsitaly.com/blog/2023/3/26/i1qndjsnba17s8ctxmga8bd8hxtnep). The livery, passengers and split skylight are invented.
+
 **Behind the landmark.** Canal houses. Westerkerk with its blue imperial crown, Zuiderkerk, Oude Kerk, Montelbaanstoren, the gables of canal after canal with their elm crowns, Central Station's twin towers, the IJ with the white EYE and the A'DAM tower, harbour cranes and turbines; to the south the Rijksmuseum and the Zuidas towers. Flat polder.
 
 ## Angers (angers)
 
 [Script](../../tools/scene_angers.py) · [research note](research/angers.md) · drawn looking east-south-east (110°)
+
+**In the foreground.** [The château’s account of the Tour du Moulin](https://www.chateau-angers.fr/decouvrir/la-tour-du-moulin-une-histoire-revelee) describes one tower that kept its height and the tiers of slate at its summit. Here it stands at the north end of the river front, with visitors on the parapet. The three temporary lily banners and lighting of the bridge and gabare are imagined.
 
 The castle of Angers over the river Maine, looking east-south-east (110°) from above the west bank. A long fortress on its rock in the middle: thick round towers in alternate bands of dark schist and pale tuffeau stone, all cut down to the height of the walls and flat on top, seventeen in all round the enclosure, about eight of them in sight, the walls between them striped the same way; terraces with gardens on top, the slender chapel roof and royal lodge inside. Just left of the castle and farther away (102°) the cathedral with two slim spires and a square tower between them. Pont de Verdun with several stone arches upstream on the left (80°), Pont de la Basse-Chaîne downstream on the right (151°). Slate-roofed pale stone houses, narrow gables, the old town rising on the left. In front the broad Maine with barges, houseboats, a sailing dinghy fleet and rowers, and the near bank with a grassy quay, plane trees, paths, a wooden terrace and half-timbered houses of the Doutre quarter; Ronceray abbey far left (32°, landscape picture only). Horizon: flat wooded Loire country, a church spire or two, low vineyards, a water tower.
 
@@ -189,6 +203,8 @@ The castle of Angers over the river Maine, looking east-south-east (110°) from 
 ## Annecy (annecy)
 
 [Script](../../tools/scene_annecy.py) · drawn looking south-east (145°)
+
+**In the foreground.** [Annecy’s Venetian carnival](https://www.lac-annecy.com/fete-et-manifestation/carnaval-venitien-annecy/) supplied the masks and feathered hats. In this imagined celebration two guests take a ride on the flower seller’s barque down the Thiou. Ruby and ivory lamps hang just above the water.
 
 Annecy in Savoy on a bright morning in July, looking south-east (145°) up the Thiou canal to the lake. In front, filling the lower half, the clear turquoise canal between old stone quays, over whose iron railings geraniums in red and pink, petunias and wisteria hang: swans, ducks, a long flat wooden boat full of flowers with a boatman in the middle of the phone picture, a second one with barrels, a small arched stone bridge with people on it, a low weir with a thin still band of white water; on both quays the market: striped awnings with cheese wheels, peaches, lavender and sausages, restaurant tables under cream parasols, lanterns, arcades, a painter at an easel. In the middle the Palais de l'Isle, the landmark: a small fortified house of the 12th century, of rough grey stone, on an island shaped like a ship's bow that points at the viewer, with a steep brown tiled roof, a round stair turret, small barred windows and an archway, water on both sides. Behind and beside it the old town: tall narrow houses in rose, ochre, apricot and pale green with wooden shutters, steep brown roofs and many chimneys. On the right above the roofs the castle of the counts of Geneva: massive square grey towers, long tiled roofs and pale residential wings; farther right on a hill the basilica of the Visitation with a tall slender bell tower. On the left a park with plane trees, the light arch of the Lovers' Bridge and a landing stage with a white lake steamer. Then the lake: deep turquoise-blue, sailing boats, a rowing eight, a motor boat with a wake, far behind in the middle the small castle of Duingt on a wooded spit. Around it the mountains: on the left the steep pale teeth of the Dents de Lanfon and beside them La Tournette, a broad rocky massif like an armchair with patches of snow, 2,351 m, above forests; on the right the long wooded back of the Semnoz; between them ridge behind ridge of the Bauges in blue up to a far row of snowy peaks.
 
@@ -242,6 +258,8 @@ Above the floodplain looking north-east. The Nederrijn with a barge and swans, m
 
 [Script](../../tools/scene_athens.py) · drawn looking north-east
 
+**In the foreground.** Follow the winding steps between the houses to the Odeon. The small duo and supper tables are invented from the [Athens guide to live music in Plaka](https://www.thisisathens.org/nightlife/live-music/rebetika-greek-blues-live). The guitar body has two curves, the bouzouki one, so they can be distinguished under the lanterns.
+
 **Behind the landmark.** The Acropolis from the old quarter. The white carpet of the city, Lycabettus with its chapel, the columns of Olympian Zeus, the Panathenaic Stadium, Philopappos, and the long smooth back of Hymettus.
 
 ## Augsburg (augsburg)
@@ -270,7 +288,21 @@ Badajoz over the Guadiana, looking south-east (140°). In the middle the Puente 
 
 [Script](../../tools/scene_badalona.py) · [research note](research/badalona.md) · drawn looking west-south-west (242°)
 
+**In the foreground.** The [Gran Premi de Badalona](https://cnbadalona.cat/wp-content/uploads/2026/02/2026_AR_R00_GPBadalona_Anuncio_de_Regata.pdf) suggested a group of racing patins de vela beyond the [yellow bathing buoys](https://www.badalona.cat/ca/serveis-ajuntament/mediambient-i-sostenibilitat/platges/com-son-les-platges/platja-del-pont-del-petroli). The four sails, colours and course are invented. The twin wakes fade on the seaward side of the line.
+
 From above the beach looking south-west. The Pont del Petroli running out into the Mediterranean on slim piles with its wide head platform, bathers and paddle boards, the brick Anís del Mono distillery by the railway and its bronze monkey, palms along the promenade, the marina. Behind it the three giant chimneys of the Sant Adrià power station on the shore, then Barcelona's front: the two harbour towers, the glowing round tower at Glòries, the Sagrada Família. Horizon: Montjuïc by the sea, the Collserola ridge with Tibidabo's church and the needle of the telecom tower.
+
+## Barcelona (barcelona)
+
+[Script](../../tools/scene_barcelona.py)
+
+Look across the chamfered corners of the Eixample towards the sea. A small regatta passes along the strip of open water. Check that the sails stand out against the tiled roofs at dawn and sunset.
+
+## Bari (bari)
+
+[Script](../../tools/scene_bari.py)
+
+Above Bari Vecchia looking over the basilica of San Nicola, the old harbour, the Teatro Margherita and the breakwater. [The basilica describes the May procession to the sea](https://www.basilicasannicola.it/sez/247/feste-di-san-nicola). The portable canopy, the band under the lights, the route through the square and the positions and colours of the boats are imagined. The low angle keeps the sun visible between dashboard cards.
 
 ## Basel (basel)
 
@@ -282,6 +314,8 @@ Above the Middle Bridge looking south-east. The green Rhine in its bend with swi
 
 [Script](../../tools/scene_belgrade.py) · drawn looking west-north-west (290°)
 
+**In the foreground.** The carousel is an invention in Kalemegdan park. The gilt-edged oval mirrors, deep blue scalloped canopy and little ticket booth should read at thumbnail size. Keep the lamps under the cornice to leave the horses in silhouette.
+
 **Behind the landmark.** Kalemegdan over the confluence, looking west to north-west. The wooded Great War Island, Zemun with the Gardoš tower, New Belgrade's slabs with the Ušće towers and the twin Genex tower with its bridge and round top, Branko's bridge, Gazela, and the tall single needle of Ada Bridge upstream on the Sava. The wide flat plain, the long low back of Fruška Gora.
 
 **Front.** Kalemegdan over the mouth of the Sava, looking west-north-west (290°). In front an open park: the wide gravel walk with souvenir stalls and lanterns, chess tables with onlookers, an old carousel, a bandstand, tennis and basketball courts between the old ramparts (they are really there, in the dry moat), a row of old cannons, a brick gate and a piece of wall with a round tower at one side, lilac and rose beds, people on the grass wall watching the sunset, a kite. On the Sava floating clubs and restaurants on pontoons with bulbs, a white river cruise ship, a barge train, rowing boats, a sailing dinghy.
@@ -292,15 +326,19 @@ Above the Middle Bridge looking south-east. The green Rhine in its bend with swi
 
 [Script](../../tools/scene_berlin.py) · drawn looking north-east
 
-**Behind the landmark.** Bode Museum with the Spree. The TV tower tall (it is 368 m, nearly six times the museum's dome), the cathedral's green domes, the Humboldt Forum cupola, the Red Town Hall, St Nicholas's twin spires, the blocks of Alexanderplatz and Fischerinsel, the French and German cathedrals to the right. Beyond, flat city with parks, chimneys with steam, and the low wooded Müggelberge.
+**Berliner Dom.** The [eight bronze angels](https://www.berlinerdom.de/besuchen-wissen/besucherangebote/360-kuppelblick/) stand on projecting stone consoles around the dome. Here they all play trumpets. The spandrels of the main portal have gilded rosettes. To the right, linden trees frame the [Neptune fountain](https://www.berlin.de/en/attractions-and-sights/3559946-3104052-neptunbrunnen.en.html) in front of the Red Town Hall.
 
-**Front.** The tip of the Museum Island with the domed museum, the television tower behind it. On the left bank the beach bar of the city: deck chairs, palms in tubs, parasols, a wooden dance floor with couples under bulbs, a round wooden theatre, and behind it a lawn full of people, a playground, a paddling pool. Along the right quay the art and book market: a row of stalls under white and striped canopies. On the Spree three or four flat excursion boats with open decks full of people and wakes, a wooden raft with a hut and a stove pipe, a police boat, canoes, a moored old barge with bicycles and flower pots, swans.
+**Behind the landmark.** The TV tower with a ring of lit windows, the Humboldt Forum cupola, St Mary's Church and the blocks of Alexanderplatz. Beyond, a flat city with parks, chimneys with steam, and the low wooded hills of the Barnim.
+
+**Front.** A yellow train crosses the river below the cathedral. On the left bank are deck chairs, palms in tubs, parasols, a wooden dance floor with couples under bulbs, a round wooden theatre, a lawn, a playground and a paddling pool. The art and book market stretches along the right quay. On the Spree the open excursion boats have striped awnings and strings of lights. A raft with a little hut and a stove pipe floats between them. Look for the police boat, the canoes, a moored old barge with bicycles and flower pots, and the swans.
 
 **Liberties and open points.** Invented in front: all positions, kiosk, café tables, advertising column.
 
 ## Bern (bern)
 
 [Script](../../tools/scene_bern.py) · drawn looking south-south-east (155°)
+
+**In the foreground.** The red and white lights on the chain bridge evoke [1 August celebrations](https://www.aboutswitzerland.eda.admin.ch/de/feste-und-braeuche-im-sommer). The lights are an invention for this summer evening. Ribbed paper lanterns sit on the railings, with smaller lamps on the boats and striped lifebuoys at the swimming steps.
 
 Bern, the capital of Switzerland, looking south-south-east (155°) over the deep loop of the Aare on a hot August day. In front the river fills the lower half: clear, fast, milky turquoise-green water between stone embankments, with dozens of swimmers drifting down with orange, red and blue swim bags, rubber boats, a group jumping from a low chain footbridge, red handrails and steps at the bank, a bathing raft, a restaurant terrace with parasols, weeping willows, ducks. On the near bank a steep slope with vegetable gardens, a few vines, roses and timber houses. In the middle on the high rock above the river the old town: one long even row of narrow sandstone houses in grey-green, four to five storeys, with red geraniums, brown-red tiled roofs with many dormers and chimneys, stepped gardens and retaining walls below. Above it the minster, the landmark: late Gothic, of greenish sandstone, one single tower 100 m high with an open-work spire, buttresses along the nave. Right of the middle the high arched Kornhaus bridge of steel on stone pillars with a red tram, behind it the clock tower with a pointed roof and a colourful dial; farther right the Federal Palace, long, of green-grey stone, with a large copper-green dome between two smaller ones. Left the small slender spire of the Nydegg church, the high stone Nydegg bridge with one huge arch and the low old Untertor bridge with three arches, beside it the bear park with two brown bears on a green slope (moved in). Behind the town more quarters among trees, on the right the wooded Gurten hill with its lookout tower, green pre-alpine hills with farms, forests and church towers, then the dark pyramid of the Niesen and the Stockhorn chain, and over everything, in the left half and behind the minster, the white high Alps: Eiger, Mönch and Jungfrau as three clearly different peaks side by side, then the Blüemlisalp, rosy in the evening.
 
@@ -315,6 +353,8 @@ Bern, the capital of Switzerland, looking south-south-east (155°) over the deep
 ## Białystok (bialystok)
 
 [Script](../../tools/scene_bialystok.py) · [research note](research/bialystok.md) · drawn looking west
+
+**In the foreground.** The [winter lights by Branicki Palace](https://bia24.pl/kategorie/wiadomosci/swiateczne-szaty-bialegostoku.html) inspired the gilded coach. A chestnut and a grey draw it across an invented stone rosette so both horses stand out against the paving.
 
 Branicki Palace from its garden, looking west. Clipped parterres, canal and sphinxes in front, the long yellow and white baroque palace with green copper helmets on its two corner towers. Right behind it the red brick twin spires of the cathedral, the town hall's small clock tower on the triangular market square, the green dome of St Nicholas's Orthodox cathedral, and on its hill the white star-shaped tower of St Roch's (83 m). Slab blocks, gardens. Horizon: low, dark Knyszyn forest in several strips, storks' meadows.
 
@@ -366,6 +406,8 @@ Bielsko below the Beskid mountains, looking south-south-west (200°). On its low
 
 [Script](../../tools/scene_bordeaux.py) · [research note](research/bordeaux.md) · drawn looking west-south-west (253°)
 
+**In the foreground.** Children playing catch show how shallow the [Miroir d’eau](https://www.bordeaux-tourisme.com/sites-monuments/miroir-eau-place-bourse?_wrapper_format=html) is. Leave room for the reflections around the striped parasol.
+
 Across the Garonne looking west-south-west. The brown river with a tall ship, the quay, the Miroir d'eau with the whole Place de la Bourse and its lamps mirrored in it, a tram without wires. Behind the pale limestone front: the free-standing spire of Saint-Michel on the left, the Grosse Cloche, Saint-André's twin spires with the Pey-Berland tower and its gilded Virgin, the Grand Théâtre and the Girondins column on the right, the Pont de Pierre's arches at the left edge. Horizon: slate and stone roofs to vineyards and the flat dark pine forest of the Landes, sun low over it.
 
 **Liberties and open points.** Moved: the landmarks at the sides, inwards. Not checked: roof of the central pavilion, number of bays, livery of the trams, shapes and heights of the lesser landmarks, angle of the cathedral, horizon.
@@ -373,6 +415,8 @@ Across the Garonne looking west-south-west. The brown river with a tall ship, th
 ## Braga (braga)
 
 [Script](../../tools/scene_braga.py) · [research note](research/braga.md) · drawn looking east (82°)
+
+**In the foreground.** The [archdiocese’s architectural note](https://diocese-braga.pt/noticia/2015-09-10-se-catedral-de-braga-5918) mentions the iron grille, the arms and the belfries. The shield and damask hangings are decorative interpretations. The [Aclamação de Flores](https://www.diocese-braga.pt/noticia/2026-06-25-milhares-de-petalas-e-muita-fe-na-despedida-a-sao-joao-6a3d069e9ce99) took place in Largo do Paço. A new flower pattern in coloured sawdust and salt, here moved to the square in front of the Sé, draws the eye up to the central gate.
 
 The old town looking east. Granite cathedral with two bell towers and the Santa Bárbara garden with the battlemented archbishop's palace in front, the arcade and fountain of Praça da República, the lone castle keep, Raio Palace in blue tiles, bell towers everywhere. Right behind the town (pulled in) the wooded hill of Bom Jesus with its white zigzag stairway, chapels, water funicular and twin-towered church, and to its right the big dome of Sameiro on the next summit. Horizon: terraced green Minho hills, granite Gerês mountains on the left.
 
@@ -395,6 +439,8 @@ The suspension bridge over the Danube near Brăila, looking south-east (130°). 
 ## Brașov (brasov)
 
 [Script](../../tools/scene_brasov.py) · [research note](research/brasov.md) · drawn looking south-east (140°)
+
+**In the foreground.** The beeches and maples turn in patches around the [two cable cars on Tâmpa](https://www.discoverpoiana.ro/en/brasov-installations). The blue borders, roundels and lamplight in the church windows imagine the last evenings of the [organ season](https://www.brasov.net/se-reiau-concertele-de-orga-de-la-biserica-neagra-din-brasov-cat-de-vechi-este-instrumentul/).
 
 From the White Tower's hill looking south-east. The dense old town of steep red roofs, the huge dark Black Church with its immense tiled roof on the right, the Council House with its trumpeters' tower on the triangular square, the Orthodox church's domes, the town walls and bastions along the foot of the slope. Right behind them the steep, wooded wall of Tâmpa with the cable car and the white letters of the town's name. Horizon: Postăvaru with ski runs and Piatra Mare, rocky and snow-streaked above fir forest, the flat Bârsa plain opening on the left.
 
@@ -420,7 +466,9 @@ Burgplatz looking south-east. Half-timbered houses in the near foreground, the b
 
 [Script](../../tools/scene_breda.py) · [research note](research/breda.md) · drawn looking east-south-east (110°)
 
-The Spanjaardsgat looking south-east. The two stout octagonal brick towers of the water gate in the harbour basin of the Mark with old sailing barges and café terraces, the castle of the counts with its moat behind them on the left. The 97 m openwork tower of the Grote Kerk with its onion crown over the gabled Grote Markt, the domed Koepel prison, St Anthony's cathedral, the beguinage garden, the Valkenberg park, canals reopened as in the old days. Horizon: brick villages, the avenues of the Mastbos and Ulvenhout woods, windmills, heath, Belgian church towers.
+**In the foreground.** The official [Breda Jazz Festival map](https://www.bredajazzfestival.nl/plattegrond) puts a stage at the Spanjaardsgat. The open pontoon here is invented for the view, with a piano, double bass, trumpet and drums. Keep the arch clear behind it and the turf boat free to approach from the right.
+
+The Spanjaardsgat looking south-east. The two stout seven-sided brick towers of the water gate in the harbour basin of the Mark with old sailing barges and café terraces, the castle of the counts with its moat behind them on the left. The 97 m openwork tower of the Grote Kerk with its onion crown over the gabled Grote Markt, the domed Koepel prison, St Anthony's cathedral, the beguinage garden, the Valkenberg park, canals reopened as in the old days. Horizon: brick villages, the avenues of the Mastbos and Ulvenhout woods, windmills, heath, Belgian church towers.
 
 **Liberties and open points.** Moved: the prison between the towers, Ulvenhout and Mastbos in on the right, order kept. The gate is turned by 20° towards the viewer. Invented: brick bridge, castle garden, market, boats, houses, arms, grille. Not checked: size, brick, trim and roofs of the towers, heights and colours of castle and St Anthony, heights of the woods.
 
@@ -504,6 +552,8 @@ Across the Arlanzón looking north. The river with its weir and poplars, St Mary
 
 [Script](../../tools/scene_bydgoszcz.py)
 
+**In the foreground.** The [municipal waterway programme, slide 58](https://www.bydgoszcz.pl/fileadmin/multimedia/rozwoj/Projekty_Unijne/Program_Rewitalizacji_i_Rozwoju_Bydgoskiego_Wezla_Wodnego.pdf#page=58) shows the white water tram, solar panels and blue fenders. Check the foreground lamp posts against the cabin in the phone frame.
+
 **Behind the landmark.** Granaries on the Brda looking south. St Martin's cathedral, the Jesuit town hall, the round white drums of Opera Nova on Mill Island, the neo-Gothic water tower on the escarpment, St Vincent's great dome to the north-east, slabs of Szwederowo, the wide Bydgoszcz forest and the Vistula valley.
 
 **Liberties and open points.** Moved: the opera. The water tower stands left of the town hall, in reality right of it. Not checked: colours of the opera.
@@ -526,6 +576,8 @@ Bytom in Upper Silesia, looking north-east (45°). In the middle the former Szom
 
 [Script](../../tools/scene_cagliari.py) · [research note](research/cagliari.md) · drawn looking west (265°)
 
+**In the foreground.** The [city’s guide to Molentargius](https://cagliariturismo.comune.cagliari.it/vivicagliari/parco-naturale-regionale-molentargius-saline-0) describes the Via del Sale and the birds that share these ponds. The three tippers now have a little teal shunter. Its design and the lit shift at the pumping station are imagined. The flamingos pick up a faint cool reflection from the lagoon at night.
+
 The Molentargius lagoon looking west (260 to 270°). Shallow water like a mirror with hundreds of pink flamingos, reeds, stilts, low dams, a pink-tinged salt pan with white heaps and an old pumping house of the salt works in front. Behind it umbrella pines and cream apartment blocks, then the Castello on its limestone hill: ramparts, the two white square medieval towers, the cathedral's front and dome, the big arch and steps of the Saint Remy bastion, palaces of pale stone. On the left Bonaria's basilica on its stairs, the harbour with a white ferry and a cruise ship and the Devil's Saddle, a pale headland with a notch. Horizon: the gulf on the left, behind the city the long jagged blue mountains of Capoterra and Sulcis, where the sun goes down.
 
 **From the research note.** From the lagoon one sees the rear of the cathedral. Bonaria lies left, the Devil's Saddle is out of the picture. The Molentargius lagoon lies below on the right.
@@ -536,6 +588,8 @@ The Molentargius lagoon looking west (260 to 270°). Shallow water like a mirror
 
 [Script](../../tools/scene_cartagena.py) · [research note](research/cartagena.md) · drawn looking south-south-west (200°)
 
+**In the foreground.** The [Roman Theatre Museum](https://teatroromano.cartagena.es/el_teatro_romano.asp?idioma=1) describes the exposed stone of the hillside and a pair of red and white column orders above a grey podium. Adjacent treads now meet even on the worn upper benches, and the steps return to the rock on either side. The small shaded lamps along the circular aisle are imagined. Both forts keep their relief above the sea in the lower view.
+
 From Concepción hill looking south-west. The Roman theatre's white semicircle of seats and red columns just below, the town hall with zinc domes, the quay with palms, a cruise ship, yachts. The deep, nearly closed bay with the naval arsenal, grey frigates and a submarine on the right, cranes further left. Barrel-fronted miradors, peeling pastel houses, building gaps with ruins. Horizon: bare ochre headlands on both sides with forts and gun batteries, San Julián and Galeras, the harbour lights, the open Mediterranean between them.
 
 **Liberties and open points.** Moved: town hall, arsenal, castle and Gran Hotel nearer. Galeras stands 5° too far right. Invented: streets, Roman plot, terraces, fishing quay, submarine. Not checked: bearing and columns of the theatre, height and domes of the town hall, ruined cathedral, forts, arsenal, harbour lights, colours, berths.
@@ -543,6 +597,8 @@ From Concepción hill looking south-west. The Roman theatre's white semicircle o
 ## Cascais (cascais)
 
 [Script](../../tools/scene_cascais.py) · [research note](research/cascais.md) · drawn looking north-west (320°)
+
+**In the foreground.** The [Santa Marta Lighthouse Museum](https://www.cascais.pt/descobrir/farol-museu-de-santa-marta) combines working optics, historic Fresnel lenses and a view from the old batteries. Here the bands of the lantern suggest the lenses on display. The observation telescope, visitors, birds and rock pools are invented.
 
 Santa Marta cove from the sea looking north-west. The square lighthouse with blue and white stripes on its rock, the ochre and white villa with tiled walls beside it, the little stone bridge and the turreted palace of the Counts of Castro Guimarães over the cove, surf on honey-coloured cliffs. On the right the marina and the citadel walls, the white town round its bay with fishing boats. Umbrella pines. Horizon: the dark granite Serra de Sintra with cloud on its crest and the tiny towers of Pena, the coast road towards Guincho on the left.
 
@@ -553,6 +609,12 @@ Santa Marta cove from the sea looking north-west. The square lighthouse with blu
 El Fadrí looking north-north-east. The free-standing octagonal bell tower beside the co-cathedral on the Plaza Mayor with palms and café tables, the baroque town hall, the brick market hall. Flat roofs with washing, the bullring, Ribalta park with its bandstand on the left, a blue trolley-like bus. Orange groves in dark green squares all round. Horizon: the red-green Desert de les Palmes with Bartolo's mast, the ruined Castell Vell and the white Magdalena hermitage on its hill, the Mediterranean with the Grau's cranes on the right.
 
 **Liberties and open points.** Moved: the town hall from the west to the north side of the square, the harbour (really some 70° farther right), Ribalta park, bullring, groves and stadium. Invented: farmhouse, two churches, lighthouse, arches of light, shapes of the gaiatas, details of the market. Not checked: size of the co-cathedral, clocks, colours of the trolleybus.
+
+## Catania (catania)
+
+[Script](../../tools/scene_catania.py)
+
+Under Etna, the market umbrellas make a red line towards the black elephant and the white cathedral. Three of the guilds’ [candelore](https://www.visitcatania.co/santagata/la-festa/candelore/) pass the fountain, with carved niches, flower crowns and bearers in matching shirts. The street rosettes and colours are imagined. The water in the basin moves even in the upright view, with the port out of frame.
 
 ## Charleroi (charleroi)
 
@@ -586,6 +648,8 @@ Clermont-Ferrand, looking west (260°). In the middle on the town's low hill the
 
 [Script](../../tools/scene_cluj.py) · [research note](research/cluj.md) · drawn looking south-east
 
+**In the foreground.** [Someș Delivery](https://somesdelivery.ro/editii/sd-2017/) brings people down to the river. The landing and paper boat lanterns are an imaginary summer installation.
+
 From Cetățuia hill looking south-east. The Someșul Mic with its bridges at the foot of the slope, dense tiled roofs and courtyards, the grey Gothic hall church of St Michael with its 80 m tower and the Matthias Corvinus group on the square. To the left the domed Orthodox cathedral and the yellow twin-towered National Theatre, further out the Reformed church, Cluj Arena on the right, slab blocks climbing the slopes. Horizon: the long wooded Feleac ridge with its mast.
 
 **Liberties and open points.** Not checked: stages, clocks and colours of St Michael's tower, form of the Elisabeta bridge, looks of the other churches, outline of the ridge.
@@ -618,6 +682,8 @@ Coimbra from the left bank of the Mondego, looking east-north-east (65°). High 
 
 [Script](../../tools/scene_constanta.py) · [research note](research/constanta.md) · drawn looking south-east (137°)
 
+**In the foreground.** See the [zinc restoration photographs](https://www.rheinzink.com/reference-projects/casino-constanta-constanta/) for the roof seams. The [Naval Academy’s specifications for Mircea](https://www.anmb.ro/ro/files/infrastructura/nave_scoala/bric/caracteristici_tehnice.html) informed the proportions of the sail training ship. Here she passes close to the casino.
+
 The Casino looking south-east. Old-town roofs, Ovid's square and the striped minaret of the Carol I mosque in the near foreground, the curved promenade with lamps and strollers, the white Art Nouveau casino with its great shell window on the sea wall, waves breaking round it. The Genoese lighthouse and aquarium to the left, on the right the long breakwater, the port with gantry cranes, silos and the gate with its two lights. Horizon: open Black Sea in several blues with ships at anchor. Morning-like light from the left suits the bearing.
 
 **Liberties and open points.** Not checked: massing and roof colour of the casino, stripes of the mosque, colours and domes of the cathedral, front of the museum, place of the aquarium, skyline of the port.
@@ -625,6 +691,8 @@ The Casino looking south-east. Old-town roofs, Ovid's square and the striped min
 ## Copenhagen (copenhagen)
 
 [Script](../../tools/scene_copenhagen.py)
+
+**In the foreground.** A dozen decorated kayaks in open formation follow a canal tour boat. Borrow the white coats, the candle crowns and the idea of music on the water from the [Lucia procession](https://www.visitcopenhagen.com/copenhagen/planning/santa-lucia-parade-in-kayaks-gdk1106677). This is a festive detail woven into the summer scene. Leave gaps in the line so the painted gables reflect between the little boats.
 
 **Behind the landmark.** Nyhavn. North: the great green dome of the Marble Church, Amalienborg, St Alban's spire. East: the Opera's flat roof over the harbour, Holmen's old masting crane, Amager Bakke's sloping silver roof and chimney, the Øresund with the arc of turbines at Middelgrunden and the low Swedish coast. South-east: Our Saviour's spiral spire, Christianshavn. West: Nikolaj tower, Christiansborg, the City Hall tower.
 
@@ -690,6 +758,8 @@ The roofs of Dijon, looking south-south-west (205°). In the middle the tower of
 
 [Script](../../tools/scene_dortmund.py) · drawn looking north-east
 
+**In the foreground.** The [club’s guide to the Südtribüne](https://www.bvb.de/de/en/signal-iduna-park/suedtribuene.html) describes scarves and flags in black and yellow. The wave of cards, away section, pitch positions and lights around the stands are invented for the view over the roof.
+
 **Behind the landmark.** The stadium, looking north-east. The Florian tower (209 m) in its park, the Westfalenhallen, the U-Tower with its golden letter, St Reinold's tower, the RWE tower, Phoenix West's blast furnaces, the winding towers of Gneisenau and the Lanstrop water tower at the edge of the plain. The wooded Ardey hills lie behind the viewer.
 
 **Front.** No water: the stadium from the south-west. Fans in black and yellow stream along the path to the stadium in loose groups with scarves and flags (flags move on the phone), stalls with sausages and drinks, a beer garden with parasols, benches and bulbs, a small football pitch with children playing and goals, a playground. Farther to the side the little Emscher brook with alders and a timber bridge, or a boating pond (a still copy of the water material, `material('Fjord').copy()`, no `"water"` entry), allotment gardens with sheds and beds, a rose garden with arches. Trees in groups, some of them tall poplars.
@@ -709,6 +779,8 @@ The roofs of Dijon, looking south-south-west (205°). In the middle the tower of
 ## Düsseldorf (dusseldorf)
 
 [Script](../../tools/scene_dusseldorf.py) · drawn looking east-north-east (60°)
+
+**In the foreground.** The [Rheinkirmes](https://www.visitduesseldorf.de/erleben/veranstaltungen/rheinkirmes-duesseldorf) brings a Ferris wheel and striped roofs to the Oberkassel meadow. We carry those colours across to the harbour bridge, with strings of pennants and a little lemonade cart on the way to the restaurant.
 
 **Behind the landmark.** Behind the harbour, looking east-north-east: the Rhine's great bend with barges and four slender cable-stayed bridges, Oberkassel's façades and meadows with sheep on the left, the old town with St Lambert's crooked spire and the castle tower, the three slabs of the Dreischeibenhaus, the green Hofgarten, the arena and fairground. Horizon: the chimneys and steelworks of Duisburg and Krefeld with steam, the low Bergisches Land on the right.
 
@@ -740,6 +812,8 @@ Ede in Gelderland, a municipality that reaches far into the national park De Hog
 
 [Script](../../tools/scene_eindhoven.py) · [research note](research/eindhoven.md) · drawn looking east-north-east (60°)
 
+**In the foreground.** The [glazed cap and V supports](https://www.architectuur.org/bouwwerk/633/Evoluon.html) catch the light around the Evoluon. The structure described by [KOers](https://koerstue.nl/koersief/online/previously-on-the-koersief/evoluon) inspired the imaginary display of hexagonal lights on the pond.
+
 The Evoluon from the west looking east-south-east. The 1966 concrete saucer, 77 m across, on its V-shaped legs above the pond with fountains, lawns and curving paths. Behind it Strijp-S with the Klokgebouw and its clock, white Philips halls and new towers with greenery, the Philips Stadium with its red-white corners, then the centre: the slim wedge of the Vesteda tower, the Admirant and Regent slabs, the twin spires of St Catherine's, the Lichttoren. Horizon: flat, wooded Brabant with heath and a few wind turbines.
 
 **Liberties and open points.** The skyline is squeezed, Beukenlaan nearer. Invented: glass pavilion, layout of the site, fountains, planting, car park, houses in front. Not checked: corners of the stadium, details of the tower, horizon.
@@ -747,6 +821,8 @@ The Evoluon from the west looking east-south-east. The 1966 concrete saucer, 77 
 ## Elche (elche)
 
 [Script](../../tools/scene_elche.py) · [research note](research/elche.md) · drawn looking north-north-west (330°)
+
+**In the foreground.** The [orchard route](https://www.visitelche.com/wp-content/uploads/sites/8/2020/06/RUTA-PALMERAL-castellano-.pdf) and [the city’s Palm Sunday palms](https://www.elche.es/2026/03/elche-envia-un-ano-mas-las-palmas-blancas-del-domingo-de-ramos-al-papa-los-reyes-y-otras-autoridades/) suggested a procession of pale cut and plaited leaves. The families in the grove, their path and the four pairs of lanterns are invented.
 
 From above the palm grove looking north-west. A sea of date palms with ditches and garden walls in front, the Basilica of Santa María with its big blue-tiled dome, baroque portal and bell tower in the middle, the square towers of Altamira castle and the round Calahorra tower beside it, the town hall's clock tower with its two bell-striking figures. The dry bed of the Vinalopó with its painted floor and arched bridges on the left, white and ochre apartment blocks, more palms between them. Horizon: the bare, creased Sierra de Crevillente and the ridge of Tabayá, sunburnt ochre and violet.
 
@@ -764,9 +840,17 @@ The drowned church tower of the university campus, looking north-north-west (330
 
 [Script](../../tools/scene_erfurt.py) · [research note](research/erfurt.md) · drawn looking west-south-west (240°)
 
+**In the foreground.** [The Krämerbrückenfest](https://www.erfurt-tourismus.de/veranstaltungen/hoehepunkte/kraemerbrueckenfest/) brings music and juggling to the old town. The little ring in the Wenigemarkt, the flowers spilling over the timberwork and the lamps on the cutwaters are an imagined summer evening. Keep the depth of the arches visible after dark.
+
 Above the Merchants' Bridge looking west-south-west. The bridge with its unbroken double row of half-timbered houses over the Gera, stone arches seen from the water, the Aegidien church at its end, ducks and a gravel bank. Dense red roofs, the fish market with the gilded town hall, many church towers. In the middle on its hill the cathedral with three towers and the Severi church with three spires side by side above the wide flight of steps, the star-shaped Petersberg citadel to the right. Horizon: the Steiger woods, the long blue crest of the Thuringian Forest with the Inselsberg.
 
 **Liberties and open points.** The bridge stands 38° off the axis instead of 16°, the Drei Gleichen are larger. Not checked: heights.
+
+## Espoo (espoo)
+
+[Script](../../tools/scene_espoo.py)
+
+Across Laajalahti to the fan of Aalto’s auditorium in Otaniemi. An imagined exhibition of models sits under plywood ribs by the water. Students sketch on the steps.
 
 ## Essen (essen)
 
@@ -856,6 +940,12 @@ The Danube embankment looking south. Broad river, two terraces with plane and li
 
 **Liberties and open points.** The shipyard really lies behind the viewer, and about 130° of panorama are squeezed together. Invented: details of the palace, granary, warehouse, old quarter, river station, anchor, sculptures, steelworks. Not checked: size, clock, colour, bearing and lighting of the palace, heights of the Precista church, television tower and cranes, colours of the bridge, housing.
 
+## Gdańsk (gdansk)
+
+[Script](../../tools/scene_gdansk.py)
+
+The scene recalls the crossing between Długie Pobrzeże and Ołowianka. The [museum’s description](https://nmm.pl/2022/10/10/prom-motlawa-w-remoncie-jednostka-plywajaca-obok-zurawia-przechodzi-renowacje/) and [specifications in its sale notice](https://bip.nmm.pl/wp-content/uploads/sites/2/2025/05/prom-ogloszenie-o-przetargu-sig.pdf) informed the route, double-ended layout and 12 by 4.6 metre hull. The colours, shelter, passengers and evening crossing are imagined.
+
 ## Gdynia (gdynia)
 
 [Script](../../tools/scene_gdynia.py) · [research note](research/gdynia.md) · drawn looking west-south-west (243°)
@@ -866,6 +956,8 @@ From the harbour mouth looking west. The white full-rigged Dar Pomorza with bare
 
 [Script](../../tools/scene_gelsenkirchen.py) · [research note](research/gelsenkirchen.md) · drawn looking north
 
+**In the foreground.** The [amphitheatre](https://www.gelsenkirchen.de/de/kultur/theater_und_musik/amphitheater/index.aspx) faces the Rhine–Herne Canal. The band, stage lights and illuminated quay ribs belong to this performance. Leave open water by the round stage for their reflections.
+
 Nordstern Park looking north across the Rhine–Herne Canal. The canal with a barge, the red double-arch bridge, the tented canal amphitheatre, the brick and glass pit tower with the blue-haired Hercules on top, garden show lawns and gravel lines. Beyond: Horst castle, the refinery's columns, flares and tank farm, the three tall chimneys and cooling towers of Scholven, the Veltins Arena's roof on the right, the spoil heap Rungenberg with its two light tubes. Horizon: poplar rows and the dark woods of the Haard.
 
 **Liberties and open points.** Invented: football pitch, café, mine train, garden on the south bank. Not checked: colours and pose of Hercules, arena, Buer, refinery at Horst, whether Scholven's chimneys still stand.
@@ -873,6 +965,8 @@ Nordstern Park looking north across the Rhine–Herne Canal. The canal with a ba
 ## Geneva (geneva)
 
 [Script](../../tools/scene_geneva.py) · [research note](research/geneva.md) · drawn looking south-east (140°)
+
+**In the foreground.** A striped awning, life rings, striped towels and a string of lights bring the buvette and pontoon of the [Bains des Pâquis](https://www.geneve.com/fr/attractions/detail/bains-des-paquis) into focus. The small blue sailboat clears the swimming area. The wind breaks up the lower half of the Jet d’Eau and the flower clock now has a sunlit bed and brass pivot.
 
 Above the Pâquis looking south-east. The Bains des Pâquis with its white lighthouse, paddle steamers and yachts, the 140 m Jet d'Eau with drifting spray (name it as smoke is named, `• steam`, so that it gets its own layer), the Mont-Blanc bridge on the right with flags, the old town on its hill with the cathedral's two square towers and green spire. Quays with stately hotels, the flower clock garden, plane trees. Horizon: the pale banded cliffs of the Salève on the right with its cable car, the Voirons on the left, between them the Môle and the snows of Mont Blanc.
 
@@ -934,6 +1028,8 @@ Along the Douro looking east-south-east. The Casa Branca of Gramido, a white man
 
 [Script](../../tools/scene_gothenburg.py) · drawn looking north-north-west (348°)
 
+**In the foreground.** The [Paddan fleet sheet](https://www.stromma.com/globalassets/sweden/groups_charter/gothenburg/fleet/our-boats/produktblad/produktblad-paddan-2015.pdf#page=1) shows the profile of the low, open sightseeing boats. A yellow one passes beneath Viking’s bowsprit here.
+
 **Behind the landmark.** The scene looks north by west and folds the west into its left half. The high Älvsborg bridge across the whole river, the Masthugg church on its rock and Majorna's wooden houses on the left, a ferry at its quay, the fish church, then Lindholmen, the 246 m twisted Karla tower, the orange gantry crane of Eriksberg, islands with bare granite backs, lighthouses, the open Kattegat with ships.
 
 **Liberties and open points.** Moved: bridge, crane and church, in from 75 to 86° left. Not checked: colour of the crane, cranes in Frihamnen, tower of Masthugg church, heights beside Karlatornet, ferries, hills, Bohus.
@@ -956,7 +1052,15 @@ Göttingen, the old university town, on a June day when doctorates are celebrate
 
 [Script](../../tools/scene_granada.py) · [research note](research/granada.md) · drawn looking south-south-east (160°)
 
+**In the foreground.** Keep the bare [Tajo de San Pedro](https://cuadernosdelaalhambra.alhambra-patronato.es/index.php/cdalhambra/article/download/92/157/1722#page=3) open between the trees, with its two intersecting faces. The [Torre de la Vela](https://www.alhambra-patronato.es/edificios-lugares/torre-de-la-vela) and [Comares](https://www.alhambra-patronato.es/torre-de-comares-la-jaima-de-piedra) have tapered walls. The windows follow that slope. The tower bell, flag spacing and colour of the cliffs are artistic choices.
+
 From the San Nicolás viewpoint looking south-east. White Albaicín houses with tiled roofs, cypresses, cármenes with walled gardens in front, the wooded ravine of the Darro, the Alhambra along its ridge: the Alcazaba with the Vela tower on the right, the Comares tower and Nasrid palaces, the square bulk of Charles V's palace, the church, the white Generalife among cypresses on the left. The cathedral and the city down on the right with the green Vega. Horizon: the whole snow-covered Sierra Nevada with Veleta and Mulhacén, pink in the evening.
+
+## Graz (graz)
+
+[Script](../../tools/scene_graz.py)
+
+The glass roofs and steep climb of [the Schloßbergbahn](https://www.holding-graz.at/de/freizeit/schlossberg/schlossbergbahn/) suggested the moment the two red cars pass. The stepped windows, passing loop and pin lights at each station follow a shortened route to leave the rock stairs visible.
 
 ## Grenoble (grenoble)
 
@@ -975,6 +1079,8 @@ Grenoble and the Bastille, looking east (80°). In the middle, on its steep spur
 ## Groningen (groningen)
 
 [Script](../../tools/scene_groningen.py) · [research note](research/groningen.md) · drawn looking north (358°)
+
+**In the foreground.** Keep the [gold tower](https://www.groningermuseum.nl/en-GB/museum-building) windowless. [Kunstpunt’s account of the approach](https://www.kunstpuntgroningen.nl/en/blog/dit-wist-je-nog-niet-over-de-architectuur-van-het-groninger-museum/) suggests the blue entrance arch, stone lions on the brick pavilion and mosaic frame. The little seat to the left of the path borrows the idea of turning a plan of the island into [an upright sculpture](https://www.kunstpuntgroningen.nl/kunst-op-straat/totempaal/). Its colours and the evening lights are invented.
 
 From the main station looking north. The canal with houseboats, the Groninger Museum on its islands: gold tower in the middle, turquoise and pink pavilions, the splintered steel roof on the right, the footbridge and people. Behind it the old town with step gables, the 97 m Martinitoren with its open lantern, the ochre baroque tower of the Aa church on the left, the stacked, glazed Forum. Horizon: flat green polders with long straight canals, church mounds with saddleback towers, a row of turbines and a hint of the Wadden Sea.
 
@@ -1003,6 +1109,8 @@ Győr in western Hungary, the town of rivers, on a hot evening in July, looking 
 ## Haarlem (haarlem)
 
 [Script](../../tools/scene_haarlem.py) · [research note](research/haarlem.md) · drawn looking south-west (218°)
+
+**In the foreground.** The [Bloemencorso route](https://www.bloemencorso-bollenstreek.nl/en/bezoekersinfo/de-route) ends in Haarlem. Imagine a parade float taking to the Spaarne, with three tulips standing above a bed of spring bulbs. Leave a gap between the barge and the oars of the rowing eight. The deck lamps should pick out the yellow bloom after sunset.
 
 The Spaarne looking south-west. The windmill De Adriaan on its brick base in the river's bend, moored barges, a drawbridge and rowing boats in front. The old town with stepped gables, the white openwork tower of the Bakenes church, the great St Bavo's with its slim lantern spire, the Weigh House, Teylers Museum, hidden almshouse courts. On the left the domed round prison. Behind it the new cathedral with its copper domes. Horizon: striped bulb fields, the villas and woods of Bloemendaal, pale dunes with the North Sea and wind farms, the sun setting over them.
 
@@ -1064,6 +1172,8 @@ The Maximilian Park looking north-east. The Glass Elephant, a coal washery turne
 
 [Script](../../tools/scene_heidelberg.py) · [research note](research/heidelberg.md) · drawn looking south-east (135°)
 
+**In the foreground.** The [Schlossbeleuchtung](https://www.heidelberg-marketing.de/veranstaltungen/heidelberger-schlossbeleuchtung) turns the castle red. The scene catches the pause before the fireworks. Warm lights under the arches and the striped awning on the Neckar boat are additions for this view.
+
 Heidelberg from the slope above the right bank of the Neckar, looking south-east (135°). In the middle, on its terrace half way up the wooded hill, the castle ruin of red sandstone: a restored range with a rich façade, rows of windows and a steep gabled roof, beside it roofless walls with empty window openings, a broken round tower with a gap in its wall, a thick round stump, an eight-sided bell tower at a corner, and in front the wide terrace on high arches. Directly below (136°) the Old Bridge of red sandstone with nine round arches and statues, at its far end the gate with two white round towers under dark curved caps. Behind it the old town, narrow between river and hill: steep brown-red roofs, plaster houses, the town hall (144°), right (152°) the Church of the Holy Spirit with its tall roof and baroque tower. In front the Neckar with a rowing eight, an excursion boat, swans. On the near side garden terraces with vines, roses, stone walls, stairs, benches, a villa with a turret and a meadow with picnickers. Behind the castle the dark wooded Königstuhl (568 m) with a mast and a funicular line, more Odenwald ridges on the left, paler, and at the right edge the light gap of the Rhine plain.
 
 **From left to right.** Königstuhl 133° (behind the castle, slightly left), castle 135° (middle), Old Bridge 136° (below it), town hall 144°, Church of the Holy Spirit 152° (right).
@@ -1103,6 +1213,8 @@ Kärnan in Helsingborg, looking west-south-west (253°) over the Öresund. In th
 ## Helsinki (helsinki)
 
 [Script](../../tools/scene_helsinki.py)
+
+**In the foreground.** The restored [wooden cargo vessels in Helsinki](https://purjelaiva.fi/en/fleet) inspired an imaginary coastal trader crossing the harbour under sail. Its short aft mast carries rust-red canvas and a pale topsail. Leave a strip of open water between it and the little orange fishing boat.
 
 **Behind the landmark.** Cathedral from the South Harbour, looking north to north-west. The brick Uspenski Cathedral with gold cupolas to the right, Kallio's granite church tower on its hill, Linnanmäki's ferris wheel, the Olympic Stadium's white tower, the Kalasatama towers and Pasila, Hakaniemi and the bay between, islands, forest and low skerries. The city should climb and continue well beyond the cathedral.
 
@@ -1147,6 +1259,8 @@ Huelva in Andalusia, looking south-west (225°) over the estuary of the river Od
 ## Iași (iasi)
 
 [Script](../../tools/scene_iasi.py) · [research note](research/iasi.md) · drawn looking south
+
+**In the foreground.** The [municipal guide](https://www.primaria-iasi.ro/dm_iasi/portal.nsf/atasament/95AC1D427CC4B068C2258CCE003A258B/%24FILE/Brosura%20Vacanta%20la%20Iasi%202025.pdf?Open=#page=6) shows the painted guards and blue decoration on the clock. The [earlier guide](https://www.primaria-iasi.ro/imagini-iasi/fisiere-iasi/1655813220-Vacanta%20la%20Iasi%202022.pdf#page=4) gives the dial and hand proportions. The guards, lettering, stained glass and entrance are small-scale interpretations.
 
 Palace of Culture looking south. The long neo-Gothic palace with pinnacles and the 55 m clock tower, the forecourt with the equestrian statue of Stephen the Great, the boulevard with trams, the carved stone church of the Three Hierarchs and St Nicholas's princely church in front of it. Behind the palace the Palas gardens and lake, slab blocks. Horizon: the seven hills with white monasteries, Galata on the right, Cetățuia in its walls straight ahead, Repedea and Bucium with vineyards and a TV tower, pale steppe ridges beyond.
 
@@ -1206,6 +1320,8 @@ Jönköping in Sweden, looking north (352°): a narrow strip of town between two
 
 [Script](../../tools/scene_jyvaskyla.py) · drawn looking north-west (318°)
 
+**In the foreground.** The [City of Light](https://valonkaupunki.jyvaskyla.fi/en/city-light-jyvaskyla/what-city-light) and [Yle’s description of the four globes on each post](https://yle.fi/a/74-20134196) inspired the lighting on Kuokkalan silta. The smaller number of posts and their cool reflections are a simplification. Hooded lights on the sauna jetty lead back to the warm birch grove.
+
 Jyväskylä in Finland on a clear October day, looking north-west (318°) over the lake Jyväsjärvi. Autumn: birches in glowing yellow, rowans red, pines and spruces dark green, low warm light. In front the calm blue lake with a small rocky islet (birches, a red sauna hut with a jetty, smoke from its chimney), a white passenger steamer with a wooden deckhouse, rowing boats, canoes, two anglers. On the right the harbour with café boats, a timber promenade, a brick factory hall that is now a dance hall, and on the quay street a small show of colourful rally cars with tents and spectators (the Rally Finland is at home here; cars without names or logos). On the left the long low bridge to Kuokkala with lamps and a path for walkers and cyclists. Behind the harbour the town: five-storey houses in white, ochre and brick, the red-brick neo-Gothic town church with its green-grey spire in a park, the town hall. Behind it the long wooded ridge Harju with a broad granite stair, and on its top the slim pale water tower with a round viewing gallery. Left among pines the red-brick university buildings of Alvar Aalto with flat roofs. Far behind the hill Laajavuori with ski runs and a ski jump tower, then ridge behind ridge of forest with shining lakes, each paler, up to a flat horizon.
 
 **From left to right.** Kuokkala bridge 280° (left edge, crossing the lake), university 288° (left), Laajavuori ski jump 312° (far behind), water tower on the Harju ridge 317° (middle, above the town), town church 319° (middle), harbour 333° (right, in front).
@@ -1215,6 +1331,12 @@ Jyväskylä in Finland on a clear October day, looking north-west (318°) over t
 **Light and water.** The evening sun stands on the left. Live water. **Look different from** Tampere and Oulu.
 
 **Liberties and open points.** 60° of horizon are squeezed in, the Kuokkala bridge runs diagonally, the ridge is lower, the railway left out. Invented: islet, steamer, rally show, storehouses. From memory: end of the church's tower, water tower, stair, town hall, dance hall, university, spans of the bridge, ski jump, far lakes.
+
+## Karlsruhe (karlsruhe)
+
+[Script](../../tools/scene_karlsruhe.py)
+
+Look across the fan-shaped city to the palace tower, where the rides of the [Hardtwald](https://www.karlsruhe-erleben.de/attraktion/hardtwald-5ebbc2f96c) meet. Wheel tracks narrow into the woods. Tree crowns overlap the distant painting to soften the ends of the rides.
 
 ## Kassel (kassel)
 
@@ -1227,6 +1349,8 @@ Above the woods behind the Hercules looking east. The octagonal grotto castle of
 ## Katowice (katowice)
 
 [Script](../../tools/scene_katowice.py) · [research note](research/katowice.md) · drawn looking south
+
+**In the foreground.** The [city’s account of the Tour de Pologne](https://katowice.eu/Tour%20de%20Pologne/tour-de-pologne/tdp) inspired a sprint on Korfantego by Spodek. The gantry, crowd and winner are imagined. Keep cars clear of the barriers.
 
 Spodek looking south. The dark saucer arena with its ring of windows, the Insurgents' Monument with three bronze wings on the lawn, the roundabout with trams and the avenue in front. The two black glass KTW towers, the green roof valley of the congress centre, the brick NOSPR hall, the winding tower of the Silesian Museum, the long Superjednostka block, the Altus tower, St Mary's spire and the cathedral dome beyond. Horizon: forest belts, a few winding towers and chimneys, then the Beskids and a very pale row of the Tatras.
 
@@ -1262,6 +1386,8 @@ The Kadzielnia quarry looking north-north-east. White and ochre limestone walls 
 
 [Script](../../tools/scene_klaipeda.py) · [research note](research/klaipeda.md) · drawn looking south-west (229°)
 
+**In the foreground.** The [Sea Festival’s Dangė flotilla](https://klaipedatravel.lt/en/the-sea-festival-program/) inspired two kurėnai with painted vanes, striped sails and bulbs on the forestays. Their colours, formation and scale are invented. The excursion boat now follows the far bank.
+
 The river Danė in Klaipėda, looking south-west (229°) towards the lagoon. In the middle at the quay the three-masted barquentine Meridianas, 52 m long: pale hull, white canvas, square sails on the foremast, fore-and-aft sails on the two masts behind it, fine rigging with small signal flags, warm lights on deck; at night her spars and sails are lit white. Just behind and slightly right (235°) the small steel bascule bridge of Biržos; left (220°) the grassy ramparts, moat and brick remains of the castle. On the left bank the old town: half-timbered warehouses with dark beams and brick filling, red tiled roofs, cobbled lanes, plaster houses in ochre and pale green. In front the quay with lamps, café tables, stalls with amber and smoked fish, a few yachts and rowing boats, swans, trees in leaf, cyclists. Behind the bridge the ferry terminal (236°), a row of harbour cranes and a white ferry, then the pale strip of the lagoon and the Curonian Spit with dark pinewood and light dunes, above it a last light line of the Baltic.
 
 **From left to right.** Castle ramparts 220° (left), ship 229° (middle), bascule bridge 235° and ferry terminal 236° (right), ferry landing on the spit 246° (farther right).
@@ -1275,6 +1401,8 @@ The river Danė in Klaipėda, looking south-west (229°) towards the lagoon. In 
 ## Košice (kosice)
 
 [Script](../../tools/scene_kosice.py) · [research note](research/kosice.md) · drawn looking north (357°)
+
+**In the foreground.** The [Peace Marathon](https://www.kosicemarathon.com/race-info-mmm/?lang=en) uses Hlavná. Here the runners pass an invented intermediate gate beside the stream, with a fictional time. The jets use three of the colours seen in the [regional guide’s night photograph](https://www.kosiceregion.com/wp-content/uploads/2023/05/Kosice_en.pdf#page=6) of the Singing Fountain.
 
 Hlavná street looking north. The lens-shaped square with trees, the stream and the singing fountain, St Elisabeth's with its steep diamond-patterned roof, one tall and one short tower, the grey St Urban's Tower and the small St Michael's chapel beside it, the cream theatre with its dome and figure, the plague column. Two long rows of burghers' houses in pastel, courtyards behind them. The twin-towered Jesuit church, prefabricated estates on the hills. Horizon: wooded Hradová with its lookout tower, the folded Slovak Ore Mountains, a break in the hills where the Hornád comes through.
 
@@ -1294,11 +1422,15 @@ The Prince's Arsenal looking west-north-west. Red-brick foundry halls with arche
 
 [Script](../../tools/scene_krakow.py) · drawn looking north
 
+**In the foreground.** The city’s [summer folk-art fair](https://www.krakow.pl/otofotokronika/245508%2C1313%2C686369%2C4355%2Cotofoto.html) inspired the seven awnings, the hand-painted dance floor and eight turning couples. The little festival sits between the statue and the horse cab so the church stays in view.
+
 **Behind the landmark.** The scene looks north along the Royal Road: the Florian Gate and the Barbican, the theatre, the churches of Kleparz, the estates of Krowodrza, the limestone uplands with their castles. Behind the viewer and so out of the picture: Wawel, the bend of the Vistula, the mounds, Kazimierz, Nowa Huta and the Tatras.
 
 ## Krefeld (krefeld)
 
 [Script](../../tools/scene_krefeld.py) · [research note](research/krefeld.md) · drawn looking north-east (50°)
+
+**In the foreground.** [The Flachsmarkt programme](https://www.flachsmarkt.de/ritterspiele/) lists ring tilting and blue printing. A rider now reaches for a brass ring above the blue and white rail. The indigo cloth on the drying frame links the market to the bleaching green. Their placement and the printed patterns are invented.
 
 Over the moat of Linn Castle looking east. The five-sided brick castle with its round keep and slate cones, wooden bridge, the hunting lodge, old oaks, swans, the lanes of the old flax village with whitewashed houses. Behind it the Rhine harbour with silos, cranes and an old swing bridge, the Uerdingen suspension bridge with its four riveted pylons across the river, barges, the chemical works with columns and steam. Horizon: Duisburg's furnaces and chimneys, one lit red, the flat, hazy plain. The bridge must read as the second landmark.
 
@@ -1333,6 +1465,8 @@ Kuopio in the Finnish lake district on a crisp, sunny day in February, looking n
 ## L'Hospitalet (hospitalet)
 
 [Script](../../tools/scene_hospitalet.py) · [research note](research/hospitalet.md) · drawn looking north-east (46°)
+
+**In the foreground.** A *castell* rises between the towers. The shirts take their artichoke green from the [Colla Jove de L’Hospitalet](https://castellscat.cat/public/es/les-colles-listado?sc=57). The three-person tiers narrow to a helmeted [pom de dalt](https://castellscat.cat/public/es/descargar/activitats/143#page=100). The performance on this plaza is imagined. The hotel’s red fins now turn in over the roof, closing the open slits along the rim.
 
 Plaça d'Europa looking north-east. Toyo Ito's two towers, one a twisting red trunk that widens at the top, the other a straight glass block with a red core showing, the trade fair's wavy hall roofs, the ring of glass and brick towers round the sunken gardens of the square, a road with trams or buses, metro entrances. Behind them the dense old quarters with awnings and roof tanks, the brick chimneys and mill lofts turned into studios. Horizon: Montjuïc with its castle, the white needle of the Olympic mast, Barcelona's towers behind, Collserola with Tibidabo on the left. It must differ from Barcelona: modern, red.
 
@@ -1422,6 +1556,8 @@ Polvoranca park looking north-north-east. The roofless baroque church of San Ped
 
 [Script](../../tools/scene_leiden.py) · drawn looking east (92°)
 
+**In the foreground.** Keep the bulbs low on the returning tjalk. For the evening of the [relief celebrations](https://www.visitleiden.nl/en/culture/history), let two small bursts of fireworks show between the mill sails below the clock. Their trails fade by day. The painted clouds and sparks stay clear of the test for open sky under the fields.
+
 Leiden, the oldest university town of Holland, on the third of October, when the town celebrates the relief from the siege of 1574, looking east (92°) over the Galgewater. In front, filling the lower half, the wide old harbour: a dozen historical flat-bottomed sailing barges moored along the quays, black, brown and green hulls with leeboards, varnished masts, brown and cream sails half hoisted, geraniums at the portholes; a large one in the middle of the phone picture sailing in with a crew of students, a long sloop with a brass band, rowing boats, canoes, a rowing eight, ducks and swans; on the quay on the right stalls with herring and white bread and big pots of stew, people in costumes of the 16th century, red and white flags, strings of bulbs, a small carousel. On the left near the water the windmill De Put, a post mill: a dark timber body on a brick base with four lattice sails, beside it a white wooden double drawbridge, and the Morspoort, a low square gate of yellow brick and stone with a dome and a lantern. Behind it rows of canal houses in brown and red brick with white window frames, step and neck gables, orange tiled roofs, tall elms. In the middle the town hall: a long grey stone Renaissance front with scrolled gables and a slender stepped tower with an open bell lantern; left of it the octagonal Marekerk with a lead-grey dome; behind the roofs the huge high nave and transepts of the Hooglandse Kerk, like a stranded ship, without a tower, and the green mound with the ring wall of the old castle and oaks on it; on the right the Pieterskerk, long, of brick and pale stone, with a steep grey roof and a small ridge turret, and the old university with its pointed turret beside the glasshouse of the botanical garden. At the left edge the tower mill De Valk, seven storeys of brick with a gallery and long sails. Behind it the newer town with white laboratory buildings, then the flat green polder: canals, cows, several more windmills, glasshouses, the lakes of Kaag with white sails on the left, church spires, rows of poplars, a train, up to a ruler-flat horizon under tall cloud towers.
 
 **From left to right.** Tower mill De Valk 67° (left edge, behind), post mill De Put with the drawbridge 83° (left, near), Marekerk dome 87° (left of the middle), castle mound 97° (middle, behind), town hall 100° and Hooglandse Kerk 101° (middle), Pieterskerk 112° (right), old university 115° (right edge).
@@ -1474,6 +1610,8 @@ Above the Boverie park looking south-west. The Meuse with barges, the arched foo
 
 [Script](../../tools/scene_lille.py) · [research note](research/lille.md) · drawn looking north-east
 
+**In the foreground.** The [city’s description of the Vieille Bourse](https://www.lille.fr/Lille-Centre/Decouvrir-le-quartier/Culture-loisirs-et-patrimoine/La-Vieille-Bourse) puts the booksellers and summer tango inside its courtyard. Both move outside for the view from Rihour. The timber dance floor, lights and stall locations are inventions.
+
 The Grand Place looking north-east. The Vieille Bourse with its red and ochre caryatid façades, little lantern and dormers, the Goddess on her column in the round fountain, café terraces, stepped Flemish gables. Behind it the Opera's pediment with the 76 m belfry of the Chamber of Commerce, the boot-shaped Lille tower and the slabs of Euralille above the two stations, the slim 104 m belfry of the town hall on the right, the modern front of Notre-Dame de la Treille on the left. Horizon: flat Flanders with brick villages and spires, the slag heaps of the coal basin in the south, the Flemish hills in the north-west.
 
 **Liberties and open points.** Moved: belfry of the town hall, Saint-Maurice, station, Euralille, Treille and La Madeleine, into the frame.
@@ -1494,6 +1632,8 @@ Limoges, the town of porcelain, on a warm evening in late May, looking north (35
 
 [Script](../../tools/scene_linkoping.py) · [research note](research/linkoping.md) · drawn looking east-south-east (112°)
 
+**In the foreground.** [Midsummer in Linköping and Berg](https://visitlinkoping.se/se-och-gora/upplev/midsommmar/) inspired the wreaths, children and ring dance. The party beside the upper basin is invented. Keep the two hoops clear of the moored boats, with the lock gates and the steamer still easy to follow.
+
 The Berg locks looking east-south-east. The staircase of seven locks with white gates and red lock-keeper's houses, a white canal steamer and yachts going down, picnickers and birches in front. Lake Roxen on the left with reeds and sails, Vreta Abbey's church on its rise. Yellow rape and wheat fields, red farms. The city on the right with the cathedral's copper spire, the castle, Old Linköping's wooden houses, the flying-boat grey hangars of the airfield with two fighters taking off. Horizon: the forest edge beyond the plain, island-dotted water.
 
 **From the research note.** Vreta Abbey lies behind the viewer and stays out. The cathedral and the castle are at 148°, the airfield (135°) stands left of them.
@@ -1507,6 +1647,12 @@ The Berg locks looking east-south-east. The staircase of seven locks with white 
 Above Urfahr looking south. The Ars Electronica Center's glowing glass hull and the Nibelungen Bridge with a tram in front, the Danube with cruise ships. Across it the long Hauptplatz with Trinity Column and the twin onion towers of the old cathedral, the parish church, the castle with its steel and glass wing on the right, the glass Lentos box and the round Brucknerhaus on the left, the New Cathedral's 135 m spire behind. The steelworks with stacks and steam far left. Horizon: the Traun plain, then the wall of the Alps with Traunstein and Totes Gebirge.
 
 **Liberties and open points.** Moved: Lentos, Brucknerhaus, castle and steelworks nearer, the Alps to the left, the glass wing of the castle to the right. The spire of the cathedral is shorter. Invented: outlines of the Ars Electronica Center, town hall and St Joseph's. Not checked: size, entrance and roof of the Ars Electronica Center, heights of column, castle, Old Cathedral, Lentos and Brucknerhaus, spans of the bridge, place of St Joseph's.
+
+## Lisbon (lisbon)
+
+[Script](../../tools/scene_lisbon.py)
+
+Look along the crest of a cobbled street in Alfama. A Remodelado climbs past a coffee kiosk under paper flags. Keep Cristo Rei in view across the Tagus.
 
 ## Livorno (livorno)
 
@@ -1554,6 +1700,8 @@ Logroño from the north bank of the Ebro, looking south-south-west (195°). In f
 
 [Script](../../tools/scene_london.py) · drawn looking north-north-west (328°)
 
+**In the foreground.** The two towers fly the [usual pair of flags](https://www.citybridgefoundation.org.uk/assets/documents/External-Third-Party-Use-of-Bridges-Policy-v-1.0.pdf#page=9). Out beyond the landing stage a small orange launch inspired by the [RNLI E class](https://rnli.org/what-we-do/lifeboats-and-stations/our-lifeboat-fleet/e-class-lifeboat) turns across the river. The crew, the two jets and the white water around the bow should read as a single shape at phone size.
+
 **Behind the landmark.** Tower Bridge from the south bank at Butler's Wharf, looking north-north-west (about 328°). The near end of the bridge is its south end, and the evening sun stands on the left. From left to right: the Shard (49 left, pulled in, but the leftmost landmark); at its foot the leaning glass egg of the old City Hall and the glass blocks of More London (33 left), Hay's Galleria, and the grey camouflaged cruiser HMS Belfast moored in the stream with her masts and gun turrets (24 left); London Bridge as a low, plain span closing the river; St Paul's with its great pale dome and two west towers (24 left, small and far); the Monument with its gilded urn (17 left); the Walkie-Talkie, broader at the top than at the foot (8 left); the City cluster behind the bridge's middle: Tower 42, 22 Bishopsgate as the tallest, the Cheesegrater's wedge, the Scalpel (3 right), the Gherkin (10 right), Heron Tower with its mast; in front of it, at the water, the Tower of London: the White Tower with its four turret caps inside two rings of curtain walls with round towers, Traitors' Gate, the wharf with plane trees and cannon (12 right, directly left of the bridge's far end); right of the bridge the stepped concrete Tower Hotel and the masts and warehouses of St Katharine Docks (30 to 50 right), the brick wharves of Wapping. Low church spires (All Hallows, St Dunstan) and the white tower of Trinity Square between. Further out the slab towers of the Barbican (8 left) and Broadgate, the BT Tower on its own (36 left), the round glass of the Emirates (6 right), then the horizon: the wooded heights of Hampstead and Highgate with a green dome (4 left), and Alexandra Palace with its mast (7 right). At night the towers are lit in rows and carry red lamps. Near ground at the lower left: the riverside walk of Butler's Wharf: strollers, café tables with parasols and warm lamps, planters with shrubs, benches, an old anchor, a pair of cyclists, brick warehouse corner with its iron footbridge at the edge if it does not cover the bridge. On the water a white river bus (a catamaran) under way beyond the bridge, two or three moored lighters, a sailing barge with rust-red sails, a police launch. The bridge and the route of the moving bus stay where they are, and nothing tall stands in front of the deck. People, cars and boats keep the bridge's scale.
 
 **Front.** Looking north-north-west from Butler's Wharf; the river flows towards the viewer and to the right. Brick warehouses and a promenade fill the lower left. On the water at the lower right a Thames sailing barge with tan sails (large, whole, with its leeboard and crew), a river bus (low, wide catamaran, blue and white, with wake), a tug towing two lighters with yellow or red containers, a police launch, two kayaks and a rowing cutter. In the lower right corner the moored houseboats of the opposite bank or this one: old barges with roof gardens, wheelhouses, washing lines, gangways and a small jetty. Along the promenade a landing pier with a gangway and people waiting, and a strip of shingle foreshore with steps, old posts and two people looking for finds.
@@ -1563,6 +1711,8 @@ Logroño from the north bank of the Ebro, looking south-south-west (195°). In f
 ## Loures (loures)
 
 [Script](../../tools/scene_loures.py) · [research note](research/loures.md) · drawn looking south-east (140°)
+
+**In the foreground.** Six flamingos fly over the creeks. Their long necks straighten and the black feathers along the trailing edge become visible as the wings spread. Below them the Varinos carry masthead pennants and warm cabin lights. The flock is exaggerated in scale and placed just above the phone’s chart.
 
 The Tagus shore north of Lisbon looking east-south-east. Reed beds, salt-marsh creeks, a wooden walkway, avocets and flamingos in front, the Vasco da Gama Bridge crossing the whole picture: the cable-stayed span with its H-shaped pylons, then the low viaduct on its piles fading towards the other side of a 12 km wide estuary. On the right the Parque das Nações with the sail-shaped tower, cable cars and the two glass towers with their glazed crowns. Horizon: the low shore of Alcochete with cork oaks and salt pans, the Arrábida hills in the south.
 
@@ -1575,6 +1725,8 @@ From the west over the Holstentor looking east. The two sagging brick towers wit
 ## Lublin (lublin)
 
 [Script](../../tools/scene_lublin.py) · drawn looking east
+
+**In the foreground.** The [Carnaval Sztukmistrzów programme](https://lublin.eu/kultura/informacje/wiadomosci/carnaval-sztukmistrzow-2026-sprawdz-kogo-zobaczymy-w-programie-ulicznym-carnavalu-sztukmistrzow%2C5121%2C41%2C1.html?contrast=default) includes Plac Łokietka. The performer carries a bright parasol to stand out against the Kraków Gate. The wire, wagon and audience form an invented act.
 
 **Behind the landmark.** Old Town looking east. Trinity Tower, the cathedral, the Dominican church, the white neo-Gothic castle with its round keep on the hill, blocks on the opposite slope, the Bystrzyca valley, striped fields and gullies of the loess upland.
 
@@ -1591,6 +1743,8 @@ Above the Rhine looking west-south-west. A wide band of river with pushed barges
 ## Luleå (lulea)
 
 [Script](../../tools/scene_lulea.py) · [research note](research/lulea.md) · drawn looking south-east
+
+**In the foreground.** The [Luleå winter guide](https://visitlulea.se/media/z4udzplc/lulea-vinterguide-2019-sve_low.pdf#page=7) describes the Advent market and lantern walks in Gammelstad. These seven-point paper stars and spruce wreaths are imaginary decorations for the village. The wind-packed snow over the church ridge has a rolled edge and icicles under the eaves.
 
 Gammelstad church town in deep winter, looking south-east (130 to 140°). Hundreds of small red log cottages with white corners and shutters, set close together along bent lanes, all roofs thick with snow, woodpiles, kick sledges, smoke from the chimneys. In their middle the big medieval church, whitewashed gable and grey granite, with its separate white bell tower with a dark cap. Birches white with hoarfrost, spruces under snow, lamps in the windows, people on skis, a horse sleigh. Behind it snowy fields with barns, the frozen river with an ice road marked with spruce twigs, skaters. Luleå on the horizon with the spire of its brick cathedral, the steelworks with steam and orange light, a white icebreaker, islands in the ice. At night green northern lights over the whole sky.
 
@@ -1618,6 +1772,8 @@ Above the Plateau du Saint-Esprit looking north-east (35 to 45°). The gorge of 
 
 [Script](../../tools/scene_maastricht.py) · drawn looking south-west (215°)
 
+**In the foreground.** The statue on the upstream side of the bridge takes its mitre, attendants and position from [Visit Maastricht’s note on the twin sculptures](https://www.visitmaastricht.com/nl/locaties/428869436/sint-servaas-beeld). The evening lights in the seven vaults, three star banners and strings of coloured pennants on the wooden launch are invented.
+
 Maastricht on the Meuse, the southernmost town of the Netherlands, on a mild evening in September, looking south-west (215°) from the eastern bank. In front, filling the lower half, the broad calm river: a classic wooden motor cruiser in the middle of the phone picture with a couple on deck, a white excursion boat with a glass roof, a cargo barge with sand, a rowing four, canoes, swans; on the near bank a quay with plane trees, restaurant terraces with cream and wine-red parasols and white tablecloths, a brass quintet in hats, parked bicycles, a moored houseboat with pots of flowers. Across the river in the middle the Saint Servatius Bridge of 1298: grey stone arches on rounded piers and one flat modern steel span at the near end for tall ships, people and bicycles on it. Behind it the old town: the basilica of Our Lady, the landmark, seen from the choir side: a round apse with a gallery of small columns between two square choir towers, and behind the nave the top of its sheer dark west front like a castle wall with two slim round stair turrets; on the right the tower of Saint John's, slender, 70 m, painted dark red with pale stone edges and an open Gothic lantern, and close beside it the basilica of Saint Servatius: Romanesque, yellow-grey stone, an apse with a gallery between two square towers with pointed roofs, at the west end a heavy block with two more towers. Mansard roofs in slate grey, houses of blue-grey stone and brick with white window crosses, limes, at the right edge the white bell lantern of the town hall. On the left the slender white High Bridge for walkers, one flat arch, a piece of the town wall with the oldest gate between two round turrets, and the art museum: long, of brick, with a tall zinc-clad dome like a thimble by the river. Behind it the plateau of Sint-Pietersberg: a brick fort, pale yellow faces of a marl quarry, vineyards on the slopes with a small castle, poplars with mistletoe; then the hills of South Limburg and the Ardennes: meadows with sunken lanes, half-timbered farms, woods, each layer paler, a line of wind turbines, up to a soft horizon.
 
 **From left to right.** Art museum with its zinc dome 177° (left edge), High Bridge 191° (left), Sint-Pietersberg with its fort 201° (left of the middle, far behind), Saint Servatius Bridge 213° and Our Lady's basilica 214° (middle), red tower of Saint John 233° and Saint Servatius 237° (right), town hall 243° (right edge).
@@ -1632,6 +1788,8 @@ Maastricht on the Meuse, the southernmost town of the Netherlands, on a mild eve
 
 [Script](../../tools/scene_madrid.py) · drawn looking west-south-west (257°)
 
+**In the foreground.** The [municipal Christmas lighting survey](https://datos.madrid.es/id/dataset/300602-0-alumbrado-navidad-luces/resource/300602-2-alumbrado-navidad-luces/download/300602-2-alumbrado-navidad-luces.pdf#page=11) locates lights along Calle de Alcalá. The swags, individual stars and the timing of the open-top bus are invented for the view past Metrópolis.
+
 **Behind the landmark.** The Metropolis building at the fork of Alcalá and Gran Vía, looking west (about 262°). Telefónica stands on the right. Behind the fork: the clock tower of Puerta del Sol (10 left), the grey slate spires of Plaza Mayor and the City Hall (11 left), the long white Royal Palace with the Teatro Real in front of it (4 right), beside it the Almudena Cathedral with its blue-grey dome and twin towers (5 left), the great dome of San Francisco el Grande (21 left). On the right the stepped brick Edificio España and the white Torre de Madrid (25 right), further towers of Princesa and Moncloa with the round observation deck of the Faro. Behind the palace the land falls to the Manzanares, then the dark green pines and holm oaks of Casa de Campo with its lake, a cable car crossing and the high frame of the amusement park, blocks of flats in Pozuelo and Aluche. Horizon: the open, dry plateau in pale strips, low on the left (Gredos as a faint far line), rising on the right to the snow-streaked Sierra de Guadarrama, whose real place is 40 to 70° right. Domes, church lanterns and roof terraces with awnings between the painted roofs in the middle distance.
 
 **Liberties and open points.** Moved: the Sierra by 35 to 60°, the towers of Plaza de España by 9 to 13°, the Faro by 20°. Not checked: colours of the domes of San Francisco and the Almudena, outline of the Sierra.
@@ -1639,6 +1797,8 @@ Maastricht on the Meuse, the southernmost town of the Netherlands, on a mild eve
 ## Magdeburg (magdeburg)
 
 [Script](../../tools/scene_magdeburg.py) · [research note](research/magdeburg.md) · drawn looking west-south-west (250°)
+
+**In the foreground.** Broken strokes of red and blue along the lift bridge suggest [Maurizio Nannucci’s light installation](https://www.magdeburg.de/B%C3%BCrger-Stadt/System/Die-Nannucci-Instalation.php?object=tx%2C557.3335.1). The boat’s striped sunshade, the positions of the river traffic and the pattern of jets in the square are liberties.
 
 From the Rotehorn park across the Elbe looking west. The river with a barge and groynes, the black lattice towers of the old railway lift bridge on one side, the cathedral with its twin towers and long nave on the high bank in the middle, the round-towered convent of Our Lady, the pink Green Citadel with golden globes and trees growing on the roofs, St John's two towers on the right. Behind them broad avenues with tall slab blocks. Horizon: the flat, dark-soiled Börde with wind farms, the Harz with the Brocken as a pale hump in the south-west.
 
@@ -1662,6 +1822,8 @@ From the citadel looking north. The red sandstone cathedral with its six towers,
 
 [Script](../../tools/scene_marbella.py) · [research note](research/marbella.md) · drawn looking north-north-west (345°)
 
+**In the foreground.** The [Virgen del Carmen sea procession](https://turismo.marbella.es/index.php?catid=337&id=6985%3Avirgen-del-carmen&option=com_content&view=article) inspired a flower boat and a string of coloured pennants. Bulbs along the ketch lead the eye into the marina after dark. Close the bank behind all five sets of beach steps.
+
 Marbella seen from over the sea, looking north-north-west (345°). In the middle, behind the seafront, the white old town with tiled roofs, narrow lanes and flowers, and above it the 33 m bell tower of the church of the Encarnación; just left the orange tree square and the Alameda gardens (331 to 340°). On the left the marina and the slim lighthouse (300 to 304°). The seafront promenade with rows of palms, low apartment blocks with awnings and terraces, sandy beach with parasols, beach bars, pedal boats and boats drawn up for grilling sardines. The lower half is the blue Mediterranean with sailing boats, paddle boards, a motor yacht and gentle surf. Behind the town green hills with white villas and pines, then the bold bare limestone peak of La Concha (1,215 m) at 324°, above and left of the church, with paler ridges of the Sierra Blanca beside it.
 
 **From left to right.** Marina and lighthouse 300 to 304° (left), peak of La Concha 324° (left of the church, high), Alameda gardens 331°, orange tree square 340°, church tower 345° (middle).
@@ -1671,6 +1833,12 @@ Marbella seen from over the sea, looking north-north-west (345°). In the middle
 **Light and water.** The evening sun stands on the left. Live water. **Look different from** Santander and Almería.
 
 **Liberties and open points.** The angles on the left are squeezed, order kept. Invented: houses, blocks, bronzes, boats. From memory: outlines of the ridges, details of church and portal, whether the portal can be seen, lighting of the tower, lighthouse, plan of the marina, town hall, chapel, walls and place of the castle, heights of the blocks, villas.
+
+## Marseille (marseille)
+
+[Script](../../tools/scene_marseille.py)
+
+Pointus and rigging lead up the Vieux-Port towards Notre-Dame de la Garde. The [RTM ferry](https://www.rtm.fr/ferry-boat) inspired the low white catamaran with solar panels and a raised strip of glazing.
 
 ## Mataró (mataro)
 
@@ -1734,6 +1902,8 @@ The Enzo Ferrari museum looking south-west. The curved yellow aluminium roof lik
 
 [Script](../../tools/scene_monchengladbach.py) · [research note](research/monchengladbach.md) · drawn looking north-north-east
 
+**In the foreground.** The [Geropark brief](https://www.moenchengladbach.de/rathaus/buergerinfo-a-z/planen-bauen-mobilitaet-umwelt-dezernat-vi/fachbereich-stadtentwicklung-und-planung-61/abteilung-bauleitplanung-und-stadtgestaltung/stadtgestaltung/geropark) informed the planted banks and path by the Geroweiher. The cherry blossom, stepped timber seats and ice-cream cart are a spring interpretation.
+
 The Abteiberg from the south. Terraced abbey gardens with hedges and rice-terrace curves, Hans Hollein's museum with its silver sawtooth roofs, marble and zinc cubes, St Vitus Minster with its squat west tower and long Gothic choir, the abbey town hall. The old market with gabled houses, the main church's spire, the art-nouveau water tower on the ridge, Kaiser-Friedrich-Halle in its park. Horizon: the flat Lower Rhine with poplars, wind turbines, the wooded Süchteln heights.
 
 **Liberties and open points.** Moved: the water tower and the heights, into the frame. Invented: the spinning mill. Not checked: tower and halls of the museum, height of the Citykirche, Kaiser-Friedrich-Halle, Christuskirche, towers of the town wall, relief, horizon.
@@ -1760,6 +1930,8 @@ El Soto park looking north. The big lake with its jets, rowing boats, reeds and 
 
 [Script](../../tools/scene_mulheim.py) · [research note](research/mulheim.md) · drawn looking north-north-west (340°)
 
+**In the foreground.** The [Wasserbahnhof](https://geo.muelheim-ruhr.de/sehenswuerdigkeit/wasserbahnhof_und_schleuseninsel/15663) gets a small party waiting at the jetty for the Weiße Flotte. The brass hands on the flower clock stay at a decorative ten past ten. Twelve hour markers make the dial legible in the shade.
+
 The Ruhr looking north-north-east. The Wasserbahnhof, a long white and ochre landing pavilion on its island with a flower clock and café, white excursion boats, the lock and a weir in front. The castle bridge, on the right St Peter's on its hill among half-timbered houses, the town hall's square tower, high-rise blocks on the quay with a new harbour basin. On the left the round stone ring of Broich Castle and the water tower with the camera obscura. A small airship above. Horizon: a railway viaduct over water meadows, Oberhausen's Gasometer, chimneys and green spoil heaps.
 
 **From the research note.** The view goes to the north-north-west. Broich Castle (331°) and the water tower (326°) are on the left, the bridge (352°), the gasometer (356°) and the town hall (7°) on the right, in this order.
@@ -1778,6 +1950,8 @@ The Ruhr looking north-north-east. The Wasserbahnhof, a long white and ochre lan
 
 [Script](../../tools/scene_murcia.py) · drawn looking east (90°)
 
+**In the foreground.** The [flower offering](https://web.murcia.es/noticia/los-murcianos-arroparan-manana-la-patrona-con-un-manto-de-miles-de-flores) reaches the [mantle of carnations](https://web.murcia.es/noticia/murcia-amanecera-manana-florida-y-radiante) at the cathedral. The arch borrows a tradition from other streets. Leave a clear sightline to the central portal.
+
 **Behind the landmark.** The cathedral, looking east. Dense flat-roofed blocks with palms, domes in blue tile, then the green huerta with lemon groves, palms and irrigation channels. On the left Monteagudo's rock with its castle and the statue of Christ. On the right the Segura with its bridges and old mills, the sanctuary of La Fuensanta on its slope and the jagged red Cresta del Gallo. The Carrascoy range lies farther right, out of the picture.
 
 **Liberties and open points.** Moved: Monteagudo (really 54° left) and the Cresta del Gallo. Not checked: pose of the statue of Christ, colours of castle, bullring and Puente Nuevo, tops of the church towers, tower of Vistabella, horizon.
@@ -1786,6 +1960,8 @@ The Ruhr looking north-north-east. The Wasserbahnhof, a long white and ochre lan
 
 [Script](../../tools/scene_nantes.py) · drawn looking south-east
 
+**In the foreground.** See the [cathedral conservation dossier](https://www.culture.gouv.fr/content/download/377725/pdf_file/20250827_MC_DP_Cath%C3%A9drale%20de%20Nantes.pdf?inLanguage=fre-FR&version=1#page=7) for the tracery and pinnacles and the [castle entrance and pont dormant](https://www.chateaunantes.fr/wp-content/uploads/2023/07/acce%CC%80s-cha%CC%82teau-PMR-2023-FR.pdf#page=3) for the approach to the gate.
+
 **Behind the landmark.** Castle of the Dukes. St Peter's white cathedral, the blue and red LU tower, Tour Bretagne, St Nicholas's spire, the Loire with the yellow Titan crane and the Machines' hall on the island, Cheviré bridge.
 
 **Liberties and open points.** Moved: Hôtel-Dieu, and the cathedral behind the castle.
@@ -1793,6 +1969,8 @@ The Ruhr looking north-north-east. The Wasserbahnhof, a long white and ochre lan
 ## Naples (naples)
 
 [Script](../../tools/scene_naples.py) · drawn looking east (90°)
+
+**In the foreground.** The [Campania description of lampara fishing](https://www.agricoltura.regione.campania.it/Tipici/pdf/disciplinare-colatura.pdf#page=2) inspired the lamps, cork floats and purse net. The two small boats and gulls off the castle are a vignette, with an exaggerated mesh so that water still reads through it on a phone.
 
 **Behind the landmark.** Castel dell'Ovo with Vesuvius (east). On the left the port behind the promenade: Castel Nuovo's round towers, a cruise ship, ferries, cranes, the towers of the business district beyond. Above it San Martino and Castel Sant'Elmo on the Vomero hill. A continuous string of towns with domes along the foot of the volcano. On the right the steep Sorrento peninsula in two planes and Capri's double hump.
 
@@ -1824,6 +2002,8 @@ The Minster of St Quirinus in Neuss, looking east-north-east (65°). In the midd
 
 [Script](../../tools/scene_nijmegen.py) · [research note](research/nijmegen.md) · drawn looking south-east (130°)
 
+**In the foreground.** [Day one of the Four Days Marches](https://www.4daagse.nl/en/week-of-the-4days-marches/routes/day-1) takes walkers over the Waal to the Betuwe. Blue is the colour of the festivities in Elst. Here small groups in blue, orange and red walk towards Lent. Their standards, the gaps between teams, the night lighting and the road closure are artistic choices.
+
 Above the north bank looking south. The broad Waal with pushed barge trains, sandy groyne beaches and floodplain with Konik horses in front. The big steel arch of the Waal Bridge on the left, the railway bridge with the cycle path on the right. On its hill the Valkhof with the round Carolingian chapel and the Barbarossa ruin, the Belvedere tower, the terraces of the Waalkade, St Stephen's with its onion-capped tower. Horizon: the wooded ridge of Berg en Dal and the Reichswald on the left, polders and the slim De Oversteek arch on the right.
 
 **Liberties and open points.** Moved: the curved footbridge into the view. The arch is steeper than it is, the railway bridge falls outside. Invented: houses, ships, villages, sheep. Not checked: details of the towers, lamps on the arch, pavilion on the bastion. The Belvedere tower is drawn round.
@@ -1832,11 +2012,15 @@ Above the north bank looking south. The broad Waal with pushed barge trains, san
 
 [Script](../../tools/scene_nis.py) · [research note](research/nis.md) · drawn looking south-south-east (160°)
 
+**In the foreground.** The [Serbian National Tourism Organisation](https://www.serbia.travel/en/nis-fortress/) puts the summer stage inside the fortress. For this view an imaginary five-piece band has set up a smaller show in the dry moat during [Nišville](https://nisville.com/en/). The shell, audience, lighting and lamps on the bridge are invented.
+
 Above the fortress looking south-east. The green park within low, thick Ottoman walls and bastions, the little domed mosque of Bali-beg, the hammam and arsenals, the Stambol Gate towards the stone quay and the bridge over the Nišava. On the other bank King Milan Square with its horseman, the tall Ambasador hotel, the domes of Holy Trinity cathedral, the university's yellow palace by the water, socialist slabs with gardens. Horizon: the long, steep crest of Suva Planina with snow near the top, the vineyard hills of Čegar before it.
 
 ## Norrköping (norrkoping)
 
 [Script](../../tools/scene_norrkoping.py) · drawn looking west (262°)
+
+**In the foreground.** The [city map and industrial landscape guide](https://visit.norrkoping.se/download/18.25b3fb9819dd7732d23292c/1778679471866/eng-Industrial-landscape_folder_2026_online.pdf#page=2) describes the changing lights at the Cotton Mill waterfall in winter. Here the same idea appears on a summer night. Green and violet follow the breaking water, and two interlaced bands of lit windows pick out the weaving mill. The bridge lamps are invented.
 
 Norrköping in Sweden, looking west (262°) up the stream Motala ström through its old textile quarter. In the middle on an island in the river stands the Flatiron, a former cotton mill, now a museum of work: narrow, seven-sided, seven storeys, smooth pale yellow-white walls with regular rows of tall windows, a low roof, rising straight from the water like a ship's bow. Left and right along the banks big mills of red and yellow brick and pale plaster, five and six storeys, with arched windows, stair towers, hoists, covered bridges high above the water between them, two chimneys. The river comes down in steps: broad weirs and falls with white foam, dark smooth pools, rocks, stone quays, iron footbridges with flower boxes, a terrace café on a wooden deck, a salmon ladder, anglers, two kayaks in the quiet pool in front, ducks. In front a square with cobbles, a baroque gate tower with a clock and copper cap (moved here), an old crane, trees, benches, students with bicycles, a yellow tram crossing a bridge. In the lower corners tiled and copper roofs with roof terraces. Behind the mills a dome-shaped concert hall in a former paper mill with a glass foyer, streets with yellow houses, two church towers with green copper caps, the town hall's tall tower, park trees, then newer quarters, fields, the wooded ridges on the horizon and a pale lake far off. Foam: spread the white water over several small falls and keep it opaque.
 
@@ -1952,6 +2136,8 @@ Across the Crișul Repede looking south. The Zion Synagogue with its big ribbed 
 
 [Script](../../tools/scene_oslo.py) · drawn looking north-east
 
+**In the foreground.** Use [Oslo’s sauna cruises](https://koknorge.no/en/sauna-experiences/sauna-cruise/) as a cue for Loke, a made-up red bathing raft. Its circular stove window, open sun terrace and swimmers should read against the dark water below the marble roof.
+
 **Behind the landmark.** The opera from the water, looking north-east (about 45°) into the head of the fjord. The hills behind the city are long, even, dark spruce ridges about 400 m high, no peaks, in three planes. Left of the opera the slim glass Plaza tower, the tallest in town, and the tower block of the old post office beside the station (21 left), the cathedral's green copper spire (49 left), above them Grefsenkollen with its lit restaurant and the ski slope (17 left). Behind Barcode the red brick Grønland church with its tall spire (4 left), the roofs and trees of Tøyen, further out the suburbs of Groruddalen with rows of tower blocks climbing the slopes, their windows lit at night (10 right). Right of the opera MUNCH with its bent top (17 right), Vålerenga church on its hill (32 right), and the steep wooded side of Ekeberg with villas, the white functionalist restaurant and the tram climbing through the trees (85 right, pulled in to the edge), at its foot the brick and wood blocks of Sørenga with the sea bath and its jetties. On the water a kayak, the small green and white island ferry, a wooden sailing ship, sauna rafts with smoke from their pipes, a few sailing boats and swans, none of them in front of the opera. In the wide view Akershus fortress and a cruise ship on the left.
 
 **Front.** The opera from the fjord. In one lower corner a timber boardwalk with bathing steps, people on towels and a ladder; next to it three or four floating saunas: small timber cabins on rafts with a stove pipe, a glowing window, a roof terrace and a ladder into the water. A white island ferry with rounded ends and its wake, a wooden double-ended motor boat with a little cabin, a gaff-rigged old sailing boat with tan sails, kayaks, swimmers with bright caps, gulls. Off the opera floats a sculpture like an iceberg of steel and glass.
@@ -1972,6 +2158,8 @@ The old town looking east-south-east (105 to 115°). The sandstone cathedral wit
 
 [Script](../../tools/scene_ostrava.py) · [research note](research/ostrava.md) · drawn looking south-south-east
 
+**In the foreground.** The [Colours of Ostrava map](https://www.colours.cz/wp-content/uploads/2026/06/CoO_MAIN_MAPA_AREAL_2026.pdf#page=1) shows how events fit among the ironworks. The wheel and ticket booths are imagined on the approach to the furnaces. Keep the rim below Bolt Tower’s spiral.
+
 Dolní Vítkovice looking south-east. Rust-red blast furnaces, hot stoves and pipe bridges, the Bolt Tower with its glazed top, the round Gong hall, the Hlubina headframe, birch trees, the Ostravice river and a tram in front. Behind the ironworks slab estates in rows, the town's spires at the left edge, the big Kunčice steelworks with chimneys and white plumes. Horizon: the Beskydy, Lysá hora with its mast highest, Smrk and Radhošť, dark forest below and pale tops.
 
 **Liberties and open points.** Not checked: outline of the horizon, roofs of bell tower and town hall, shape of Svět techniky, number of chimneys at Kunčice, colour of the trams.
@@ -1979,6 +2167,8 @@ Dolní Vítkovice looking south-east. Rust-red blast furnaces, hot stoves and pi
 ## Oulu (oulu)
 
 [Script](../../tools/scene_oulu.py) · [research note](research/oulu.md) · drawn looking north-west (315°)
+
+**In the foreground.** I borrowed the idea of a festival of light from [Lumo](https://lumo.ouka.fi/en/info/) and moved it to a May evening at [Kauppatori](https://www.ouka.fi/en/guide-event-organizers/market-square-and-toripakka). The shoal of salmon, perch and vendace lanterns is imaginary.
 
 The market square from the south looking north-west. The round bronze policeman, stalls with orange awnings, the brick and wood market hall, red wooden salt warehouses along the water, wooden boats. The white concrete theatre and library on their island, small bridges, the wooded castle island with the little wooden observatory on its ruin, cathedral dome on the right, wooden summer houses in Pikisaari. The paper mill with white steam. Horizon: the flat gulf with skerries, ice floes near the shore, the low line of Hailuoto, spruce forest and turbines. Low, golden light.
 
@@ -2026,6 +2216,8 @@ Prato della Valle looking north-east. The oval canal with its double ring of sta
 
 [Script](../../tools/scene_palma.py) · drawn looking east-north-east
 
+**In the foreground.** A small race of three llaüts comes out of the marina. A high yard, one triangular sail and the small red and yellow pennant carry the silhouette of [Mallorca’s traditional lateen rig](https://www.conselldemallorca.es/es/patrimonio-maritimo/-/asset_publisher/qozajryrNbQX/content/la-vela-latina-ya-es-bien-de-interes-cultural-inmaterial/695139). The rose window has an extra glow at first light, a nod to the cathedral’s [Festival of Light](https://catedraldemallorca.org/en/news/experience-the-festival-of-light/).
+
 **Behind the landmark.** La Seu from the bay, looking east-north-east. The old town climbing behind it, Santa Eulàlia and Sant Francesc, a forest of masts in the marina, windmills on the plain, the wall of the Serra de Tramuntana falling from the left towards the plain, the table of Randa on the right. Bellver and Galatzó lie behind the viewer.
 
 ## Pamplona (pamplona)
@@ -2056,6 +2248,8 @@ Above Piazza Duomo looking south-south-east. The octagonal pink marble baptister
 
 [Script](../../tools/scene_patras.py) · [research note](research/patras.md) · drawn looking north-north-east (30°)
 
+**In the foreground.** The [municipal carnival workshop](https://www.carnivalpatras.gr/en/carnival-workshop/) inspired two imaginary floats. A sun with sixteen rays and a boat with a star for a sail pass the orange trees on Agiou Andreou. The grassy slope below the castle now runs under both sides of the marble stair.
+
 The waterfront looking north-east. The big domed church of St Andrew with its many crosses by the sea, the lighthouse on the mole, an Adriatic ferry, the pier with strollers, arcaded streets climbing to the castle and the Roman odeon on the right. Far up the gulf the Rio-Antirrio Bridge with its four splayed white pylons and fans of cables, lit blue and white at night, small ferries beside it. Horizon: the bare, cut-off pyramids of Varasova and Klokova rising straight from the water on the left, snow on the ranges behind, Panachaiko on the right.
 
 **Liberties and open points.** Moved: Varasova, Klokova, Panachaiko, castle, odeon and Psila Alonia, inwards. Invented: rows of houses, street, square, liveries. Not checked: roofs and entrance side of the cathedral, heights of castle, odeon and pylons, old St Andrew's, outlines of the mountains.
@@ -2077,6 +2271,8 @@ Pécs in the south of Hungary, a town with almost Mediterranean light, looking n
 ## Perugia (perugia)
 
 [Script](../../tools/scene_perugia.py) · [research note](research/perugia.md) · drawn looking south-east (145°)
+
+**In the foreground.** The [five rioni](https://www.perugia1416.com/en/rioni-3/) inspired a row of small standards on alternate spandrels. From the gardens towards town they show an elephant and ivory tower on green, crossed keys on yellow, the winged sword on red, waves and a chain on blue and the sun on white. The hanging and arrangement are imagined.
 
 The medieval aqueduct of Perugia, looking south-east (145°) up to the old town on its hill. In the middle a raised walkway runs on about ten round arches from the foreground towards the walls, a stone parapet on both sides, people strolling on top; houses of warm beige, pink and terracotta plaster and stone lean against the arches, with gardens, laundry, pergolas and stairs between them. Above, the hill town in layers: left (128°) the Etruscan arch, a huge gate between two tapering towers with two round arches one above the other; slightly right (151°) the plain cathedral with its bell tower, farther right (159°) the battlemented Palazzo dei Priori; many tiled roofs, slim campaniles, medieval house towers. In front terraced slopes with olive trees, cypresses, vegetable gardens and a winding road. Horizon: the wide Umbrian valley with fields and villages, and on the left (106°) the broad smooth back of Monte Subasio (1,290 m) with a pale town at its foot.
 
@@ -2106,6 +2302,8 @@ Mikrolimano from above its entrance, looking north-west (300 to 310°). A small 
 
 [Script](../../tools/scene_pitesti.py) · drawn looking north (350°)
 
+**In the foreground.** Carry the flower beds over the Argeș with alternating coral and amber tulip lights. Give the brass band two pairs of taller flowers and pick out the scalloped edges of the market stalls with small hanging bulbs.
+
 Pitești on the river Argeș in Romania during the tulip festival in April, looking north (350°) towards the Carpathians. In front, filling the lower half, the tulips in the park by the river: wide curved beds in red, yellow, white, orange, pink and violet like ribbons, between them paths with visitors, a round fountain with many thin jets that is lit in colours at night, flower stalls with striped awnings, dancers in white folk costume with red embroidery in a ring, a brass band, cherry trees in bloom. Behind the beds the Argeș, dammed to a turquoise lake, reaches from the right into the middle: rowing boats, anglers, a low weir with gates, poplars, a long road bridge. On the left bank the town: left of the middle the princely church of Saint George, the landmark, a long Wallachian church of 1656 with alternating bands of brick and pale plaster, rows of blind arches around it and two round towers with narrow windows and metal roofs; beside it low merchants' houses with red roofs and verandas, a white theatre, apartment blocks of eight to ten storeys in cream and rust with balconies. At the left edge a long ridge with the Trivale oak forest in fresh green and a small white monastery. Right on the far bank apple orchards in white bloom and a car factory with long white halls and a test track with small cars in many colours (no names). Behind it the valley with villages, haystacks and plum orchards on round hills; left behind (moved nearer) the pale monastery church of Curtea de Argeș with its four towers, two of them twisted; then forested foothills, each bluer, and in the middle the long snow-covered wall of the Făgăraș mountains with sharp peaks, very clear in the spring air.
 
 **From left to right.** Trivale oak forest 300° (left edge, on a ridge), monastery of Curtea de Argeș 327° (left, far behind, moved nearer), princely church of Saint George 340° (left of the middle), Făgăraș mountains with Moldoveanu 352° (middle, far behind), lake on the Argeș 0° to 20° (middle and right), car factory 25° (right, behind).
@@ -2119,6 +2317,8 @@ Pitești on the river Argeș in Romania during the tulip festival in April, look
 ## Ploiești (ploiesti)
 
 [Script](../../tools/scene_ploiesti.py) · [research note](research/ploiesti.md) · drawn looking north (350°)
+
+**In the foreground.** Local [flower sellers at open stalls](https://www.observatorulph.ro/administratie/2715268-cum-arata-chioscurile-de-flori-din-bucuresti-la-ploiesti-florile-se-vand-pe-tarabe-sau-pe-jos) inspired a temporary flower arch, strings of bulbs over two bucket carts and the baskets beneath the awnings. The imagined tram loop stays clear of the new displays. The tram has dark glass in daylight and warm windows after sunset.
 
 The Central Market Halls looking north. The long interwar halls with a big blue-tiled dome over the middle and a clock tower, flower stalls, striped awnings and yellow trams in front. The slim 60 m bell tower of St John's cathedral, the white Palace of Culture, the round theatre, chestnuts along the boulevard, slab blocks. Refinery columns with flares and silver tanks at the right and left edges, old wooden oil derricks on the first hills. Horizon: the vineyard slopes of Dealu Mare on the right, the snowy Bucegi with their plateau on the left.
 
@@ -2143,6 +2343,8 @@ The Great Synagogue looking east-north-east. The huge red and yellow brick synag
 ## Porto (porto)
 
 [Script](../../tools/scene_porto.py) · [research note](research/porto.md)
+
+**In the foreground.** The long steering oar and racing sail take their cue from the [rabelo and the São João regatta](https://www.taylor.pt/us/news/the-tale-of-the-rabelo-and-the-rapids). The sail markings are original.
 
 From the Gaia quay looking north. Rabelo boats with wine casks in front, the Douro, the stacked coloured houses of the Ribeira with arcades, washing and tile fronts. Above them the cathedral and the white Episcopal Palace on their rock on the right, São Francisco and the Stock Exchange Palace on the left, the Clérigos tower in the middle, the city hall's tower behind. The upper and lower decks of the Dom Luís I bridge coming in at the right edge. Horizon: terraces of granite houses and pines, the Boavista towers, the hills of Valongo, a strip of the Atlantic to the left. The scene of Gaia shows the opposite side, so the two must match.
 
@@ -2177,6 +2379,8 @@ Sanssouci looking north. The great fountain and its ring of marble statues, the 
 ## Prato (prato)
 
 [Script](../../tools/scene_prato.py) · [research note](research/prato.md) · drawn looking north
+
+**In the foreground.** The old mill, its basin and brick chimney come from the [Museo del Tessuto’s account of its home](https://www.museodeltessuto.it/la-sede/). The seven coloured lengths of wool stretched over the yard are an imagined installation, from a narrow iron hoop to individual posts by the sheds.
 
 Above the Emperor's Castle looking north. The white crenellated Hohenstaufen castle, empty inside, with its eight towers, beside it Santa Maria delle Carceri, a small Greek cross with a green and white marble front and a dome. The Duomo in stripes with Donatello's round outdoor pulpit and its slim bell tower, the battlemented Palazzo Pretorio, city walls, the Bisenzio with bridges on the right, old textile mills with brick chimneys and saw-tooth roofs. Horizon: the dark domes of Monteferrato on the left, the long bare Calvana ridge on the right, the Apennines behind, a Medici villa among cypresses.
 
@@ -2231,6 +2435,8 @@ Above the seafront looking south-south-west (215 to 225°). The Lungomare Falcom
 ## Reggio Emilia (reggioemilia)
 
 [Script](../../tools/scene_reggioemilia.py) · [research note](research/reggioemilia.md) · drawn looking south-west (220°)
+
+**In the foreground.** Four waves of the [AV Mediopadana station](https://www.comune.reggioemilia.it/argomenti/mobilita/tutte-le-informazioni-mobilita/stazione-mediopadana) for each colour of the flag. This imagined night lighting celebrates the [Tricolore anniversary](https://www.comune.reggioemilia.it/novita/comunicati/230-anni-del-tricolore-a-reggio-emilia-un-2027-di-eventi-per-lanniversario-della-bandiera-protagoniste-le-eccellenze-culturali-e-i-luoghi-identitari-della-citta). The daylight view keeps the white steel and two small banners at the entrance. Give the train to Guastalla fresh livery and a pool of light at the halt.
 
 The high-speed station looking south-south-west. The white wave of the station, hundreds of steel portals rising and falling, a red train under it. In front the white bridges over the motorway, one great arch and two with ring-shaped pylons and fans of cables, lorries and cars. Fields with cows, Parmesan dairies, poplars. The city with the domes of the Ghiara basilica, the cathedral's octagonal tower with its Madonna, San Prospero's, the theatre, the old Reggiane works. Horizon: hills with castles, the flat-topped Pietra di Bismantova, the snowy Apennines with Monte Cusna.
 
@@ -2304,9 +2510,17 @@ Over the Baltic looking south on Warnemünde. Surf, a wide white beach with stri
 
 **Liberties and open points.** Moved: the cruise ship to the inner side of its pier, the shipyard crane beside the lighthouse. The Alter Strom runs at a slant, distances are shorter, the station is left out. Invented: ferry and cruise ship, houses, villas, Kurhaus. Not checked: diameter, roof, door and bands of the lighthouse, height and outline of the Teepott, orientation of the hotel, colour and tower side of the church, lights on the moles, colours of cranes and roofs, St Mary's, horizon.
 
+## Rotterdam (rotterdam)
+
+[Script](../../tools/scene_rotterdam.py)
+
+The Erasmusbrug crosses the Nieuwe Maas towards Wilhelminapier. A laden freighter follows the river beyond the ferry and taxi. Leave room for the reflections of the stays.
+
 ## Ruse (ruse)
 
 [Script](../../tools/scene_ruse.py) · drawn looking north-west (320°)
+
+**In the foreground.** The line of restored cars takes its cue from [Ruse’s retro parade](https://www.bta.bg/bg/news/bulgaria/regional-news/oblast-ruse/1141903-blizo-300-uchastnitsi-ot-balgariya-rumaniya-i-sarbiya-se-vklyuchiha-v-parad-na-). I moved a few to Freedom Square for an imagined wedding display. The cars and their liveries are invented.
 
 Ruse, the Bulgarian 'little Vienna' on the Danube, on a warm evening in May, looking north-west (320°) over the main square down to the river. In front, filling the lower half, Freedom Square laid out as a garden: radiating paths of pale stone, beds of red and yellow roses, clipped hedges, round basins with low jets, old limes and chestnuts, benches, people strolling with ice cream, children with balloons in their hands, café terraces with white parasols, a small brass band on a round bandstand, a wedding couple. In the middle the Monument of Liberty, the landmark: a stepped pedestal of pale stone with two bronze lions and reliefs and a tall slender tapering column that carries a bronze woman with a sword. Left of the middle the Profit-Yielding Building, the second landmark: a long neo-baroque theatre in cream and pale yellow with arcades on the ground floor, tall windows and seven pale figures on the roof, the highest in the middle a winged Mercury. Around it streets of two- and three-storey houses from about 1900 in pink, pistachio, ochre and white, Viennese and Art Nouveau, with garlands, masks, corner turrets and zinc domes; the museum in the former palace, the law court, a Catholic church with a pointed tower, an Orthodox church with green domes that lies low in the ground. Behind the roofs the quay with a long white river cruise ship, tugs and a pusher with barges, willow islands; then the Danube, more than a kilometre wide, a shining band across the full width. On the right the Danube Bridge (moved in): a long steel truss bridge with two decks on many piers, its middle span a lift span, pairs of tall stone towers at the ends, a train on it. On the far bank the Romanian town of Giurgiu with a silo, a clock tower and shipyard cranes, then the wide plain of Wallachia with fields, poplars and villages dissolving in haze up to a ruler-flat horizon.
 
@@ -2390,6 +2604,8 @@ Salamanca, looking south (200°) from above the Plaza Mayor. All stone here is g
 
 [Script](../../tools/scene_salerno.py) · drawn looking north-north-west (340°)
 
+**In the foreground.** The fishing boat carries an invented eight-point wind rose, a brick-red hem and a pair of brass lamps. The two-tone points follow the curved sail. The darker stone and small projecting corbels on the keep help separate it from the sky. [Salerno Turismo](https://www.salernoturismo.it/castello-arechi/) describes the castle and its outlying lookout.
+
 Salerno on its gulf, on a bright evening in May, looking north-north-west (340°) from the sea. In front, filling the lower half, the deep blue Tyrrhenian Sea: a wooden fishing boat with a cream lateen sail in the middle of the phone picture, others in white, blue and green with awnings, nets and lamps, a white ferry to Amalfi with its wake, a sailing yacht, kayaks, swimmers at a line of buoys, on the right pontoons with moored boats; then a narrow beach and the long promenade: a double row of palms and old trees, benches, a merry-go-round, stalls with lemons and ice cream, fishing nets drying, children. Behind it the row of seafront palaces, six storeys high, in ochre, rose, cream and brick red with balconies and shutters, at the left end a large modern crescent-shaped building with white columns. On the left on its pier the maritime station: a low, flowing white shell of concrete like an oyster with bands of glass; behind it harbour cranes and a car carrier, and beyond, at the left edge, the beginning of the Amalfi coast: the town of Vietri with a church dome in green and yellow tiles above the sea, cliffs with terraces of lemons, a round watch-tower, the viaducts of road and railway. In the middle the old town climbs the hill: tiled roofs, narrow lanes, arches, a terraced herb garden, a medieval aqueduct with pointed arches; in it the cathedral of Saint Matthew with a large arcaded court and a massive Romanesque bell tower, 56 m, square storeys below and a round top storey with interlaced arches and a small dome. High above on a steep green hill the castle of Arechi, the landmark: long pale grey walls with battlements, a square keep and a small separate watch-tower, cypresses and scrub, 300 m above the sea. Behind it steep limestone mountains: chestnut woods in fresh green, bare grey ridges, deep valleys with villages and a motorway viaduct, on the right the Picentini peaks with the last snow, each layer paler, up to a rose evening sky.
 
 **From left to right.** Vietri with the beginning of the Amalfi coast 291° (left edge), harbour cranes 311° (left), maritime station 327° (left of the middle), castle of Arechi 344° (middle, high on its hill), cathedral bell tower 358° (right of the middle), Picentini mountains 46° (right edge, far, moved in).
@@ -2426,6 +2642,8 @@ From Monte Igueldo looking east. The old funfair's tower at the near left, below
 
 [Script](../../tools/scene_feira.py) · drawn looking south-west (228°)
 
+**In the foreground.** At the [Viagem Medieval](https://www.viagemmedieval.com/wp-content/uploads/2025/07/Ficha-cortejo_real-2025-PT.pdf), two heralds sound their trumpets above the gate. The blue and scarlet chevrons borrow their colours from the joust below and are an invention for the festival. The castle flag stays plain.
+
 Santa Maria da Feira south of Porto on an August evening during the medieval festival, looking south-west (228°). In the middle on a round wooded hill the castle, the landmark: a compact, almost square keep of grey-gold granite whose four corner turrets end in steep pointed cones, with battlements, tall windows and a plain flag, in front of it a lower ring wall with square towers and a gatehouse, at its side a small six-sided baroque chapel. It must stand large and be lit warmly at night. On the slope oaks, camellias, an old stone stair, banners. On the meadow in front the festival fills the lower half: a jousting ground with a wooden barrier and two knights on horses in red and blue cloths at full gallop, stands with spectators, rows of pointed tents with plain coloured pennants, a blacksmith's fire, bread ovens and spits with thin smoke, drummers, a wooden siege tower and a trebuchet, a procession of women in white dresses with tall loaves shaped like castles on their heads, torches at dusk. Right the town: white houses with granite corners and red roofs, the parish church of a former convent with a front of two low towers above a wide double stair with a fountain. Behind the castle hill the country falls to the sea: cork yards with stacks of bark, eucalyptus and pine woods, villages with churches, a viaduct, the wide lagoon of Aveiro with painted boats as pale bands, dunes, and the bright Atlantic with a ship under the evening sun.
 
 **From left to right.** Lagoon of Aveiro 215° (far behind, left), castle 221° (middle, on its wooded hill), Atlantic 230° to 260° (behind), parish church with its wide stair 246° (right).
@@ -2440,6 +2658,8 @@ Santa Maria da Feira south of Porto on an August evening during the medieval fes
 
 [Script](../../tools/scene_santander.py) · [research note](research/santander.md) · drawn looking south-west (234°)
 
+**In the foreground.** Little white and red pennants stream from the dinghies on both legs of the course. Keep the diagonal, checked and barred spinnakers distinct, give the buoys red lights and light the folded canvas of the three ships on cradles near the shore.
+
 La Magdalena looking south-west. The headland with its pines, the English-looking royal palace with stone walls, slate roofs and two octagonal towers, cliffs, a small lighthouse rock with waves in front. On the right the beaches of El Sardinero and the white casino, on the left the bay with a ferry, sailing dinghies and the long sand spit of El Puntal. The city along the water: the twin rounded volumes of the Centro Botín on stilts, the cathedral, the arched bank building, glazed bays, green hills with houses. Horizon: Peña Cabarga with its tower, the snowy Cantabrian range, the Picos de Europa far right.
 
 **Liberties and open points.** Moved: Peña Cabarga 30°, El Sardinero 14°, El Puntal 7°. The palace is turned by 12° to show its north front, Puertochico stands for Pereda's south fronts. Invented: layout of the front, cliff walk, lookout.
@@ -2447,6 +2667,8 @@ La Magdalena looking south-west. The headland with its pines, the English-lookin
 ## Seixal (seixal)
 
 [Script](../../tools/scene_seixal.py) · [research note](research/seixal.md) · drawn looking north-north-west (337°)
+
+**In the foreground.** Three K4 crews training in the bay take their cue from [the canoe club at Amora](https://www.cm-seixal.pt/nautical-recreation/nautical-services). They pass the jetty at Arrentela below the [two historic boats](https://www.cm-seixal.pt/rota-barcos-do-tejo/rota-barcos-do-tejo). Small splashes follow the paddle blades, while the white sail of Baía do Seixal catches a lamp after sunset.
 
 Over the bay looking north-north-west. Painted Tagus sailing barges with rust-red and white sails, flats at low tide, the waterfront of old Seixal with its coloured houses, church and boatyards, the white tide mill of Corroios with its arches, flamingos. The disused blast furnace on the right, Barreiro's mills. Across the wide Tagus Lisbon on its hills: the castle, São Vicente's dome, the river front, the red bridge with Cristo Rei on the left, the long Vasco da Gama bridge on the right. Horizon: Lisbon's ridges, Monsanto, the Sintra range at the far left.
 
@@ -2470,7 +2692,15 @@ Setúbal south of Lisbon, where the river Sado meets the Atlantic, looking west 
 
 [Script](../../tools/scene_seville.py) · drawn looking east
 
+**In the foreground.** Bring a little of the [Feria de Abril’s paper lanterns](https://tic.visitasevilla.es/vsev/Web_php/imatges/guias/2190962669aca09f02961753986.pdf#page=2) to the Plaza de España. Two swags hang on each parapet and smaller lanterns sit on the thwarts of the skiffs. Courses round the canal and upper galleries meet on radial joints.
+
 **Behind the landmark.** The scene looks east: El Porvenir and Nervión with its stadium and blocks, the long back of Los Alcores, the blue Sierra Sur. Palm and orange canopies with white houses between. Behind the viewer and so out of the picture: the cathedral with the Giralda, the Torre del Oro, the round Torre Sevilla, the Alamillo bridge, the Aljarafe ridge.
+
+## Sintra (sintra)
+
+[Script](../../tools/scene_sintra.py)
+
+The terraces of Pena overlook the Serra. This view brings the [Vale dos Lagos and its bird shelters](https://www.parquesdesintra.pt/pt/parques-monumentos/parque-e-palacio-nacional-da-pena/recantos/vale-lagos-fonte-passarinhos/) up towards the palace. The twin-tower shelter and swans are composed for the phone frame. Keep the live water mask.
 
 ## Sofia (sofia)
 
@@ -2485,6 +2715,8 @@ Setúbal south of Lisbon, where the river Sado meets the Atlantic, looking west 
 ## Solingen (solingen)
 
 [Script](../../tools/scene_solingen.py) · [research note](research/solingen.md) · drawn looking north (350°)
+
+**In the foreground.** A [steam excursion on the Müngsten bridge](https://www.rga.de/lokales/remscheid/dampfzug-faehrt-durchs-bergische-staedtedreieck-6B252D6EF5CCE6ADEBAE3B6F3B.html) suggested the black tank engine with three red driving axles. Give it a dining car with a cream band, three green coaches and white steam blowing back over the train. Amber uplights bring out the curve of the lower chord.
 
 The Müngsten Bridge over the wooded gorge of the Wupper, looking north (350°) from the slope on the south side. One steel lattice arch of 170 m in the middle carries the level railway deck 107 m above the river; tall lattice trestle piers in pairs stand on the slopes left and right and get shorter towards the rims (465 m long in all), a red and white regional train on the deck. Steep slopes of mixed forest in many greens with slate outcrops. The Wupper winds below the arch over a low weir. In front the bridge park: broad steps down to the water by a flat pavilion of rusty steel and glass, meadows with curved paths, the small suspended ferry on its cables across the river below the bridge, a playground, picnics; slate-clad and half-timbered Bergisch houses with green shutters and white window frames, and an old grinding cottage with a water wheel. Behind and through the arch farther wooded ridges, each paler: on the left the Solingen approach with Schaberg station (332°), far right Remscheid on its hill (48°) with the tower of its town hall and a water tower. Horizon: the long ridges of the Bergisches Land, a few wind turbines, a mast.
 
@@ -2516,6 +2748,8 @@ Split from the harbour, looking north-north-east (25°). In the middle the campa
 
 [Script](../../tools/scene_starazagora.py) · drawn looking south (175°)
 
+**In the foreground.** [Music Evenings in the Ancient Forum](https://visitstarazagora.bg/en/places/zabelejitelnosti) suggested an outdoor opera. The set is imagined. A painted sun marks the soloist’s place in the dancers’ semicircle. Crimson standards, bronze lanterns and five paths of lights lead the eye up the auditorium. Raised seams pick out the curve of the lead dome behind it.
+
 Stara Zagora in the plain of Thrace in Bulgaria, the city of the lime trees, looking south (175°) on a June evening. In front, filling the lower half, the Roman forum of Augusta Traiana: a half-round theatre with white stone benches in rising rows full of spectators, on its stage an opera performance with a choir in red and gold, an orchestra with a harp and lights on poles; beside it the paved square with marble slabs, rows of white columns, bases of statues and a ruined gateway of brick and stone, poppies and grass in the joints, beds of roses and lavender. Around it large round lime trees in pale yellow bloom. Behind the theatre the perfectly straight avenues of the city run away from the viewer like a chessboard, between five- and eight-storey houses in cream, salmon and grey with red roofs and balconies; a white opera house with a columned front, an old mosque with one wide lead dome, an Orthodox church with a bell tower, fountains, a park with a small lake on the left. Right on a hill outside the town (moved nearer) the monument to the defenders of 1877: a tall slender concrete shape like a waving flag, about 50 m high, with a row of soldiers' figures at its foot and a wide flight of steps. Behind the town the plain in long stripes: sunflowers in yellow, wheat, lavender in violet, rose fields in pink, villages with red roofs, a railway with a train, small round burial mounds with a single tree; left far off the tall chimneys and cooling towers of a power station with thin steam. Behind them low hills, then the long blue ridges of Sakar and the Rhodopes as the last layers.
 
 **From left to right.** Power stations of the Maritsa basin 140° (left, far behind), Roman theatre and forum (middle, in front), opera house 170° (middle), monument of 1877 like a waving flag 240° (right, on a hill, moved in).
@@ -2540,11 +2774,15 @@ Above Gamle Stavanger looking east (75 to 85°). White wooden houses in rows wit
 
 [Script](../../tools/scene_stockholm.py)
 
+**In the foreground.** Take the spinnaker colours from the ensigns and echo the gold in the old town. The blue cruiser, broad reaching between the ferries, remembers the [years when Gotland Runt started by Skeppsholmen](https://www.ksss.se/nyheter/nyheter/2020/gotland-runt-installt/). Keep a gap between the racing hull and the masts of af Chapman.
+
 **Behind the landmark.** Skeppsbron seen from the water, looking west to south-west. Storkyrkan's tower and the Royal Palace to the right, the German Church's green spire, the openwork iron spire of Riddarholmen Church, City Hall's square brick tower with three gold crowns on Kungsholmen, the arch of Västerbron. To the left Slussen, the Katarina lift, the cliffs of Södermalm with the dome of Katarina Church, Högalid Church's twin towers, the white Globe farther south. Water of Riddarfjärden between them. Low, dark spruce ridges behind.
 
 ## Strasbourg (strasbourg)
 
 [Script](../../tools/scene_strasbourg.py) · [research note](research/strasbourg.md)
+
+**In the foreground.** [The Alsatian joust](https://www.ffjsn.fr/methodes/alsacienne/) puts the two challengers on platforms at the stern, with four rowers lifting their oars as the boats pass. I borrowed red and blue from [a Strasbourg versus Zurich tournament](https://www.dna.fr/edition-de-strasbourg/2016/07/18/chevaliers-des-flots), moved the boats to the covered bridges and lit the arches from below.
 
 **Front.** The covered bridges and the cathedral from the roof terrace of the old weir. On the terrace at the lower edge people at the railing, telescopes, benches, a painter at an easel, flower beds and a small kiosk. On the basin two or three long glass-roofed excursion boats with wakes, two moored barges with wooden decks, flower pots and bicycles, one of them a café, a rowing four, kayaks, a small island of reeds with a stork, swans, a punt with an angler. On the left quay a market with striped awnings, a carousel, café tables under light planes; a stork's nest on a chimney.
 
@@ -2562,6 +2800,8 @@ Above Gamle Stavanger looking east (75 to 85°). White wooden houses in rows wit
 
 [Script](../../tools/scene_sundsvall.py) · [research note](research/sundsvall.md) · drawn looking south-east (135°)
 
+**In the foreground.** [Drakparaden](https://www.drakparaden.se/about) brings painted dragons to Stora torget and the city streets. The two winged dragons, their colours and the perch on Storbron are invented. The parapets are capped on both sides. The small lamps show up in the water through the white railing of the footbridge.
+
 From Norra Berget looking south-east (130 to 140°). Old timber houses of the open-air museum, a wooden lookout tower and pines in front. Below them the Stone City of the 1890s: a grid of palaces with turrets, copper spires, bay windows and pale yellow, red and grey fronts round the big square with its statue and the broad esplanade with trees and fountains, the red-brick church of Gustav Adolf with its tall spire, the little river with footbridges, the guest harbour. The bay with a timber ship and yachts and the long motorway bridge with its low slender arches crossing it in a gentle curve. On the left the paper mill with white steam and the bridge to the island of Alnön, on the right the Södra Berget with ski slopes, hotel and mast. Horizon: forest hill behind forest hill, the Gulf of Bothnia.
 
 **From the research note.** The motorway bridge is a continuous girder of eleven spans, not a row of arches. The paper mill stands far left, the church right.
@@ -2569,6 +2809,8 @@ From Norra Berget looking south-east (130 to 140°). Old timber houses of the op
 ## Szczecin (szczecin)
 
 [Script](../../tools/scene_szczecin.py) · drawn looking west
+
+**In the foreground.** The riverfront is dressed for a [Tall Ships celebration](https://sailtraininginternational.org/sailtraining/news/stunning-szczecin-comes-to-life-for-a-final-parade-and-prizes/). The signal flags run up from the bowsprit, over all three mastheads and down to the stern. A line of lights traces the same curve at night.
 
 **Behind the landmark.** Wały Chrobrego looking west. The Dukes' Castle with green-topped towers to the left, St James's cathedral spire, the white peaks of the Philharmonic, the Pazim tower, star-shaped avenues with trees, shipyard cranes to the north, the wooded Arkona hills and turbines.
 
@@ -2579,6 +2821,8 @@ From Norra Berget looking south-east (130 to 140°). Old timber houses of the op
 ## Szeged (szeged)
 
 [Script](../../tools/scene_szeged.py) · [research note](research/szeged.md) · drawn looking west-south-west (245°)
+
+**In the foreground.** A [dragon boat race on the Tisza](https://sarkanyhajozas.hu/uploads/sarkanyhajo_5f33cd53c354f.pdf) inspired the crew passing the strand. Eight pairs in time, a drummer facing aft and a sweep at the stern. The gold dragon and the two lanterns are inventions for the miniature.
 
 Szeged from the left bank of the Tisza, looking west-south-west (245°). In the middle the Votive Church of dark red brick with pale stone bands, seen from behind: the choir and a large dome in front, beyond it the two matching 81 m towers, each with a clock below a pointed spire. Just left in front of it (243°) the Downtown Bridge, a low steel bridge with flat arches on stone piers, crossing from the near bank. Right along the waterfront the pale museum with columns and a broad stair (273°), farther inland the tall dome of the synagogue with its lantern (280°). The old town between: plaster houses in yellow and cream, tiled roofs, plane trees, a stone embankment with steps and moored ships. The lower half: the wide brown-green Tisza with an excursion boat, kayaks and swans, and on the near side the bathing beach of Újszeged with sand, parasols, changing huts, big willows and poplars, a terrace with kettles of fish soup and strings of red paprika. Behind the town flat plain: rows of poplars, fields, farmsteads with draw wells and a few far church towers, paler and paler.
 
@@ -2601,6 +2845,8 @@ Szeged from the left bank of the Tisza, looking west-south-west (245°). In the 
 ## Tampere (tampere)
 
 [Script](../../tools/scene_tampere.py) · [research note](research/tampere.md) · drawn looking north-north-west (340°)
+
+**In the foreground.** Four horses in different strides trace the [Valoviikot lights](https://yle.fi/a/3-7700817) over the tram. Warm light catches the six arch soffits. The two drops of the rapids have separate curves, spray and bands of breaking foam.
 
 Tammerkoski looking north-north-west. White water over the dam between the red brick mills of Finlayson, Tampella and Frenckell with their tall chimneys, footbridges, the river terraces and birches. The Satakunta bridge, wooden Pispala houses on the ridge to the left, Tampere Cathedral's granite spires on the right, Näsinneula tower with the fun-park rides at the lake. Horizon: Lake Näsijärvi with wooded islands and headlands, one behind the other, a long summer sunset.
 
@@ -2652,6 +2898,8 @@ The Piushaven looking west. Old barges and tugs along brick quays, the swing or 
 
 [Script](../../tools/scene_timisoara.py) · [research note](research/timisoara.md) · drawn looking south-south-west (197°)
 
+**In the foreground.** [The first Timfloralis programme](https://www.timisoarastiri.ro/festivalul-florilor-din-timisoara-timfloralis-la-prima-editie-vezi-programul-complet/) describes flower gates in town. Here two avenues of roses, marigolds and white blooms lead past the fish fountain towards the cathedral. They are an interpretation of the festival.
+
 Victory Square from above the Opera looking south-south-west. Long flower beds, the fish fountain and the wolf column between two rows of Secession palaces, the Orthodox cathedral at the far end with its cluster of eleven spires roofed in green and red glazed tiles. Behind it the Bega canal with weeping willows, bridges and a rowing boat, the parks along it, the twin spires of the Iosefin church, the Fabric synagogue's dome or the water tower at the sides, blocks further out. Horizon: the flat Banat plain with fields in strips, the low Vršac hills faint in the south.
 
 **Liberties and open points.** Moved: bridges, churches, water tower, castle and the hills of Vršac. The square is a funnel, the canal wider than it is. Not checked: number of towers on the cathedral (drawn with 9 and 4 turrets, most sources say 11), fronts, colours, roof terraces, blocks of the 1960s, bridges, trams.
@@ -2660,6 +2908,8 @@ Victory Square from above the Opera looking south-south-west. Long flower beds, 
 
 [Script](../../tools/scene_torun.py) · [research note](research/torun.md) · drawn looking north (11°)
 
+**In the foreground.** The city’s [Wianki celebrations](https://torun.pl/pl/print/node/67702?entity_type=node) suggested the line of candlelit wreaths floating past the timber raft. The raft’s lantern, the evening procession on the river and their arrangement are imagined. The dark fingers and gold cuff make the single hand of the [raftsmen’s clock](https://toruntour.pl/4771/digitus-dei-torun) easier to see against its pale dial.
+
 Across the Vistula looking north-north-east. The broad river with sandbanks and a wooden raft in front. The brick Gothic front of the old town: city wall with the Monastery, Sailors' and Bridge gates, the leaning tower, the cathedral's massive tower and nave, the square town hall tower, St Mary's long roof with its three turrets, St James's behind, the ruins of the Teutonic castle on the right. The long steel truss road bridge on the left, the railway bridge on the right. Granaries, gingerbread gables, a planetarium's round tower. Horizon: pine forest on dunes, wind turbines, the Drwęca's mouth.
 
 **Liberties and open points.** Invented: livery of the trams, towers of the railway bridge, public buildings left of the old town, colours of the houses. Not checked: direction and outline of the road bridge, top of the cathedral's tower, clock face, chapels, which way the Leaning Tower leans, shapes of gates and castle, heights of the other churches, turbines, dunes.
@@ -2667,6 +2917,8 @@ Across the Vistula looking north-north-east. The broad river with sandbanks and 
 ## Toulon (toulon)
 
 [Script](../../tools/scene_toulon.py) · [research note](research/toulon.md) · drawn looking north (10°)
+
+**In the foreground.** The [limestone and forests of Mont Faron](https://toulon.fr/sites/new.toulon.fr/files/rapport_de_presentation_tome_4_ms8_-_28.09.23.pdf#page=46) break into irregular ledges, with clusters of umbrella-shaped pines on the spurs. Two red cabins and a tricolour pick out the summit. Lights from the boats reflect on the Petite Rade.
 
 Over the harbour looking north. Sailing boats and red-and-white ferries, the palm-lined quay with café awnings and the bronze Genius of Navigation pointing out to sea, the old town with the cathedral, the opera, a market street. On the left the naval base with grey frigates, a carrier and cranes, on the right the Mayol stadium and a yellow Corsica ferry. Above the roofs the bare limestone wall of Mont Faron with its red cable car and forts. Horizon: Mont Caume on the left, the cliff of Coudon on the right, maquis and umbrella pines.
 
@@ -2682,6 +2934,8 @@ Over the harbour looking north. Sailing boats and red-and-white ferries, the pal
 
 [Script](../../tools/scene_tours.py) · drawn looking south-south-east (158°)
 
+**In the foreground.** The [city museums’ guide to the arms of Tours](https://musees.tours.fr/app/uploads/2025/02/Explorateurs-A5-2025-v2-finale_compressed.pdf#page=31) provided the three silver towers on red and three golden fleurs-de-lis on blue. The painted shield follows the curve of the barge sail. At night, small lights mark the rig and burners light the two balloons.
+
 Tours on the Loire on a warm evening in June, looking south-south-east (158°) from the northern bank. In front, filling the lower half, the broad shallow river with pale sandbanks, green islets with willows, herons and terns, slow swirls and stranded tree trunks: traditional flat wooden Loire barges, a large one with a square white sail and a long rudder in the middle of the phone picture, a cabin boat with smoke from its stove, canoes, anglers up to their knees; on the near bank an open-air dance café under poplars with coloured bulbs, little tables, dancers, an accordion player, wine barrels. In the middle the stone bridge of the 18th century leads away to the town: many flat arches of pale stone with pointed piers, a silver tram on it, walkers. Left of the middle the cathedral of Saint Gatien, the landmark: a west front of white tufa like lace with two towers about 70 m high whose tops are small domed Renaissance lanterns, a long nave with flying buttresses and a blue slate roof; near it by the river two round towers of the old castle with conical slate roofs, and plane trees along the quay. Right of the middle the massive square Charlemagne tower and beside it the basilica of Saint Martin of pale stone with a big dome carrying a bronze statue; right in front of them the old quarter with half-timbered houses and steep slate gables around a square full of café tables. At the left edge a slim suspension footbridge. Behind the centre white town houses with grey-blue slate roofs and dormers, the railway station with its two great glass arches, the town hall with a small belfry; then the river Cher with a second line of trees, vineyards and low hills, white cliffs with cave houses and wine cellars (moved in from the left), a Renaissance château with square formal gardens (moved in from the right), a square keep on a hill, two hot-air balloons in the evening sky and a wide flat horizon in pale blue.
 
 **From left to right.** Suspension footbridge 115° (left edge), cathedral of Saint Gatien 132° (left of the middle), castle towers by the river 135° (just right of it, lower), Wilson bridge 161° (middle, leading away), Charlemagne tower 179° and basilica of Saint Martin 182° (right of the middle), old quarter with half-timbered houses 187° (right).
@@ -2695,6 +2949,8 @@ Tours on the Loire on a warm evening in June, looking south-south-east (158°) f
 ## Trieste (trieste)
 
 [Script](../../tools/scene_trieste.py) · [research note](research/trieste.md) · drawn looking east-south-east (123°)
+
+**In the foreground.** [Barcolana by Night](https://www.barcolana.it/it/in-mare/barcolana-by-night) suggested the deck lights washing across the sails, masthead vanes, race pennants and low blue lights on the Molo Audace. On the left the quay meets the exact edges of the Canal Grande under the bridge.
 
 Over the gulf looking south-east. The Molo Audace and Piazza Unità open to the sea: the town hall with its clock tower and bronze ringers at the end, the Government Palace with gold mosaic left, the Lloyd palace right. The Canal Grande with small boats, the blue domes of San Spiridione and the portico of Sant'Antonio on the left. San Giusto's hill with cathedral and castle on the right, the Roman theatre below, the Victory lighthouse at the left edge. Horizon: the white edge of the Karst with pines and the obelisk, the triangular temple of Monte Grisa, Istria running out into the sea on the right.
 
@@ -2729,6 +2985,8 @@ Above the harbour on the island, looking east-south-east (115 to 125°). In fron
 ## Turku (turku)
 
 [Script](../../tools/scene_turku.py) · [research note](research/turku.md) · drawn looking south-west (225°)
+
+**In the foreground.** Three folded swans float off the bank of the Aura. Warm lanterns trace the path below the cathedral. This imaginary summer display takes its cue from Turku’s winter [Path of Light](https://www.turku.fi/en/current-news/path-light-lights-turku-over-finlands-independence-day-weekend). The rolled seams on the roofs are lower and face up on both slopes.
 
 Above the cathedral looking south-west down the Aura. The heavy brick cathedral with its tall tower in front among limes, the river with bridges, linden quays and restaurant boats running away from the viewer. The library, the Orthodox church's green dome, the Art Museum on its hill, the observatory on Vartiovuori on the left, the little yellow Föri ferry, the white full-rigger Suomen Joutsen, the Kakola hill on the right and Turku Castle by the harbour with a ferry to Stockholm. Horizon: the archipelago, one wooded skerry behind the other, sounds shining between.
 
@@ -2778,6 +3036,8 @@ From the east bank of the Fyris looking south-west. The river with stone quays, 
 
 [Script](../../tools/scene_valencia.py) · drawn looking north-west
 
+**In the foreground.** The [City of Arts and Sciences](https://cac.es/actividades-lagos/) rents transparent kayaks. Four little crews leave the reflection of the Hemisfèric open, with ripples at the ends of their blades. Both sections of each screen now turn on one hinge pin.
+
 **Behind the landmark.** Hemisfèric looking west to north-west. The Palau de les Arts helmet larger, the science museum's ribs, towers along the Turia gardens, the Miguelete and Santa Catalina, the blue-tiled domes of the old town, the saw-tooth Serra Calderona.
 
 ## Valladolid (valladolid)
@@ -2807,6 +3067,8 @@ The church village looking north. The grey stone church of St Lawrence with its 
 ## Västerås (vasteras)
 
 [Script](../../tools/scene_vasteras.py) · [research note](research/vasteras.md) · drawn looking north-north-west (335°)
+
+**In the foreground.** The little red cabin on the water takes its cue from [Utter Inn on Lake Mälaren](https://visitsweden.com/what-to-do/nature-outdoors/top-lake-vacations/?what_to_do=4190). Its tiny midsummer pole, two leafy wreaths, flower boxes and the steamer’s matching decorations are an imagined celebration.
 
 The old steam power plant of Västerås on Lake Mälaren, looking north-north-west (335°) from over the water. In the middle a tall massive red-brick industrial block, eighteen floors high (62 m), crowned by four chimney pipes in a row, lower halls beside it, now a hotel, a school and baths with the colourful water park on its left (332°). To the left the harbour front with red-brick housing, the station (299°), the castle, a squat pale block by the river (288°), and the cathedral with its tall slender copper spire (304°). In front the lake: a large marina with sailing boats, wooden jetties, a white passenger steamer, islets with pines and smooth rocks, small red cottages with white corners and jetties, one of them on a raft, kayaks, bathers. Behind the shore birch and pine woods, town houses, a glass office tower. Horizon: flat wooded Swedish lake country, a water tower, wind turbines, open lake with more islands.
 
@@ -2841,6 +3103,8 @@ Ponte Pietra looking north-east. Rooftops and altane near the cathedral with its
 ## Vigo (vigo)
 
 [Script](../../tools/scene_vigo.py) · [research note](research/vigo.md)
+
+**In the foreground.** A [tilted gnomon and an uneven fan of hours](https://www.vigoe.es/vigo/mas-vigo/historias-de-los-viejos-relojes-de-vigo/) pick out the [sundial on the right of Santa María](https://www.turismodevigo.org/es/node/682). Its dial is turned forward here and the markings are decorative. The four [oyster stands from Rúa Pescadería](https://www.turismodevigo.org/es/las-ostras) move up to the square with invented green and blue awnings.
 
 From above the old town looking west-south-west down the ría. Granite old town stepping down to the port, the co-cathedral's two low towers, arcaded Berbés with fishing boats, port cranes, a cruise ship and the yacht club. The green Castro hill with its fort on the left. Rows of mussel rafts on the water, the Morrazo peninsula with Cangas on the right. Horizon: the three Cíes islands across the mouth of the ría, the sun going down beside them.
 
@@ -2878,6 +3142,8 @@ Vila Nova de Famalicão in the green Minho country of Portugal, looking north (5
 
 [Script](../../tools/scene_gaia.py) · [research note](research/gaia.md) · drawn looking south-east
 
+**In the foreground.** An imagined [São João](https://visitporto.travel/pt-PT/poi/660590da43ba490001ad5645) evening. Each lantern hangs on a wire between existing lamps along the cais. Lights trace the Luís I arch and passengers ride the yellow Line D train. Adjoining clay tiles replace the intersecting ribs that made the wine lodges’ roofs nearly brown in the model.
+
 **Behind the landmark.** Serra do Pilar. The upper deck of Dom Luís I, the port lodges' roofs, apartment blocks along the avenue, Monte da Virgem's TV tower, the upstream bridges (Infante, Maria Pia's iron arch, São João), the hills towards Valongo. Downstream, if in view: Arrábida's arch, Afurada and the Atlantic.
 
 **Front.** Looking south-east over the Douro from Porto's side. Along the lower edge the edge of the Ribeira quay: granite setts, iron rings, restaurant tables under white and dark red parasols, people, lamps, steps down to the water, a few rowing boats on a slip. On the water two or three rabelos of different size (one with a filled, plain cream sail and stacked port casks, one moored with its sail furled), one long rabelo with benches and an awning full of visitors with its wake, a small river cruiser, a rowing eight, two kayaks, a fisherman standing in a small boat, cormorants with spread wings on a post, gulls. No names on the sails.
@@ -2898,6 +3164,8 @@ The Gratte-Ciel looking south-south-west (200 to 210°). Two white towers of the
 
 [Script](../../tools/scene_vilnius.py) · drawn looking east (100°)
 
+**In the foreground.** The folk dances and costumes of [Skamba skamba kankliai](https://vilnius.lt/naujienos/folkloro-festivalis-puoseleja-vertybes-ateities-kartoms) suggested two rings of dancers on Cathedral Square. The spacing, costumes and coincidence with two balloons above the palace are invented. The light on the near balloon fades from its mouth towards the crown.
+
 **Behind the landmark.** The Cathedral and Gediminas Hill (east-north-east). Right behind the hill the wooded Hill of Three Crosses with its white monument, on its right the red Gothic St Anne's and the Bernardine church, Užupis with its roofs and the little river, further out St Peter and Paul's white twin towers at Antakalnis, more baroque towers over the old town on the right. On the left the Neris with its bridge and embankment. Then pine-covered hills in two or three planes with tower blocks between them.
 
 **Liberties and open points.** Moved: St Peter and Paul, the Orthodox cathedral and the Missionaries. Not checked: colours and caps of the churches, roof of the Palace of Sports, hills.
@@ -2914,6 +3182,8 @@ Plaza de la Virgen Blanca looking north. The sloping square with the battle monu
 
 [Script](../../tools/scene_volos.py) · drawn looking north-east (42°)
 
+**In the foreground.** The ship’s half-lit hull hid the fifty oars at night. Bronze oar ports follow the shafts through the curved planks, the rowers grasp each shaft with both hands and a row of sun shields sits between them. Deck braziers and a wash across the fabric pick out the ram’s horns after sunset. This is a theatrical lighting treatment.
+
 Volos in Thessaly, the harbour from which Jason is said to have set out, looking north-east (42°) from the Pagasetic Gulf. In front, filling the lower half, the blue bay with the Argo as the main thing: a slender ancient galley of timber with a ram and a high curved stern, twenty-five oars on each side in even strokes, rowers in white, a mast with a square cream sail with a plain red ornament (no letters), an eye painted on the bow. Around her fishing caiques in white, blue and orange with nets, a white ferry to the islands at the quay, sailing yachts, dinghies, swimmers at a pier, dolphins. In the middle the long waterfront: palms and benches, taverns with blue chairs, a row of white and cream houses, the long neoclassical university building, a former tobacco warehouse in yellow with red tiles; on the left the railway station with a small steam train with wooden carriages and the old brickworks with its tall chimney; on the right at the water the church of Saints Constantine and Helen in pale stone with a dome and a tall separate bell tower. Behind it the city with five- to seven-storey white houses with balconies and awnings, climbing towards the mountain. Then Mount Pelion: green slopes with olive groves, plane trees and chestnut woods in deep folds, on them the white villages: in the middle high up Makrinitsa like a balcony with tall houses with slate roofs and projecting upper floors, right of it Portaria; at the right edge the pine-covered Goritsa hill; ridge behind ridge up to the broad summit with a little snow. At the left edge far behind the golden plain of Thessaly with the regular cone of Ossa and the massif of Olympus (moved in) in the haze.
 
 **From left to right.** Ossa and Olympus 332° (left edge, far behind, moved in), railway station 0° (left), university building on the waterfront 38° (middle), Makrinitsa 39° (middle, high on the mountain), Portaria 54° (right of the middle, on the slope), church of Saint Constantine 71° (right, at the water), Goritsa hill 90° (right edge).
@@ -2927,6 +3197,8 @@ Volos in Thessaly, the harbour from which Jason is said to have set out, looking
 ## Warsaw (warsaw)
 
 [Script](../../tools/scene_warsaw.py) · drawn looking south-west
+
+**In the square.** A grey horse and a dorożka stand near the column. The idea came from a [photograph of Castle Square in the Warsaw archives](https://warszawa.ap.gov.pl/wp-content/uploads/2022/03/2_warszawiakow_portret_katalog.pdf#page=43). The carriage, passengers and their place in the modern square are invented.
 
 **Behind the landmark.** Castle Square looking south to south-west. Palace of Culture, Varso Tower (tallest in the EU), Warsaw Spire, Złota 44's curved sail, St Anne's bell tower on Krakowskie Przedmieście. Left, below the escarpment: the Vistula, the single pylon of Świętokrzyski bridge, the red and white crown of the National Stadium, Praga with St Florian's twin spires. Forest-edged plain.
 
@@ -2950,9 +3222,23 @@ Wolfsburg on the Mittelland Canal, a town founded in 1938 around a car factory, 
 
 **Light and water.** The evening sun stands on the left. Live water. **Look different from** Braunschweig and Gelsenkirchen.
 
+## Wrocław (wroclaw)
+
+[Script](../../tools/scene_wroclaw.py)
+
+[The Midsummer Fair](https://www.wroclaw.pl/go/wydarzenia/rozrywka/1409889-jarmark-swietojanski-2026) brings flower sellers to the Rynek. Little timber huts, carts and painted awnings leave a view down the aisle to the town hall. The wreaths and ribbons between lanterns are invented.
+
+## Wuppertal (wuppertal)
+
+[Script](../../tools/scene_wuppertal.py)
+
+[The railway’s account of the Tuffi stone](https://schwebebahn.de/neuigkeiten/der-schwebebahn-jahresrueckblick-2021) suggested a little carved elephant between the piers. The sculpture, ripples and warm spotlight are drawn for this bend of the Wupper. Banners hang from the opera house.
+
 ## Würzburg (wurzburg)
 
 [Script](../../tools/scene_wurzburg.py) · drawn looking south-south-east (167°)
+
+**In the foreground.** Thirteen copper book spines echo the [Literaturbalkon on the Stein-Wein-Pfad](https://www.wuerzburger-steinweinpfad.de/steinweinpfad/terroir-f/index.html), moved lower on the hill and reimagined without portraits. Small groups of leaves turn rust red and a harvest wreath hangs over the table. Seated passengers and a pantograph give the regional train a sharper silhouette.
 
 Würzburg on the Main at the grape harvest in late September, looking south (167°) from the steep vineyard called Stein. In front, filling the lower half, the vineyard: straight rows of vines running down towards the river, leaves from green to golden yellow, dry stone walls of pale shell limestone, a winegrower's hut of stone with a small loggia, pickers with baskets and crates, a narrow tractor, in the middle of the phone picture a table with a white cloth, flat round-bellied green bottles and glasses with a merry company, roses at the ends of the rows, a path with walkers. At its foot the railway with a short train and the grey-green river, which comes towards us from the town: a cargo barge, a white excursion boat, rowers, on the quay a baroque stone crane with two arms. In the middle the Old Main Bridge: long, of pale stone, with arches on pointed piers and big stone saints on its parapets, full of people. Right of the middle the fortress of Marienberg, the landmark: on a hill with vines on its flank, a broad castle with many wings in pale ochre and white under red-brown roofs, strong corner towers, a round keep in the court, bastions below; under it by the river the Romanesque church of Saint Burkard. Left of the bridge the old town with red tiled roofs: the cathedral of Saint Kilian, long, Romanesque, with two slim west towers and two east towers with pointed roofs; beside it the dome of the Neumünster; on the market the Chapel of Our Lady, late Gothic, white and red with a slender openwork spire; the town hall tower. At the left edge the Residence: a very wide baroque palace of yellow sandstone with gardens. At the right edge behind on a wooded slope the Käppele, a small pilgrims' church with onion domes above a stair with chapels. Behind it the valley winds on between vineyards and woods, villages with pointed church towers, a motorway viaduct, the plateau with fields and wind turbines, paler and paler up to a calm horizon.
 
@@ -2998,6 +3284,8 @@ The water tower in Zabrze, looking south-west (215°). In the middle the water t
 
 [Script](../../tools/scene_zaragoza.py) · drawn looking south (180°)
 
+**In the foreground.** The [Museo de los Faroles](https://www.zaragoza.es/sede/portal/turismo/post/museo-de-los-faroles) describes Zaragoza’s Rosario de Cristal street procession. A [local report on the restoration of its caravel](https://www.heraldo.es/noticias/aragon/zaragoza/fiestas-del-pilar/2024/10/08/la-segunda-vida-como-joyas-de-los-restos-de-una-carroza-del-rosario-de-cristal-de-zaragoza-1768145.html) suggested an imaginary floating lantern for the river. Gold and blue lozenges repeat the dome tiles. Warm light falls across the bridge and blue light catches the little cascade in the park.
+
 **Behind the landmark.** El Pilar over the Ebro, looking south to south-west. La Seo's tower, the Mudéjar towers of San Pablo and La Magdalena, the Stone Bridge, the twisting Water Tower and the Expo bridges to the west, blocks of the modern city. The dry mesas of La Muela lined with turbines, and snow-capped Moncayo to the west.
 
 **Front.** Looking south over the Ebro; the river flows to the left, the Stone Bridge is on the left. The near bank is a park: a round fountain, a kiosk with tables and parasols, a playground, people on blankets, joggers and bicycles on the riverside path, a pergola with bougainvillea, two storks on the grass, one on a nest on a pole or an old chimney. On the river a gravel bar with reeds, tamarisks and herons, a floating landing stage with a gangway and the flat excursion boat with its awning, a rowing eight, a four and two kayaks of the rowing club, an angler in a small boat, ducks.
@@ -3007,6 +3295,8 @@ The water tower in Zabrze, looking south-west (215°). In the middle the water t
 ## Zielona Góra (zielonagora)
 
 [Script](../../tools/scene_zielonagora.py) · drawn looking north (0°)
+
+**In the foreground.** The [Palm House and its viewing terraces](https://visitzielonagora.pl/top10/palmiarnia/) inspired a festival doorway with pink garlands and an enamel bunch of grapes. The glass is tuned for the change from still to model, with paler reflections at noon. Each stadium mast carries ten angled reflectors.
 
 Zielona Góra, the wine town in the west of Poland, looking north (0°) during the grape harvest festival in September. In front, filling the lower half, a vineyard on a gentle slope: rows of vines in green, gold and red with blue and yellow grapes, pickers with baskets on their backs, a cart with barrels and two horses, and in the lane in the middle the parade of the festival: the wine god Bacchus with a laurel wreath on a wagon shaped like a barrel, dancers with garlands, drummers, children with balloons, stands with striped awnings, a carousel, strings of bulbs; here and there small funny bronze Bacchus figures on posts and stones. Right of the middle on top of the vineyard the Palm House, the landmark: a cluster of tall glass pavilions with white steel frames and angular stepped roofs around an old brick house with a red roof, large palms visible through the glass, glowing green and gold at night, terraces with parasols in front. Left of the middle the old town: the tall brick tower of the cathedral of Saint Hedwig with a dark pointed helmet, the white town hall with a slender tower and a green baroque helmet, a half-timbered church with black beams and white panels and a slim green tower, a square brick tower of the old wall; townhouses in yellow, pink, green and pale blue with red gable roofs around a long market place. At the left edge on a wooded hill a slender old lookout tower with a small observatory dome. Behind the town housing blocks in soft colours, a speedway stadium with floodlights and a red oval track (moved in), a brick wool mill with a chimney. Behind it wide dark pine forests with clearings, sandy hills and villages, the silver band of the river Odra with meadows and poplars, a long bridge, wind turbines, a very flat blue horizon and cranes flying south.
 

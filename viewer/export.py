@@ -58,11 +58,13 @@ if disc:
 atmosphere = {}
 airlight = {}
 emitters = {}
+opacities = {}
 lamps = [(ob,[]) for ob in scene.objects
          if ob.type=='LIGHT' and ob!=sun and not ob.get('actor')]
 for mat in bpy.data.materials:
     if mat.node_tree and (bs:=mat.node_tree.nodes.get('Principled BSDF')):
         emitters[mat.name] = (bs.inputs['Emission Color'],bs.inputs['Emission Strength'],[])
+        opacities[mat.name] = (bs.inputs['Alpha'],[])
     if mat.name == 'Sky gradient' or mat.name.startswith('Range '):
         nodes = mat.node_tree.nodes
         ramp = nodes.get('Color Ramp')
@@ -81,6 +83,8 @@ for frame in frames:
     # curves. Some switch off exactly at the export frame.
     for lamp, powers in lamps:
         powers.append(lamp.data.energy * 2**lamp.data.exposure)
+    for socket, values in opacities.values():
+        values.append(socket.default_value)
     for color, strength, values in emitters.values():
         tint = color.default_value
         if color.is_linked and color.links[0].from_node.type=='VALTORGB':
@@ -179,7 +183,13 @@ def material(m):
     if any(max(value)>0 for value in emission):
         extra['emission']=emission
         item['emissiveFactor']=[min(1,v) for v in emission[frames.index(evening)]]
-    if 'Low iron' in m.name or m.name.startswith('Vapour'):
+    # Night-only details such as the Leiden fireworks fade with the sky.
+    opacity=opacities[m.name][1]
+    if max(opacity)-min(opacity) > .001:
+        extra['opacity']=opacity
+        props['baseColorFactor'][3]=opacity[frames.index(evening)]
+        item['alphaMode']='BLEND'
+    elif 'Low iron' in m.name or m.name.startswith('Vapour'):
         props['baseColorFactor'][3]=.17 if m.name.startswith('Vapour') else .19
         item['alphaMode']='BLEND'
     ids[m.name]=len(glb['materials'])

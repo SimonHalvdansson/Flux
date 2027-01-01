@@ -14,6 +14,7 @@ the churches of the old town from further right.
 from math import atan2, hypot, radians
 from mathutils.noise import noise
 from random import Random
+from city_details import ground_patch
 from city_districts import District
 from city_plots import fit_plot
 from city_kit import roof_light, roof_trim
@@ -1040,6 +1041,9 @@ town.fill(kind,where=room,lit=.34,lamps=5,apron=.5,slabs=(4,5,5,9),roof=('gable'
           walls=('f6ead2','eccb93','f3dcc0','e3b59a','d9dccb','efe3d2','d8a58a'),
           roofs=('b5523a','a0452f','c4694a','8d4a38','7f8587'),crops=('83a052','78964c','8ba85a'))
 town.stats()
+# Keep the foot of Castle Hill continuous where it dives beneath the lawn.
+ground_patch('Castle lawn',(-21.,-11.),(31.,43.),lambda x,d: min(.1,town.base(d)),
+             cells=(5,8),below=.16)
 for low,high in ((9.6,21.),(-17.,-9.6)):
     # Lawns on both sides of the Neris, behind the promenade.
     town._strip(course,low,high,.05,bd._matter('7f9d50',town.haze,town.sky,shade=.72,grain=.9))
@@ -1072,12 +1076,13 @@ for u,count in ((-22.3,3),(-18.6,2),(-12.7,3),(-9.6,2),(9.9,3),(13.1,2),(16.6,2)
                'Antakalnis • namai',x,d,z-.14,estates.choice((.3,.3,-.5)),haze=.2,paint=True)
 
 group('18  •  Balloons over the valley')
-# Only the extended view reaches the balloons above the Neris valley.
+# The nearer pair crosses the saddle above the palace. Their baskets sit
+# below the top of the flag, leaving the tower isolated against the hills.
 # The fabric panels run continuously from the mouth to the parachute.
 aerial=District('Vilnius • balloon',112,.144)
 
 
-def balloon(x,d,z,r,colours):
+def balloon(x,d,z,r,colours,burner=False):
     p=city_parts()
     profile=[(.486,.214),(.782,.373),(1.227,.702),(1.687,.943),(2.069,1.),
              (2.394,.931),(2.709,.716),(2.947,.399),(3.019,.126)]
@@ -1093,7 +1098,30 @@ def balloon(x,d,z,r,colours):
                 for k in range(2):
                     t=3*(j-1)+k
                     faces.append((t,t+1,t+4,t+3))
-        p.add(ring,faces,colours[i%len(colours)])
+        cloth=colours[i%len(colours)]
+        if burner:
+            # The burner lights the skirt first. Fade continuously up the gores.
+            name='Šviesa • '+cloth
+            if name not in lit_panels:
+                tree=surface(name,cloth,.78).node_tree
+                add,link=tree.nodes.new,tree.links.new
+                shader=tree.nodes['Principled BSDF']
+                shader.inputs['Emission Color'].default_value=color(cloth)
+                split=add('ShaderNodeSeparateXYZ')
+                link(add('ShaderNodeNewGeometry').outputs['Position'],split.inputs[0])
+                falloff=add('ShaderNodeMapRange')
+                falloff.interpolation_type='SMOOTHSTEP'
+                link(split.outputs['Z'],falloff.inputs[0])
+                falloff.inputs[1].default_value=z+.58*r
+                falloff.inputs[2].default_value=z+2.83*r
+                for frame,moment in moments:
+                    energy=dict(day=.014,evening=.41,dusk=.98,night=1.48,dawn=.74)[moment]
+                    key(falloff.inputs[3],'default_value',energy,frame)
+                    key(falloff.inputs[4],'default_value',.035*energy,frame)
+                link(falloff.outputs[0],shader.inputs['Emission Strength'])
+                lit_panels.add(name)
+            cloth=name
+        p.add(ring,faces,cloth)
     p.vertical(0,0,3.016*r,3.038*r,.127*r,colours[0],n=16)
     p.block(0,0,.104*r,.272*r,.261*r,.211*r,'Old oak')
     for i in (-1,1):
@@ -1103,6 +1131,9 @@ def balloon(x,d,z,r,colours):
     aerial.finish(p,x,d,z)
 
 
+lit_panels=set()
+balloon(-2.24,33.17,7.38,.967,['a02034','ee5137','ffa94f','fff1cd','ee5137','a02034','6e2437','fff1cd'],True)
+balloon(1.72,36.12,7.57,.657,['186069','459997','f5eaca','e5ac3a'])
 balloon(-28.678,47.234,10.622,.961,['8f2e39','c14230','fff2d7','ec9448'])
 balloon(-34.743,51.279,8.633,.684,['355375','3c7991','fff6d8','fff6d8'])
 
@@ -1196,7 +1227,54 @@ visitors=[(*site(x,y,.093),n) for x,y,n in [
     (3,-45,2),(8,-63,2),(13,-55,1),(17,-45,2),(17,-71,1),(24,-54,2),
     (32,-62,3),(36,-57,1),(39,-41,2),(51,-42,1),(47,-8,2),(58,-16,3),
     (-38,-21,2),(-52,-36,2),(-34,-7,2),(-27,5,3),(-7,-73,1),(-38,-61,1)]]
+centre=(-1.04,-12.12)
+visitors=[v for v in visitors if hypot(v[0]-centre[0],v[1]-centre[1])>2.94]
+for i in range(19):
+    a=.35+1.5*pi*i/18
+    radius=3.11+.13*sin(17*a)
+    visitors.append((*move(*centre,a,radius,0),square+.018,1+i%3))
 strollers('Cathedral Square • visitors',4117,visitors,coats,.402)
+
+
+def ratelis(p,n,r,turn,step):
+    """The two circles turn opposite ways. Each hand meets the next one."""
+    linen='fcf4d9'
+    for i in range(n):
+        a=turn+2*pi*i/n
+        u,d=move(*centre,a,r,0.)
+        foot=square+.016
+        cloth=('bd3838','315575','ca7925','447256','822642','346858')[i%6]
+        for side in (-1,1):
+            x,y=move(u,d,a,side*.037,side*step*.076)
+            rail(p,x,y,foot,u,d,foot+.224,.021,'4a3733',4)
+            x,y=move(u,d,a,0.,side*.05)
+            # Half a chord either side of the body, slightly lifted.
+            b=a+side*pi/n
+            X,Y=move(*centre,b,r*cos(pi/n),0)
+            rail(p,x,y,foot+.342,X,Y,foot+.314+.06*cos(3*b),.02,linen,4)
+        if i%2==0:
+            lathe(p,u,d,[(foot+z,w) for z,w in ((.079,.121),(.127,.113),(.244,.048))],cloth,8)
+            p.vertical(u,d,foot+.093,foot+.109,.123,linen,.119,n=8)
+            # A linen apron hangs on the inward side of the skirt.
+            p.face([(*move(u,d,a,x,y),foot+z) for x,y,z in
+                    ((-.12,-.058,.102),(-.055,-.035,.247),(-.055,.035,.247),(-.12,.058,.102))],linen)
+        p.vertical(u,d,foot+.211,foot+.365,.051,cloth,.068,n=6)
+        p.vertical(u,d,foot+.212,foot+.236,.056,'e5ab38',.057,n=6)
+        p.vertical(u,d,foot+.359,foot+.442,.031,'d99a74',.045,n=6)
+        p.vertical(u,d,foot+.424,foot+.469,.05,'4a3224',.04,n=6)
+        if i%2==0:
+            p.vertical(u,d,foot+.443,foot+.466,.061,'e7ad3c',n=8)
+        else:
+            lathe(p,u,d,[(foot+z,w) for z,w in ((.44,.068),(.451,.067),(.459,.042),(.498,.037))],'413436',7)
+
+
+p=city_parts()
+ratelis(p,28,1.95,.17,1)
+ratelis(p,14,.968,-.05,-1)
+p.draw('Skamba skamba kankliai • rateliai',0,0,0)
+for dx in (-2.6,2.6):
+    lamp('Šokiai • aikštė',xyz(centre[0]+dx,centre[1]-2.48,2.29),27.,1.15,'ffd99b',
+         xyz(centre[0]+.4*dx,centre[1],.42))
 
 group('20  •  Chestnuts and lindens')
 # A short, wide crown above a walking-height understory. Large figures

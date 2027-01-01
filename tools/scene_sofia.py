@@ -86,6 +86,7 @@ surface('Deep bronze','302624',.429,.611)
 surface('Gold leaf','ffd449',.253,.747,('efa331',(.471,.523,.671),.008))
 surface('Gilding','ffe780',.261,.758,('ffbd34',(.611,.623,1),.009))
 surface('Gilt rib','f9bc28',.312,.642,('c87622',(1.4,1.1,4.3),.009))
+surface('Gilt finial','ffda67',.247,.587,('e89e23',(2,2,5),.012),.31)
 surface('Oxidised copper','6ca38a',.473,.441,('386553',(.521,.526,1.2),.022))
 surface('Pale copper','88b49b',.448,.451,('54866f',(.641,.716,1.1),.016))
 surface('Copper seam','416555',.451,.516,('26473b',(.661,.907,1.1),.013))
@@ -134,10 +135,10 @@ def cross(p,x,y,z,h):
     # the mountains. Include the ball and cast collar under each cross.
     cylinder(p,x,y,z,.119*h,.089*h,'Gilt rib',10,.084*h)
     sphere(p,x,y,z+.146*h,h*.094,'Gilding',9)
-    cylinder(p,x,y,z+.154*h,h*.048,h*.817,'Gold leaf',8)
-    p.block(x,y,z+.671*h,h*.667,h*.096,h*.092,'Gilding')
+    cylinder(p,x,y,z+.154*h,h*.062,h*.817,'Gilt finial',8)
+    p.block(x,y,z+.671*h,h*.709,h*.122,h*.103,'Gilt finial')
     for u,v in [(-.337,.671),(.337,.671),(0,.961)]:
-        sphere(p,x+h*u,y,z+h*v,h*.062,'Gilding',7)
+        sphere(p,x+h*u,y,z+h*v,h*.077,'Gilt finial',7)
     sphere(p,x,y-.041*h,z+h*.671,h*.061,'Gilt rib')
 
 
@@ -200,7 +201,8 @@ def cupola(p,x,y,z,r,h,n,gilded=False):
         vs=[k for row in rows for k in row]
         p.add(vs,[(k,k+1,k+3,k+2) for k in range(0,len(vs)-2,2)],finishes[1 if i%5 in (1,3) else 0])
         for j in range(len(rows)-1):
-            p.tube(rows[j][0],rows[j+1][0],max(.024,r*.0067),finishes[2],n=4)
+            rib=max(.024,r*(.0097 if gilded else .0084))
+            p.tube(rows[j][0],rows[j+1][0],rib,finishes[2],n=5)
     cylinder(p,x,y,z-.057*h,1.047*r,.066*h,finishes[2],n)
     cylinder(p,x,y,z+.984*h,.126*r,.043*h,finishes[1],n,.061*r)
 
@@ -224,6 +226,8 @@ def lantern(label,x,y,z,r,h,n,gold=False,deep=True):
         bottom=.207*h
         tall=.661*h
         m=stone_rng.choice(['Amber glass','Honey glass','Smoke glass','Amber glass'])
+        if gold and m=='Smoke glass':
+            m='Amber glass'
         arcade(p,0,-depth,bottom,u,tall,m,False)
         if deep:
             for s in (-1,1):
@@ -580,8 +584,8 @@ bd.mountains('Плана и Люлин',skyline([(130,1.),(150,1.25),(158,1.3),(
 vitosha=bd.mountains('Витоша',skyline([(130,-.8),(168,-.4),(173,.7),(177,1.65),(180,2.3),(183,3.2),(186,3.8),(190,4.45),
              (193,5.2),(195,5.42),(197.5,5.05),(200,4.86),(203,5.3),(205,5.5),(207.5,5.3),(210,4.92),(213,4.42),
              (217,4.),(221,3.52),(225,3.16),(228,3.05),(230,2.5),(232.5,1.7),(235,.95),(238,.3),(246,-.6),(300,-1.)],.69),
-             d=160.,foot=.4175,haze=.25,rugged=.46,seed=21,spread=8.5,treeline=.74,canopy=.03,mist=.14,
-             rock=('868763','5f6d56'),cover=('24413a','3f5e45'))
+             d=160.,foot=.4175,haze=.265,rugged=.54,seed=21,spread=8.5,treeline=.74,canopy=.038,mist=.16,
+             rock=('817c6f','53615e'),cover=('1c4037','486748'))
 bd.hills('Бояна и Драгалевци',[(-32,.8),(-22,1.2),(-15,1.),(-10,1.6),(-5,1.25),(0,1.6),(5,1.3),(9,1.55),(14,1.1),(20,1.2),(32,.9)],
          d=122.,foot=.4195,haze=.15,seed=6,woods=('34533f','5f7849'),lights=(260,-13.,15.))
 bd.put(bd.tv_tower(3.9,pods=1,pod=.56,wide=2.3,tone='f4efe6'),'Копитото',*vitosha.crest(8.1),haze=.06,paint=True)
@@ -590,13 +594,32 @@ bd.put(bd.tv_tower(3.9,pods=1,pod=.56,wide=2.3,tone='f4efe6'),'Копитото'
 # The runs of Aleko, cut through the forest on the shoulder of the mountain.
 p=city_parts()
 view=bd.Lens()
+aleko=Random(839)
 for run,width in [([(-6.,.3),(-6.2,.4),(-6.55,.5),(-6.6,.6),(-6.9,.7)],.12),([(-5.3,.32),(-5.45,.42),(-5.9,.52),(-6.3,.6)],.08),
                   ([(-7.3,.36),(-7.45,.46),(-7.9,.56),(-8.,.66)],.09)]:
+    # In May the clearings are pale grass. A ragged tree line breaks up
+    # their edges, then fades into the forest at the foot of the slope.
     line=[view.see(*vitosha.slope(*q)) for q in run]
-    for a,b in zip(line,line[1:]):
-        p.add([(x,136.,z) for x,z in (view.at(u,top,136.) for u,top in ((a[0]-width,a[1]),(b[0]-width,b[1]),
-                                                                       (b[0]+width,b[1]),(a[0]+width,a[1])))],
-              [(0,1,2,3)],'b3bd80')
+    previous=None
+    for i,(a,b) in enumerate(zip(line,line[1:])):
+        for k in range(11):
+            t=(k+1)/11
+            u=a[0]+(b[0]-a[0])*t+.037*sin((i+t)*5.)
+            top=a[1]+(b[1]-a[1])*t
+            span=width*(.28+.62*sin(pi*(i+t)/(len(line)-1)))
+            row=[]
+            for side in (-1,1):
+                edge=u+side*span*aleko.uniform(.62,1.34)
+                x,z=view.at(edge,top,136.)
+                row.append((x,136.,z))
+                if aleko.random()<.72:
+                    x,z=view.at(edge,top,135.8)
+                    w=aleko.uniform(.023,.064)
+                    p.face([(x-w,135.8,z),(x+w,135.8,z),(x,135.8,z+3*w)],
+                           aleko.choice(('385543','51683c','405346')))
+            if previous:
+                p.face([previous[0],*row,previous[1]],aleko.choice(('88934e','7c8e50','86965a')))
+            previous=row
 bd.put(p,'Алеко',0,0,0,haze=.28,paint=True)
 
 group('14  •  Streets at the foot of the mountain')
@@ -748,15 +771,22 @@ town.reserve(25.2,11.,10.,12.5,angle)
 town.fill(district,walls=('eed8ae','dfb97c','d59a76','e6dcc8','c9beaa','bda684','dcb08c'),
           roofs=('b2583c','9c4b38','c06a48','8a5140','7a6258'),roof=('hip','hip','gable','flat'),floors=(3,4,4,5),
           rise=.3,where=outskirts,apron=.5,lit=.34,lamps=5,leafy=1.1,trees=('43602f','5d7a3c','36523a','78893f'),
-          slabs=(5,7,8,10,12),paving='ad9a80')
+          slabs=(5,6,7,8,11),paving='ad9a80')
 town.stats()
+
+
+# Carry the pantiles across both streets. Individual ribs on the shallow
+# back slopes of the mansards break into dark dots in the phone mesh.
+city_pantiles('Clay tiles • new','dd7445','b04c2b')
+city_pantiles('Clay tiles • old','c56a48','8b4730')
+city_pantiles('Clay tiles • dark','ab573f','733a2c')
 
 
 def mansion(u,v,w,L,h,rot,finish,roof,detail=1,pitch=None,tiles=None):
     x,d,_=site(u,v,0)
     city_house(x,d,-.029,w*scale,L*scale,h*scale,finish,roof,angle+rot,floors=3 if h>13.2 else 2,
                bays=max(3,round(w*.227)),roof_h=(pitch or L*.292)*scale,
-               roof_mat=tiles or roofs.choice(('University roof','Sofia tile','tile','redtile')),
+               roof_mat=tiles or roofs.choice(('University roof','Sofia tile','Clay tiles • new','Clay tiles • old')),
                detail=detail,shutters=False,balconies=detail>0,dormers=True,trim_mat='Cornice')
 
 
@@ -947,11 +977,6 @@ def corner_tower(x,d,r,h,wall,cap):
     p.draw('Corner tower',x,d,0)
 
 
-city_pantiles('Clay tiles • new','dd7445','b04c2b')
-city_pantiles('Clay tiles • old','c56a48','8b4730')
-city_pantiles('Clay tiles • dark','ab573f','733a2c')
-
-
 def town_house(u,a,b,h,finish,roof='hip',tower=None,shops=0,pitch=None):
     """One house of a row across the slope, between a and b along the street. Tower names the corner it stands on."""
     v,w=(a+b)/2,b-a
@@ -1033,7 +1058,8 @@ for x,y,z,U,V,H,power,size,tint in [(16,15,19,4,25,27,190,1.9,'ffcf91'),
                                    (27,-4,24,15,-9,27,119,2.413,'bfd6ec'),
                                    (13,-30,34,4,-13,41,291,2.793,'ffe9aa'),
                                    (21,-8,39,7,-9,39,228,3.211,'fff1b7'),
-                                   (11,14,43,1,25,45,107,1.63,'ffe7a8')]:
+                                   (11,14,43,1,25,45,107,1.63,'ffe7a8'),
+                                   (8,8,48,0,7,44,218,2.14,'fff0c1')]:
     light('Cathedral flood',(x,y,z),.611*power,size,tint,(U,V,H))
 for x,d in [(29.017,1.419),(28.814,11.248),(-28.714,1.292),(-28.721,12.14),
             (15.747,-31.163),(-16.17,-31.18),(5.227,-41.329),(-5.168,-41.322)]:

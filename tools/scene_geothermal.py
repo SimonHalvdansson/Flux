@@ -8,6 +8,7 @@ from mathutils.noise import noise
 from random import Random
 from city_kit import city_parts
 from civic import lathe, rings
+from country_homes import Frame, finish
 from hillside import aim_camera, color, key, lighting, moments
 
 wide = 'wide' in args
@@ -204,12 +205,34 @@ def seep(x,d):
     return min(a,b)+.187*grain(x*1.42,d*.85,7)+.057*grain(x*3.4,d*2.3,5)
 
 
+# The public walk runs from the workshop threshold to the edge of a hot spring.
+# Its centreline is also the clearance envelope for the lava field and the moss.
+WALK = [(-9.11,7.47,.64),(-9.11,1.6,.75),(-8.5,-3.8,.81),(-9.24,-8.7,.64),
+        (-8.71,-12.48,.53),(-7.21,-15.21,.38),(-5.77,-16.12,.32),(-3.41,-16.12,.32)]
+
+
+def walkway(x,d):
+    nearest,level = 99.,0.
+    for (a,b,h),(u,v,k) in zip(WALK,WALK[1:]):
+        t = clamp(((x-a)*(u-a)+(d-b)*(v-b))/((u-a)**2+(v-b)**2))
+        distance = hypot(x-a-t*(u-a),d-b-t*(v-b))
+        if distance<nearest:
+            nearest,level = distance,h+t*(k-h)
+    return nearest,level
+
+
+def spring(x,d):
+    a = hypot((x+4.58)/2.84,(d+9.58)/3.11)
+    b = hypot((x+5.45)/1.83,(d+12.09)/2.41)
+    return min(a,b)+.139*grain(.91*x,.73*d,15)+.071*grain(2.8*x,2.2*d,27)
+
+
 def field(x,d):
     z=lava_level(x,d)
     if d>18:
         z,u=foothills(x,d,z,moor(x,d)[0])
         z-=.41*u*u
-    clay=sinter=pool=0.
+    clay=sinter=pool=shallows=0.
     if 9.<x<19. and 7.<d<17.:
         r=seep(x,d)
         clay=fade((1.44-r)/.44)
@@ -217,7 +240,18 @@ def field(x,d):
         pool=fade((.976-r)/.173)
         rim=.173+.125*grain(x*2.2,d*1.9,11)
         z+=fade((1.76-r)/.62)*(.645+rim*(1-pool)-z)
-    return z,0,(fade((d-14.5-.93*sin(x)-.27*sin(4*x))/4.),clay,sinter,pool)
+    if -12<x<2 and -19<d<-3:
+        r=spring(x,d)
+        clay=fade((1.49-r)/.45)
+        sinter=fade((1.27-r)/.31)
+        pool=fade((1.-r)/.115)
+        shallows=pool*(.17+.83*fade((r-.34+.21*grain(x,d,45))/.55))
+        rim=.163+.124*grain(x*1.8,d*1.3,19)
+        z+=fade((1.68-r)/.59)*(-.17+rim*(1-pool)-z)
+    if -11<x<-2 and -18<d<9:
+        gap,height=walkway(x,d)
+        z-=fade((1.24-gap)/.51)*max(0.,z-height+.15)
+    return z,0,(fade((d-14.5-.93*sin(x)-.27*sin(4*x))/4.),clay,sinter,pool,shallows)
 
 
 terrain('Glacial valley',27,412,122,19,rim+1.6,trough,[heath],['Meadow','Silica','Gravel'])
@@ -246,6 +280,7 @@ deposit(soil,'Heath','4b462e',.81)
 deposit(soil,'Clay','986232',.73)
 deposit(soil,'Silica','c3b597',.84)
 deposit(soil,'Spring','46898b',.964)
+deposit(soil,'Shallows','95e6de',.91)
 wet=nt.nodes.new('ShaderNodeAttribute')
 wet.attribute_name='Spring'
 gloss=nt.nodes.new('ShaderNodeMath')
@@ -255,7 +290,7 @@ gloss.inputs[2].default_value=.95
 nt.links.new(wet.outputs['Fac'],gloss.inputs[0])
 nt.links.new(gloss.outputs[0],nt.nodes['Principled BSDF'].inputs['Roughness'])
 terrain('Lava field',extent+1.8,409 if wide else 323,591,-76 if wide else -111,29,
-        field,[soil],['Heath','Clay','Silica','Spring'])
+        field,[soil],['Heath','Clay','Silica','Spring','Shallows'])
 
 # Natural silk finish over spiral-jointed insulation.
 silver = surface('Aluminium jacket','dce0e4',.193,.86,('b1b7bf',(1.12,1.76,21),.00158))
@@ -418,6 +453,8 @@ for i in range(2):
     wall = [(root,0,0),(root+3.5,0,0),(root+3.5,0,2.47),(root+1.75,0,top),(root,0,2.47)]
     panel('Full-height glazing',wall,glazing)
     for a,b in zip(wall,wall[1:]+wall[:1]):
+        if i and a[0]==b[0]==root:
+            continue  # the two gables share their central timber post
         beam(a,b,.145,'Timber')
     for j in range(1,6):
         u = j*3.5/6
@@ -525,6 +562,82 @@ def shed(x,d,w,h,depth):
 
 shed(-9.11,8.08,.89,1.87,4.39)
 shed(-6.14,11.56,1.68,2.13,4.18)
+
+
+def spring_walk():
+    group('12  •  Hot spring')
+    frame = Frame('Hot spring • timber walkway')
+    surface('Wet larch','b37c52',.52)
+    surface('Wool','efe5cf',.8)
+    surface('Shell jacket','dd4021',.55)
+    surface('Wool cap','1e4555',.73)
+    surface('Face','ce855d',.64)
+    # Mitre the boards, sleepers and handrail on the same line at each bend.
+    normals = []
+    for (x,d,_),(u,v,_) in zip(WALK,WALK[1:]):
+        length = hypot(u-x,v-d)
+        normals.append(((d-v)/length,(u-x)/length))
+    edges = []
+    for j,(x,d,z) in enumerate(WALK):
+        a,b = normals[max(j-1,0)]
+        u,v = normals[min(j,len(normals)-1)]
+        scale = (.89 if j>=6 else .58)/(1+a*u+b*v)
+        edges.append([(x+s*(a+u)*scale,d+s*(b+v)*scale,z) for s in (-1,1)])
+    rng_ = Random(453)
+    post = 0
+    for j,(start,end) in enumerate(zip(edges,edges[1:])):
+        length = hypot(WALK[j+1][0]-WALK[j][0],WALK[j+1][1]-WALK[j][1])
+        def p(i,t,h=0.):
+            (x,d,z),(u,v,w) = start[i],end[i]
+            return x+t*(u-x),d+t*(v-d),z+t*(w-z)+h
+        boards = round(length/.19)
+        frame.face([p(0,0,-.024),p(0,1,-.024),p(1,1,-.024),p(1,0,-.024)],'Charcoal larch')
+        for k in range(boards):
+            a,b = k/boards,(k+.94)/boards
+            frame.face([p(0,a),p(0,b),p(1,b),p(1,a)],rng_.choice(('Timber','Wet larch','Timber')))
+        n = round(length/1.38)
+        for i in (0,1):
+            for h,r,mat in ((-.058,.075,'Wet larch'),(.43,.016,'Stainless bands'),(.79,.038,'Timber')):
+                frame.tube(p(i,0,h),p(i,1,h),r,mat)
+            for k in range(n+(j==len(WALK)-2)):
+                x,d,z = p(i,k/n)
+                bottom = field(x,d)[0]-.35
+                frame.box(x,d,(bottom+z+.8)*.5,.094,.094,z+.8-bottom,'Charcoal larch')
+                if (post+k)%4==(0 if i else 2):
+                    frame.box(x,d,z+.868,.113,.113,.147,'Lamp glass')
+                    frame.box(x,d,z+.961,.149,.149,.054,'Plate')
+                    frame.light('Path light',(x,d,z+.87),5.,.167,'ffb760')
+                else:
+                    frame.box(x,d,z+.8,.102,.102,.082,'Safety ochre')
+        post+=n
+    for h,r in ((.43,.016),(.79,.038)):
+        frame.tube(p(0,1,h),p(1,1,h),r,'Timber')
+    # One visitor pauses with a camera. The other is still walking up the ramp.
+    for x,d,z,a,photo in ((-4.47,-15.91,.32,-22,True),(-8.93,-11.,.574,-151,False)):
+        f = frame.child(x,d,z,a,name='Hot spring • walkers')
+        shell = 'Shell jacket' if photo else 'Safety ochre'
+        for s in (-1,1):
+            foot = (s*.118,s*(.07 if photo else .18))
+            f.box(*foot,.061,.14,.27,.12,'Charcoal larch')
+            f.tube((*foot,.106),(s*.086,0,.788),.067,'Wool cap',.099)
+            elbow = (s*.247,.194 if photo else -s*.16,1.077)
+            wrist = (s*.107,.306,1.45) if photo else (s*.26,.11-s*.25,.921)
+            f.tube((s*.157,.055,1.26),elbow,.093,shell,.076)
+            f.tube(elbow,wrist,.079,shell,.057)
+            f.lump(*wrist,.059,.064,.063,'Face')
+        f.tube((0,.01,.705),(0,.043,1.266),.196,shell,.209,n=9)
+        f.lump(0,.02,1.244,.224,.193,.171,shell,n=9,bands=4)
+        f.lump(0,-.159,1.049,.172,.133,.255,'Plate',n=9,bands=5)
+        f.box(0,-.277,1.096,.204,.018,.034,'Wool')
+        f.lump(0,.08,1.486,.118,.127,.157,'Face',n=9,bands=5)
+        f.lump(0,.056,1.594,.144,.151,.121,'Wool' if photo else 'Wool cap',n=9,bands=5)
+        if photo:
+            f.box(0,.285,1.49,.227,.141,.152,'Pipe seam')
+            f.tube((0,.321,1.49),(0,.492,1.49),.071,'Plate')
+    finish()
+
+
+spring_walk()
 
 group('09  •  Steam separation')
 slab(4.29,10.47,2.01,7.70,4.18,2.95,'Charcoal larch')
@@ -887,6 +1000,9 @@ def lava(x,d,r,covered):
 
 
 def free_space(x,d,r):
+    if -14<x<4 and -21<d<10:
+        if spring(x,d)<1.24+r or walkway(x,d)[0]<.94+2*r:
+            return False
     if 1.1-r<d<16+r and abs(x)<9.9+r:
         return False
     if 8.<x<20. and 6.<d<18. and seep(x,d)<1.32+r:
@@ -905,7 +1021,7 @@ for i in range(124 if wide else 111):
     r = rand(.16,1.25)*clamp(.62-.0087*d)
     if free_space(x,d,r):
         lava(x,d,r,i%4!=0)
-for x,d,r,cap in [(-8.6,-9,1.46,False),(-9.66,-21,1.55,True),(-6.5,-29,1.34,True),
+for x,d,r,cap in [(-11.89,-10.5,1.35,False),(-9.66,-21,1.55,True),(-6.5,-29,1.34,True),
                   (-9.2,-46,1.98,False),(-8.48,-69,2.33,True),(-6.63,-80,2.29,False),
                   (9.7,-32,1.49,False),(8.2,-39,1.46,True),(8.3,-58,1.05,True)]:
     if wide:
@@ -939,6 +1055,12 @@ tussock.flush('Arctic grasses')
 # --- What stands on the plain ---------------------------------------------------------------------
 
 group('12  •  Far plain')
+spring_mist = bd.plume('Warm spring',-3.34,-9.52,-.18,1.58,mouth=.55,lean=1.33,wide=.64,
+                       haze=.13,seed=163,paint=False)
+density = spring_mist.data.attributes['Cover'].data
+share = np.empty(len(density),np.float32)
+density.foreach_get('value',share)
+density.foreach_set('value',.29*share)
 dice = Random(1783)
 kept = [(*pool[:2],pool[2]*1.3,pool[3]*1.45),(*tun[:2],tun[2]*1.12,tun[3]*1.15),(*yard[:2],yard[2]*1.12,yard[3]*1.2)]
 

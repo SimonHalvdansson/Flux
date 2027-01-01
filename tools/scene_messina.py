@@ -493,17 +493,17 @@ passo = {'I':.52, ' ':.62, 'M':1.27}      # how far each letter takes the line o
 
 
 def scritta(put, text, h, wide, bold, mat):
-    """Flat capitals. put(u, z) returns the point on the wall for a distance along the line and a height above its foot."""
+    """Flat capitals. Pass each stroke and its index within the letter to the wall."""
     k = h/4.
     x = -wide*sum(passo.get(c,1.) for c in text)*.5
     for c in text:
         w, largo = wide*.36, wide*passo.get(c,1.)
         x += largo*.5
-        for a,b,p,q in glifi.get(c,()):
+        for i,(a,b,p,q) in enumerate(glifi.get(c,())):
             ax, az, px, pz = x+(a-1.)*w, b*k, x+(p-1.)*w, q*k
             n = hypot(px-ax,pz-az)
             u, v = (px-ax)/n*bold, (pz-az)/n*bold
-            put([(ax-u*.8+v,az-v*.8-u),(px+u*.8+v,pz+v*.8-u),(px+u*.8-v,pz+v*.8+u),(ax-u*.8-v,az-v*.8+u)],mat)
+            put([(ax-u*.8+v,az-v*.8-u),(px+u*.8+v,pz+v*.8-u),(px+u*.8-v,pz+v*.8+u),(ax-u*.8-v,az-v*.8+u)],mat,i)
         x += largo*.5
 
 
@@ -639,10 +639,10 @@ def forte(rng):
         am = .5*(a0+a1)
         g = f.child(2.74*cos(am),2.74*sin(am),1.98,degrees(am)+90.)
         g.box(0.,0.,.02,5.48*sin(pi*.37/m)*1.03,.28,.045,'Pietra chiara')
-    def lettera(points, mat):
+    def lettera(points, mat, stroke):
         # The line runs round the wall. Its middle looks at the city.
         def at(u, z):
-            r = 3.1-.1026*(z+.98)+.022
+            r = 3.1-.1026*(z+.98)+.022+.003*stroke
             a = -pi/2+.02+u/2.98
             return (r*cos(a),r*sin(a),z)
         f.face([at(u,.42+z) for u,z in points],mat)
@@ -951,7 +951,7 @@ def stazione(rng):
     g.box(0.,-.02,.06,w+.05,.08,.14,'Pietra')
     for u in (-.82,0.,.82):
         arco(g.child(u,-.01,.02),.46,.82,.23,.05,'Stucco',vetri[4 if u else 3],8)
-    scritta(lambda pts,mat: g.face([(u,-.02,1.56+z) for u,z in pts],mat),'MESSINA MARITTIMA',.26,.142,.0145,'Porta')
+    scritta(lambda pts,mat,i: g.face([(u,-.02-.003*i,1.56+z) for u,z in pts],mat),'MESSINA MARITTIMA',.26,.142,.0145,'Porta')
     for s in (-1,1):
         k, _ = muro(g,*(((w*.5,0.),(w*.5,l)) if s > 0 else ((-w*.5,l),(-w*.5,0.))))
         for u in (-.36,.36):
@@ -1093,15 +1093,30 @@ def nave_dei_treni(f, l, band='Verde'):
         f.box(x,0.,(z+h*.5)*l,(b-a)*l,w*l,h*l,'Smalto')
         f.box(x,0.,(z+h)*l,(b-a+.012)*l,(w+.012)*l,.006*l,'Smalto')
         finestrini(f,(b-a)*l*.97,w*l,x,(z+h*.52)*l,n,.36*h*l)
-    pannello(f.child(.27*l,0.,0.,90.),0.,-.006,.204*l,.12*l,.012*l,'Cristallo')
+    # The bridge projects over the upper promenade on both sides.
     f.box(.255*l,0.,.196*l,.05*l,.2*l,.026*l,'Smalto')
+    f.box(.254*l,0.,.206*l,.055*l,.202*l,.014*l,'Blu notte')
+    f.box(.254*l,0.,.215*l,.062*l,.214*l,.005*l,'Smalto')
+    for i in range(-4,5):
+        f.box(.282*l,.022*i*l,.206*l,.003*l,.003*l,.014*l,'Smalto')
     for s in (-1,1):
+        f.box(-.065*l,s*.081*l,.149*l,.49*l,.012*l,.009*l,'Blu notte')
+        for i in range(7):
+            f.box((-.295+.078*i)*l,s*.079*l,.15*l,.006*l,.018*l,.016*l,'Smalto')
         for i in range(4):
-            f.lump((-.24+.1*i)*l,s*.082*l,.168*l,.032*l,.011*l,.011*l,'Arancio',n=6)
+            u = (-.24+.1*i)*l
+            f.lump(u,s*.084*l,.17*l,.036*l,.014*l,.012*l,'Arancio',n=8)
+            f.box(u,s*.084*l,.18*l,.044*l,.019*l,.004*l,'Smalto')
+            for k in (-1,1):
+                f.tube((u+k*.027*l,s*.076*l,.187*l),(u+k*.027*l,s*.092*l,.18*l),.002*l,'Grigio navale',n=4)
     f.prism([(-.24*l,.184*l),(-.12*l,.184*l),(-.14*l,.258*l),(-.25*l,.258*l)],-.045*l,.09*l,'Smalto')
     f.prism([(-.253*l,.225*l),(-.13*l,.225*l),(-.136*l,.246*l),(-.254*l,.246*l)],-.046*l,.092*l,band)
     f.prism([(-.251*l,.258*l),(-.139*l,.258*l),(-.142*l,.27*l),(-.256*l,.27*l)],-.046*l,.092*l,'Nero')
     f.tube((.2*l,0.,.21*l),(.18*l,0.,.32*l),.006*l,'Smalto',n=5)
+    f.box(.186*l,0.,.285*l,.007*l,.085*l,.007*l,'Smalto')
+    for i in (-1,1):
+        f.lump(.087*l,i*.048*l,.227*l,.011*l,.011*l,.014*l,'Smalto',n=7)
+        f.box(.187*l,i*.04*l,.29*l,.006*l,.008*l,.005*l,'Lampadina')
     f.lump(.18*l,0.,.32*l,.007*l,.007*l,.007*l,'Lampadina',n=5,bands=2)
     for i in range(12):
         f.lump((-.42+.066*i)*l,-.084*l,.127*l,.004*l,.004*l,.004*l,'Lampadina',n=4,bands=2)
@@ -1668,7 +1683,7 @@ def facciata(f, a, b, gronda, rng, stile, vicino, nobile=False):
                 if libero(s*(w*.5-.06),pie+.1+.2*i):
                     g.box(s*(w*.5-(.06 if i%2 else .045)),-.012,pie+.2+.2*i,.12 if i%2 else .09,.03,.13,cornice)
         g.box(0.,-.045,gronda-.03,w,.13,.06,cornice)
-        g.box(0.,-.025,gronda-.09,w,.08,.05,cornice)
+        g.box(0.,-.038,gronda-.09,w,.08,.05,cornice)
         for i in range(int(w/.13)):
             g.box(w*((i+.5)/int(w/.13)-.5),-.055,gronda-.09,.045,.07,.045,cornice)
 
@@ -1949,7 +1964,7 @@ def duomo(rng):
             for k in range(26):
                 x, z = (k-12.5)*.2, .2+.155*i
                 f.face([(x-.055,-.021,z),(x,-.021,z-.042),(x+.055,-.021,z),(x,-.021,z+.042)],('Marmo rosa','Marmo verde')[k%2])
-    f.box(0.,-.03,2.2,5.32,.1,.08,'Marmo')
+    f.box(0.,-.056,2.2,5.32,.1,.08,'Marmo')
     for s in (-1,1):
         for x in (1.5,2.58):
             f.box(s*x,-.03,1.36,.12,.1,2.72 if x > 2. else 3.2,'Marmo')
@@ -2683,6 +2698,16 @@ def strada_in_collina(rng):
     nastro(f,line,-.95,.95,.05,'Asfalto')
     nastro(f,line,-1.3,-.95,.075,'Lastrico chiaro')
     nastro(f,line,.95,1.3,.075,'Lastrico chiaro')
+    # Give both pavements a kerb and an outer face. The verge is cut down
+    # beneath the bend, so the gaps between flat ribbons exposed unlit grass.
+    for p, q in zip(line,line[1:]):
+        for side in (-1.,1.):
+            for r, bottom in ((.95,.05),(1.3,-.24)):
+                (x,d),(y,e) = accanto(p,side*r),accanto(q,side*r)
+                h, k = terreno(x,d),terreno(y,e)
+                edge = [(x,d,h+bottom),(y,e,k+bottom),(y,e,k+.075),(x,d,h+.075)]
+                outside = side if r > 1. else -side
+                f.face(edge if outside > 0. else edge[::-1],'Pietra')
     for i in range(2,len(line)-3,2):
         nastro(f,line[i:i+2],-.02,.02,.058,'Smalto')
     bx, bd_, _ = belvedere
@@ -2924,8 +2949,8 @@ def acqua():
     for slot,value in (('Roughness',.13),('Metallic',.28),('Specular IOR Level',.36)):
         bs.inputs[slot].default_value = value
     ramp = bs.inputs['Base Color'].links[0].from_node
-    ramp.color_ramp.elements[0].color = color('0d4569')
-    ramp.color_ramp.elements[1].color = color('1f74a0')
+    ramp.color_ramp.elements[0].color = color('0a3e5e')
+    ramp.color_ramp.elements[1].color = color('197899')
     out = ramp.outputs[0]
     def field(label):
         node = add('ShaderNodeAttribute')
@@ -2940,7 +2965,7 @@ def acqua():
             else:
                 link(v,socket)
         return node
-    for label,tone in (('Secca','49b9b4'),('Corrente','7db9d2')):
+    for label,tone in (('Secca','45c4ba'),('Corrente','62b5c6')):
         mix = add('ShaderNodeMixRGB')
         link(field(label),mix.inputs[0])
         link(out,mix.inputs[1])
@@ -2977,11 +3002,18 @@ def acqua():
     esterno = [accanto(p,-mezza(i)-.75) for i,p in enumerate(falce) if i > 3]
     interno = [accanto(p,mezza(i)) for i,p in enumerate(falce) if i > 3]
     recinto = esterno+interno[::-1]
+    capo = [(d,x) for x,d in peloro]
     def onda(i, j):
         # Behind the horizon line the sea falls away with the painted one, for the tabs that look over it.
         d = -23.+(orizzonte+23.)*(j/180.) if j <= 180 else orizzonte+16.*((j-180)/20.)**1.25
         half = 33.+.42*max(0.,d)
-        x = -half+2.*half*i/220.
+        # End each water row beneath the beach at Faro. Without this cut the
+        # grid reappears from behind the low headland on the outer tabs.
+        # Behind the point, stay in the channel. Widening the grid there
+        # carries the shadow under the beach back out to sea at full tilt.
+        overlap = .85-.96*liscia((d-27.)/3.2)
+        left = max(-half,interpola(capo,min(d,orizzonte))-overlap)
+        x = left+(half-left)*i/220.
         roll = .7*sin(.746*x+.681*d)+.4*cos(1.413*x-.841*d)
         froth = 0.
         for _,a,b,yaw,l,power in rotte:
@@ -2989,13 +3021,16 @@ def acqua():
             back, side = -((x-a)*c+(d-b)*s)-.2*l, abs((d-b)*c-(x-a)*s)
             if back > -.6*l and side < 2.*l:
                 k = max(0.,back)
-                rim = exp(-((side-.13*l-.2*k)/(.07+.03*k))**2)*(back > 0. or side > .1*l)
-                froth = max(froth,power*(rim+.9*exp(-(side/(.1*l+.04*k))**2)*(back > 0.))*exp(-k/(1.8*l+1.)))
+                rim = exp(-((side-.13*l-.23*k)/(.13+.03*k))**2)*(back > 0. or side > .1*l)
+                wash = exp(-(side/(.11*l+.062*k))**2)*(back > 0.)*(.82+.18*sin(5.*k+roll))
+                froth = max(froth,power*(rim+wash)*exp(-k/(2.1*l+1.3)))
         beach = lontano(esterno,x,d)
         sea_side = d > 0. or x < -5.2 or x > 16.8
         surf_line = (exp(-((beach-.55-.1*sin(1.9*x+.8*d))/.12)**2)+.5*exp(-((beach-1.05-.16*sin(1.3*x+.7*d))/.14)**2))*sea_side*(beach < 3.)
         round_fort = hypot(x-punta[0],d-punta[1])
         froth = max(froth,.8*surf_line*(round_fort > 3.),.9*exp(-((round_fort-3.45-.06*sin(9.*atan2(d-punta[1],x-punta[0])))/.13)**2))
+        shore = lontano(peloro[:-1],x,d) if x < -7. and d > 5. else 50.
+        froth = max(froth,.52*exp(-((shore-.38-.06*roll)/.14)**2))
         # The current runs through the narrows in long threads that bend round the point.
         strait = liscia((d-6.)/9.)*(1.-.0*x) if x > -6. else liscia((d+9.)/9.)
         bend = .36*x+2.2*exp(-((x+3.)/7.)**2)
@@ -3003,7 +3038,7 @@ def acqua():
         u = x*lens.scale(d)
         away = min(1.,max(0.,(d-6.)/22.))
         fields['Schiuma'].append(min(1.,froth))
-        fields['Secca'].append(min(1.,.85*exp(-max(0.,beach-.5)/1.1)*sea_side+.4*exp(-max(0.,round_fort-3.)/.8)))
+        fields['Secca'].append(min(1.,.85*exp(-max(0.,beach-.5)/1.1)*sea_side+.4*exp(-max(0.,round_fort-3.)/.8)+.87*exp(-shore/1.18)))
         fields['Corrente'].append(max(0.,min(.66,.6*thread*strait+.1*away+.06)))
         for label,place in (('Tramonto',sunset),('Alba',sunrise)):
             fields[label].append(exp(-((u-place)/(.55+.035*max(0.,orizzonte-d)))**2)*min(1.,max(0.,(d+6.)/16.)))
@@ -3066,11 +3101,12 @@ def terra_lontana(site, loop, passo=.8):
         n = max(1,round(hypot(b[0]-a[0],b[1]-a[1])/2.))
         for i in range(n):
             p, q = [(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t) for t in (i/n,(i+1)/n)]
-            if min(site.base(p[1]),site.base(q[1])) < mare+.02:
-                continue
+            # Follow the falling sea level behind the horizon. The mainland
+            # at Santa Trada lies below the harbour datum but above the sea.
             u, v = (q[1]-p[1]), -(q[0]-p[0])
             k = .28/hypot(u,v)
-            f.face([(p[0]+u*k,p[1]+v*k,mare-.2),(q[0]+u*k,q[1]+v*k,mare-.2),(*q,site.base(q[1])),(*p,site.base(p[1]))],'Sabbia lontana')
+            skirt = [(x+u*k,d+v*k,min(aperto.base(d),site.base(d),mare)-.25) for x,d in (p,q)]
+            f.face([*skirt,(*q,site.base(q[1])),(*p,site.base(p[1]))],'Sabbia lontana')
 
 
 class Costa(bd.City):
@@ -3117,7 +3153,20 @@ def coste(rng):
                walls=('f7eedd','f0d9ac','e8b48e','ddd6c8','eec5a4'),roofs=('b8674a','a35c43','c47d58','b8674a'),roof=('hip','flat','hip'),rise=.17,floors=(2,3,3,4),lamps=0,lit=.5,leafy=.8,cypress=.06,pines=.2,parks=.04)
     costa.stats()
     x, d = -5.5, 32.2
-    traliccio(Frame('Santa Trada • Pilone',x,d,-.85,10.),4.,1.,'Zinco lontano',None,1.05)
+    p = Frame('Santa Trada • Pilone',x,d,costa.base(d),10.)
+    p.box(0.,0.,-.16,1.08,1.08,.43,'Pietra chiara')
+    traliccio(p,4.25,1.,'Zinco lontano',None,1.05)
+    # Rock armour under the anchorage follows the two sides of the point.
+    reef = Frame('Santa Trada • Scogliera')
+    for a,b in zip(calabria,calabria[1:3]):
+        nx, nd = b[1]-a[1], a[0]-b[0]
+        steps = round(hypot(nx,nd)/.16)
+        for i in range(steps):
+            t, k = i/steps, rng.uniform(.16,.38)/hypot(nx,nd)
+            u, v = a[0]-t*nd+nx*k, a[1]+t*nx+nd*k
+            r = rng.uniform(.15,.3)
+            reef.lump(u,v,min(mare,aperto.base(v))+.04,r,1.21*r,rng.uniform(.64,1.34)*r,
+                      rng.choice(('Scogliera','Pietra','Pietra chiara')),rng,6,3)
 
 
 def monti():
@@ -3126,7 +3175,7 @@ def monti():
         return [(u,(linea-top)*lens.rise) for u,top in points]
     foot = linea-.0125
     sk = lambda u: 0. if u < -5.2 else 2.6
-    bd.mountains('Aspromonte',crest((-31.,.43),(-6.,.43),(-3.6,.4),(-.6,.3855),(3.,.3735),(6.,.3565),(8.4,.3445),(10.4,.3405),(12.8,.346),(15.6,.3575),(19.,.3695),(23.,.3795),(31.,.389)),
+    bd.mountains('Aspromonte',crest((-31.,.43),(-6.,.43),(-3.6,.4),(-.6,.3855),(3.,.3735),(6.,.3645),(8.4,.3525),(10.4,.3445),(12.8,.346),(15.6,.3575),(19.,.3695),(23.,.3795),(31.,.389)),
                  188.,foot,haze=.6,sky=.2,mist=.3,skirt=sk,seed=5,detail=.8,rock=('9a90a2','757089'),cover=('6a7a78','7f8a7c'),treeline=.75,rugged=.75)
     bd.mountains('Piani d Aspromonte',crest((-31.,.44),(-6.2,.44),(-5.2,.404),(-3.4,.3925),(-1.,.3885),(2.,.3895),(5.,.381),(8.,.3755),(11.,.374),(14.4,.378),(18.,.386),(23.,.3915),(31.,.396)),
                  160.,foot,haze=.4,sky=.13,mist=.34,skirt=sk,seed=9,detail=.8,rock=('a08d7c','7f7068'),cover=('5f7259','79845c'),treeline=.85,rugged=.65)
@@ -3179,7 +3228,7 @@ def nubi():
                 ('Openness','FLOAT','value',.78+.3*V+.25*np.clip(puffs,-1,1)),('Mist','FLOAT','value',.3*ones),('Cover','FLOAT','value',share)):
             ob.data.attributes.new(label,kind,'POINT').data.foreach_set(slot,data.astype(np.float32).ravel())
         ob.visible_shadow = ob.visible_diffuse = ob.visible_glossy = False
-    banco('Nubi sull Aspromonte',3.2,17.2,.3535,.3185,176.,4,.86)
+    banco('Nubi sull Aspromonte',7.6,17.2,.3535,.3205,176.,4,.86)
     banco('Nubi piu lontane',14.6,27.,.3665,.3445,182.,9,.7)
 
 

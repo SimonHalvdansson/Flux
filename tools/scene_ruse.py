@@ -1043,8 +1043,9 @@ def mansard(q, w, l, z, h, m, low='Цинк', dormers=()):
     a, b = w/2+e, l/2+e
     i = .28*h+e
     ring = lambda p,o,t: [(-p,-o,t),(p,-o,t),(p,o,t),(-p,o,t)]
-    q.block(0,0,z+.02,2*a+.06,2*b+.06,.05,'Гипс')
-    rings(q,[ring(a,b,z+.045),ring(a-i,b-i,z+.72*h)],m)
+    # Lap the zinc over the cornice so the eave remains closed at full tilt.
+    q.block(0,0,z+.008,2*a+.06,2*b+.06,.078,'Гипс')
+    rings(q,[ring(a,b,z+.011),ring(a-i,b-i,z+.72*h)],m)
     rings(q,[ring(a-i+.04,b-i+.04,z+.7*h),ring(a-i+.04,b-i+.04,z+.76*h),ring(max(.05,a-i-.7*b),max(.04,.22*(b-i)),z+h)],low)
     for k,(f,s) in enumerate(sides(q,w,l)):
         if k in dormers:
@@ -2547,6 +2548,68 @@ for x,d,h,kind in ((-11.2,-3.3,5.6,'lime'),(-6.5,-3.0,5.2,'lime'),(8.2,-3.0,6.2,
                    (18.6,-33.6,8.2,'chestnut'),(20.4,-38.6,6.8,'lime'),(-19.6,-37.4,5.6,'lime'),(-17.3,-43.2,6.2,'chestnut'),(17.2,-46.4,6.,'lime')):
     if bare(x,d) < -.7 and planted(x,d) < -.35:
         stand(x,d,h,kind,.8)
+
+def oldtimer(q, paint, roof):
+    """A ribbon of chrome, whitewalls and a folding top or a two-tone roof."""
+    def body(rows, colour):
+        # Octagonal plan with separate shoulders on the bonnet and the cabin.
+        rings(q,[[(x,y,h) for x,y in ((a+.2,-w),(b-.24,-w),(b,-.71*w),(b,.71*w),
+                  (b-.24,w),(a+.2,w),(a,.71*w),(a,-.71*w))] for a,b,h,w in rows],colour)
+    tyre,white,chrome = '232631','f7ecd6','Хром'
+    body([(-2.27,2.16,.27,.75),(-2.38,2.29,.65,.91),(-2.32,2.19,.873,.83)],paint)
+    body([(-2.09,2.02,.85,.81),(-1.86,1.86,.98,.77)],paint)
+    q.block(0.,0.,.21,3.92,1.32,.17,tyre)
+    if roof:
+        body([(-1.54,.94,.969,.747),(-1.08,.48,1.49,.66)],'2d4758')
+        body([(-1.16,.56,1.465,.69),(-1.08,.49,1.572,.66)],roof)
+    else:
+        q.block(-.45,0,.989,1.88,1.31,.057,'Сянка')
+        for s in (-1,1):
+            q.block(-.5,s*.32,1.099,.22,.56,.27,'ad7048')
+        q.block(-1.42,0.,1.02,.32,1.39,.12,'483736')
+        q.face([(.859,-.706,.95),(.859,.706,.95),(.54,.636,1.381),(.54,-.636,1.381)],'4e6874')
+        q.tube((.54,-.646,1.38),(.54,.646,1.38),.032,chrome,n=4)
+    for s in (-1,1):
+        q.tube((.87,.697*s,.94),(.51,.65*s,1.475 if roof else 1.37),.04,chrome,n=5)
+        if roof:
+            q.tube((-.31,.75*s,.971),(-.32,.658*s,1.474),.039,roof,n=4)
+        q.tube((-2.13,s*.897,.708),(1.98,s*.897,.708),.028,chrome,n=4)
+        for x in (-1.54,1.464):
+            for v,w,r,m in ((.77,.95,.342,tyre),(.94,.957,.245,white),(.952,.99,.181,chrome)):
+                q.tube((x,s*v,.344),(x,s*w,.344),r,m,n=12)
+            # Front wing, wheel arch, and the lip on its outer edge.
+            for j in range(7):
+                arc = [(x+.391*cos(a),s*.946,.352+.393*sin(a)) for a in (pi*j/7,pi*(j+1)/7)]
+                q.tube(*arc,.058,paint,n=5)
+        q.tube((2.06,s*.66,.724),(2.287,s*.66,.724),.137,chrome,n=9)
+        q.tube((2.282,s*.66,.724),(2.317,s*.66,.724),.104,'Часовник',n=9)
+        q.block(-2.35,s*.635,.695,.077,.189,.106,'c93936')
+    q.block(2.29,0,.304,.131,1.83,.137,chrome)
+    q.block(-2.38,0,.323,.13,1.78,.12,chrome)
+    q.block(2.31,0,.603,.103,.997,.375,'Сянка')
+    for j in range(5):
+        q.block(2.373,0,.461+.073*j,.023,.935,.026,chrome)
+
+
+# A small selection from the city's vintage parade, on display for the wedding.
+surface('Хром','d6d9d4',.24,.67)
+parade=city_parts()
+guests=Random(312)
+for x,d,a,paint,roof in ((-9.79,-.28,-.66,'316779','fae3bc'),(-7.76,-.05,-.55,'bb2932',None),
+                          (-5.4,-.42,-.4,'e2a441','4b2924'),(5.56,-.39,pi+.51,'338477','e4d8c0'),
+                          (7.46,.12,pi+.63,'e4d7ac',None),(10.34,-.04,pi+.72,'883043','212a3a')):
+    q=Frame(parade,x,d,.007,a,.357)
+    oldtimer(q,paint,roof)
+    taken.reserve(x,d,1.82,1.12,a,fixed=True)
+    for side in (-1,1):
+        u,v,_=q.spot(side*.51,-1.62 if x<0 else 1.68)
+        somebody(u,v,a+(.5*pi if x<0 else -.5*pi),r=guests)
+        taken.reserve(u,v,.35,.35,fixed=True)
+    lights.append(('Ретро парад',(x+.19,d-.75,1.31),7.,.49,'ffdfab',(x,d,.32)))
+finish(parade,'Ретро парад • автомобили')
+# Leave the floodlights at the foot of the monument clear of visitors.
+for x,d in ((MX-4.4,-4.2),(MX+3.4,-5.2)):
+    taken.reserve(x,d,1.62,1.8,fixed=True)
 
 # Strollers on the walks, alone, in pairs and with children.
 walk = Random(1876)

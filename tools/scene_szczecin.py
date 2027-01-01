@@ -286,10 +286,12 @@ def gallery(b,side):
     center = side*4.674
     w = 4.686
     b.block(center,.043,1.407,w,4.764,3.169,brown)
-    b.block(center,y+.016,.381,w,.139,.991,dusk)
+    b.block(center,y+.016,.381,w-.023,.139,.991,dusk)
     for z,h,m in ((.201,.223,stone),(.916,.117,cream),(1.037,.091,light),
                   (2.781,.132,ochre),(2.912,.196,cream),(3.073,.134,light)):
-        b.block(center,y-.083,z,w,.243,h,m)
+        # Project the cornice and its drip edge beyond the frieze.
+        outset = .032 if m == light else .017 if m == cream else 0.
+        b.block(center,y-.083-outset,z,w+outset,.243,h,m)
     for j in range(n):
         u = center+w*((j+.5)/n-.5)
         rectangle(b,u,y-.081,.337,.463,.427,panes[j+side])
@@ -310,7 +312,7 @@ def side_bay(b,sign):
     w = 2.326
     y = -2.794
     b.block(x,.914,1.437,w,7.416,3.293,ochre)
-    b.block(x,y,.386,w,.233,.987,dusk)
+    b.block(x,y,.386,w-.023,.233,.987,dusk)
     for z,h,m in ((.016,.139,stone),(.913,.117,cream),(1.037,.107,light),
                   (2.746,.086,cream),(2.936,.183,ochre),(3.096,.131,light)):
         b.block(x,.882,z,w+.217,7.637,h,m)
@@ -341,11 +343,12 @@ def entrance():
     f = -3.236
     w = 4.731
     b.block(0,.491,1.729,w,7.454,3.739,ochre)
-    b.block(0,f,.584,w,.179,1.303,brown)
+    b.block(0,f,.584,w+.024,.179,1.303,brown)
     for z,h,span,m in ((.066,.133,4.926,stone),(1.167,.131,4.931,cream),
                        (1.261,.093,4.982,light),(3.418,.109,4.987,brown),
                        (3.519,.197,5.021,cream),(3.663,.119,5.196,light)):
-        b.block(0,f-.081,z,span,.267,h,m)
+        outset = .044 if m == light else .021 if m == cream else 0.
+        b.block(0,f-.081-outset,z,span,.267,h,m)
     for s in (-1,1):
         pilaster(b,s*2.14,f-.163,.134,3.321,.281)
         pilaster(b,s*1.706,f-.131,.169,3.271,.211)
@@ -517,6 +520,14 @@ def terrace():
             b.block(x,y,crest+.177,.277,.263,.424,stone)
             b.block(x,y,crest+.397,.303,.296,.077,cream)
     # Shallow sculpted shields beneath the lip of the concave wall.
+    # The cornice and fountain shell frame a row of deep stone voussoirs.
+    # Carry these back into the bank so the narrow strip above the niche
+    # survives from a low angle as well as from the painted camera.
+    b.block(0,-1.16,1.385,4.21,.48,.612,stone)
+    for i in range(-6,7):
+        x = i*.284
+        b.block(x,-1.427-.024*cos(i*.52),1.468,.282,.158,.389,stone if i%3 else cream)
+    b.block(0,-1.452,1.666,3.874,.169,.062,light)
     for i in range(-8,9):
         x = .472*i
         y = crescent(x)-.124
@@ -892,6 +903,24 @@ def training_ship():
     hull(b)
     cabins(b)
     rigging(b)
+    # Dressed overall for the finish of the Tall Ships Races. A line of
+    # signal flags from the bowsprit to the stern passes over all three masts.
+    line = [(-6.477,1.337),(-2.705,5.248),(.015,5.248),(2.407,4.93),(4.319,1.71)]
+    flags = ((scarlet,white),(sky,sunny),(white,navy),(sunny,scarlet),(mint,white),(navy,orange))
+    k = 0
+    for (x,z),(q,h) in zip(line,line[1:]):
+        count = round(hypot(q-x,h-z)/.418)
+        def cord(t):
+            return Vector((x+(q-x)*t,-.06-.159*sin(pi*t),z+(h-z)*t-.23*sin(pi*t)))
+        for j in range(count):
+            p,r = cord(j/count),cord((j+1)/count)
+            b.tube(p,r,.012,rope,n=4)
+            orb(b,*p,.044,opal,n=6)
+            for level,shade0 in enumerate(flags[k%len(flags)]):
+                def end(t,level):
+                    return p.lerp(r,t)+Vector((.031*level,-.059*level,-.114*level))
+                panel(b,[end(.14,level),end(.86,level),end(.86,level+1),end(.14,level+1)],shade0)
+            k += 1
     place(b,'Odra • Fregata szkolna',u,v,river)
     tricolour('Żaglowiec • Bandera',*site(u+4.637,v),river+1.816,.641,
               ('fffbee','e52946'),axis-.251)
@@ -909,6 +938,8 @@ def training_ship():
         beam('Pokład',(u+s*3.764,v-1.661,.719),(u+s*3.346,v,-.271),9.21,1.817,'ffce89')
     for x in (-2.71,1.931):
         beam('Takielunek',(u+x,v-.663,.139),(u+x,v-.077,3.517),7.713,.719,'ffbd73')
+    for x in (-2.4,.0,2.4):
+        beam('Gala',(u+x,v-1.28,river+2.323),(u+x,v,river+4.54),11.34,.697,'ffe4a1')
 
 
 campus = District('Politechnika Morska',881,.103)

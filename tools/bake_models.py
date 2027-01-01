@@ -35,6 +35,8 @@ class View:
         self.out.mkdir(parents=True, exist_ok=True)
         self.proof = args.proof
         self.mesh_only = args.mesh_only
+        self.sync = getattr(args, 'sync', None)
+        self.only_surfaces = getattr(args, 'only', None) == 'surfaces'
         self.phases = LIGHTS[:1] if args.proof else LIGHTS
         self.rotation = Matrix.Rotation(math.radians(36), 4, 'Z')
         camera = SC.camera
@@ -69,7 +71,7 @@ class View:
                 actor.extend(self.rotation @ Vector(SC['actor_'+key]))
             actor.append(SC['actor_seconds'])
         pins = SC.get('tower_pins')
-        if pins is not None:
+        if pins is not None and not (self.sync and self.only_surfaces):
             lamps = [self.rotation @ Vector(pins[i:i+3]) for i in range(0,len(pins),3)]
             np.save(self.out/'pins.npy', np.asarray(lamps, np.float32))
         return dict(site=self.site, focal=self.focal, cosine=self.cosine, sine=self.sine,
@@ -327,6 +329,9 @@ def surface(ob, view, layer):
             # Retain the small inlets where the trees meet the water.
             # The slope inland is much smoother along the depth axis.
             steps = (nx, 18)
+        elif view.site == 'oil' and ob.name == 'Windward bluff':
+            # Resolve the saddle and low shelves beneath the heather.
+            steps = (144, 116)
         elif view.site == 'genoa' and ob.name == 'Fine shingle':
             # Keep the outline across the beach and the grade beneath
             # the launching timbers. The beach is smoother in depth.
@@ -525,6 +530,8 @@ def capture(view, groups, *, passes=None):
             if not faces:
                 continue
             np.save(view.out/(layer+'.npy'), np.concatenate(faces))
+            if layer == 'land' and view.sync:
+                (view.sync/'ground').touch()
         info['layers'].append(layer)
         if view.mesh_only or (passes is not None and layer not in passes):
             continue
@@ -595,9 +602,7 @@ def behind(view, groups):
     A painted sea often runs on below the modelled one. It lies in the dark there, so everything from
     the far edge of the modelled water down is marked as well.
     """
-    # Smoke, clouds and northern lights are no part of the skyline. Real sky shows under them.
-    distant = [ob for ob in groups['sky'] if ob.name not in ('Sky', 'Afterglow')
-               and not any(word in ob.name for word in ('steam', 'pennacchio', 'northern lights', 'Wolkenbank'))]
+    distant = [ob for ob in groups['sky'] if layers.forms_skyline(ob.name)]
     if not distant or not (view.city or groups.get('water')):
         return
 
@@ -666,6 +671,7 @@ def main():
     parser.add_argument('--proof',action='store_true')
     parser.add_argument('--mesh-only',action='store_true')
     parser.add_argument('--only',choices=['surfaces','environment','behind','depth'])
+    parser.add_argument('--sync',type=Path,help=argparse.SUPPRESS)
     parser.add_argument('--passes',nargs='+',help='Render these layers of the environment again and keep the others')
     args = parser.parse_args(sys.argv[sys.argv.index('--')+1:])
     configure()

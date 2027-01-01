@@ -19,6 +19,8 @@
 
 ## Surroundings and horizon
 
+- single source — The seven buffalo sculptures on the grass by the basilica inspired two groups of small figures. Their poses and placement are invented. [Ravenna e Dintorni](https://www.ravennaedintorni.it/cultura/2021/04/19/bufale-classe/)
+
 - single source — Openings increase from single lights below through pairs to triples above <https://www.anc-ravenna.it/images/PDF/Ravenna/Uno%20sguardo%20su%20Ravenna.pdf#page=14>
 - single source — Pitched tiled roofs step down toward the sides <https://www.turismo.ra.it/wp-content/uploads/2021/04/Patrimonio_Culturale.pdf#page=33>
 - single source — Keep the tree belt on the southeast side of the scene <https://mapcarta.com/W23432713>

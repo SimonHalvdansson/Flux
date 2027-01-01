@@ -9,9 +9,10 @@ import backdrop as bd
 from city_kit import city_parts
 from civic import lathe, rings
 from hillside import aim_camera, color, key, lift, moments, pitch, solar_position
+from model_layers import oil_water_marks
 
 wide = 'wide' in args
-distance, target, horizon = (205.,4.08,37.) if wide else (228.,4.6,43.)
+distance, target, horizon = (191.,4.44,37.) if wide else (201.,4.34,43.)
 # Leave space beside the crane for the suspended winch in the wide view.
 sightline = 1.51 if wide else 0.
 elevation = 14.
@@ -61,6 +62,24 @@ gold, yellow, red, steel = 'Ochre jacket', 'Lifting gear', 'Vermilion', 'Catwalk
 silver, enamel = 'Stainless', 'Marine enamel'
 group('09  •  North Sea')
 water(sea,near=-134,far=horizon,setback=distance-focus+10)
+
+# A wind from the left breaks the crests into blue-white flecks. Use
+# the height of the rendered swell so the marks track its reflection.
+def breaking_sea():
+    g = bd._Graph(material('Fjord'))
+    point = g.node('NewGeometry').outputs['Position']
+    h = g.node('SeparateXYZ',point).outputs['Z']
+    across = g.node('VectorMath',point,(.78,3.9,.6),operation='MULTIPLY').outputs[0]
+    gust = g.node('TexNoise',across,None,1.76,2.85,.52).outputs[0]
+    tops = g.node('MapRange',h,sea+.013,sea+.055,0.,.61).outputs[0]
+    foam = g.node('MapRange',g.math('ADD',tops,gust),.914,1.17,0.,.91).outputs[0]
+    tint = g.bs.inputs['Base Color']
+    g.set(tint,g.node('MixRGB',foam,tint.links[0].from_socket,color('d4ebe7')).outputs[0])
+    g.set(g.bs.inputs['Roughness'],g.node('MapRange',foam,0.,1.,.1,.61).outputs[0])
+    g.set(g.bs.inputs['Metallic'],g.node('MapRange',foam,0.,1.,.53,0.).outputs[0])
+
+
+breaking_sea()
 
 # At this shallow grazing angle the horizon reflects well into the foreground.
 # This soft strip is visible to reflection rays alone.
@@ -194,14 +213,25 @@ for side in [-1,1]:
 # White accommodation block with a cantilevered landing deck.
 group('09  •  Living quarters and helideck')
 block(-3.31,.25,4.87,3.36,3.83,2.65,enamel,.035)
-p = at(-5.67,1.12,4.79)
+p = at(-6.51,.59,4.79)
 rod(p,p+up*.115,2.02,steel,n=8)
 rod(p+up*.12,p+up*.14,1.94,'Patina',n=8)
-for y in (.05,1.85):
-    rod(at(-4.91,y,3.61),at(-7.1,y,4.81),.083,gold)
+for y in (-.36,1.54):
+    rod(at(-4.91,y,3.61),at(-7.94,y,4.81),.083,gold)
     rod(at(-5.81,y,4.04),at(-5.81,y,4.81),.051,steel)
 
 group('10  •  Helideck and accommodation fittings')
+# Mark the landing circle clear of the overhanging crew quarters.
+def landing_circle(i,j):
+    a=-2*pi*i/40
+    r=1.11+.117*j
+    return p+at(r*cos(a),r*sin(a),.161)
+
+
+grid_mesh('Touchdown circle',40,1,landing_circle,yellow)
+for x in (-.37,.37):
+    box(p+at(x,0,.166),(.213,1.53,.029),'Pearl',0,angle-yaw)
+box(p+up*.166,(.544,.259,.029),'Pearl',0,angle-yaw)
 for i in range(8):
     alpha=i*pi/4
     a,b=[p+at(2*cos(t),2*sin(t),.099) for t in (alpha,alpha+pi/4)]
@@ -212,7 +242,8 @@ for i in range(8):
 # Punched window surrounds sit below the floor stringers.
 for level,lit in enumerate(['011101','100101','110011','001110']):
     z = 3.91+.651*level
-    block(-3.31,.25,z+.305,3.47,3.94,.054,'Aluminium')
+    # Keep the top plate proud of the roof in both depth buffers.
+    block(-3.31,.25,z+(.333 if level==3 else .305),3.47,3.94,.054,'Aluminium')
     for side in (-1,1):
         for j in range(6):
             x = -4.67+j*.54
@@ -508,7 +539,23 @@ def vessel(x,d,k,heading,crew=False):
             cabin(a,z+.164,.031,.036,.211,'Pearl',side*.34)
         for i in (-1,0,1):
             cabin(bridge+side*span*.5,z+.166,.041,.03,.213,'Pearl',i*.312)
-        if not crew:
+        if crew:
+            # A rescue-orange belt, recessed doors and two lifebuoys
+            # distinguish the low crew launch from the supply ship.
+            cabin(bridge,.474,span+.041,.031,.094,'Rescue orange',side*.343)
+            cabin(bridge-.49,.62,.194,.026,.317,steel,side*.357)
+            cabin(bridge-.49,.669,.142,.029,.164,'Blue steel',side*.374)
+            for bay in (0,2,4):
+                cabin(bridge+span*((bay+.5)/6-.5),z+.163,.214,.009,.16,'Workroom',side*.34)
+            def lifering(i,j):
+                a,b=i*pi/10,j*pi/4
+                r=.093+.023*cos(b)
+                return pos(bridge+.416+r*cos(a),side*(.369+.023*sin(b)),.513+r*sin(a))
+            grid_mesh('Lifebuoy',20,8,lifering,'Rescue orange')
+            for i in (-1,1):
+                cabin(bridge+.416+.093*i,.513,.053,.055,.044,'Pearl',.369*side)
+            cabin(bridge+.16,z+.382,.471,.114,.114,'Rescue orange',side*.243)
+        else:
             for i in range(4):
                 cabin(.114+i*.19,.571,.101,.024,.083,'Blue glass',side*.341)
             cabin(-.42,.587,.203,.142,.39,red,side*.239)
@@ -537,7 +584,9 @@ def vessel(x,d,k,heading,crew=False):
     for side in (-1,1):
         ball(pos(bridge+.428,side*.354,z+.377),(.032*k,)*3,
              'Red beacon' if side>0 else 'Deck lamp')
-    lamp('Running light',pos(bridge-.065,-.383,z+.299),1.6*k,.093*k)
+    lamp('Running light',pos(bridge-.065,.383 if crew else -.383,z+.299),1.6*k,.093*k)
+    if crew:
+        lamp('Stern flood',pos(-.84,.195,.815),3.8,.164,'ffd2a4',pos(-1.29,.131,.432))
 
     # The raised lip of the bow wave breaks into several curling ribbons.
     for side in (-1,1):
@@ -563,9 +612,14 @@ def vessel(x,d,k,heading,crew=False):
             -1.44-i*.111,.181*(j-2)+.11*sin(i*.37+j)+.103*l,
             rand(.023,.068)-i*.00049),lambda t,u:.84*(1-t)*sin(pi*u))
 
-vessel(-8.85,7.94,1.026,-.28)
-if wide:
-    vessel(12.89,14.61,.771,pi+.263,crew=True)
+vessel(-8.81,7.94,1.096,-.28)
+# Keep the launch out of the spill from the deck lights. On a wide
+# phone it crosses nearer the rig so the entire hull clears a 21:9 crop.
+launch, mark = oil_water_marks(wide)
+vessel(*launch,1.77,pi-.41,crew=True)
+group('09  •  Fairway mark')
+buoy(*mark,sea)
+circling_foam(xyz(*mark,sea))
 
 # Layered stone ledges frame the open water. The low saddle just right of
 # centre stays below the amber reflection, with a higher rim to windward.
@@ -614,7 +668,7 @@ def cliff(x,t):
     u=abs(x/span-.116)
     if u>.91:
         u=.91+.21*(1-exp(-((u-.91)/.21)))
-    d=(-64+11*u if wide else -93+15*u)-t+sin(.817*x)*.967
+    d=(-56+11*u if wide else -74+16*u)-t+sin(.817*x)*.967
     z=1.13+3.57*u-.092*t+min(0,t)*1.42
     z+=.419*cos(.721*x+.336*t)+.35*sin(1.18*x-.657*t)+.212*cos(.571*x+.541*t)
     z+=.116*sin(3.37*x+.852*t)+.069*cos(2.32*x-2.83*t)
@@ -650,11 +704,16 @@ for u,t,r in [(-.99,1.44,2),(-.774,2,2.31),(-.538,4.36,1.62),(-.174,.58,1.22),
                 root=patch+xyz(rand(-.374,.381),rand(-.376,.331),-.086)
                 tuft(root,rand(.57,.88),.539,45,0)
                 heath(root,rand(.56,.841))
+# The sea oats and heather on the skyline of the bluff need a silhouette
+# of their own in the model. Grass farther inland can follow the turf.
+tussock.flush('Bank scrub • gneiss ledges')
 for i in range(265 if wide else 247):
     x=rand(-coast_edge,coast_edge)
     t=rand(.16,21 if wide else 11+15*min(1,abs(x/span)))
     grass=choose([0,0,1,2,2,2])
     size=rand(.51,.981)
+    if t < 2.4:
+        tussock.flush('Heather')
     for j in range(7):
         a=x+rand(-.789,.796)
         b=t+rand(-.612,.611)
@@ -664,6 +723,8 @@ for i in range(265 if wide else 247):
             sea_oats(root,size*1.71)
         elif grass==2 and j%2==0:
             heath(root,size*1.14)
+    if t < 2.4:
+        tussock.flush('Bank scrub • oats')
 
 # Low, more sheltered growth at the front of the outcrop.
 for i in range(41):

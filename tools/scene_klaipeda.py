@@ -206,6 +206,13 @@ def lieti_vandenį():
     pločiai = np.maximum(.30,.30*(1.+np.maximum(0.,ds-6.)/34.))
     X, D = us[:,None]*pločiai[None,:], np.broadcast_to(ds,(len(us),len(ds)))
     N = vandenyje(X,D)
+    # The moat is little wider than two of the distant water cells. Carry
+    # the last row under its stone lining, including the pointed bastions.
+    moat = N & (np.hypot((X-PILIS[0])/1.18,D-PILIS[1]) < 11.)
+    N[1:] |= moat[:-1]
+    N[:-1] |= moat[1:]
+    N[:,1:] |= moat[:,:-1]
+    N[:,:-1] |= moat[:,1:]
     i, j = np.nonzero(N[:-1,:-1]|N[1:,:-1]|N[1:,1:]|N[:-1,1:])
     n = len(ds)
     kampai = np.stack((i*n+j,(i+1)*n+j,(i+1)*n+j+1,i*n+j+1),1)
@@ -399,7 +406,7 @@ def langas(f, u, y, z, w, h, rėmas='Balta', fijn=1, stiklas=None, langinės=Non
             skydas(f,c-.2*w,c+.2*w,z-.02,z+h+.02,y-.026,langinės)
 
 
-def dvišlaitis(q, u, v, w, l, h, rise, stogas, siena=None, over=.09, turn=0.):
+def dvišlaitis(q, u, v, w, l, h, rise, stogas, siena=None, over=.09, turn=0., *, inset=.12):
     """A saddle roof over a body of w x l. The ridge runs along l."""
     r = Rėmas(q,u,v,h,turn)
     a, b, k = w/2, l/2, 2*rise/w
@@ -409,7 +416,12 @@ def dvišlaitis(q, u, v, w, l, h, rise, stogas, siena=None, over=.09, turn=0.):
         for e in (-1,1):                  # the verge
             r.face([(t*(a+over),e*b,-k*over-.07),(0,e*b,rise-.07),(0,e*b,rise+.01),(t*(a+over),e*b,-k*over+.01)][::t*e],'Sija')
         if siena:
-            r.face([(t*a,t*(b-.12),0),(-t*a,t*(b-.12),0),(0,t*(b-.12),rise-.04)],siena)
+            r.face([(t*a,t*(b-inset),0),(-t*a,t*(b-inset),0),(0,t*(b-inset),rise-.04)],siena)
+        if inset < .05:
+            # Close the ends of the tiles along the long eave, below the verge.
+            x = t*(a+over)
+            r.face([(x,-t*b,-k*over-.07),(x,t*b,-k*over-.07),
+                    (x,t*b,-k*over),(x,-t*b,-k*over)],'Sija')
     r.tube((0,-b,rise),(0,b,rise),.05,stogas,n=5)
 
 
@@ -882,10 +894,15 @@ def pilis():
     rings(p,žiedai[2:],'Pieva šviesi',False)
     p.draw('Castle hill',0,0,0)
     p = city_parts()
+    for i, ring in enumerate(griovys):
+        for (x,d),(X,D) in zip(ring,ring[1:]+ring[:1]):
+            wall = [(x,d,vanduo(d)-.3),(X,D,vanduo(D)-.3),
+                    (X,D,žemė(D)+.012),(x,d,žemė(d)+.012)]
+            p.face(wall[::1 if i else -1],'Krantinės mūras')
     q = Rėmas(p,PILIS[0],PILIS[1],z,.32)
     b = Rėmas(q,.4,1.6)
     b.block(0,0,1.1,6.4,1.5,2.4,'Plytos')
-    dvišlaitis(b,0,0,1.5,6.4,2.3,1.,'Čerpės','Plytos',.08,pi/2)
+    dvišlaitis(b,0,0,1.5,6.4,2.3,1.,'Čerpės','Plytos',.08,pi/2,inset=.02)
     for f,span,uit,k in matomos(b,6.4,1.5):
         n = 8 if k%2 == 0 else 2
         for i in range(n):
@@ -987,10 +1004,10 @@ def kėbulas(q, l, b, spalva, bortai, nosis=.4, galas=.1, plotis=.85, juosta='La
     return aukštis
 
 
-def sėdintis(q, u, v, z, rūbas, h=.58):
+def sėdintis(q, u, v, z, rūbas, h=.58, rng=lot):
     q.vertical(u,v,z,z+.36*h,.12*h,rūbas,.145*h,n=6)
     q.vertical(u,v,z+.36*h,z+.5*h,.06*h,'d9a27c',.085*h,n=6)
-    q.vertical(u,v,z+.47*h,z+.56*h,.095*h,lot.choice(plaukai),.06*h,n=6)
+    q.vertical(u,v,z+.47*h,z+.56*h,.095*h,rng.choice(plaukai),.06*h,n=6)
 
 
 def plaukia(x, d, a, l, b, jėga=.8):
@@ -1045,9 +1062,9 @@ def vėtrungė(q, u, v, z, w=.85):
         q.face([(u-1.02*w,v+.004*r,z+.36*w),(u-1.62*w,v+.07,z+.22*w),(u-1.02*w,v+.004*r,z+.06*w)][::r],'Raudona')
 
 
-def kurėnas(p, x, d, a, pusė=1):
+def kurėnas(p, x, d, a, pusė=1, k=1., spalva=None):
     """A flat-bottomed boat of the lagoon fishermen, tarred, with a spritsail and a carved weathervane. pusė is the side to which the sail swings."""
-    q, l = vieta(p,x,d,a), 5.6
+    q, l = vieta(p,x,d,a,k), 5.6
     kėbulas(q,l,1.6,'Derva',(.66,.46,.92),.34,.12,.6,'Lakas','Lentos','Sija',.27)
     for t in (-.26,.0,.2,.33):
         q.block(t*l,0,.42,.2,1.2 if t < .3 else .8,.04,'Lentos')
@@ -1055,12 +1072,26 @@ def kurėnas(p, x, d, a, pusė=1):
     q.vertical(m,0,.2,5.,.07,'Stiebas',.04,n=7)
     c, s = cos(radians(46)), pusė*sin(radians(46))
     nuo = lambda r, z: (m-.07-r*c,r*s,z)
-    burė(q,nuo(0.,1.),nuo(2.5,1.25),nuo(2.35,4.3),nuo(0.,3.9),.3,8,7,(s,c,0.),audinys=('Drobė ruda','Drobė ruda siūlė'))
+    audinys = ('Drobė',spalva) if spalva else ('Drobė ruda','Drobė ruda siūlė')
+    burė(q,nuo(0.,1.),nuo(2.5,1.25),nuo(2.35,4.3),nuo(0.,3.9),.3,8,7,(s,c,0.),audinys=audinys)
     q.tube(nuo(.02,1.15),nuo(2.42,4.36),.03,'Stiebas',.02,n=5)
     for e in (-1,1):
         q.tube((m-.5,e*.74,.5),(m,0,4.4),.012,'Virvė',n=3)
     q.tube((.48*l,0,.88),(m,0,4.5),.012,'Virvė',n=3)
     vėtrungė(q,m,0.,5.05)
+    # A string of amber bulbs on the forestay. The carved vane above still
+    # turns a dark silhouette against the river in the evening.
+    for i in range(7):
+        t = .06+i*.133
+        u, z = .48*l*(1.-t)+m*t,.88*(1.-t)+4.5*t
+        q.vertical(u,0.,z-.1,z,.057,'Lemputė',.04,n=6)
+    šviesos.append((q.point(.27,-.28*pusė,1.31),.027*k*k))
+    if spalva:
+        crew = Random(spalva)
+        for u,v,m_ in ((-1.45,.23,'Geltona'),(-.38,-.44,'Mėlyna'),(1.68,-.22,'Raudona')):
+            sėdintis(q,u,v,.43,m_,.71,crew)
+        for t in (-1.85,-.73,.27,1.32):
+            q.tube((t,-.78,.53),(t+.05,-.82,.2),.092,spalva,.074,n=6)
     q.block(-.36*l,0,.62,.6,.7,.3,'Lakas')
     for i in range(4):                    # baskets and nets
         q.vertical(-.5+.42*i,-.28+.2*(i%2),.24,.44,.13,('Lentos','Kreminė')[i%2],.16,n=8)
@@ -1170,13 +1201,16 @@ def žuvėdra(p, x, d, z, a, k=.5, posvyris=.2):
 p = city_parts()
 žvejys(p,-13.8,-52.2,.42)
 šviesos += [((-13.4,-52.4,žemė(-52.)+1.3),.5),((-14.4,-38.4,žemė(-38.)+.9),.6),((-20.6,-38.6,žemė(-38.)+.9),.6),((-6.2,-46.4,žemė(-46.)+.7),.6)]
-for x,d,z,a,b_ in ((-16.6,-53.4,2.6,.5,.3),(-18.6,-50.4,3.1,.2,-.2),(-17.6,-56.4,1.7,.8,.1),(-11.,-47.8,3.4,.3,.35),(-19.8,-46.4,2.2,.6,.1),(-5.8,-24.6,2.6,2.7,.3)):
+for x,d,z,a,b_ in ((-16.6,-53.4,2.6,.5,.3),(-18.6,-50.4,3.1,.2,-.2),(-17.6,-56.4,1.7,.8,.1),(-11.,-47.8,3.4,.3,.35),(-19.8,-46.4,2.2,.6,.1),(-7.4,-26.6,2.6,2.7,.3)):
     žuvėdra(p,x,d,z,a,.62,b_)
 p.draw('Žvejų laivas',0,0,0)
 p = city_parts()
 s = dešinė.ties(d=-30.6)
 x, d, a = dešinė.at(s,-1.06)
 kurėnas(p,x,d,a+pi,1)
+# Two smaller visitors in the Dangė flotilla, sailing in line towards the old town.
+for x,d,a,k,m in ((-5.46,-22.9,.47,.78,'Raudona'),(-14.34,-24.6,.28,.63,'Jūros')):
+    kurėnas(p,*plaukia(x,d,a,5.6*k,1.6*k,.55),1,k,m)
 p.draw('Kurėnas',0,0,0)
 p = city_parts()
 tiltelis = Rėmas(p,-33.,-37.6,vanduo(-37.),.05)                            # a jetty with yachts at the left edge
@@ -1212,7 +1246,7 @@ for i,(spalva,pusė) in enumerate((('Raudona',1),('Mėlyna',-1),('Geltona',1),('
     valtis(p,x,d,a+pi/2 if pusė > 0 else a-pi/2,spalva)
 p.draw('Valčių nuoma',0,0,0)
 p = city_parts()
-ekskursinis(p,-10.2,-17.6,.36)
+ekskursinis(p,-10.61,-14.28,.36)
 p.draw('Ekskursinis laivas',0,0,0)
 p = city_parts()
 valtis(p,*plaukia(-7.4,-29.,.62,2.2,.8,.3),'Balta',2.3,('f1e6d2','c9503f'))
@@ -1441,11 +1475,21 @@ def tinklai(p, s, ilgis=3.):
         q.vertical((i/n-.5)*ilgis,0,0,1.2,.028,'Sija ruda',.022,n=5)
     q.tube((-.5*ilgis,0,1.16),(.5*ilgis,0,1.16),.016,'Sija ruda',n=4)
     kraštas = lambda u: .3+.16*sin(5.2*u)+.1*sin(11.*u)
-    for i in range(26):
-        u = ((i+.5)/26-.5)*ilgis
-        q.tube((u,.02,1.15),(u+.07,.02,kraštas(u)),.008,'Virvė',n=3)
-        q.tube((u+.07,.02,1.15),(u-.05,.02,kraštas(u)),.008,'Virvė',n=3)
-        q.block(u,.02,kraštas(u),.07,.06,.05,('Geltona','Raudona','Kreminė')[i%3])
+    # Offset the two families of threads and give the bottom line actual
+    # floats. At phone resolution a flat, dense grid broke up into noise.
+    for i in range(17):
+        u = ((i+.5)/17-.5)*ilgis
+        h = kraštas(u)
+        q.tube((u-.084,-.018,1.16),(u+.04,-.036,h),.014,'Virvė',n=4)
+        q.tube((u+.074,.012,1.16),(u-.028,.007,h),.015,'Virvė',n=4)
+        q.vertical(u,-.016,h-.045,h+.034,.055,('Geltona','Raudona','Kreminė')[i%3],.044,n=7)
+        if i:
+            q.tube((u-ilgis/17,-.015,kraštas(u-ilgis/17)),(u,-.015,h),.016,'Virvė',n=4)
+    for i in range(4):
+        u = (i/3-.5)*ilgis
+        q.vertical(u,0.,1.18,1.34,.054,'Lemputė',n=7)
+        q.vertical(u,0.,1.34,1.4,.079,'Varis',.02,n=7)
+    šviesos.append((q.point(0.,-.28,1.3),.11))
     for i,(u,v,z) in enumerate(((ilgis/2+.5,.1,0.),(ilgis/2+.96,.05,0.),(ilgis/2+.72,.08,.2))):
         q.block(u,v,z+.1,.42,.32,.18,('Mėlyna','Raudona','Lentos')[i])
 

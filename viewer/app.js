@@ -681,7 +681,8 @@ function updateTime() {
         if(o.userData.sunset&&a.discOffset){
             o.position.fromArray(a.discOffset).lerp(vec(b.discOffset),t).add(o.userData.sunset);
         }
-        const mat=o.material, {airlight:mist,emission}=mat.userData;
+        const mat=o.material, {airlight:mist,emission,opacity}=mat.userData;
+        if(opacity) mat.opacity=T.MathUtils.lerp(opacity[i],opacity[j],t);
         if(mist){
             mat.emissive.fromArray(mist.colors[i]).lerp(rgb(mist.colors[j]),t);
             mat.emissiveIntensity=mist.amount;

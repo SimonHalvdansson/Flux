@@ -84,6 +84,8 @@ surface('Vermelho do farol','c62a23',.34)
 surface('Golfinho','4d6276',.28)
 surface('Golfinho claro','d9dcd6',.3)
 surface('Poça','3d8f9c',.07,.3)
+surface('Sargaço','53654a',.38,texture=('263d36',(5.,6.,4.),.027))
+surface('Pena','23303c',.44,texture=('0e1721',(4.,6.,4.),.008))
 surface('Areia','efd8a4',.9,texture=('d9ba80',(3.,3.,3.),.01))
 surface('Ferro','2e3335',.42,.4)
 surface('Inox','c8cdce',.28,.6)
@@ -602,7 +604,7 @@ def waters(name, X, D):
     wild = np.clip(.5+.9*bd._fractal(.32*X,.32*D,41,3),0.,1.)
     calm = np.interp(D,(-20.,30.,60.),(1.,.6,.2))
     Z = calm*(.014*np.sin(.8*X+3.3*D+.7*np.sin(.746*X+.681*D))+.008*np.cos(.947*X-5.2*D+.5*np.cos(1.413*X-.841*D)))
-    foam = open_to*np.exp(-(np.maximum(0.,off-.1)/(.22+.5*wild))**2)
+    foam = open_to*np.exp(-(np.maximum(0.,off-.19)/(.32+.56*wild))**2)
     foam = np.maximum(foam,open_to*np.exp(-(np.maximum(0.,awash)/(.2+.4*wild))**2))
     foam = np.maximum(foam,.8*np.exp(-(np.maximum(0.,armour)/(.18+.35*wild))**2))
     # White water left behind by the last waves, in long drifts.
@@ -630,7 +632,7 @@ def waters(name, X, D):
     scale = np.array([lens.scale(d,mar(d)) for d in D[0]])
     u = X*scale
     fields = dict(
-        Espuma=np.clip(foam,0.,1.),
+        Espuma=np.clip(foam*(1.+.33*open_to),0.,1.3),
         Baixio=np.clip((.8*np.exp(-np.maximum(0.,off)/np.where(D > 26.,2.4,1.7))*(.4+.6*np.maximum(soft,(X > 2.6)&(D > -2.)))+.45*np.exp(-np.maximum(0.,awash)/.7)*(D < 8.))*(1.-.7*basin),0.,1.),
         Vento=np.clip((.08+.5*away)*(.5+.5*np.sin(.62*D+.9*np.sin(.11*X+.4)+.07*X)*np.cos(.31*D-.05*X+1.))+.14*away+.12*np.maximum(0.,swell)*out_there,0.,.62),
         **{label: np.exp(-((u-at)/(.5+.019*np.maximum(0.,offing-D)))**2)*np.interp(D,(-50.,-30.,30.),(.16,.5,1.)) for label,at in (('Sol',sunset),('Alba',sunrise))})
@@ -797,7 +799,8 @@ def lighthouse():
         a = radians(turn)
         for x,z in openings:
             g = f.child(half(z)*sin(a),-half(z)*cos(a),0.,turn)
-            window(g,x,z,.24,.42,vidros[3 if z > 3. else 2],'Lioz',.06,bars=None)
+            window(g,x,z,.26,.436,vidros[1 if z > 3. else 2],'Lioz',.066,bars='Azul escuro')
+            g.box(x,-.058,z+.266,.466,.095,.069,'Lioz')
     g = f.child(-1.16,0.,0.,270.)
     opening(g.child(0.,-.02,.1),.42,.62,.21,.08,'Lioz','Porta')
     # Cornice, brackets and gallery.
@@ -824,7 +827,12 @@ def lighthouse():
     panel(g,0.,-.004,.24,.26,.4,'Porta')
     z = deck+.58
     lathe(f,[(z,.68),(z+.05,.68),(z+.05,.6),(z+.26,.6),(z+.28,.64),(z+.31,.64)],'Vermelho do farol',14)
-    lathe(f,[(z+.31,.52),(z+.92,.52)],'Lente do farol',14,lid=False)
+    # Horizontal prisms around the equatorial belt of the Fresnel lens.
+    for i in range(7):
+        h = z+.31+.087*i
+        r = .475+.048*sin((i+.5)*pi/7)
+        lathe(f,[(h,r-.034),(h+.063,r),(h+.087,r-.035)],
+              'Lente do farol' if 1 < i < 5 else 'Vitral',14,lid=False)
     for i in range(14):
         a, b = [2*pi*(i+j)/14 for j in (0,1)]
         p, q = [(.55*cos(t),.55*sin(t)) for t in (a,b)]
@@ -883,13 +891,31 @@ def museum(rng):
             side = g.child(out*sin(a),-out*cos(a),0.,turned)
             for k in range(1 if span == w else 3):
                 u = 0. if span == w else (k-1)*span*.3
-                panel(side,u,-.006,.5 if k == 1 or span == w else .62,.3,.9 if k == 1 or span == w else .4,vidros[rng.choice((2,3,5))])
+                door = k == 1 or span == w
+                glass = vidros[rng.choice((0,1,2))]
+                high = .89 if door else .406
+                z = .491 if door else .594
+                window(side,u,z,.346,high,glass,'Cal antiga',.056,bars=None)
+                for s in (-1,1):
+                    panel(side,u+.155*s,-.021,z,.038,high,'Azul escuro')
+                panel(side,u,-.024,z+high*.28,.31,.022,'Inox')
+                if door:
+                    side.box(u+.093,-.031,z,.018,.027,.164,'Inox')
+            if span == w:
+                for j in range(4):
+                    side.box(0.,-.026,1.21+j*.044,.278,.053,.021,'Inox')
+                side.box(-.423,-.033,.593,.207,.076,.371,'Azul escuro')
+                for j in range(3):
+                    panel(side,-.423,-.074,.684-j*.051,.13 if j==0 else .089,.019,'Pano')
+            else:
+                side.box(0.,-.023,h-.026,l-.031,.069,.044,'Lioz')
     f.box(-7.05,3.,.36,.85,6.2,.72,'Cal')
     for i in range(6):
         panel(f.child(-6.62,.6+.95*i,0.,90.),0.,-.006,.34,.5,.5,vidros[(3,5,2)[i%3]])
     f.box(-1.2,1.,.05,1.6,2.6,.1,'Lajedo')
     # A shallow sheet of water and stone benches in the courtyard.
     f.box(-3.6,.1,.06,1.5,.5,.12,'Lioz')
+    f.box(-3.6,.1,.117,1.371,.394,.038,'Poça')
     for x,d,l in ((-4.6,-1.1,1.4),(-1.9,-1.25,1.1),(.95,3.2,.24)):
         f.box(x,d,.12,l,.22,.24,'Lioz')
     for x,d in ((-6.6,-.7),(1.2,.4),(1.1,4.9)):
@@ -897,6 +923,16 @@ def museum(rng):
         g = f.child(x,d,0.,90. if x > 0. else 0.)
         g.box(0.,.1,.1,.26,.44,.12,'Madeira')
         g.tube((0.,.3,.24),(0.,-.42,.27),.075,'Ferro',.055,n=7)
+    # Visitors on the battery, by an observation telescope.
+    tour = Random(2019)
+    for x,d,a,h in ((1.254,1.494,102.,.665),(1.125,1.788,111.,.46),(1.196,2.586,83.,.62),
+                    (-3.218,-1.08,-30.,.651),(-2.852,-1.027,-77.,.601),(-5.171,-1.013,-8.,.562)):
+        person(f.child(x,d,0.,a),tour,h)
+    g = f.child(1.427,2.586,0.,90.)
+    lathe(g,[(0.,.122),(.044,.126),(.112,.048),(.468,.036),(.529,.071)],'Inox',8)
+    g.tube((0.,.142,.546),(0.,-.222,.595),.064,'Azul escuro',.099,n=9)
+    g.tube((0.,-.21,.595),(0.,-.257,.598),.1,'Inox',n=9)
+    g.tube((0.,-.249,.598),(0.,-.268,.599),.071,'Vidro escuro',n=9)
 
 
 # --- Casa de Santa Maria and the cove ----------------------------------------------------------
@@ -1817,6 +1853,27 @@ def bed(f, l, w, h, rng, wet=False):
     f.face(points[2*n:],top)
 
 
+def corvo_marinho(f, spread):
+    """Cormorants rest low, then stand and hold their flight feathers out to dry."""
+    for s in (-1,1):
+        f.tube((.012,s*.035,.0),(-.025,s*.034,.124),.016,'Pena',n=4)
+        f.tube((-.024,s*.035,.016),(.056,s*.046,.012),.013,'Pena',.021,n=4)
+    f.lump(-.015,0.,.173,.132,.071,.103,'Pena',n=8,bands=4)
+    f.tube((-.062,0.,.154),(-.251,0.,.071),.052,'Pena',.023,n=6)
+    neck = .384 if spread else .322
+    f.tube((.04,0.,.181),(.096,0.,neck-.014),.068,'Pena',.03,n=6)
+    f.lump(.116,0.,neck,.059,.036,.039,'Pena',n=7,bands=3)
+    f.tube((.126,0.,neck-.014),(.216,0.,neck-.012),.022,'Amarelo',.007,n=5)
+    if spread:
+        for s in (-1,1):
+            f.shape([(.047,0.,.255),(-.091,0.,.119),(.0,.206*s,.334),
+                     (-.136,.19*s,.231),(-.048,.394*s,.294),(-.133,.385*s,.206)],
+                    [(0,1,3,2),(2,3,5,4)],'Pena')
+            for j in range(5):
+                f.tube((-.071-.013*j,.364*s,.273-.014*j),
+                       (-.154-.032*j,(.492-.031*j)*s,.214-.02*j),.025,'Pena',.011,n=4)
+
+
 def shelves(rng):
     """The point: beds of limestone that the sea has cut back one behind the other, with open joints, pools and fallen slabs."""
     f, loose, wet = Frame('Bancadas de calcário'), Frame('Lajes soltas'), Frame('Poças de maré')
@@ -1884,10 +1941,43 @@ def shelves(rng):
     for s,k,l,w in ((7.6,1,.62,.3),(10.4,2,.8,.36),(13.6,1,.9,.34),(15.,3,.5,.24),(16.9,2,.95,.38),(19.4,1,.6,.28),(20.4,3,.62,.3),(22.6,2,.7,.32),(25.6,1,.55,.26)):
         reach, h = bancadas[k]
         x, d = at(s,reach+.62,k)
-        g = wet.child(x,d,h+.03,degrees(line[first+int(s/.25)][2]))
-        rim = [(1.+.12*sin(3.*a+s)+.06*sin(5.*a+k))*(1.) for a in [pi*i/10 for i in range(20)]]
-        for lift,wide,mat in ((0.,1.12,'Rocha'),(.008,1.,'Poça')):
+        g = wet.child(x,d,h+.045,degrees(line[first+int(s/.25)][2]))
+        rim = [1.+.17*sin(3.*a+s)+.119*sin(5.*a+k) for a in [pi*i/10 for i in range(20)]]
+        for lift,wide,mat in ((0.,1.17,'Rocha molhada'),(.013,1.,'Poça')):
             g.face([(wide*l*r*cos(pi*i/10),wide*w*r*sin(pi*i/10),lift) for i,r in enumerate(rim)],mat)
+    # Scatter small wet stones and ribbons of exposed weed along the joints.
+    tide = Random(1456)
+    for i in range(88):
+        s,k = tide.uniform(6.,total-1.),tide.choice((0,0,0,1,1,2))
+        reach,h = bancadas[k]
+        x,d = at(s,reach+tide.uniform(.167,.596),k)
+        g = wet.child(x,d,h+.009,degrees(line[first+int(s/.25)][2]))
+        for j in range(tide.randint(3,7)):
+            u,v = tide.uniform(-.49,.49),tide.uniform(-.176,.176)
+            r = tide.uniform(.056,.161)
+            g.lump(u,v,.015,r*1.18,r*.73,tide.uniform(.038,.086),
+                   tide.choice(('Sargaço','Sargaço','Rocha molhada','Rocha')),n=6,bands=3)
+    # Small pockets of flowering ice plant only on the upper, dry rock.
+    for s,k in ((12.8,4),(14.9,3),(16.1,4),(17.7,4),(18.3,4),(22.4,4),(23.1,3),(25.7,3)):
+        reach,h = bancadas[k]
+        x,d = at(s,reach+.511,k)
+        if inside(world_to_fort(x,d),inset(forte,-.27)):
+            continue
+        g = loose.child(x,d,h+.024,degrees(line[first+int(s/.25)][2]))
+        for j in range(18):
+            u,v = tide.uniform(-.588,.588),tide.uniform(-.183,.183)
+            r = tide.uniform(.082,.201)
+            g.lump(u,v,.04,r,r*.853,.117,'Sargaço' if j%2 else 'Relva',n=6,bands=3)
+            if j%3:
+                g.lump(u,v,.149,.062,.054,.039,'Rosa forte' if j%4 else 'Lilás',n=5,bands=2)
+    birds = Frame('Corvos-marinhos')
+    for s,k,turn,spread in ((15.42,1,38.,False),(16.21,1,83.,True),(21.86,1,-168.,False),
+                            (22.43,1,142.,False),(24.32,2,-86.,True)):
+        reach,h = bancadas[k]
+        x,d = at(s,reach+.461,k)
+        g = birds.child(x,d,h+.015,turn)
+        g.lump(0.,0.,.031,.291,.203,.129,'Rocha cinza',n=7,bands=4)
+        corvo_marinho(g.child(0.,0.,.152),spread)
 
 
 def world_to_fort(x, d):

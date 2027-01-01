@@ -5,7 +5,7 @@ tower and a few tower blocks, then wooded slopes with villas. The place is imagi
 the view has no bearing. The evening sun stands on the right.
 """
 
-from math import radians
+from math import degrees, radians
 from hillside import aim_camera, color, foliage
 from country_homes import Frame, finish, leafy_crown
 from random import Random
@@ -22,6 +22,11 @@ for layer in sc.objects:
 import backdrop as bd
 from city_kit import city_parts
 from civic import frieze, lathe
+
+# Thin, anti-reflective windows. Against the shadowed rooms, mixing the
+# sky in linear light needs a lighter touch than the phone's sRGB blend.
+pane = next(n for n in glazing.node_tree.nodes if n.type == 'MIX_SHADER')
+pane.inputs[0].default_value = .055
 
 # Soft lime joints keep the brick courses legible even on the shaded side.
 for i, (light, dark) in enumerate([
@@ -572,6 +577,72 @@ def tree_well(x,y):
         tuft(p,rand(.145,.297),.211,30,1 if i%4==0 else 0)
 
 
+def window_boxes():
+    # Stagger the window boxes to keep both views into the rooms. A few
+    # hanging stems break up the two long, straight lines of limestone.
+    r=Random(871)
+    for x,z,width in [(.18,3.04,1.78),(2.61,5.68,1.13),(4.05,5.68,1.36)]:
+        box((x,-3.515,z+.716),(width,.304,.24),'Patina',.016)
+        box((x,-3.515,z+.824),(width+.038,.35,.053),'Copper flashing')
+        box((x,-3.515,z+.852),(width-.035,.271,.013),'Cedar mulch')
+        for side in (-1,1):
+            a=x+side*width*.341
+            box((a,-3.47,z+.913),(.047,.347,.036),'Dark bronze')
+            box((a,-3.63,z+.858),(.047,.033,.123),'Dark bronze')
+        for i in range(round(width*25)):
+            p=Vector((x+r.uniform(-.48,.48)*width,-3.581,z+.852))
+            h=r.uniform(.174,.336)
+            for j in range(10):
+                angle=2.4*j
+                tip=p+Vector((.17*cos(angle),.189*sin(angle),h*r.random()))
+                tussock.leaf(p,tip,.062,angle+1.57,r.choice([0,1,2]),.107)
+            if i%3:
+                tip=p+Vector((.082*sin(i),-.097,h))
+                for j in range(6):
+                    angle=1.047*j
+                    q=tip+Vector((.081*cos(angle),.081*sin(angle),.019))
+                    tussock.leaf(tip,q,.042,angle+1.57,6 if z<4 else 4,.033)
+            else:
+                q=p+Vector((.037,-.146,.047))
+                for j in range(r.randrange(3,13)):
+                    end=q+Vector((.046*sin(j+i),-.013,-.066))
+                    tussock.leaf(q,end,.044,.09,r.choice([0,1,2]),.017)
+                    q=end
+
+
+def flower_shop():
+    """A folded sunshade and buckets of cut flowers on the sunny pavement."""
+    x,y=10.69,-2.6
+    f=Frame('Florist',C*x-S*y,S*x+C*y,.035,36)
+    # End beside the doorway. Leave a gap between the canvas and the birch.
+    awning=f.child(-1.37)
+    cream,green='f7e4c2','235343'
+    for k in range(9):
+        u=(k-4)*.3
+        m=green if k%2==0 else cream
+        awning.face([(u-.15,0,2.72),(u-.15,-1.21,2.22),
+                     (u+.15,-1.21,2.22),(u+.15,0,2.72)],m)
+        awning.face([(u-.15,-1.21,2.22),(u-.15,-1.21,2.064),
+                     (u,-1.21,2.021),(u+.15,-1.21,2.064),(u+.15,-1.21,2.22)],m)
+    for sign in (-1,1):
+        a=1.32*sign
+        awning.tube((a,0,1.83),(a,-1.21,2.22),.027,'Dark bronze')
+        awning.tube((a,0,2.72),(a,-1.21,2.22),.024,'Dark bronze')
+    f.box(1.43,-.056,1.235,1.26,.132,2.39,green)
+    f.box(1.43,-.143,1.389,1.048,.069,1.882,'Neighbour glass')
+    f.box(1.02,-.21,1.036,.042,.093,.43,'Brass')
+    for i in range(2):
+        f.box(-1.37,-.36-i*.48,.35-i*.14,2.39,.48,.67-i*.28,wood)
+        for j in range(6):
+            q=f.child(-2.34+.384*j,-.36-i*.48,.685-i*.28)
+            q.tube((0,0,0),(0,0,.314),.115,'Patina',.159,8)
+            for k in range(7):
+                p=(.147*sin(2.4*k),.147*cos(2.4*k),.48+.081*sin(k+j))
+                q.tube((0,0,.25),p,.015,green,n=4)
+                q.lump(*p,.078,.071,.076,('ea7a44','efb43b','d74353','f5d694')[(i+j)%4],n=5)
+    f.light('Shopfront',(-1.35,-.42,2.27),21,.72,'ffca93',(-1.4,-.56,.73))
+
+
 def corner_cafe():
     # The last shop stands a little back from the footway to make room
     # for a few small tables and olive-striped canvas awnings.
@@ -627,6 +698,7 @@ def neighbourhood():
     group('12  •  Neighbourhood')
     rng.seed(143)
     corner_cafe()
+    flower_shop()
     walls=[]
     for x,y,h,finish in [(-24.55,-.819,5.371,'Clinker'),
         (-16.93,-.34,6.41,'Limewashed plaster'),(10.69,.57,6.49,'Patina'),
@@ -698,7 +770,7 @@ def neighbourhood():
                 leafy_crown(hedge,(u,v,z+r*(i*.19-.816)),r,.937*r,garden,'Hornbeam',44)
 
 
-surface('Park lawn','849e51',.82,texture=('42572d',(.67,.56,.54),.039))
+surface('Park lawn','97a657',.82,texture=('354e24',(.39,.38,.45),.045))
 surface('Rose aggregate','b38a75',.62,texture=('865f4e',(5,5,8),.009))
 surface('Curb edging','e0cbb3',.63,texture=('bca48a',(4,4,3),.013))
 surface('Self-binding gravel','c5ad86',.75,texture=('967d5d',(9,10,3),.008))
@@ -799,6 +871,60 @@ def bench(d,side):
         part(.333,0,.583+i*.131,.06,2.13,.114,wood,.014)
 
 
+def cycle_commute(d):
+    # Follow the tangent of the bend, on the rider's right. The two pedals
+    # are half a turn apart and the raised knee clears the low handlebars.
+    p=path_point(d,-.88,.041)
+    bike=Frame('Cycle commute',C*p.x-S*p.y,S*p.x+C*p.y,p.z,
+               degrees(atan2(-1,-slope(d))))
+    paint,steel,tyre='ecb54a','373332','222426'
+    for side in (-1,1):
+        x=.543*side
+        points=[(x+.323*cos(i*pi/13),0,.352+.323*sin(i*pi/13)) for i in range(26)]
+        bike.line(points+points[:1],.032,tyre,6)
+        for i in range(0,26,2):
+            bike.tube((x,0,.352),points[i],.006,'Aluminium',n=4)
+        bike.tube((x,-.071,.352),(x,.071,.352),.031,steel,n=6)
+        y=.055*side
+        bike.line([(-.543,y,.352),(-.111,y,.298),(-.255,y,.791),(-.543,y,.352)],.019,paint)
+        bike.tube((.543,y,.352),(.351,y,.752),.023,paint)
+        bike.line([(-.543,y,.352),(-.72,y,.779),(-.275,y,.779)],.017,steel)
+        bike.box(-.591,.153*side,.565,.37,.163,.388,'1b6664')
+        bike.box(-.591,.153*side,.736,.384,.182,.086,'398c87')
+        bike.box(-.779,.153*side,.51,.022,.115,.066,'f9c978')
+    bike.line([(-.26,0,.855),(.322,0,.84),(.355,0,.693),(-.111,0,.298),(-.265,0,.89)],.028,paint)
+    bike.line([(.351,0,.757),(.28,0,1.042),(.391,0,1.074)],.022,steel)
+    bike.tube((.391,-.302,1.074),(.391,.302,1.074),.025,steel)
+    bike.lump(-.253,0,.903,.148,.091,.056,'Saddle leather')
+    bike.lump(.459,0,1.014,.064,.062,.063,'Warm milk glass')
+    bike.light('Headlamp',(.555,0,1.014),9,.221,'ffe7b5',(2.17,0,.043))
+    coat,trousers,skin='c53c28','24394a','b77a54'
+    bike.lump(-.212,0,1.014,.152,.189,.162,trousers)
+    bike.tube((-.213,0,1.02),(.081,0,1.451),.19,coat,.163,9)
+    bike.lump(.065,0,1.432,.159,.222,.123,coat,n=8)
+    bike.lump(-.076,0,1.446,.133,.171,.116,'992d22')
+    bike.tube((.077,0,1.451),(.17,0,1.621),.081,skin)
+    bike.lump(.181,0,1.648,.129,.119,.153,skin,n=9,bands=5)
+    bike.lump(.117,0,1.681,.121,.134,.114,'482922')
+    bike.lump(.183,0,1.753,.173,.156,.116,'fff1d6',n=9,bands=5)
+    bike.lump(.293,0,1.72,.105,.144,.023,'2a3633')
+    for side in (-1,1):
+        pedal=(-.111+.119*side,.129*side,.298-.128*side)
+        knee=(.072-.098*side,.145*side,.701-.123*side)
+        ankle=(pedal[0]-.083,pedal[1],pedal[2]+.076)
+        bike.tube((-.111,.067*side,.298),pedal,.02,steel)
+        bike.tube((-.211,.089*side,1.021),knee,.098,trousers,.073)
+        bike.tube(knee,ankle,.074,trousers,.05)
+        bike.lump(*knee,.08,.075,.073,trousers)
+        bike.lump(pedal[0]-.018,pedal[1],pedal[2]+.049,.124,.069,.057,'eee5cb')
+        elbow=(.161,.256*side,1.195)
+        grip=(.39,.244*side,1.088)
+        bike.tube((.07,.157*side,1.43),elbow,.082,coat,.064)
+        bike.tube(elbow,grip,.067,coat,.045)
+        bike.lump(*elbow,.067,.069,.071,coat)
+        bike.lump(*grip,.065,.059,.054,skin)
+
+
 def promenade():
     group('12  •  Promenade')
     def lawn(i,j):
@@ -824,6 +950,8 @@ def promenade():
         d+=1.91*step
     for d,side in seats:
         bench(d,side)
+    cycle_commute(-30.4)
+    finish()
     for d,side in [(-28,-1),(-41,-1),(-50,1),(-66,-1),(-75,-1),(-86,1),(-98,1),(-108,-1),(-118,1)]:
         lantern(path_point(d,2.4*side,.022),2.73,path_point(d,.37*side,.048))
 
@@ -885,23 +1013,54 @@ def plant_park():
     for i in range(3350):
         grasses(rand(-11.45,11.45),rand(-115,-11))
     groundcover(11.2,-115,-10)
-    if 'wide' in args:
-        rng.seed(384)
-        for side in (-1,1):
-            for i in range(10):
-                x=side*rand(12.25,18.54)
-                birch(meadow(x,rand(-69,(park_y+S*x)/C-1.56)),rand(4.6,7.85),1.51)
-            for i in range(793):
-                grasses(side*rand(11.45,18.7),rand(-74,-4))
-        # Space the street birches away from the neighbouring roofs.
-        # The outer corners become visible when the camera crosses the road.
-        for x,y,h in [(-22.43,-3.68,9.34),(-18.47,-5.41,6.63),(14.53,-4.83,9.35),(17.47,-3.8,11.6)]:
-            birch(Vector((x,y,.028)),h,1.47)
-            tree_well(x,y)
+    flower_borders(clear_of_paving)
+    # The two paintings share a 3D model. Even the outermost birches
+    # cast shadows and reach into the portrait camera at the corners.
+    rng.seed(384)
+    for side in (-1,1):
+        for i in range(10):
+            x=side*rand(12.25,18.54)
+            birch(meadow(x,rand(-69,(park_y+S*x)/C-1.56)),rand(4.6,7.85),1.51)
+        for i in range(793):
+            grasses(side*rand(11.45,18.7),rand(-74,-4))
+    for x,y,h in [(-22.43,-3.68,9.34),(-18.47,-5.41,6.63),(14.53,-4.83,9.35),(17.47,-3.8,11.6)]:
+        birch(Vector((x,y,.028)),h,1.47)
+        tree_well(x,y)
+
+
+def flower_borders(clear):
+    # Interleaved drifts of coneflowers and golden daisies. Use the same
+    # moving layer as the grasses so their heads follow the stems in wind.
+    r=Random(317)
+    for d,side,length in [(-27,1,3.4),(-32,-1,3.1),(-40,1,4.8),(-46,-1,5.7),
+                          (-56,1,4),(-65,-1,4.5),(-81,1,5.1)]:
+        for j in range(159):
+            a=r.uniform(-1,1)
+            b=2.68+(1-a*a)*r.uniform(.18,1.68)+.32*sin(a*4+d)
+            p=path_point(d+a*length,side*b,0)
+            x,y=C*p.x-S*p.y,S*p.x+C*p.y
+            if not clear(x,y,.22):
+                continue
+            root=meadow(x,y)-up*.025
+            h=r.uniform(.27,.52)+.11*(b-2.68)
+            for i in range(7):
+                angle=i*2.4+b
+                ray=Vector((cos(angle),sin(angle),0))
+                tip=root+ray*r.uniform(.14,.31)+up*r.uniform(.27,.72)*h
+                tussock.leaf(root,tip,r.uniform(.028,.062),angle+1.57,r.choice([0,1,2]),.116)
+            for i in range(3):
+                tip=root+Vector((r.uniform(-.23,.23),r.uniform(-.22,.22),h*r.uniform(.85,1.27)))
+                tussock.leaf(root,tip,.011,.32,2)
+                col=r.choice((6,7,8) if sin(a*6+d+b*.74)>.0 else (4,5,5))
+                for k in range(5):
+                    t=k*1.257+b
+                    end=tip+Vector((cos(t)*.076,sin(t)*.076,-.017))
+                    tussock.leaf(tip,end,.033,t+1.57,col,.023)
 
 
 def city():
     townhouse()
+    window_boxes()
     streets()
     neighbourhood()
     finish()

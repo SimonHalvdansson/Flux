@@ -1138,7 +1138,7 @@ def yacht(f, l, tinta, rng, vento=1., taglio='fascia', scafo_='Smalto', spi=None
             return x, s*((.082-.016*a)*(1.-t)+(.066-.014*a)*t)*l+s*.0025*l, z0+(z1-z0)*t
         q = [fianco(-.12*l,.46),fianco(.13*l,.5),fianco(.12*l,.82),fianco(-.12*l,.82)]
         f.face(q if s < 0 else q[::-1],'Cristallo')
-    f.box(.04*l,0.,z1+.004*l,.05*l,.05*l,.008*l,'Cristallo')
+    f.box(.04*l,0.,z1+.004*l,.05*l,.05*l,.008*l,'Volta di vetro')
     # Rail, mast and standing rigging.
     for s in (-1,1):
         p = [punto(i,top,s) for i in range(0,n-1)]
@@ -1147,6 +1147,17 @@ def yacht(f, l, tinta, rng, vento=1., taglio='fascia', scafo_='Smalto', spi=None
             f.tube((x,.94*y,z-.005*l),(x,.94*y,z+.055*l),.0028*l,'Inox',n=3)
     mx, mz = .07*l, 1.27*l
     f.tube((mx,0.,.5*alto),(mx,0.,mz),.0115*l,'Inox',.007*l,n=6)
+    # Barcolana by Night. Each crew lights the sails from the boom and the
+    # foredeck. The wash also picks up the seams and the curve of the spinnaker.
+    f.tube((mx,0.,mz),(mx,0.,mz+.026*l),.012*l,'Lampadina',n=6)
+    f.tube((-.49*l,0.,.1*l),(-.49*l,0.,.136*l),.012*l,'Lampada',n=6)
+    for x,kelvin in ((-.23,'ffe1a6'),(.32,'c0eaff')):
+        f.light('Barcolana • vele',(x*l,-.145*vento*l,.2*l),.54*l*l,.07*l,kelvin,
+                (.66*x*l,.05*vento*l,.59*l))
+    if l >= 2.5:
+        # The little streak of colour above the main is a wind indicator.
+        f.tube((mx,0.,mz+.02*l),(mx,0.,mz+.092*l),.003*l,'Ghisa',n=4)
+        f.face([(mx,0.,mz+.09*l),(mx-.155*l,-.04*l,mz+.052*l),(mx,0.,mz+.034*l)],tinta)
     for h,w in ((.52,.085),(.86,.06)):
         f.tube((mx,-w*l,h*l),(mx,w*l,h*l),.0035*l,'Inox',n=4)
     for s in (-1,1):
@@ -1288,7 +1299,7 @@ def auto(f, l, paint, furgone=False):
 def autobus(f, l=2.):
     """A town bus, nose towards +x."""
     f.box(0.,0.,.19,l,.42,.26,'Blu')
-    f.box(0.,0.,.42,l,.42,.22,'Smalto')
+    f.box(0.,0.,.42,l-.018,.407,.22,'Smalto')
     f.box(0.,0.,.42,l*.94,.428,.15,'Cristallo')
     f.box(l*.5,0.,.38,.012,.36,.24,'Cristallo')
     for i in range(1,7):
@@ -1612,9 +1623,13 @@ molo = (-7.3,-12.75), (-7.,-33.2), .86          # Molo Audace: root, tip, half i
 bersaglieri = 13.4, 1.62, 18.6                  # the pier of the maritime station: middle, half its width and length, in the square's frame
 
 
+def asse_rive(x,d):
+    return (x-rive[0])*cos(radians(rive[2]))+(d-rive[1])*sin(radians(rive[2]))
+
+
 def sul_canale(x, d, gioco=0.):
     """Whether a point of the shore lies at the mouth of the canal."""
-    u = (x-rive[0])*cos(radians(rive[2]))+(d-rive[1])*sin(radians(rive[2]))
+    u = asse_rive(x,d)
     return canale[0]-gioco < u < canale[1]+gioco
 
 
@@ -1638,11 +1653,15 @@ def rive_e_strada(rng):
             g.face([(*(q if k > 2. else s),.03),(*(p if k > 2. else r),.03),(*(p if k > 2. else r),-.06),(*(q if k > 2. else s),-.06)],'Istria')
         g = Frame('Banchina • muro')
         p, q = accanto(a,0.), accanto(b,0.)
-        if sul_canale((p[0]+q[0])*.5,(p[1]+q[1])*.5):
-            g.face([(*p,-.2),(*q,-.2),(*q,.02),(*p,.02)],'Istria')
-            continue
-        g.face([(*p,mare-.9),(*q,mare-.9),(*q,mare+.13),(*p,mare+.13)],'Banchina bagnata')
-        g.face([(*p,mare+.13),(*q,mare+.13),(*q,.02),(*p,.02)],'Banchina')
+        # End the wall at the actual abutments. Testing the midpoint of a
+        # paving slab can leave a sliver of sky between the quay and canal.
+        edges = [p]+[posto(rive,u,0.) for u in canale[:2] if asse_rive(*p)+1e-6 < u < asse_rive(*q)-1e-6]+[q]
+        for left,right in zip(edges,edges[1:]):
+            if sul_canale((left[0]+right[0])*.5,(left[1]+right[1])*.5):
+                g.face([(*left,-.2),(*right,-.2),(*right,.02),(*left,.02)],'Istria')
+                continue
+            g.face([(*left,mare-.9),(*right,mare-.9),(*right,mare+.13),(*left,mare+.13)],'Banchina bagnata')
+            g.face([(*left,mare+.13),(*right,mare+.13),(*right,.02),(*left,.02)],'Banchina')
     # The flat bridge that carries the road over the canal.
     f = telaio(rive,'Ponte Verde')
     a, b, _ = canale
@@ -1698,8 +1717,8 @@ def pavimenta_molo(f, l, half):
     f.face([(-half+.2,-l+.2,.012),(half-.2,-l+.2,.012),(half-.2,.4,.012),(-half+.2,.4,.012)],'Masegni')
     c = f.child(name='Quay coping')
     for s in (-1,1):
-        c.box(s*(half-.1),-l*.5,.0,.22,l,.07,'Istria')
-    c.box(0.,-l+.1,.0,2*half-.4,.22,.07,'Istria')
+        c.box(s*(half-.1),-l*.5,.0,.22,l+.026,.07,'Istria')
+    c.box(0.,-l+.1,.0,2*half-.422,.226,.07,'Istria')
     w = f.child(name='Banchina • muro')
     for a,b in (((-half,.2),(-half,-l)),((-half,-l),(half,-l)),((half,-l),(half,.2))):
         w.face([(*a,mare-.9),(*b,mare-.9),(*b,mare+.13),(*a,mare+.13)],'Banchina bagnata')
@@ -1727,6 +1746,28 @@ def molo_audace(rng):
         g.face([(0.,-l+1.5,.408),(.05*cos(a-.9),-l+1.5+.05*sin(a-.9),.408),(r*cos(a),-l+1.5+r*sin(a),.408),(.05*cos(a+.9),-l+1.5+.05*sin(a+.9),.408)],'Oro' if i%2 == 0 else 'Istria')
     for i in range(4):
         lampione(g.child(half-.3,-2.8-4.6*i,.02,90.),1.15,0)
+    # Temporary race markers, set just in from the bollards. The pennants
+    # billow towards the gulf. A row of lights leads back to the square.
+    for i in range(6):
+        d = -l+.49+i*3.42
+        x = -.61
+        h = 1.95-.5*(i%2)
+        g.tube((x,d,.02),(x,d,h),.029,'Smalto',.016,n=6)
+        g.box(x,d,.08,.21,.21,.11,'Pietra grigia')
+        g.tube((x,d,h),(x,d,h+.068),.036,'Lampadina',n=6)
+        cloth = ('Rosso','Blu','Arancio')[i%3]
+        def drappo(u,t):
+            return (x-.78*u,d-.21*u+.086*sin(8*u+t),h-.06-.12*u-.34*t*(1.-.82*u))
+        for j in range(8):
+            a,b = j/8,(j+1)/8
+            g.face([drappo(a,0.),drappo(b,0.),drappo(b,1.),drappo(a,1.)],'Smalto' if j in (2,3) else cloth)
+        g.light('Barcolana • bandiere',(x+.07,d,h+.08),2.3,.095,'ffdd99',(x-.2,d-.25,h-.3))
+    for side in (-1,1):
+        for i in range(25):
+            d = -l+.24+.8*i
+            g.box(side*(half-.06),d,.033,.068,.13,.034,'Luce blu')
+            if i%6 == 0:
+                g.light('Barcolana • luci basse',(side*(half-.06),d,.12),.48,.05,'4aaaff')
     for i in range(3):
         g.box(-.3,-5.-5.*i,.13,.24,.62,.06,'Istria')
         for s in (-1,1):
@@ -1951,8 +1992,8 @@ def alberi(rng):
         f = Frame('Alberi • tronchi',x,d,0.,rng.uniform(0.,360.))
         albero(f,'Crown clusters • tigli','Tiglio',1.45*rng.uniform(.9,1.1),.6,rng,7,.8)
     for v in (4.4,5.8,7.2):
-        x, d = posto(rive,-10.12,v)
-        albero(Frame('Alberi • tronchi',x,d,0.,rng.uniform(0.,360.)),'Crown clusters • tigli','Tiglio',1.3*rng.uniform(.9,1.1),.5,rng,6,.8)
+        x, d = posto(rive,-9.94,v)
+        albero(Frame('Alberi • tronchi',x,d,0.,rng.uniform(0.,360.)),'Crown clusters • tigli','Tiglio',1.32*rng.uniform(.9,1.1),.41,rng,6,.8)
 
 
 # --- On the water -------------------------------------------------------------------------------

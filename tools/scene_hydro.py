@@ -6,6 +6,7 @@ from math import exp, hypot, radians
 from random import Random
 from city_kit import city_parts
 from civic import rings
+from country_homes import Frame, finish
 from hillside import aim_camera, bevel, color, foliage
 
 # Lift above the spillways to see the impoundment between the crest and the
@@ -410,6 +411,109 @@ for side in (-1,1):
     p=gorge(2.96,d)
     pine(p-up*.26,15.26-.41*side,1.14,True)
     planting(p-up*.09,.71,8)
+
+
+def footbridge():
+    """A timber trail bridge a little way below the spray from the spillways."""
+    group('13  •  River walk')
+    for name,light,dark in [('Pine boards','dda66b','a76d3c'),
+                            ('Pine boards • sun','edba7a','b98456'),
+                            ('Red lead','c34429','96271f')]:
+        surface(name,light,.56,texture=(dark,(6,.85,4),.008))
+    surface('Galvanised','a7b1b2',.44,.5)
+    surface('Oilskin','ffb416',.61)
+    surface('Anorak','e94c23',.61)
+    surface('Rucksack','2c7280',.6)
+    surface('Walker','c78866',.69)
+    frame=Frame('River walk • crossing',0,-12.74,0,14)
+    span,half=8.16,.84
+    iron,rail='Gunmetal','Red lead'
+    def deck(t):
+        return 1.38+.36*t*t
+    def cable(t):
+        return 2.69+2.53*t*t
+
+    # Each sling catches a floor beam between two planks. The walkway
+    # sags much less than the main cables. Continue it over the abutments.
+    for i in range(-45,45):
+        t=(i+.5)/36
+        frame.box(t*span,0,deck(min(1.,abs(t)))-.045,.221,1.68,.09,
+                  'Pine boards • sun' if (i*17)%11<3 else 'Pine boards')
+    for i in range(-9,10):
+        x=span*i/9
+        frame.box(x,0,deck(i/9)-.257,.145,2.06,.17,iron)
+    for s in (-1,1):
+        y=half*s
+        for h,r,mat in ((-.151,.084,rail),(.35,.022,'Galvanised'),
+                        (.69,.022,'Galvanised'),(1.02,.054,rail)):
+            frame.line([(span*i/9,y,deck(min(1,abs(i/9)))+h) for i in range(-11,12)],r,mat)
+        frame.line([(span*i/18,y,cable(i/18)) for i in range(-18,19)],.05,iron)
+        for i in range(-8,9):
+            t=i/9
+            frame.tube((span*t,y,deck(t)-.31),(span*t,y,cable(t)),.028,'Galvanised')
+            frame.box(span*t,y,deck(t)+.46,.068,.066,1.19,iron)
+            frame.box(span*t,y,cable(t),.129,.119,.124,iron)
+            if i in (-5,0,5) or (i==2 and s==1):
+                h=deck(t)+1.135
+                frame.tube((span*t,y,h-.11),(span*t,y,h+.07),.078,'Light',n=8)
+                frame.tube((span*t,y,h+.07),(span*t,y,h+.107),.098,iron,.05,8)
+                frame.light('Trail lamp',(span*t,y*.79,h+.06),17 if i in (0,2) else 12,.28)
+
+    for s in (-1,1):
+        # Masonry footings reach below the uneven rock surface.
+        x=s*span
+        frame.box(x+.82*s,0,-.62,2.67,2.58,3.92,'Gorge strata')
+        for j in range(7):
+            # Courses of granite wrap around the face towards the river.
+            z=1.12-.434*j
+            for k in range(3):
+                frame.box(x+s*(k*.89+.82-.89),-1.296,z,.873,.121,.416,
+                          'Dam wall' if (k+j)%3==2 else 'Concrete')
+                frame.box(x-s*.506,(k-1)*.865,z,.11,.843,.416,
+                          'Dam wall' if k==1 else 'Concrete')
+            if j%2:
+                frame.box(x+.18*s,-1.375,z,.19,.04,.087,'Pearl')
+        frame.box(x+.82*s,0,-1.586,2.86,2.75,.3,'Basalt')
+        frame.box(x+.82*s,0,1.46,2.79,2.69,.22,'Coping')
+        frame.box(x,0,4.88,.295,2.27,.274,rail)
+        frame.box(x,0,4.69,.29,.48,.115,iron)
+        frame.box(x,0,4.613,.26,.44,.058,'Light')
+        frame.light('Portal downlight',(x,0,4.51),52,.31,'ffce91',(x-s*.89,0,1.76))
+        for y in (-half,half):
+            frame.box(x,y,3.42,.254,.256,3.79,rail)
+            frame.box(x,y,1.95,.43,.41,.77,iron)
+            frame.box(x,y,5.23,.33,.34,.23,iron)
+            frame.beam((x,0,4.87),(x,y,4.03),.128,.13,rail)
+            frame.tube((x,y,5.22),(x+s*3.76,y*1.48,.651),.052,iron)
+            frame.box(x+s*3.76,y*1.48,-.47,.69,.57,2.44,'Concrete')
+            frame.tube((x+.74*s,y,1.58),(x+.74*s,y,2.78),.047,iron)
+        for j in range(12):
+            frame.box(x+s*(2.153+j*.278),0,.185-j*.076,.278,1.72,2.96-j*.155,'Concrete')
+        for y in (-half,half):
+            for u,h in ((1.82,1.74),(3.52,.916),(5.22,-.012)):
+                frame.tube((x+s*u,y,h-.25),(x+s*u,y,h+.99),.047,iron)
+            frame.line([(x+s*1.82,y,2.76),(x+s*5.22,y,.985)],.055,rail)
+
+    # The pair have stopped at the upstream rail to watch the sluices.
+    for x,a,coat,pack in ((.75,14,'Oilskin','Rucksack'),(1.65,-21,'Anorak','Blue steel')):
+        f=frame.child(x,.34,deck(x/span),a)
+        for s in (-1,1):
+            foot=s*.13,s*.07
+            f.box(*foot,.07,.143,.29,.138,'Basalt')
+            f.tube((*foot,.11),(s*.088,.016,.82),.078,iron,.106,7)
+            elbow=(s*.247,.212,1.114)
+            f.tube((s*.185,.081,1.29),elbow,.092,coat,.076,7)
+            f.tube(elbow,(s*.154,.43,1.073),.081,coat,.061,7)
+            f.lump(s*.154,.456,1.083,.062,.08,.061,'Walker')
+        f.lump(0,.053,1.059,.248,.184,.406,coat,n=10,bands=5)
+        f.lump(0,-.113,1.139,.173,.131,.268,pack,n=9,bands=5)
+        f.box(0,-.239,1.159,.193,.023,.036,'Pearl')
+        f.lump(0,.097,1.5,.116,.125,.164,'Walker',n=9,bands=5)
+        f.lump(0,.088,1.616,.136,.139,.099,'Pearl' if x<1 else 'Oilskin',n=9,bands=5)
+    finish()
+
+
+footbridge()
 
 
 # --- The valley above the dam --------------------------------------------------------------------

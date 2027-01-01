@@ -348,7 +348,8 @@ def walls():
     b.block(0,0,.192,14.794,7.631,.384,honey)
     b.block(0,0,2.467,14.787,7.691,.119,honey)
     b.block(0,0,2.607,14.881,7.747,.171,light)
-    frieze(b,0,0,[(2.708,14.739,7.689),(3.005,13.584,6.541)],'tile')
+    # Carry the lowest course of tiles down into the stone cornice.
+    frieze(b,0,0,[(2.678,14.803,7.731),(3.005,13.584,6.541)],'tile')
     frieze(b,0,0,[(2.891,12.521,4.124),(3.376,11.317,2.588)],'redtile')
     church(b,'aisles')
     for x,y,t,n in ((0,-3.799,0,5),(7.361,0,pi/2,2),
@@ -587,9 +588,9 @@ def puente():
     for i,(a,c) in enumerate(zip(spans,spans[1:])):
         t = (a+c)*.5
         wash('Arch reflection',(*crossing(t,width+1.017),river+.281),
-             (*crossing(t,-.278),deck(t)-.181),11.697,.716)
+             (*crossing(t,-.278),deck(t)-.181),24.,.93)
         wash('Bridge face',(*crossing(a+.581,2.226),river+.198),
-             (*crossing(a+.115,.328),deck(a)-.457),6.144,.637)
+             (*crossing(a+.115,.328),deck(a)-.457),13.4,.77)
 
 
 surface('Parque Macanaz','7a983a',.81,texture=('4e7228',(3,3,4),.023))
@@ -2017,6 +2018,9 @@ def fountain():
             rows = [[((r0+out*t**.6)*cos(a+k*w*(1-.35*t)),(r0+out*t**.6)*sin(a+k*w*(1-.35*t)),z0+(z1-z0)*t**1.7) for t in (0,.3,.62,1.)] for k in (-.5,.5)]
             q.strip(rows,'Falling water')
     place(b,'Macanaz • fountain',0,0)
+    for side in (-1,1):
+        wash('Macanaz • pool lamps',q.where(.83*side,-.38,.23),q.where(0,0,.81),
+             4.4,.38,'9de7ff')
 
     b = city_parts()
     r = Random(61)
@@ -2990,6 +2994,87 @@ def on_the_bar():
     shoots.flush('Linden canopy • Ebro willows')['breeze'] = .36
 
 
+def glass_caravel(q):
+    """A floating lantern for the Ebro, after the glass floats of the Rosario de Cristal."""
+    amber,cream,blue,ruby,sea = ('Farol • '+p for p in ('ámbar','nácar','azul','rubí','verde'))
+    for pane,dye,glint,power in ((amber,'f2a52d','ff9f25',2.),(cream,'fff0c5','ffdb91',1.22),
+                                 (blue,'2c5594','3973ff',1.15),(ruby,'b81d26','ff2518',1.32),
+                                 (sea,'137d83','2bd3b6',1.17)):
+        evening_glass(pane,dye,glint,day=.055,evening=.48*power,dusk=power,night=power,dawn=.54*power)
+    lead,gilt = '422f32','cd8827'
+    plan = [(-2.,.37),(-1.67,.48),(-1.27,.54),(-.74,.59),(-.12,.61),(.53,.57),
+            (1.12,.49),(1.56,.34),(1.88,.16),(2.07,.031)]
+    def top(x):
+        return .53+.36*(x/2)**2
+    def rake(x,z):
+        return max(0.,z)*(x/2)**5*.29
+    hull(q,plan,[(.72,-.083,'293e56'),(.95,.16,blue),(1.,.22,amber),
+                 (.985,lambda x:top(x)-.104,ruby),(.99,top,gilt),(.92,top,lead),
+                 (.9,.486,'')],.486,'Deck plank',rake)
+    for side in (-1,1):
+        for x,y in plan:
+            q.tube((x+rake(x,.22),side*y,.22),(x+rake(x,top(x)),side*y*.99,top(x)),.022,lead,n=5)
+        path = [(x+rake(x,top(x)),side*y*.99,top(x)) for x,y in plan]
+        thread(q,path,.028,gilt,6)
+        for a,c in zip(path,path[1:]):
+            x,y,z = (Vector(a)+Vector(c))*.5
+            q.tube((x,y,z-.19),(x,y+side*.05,z-.19),.084,lead,n=8)
+            q.tube((x,y+side*.048,z-.19),(x,y+side*.059,z-.19),.062,cream,n=8)
+        for x,head in ((-1.58,2.84),(-.23,3.33),(1.23,2.48)):
+            for s in (-1,1):
+                line(q,(x+.5*s,side*.35,top(x+.5*s)),(x,0,head-.19),.058,.016)
+    for x,y,w,h in ((-1.64,.414,1.,.66),(1.33,.292,.67,.3)):
+        q.block(x,0,.52+h/2,w,2*y,h+.12,lead)
+        for s in (-1,1):
+            for i in range(5):
+                q.block(x+(i-2)*w/5,s*y,.58+h*.59,.165*w,.019,h*.64,cream if i%2==0 else blue)
+        q.block(x,0,.59+h,w+.073,2*y+.066,.053,gilt)
+        q.block(x,0,.64+h,w+.037,2*y+.031,.052,ruby)
+
+    # Lead strips follow the billow so the glass cells share every edge, even on the reverse.
+    for i,(x,z,h,w) in enumerate(((-1.58,1.46,1.05,1.26),(-.23,1.03,1.98,1.65),(1.23,1.1,1.07,1.08))):
+        head = z+h+.35
+        q.vertical(x,0,.43,head,.044,lead,.027,7)
+        q.vertical(x,0,head-.04,head+.047,.058,amber,.03,8)
+        cloth('Ebro • barras de Aragón',q.where(x,0,head),.64*q.scale,.236*q.scale,
+              pi+.13,bars_of_aragon,7,9)
+        def pane_at(u,v):
+            # The stern carries a triangular lateen and the two forward sails are square.
+            if i==0:
+                return (x+w*((u-.5)*(1.-.91*v)+.22*v),-.092-.19*sin(pi*v),z+h*v+.22*u*(1-v))
+            return (x+w*(u-.5)*(1.-.18*v)+.165*sin(pi*v),-.093-.29*sin(pi*v)-.137*(u-.5),
+                    z+h*v+.31*u*(1-u)*(1-v))
+        n = 9 if i==1 else 5
+        for col in range(n):
+            for row in range(n):
+                outer = min(col,row,n-col-1,n-row-1)
+                if outer==0:
+                    pane = (blue if i==1 else sea) if (col+row)%2 else amber
+                elif i==1:
+                    # The lozenges in blue and yellow echo the glazed tiles of the domes.
+                    d = abs(col-4)+abs(row-4)
+                    pane = {0:ruby,1:cream,2:amber,3:blue}.get(d,cream)
+                elif i!=1 and col==row==2:
+                    pane = ruby
+                else:
+                    pane = cream
+                q.face([pane_at(a/n,b/n) for a,b in ((col,row),(col+1,row),(col+1,row+1),(col,row+1))],pane)
+        for j in range(n+1):
+            r = .016 if j in (0,n) else .007
+            thread(q,[pane_at(j/n,k/n) for k in range(n+1)],r,lead,4)
+            thread(q,[pane_at(k/n,j/n) for k in range(n+1)],r,lead,4)
+        ends = (pane_at(0.,0.),pane_at(0.,1.)) if i==0 else (pane_at(-.08,1.),pane_at(1.08,1.))
+        q.tube(*ends,.038,gilt,n=6)
+        q.tube((x,0,z+h-.18),pane_at(.5,1.),.023,gilt,n=5)
+    q.tube((1.53,0,.49),(2.89,0,1.42),.056,gilt,.026,n=6)
+    for a,c in (((-2.14,0,1.2),(-1.58,0,2.84)),((-1.58,0,2.84),(-.23,0,3.33)),
+                ((-.23,0,3.33),(1.23,0,2.48)),((1.23,0,2.48),(2.89,0,1.42))):
+        festoon(q,a,c,.129,8)
+    for x in (-1.31,.94):
+        u,v,w = q.where(x,-.658,.484)
+        lamp('Ebro • vidrieras',xyz(*bank(u,v),w),7.2,.23,'ffac44')
+
+
 def on_the_river():
     """The rowing club out for its evening miles, an angler, and birds."""
     group('17  •  Barcas en el Ebro')
@@ -2998,6 +3083,9 @@ def on_the_river():
         b = city_parts()
         build(Spot(b,u,v,river,turn,k),*rest)
         place(b,'Ebro • '+label,0,0)
+    u,v,a = 6.18,-12.35,radians(-1)
+    launch('carabela de cristal',glass_caravel,u,v,a,1.)
+    wash_behind('Ebro • estela de luz',u,v,a,4.2,1.18,32,.55,.68,.48)
     u,v,a = 26.4,-8.5,radians(178)
     launch('rowing eight',shell,u,v,a,.25,8,'c8402f',True,r)
     wash_behind('Ebro • wash of the eight',u,v,a,4.2,.36,18,.42,.9,.6)

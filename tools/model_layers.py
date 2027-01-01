@@ -18,8 +18,8 @@ TWO_SETS = {'wind', 'oil', 'coal', 'gas', 'biogas', 'solar', 'csp', 'geothermal'
 WIDE_SET = {'alpine', 'city', 'beacon', 'hydro', 'nuclear', 'offshore',
             'hydrogen', 'wave', 'vineyard', 'polder', 'tuscany', 'loch', 'azulejo'}
 
-# These city views look across a park, through the fronds and twigs of its nearest trees.
-PARKS = {'valencia', 'hanover', 'sintra', 'belgrade', 'espoo', 'brussels'}
+# City views with a park or vineyard in front. Keep the detail of the nearest leaves.
+PARKS = {'valencia', 'hanover', 'sintra', 'belgrade', 'espoo', 'brussels', 'wurzburg'}
 
 # Tag values are shared with ModelShaders.kt. 1..126 are flexible branches,
 # 128..255 are amounts of free cloth measured from the hoist.
@@ -37,10 +37,10 @@ REFLECTION = 512
 # removes hidden facets and emits the normal TERRAIN material.
 STONE = 271
 
-# Water level and the far limit of the uninterrupted lower channel. These
-# two scenes share the broad banks in landscapes.py, with stationary water
-# geometry across both crops. Leave a margin at the dam and at the headlands.
-CHANNELS = {'hydro': (-1.62, 12.), 'beacon': (-1.33, 40.)}
+# Water level and the far limit of the uninterrupted lower channel.
+# Leave a margin at the dam, the headlands and the powerhouse quay.
+# The water stays in place even when the reflection moves with the eye.
+CHANNELS = {'hydro': (-1.62, 12.), 'beacon': (-1.33, 40.), 'coal': (-2.05, -2.)}
 ROCKS = {
     'genoa': ('Santa Chiara • shale ledges','Santa Chiara • cuttings',
               'Firpo • tide pools','Punta • rocks and spray'),
@@ -471,6 +471,13 @@ for _name, _draft in drafts().items():
 HAZY_WATER = ('Duna • haze', 'Sava • haze', 'Upė • migla', 'Neris • migla', 'Oudegracht • haze')
 
 
+def oil_water_marks(wide):
+    """Launch and fairway buoy anchors shared by the drawing and reflection projection."""
+    if wide:
+        return (11.8, -4.52), (-9.72, -23.46)
+    return (5.76, -21.31), (-6.53, -38.71)
+
+
 def group_crowns(depth, spans, forward):
     """Keep each tree on one side of a row cut, even with a wide crown."""
     previous = 0
@@ -485,6 +492,13 @@ def group_crowns(depth, spans, forward):
 
 def family(layer):
     return layer.partition('_')[0]
+
+
+def forms_skyline(name):
+    """True for distant terrain or buildings. Sky below a cloud or a spark is real sky."""
+    return name not in ('Sky', 'Afterglow') and not any(
+        word in name for word in ('steam', 'pennacchio', 'northern lights', 'Wolkenbank', 'Vuurwerk')
+    )
 
 
 def layer(site, obj):

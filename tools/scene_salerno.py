@@ -9,7 +9,7 @@ The frame holds some 60 degrees of the horizon and more depth than fits. Vietri 
 the castle is pressed together, and the castle, the bell tower, the station and the boats are drawn larger than the houses. The aqueduct and the
 Minerva garden stand where they can be seen between the roofs, the bell tower of the Annunziata beside the Crescent.
 
-Everything is drawn from memory, nothing was looked up: the plan of the castle and the place of its watch-tower, the storeys of the bell tower, the
+Drawn from memory are the plan of the castle and the place of its watch-tower, the storeys of the bell tower, the
 shell of the station, the bays of the Crescent, the arches of the aqueduct, the ridges. The palaces of the seafront, the houses, the stalls, the
 merry-go-round, the pontoons and all boats are free inventions. Nothing carries a name.
 """
@@ -128,7 +128,7 @@ def conci(nome, tono, ombra, corso=.12, lungo=.32, pioggia=.3):
     g.set(g.bs.inputs['Base Color'],g.blend(1.,base,g.node('CombineXYZ',luce,luce,luce).outputs[0],'MULTIPLY'))
 
 
-conci('Pietra del castello','d9d3c4','aca48f',.13,.34)
+conci('Pietra del castello','cabfae','928474',.12,.3)
 conci('Pietra scura','b9ae98','8b806b',.12,.28,.35)
 conci('Muro a secco','cdbf9f','a08f6e',.1,.22,.2)
 conci('Pietra del molo','c3b8a4','968a75',.19,.5,.35)
@@ -509,6 +509,13 @@ def terreno():
     spiana = np.exp(-(np.hypot(np.maximum(0.,np.abs(X-cima[0])-4.4),np.maximum(0.,np.abs(D-cima[1])-1.6))/.6)**2)
     Z = Z*(1.-spiana)+spiana*np.minimum(Z,cima[2]-.05)
     Z = Z-.7*np.maximum(0.,D-27.)*(1.-suave((X-9.6)/1.5))-.03-.09*suave((X-8.)/3.)*suave((D-12.)/2.)
+    # Behind the containers the hillside begins above the flat port yard.
+    # Follow the first row with a stone retaining wall down to the paving.
+    wall = Frame('Porto • muro di sostegno')
+    for i in range(len(x)-1):
+        if -19.3 < x[i] < -12.3:
+            a,b = [(float(x[j]),float(base[j]),max(.0,float(Z[j,0]))+.023) for j in (i,i+1)]
+            wall.face([(*a[:2],-.16),(*b[:2],-.16),b,a],'Pietra del molo')
     gx, gd = np.gradient(Z,x,axis=0), np.gradient(Z,axis=1)/np.gradient(D,axis=1)
     ripido = np.hypot(gx,gd)
     fin = bd._fractal(.5*X+7.,.5*D,21,3)
@@ -879,9 +886,11 @@ def cortina(f, a, b, z0, z1, spesso=.34, mat='Pietra del castello', feritoie=Tru
     g.box(lungo*.5,-.012,z1-.05,lungo,.035,.035,'Travertino')
     merli(f,a,b,z1,mat=mat)
     if feritoie:
+        # The weathered base and the pale course above it carry round each corner.
+        g.box(lungo*.5,-.02,z0+.264,lungo,.065,.069,'Tufo')
         for i in range(max(1,int(lungo/.75))):
             x = lungo*(i+.5)/max(1,int(lungo/.75))
-            pannello(g,x,-.004,z0+.28+.52*(z1-z0-.28),.035,.2,'Buio')
+            pannello(g,x,-.008,z0+.28+.52*(z1-z0-.28),.047,.25,'Buio')
 
 
 def torre(f, x, d, giro, w, z0, z1, mat='Pietra del castello', sotto=1., finestre=(), alto=.21):
@@ -902,6 +911,10 @@ def torre(f, x, d, giro, w, z0, z1, mat='Pietra del castello', sotto=1., finestr
     prisma(g,corona,z1-.09,z1,mat,'Terrazzo')
     for i in range(4):
         merli(g,corona[i],corona[(i+1)%4],z1,.11,.17,.12,alto,mat,True)
+        if w>.7:
+            mensole = g.child(0.,0.,0.,i*90.)
+            for u in np.linspace(.096-h,h-.096,round(w/.23)):
+                mensole.box(float(u),-h-.016,z1-.205,.083,.108,.157,'Pietra scura')
     for lato,u,z,ww,hh in finestre:
         q = g.child(0.,0.,0.,90.*lato)
         arco(q,u,z,ww,hh,'Buio',-h,6,'Travertino',.03)
@@ -2577,7 +2590,10 @@ def vela_latina(x, d, rotta, l, rng):
         p = tuple(a+(c-a)*t for a,c in zip(basso,alto))
         f.tube((p[0]-.004*l,p[1],p[2]+.006*l),(p[0]+.004*l,p[1],p[2]+.016*l),.0155*l,'Tela',n=7)
     scotta = (-.385*l,v*.15*l,.235*l)
-    velo_ = telo(f,((basso[0]-.02*l,basso[1],basso[2]+.012*l),scotta,(alto[0]+.018*l,alto[1],alto[2]-.03*l),(alto[0]+.024*l,alto[1],alto[2]-.032*l)),(-.02*l,v*.115*l,-.01*l),('Vela panna','Vela panna 2'),16,10,'Tufo')
+    velo_ = telo(f,((basso[0]-.02*l,basso[1],basso[2]+.012*l),scotta,(alto[0]+.018*l,alto[1],alto[2]-.03*l),(alto[0]+.024*l,alto[1],alto[2]-.032*l)),(-.02*l,v*.115*l,-.01*l),('Vela panna','Vela panna 2'),20,12,'Tufo')
+    rosa_dei_venti(f,velo_,l)
+    for t,m,r in ((.032,'Antivegetativa',.007),(.052,'Tufo',.004)):
+        f.line([velo_(i/24,t) for i in range(25)],r*l,m,n=5)
     for t in np.arange(.04,.98,.055):                                              # lashings along the yard
         p = tuple(a+(c-a)*float(t) for a,c in zip(basso,alto))
         q = velo_(0.,min(.99,float(t)))
@@ -2611,7 +2627,32 @@ def vela_latina(x, d, rotta, l, rng):
     marinaio(g.child(-.4*l,.0,.105*l,90.),rng,.74,'Rosso','siede')
     marinaio(g.child(-.05*l,.03*l,z,150.),rng,.74,'Bianco','piedi')
     marinaio(g.child(.13*l,.055*l,.098*l,200.),rng,.74,'Blu','siede')
-    f.light('Vela latina',(-.42*l,.12*l,.3*l),6.,.08,'ffd38a')
+    f.light('Vela latina',(-.44*l,.1*l,.213*l),14.,.14,'ffc164')
+    f.light('Vela latina • riflesso',(-.17*l,.34*l,.245*l),45.,.52,'ffca85',(-.16*l,.105*l,.5*l))
+
+
+def rosa_dei_venti(f, telo, l):
+    """A wind rose in ochre and brick red, painted across the curved panels of the lateen sail."""
+    def punto(a, r):
+        t = .348+r*cos(a)
+        # Measure distance from the leech, compensating for the narrowing cloth.
+        u = 1.-(.264-r*sin(a))/(1.-t)
+        x, d, z = telo(u,t)
+        return x,d+.003*l,z
+
+    for i in range(8):
+        a = i*pi/4
+        for s,m in ((-1,'Antivegetativa'),(1,'Tufo')):
+            # Split the long points so the ink follows the belly of the sail.
+            def coppia(t):
+                return punto(a,.035+t*(.093 if i%2 else .138)),punto(a+s*(1-t)*pi/8,.049+t*(.079 if i%2 else .124))
+            p,q = coppia(0.)
+            for k in range(1,5):
+                r,w = coppia(k/4)
+                f.face(([p,q,r] if k==4 else [p,q,w,r])[::s],m)
+                p,q = r,w
+            f.face([punto(a,0.),punto(a+s*pi/8,.049),punto(a,.035)][::s],'Blu')
+        f.line([punto(a+pi*(j+1)/40,.107) for j in range(9)],l*.0029,'Tufo',n=4)
 
 
 def marinaio(f, rng, h, maglia, posa='piedi'):

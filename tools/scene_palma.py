@@ -185,7 +185,7 @@ for j,(tone,tint) in enumerate((('80240f','ff8124'),('083761','3a91fa'),('b36117
     bs = mat.node_tree.nodes['Principled BSDF']
     bs.inputs['Emission Color'].default_value = color(tint)
     for frame,phase in moments:
-        light = {'dawn':.523,'day':.071,'evening':.611,'dusk':1.091,'night':1.467}[phase]
+        light = {'dawn':1.27,'day':.102,'evening':.611,'dusk':1.091,'night':1.467}[phase]
         key(bs.inputs['Emission Strength'],'default_value',light,frame)
 
 
@@ -1277,7 +1277,10 @@ def landing(f,x0,sign=1):
             w = .18
         f.box(x,-7.101,(z+low)*.5-.016,w,1.244,z-low+.077,'Pedra')
         f.box(x,-7.119,z+.013,w+.024,1.243,.039,'Pale courses')
-        f.box(x,-7.741,.5*(z+low)+.114,w,.179,z-low+.271,'Muralla')
+        # Stagger the parapet stones beneath the projecting limestone nosings.
+        # Neighbouring blocks overlap slightly to survive the phone mesh grid.
+        setback = .022 if not j else .011*(j%2)
+        f.box(x,-7.741+setback,.5*(z+low)+.092,w if j else w-.033,.179,z-low+.228,'Muralla')
         f.box(x,-7.753,z+.231,w,.223,.077,'Limestone')
         if j%21==0:
             f.box(x,-7.737,z+.154,.291,.321,.346,'Pedra')
@@ -1296,11 +1299,11 @@ def bastion(f,x,w,ext,h):
             j = (i+1)%n
             faces.append((i,j,n+j,n+i))
         f.shape(points,faces,mat)
-    for (xa,da),(xb,db) in zip(outline,outline[1:]):
+    for i,((xa,da),(xb,db)) in enumerate(zip(outline,outline[1:])):
         g = f.child((xa+xb)*.5,(da+db)*.5,h,turn=atan2(db-da,xb-xa)*180./pi)
         length = hypot(xb-xa,db-da)
         g.box(.0,.0,.099,length+.093,.157,.219,'Pedra')
-        g.box(.0,.0,.217,length+.099,.19,.054,'Cornice')
+        g.box(.0,.0,.217+.009*(i%2),length+.099,.19,.054,'Cornice')
     for u in (x-.261*w,x+.213*w):
         g = f.child(u,-6.607-ext,h+.211)
         lamp(g,.737)
@@ -1574,7 +1577,10 @@ def parc():
         def fascia(u,v,bottom,top,mat):
             road.face([(a,u,bottom),(b,v,bottom),(b,v,top),(a,u,top)],mat)
         strip(ua,ub,-9.106,-9.106,.341,'Vorera')
-        strip(ya+1.341,yb+1.341,va,vb,.341,'Vorera')
+        strip(ya+1.27,yb+1.27,va,vb,.341,'Vorera')
+        # The curb has a vertical face on each side. The asphalt continues
+        # under both edges, including where the promenade turns away.
+        strip(ya-1.528,yb-1.528,ya+1.44,yb+1.44,.302,'Marítim')
         if -16.454<=a<14.578:
             strip(ua,ub,ua+.119,ub+.119,.354,'Limestone')
             strip(va-.131,vb-.131,va,vb,.354,'Limestone')
@@ -1592,6 +1598,8 @@ def parc():
         fascia(ya-3.149,yb-3.149,-.164,.131,'Escullera')
         fascia(ya-3.149,yb-3.149,.131,.349,'Pedra')
         fascia(ya-1.263,yb-1.263,.32,.351,'Limestone')
+        fascia(ya-1.376,yb-1.376,.32,.351,'Limestone')
+        fascia(ya-2.971,yb-2.971,.32,.349,'Limestone')
         fascia(ya+1.256,yb+1.256,.319,.351,'Limestone')
         if i%4<2:
             strip(ya-.017,yb-.017,ya+.017,yb+.017,.331,'White paint')
@@ -1815,7 +1823,7 @@ def launch(f,length,accent):
     f.lump(-.176*length,.0,.31*length,.057,.057,.039,'Lamp glass',n=7)
 
 
-def llaut(f,l,accent,rigged):
+def llaut(f,l,accent,rigged,band=0):
     """Double-ended wooden llaüt. Both the bow and the stern sweep upwards."""
     last = None
     for i in range(15):
@@ -1867,12 +1875,28 @@ def llaut(f,l,accent,rigged):
             quad = [cloth(i,j),cloth(i+1,j),cloth(i+1,j+1)]
             if j<10:
                 quad.append(cloth(i,j+1))
-            f.face(quad,accent if j==0 and i<2 else 'Sail')
+            shade = accent if (j==0 and i<2) or (band==1 and j==2) or (band==2 and j in (4,5)) else 'Sail'
+            f.face(quad,shade)
     for u in (0,8):
         f.tube(cloth(u,0),((.47 if u==0 else -.43)*l,.0,.121*l),.009,'Cord',n=4)
     for j in range(4):
         f.tube(cloth(j*2,0),cloth(j*2,11),.007,'Pale courses',n=4)
     visitor(f.child(-.277*l,.041,.097*l,71.),Random(1784),.197,True)
+    # A triangular pennant lashes to the end of the long lateen yard.
+    f.lump(-.427*l,0.,1.365*l,.022,.022,.032,'Lamp glass',n=6,bands=2)
+    for j in range(5):
+        def flag(u,t):
+            return ((-.427-.215*u)*l,-.037*l*sin(5*u),l*(1.33-.05*u-.098*t*(1-u)))
+        a,b = j/5,(j+1)/5
+        q = [flag(a,0.),flag(b,0.)]+([flag(b,1.)] if j<4 else [])+[flag(a,1.)]
+        f.face(q,'Canary' if j==1 else 'Scarlet')
+    for sign,light in ((-1,'Signal green'),(1,'Signal red')):
+        f.lump(.203*l,.132*l*sign,.118*l,.025,.021,.023,light,n=5,bands=2)
+        for i in range(3):
+            x = -.393-.26*i
+            f.line([((x-.395*t)*l,sign*(.139+.083*i+.147*t)*l,.004+.01*sin(6*t+i))
+                    for t in [j/7 for j in range(8)]],.013,'Spray',n=3)
+    f.light('Llaüt • llum',(.014*l,-.251*l,.177*l),.41*l*l,.06*l,'ffc282',(.0,-.06*l,.561*l))
 
 
 def moll_vell():
@@ -1891,7 +1915,9 @@ def moll_vell():
     f = city.child(z=-high,name='Moll Vell')
     for x,width,l in ((-42.571,12.44,2.331),(-33.717,15.813,2.691),(-24.611,10.931,2.446)):
         pontoons(f,x,boulevard(x)-3.061,width,l,rng)
-    llaut(f.child(-23.217,-40.617,turn=-21.),2.123,'Marine blue',True)
+    llaut(f.child(-23.217,-40.617,turn=-21.),2.123,'Marine blue',True,1)
+    llaut(f.child(-29.25,-45.119,turn=-12.),2.457,'Hull red',True)
+    llaut(f.child(-35.173,-40.483,turn=-32.),1.729,'Emerald',True,2)
     llaut(f.child(-37.771,-44.117,turn=-69.),1.607,'Emerald',False)
     launch(f.child(-20.617,-48.117,turn=-14.),2.714,'Emerald')
     launch(f.child(-14.347,-34.717,turn=34.),2.337,'Wine')

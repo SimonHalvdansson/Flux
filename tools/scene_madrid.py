@@ -1252,15 +1252,36 @@ def saloon(f, tone):
         f.box(0, .137, .383, .217, .069, .067, 'Clock numerals')
 
 
-def autobus(f):
-    """A low-floor blue municipal bus, down to the roof ventilators and route lights."""
-    f.box(0, 0, .397, .668, 2.941, .629, 'City bus')
+def autobus(f, tour=False):
+    """A blue municipal bus or an open upper deck for a tour along Alcalá."""
+    coat = 'Carmine' if tour else 'City bus'
+    f.box(0, 0, .397, .668, 2.941, .629, coat)
     f.box(0, 0, .526, .676, 2.866, .287, 'Windscreen')
     f.box(0, 0, .748, .679, 2.964, .093, 'Snow linen')
-    f.box(0, .322, .844, .571, 1.241, .13, 'Pearl')
-    f.box(0, -.791, .812, .479, .384, .063, 'Graphite')
-    for j in range(7):
-        f.box(0, .389+j*.072, .914, .412, .024, .018, 'Oxidised lead')
+    if tour:
+        f.box(0,0,.816,.671,2.921,.042,'Graphite')
+        f.box(0,-1.434,.937,.663,.06,.263,'Windscreen')
+        f.box(0,1.429,.921,.681,.061,.261,coat)
+        riders = Random(337)
+        for s in (-1,1):
+            f.box(s*.324,0,.926,.059,2.943,.269,coat)
+            f.box(s*.357,0,.997,.014,2.926,.036,'Clock numerals')
+            f.tube((s*.324,-1.439,1.083),(s*.324,1.449,1.083),.015,'Pearl',n=5)
+            for j in range(9):
+                d = (j-4)*.292
+                if j%2==0:
+                    f.box(s*.31,d,1.067,.034,.072,.032,'Portico lantern')
+                f.box(.174*s,d,.934,.161,.087,.171,'Steel blue')
+                if riders.random()<.84:
+                    f.box(.174*s,d-.086,.974,.129,.111,.2,riders.choice(paint))
+                    f.lump(.174*s,d-.094,1.123,.061,.059,.079,'d99463',n=6,bands=2)
+                    f.lump(.174*s,d-.083,1.16,.069,.072,.049,
+                           riders.choice(('Graphite','Pearl','b0693b','932718')),n=5,bands=2)
+    else:
+        f.box(0, .322, .844, .571, 1.241, .13, 'Pearl')
+        f.box(0, -.791, .812, .479, .384, .063, 'Graphite')
+        for j in range(7):
+            f.box(0, .389+j*.072, .914, .412, .024, .018, 'Oxidised lead')
     f.box(0, -1.474, .478, .592, .039, .386, 'Windscreen')
     f.box(0, -1.503, .638, .31, .021, .057, 'Portico lantern')
     for side in (-1, 1):
@@ -1270,7 +1291,7 @@ def autobus(f):
         f.box(side*.259, 1.476, .247, .067, .026, .214, 'Brake lights')
         f.box(side*.338, 0, .347, .017, 2.943, .047, 'Ivory stucco')
         for k in range(7):
-            f.box(side*.342, (k-3)*.367, .548, .022, .033, .314, 'City bus')
+            f.box(side*.342, (k-3)*.367, .548, .022, .033, .314, coat)
     for d in (-1.247, .077):
         f.box(.344, d, .403, .027, .366, .539, 'Windscreen')
         f.box(.359, d, .407, .011, .027, .543, 'Pearl')
@@ -1300,8 +1321,12 @@ def traffic():
                 while d<b:
                     f = avenue.child(x+rng.uniform(-.113, .107), d, turn=180. if s>0 else 0.,
                                      name='Paseo • traffic')
-                    if k==3 and j==1 and s<0 and d<a+3.:
-                        autobus(f)
+                    tour = k==3 and j==2 and d<a+3. and s<0
+                    if tour or (k==3 and j==1 and s<0 and d<a+3.):
+                        autobus(f,tour=tour)
+                        if tour:
+                            f.light('Faro',(0,-1.62,.321),2.7,.18,'fff0bc',(0,-2.89,.0))
+                            f.light('Pasajeros',(0,-.21,1.875),1.87,.36,'ffc381',(0,0,.91))
                         d += 1.154
                     else:
                         saloon(f, rng.choice(paint))
@@ -1609,7 +1634,8 @@ def edificio_espana(h):
     stone = bd.facade('f1e4cd', .27, .3, pane=(.42, .56), frame='fff8ea', lit=.4)
     for w, l, z in ((1.02, .34, .5), (.72, .35, .72), (.4, .36, .92)):
         p.block(0., 0., .5*z*h, w*h, l*h, z*h, brick)
-        p.block(0., 0., z*h, (w+.02)*h, (l+.02)*h, .018*h, 'fbf3e2')
+        # Let the cornice project past the corner piers on both axes.
+        p.block(0., 0., z*h, (w+.029)*h, (l+.029)*h, .018*h, 'fbf3e2')
         for i in (-1, 1):
             for j in (-1, 1):
                 p.block(i*(.5*w-.02)*h, j*(.5*l-.015)*h, .5*z*h, .06*h, .05*h, (z+.02)*h, 'f1e4cd')
@@ -1832,6 +1858,48 @@ def poniente():
     feria(pines, lens)
 
 
+def guirnaldas():
+    """A winter light display above the main carriageways. Echo the dome's
+    gold swags at street level. The filaments go dark in sunlight."""
+    for name,tint,wire in (('Hilo de oro','ffbf67','b98943'),('Estrella','fff1d1','d8d1bb')):
+        mat = surface(name,wire,.381,.417)
+        bs = mat.node_tree.nodes['Principled BSDF']
+        bs.inputs['Emission Color'].default_value = color(tint)
+        for frame,phase in moments:
+            k = dict(day=.0,evening=1.41,dawn=.93,dusk=3.47,night=3.85)[phase]
+            key(bs.inputs['Emission Strength'],'default_value',k,frame)
+    for i,d in enumerate((-17.52,-28.94,-39.39,-50.53)):
+        f = avenue.child(0,d,name='Alcalá • luces de invierno')
+        loops = 4 if i%2==0 else 3
+        for s in (-1,1):
+            f.tube((s*5.779,0,.07),(s*5.779,0,3.714),.032,'Graphite',.019,n=6)
+            f.tube((s*5.778,0,3.061),(s*5.174,0,3.507),.014,'Graphite',n=4)
+        def height(x):
+            return 3.191+.423*(x/5.78)**2
+        width = 11.558/(14*loops)
+        for j in range(14*loops):
+            x,y = (j-7*loops)*width,(j-7*loops+1)*width
+            h = height(x)
+            f.tube((x,0,h),(y,0,height(y)),.012,'Hilo de oro',n=4)
+            a,b = pi*j/14,pi*(j+1)/14
+            f.tube((x,0,h-.043-.347*abs(sin(a))),(y,0,height(y)-.043-.347*abs(sin(b))),
+                   .016,'Hilo de oro',n=4)
+            if j%7!=0:
+                fall = h-.431-.31*abs(sin(a))+.127*cos(j*pi)
+                f.tube((x,0,h),(x,0,fall),.006,'Pearl',n=3)
+                f.tube((x,0,fall),(x,0,fall-.066),.024,'Estrella',n=5)
+        for j in range(1,2*loops):
+            x = (j-loops)*7*width
+            z = height(x)-(.887 if j%2 else .557)
+            f.tube((x,0,height(x)),(x,0,z),.011,'Oxidised lead',n=3)
+            for k in range(8):
+                a = pi*k/4
+                r = .147 if k%2 else .249
+                f.tube((x,0,z),(x+r*cos(a),0,z+r*sin(a)),.022,'Estrella',.007,n=4)
+            if j in (2,2*loops-2):
+                f.light('Luces',(x,0,z-.167),43.,.761,'ffca86')
+
+
 group('10  •  Metrópolis')
 metropolis()
 pavement()
@@ -1840,6 +1908,7 @@ courtyards()
 paseo()
 traffic()
 pedestrians()
+guirnaldas()
 group('11  •  Telefónica and the rooftops')
 telefonica()
 correos()

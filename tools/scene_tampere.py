@@ -18,7 +18,7 @@ sc['orbit_target'] = tuple(xyz(0.,0.,target))
 
 import backdrop as bd  # reads the camera above
 from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers
-from hillside import TreeSpan, color, foliage
+from hillside import TreeSpan, color, foliage, key, moments
 
 KATU = -.26                      # Satakunnankatu and Hämeenkatu, their west end farther away
 YLA, KESKI, ALA = -.16, -2.15, -3.35    # the three levels of the water
@@ -330,7 +330,12 @@ def putous(name, q, aukot, z0, z1, ulos, vaahto=(.3,1.), porras=0.):
                 vs.append(xyz(x,d,lerp(z0,z1,fall)+.05*(1-a*a)*(1-s)+.6*swell))
                 way.append((u*1.3+7.*k,1.6*t*(ulos+z0-z1),0.))
                 share.append(lerp(vaahto[0],vaahto[1],smooth(s*2.2)))
-        fs += [(first+i*(n+1)+j,first+i*(n+1)+j+1,first+(i+1)*(n+1)+j+1,first+(i+1)*(n+1)+j) for i in range(m) for j in range(n)]
+        # Downstream is towards the camera here. The face normal must point
+        # up at the sill and out of the falling sheet in front of the dam.
+        for i in range(m):
+            for j in range(n):
+                a = first+i*(n+1)+j
+                fs.append((a,a+n+1,a+n+2,a+1))
     kuohu(mesh(name,vs,fs,'Whitewater',True),way,share)
 
 
@@ -489,7 +494,9 @@ def tehdas(p, x, d, z, turn, w, l, floors, *, storey=.8, wall='Tiili', roof='Pel
     if rise:
         r = q if along else Plot(q,0,0,0,pi/2)
         a, b = (w,l) if along else (l,w)
-        harja(r,a,b,h,rise,roof,wall,saumat=saumat if detail > 1 else 0.)
+        # Clear the stone cornice at the gable. Its outer face sits .1 beyond
+        # the brick, the old metal verge was exactly in that plane.
+        harja(r,a,b,h,rise,roof,wall,verge=.129,saumat=saumat if detail > 1 else 0.)
     else:
         q.block(0,0,h+.03,w+.14,l+.14,.08,trim)
         q.block(0,0,h+.09,w-.1,l-.1,.06,roof)
@@ -669,7 +676,7 @@ poikki = Plot(pato,0.,0.,0.,pi/2)       # looks along the dam: polygons in (v, w
 polygon(poikki,[(-1.1,-2.4),(1.1,-2.4),(1.1,-.5),(-.05,-.5),(-.4,-.7),(-.75,-1.02),(-1.,-1.45)],-W/2-.2,W+.4,'Graniitti tumma')
 for k in range(n+1):
     u, e = -W/2+k*bay, .28 if 0 < k < n else .5
-    pato.block(u,.5,-1.04,e,1.8,2.4,'Graniitti vaalea')
+    pato.block(u,.5,-1.078,e,1.8,2.324,'Graniitti vaalea')
     rings(pato,[[(u-e/2,-.4,h),(u,-.4-.24*g,h),(u+e/2,-.4,h)] for h,g in ((-2.2,1.),(0.,1.),(.14,.2))],'Graniitti vaalea')
     if 0 < k < n:
         polygon(Plot(pato,u,0.,0.,pi/2),[(-1.5,-2.3),(-.5,-2.3),(-.5,-.36),(-.72,-.4),(-1.5,-1.44)],-.08,.16,'Graniitti')
@@ -679,6 +686,9 @@ for k,(c,w) in enumerate(aukot):        # the gates, each lifted a little differ
     for s in (-1,0,1):
         pato.block(c+s*w*.36,.9,up_+.06,.05,.05,.54,'Teräs')
     pato.block(c,.9,up_+.26,w+.02,.06,.05,'Teräs')
+    # The steel lintel under the bridge separates the bright crest of
+    # each fall from the road. Keep its shadow when the whitewater moves.
+    pato.block(c,-.29,-.018,w+.05,.28,.249,'Teräs')
 pato.block(0,.2,.15,W+1.4,1.2,.1,'Teräs')
 pato.block(0,.2,.22,W+1.4,1.1,.05,'Kiveys')
 for v in (-.33,.73):
@@ -688,7 +698,9 @@ for u in (-W/2-.25,-.5*bay,.5*bay,W/2+.25):
 for u in (-.9*bay,.9*bay):
     glows.append((pato.point(u,-1.3,1.),26.,.16))
 b.draw('Palatsinraitin silta',0,0,0,edge=.008)
-putous('Yläputous',pato,aukot,-.2,-1.63,1.3,(.3,1.))
+putous('Yläputous',pato,aukot,-.2,-1.63,1.3,(.76,1.))
+for u,w in aukot:
+    lamp('Yläkoski • kuohu',xyz(*pato.point(u,-2.61,-.18)),11.,.48,'83d4ff',xyz(*pato.point(u,-.71,-.8)))
 
 
 def holvisilta(p, x, d, z, turn, L, w, n, *, vesi=-2.4, nousu=.98, paksu=.34, pilari=.3, kivi='Graniitti', reuna='Graniitti vaalea'):
@@ -715,7 +727,7 @@ def holvisilta(p, x, d, z, turn, L, w, n, *, vesi=-2.4, nousu=.98, paksu=.34, pi
     q.block(0,0,-.03,L+4.4,w,.06,'Asfaltti')
     for s in (-1,1):
         q.block(0,s*(w/2+.02),-.02,L+4.4,.2,.16,reuna)
-        q.block(0,s*(w/2-.36),.03,L+4.4,.6,.06,'Kiveys')
+        q.block(0,s*(w/2-.37),.03,L+4.4,.58,.06,'Kiveys')
     for k in range(n):
         archivolt(q,-L/2+(k+.5)*bay,-w/2-.06,-paksu-nousu,half,nousu,.17,.1,reuna,16)
         polygon(q,[(u-L/2+(k+.5)*bay,h-paksu) for u,h in ((-.08,0.),(.08,0.),(.12,.24),(-.12,.24))],-w/2-.1,.12,reuna)
@@ -740,6 +752,10 @@ for s in (-1,1):
         silta.block(u,v,.49,.26,.24,.06,'Graniitti vaalea')
         if k%2 == (s < 0):
             lyhty(silta,u,v,.5,1.25,2,watts=20. if s < 0 else 0.)
+for k in range(6):
+    u=-L/2+(k+.5)*L/6
+    lamp('Satakunnansilta • holvi',xyz(*silta.point(u,-w/2-.32,-1.53)),13.,.28,
+         'ffac68',xyz(*silta.point(u,-w/2+.34,-.43)))
 b.draw('Satakunnansilta',0,0,0,edge=.008)
 
 b = city_parts()
@@ -761,7 +777,9 @@ for v in (-.38,.58):
 for i in range(4):
     lyhty(keski,(i-1.5)*W/3.4,.58,-.74,1.25,watts=(0.,16.,16.,0.)[i])
 b.draw('Patosilta',0,0,0,edge=.008)
-putous('Keskiputous',keski,aukot,-2.17,-2.87,1.3,(.35,1.),porras=1.)
+putous('Keskiputous',keski,aukot,-2.17,-2.87,1.3,(.69,1.),porras=1.)
+for u,w in aukot:
+    lamp('Keskikoski • kuohu',xyz(*keski.point(u,-2.57,-1.56)),7.,.46,'76dcff',xyz(*keski.point(u,-.65,-2.51)))
 
 # --- The mills ---------------------------------------------------------------------------------
 
@@ -1060,6 +1078,33 @@ def bussi(p, x, d, z, turn, l=2.5, w=.52, m='2f63a6'):
             q.tube((u,s*(e-.04),.1),(u,s*(e+.012),.1),.1,'iron',n=10)
 
 
+valo = surface('Valoviikot','bda987',.4,.19).node_tree.nodes['Principled BSDF']
+valo.inputs['Emission Color'].default_value = color('ffde8e')
+for frame,phase in moments:
+    key(valo.inputs['Emission Strength'],'default_value',dict(day=0.,evening=.36,dusk=3.1,night=5.2,dawn=.73)[phase],frame)
+
+
+def hevonen(q,x,y,k,step):
+    """A galloping horse in bent wire for the Festival of Light on Hämeensilta."""
+    f = Plot(q,x,y,.542,0,k)
+    # The back and forelegs trade places in successive strides.
+    lines = [
+        [(-.85,.49),(-.65,.78),(-.43,.84),(-.23,.79),(.08,.79),(.39,1.08),
+         (.54,1.12),(.63,1.26),(.65,1.09),(.94,.91),(.88,.798),(.609,.846),
+         (.524,.535),(.343,.463),(.059,.454),(-.231,.511),(-.412,.364)],
+        [(-.44,.82),(-.57,.69),(-.56,.536),(-.729,.365),(-1.055,.193),(-1.131,.218)],
+        [(-.53,.808),(-.88,.866),(-1.121,.72),(-.87,.755),(-.66,.671)],
+        [(.127,.836),(.21,1.016),(.384,1.118),(.513,1.111)],
+        [(-.413,.367),(-.68+.26*step,.173),(-.87+.41*step,.03)],
+        [(.452,.491),(.76,.491+.11*step),(1.062,.364+.22*step)],
+        [(.266,.447),(.572,.344),(.542+.2*step,.124),(.64+.2*step,.079)]]
+    for line in lines:
+        for (a,b),(c,d) in zip(line,line[1:]):
+            f.tube((a,0,b),(c,0,d),.023,'Valoviikot',n=5)
+    for s in (-1,1):
+        f.vertical(s*.389,.014,-.08,.51,.011,'Teräs',n=4)
+
+
 punainen = dict(kivi='Punagraniitti',reuna='Punagraniitti')
 b = city_parts()
 x, d = hameen
@@ -1080,6 +1125,9 @@ for s in (-1,1):
         patsas(hame,u,v,.0,.95,k)
     for u in (-L/2-.4,0.,L/2+.4):
         lyhty(hame,u,v,.46,1.5,2,watts=18. if u and s > 0 else 0.)
+for i,fraction in enumerate((-.424,-.159,.159,.424)):
+    hevonen(hame,fraction*L,-1.88,.949 if abs(fraction)<.2 else .813,i%2)
+    lamp('Hämeensilta • valo',xyz(*hame.point(fraction*L,-2.17,1.025)),5.,.18,'ffd084')
 for v in (-.44,.44):                        # the track of the tram
     for o in (-.14,.14):
         hame.block(0,v+o,.006,L+4.2,.03,.02,'Pelti harmaa')

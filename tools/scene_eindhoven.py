@@ -16,7 +16,7 @@ from random import Random
 
 from hillside import aim_camera
 
-pitch, distance, target = 11.5, 190., 4.25
+pitch, distance, target = 10.7, 190., 4.25
 tilt = radians(pitch)
 aim_camera(xyz(0.,-distance*cos(tilt),target+distance*sin(tilt)),pitch,480.)
 sc['orbit_target'] = tuple(xyz(0.,0.,target))
@@ -34,7 +34,7 @@ WS = -.32                                 # the terrace and the pavilion turn a 
 AS = -radians(42.)                        # from the axis to the middle of the pond
 
 for name,tone,shade,rough,metal in (
-        ('Schaal','f4f1e9','e0dcd1',.5,0.), ('Schaal warm','eee9de','d8d2c5',.5,0.), ('Naad','dcd7cb','c9c3b6',.6,0.),
+        ('Schaal','f4f1e9','e2e2dc',.42,.08), ('Schaal warm','eee9de','dadad2',.44,.06), ('Naad','bec3c4','8e929b',.43,.25),
         ('Kom','b0a99e','938c81',.8,0.), ('Kom donker','a29b90','857e74',.82,0.), ('Kom licht','bdb6aa','a09889',.78,0.), ('Voeg','7c766d','645f57',.85,0.),
         ('Beton','cbc3b5','a89f91',.8,0.), ('Beton licht','e6e0d3','cbc4b5',.72,0.), ('Mast','b9aa95','988a76',.82,0.),
         ('Dakleer','8f8c89','74716f',.86,0.), ('Dakgrind','b7afa2','958d80',.92,0.), ('Sedum','8b9a58','66753f',.95,0.),
@@ -69,15 +69,20 @@ def glas(name, tone, light, power, rough=.14, metal=.3, avond=.35):
         key(bs.inputs['Emission Strength'],'default_value',power*lighting[m][-1]*dict(evening=avond,day=.1).get(m,1.),frame)
 
 
-glas('Raam Evoluon','434a50','ffb95e',3.2,.18,.3,.16)
-glas('Koepel','c4d9e1','fff0d2',1.1,.14,.35,.4)
-glas('Hal','6f7a78','ffc87c',1.5,.16,.3,.4)
+glas('Raam Evoluon','183440','ffbd72',2.8,.16,.18,.058)
+glas('Raam verdieping','2c4b54','ffa552',1.73,.16,.23,.06)
+glas('Koepel','83b0c1','fff0d2',1.1,.14,.35,.4)
+glas('Hal','375367','ffc87c',1.3,.16,.3,.4)
+glas('Koele lijn','b2c4c3','7eebff',2.46,.19,.31,.12)
+glas('Amethist','7771ab','a892ff',3.17,.23,.15,.54)
+glas('Maansteen','8cbacf','78edff',3.71,.23,.15,.54)
+glas('Opaal','fff5cf','ffe29c',3.76,.23,.15,.57)
 glas('Paviljoen','5d6b6e','ffcf8e',1.3,.14,.35,.35)
 glas('Raam warm','5b5a5a','ffb45e',1.7,.2,.3,.4)
 glas('Raam licht','73777a','ffd49a',1.5,.2,.3,.4)
 glas('Raam donker','3b4850','ffc27a',.02,.14,.45,.2)
 glas('Wijzerplaat','f3eee0','fff1cf',1.6,.5,0.,.25)
-glas('Busraam','2d3842','ffe2ae',1.2,avond=.6)
+glas('Busraam','263745','ffcb8d',.633,avond=.24)
 surface('Zonnepaneel','2c3a56',.2,.5)
 
 nt = material('Fjord').node_tree          # calm water under a park sky
@@ -258,7 +263,7 @@ def schaal(r, a, z):
 
 
 b = city_parts()
-N = 144
+N = 192
 KOM = [(17.+21.2*s,7.+8.4*s**1.25) for s in (0.,.2,.45,.72,1.)]  # nearly a cone, a little hollow
 for i in range(N):                        # the bowl of grey concrete plates
     a, c = tau*i/N, tau*(i+1)/N
@@ -267,7 +272,7 @@ for i in range(N):                        # the bowl of grey concrete plates
     if sin(a) < .4:
         e = .09/27.
         for (r,z),(q,w) in zip(KOM,KOM[1:]):
-            if i%3 == 0 or r > 20.:
+            if i%2 == 0:
                 b.face([schaal(r,a-e*27./r,z-.05),schaal(r,a+e*27./r,z-.05),schaal(q,a+e*27./q,w-.05),schaal(q,a-e*27./q,w-.05)],'Voeg')
 for r,z in KOM[1:4]:
     krans(b,EX,ED,[((r-.1)/M,(z-.12)/M),((r+.12)/M,(z-.03)/M)],'Voeg',N)
@@ -278,13 +283,20 @@ for (r,z),(q,w) in zip(RAND,RAND[1:]):    # the smooth white rim
         a, c = tau*i/N, tau*(i+1)/N
         b.face([schaal(r,a,z),schaal(r,c,z),schaal(q,c,w),schaal(q,a,w)],'Schaal')
 RAMEN = 48
+# Recess the band of windows behind splayed reveals. Two narrow
+# strips of aluminium carry the light of the pond around the lip.
+for r,z,m in ((38.43,16.11,'Naad'),(38.39,16.93,'Koele lijn')):
+    krans(b,EX,ED,[(r/M,(z-.092)/M),((r+.144)/M,z/M),(r/M,(z+.104)/M)],m,N)
 for i in range(RAMEN):                    # 48 windows between splayed white fins
     m, h = tau*(i+.5)/RAMEN, pi/RAMEN
     def p(r, w, z):
         return schaal(r,m+w,z)
     A, C = [p(31.4,s*h,21.) for s in (-1,1)], [p(36.6,s*h,17.4) for s in (-1,1)]
-    T, P, O = [p(33.5,s*1.12/33.5,19.55) for s in (-1,1)], [p(33.5,s*1.12/33.5,17.6) for s in (-1,1)], [p(36.3,s*1.8/36.3,17.55) for s in (-1,1)]
-    b.face([P[0],P[1],T[1],T[0]],'Raam Evoluon')
+    T, P, O = [p(33.5,s*1.31/33.5,19.93) for s in (-1,1)], [p(33.5,s*1.31/33.5,17.6) for s in (-1,1)], [p(36.3,s*1.86/36.3,17.55) for s in (-1,1)]
+    b.face([P[0],P[1],T[1],T[0]],'Raam verdieping' if i%5==1 else 'Raam Evoluon')
+    for u in (-1.27,1.27):
+        b.tube(p(33.56,u/33.5,17.59),p(33.56,u/33.5,19.93),.016,'Staal',n=5)
+    b.tube(p(33.56,-1.31/33.5,19.52),p(33.56,1.31/33.5,19.52),.012,'Staal',n=5)
     b.face([O[0],O[1],P[1],P[0]],'Schaal warm')
     b.face([P[1],O[1],T[1]],'Schaal warm')
     b.face([P[0],T[0],O[0]],'Schaal warm')
@@ -315,6 +327,9 @@ lathe(b,EX,ED,[(DAG/M-.02,4.3/M),((DAG+.6)/M,4.3/M),((DAG+.6)/M,4./M)],'Zink',36
 glazen = [(4.*cos(s),DAG+.6+1.6*sin(s)) for s in (0.,.4,.8,1.2,1.56)]
 for (r0,z0),(r1,z1) in zip(glazen,glazen[1:]):
     krans(b,EX,ED,[(r0/M,z0/M),(r1/M,z1/M)],'Koepel',28)
+    for j in range(14):
+        b.tube(schaal(r0+.02,tau*j/14,z0+.02),schaal(r1+.02,tau*j/14,z1+.02),.012,'Wit',n=4)
+krans(b,EX,ED,[(4.37/M,(DAG+.25)/M),(4.37/M,(DAG+.49)/M)],'Koele lijn',36)
 
 VLOER = .2                                # the terrace round the foot
 GANG = .28                                # half the width of the glass passage over it
@@ -402,6 +417,31 @@ for x,d in FONTEINEN[1:]:
     fontein(b,x,d,.95,9,.7)
 b.draw('Vijver • fonteinen',0,0,0)
 
+
+def lichtkunst():
+    """A floating light installation inspired by the hexagons inside the dome."""
+    b=city_parts()
+    for j,(a0,n) in enumerate(((-2.93,8),(-1.89,10),(-.66,6))):
+        for k in range(n):
+            a=a0+.128*k
+            r=4.56+.27*sin(1.16*k+j)
+            x,d=VX+r*cos(a),VD+r*sin(a)
+            h=.109+.136*(.5+.5*sin(1.13*k+1.51*j))
+            m=('Amethist','Maansteen','Opaal','Maansteen')[(k//2+j)%4]
+            # The small dark hexagon centres leave a visible ring of
+            # light even on the nearest and most foreshortened modules.
+            lathe(b,x,d,[(.012,.109),(h-.043,.233)],'Wit',6,a)
+            lathe(b,x,d,[(h-.043,.237),(h,.237),(h+.021,.201)],m,6,a)
+            lathe(b,x,d,[(h+.016,.136),(h+.03,.106)],'Zonnepaneel',6,a)
+            if k%3 == 0:
+                krans(b,x,d,[(.367,.036),(.341,.039)],'Schuim',14,a+.6,a+2.71)
+            if k%3==1:
+                lamp('Lichtkunst',xyz(x,d,h+.07),.88,.162,
+                     {'Amethist':'9380fb','Maansteen':'6ac9ff','Opaal':'ffcb71'}[m])
+    b.draw('Vijver • lichtkunst',0,0,0)
+
+
+lichtkunst()
 
 group('12  •  Mast')
 b = city_parts()
@@ -649,9 +689,16 @@ def rij(b, x, d, turn, n, steen, pan, voor):
     r = L/2+.012                              # a wider verge would shade the whole gable in the low sun
     nok = [(-r,0,HT),(r,0,HT)]
     voet = [(-r,-HL/2-e,goot),(r,-HL/2-e,goot),(r,HL/2+e,goot),(-r,HL/2+e,goot)]
-    q.add(voet+nok,[(0,1,5,4),(2,3,4,5),(3,2,1,0)],pan)
+    q.add(voet+nok,[(0,1,5,4),(2,3,4,5)],pan)
+    # Close the shaded eaves without laying an upside-down face over
+    # the entire top of the wall. Both gables meet the same roof pitch.
+    edge = HL/2+e
     for s in (-1,1):
-        q.face([(s*L/2,-HL/2*s,goot),(s*L/2,HL/2*s,goot),(s*L/2,0,HT-.05)],steen)
+        q.face([(-r,s*edge,goot),(r,s*edge,goot),(r,s*HL/2,goot),(-r,s*HL/2,goot)][::s],pan)
+        q.face([(s*L/2,-edge*s,goot),(s*L/2,edge*s,goot),(s*L/2,0,HT)],steen)
+        for t in (-1,1):
+            q.face([(s*r,edge*t,goot-.038),(s*r,0,HT-.038),
+                    (s*r,0,HT),(s*r,edge*t,goot)][::(-s*t)],'Wit')
         f = Stuk(q,s*L/2,-HL/2*s,0.,s*pi/2)
         if f.C > -.2:
             raam(f,.42*HL,.72,.2,.24)
@@ -768,7 +815,7 @@ def tuinen(u, v0, n, s, diep=1.66):
         if lot.random() < .45:
             heg(Q,a,v-HW/2,c-s*.04,v-HW/2,.09,.13)
         else:
-            Q.block((a+c)/2,v-HW/2,.075,diep,.02,.15,'Schutting')
+            Q.block((a+c)/2,v-HW/2,.075,abs(c-a)-.02,.02,.15,'Schutting')
         Q.block(c,v,.075,.02,HW,.15,'Schutting')
         t = lot.choice((-1,1))
         if lot.random() < .7:
@@ -894,13 +941,13 @@ tuin = Random(77)
 def kroon(c, r, h, ton, n, hang=0.):
     """One mass of a crown: a dark faceted heart in a broken fringe of leaf sprays."""
     dark, mid, light = ton
-    k = 6
-    hart = [c+xyz(.68*r*cos(a),.68*r*sin(a),h*tuin.uniform(-.16,.16)) for a in (i*tau/k+tuin.random() for i in range(k))]
-    low, top = c-up*h*.56, c+up*h*.56
+    k = 8
+    hart = [c+xyz(.72*r*cos(a),.72*r*sin(a),h*tuin.uniform(-.19,.19)) for a in (i*tau/k+tuin.uniform(-.25,.25) for i in range(k))]
+    low, top = c-up*h*.63, c+up*h*.71
     for p,q in zip(hart,hart[1:]+hart[:1]):
         leaves.face([low,q,p],dark)
         leaves.face([p,q,top],tuin.choice((dark,mid,mid,light)))
-    for i in range(n):
+    for i in range(n+n//2):
         a, t = i*2.399+tuin.uniform(-.2,.2), tuin.uniform(-.6,1.)
         reach = xyz(cos(a),sin(a),0)*r*sqrt(1-t*t)+up*h*t
         bud, tip = c+reach*.6, c+reach*tuin.uniform(.96,1.2)-up*hang*h*tuin.uniform(.5,1.2)
@@ -1073,11 +1120,39 @@ def schil(b, weg, s, u, lengte, lagen, toe, z=.05):
 
 def bus(weg, s, u, kleur='Rood'):
     """An articulated electric bus."""
-    b, lagen = city_parts(), ((.04,.12,.17,'iron'),(.1,.24,.205,'Wit'),(.24,.42,.2,'Busraam'),(.42,.5,.205,kleur),(.5,.55,.15,'Zink'))
+    b, lagen = city_parts(), ((.04,.12,.17,'iron'),(.1,.222,.205,'Wit'),(.222,.438,.2,'Busraam'),(.438,.5,.205,kleur),(.5,.531,.164,'Zink'))
     schil(b,weg,s,u,1.45,lagen,(0.,0.))
     x, d, h = weg.at(s+1.5,u)
     Stuk(b,x,d,.05,h).block(0,0,.28,.18,.35,.4,'iron')
     schil(b,weg,s+1.55,u,1.3,lagen,(0.,.3))
+    def section(t):
+        x,d,h=weg.at(s+t,u)
+        return Stuk(b,x,d,.05,h)
+    for i in (.27,1.16,1.853,2.42):
+        q=section(i)
+        for side in (-1,1):
+            q.tube((0,.176*side,.093),(0,.217*side,.093),.093,'iron',n=10)
+            q.tube((0,.217*side,.093),(0,.222*side,.093),.046,'Zink',n=8)
+    for i in (.036,.286,.541,.795,1.051,1.251,1.425,1.579,1.781,2.03,2.29,2.5,2.767):
+        q=section(i)
+        for side in (-1,1):
+            q.block(0,side*(.184 if i>2.6 else .199),.329,.033,.024,.22,'iron')
+    for i in (.647,1.947):
+        q=section(i)
+        q.block(0,0,.548,.54,.273,.071,'Wit')
+        for k in range(6):
+            q.block(.031*k-.19,0,.586,.017,.193,.009,'Staal')
+    for i in (1.34,2.621):
+        q=section(i)
+        q.block(0,-.202,.187,.179,.021,.209,'Staal')
+        q.block(0,-.215,.289,.026,.021,.288,'iron')
+    for i in range(4):
+        section(1.457+i*.029).block(0,0,.29,.019,.392,.417,'Staal')
+    q=section(2.85)
+    q.block(.005,0,.419,.019,.237,.045,'iron')
+    q.block(.016,0,.419,.009,.163,.027,'Opaal')
+    for side in (-1,1):
+        q.block(.008,side*.119,.156,.018,.052,.041,'Wijzerplaat')
     b.draw('Bus',0,0,0)
 
 
@@ -1190,9 +1265,11 @@ town.put(b,*town.spot(-18.8,.4705),STRIJP,name='Veemgebouw',flood=.3)
 b = city_parts()                          # the Trudo Toren, a wood in the air
 TW, TL, TN, TV = 1.25,1.05,19,.235
 b.block(0,0,TN*TV/2,TW-.1,TL-.1,TN*TV,'Fabrieksglas')
+# One continuous slab turns the corners behind each band of planters.
+for j in range(TN):
+    b.block(0,0,TV*(j+1)-.02,TW,TL,.07,'Philipswit')
 for f,L in wanden(b,TW,TL):
     for j in range(TN):
-        f.block(L/2,.03,TV*(j+1)-.02,L,.06,.07,'Philipswit')
         if lot.random() < .8:
             f.face([(.12,.045,TV*j+.03),(L-.12,.045,TV*j+.03),(L-.12,.045,TV*j+.18),(.12,.045,TV*j+.18)],lot.choice(('Fabrieksglas','Fabrieksglas','Fabrieksglas licht')))
         for i in range(2):                # planters stand out in turn
@@ -1392,6 +1469,10 @@ def schijnwerper(ort, ziel, power, size=.3, tint='dfe8ff', spread=1.7):
 
 for i in range(8):                        # cool light under the bowl, on the side of the viewer
     a = -2.95+i*.39+(.15 if i == 3 else 0.)  # one of them clear of the passage
-    schijnwerper((EX+5.1*cos(a),ED+5.1*sin(a),.3),schaal(28.,a,10.8),54.,.35,'b9c6ff')
+    schijnwerper((EX+5.1*cos(a),ED+5.1*sin(a),.3),schaal(28.,a,10.8),52.,.35,
+                 '99cbff' if i%3 else 'b297ff')
 for a in (-2.4,-1.57,-.7):                # warm light from the hall between the columns
     lamp('Hal',xyz(*schaal(15.6,a,5.6)),12.,.3,'ffc987')
+for i,(x,d) in enumerate(FONTEINEN):
+    schijnwerper((x,d,.149),(x,d,1.),14.,.183,'84dbff' if i else 'c1a9ff',2.3)
+schijnwerper((MX-1.2,MD-.81,.19),(MX,MD,4.8),21.,.19,'93bdff',.87)

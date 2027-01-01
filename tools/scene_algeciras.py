@@ -469,7 +469,9 @@ def levanta_penon():
     gs, gw = np.gradient(Z,axis=0)/np.maximum(.02,np.abs(np.gradient(SS,axis=0))), np.gradient(Z,axis=1)/np.maximum(.01,np.abs(np.gradient(W,axis=1)))
     pendiente = np.hypot(gs,gw)
     mancha, fina = bd._fractal(inside*1.1,W*1.3,61,4), bd._fractal(inside*4.6,W*5.1,63,3,.6)
-    rel = H/np.maximum(alto,.3)
+    # Noise on the scree can dip below the shoreline. Keep those vertices
+    # in the cliff but use sea level for the fractional vegetation falloff.
+    rel = np.maximum(H,0.)/np.maximum(alto,.3)
     monte = np.clip(2.42-1.72*rel**1.25+1.35*mancha+1.1*fina+.5*np.clip(hueco,0.,.6)-.34*np.clip(pendiente-1.15,0.,2.2),0.,1.)*(V > .98)
     monte = np.maximum(monte,np.clip((.27-V)/.1+.9*mancha,0.,1.)*(V < .5))                                  # the scree below the cliff
     llano = np.clip((inside-8.8)/.6,0.,1.)
@@ -642,6 +644,13 @@ flota = {
     'vela 1': a_flote(7.4,.7,152.,2.8,.4), 'vela 2': a_flote(-7.6,.735,158.,3.,.4), 'vela 3': a_flote(17.4,.606,150.,2.6,.4), 'vela 4': a_flote(-17.2,.70,20.,2.7,.4), 'vela 5': a_flote(11.2,.482,155.,1.6,.2)}
 
 
+# Position on the water, heading, length and phase of the leap. The foam and
+# the animals share the same marks, even at a different camera aspect ratio.
+manada = [(*punto(u,t),rumbo,l,h,cabeceo) for u,t,rumbo,l,h,cabeceo in (
+    (-4.02,.795,197.,1.31,.044,-.06),(-1.38,.782,194.,1.77,.284,.126),
+    (.36,.806,201.,1.22,.143,-.09),(2.26,.771,188.,1.37,-.042,.12))]
+
+
 def material_del_mar():
     """Deep blue water with silky lanes, crests that break in the wind, foam and the path of the low sun."""
     tree = material('Fjord').node_tree
@@ -726,6 +735,12 @@ def estelas(X, D):
             trail = np.maximum(trail,1.2*np.exp(-((v-.6*w*l)/(.16+.05*back))**2)*np.exp(-back/(1.1*l))*(s < -.4*l))
         out = np.maximum(out,fuerza*np.maximum(np.maximum(.8*arms,.66*borde),trail))
         sube += .03*fuerza*arms
+    for x,d,rumbo,l,h,_ in manada:
+        t = radians(rumbo)
+        back = -(X-x)*cos(t)-(D-d)*sin(t)-(.36 if h>.1 else .15)*l
+        side = (D-d)*cos(t)-(X-x)*sin(t)
+        wash = np.exp(-((np.abs(side)-.105*l-.34*back)/.124)**2-(back/(.78*l))**2)
+        out = np.maximum(out,wash*(back>-.18))
     return out, sube
 
 
@@ -2703,7 +2718,50 @@ def barca(f, l, rng, tonos=('Azul','Blanco','Rojo'), casetas=True, lejos_=False)
     f.box(.02*l,.06*l,.165*l,.08*l,.06*l,.03*l,rng.choice(('Celeste','Blanco','Naranja')))
 
 
+def delfines():
+    """A small pod surfacing in the bay. Horizontal flukes, swept fins and a pale hourglass on each flank."""
+    rng = Random(192)
+    surface('Lomo','334559',.33)
+    surface('Costado','84a4ad',.36)
+    surface('Vientre','ead5aa',.41)
+    # Stations along the spine, from the tail stock to the tip of the beak.
+    estaciones = ((-.49,.012),(-.365,.028),(-.24,.052),(-.095,.083),(.038,.1),
+                  (.176,.107),(.285,.096),(.336,.073),(.38,.038),(.47,.022),(.49,.005))
+    for x,d,rumbo,l,h,cabeceo in manada:
+        f = Frame('Delfines',x,d,0.,rumbo)
+        def p(u,v,z=0.):
+            return l*u,l*v,l*(z+h+cabeceo*u-.88*(u-.053)**2)
+        def anillo(u,r):
+            return [p(u,.87*r*cos(a),r*sin(a)) for a in (i*pi/6 for i in range(12))]
+        for (u,r),(v,w) in zip(estaciones,estaciones[1:]):
+            a,b = anillo(u,r),anillo(v,w)
+            for i in range(12):
+                j = (i+1)%12
+                m = 'Lomo'
+                if i in (7,8,9,10):
+                    m = 'Blanco'
+                elif i in (11,6,0,5) and v<.38:
+                    m = 'Vientre' if u>.03 else 'Costado'
+                f.face([a[i],a[j],b[j],b[i]],m)
+        for s in (-1,1):
+            f.lump(*p(.33,.061*s,.021),.012*l,.012*l,.011*l,'Negro',n=5,bands=2)
+            f.face([p(.231,.062*s,-.03),p(.154,.091*s,-.033),p(.052,.216*s,-.125),
+                    p(.148,.19*s,-.087)][::-s],'Lomo')
+            f.face([p(-.42,0.),p(-.551,.16*s,-.032),p(-.542,.069*s,-.025),
+                    p(-.489,0.,-.012)][::s],'Lomo')
+            f.face([p(.066,0.,.077),p(-.024,.018*s,.135),p(-.132,0.,.218),
+                    p(-.101,.017*s,.122),p(-.135,0.,.034)][::s],'Lomo')
+        # A broken line of white spray at the entry and trailing drops.
+        for i in range(17):
+            t = rng.random()
+            a = (-.38 if h>.1 else -.18)-t*.46
+            b = rng.choice((-1,1))*(.06+t*.175)*rng.uniform(.6,1.4)
+            r = rng.uniform(.012,.044)
+            f.lump(a*l,b*l,.03+rng.random()**3*.19*(1.-t),r*1.35,r,r,'Blanco',n=5,bands=2)
+
+
 def en_la_bahia(rng):
+    delfines()
     catamaran(rng)
     x, d, rumbo, l, _ = flota['ferry']
     transbordador('Transbordador',x,d,rumbo,l,rng,'Azul','Azul')

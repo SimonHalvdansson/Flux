@@ -6,6 +6,7 @@ on the left, over the valley of the Guadalfeo.
 """
 from random import Random
 from math import hypot, radians
+from country_homes import Frame, finish
 from hillside import aim_camera, color, foliage, key, moments, solar_position
 
 wide = 'wide' in args
@@ -621,6 +622,99 @@ sprays=Batch([foliage('Coastal leaf '+h,h)
               for h in ('495631','818c46','a7af66','566746','b7be91','8a9c73','53612f','2f4226')])
 
 
+def shift_change():
+    """The staff shuttle coming down the right-hand lane as the day shift walks in."""
+    surface('Shuttle white','fff5d8',.39,.08)
+    surface('Shuttle blue','13639b',.32,.18)
+    surface('Shuttle turquoise','22b9b1',.32,.19)
+    surface('Shuttle tyre','1c2023')
+    surface('Workwear','314a65',.74)
+    surface('Reflective strip','fff3c3',.41,.36)
+    surface('High visibility','ff6618',.6)
+    surface('Crew','b87658')
+    window = surface('Shuttle window','244052',.184,.22)
+    shader = window.node_tree.nodes['Principled BSDF']
+    shader.inputs['Emission Color'].default_value = color('ffca87')
+    for k,phase in moments:
+        key(shader.inputs['Emission Strength'],'default_value',
+            dict(day=0.,dawn=.233,evening=.11,dusk=.532,night=.78)[phase],k)
+    # Intersect each axle with the curve. The body pitches with the grade, with
+    # just the wheels and the lane markings touching the surface.
+    middle = -13.7
+    lane = -.724
+    dz = 1.129/cross_section(middle)*.94
+    back, front = (verge(lane,middle+s*dz,.005) for s in (1,-1))
+    bus = Frame('Turno • autocar')
+    bus.origin = (back+front)*.5
+    bus.x = (front-back).normalized()
+    # The bank drops across the width of a turning vehicle, as well as along it.
+    normal = xyz(0,-(grade(middle+.1)-grade(middle-.1))/.2,1)
+    bus.d = normal.cross(bus.x).normalized()
+    bus.z = bus.x.cross(bus.d)
+    axle = (front-back).length*.5
+    ivory, blue, glass = 'Shuttle white','Shuttle blue','Shuttle window'
+    bus.box(0,0,.262,3.611,.914,.154,'Slate')
+    bus.box(0,0,.464,3.936,1.037,.398,ivory)
+    bus.box(-.036,0,.923,3.851,1.015,.525,glass)
+    bus.box(-.023,0,1.231,3.914,1.066,.105,ivory)
+    bus.box(-.252,0,1.342,1.356,.825,.133,ivory)
+    for j in range(6):
+        bus.box(-.742+.104*j,0,1.411,.061,.639,.014,'Slate')
+    for s in (-1,1):
+        bus.box(0,.521*s,.418,3.94,.023,.221,blue)
+        bus.box(0,.523*s,.573,3.941,.02,.056,'Shuttle turquoise')
+        for i,x in enumerate((-1.881,-1.341,-.761,-.159,.468,1.067,1.872)):
+            bus.box(x,.508*s,.927,.062 if 0<i<6 else .135,.039,.54,ivory)
+        bus.box(1.9,.569*s,1.108,.059,.247,.039,'Slate')
+        bus.box(1.892,.683*s,1.017,.071,.064,.183,blue)
+        bus.box(1.973,.381*s,.422,.044,.192,.096,'Light')
+        bus.box(-1.975,.392*s,.499,.032,.129,.189,'Beacon cap')
+        bus.light('On the asphalt',(2.051,.36*s,.436),14.,.194,'ffebc5',(4.94,.464*s,-.107))
+        for x in (-axle,axle):
+            contact = bus.p(x,s*.451,0)
+            z = .223+(grade(contact.dot(xyz(0,1,0)))-contact.z)/bus.z.z
+            bus.tube((x,s*.325,z),(x,s*.557,z),.224,'Shuttle tyre',n=20)
+            bus.tube((x,s*.55,z),(x,s*.564,z),.133,'Aluminium',n=12)
+            bus.tube((x,s*.558,z),(x,s*.581,z),.069,'Slate',n=9)
+        # Two-tone skirts sweep up towards the engine compartment.
+        for i,mat in enumerate((blue,'Shuttle turquoise')):
+            z = .382+i*.092
+            bus.face([(.341,.54*s,z),(-.074,.54*s,z+.07),(-.794,.54*s,z+.082),(-.51,.54*s,z)][::s],mat)
+        bus.box(1.914,s*.489,.918,.074,.06,.555,ivory)
+        bus.box(-.758,s*.534,.886,.033,.013,.407,'Slate')
+        bus.box(1.583,s*.526,.418,.036,.026,.338,ivory)
+        for j in (0,1,3,4):
+            x = -1.636+j*.593
+            bus.lump(x,s*.511,.753,.101,.012,.085,'Workwear',n=7,bands=4)
+            bus.lump(x+.04,s*.513,.862,.058,.013,.072,'Slate',n=7,bands=4)
+    bus.box(1.897,0,.846,.031,.954,.408,'Blue glass')
+    bus.box(1.928,0,.866,.039,.034,.443,'Slate')
+    bus.box(1.948,0,.661,.039,.986,.047,blue)
+    bus.box(1.968,0,.31,.08,1.07,.127,'Coastal blue')
+    bus.box(1.979,0,.497,.058,.481,.175,'Slate')
+    bus.box(1.907,0,1.073,.063,.957,.142,'Slate')
+    bus.box(1.951,0,1.075,.035,.466,.049,'Amber')
+    for i in range(4):
+        bus.box(2.011,0,.438+i*.041,.018,.44,.015,'Aluminium')
+    for x,d,turn,vest in ((1.266,-8.657,-14.,'High visibility'),(.213,-8.442,14.,'Safety yellow')):
+        f = Frame('Turno • acceso',x,d,.026,turn)
+        for s in (-1,1):
+            f.tube((s*.061,s*.106,.038),(s*.043,0,.381),.044,'Workwear',.053)
+            f.box(s*.061,s*.106+.027,.032,.083,.129,.063,'Slate')
+            f.tube((s*.098,0,.606),(s*.131,-s*.091,.332),.043,'Workwear',.035)
+            f.lump(s*.131,-s*.093,.328,.036,.043,.051,'Crew')
+        f.tube((0,0,.363),(0,0,.624),.107,vest,.129,8)
+        for h in (.429,.508):
+            f.tube((0,0,h),(0,0,h+.04),.127,'Reflective strip',n=8)
+        f.lump(0,.009,.693,.078,.079,.103,'Crew')
+        f.tube((0,.013,.736),(0,.013,.761),.112,ivory,n=9)
+        f.lump(0,.009,.772,.094,.09,.079,ivory)
+    finish()
+
+
+shift_change()
+
+
 def sprig(p, length, a, shade, slope):
     u=Vector((cos(a),sin(a),slope)).normalized()
     side=u.cross(xyz(0,1,-.17)).normalized()*length*.218
@@ -805,6 +899,49 @@ for i in range(52):
 for x,d,size in [(-5.8,-57,1.77),(6.56,-58,1.26),(-.91,-45,1.24),
                  (-6.2,-39,1.21),(4.1,-28,1.14),(-11.06,-31,1.55)]:
     agave(x,d,size)
+
+
+def flowering_bank():
+    """Tall yellow candelabra above the blue-green rosettes, with carmine oleanders."""
+    stems = Frame('Wind • Agave blossom')
+    look = Random(2073)
+    surface('Agave stem','708246')
+    surface('Agave buds','ffbd37')
+    surface('Adelfa','e7516b')
+    surface('Adelfa clara','ff9b9d')
+    for sign,d,offset,h in ((-1,-19.31,3.94,2.76),(1,-21.33,4.94,2.29),
+                            (-1,-32.24,4.71,3.51),(1,-42.15,4.76,3.08),(-1,-55.6,3.93,2.626)):
+        x=road(d)+sign*offset
+        agave(x,d,.417*h)
+        stem=stems.child(x,d,ground(x,d))
+        stem.tube((0,0,.14),(.121,0,h),.068,'Agave stem',.021,6)
+        for j in range(12):
+            a = j*2.4
+            z = h*(.591+.033*j)
+            r = (.186-.012*j)*h
+            u, v = .121*z/h+r*cos(a), r*sin(a)
+            stem.line([(.121*z/h,0,z),(u,v,z+.053),(u,v,z+.166)],.024,'Agave stem',5)
+            for i in range(4):
+                stem.lump(u+.079*cos(i*1.57),v+.079*sin(i*1.57),z+.186,.066,.052,.089,'Agave buds',look,5,2)
+    for side,depth in ((1,-15.74),(-1,-21.7),(1,-27.86),(-1,-35.28),(1,-47.49)):
+        for j in range(5):
+            d = depth-.473*j
+            x = road(d)+side*cross_section(d)*look.uniform(2.624,3.34)
+            bush = stems.child(x,d,ground(x,d))
+            r = look.uniform(.293,.49)
+            bush.lump(0,0,r*.719,r,r*.929,r,'Coastal scrub',look,8,4)
+            for i in range(15):
+                a = 2.4*i
+                t = look.uniform(.24,1.26)
+                size = look.uniform(.059,.112)
+                bush.lump(r*cos(a)*sin(t),r*sin(a)*sin(t),r*(.695+cos(t)),size,size,size*.753,
+                          look.choice(('Adelfa','Adelfa clara')),look,5,3)
+    finish()
+
+
+field_state=rng.getstate()
+flowering_bank()
+rng.setstate(field_state)
 
 # Clumps of sea lavender and straw-coloured grass between the stones.
 blooms=Batch([foliage('Wildflower '+h,h) for h in ('747e47','d8b760','93558d','cf85a7','eaaf57')])

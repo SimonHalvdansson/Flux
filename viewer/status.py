@@ -5,15 +5,21 @@ the studio runs. Any of them may be missing or half-written at a given moment.
 """
 from datetime import datetime
 import json
+import os
 import shutil
 import subprocess
 import time
 
 from scene_cache import DRAFTS, ROOT, catalog, drafts
+from render_progress import describe
 
 PROGRESS = 'viewer/progress.json'
 ROADMAP = 'viewer/roadmap.json'
 QUEUE = 'build/queue/state.json'
+# Independent batches can report their progress without feeding work to
+# scene_queue.py. Ignore an abandoned report after its heartbeat expires.
+BATCH = 'build/queue/render-status.json'
+BATCH_TIMEOUT = 60
 # Below this the queue holds back, see MINIMUM_FREE in tools/scene_queue.py.
 MINIMUM_FREE = 5*1024**3
 ASLEEP = 90*60                                     # no bake takes this long: the computer slept in between
@@ -79,6 +85,19 @@ def working(pid):
     """Is the queue still running? Its process ID may belong to something else by now."""
     if not pid:
         return False
+    if os.name == 'nt':
+        # Windows has no ps. Never probe the worker's exclusive lock from
+        # a dashboard request, even briefly. An unknown PID is inconclusive.
+        try:
+            import psutil
+        except ImportError:
+            return None
+        try:
+            return any('scene_queue' in word for word in psutil.Process(pid).cmdline())
+        except psutil.NoSuchProcess:
+            return False
+        except (psutil.Error, OSError, ValueError, TypeError):
+            return None
     try:
         found = subprocess.run(['ps', '-o', 'command=', '-p', str(pid)], capture_output=True, timeout=5)
     except (OSError, subprocess.SubprocessError):
@@ -114,6 +133,65 @@ def images(key, live):
     return found
 
 
+def render_queue(now, problems):
+    queue = read(QUEUE, lambda: load(QUEUE), {}, problems)
+    batch = read(BATCH, lambda: load(BATCH), {}, problems)
+    worker = working(queue.get('worker'))
+    # A report never changes, pauses or restarts the normal worker. Prefer
+    # that worker if it has jobs of its own, and keep both sets of results.
+    if not batch:
+        return queue, worker
+    done = part(queue, 'done', []) + part(batch, 'done', [])
+    if (any(queue.get(k) for k in ('running', 'encoding', 'pending')) or
+            abs(now - number(batch.get('updated'))) > BATCH_TIMEOUT):
+        return {**queue, 'done': done}, worker
+    return {**batch, 'done': done}, bool(batch.get('running') or batch.get('encoding') or batch.get('pending'))
+
+
+def current_log(site, stage, since):
+    """Read only this attempt. Ignore an old log between claim and launch."""
+    path = ROOT/'build/queue/logs'/f'{site}-{stage.replace(" ", "-")}.log'
+    try:
+        if path.stat().st_mtime >= since:
+            with path.open('rb') as stream:
+                return stream.read(512*1024).decode('utf8', errors='replace')
+    except OSError:
+        pass
+    return ''
+
+
+def activity(queue, running, encoding, entries):
+    result = {}
+    for site in ([running['id']] if running else []) + encoding:
+        supplied = part(queue, 'activity', {}).get(site)
+        if isinstance(supplied, dict) and isinstance(supplied.get('steps'), list):
+            result[site] = supplied
+            continue
+        city = entries[site].get('collection') == 'Cities'
+        if site in encoding:
+            started = number(part(queue, 'encoding_started', {}).get(site))
+            stage = 'export' if started and current_log(site, 'export', started) else 'encoding'
+            result[site] = describe('', started=started, stage=stage, city=city, checks=False)
+        elif running['stage'] in ('starting', 'landscapes portrait', 'landscapes wide',
+                                   'models both', 'models portrait', 'models wide'):
+            started = running['started']
+            text = current_log(site, running['stage'], number(running.get('since')) or started)
+            result[site] = describe(text, started=started, stage=running['stage'], city=city,
+                                    light=running.get('light', False), checks=False)
+            if running.get('wideReady'):
+                result[site]['wideReady'] = True
+    return result
+
+
+def throughput(done):
+    """Completions per hour from the latest uninterrupted run, including overlap."""
+    times = [r['finished'] for r in done if r['ok'] and 0 < r['finished']-r['started'] < ASLEEP][-7:]
+    while len(times) >= 3:
+        if all(0 < b-a < ASLEEP for a, b in zip(times, times[1:])):
+            return (len(times)-1)*3600/(times[-1]-times[0])
+        times.pop(0)
+
+
 def snapshot():
     now = time.time()
     problems = []
@@ -121,7 +199,7 @@ def snapshot():
     unfinished = read('viewer/drafts', drafts, {}, problems)
     progress = part(read(PROGRESS, lambda: load(PROGRESS), {}, problems), 'scenes', {})
     roadmap = read(ROADMAP, lambda: load(ROADMAP), {}, problems)
-    queue = read(QUEUE, lambda: load(QUEUE), {}, problems)
+    queue, worker = render_queue(now, problems)
     entries = {scene['id']: scene for scene in published}
     live = set(entries)
     for key, draft in unfinished.items():
@@ -129,7 +207,6 @@ def snapshot():
         if key in progress or (ROOT/f'tools/scene_{key}.py').is_file():
             entries.setdefault(key, draft['catalog'])
 
-    worker = working(queue.get('worker'))
     paused = bool(queue.get('paused'))
     running = part(queue, 'running', {})
     if not whole(running, 'id', 'stage', 'started') or running['id'] not in entries:
@@ -233,6 +310,12 @@ def snapshot():
                for scene in scenes if scene['state'] == 'planned' and not scene['live'] and scene['id'] not in places]
     midnight = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
     free = shutil.disk_usage(ROOT).free
+    minimum = number(queue.get('minimumFree')) or MINIMUM_FREE
+    machine = part(queue, 'machine', {})
+    if abs(now-number(machine.get('time'))) > 15:
+        machine = None
+    jobs = activity(queue, running, encoding, entries)
+    prepared = [k for k in part(queue, 'prepared', []) if k in pending]
     return {
         'now': now,
         'counts': {
@@ -247,7 +330,11 @@ def snapshot():
         },
         'queue': {
             'worker': worker, 'paused': paused, 'running': running, 'encoding': encoding, 'pending': pending,
-            'average': average, 'pace': pace, 'free': free, 'full': free < MINIMUM_FREE,
+            'average': average, 'pace': pace, 'free': free, 'full': free < minimum, 'minimumFree': minimum,
+            'activity': jobs, 'machine': machine, 'throughput': throughput(done),
+            'prepared': prepared, 'hold': queue.get('hold'),
+            'preparing': queue.get('preparing'), 'portraitReady': bool(prepared and queue.get('portrait_ready')),
+            'scripts': [k for k in pending if (ROOT/f'tools/scene_{k}.py').is_file() or k == 'alpine'],
         },
         'scenes': scenes,
         'coming': coming,

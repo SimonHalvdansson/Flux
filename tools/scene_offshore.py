@@ -10,10 +10,14 @@ from hillside import aim_camera, color, key, moments, solar_position
 from scene_paths import art
 
 wide = 'wide' in args
-# Raise the eye so the launch and the first line of foundations
-# read separately. Keep all three blades clear of the horizon.
+# Raise the eye so the launch and the first line of foundations read
+# separately, with the taller lead turbine still below the horizon.
 setback = 97.6
-aim_camera(xyz(0, -setback, 10.76), 5.)
+aim_camera(xyz(0, -setback, 13.65), 7.06)
+# Keep the low sun on the waterline as the view tilts down. The disc and
+# gradient lie behind the camera plane on the shared, scaled sky rig.
+for sky_piece in ('Sky','Afterglow'):
+    sc.objects[sky_piece].delta_location = xyz(0,0,4.99)
 group('09  •  North Sea')
 surface('Enamel', 'fafafa', .25, .2)
 surface('Rotor enamel', 'afc3da', .38, .14)
@@ -81,7 +85,7 @@ paint.links.new(paint.nodes.new('ShaderNodeLightPath').outputs['Is Glossy Ray'],
 paint_bs = paint.nodes.get('Principled BSDF')
 paint_bs.inputs['Emission Color'].default_value = color('ff851c')
 paint.links.new(sheen.outputs[0],paint_bs.inputs['Emission Strength'])
-shade = dict(dawn=.54, day=.52, evening=.43, dusk=.67, night=.86)
+shade = dict(dawn=.49, day=.44, evening=.355, dusk=.57, night=.69)
 amber = dict(dawn=1.12, day=.18, evening=1.58, dusk=.4, night=.11)
 for frame,phase in moments:
     key(fill.inputs['To Max'],'default_value',shade[phase],frame)
@@ -91,14 +95,14 @@ for frame,phase in moments:
 # catches the little ripples without turning the reflections into grain.
 for node in sea.node_tree.nodes:
     if node.type == 'VECT_MATH' and node.operation == 'MULTIPLY':
-        node.inputs[1].default_value = (.79, 3.04, 1)
+        node.inputs[1].default_value = (1.27, 4.16, 1)
     elif node.type == 'BUMP':
-        node.inputs['Distance'].default_value = .068
+        node.inputs['Distance'].default_value = .071
     elif node.type == 'TEX_NOISE':
         node.inputs['Detail'].default_value = 3
     elif node.type == 'VALTORGB':
-        node.color_ramp.elements[0].color = color('073149')
-        node.color_ramp.elements[1].color = color('225e68')
+        node.color_ramp.elements[0].color = color('043052')
+        node.color_ramp.elements[1].color = color('147d85')
     elif node.type == 'BSDF_PRINCIPLED':
         node.inputs['Roughness'].default_value = .098
         node.inputs['Metallic'].default_value = .49
@@ -131,6 +135,41 @@ def swell(i, j):
     d = depth-setback
     return xyz(x,d,level(x,d))
 grid_mesh('Open sea',nx+2*margin,ny,swell,'Fjord')
+
+# Break only the highest peaks of the two crossing swells. Foam is part
+# of the surface pigment, so it follows the water in both mobile views.
+def whitecaps():
+    nt = sea.node_tree
+    def node(kind, *inputs):
+        n = nt.nodes.new('ShaderNode'+kind)
+        for field,value in zip(n.inputs,inputs):
+            if isinstance(value,bpy.types.NodeSocket):
+                nt.links.new(value,field)
+            else:
+                field.default_value = value
+        return n
+    position = node('NewGeometry').outputs['Position']
+    wave = node('SeparateXYZ',position).outputs['Z']
+    highest = node('MapRange',wave,.041,.138,0.,.63).outputs[0]
+    streak = node('VectorMath',position,(.91,4.7,1.))
+    streak.operation = 'MULTIPLY'
+    noise = node('TexNoise',streak.outputs[0])
+    noise.inputs['Scale'].default_value = 1.8
+    noise.inputs['Detail'].default_value = 2.6
+    crest = node('Math',highest,noise.outputs[0])
+    crest.operation = 'ADD'
+    mix = node('MapRange',crest.outputs[0],1.02,1.235,0.,.86).outputs[0]
+    water = nt.nodes.get('Principled BSDF')
+    pigment = water.inputs['Base Color']
+    tint = node('MixRGB',mix,pigment.links[0].from_socket,color('d7f6ef'))
+    nt.links.new(tint.outputs[0],pigment)
+    rough = node('MapRange',mix,0.,1.,.098,.6)
+    nt.links.new(rough.outputs[0],water.inputs['Roughness'])
+    metal = node('MapRange',mix,0.,1.,.49,.01)
+    nt.links.new(metal.outputs[0],water.inputs['Metallic'])
+
+
+whitecaps()
 
 # A graduated halo visible only in glossy rays. It adds to the reflected
 # skylight and disappears at night, leaving the water free of dark streaks.
@@ -187,7 +226,11 @@ def turbine(index, x, d, z, r):
         sleeve(.78,.94,.289,'Safety yellow',.456)
         sleeve(.075,.14,.289,'Rustline',.285)
         lamp('Platform light',base+xyz(-.37,-.28,1.24)*k,2*k*k,.12)
-        lamp('Tower wash',base+xyz(.26,-.42,1.08)*k,7*k*k,.14,'ffbd75',base+up*3.8*k)
+        lamp('Tower wash',base+xyz(.26,-.42,1.08)*k,11*k*k,.14,'ffbd75',base+up*3.8*k)
+        if index == 0:
+            sleeve(.306,.408,.287,'Rubber')
+            sleeve(.762,.791,.288,'Enamel')
+            lamp('Lee side',base+xyz(-.28,-.46,.78)*k,2.4,.126,'ffb539')
     angle = atan2(lateral.y,lateral.x)
     box(center+axis*.08*k,(.57*k,1.22*k,.46*k),'Enamel',.105*k,angle)
     box(center+(axis*.11+up*.209)*k,(.5*k,1.04*k,.064*k),'Aluminium',.019*k,angle)
@@ -233,6 +276,13 @@ def service_deck(base, center, k):
         rod(v,v+up*(.28*k),.012*k,'Safety yellow',n=6)
         for h in (.14,.28):
             rod(v+up*h*k,w+up*h*k,.011*k,'Safety yellow',n=6)
+    if k > .92:
+        # Davit and winch above the landing ladder.
+        rod(landing(1.,-.28,.2),landing(1.56,-.28,.2),.028,'Safety yellow')
+        rod(landing(1.56,-.28,.2),landing(1.71,-.28,.65),.029,'Safety yellow')
+        rod(landing(1.34,-.28,.2),landing(1.64,-.28,.45),.019,'Safety yellow')
+        rod(landing(1.71,-.28,.63),landing(1.45,-.28,.63),.008,'Slate',n=6)
+        ball(landing(1.45,-.28,.63),(.042,.042,.061),'Rescue orange')
     for h in (.36,.64,.91):
         p = base.lerp(center,h)
         rod(p,p+up*.018*k,(.296-.143*h)*k,'Aluminium',n=24)
@@ -248,15 +298,16 @@ for nearby in (False, True):
 group('09  •  Service boat')
 boat_d,boat_x = -18.5,-2.31
 origin = xyz(boat_x,boat_d,level(boat_x,boat_d))
-heading = -.206
+heading = -.39
+launch_scale = 1.36
 forward = xyz(cos(heading),sin(heading),0)
 port = xyz(-sin(heading),cos(heading),0)
 
 def launch(x,y,z):
-    return origin+forward*x+port*y+up*z
+    return origin+(forward*x+port*y+up*z)*launch_scale
 
 def cabin(x,y,z,w,l,h,m,b=.013):
-    box(launch(x,y,z),(w,l,h),m,b,heading-yaw)
+    box(launch(x,y,z),(w*launch_scale,l*launch_scale,h*launch_scale),m,b,heading-yaw)
 
 def shell(name, bottom, top, material, offset=0):
     # Waterline, deck and bridge all taper towards the push bow.
@@ -269,28 +320,44 @@ def shell(name, bottom, top, material, offset=0):
     mesh(name,rings,faces+[(5,4,3,2,1,0),(6,7,8,9,10,11)],material)
 
 for s in (-1,1):
-    shell('Twin hull',(-.105,-.72,.56,.06,.022),(.18,-.79,.78,.105,.038),'Rescue orange',s*.196)
+    shell('Twin hull',(-.105,-.72,.56,.06,.022),(.18,-.79,.78,.105,.038),'Blue steel',s*.196)
     cabin(-.143,s*.288,.145,1.32,.055,.051,'Rubber')
+    cabin(-.139,s*.301,.096,1.296,.017,.023,'Enamel',.002)
+    for x in (-.681,-.258,.225,.481):
+        rod(launch(x,s*.32,.204),launch(x+.026,s*.327,.074),.035,'Rubber',n=10)
     rod(launch(.51,s*.293,.145),launch(.77,s*.23,.145),.027,'Rubber')
     for x in (-.73,-.58,-.43,-.28):
         rod(launch(x,s*.27,.23),launch(x,s*.27,.323),.007,'Aluminium',n=6)
     rod(launch(-.73,s*.27,.323),launch(-.28,s*.27,.323),.009,'Enamel',n=6)
-shell('Deck',(.163,-.8,.79,.31,.239),(.23,-.8,.79,.31,.239),'Rescue orange')
-shell('Cabin',(.23,-.324,.538,.24,.184),(.333,-.287,.417,.23,.171),'Enamel')
+shell('Deck',(.16,-.8,.79,.31,.239),(.23,-.8,.79,.31,.239),'Rescue orange')
+shell('Cabin',(.23,-.324,.538,.24,.184),(.333,-.287,.417,.23,.171),'Rescue orange')
 shell('Bridge',(.333,-.287,.417,.23,.171),(.463,-.32,.476,.247,.186),'Wheelhouse glass')
 for x in (-.293,-.094,.108,.27):
     cabin(x,0,.404,.021,.492,.139,'Enamel',.004)
 rod(launch(.412,0,.33),launch(.477,0,.468),.012,'Enamel',n=6)
 shell('Canopy',(.46,-.364,.52,.275,.202),(.505,-.36,.515,.263,.194),'Enamel')
 cabin(-.655,0,.273,.234,.365,.106,'Rescue orange')
+# Knuckle crane, storage bins and the liferaft canister aft.
+cabin(-.64,0,.335,.231,.362,.022,'Enamel',.004)
+rod(launch(-.477,.133,.23),launch(-.477,.133,.515),.053,'Safety yellow')
+rod(launch(-.477,.133,.515),launch(-.745,.134,.611),.039,'Safety yellow')
+rod(launch(-.745,.134,.611),launch(-.576,.133,.435),.026,'Blue steel')
+rod(launch(-.57,-.186,.32),launch(-.37,-.186,.32),.073,'Enamel')
+for x in (-.52,-.416):
+    rod(launch(x,-.186,.32),launch(x+.018,-.186,.32),.075,'Slate')
 cabin(.788,0,.207,.096,.554,.148,'Rubber',.028)
 cabin(-.105,0,.55,.235,.212,.098,'Rescue orange')
 rod(launch(-.07,0,.57),launch(-.155,0,.994),.022,'Enamel',.01,n=8)
 rod(launch(.139,0,.491),launch(.105,0,.741),.013,'Blue steel',.008,n=8)
 cabin(-.105,0,.733,.228,.079,.049,'Enamel')
+cabin(.225,0,.554,.097,.527,.077,'Rescue orange')
+for y in (-.222,.222):
+    cabin(.223,y,.594,.09,.089,.051,'Light')
+rod(launch(.19,.03,.613),launch(.27,.03,.613),.068,'Enamel')
 ball(launch(-.158,0,1.009),(.023,)*3,'Light')
 lamp('Navigation lamp',launch(-.158,0,1.04),.21,.046)
-lamp('Deck light',launch(-.45,-.16,.43),.23,.067)
+lamp('Deck light',launch(-.45,-.16,.43),.68,.095)
+lamp('Bow light',launch(.54,-.15,.42),.8,.078,'ffdeaf')
 
 group('10  •  Surface currents')
 side_axis, depth_axis = xyz(1,0,0), xyz(0,1,0)
@@ -319,11 +386,20 @@ for base, _, k, _ in foundations:
 
 # A slack bridle tied off at the bow. Keep the buoy, line and hull in
 # the static pass so the water carries their contact shadows at all hours.
-buoy = crest(launch(1.57,.08,0),.022)
-ball(buoy,(.096,.096,.086),'Safety yellow')
-rod(buoy+up*.062,buoy+up*.17,.038,'Rescue orange',.026,n=8)
-rod(buoy+up*.149,buoy+up*.17,.031,'Enamel',n=8)
+buoy = crest(launch(1.37,.08,0),.022)
+ball(buoy,(.145,.145,.119),'Safety yellow')
+rod(buoy+up*.069,buoy+up*.288,.046,'Rescue orange',.034,n=8)
+rod(buoy+up*.198,buoy+up*.238,.041,'Enamel',n=8)
+ball(buoy+up*.3,(.032,.032,.041),'Light')
 for s in (-1,1):
+    # Small broken arcs where the current divides around each bow.
+    for n in range(6):
+        reach = rand(.52,1.02)
+        def lap(j, edge):
+            t = j/16
+            point = launch(.77-reach*t,s*(.224+.015*n+.19*t+edge*.024*sin(pi*t)),0)
+            return crest(point,.009+.011*sin(18*t+n))
+        foam('Bow ripple',16,lap,'Spindrift' if n%3 else 'Foam')
     cleat = launch(.721,s*.21,.253)
     rod(cleat-up*.036,cleat+up*.021,.017,'Blue steel',n=6)
     p = cleat

@@ -910,6 +910,15 @@ def voilier(f, l, liston, rng, *, vent=0., robe='Blanc', bande='tiers', pres=Fal
         f.tube((.49*l,0.,.19*l),(mx+.01*l,0.,1.2*l),.013*l,rng.choice(('Toile','Toile',liston)),.006*l,n=4)
         f.box(-.14*l,0.,.2*l,.1*l,.15*l,.06*l,rng.choice(('Bâche',liston,'Toile')))
         return
+    # A white masthead lamp and two coloured running lights. On the longer
+    # boats the mainsail catches a little light from the cockpit too.
+    f.lump(mx,0.,haut+.012*l,.014*l,.014*l,.018*l,'Ampoule',n=6,bands=2)
+    for sign,feu_ in ((-1,'Feu rouge'),(1,'Feu vert')):
+        f.box(.4*l,sign*.058*l,.19*l,.03*l,.018*l,.02*l,feu_)
+    if pres:
+        f.light('Voilier • cockpit',(-.23*l,-vent*.14*l,.22*l),.13*l*l,.055*l,'ffdc9b',(-.14*l,.02*l,.46*l))
+        for i in range(4):
+            f.box((.12-.067*i)*l,-vent*.076*l,.149*l,.039*l,.008*l,.017*l,'Hublots')
     v = vent
     f.tube((mx,0.,.24*l),(-.38*l,.11*v*l,.25*l),.01*l,'Inox',n=5)
     m, k = (12,7) if pres else (7,4)
@@ -956,6 +965,9 @@ def pointu(f, l, ton, liston, rng, *, voile=None, taud=None):
             return tuple(q[i]+(p[i]-q[i])*t+(.13*l*sin(pi*t)*sin(pi*u*.85) if i == 1 else 0.) for i in range(3))
         toile(f,at,6,8,voile)
         f.tube((.55*l,-.03*l,.25*l),(-.45*l,.062*l,1.25*l),.013*l,'Bois',.008*l,n=5)
+        f.lump(-.45*l,.062*l,1.255*l,.017*l,.017*l,.022*l,'Ampoule',n=6,bands=2)
+        f.lump(-.24*l,-.115*l,.19*l,.023*l,.023*l,.035*l,'Lanterne',n=6,bands=2)
+        f.light('Pointu • fanal',(-.21*l,-.16*l,.23*l),.26*l*l,.051*l,'ffbb56',(-.12*l,.04*l,.46*l))
     else:
         f.tube((.42*l,.01*l,.42*l),(-.44*l,.01*l,.66*l),.026*l,rng.choice(('Toile ocre','Toile','Garance')),.013*l,n=5)
     if taud:
@@ -2127,7 +2139,7 @@ def adouci(t):
     return t*t*(3-2*t)
 
 
-def faron(d=178., foot=lisiere, haze=.16):
+def faron(d=178., foot=lisiere, haze=.12):
     """Mont Faron, 584 m: a wall of pale limestone in dipping beds. Two broken lines of cliffs, ravines between buttresses, scree below them, scrub on the
     ledges and pines at the foot. The heights are drawn from memory on the outline above, light and shade follow the relief."""
     left, right, spread = -17., 23.5, 6.8
@@ -2160,10 +2172,13 @@ def faron(d=178., foot=lisiere, haze=.16):
         eboulis = np.maximum(eboulis,cone*force)
         haut = haut+.12*cone*force
     # Slanting buttresses of uneven width, then finer runnels.
-    phase = U/2.3+.8*bd._noise(U*.3,W*.26,39)+.2*W
+    # Broken spurs, broad and rounded at the west end, narrow towards the fort.
+    pan = bd._fractal(U*.21,W*.23,38,3)
+    phase = U*.35+.008*U**2+1.35*pan+.4*bd._noise(U*.29,W*.26,39)+.15*W
     cote_ = 1.-np.abs(2.*(phase-np.floor(phase))-1.)
-    haut = haut+.4*(cote_**.85-.5)*np.sin(pi*np.minimum(1.,.06+1.15*F))**.8*plein*(1.-.7*eboulis)*(.55+.9*bd._noise(np.floor(phase)*1.7,W*.2,43)**2+.3)
-    haut = haut+.2*bd._fractal(U*.9,W*.7,45,4)*np.sin(pi*np.minimum(1.,F*1.1))**.7*plein
+    rampe = np.clip(.26+.58*bd._noise(U*.41,W*.2,43),.04,.46)
+    haut = haut+rampe*(cote_**.85-.5)*np.sin(pi*np.minimum(1.,.06+1.15*F))**.8*plein*(1.-.7*eboulis)
+    haut = haut+.31*bd._fractal(U*.9,W*.7,45,4)*np.sin(pi*np.minimum(1.,F*1.1))**.7*plein
     gu, gw = np.gradient(haut,us,ws)
     creuse, cu, cw, prof = np.zeros_like(haut), np.zeros_like(haut), np.zeros_like(haut), .13
     for k,tile in enumerate((.95,2.,4.1)):
@@ -2179,7 +2194,7 @@ def faron(d=178., foot=lisiere, haze=.16):
     q = cote/couche+.3*bd._noise(U*.5,cote*1.3,53)
     n, r = np.floor(q), q-np.floor(q)
     longueur = np.clip(.68+1.2*bd._fractal(U*.33+3.1*n,n*1.7,57,3),0,1)
-    force = 1.*longueur*adouci((haut-.8)/.9)*(1.-.9*np.clip(eboulis*1.6,0,1))*adouci(F/.04)
+    force = .8*longueur*adouci((haut-.8)/.9)*(1.-.9*np.clip(eboulis*1.6,0,1))*adouci(F/.04)
     haut = haut+couche*(n+adouci((r-.55)/.3)-q)*force
     falaise = np.exp(-((r-.7)/.15)**2)*force
     corniche_ = (1.-adouci((r-.1)/.42))*force
@@ -2188,9 +2203,12 @@ def faron(d=178., foot=lisiere, haze=.16):
     roc = np.clip(np.maximum(.95*falaise,(raide-1.25)/1.1),0,1)
     # Scrub on ledges and gentle ground, pines below, in the ravines and on the plateau.
     tache, fin = bd._fractal(U*1.15,W*1.5,61,4), bd._fractal(U*5.3,W*6.1,63,3,.6)
-    garrigue = np.clip(.6+1.*tache+.6*fin-1.1*roc+.5*corniche_-.55*eboulis+.3*creux_+.5*np.clip(F-.2,0,.6),0,1)
-    pins = np.maximum(np.clip((F-.43+.4*tache+.12*np.sin(1.3*U)-.2*eboulis+.24*creux_*(1.-eboulis))/.1,0,1),np.clip((.04-F+.035*tache)/.02,0,1)*np.clip(.3+1.9*bd._fractal(U*.9,U*0+3.,67,3),0,1))
-    pins = np.clip(np.maximum(pins,np.clip((1.3-haut+.5*tache)/.4,0,1)),0,1)*(1.-.8*roc*(F < .5))
+    garrigue = np.clip(.77+1.4*tache+.9*fin-1.1*roc+.5*corniche_-.55*eboulis+.3*creux_+.5*np.clip(F-.2,0,.6),0,1)
+    # Pines climb up the shaded gullies. Leave pale scars where the scree
+    # reaches the foot. Separate tree crowns from the beds on the rock face.
+    bois = F-.21+.38*tache+.18*fin+.46*pan-.36*eboulis+.42*creux_*(1.-eboulis)
+    plateau = adouci((.05-F+.05*tache)/.04)*np.clip(.48+1.9*bd._fractal(U*.9,U*0+3.,67,3),0,1)
+    pins = np.maximum(plateau,np.maximum(adouci(bois/.11),adouci((1.78-haut+.6*tache)/.45)))*(1.-.31*roc*(F < .5))
     haut = haut+.085*pins*(.5+.75*bd._noise(U*6.3,W*7.3,71)+.45*bd._noise(U*12.9,W*14.7,73))+.03*garrigue*fin
     gu, gw = np.gradient(haut,us,ws)
     norm = np.sqrt(gu*gu+gw*gw+1)
@@ -2208,14 +2226,14 @@ def faron(d=178., foot=lisiere, haze=.16):
     b = np.clip(1.6*bd._fractal(U*3.6+.4*cote,cote*.6,83,3)-.05,0,1)[...,None]*roc[...,None]
     pierre = pierre*(1-.6*b)+ton('c48c5c')*.6*b                       # ochre stains run down the cliffs
     joint = np.exp(-((r-.46)/.1)**2)*np.clip(longueur*1.5,0,1)*np.clip(roc+.35,0,1)
-    pierre = pierre*(1-.42*joint[...,None])                             # shadow lines between the beds
+    pierre = pierre*(1-.28*joint[...,None])                             # shadow lines between the beds
     m = np.clip(.5+1.2*bd._noise(U*2.3,W*2.9,85),0,1)[...,None]
     cailloux = ton('d6c7ae')*m+ton('b8ab94')*(1-m)
     pierre = pierre*(1-.7*eboulis[...,None])+cailloux*.7*eboulis[...,None]
     m = np.clip(.5+1.2*bd._noise(U*.8,W*1.3,87),0,1)[...,None]
-    vert = ton('53683d')*m+ton('7c7d49')*(1-m)
+    vert = ton('42603c')*m+ton('8a8d54')*(1-m)
     m = np.clip(.5+1.3*bd._noise(U*2.9,W*3.3,89),0,1)[...,None]
-    foret = ton('29462f')*m+ton('45693c')*(1-m)
+    foret = ton('193e35')*m+ton('5f7c40')*(1-m)
     g, t = (.92*garrigue)[...,None], pins[...,None]
     teinte = (pierre*(1-g)+vert*g)*(1-t)+foret*t
     # Rows of the mesh stand closer together on the cliffs.
@@ -2227,7 +2245,7 @@ def faron(d=178., foot=lisiere, haze=.16):
     def pris(v):
         t = part[None,:,None] if v.ndim == 3 else part[None]
         return v[:,lo]*(1-t)+v[:,lo+1]*t
-    haut, teinte, ouvert, *soleil = (pris(v) for v in (haut,teinte,ouvert,*soleil))
+    haut, teinte, ouvert, pins, *soleil = (pris(v) for v in (haut,teinte,ouvert,pins,*soleil))
     ws = np.interp(rang,np.arange(nf+1.),ws)
     points = np.empty((nu+1,nw+1,3))
     base_v, monte = (.5-foot)*lens.rise, .3
@@ -2263,7 +2281,36 @@ def faron(d=178., foot=lisiere, haze=.16):
     attribut('Openness','FLOAT','value',ouvert)
     attribut('Mist','FLOAT','value',brume)
     ob.visible_shadow = ob.visible_diffuse = False
+    # The rock is deliberately smooth. Break its edges with little clumps
+    # of umbrella-shaped crowns on ledges, mostly following the colour map.
+    pins_du_faron(points, pins, us)
     return bd.Range(lens,us,line,nw,points)
+
+
+def pins_du_faron(points, pins, us):
+    r = Random(1797)
+    p = city_parts()
+    verdure = [bd._matter(t,.105,.07) for t in ('254839','365739','486238','708544','839149')]
+    faces = [(6,(i+1)%6,i) for i in range(6)]+[(i,(i+1)%6,7) for i in range(6)]
+    for _ in range(8200):
+        i, j = r.randrange(len(us)), r.randrange(84)
+        u = us[i]
+        if r.random() > pins[i,j]**2 or not -10. < u < 18.:
+            continue
+        x,d,z = points[i,j]
+        k = 1./lens.scale(d,z)
+        w = k*r.uniform(.052,.129)
+        if j < 3 and any(abs(u-a) < .7 for a in (-5.,-1.9,1.95,2.75,9.)):
+            continue
+        tone = r.choice((0,0,1,1,1,2,2,3))
+        for dx in (0.,-1.,1.1):
+            w1 = w if not dx else w*r.uniform(.44,.95)
+            a, b, h = x+w*dx, d-r.uniform(.12,.78)*w1, z+w1*r.uniform(.35,.88)
+            angle = r.uniform(0,pi/3)
+            ring = [(a+w1*cos(t),b+.86*w1*sin(t),h+w1*r.uniform(-.3,.1)) for t in (n*pi/3+angle for n in range(6))]
+            p.add(ring+[(a,b,z-.45*w1),(a-.22*w1,b,h+.52*w1)],faces,verdure[tone+(dx>0)])
+    ob = p.draw('Valley • Pins du Faron',0,0,0)
+    ob.visible_shadow = ob.visible_diffuse = False
 
 
 def sur_la_pente(mont, u, t):
@@ -2340,23 +2387,30 @@ def sur_le_faron(mont, rng):
     p.block(bas[0],bas[1],bas[2]+.09*e,.52*e,.38*e,.035*e,rouge)
     def cable(t, s):
         q = bas+(haut_-bas)*t
-        return q+np.array((s*.075*e,-.35*e-.5*e*sin(pi*t),(-.16*sin(pi*t)+.05)*e))
+        return q+np.array((s*.105*e,-.35*e-1.1*e*sin(pi*t),(-.16*sin(pi*t)+.05)*e))
     for s in (-1,1):
         for i in range(12):
             a, b = cable(i/12.,s), cable((i+1)/12.,s)
-            t = np.array((.012*e,0.,.005*e))
+            t = np.array((.015*e,0.,.009*e))
             p.add([tuple(a-t),tuple(b-t),tuple(b+t),tuple(a+t)],[(0,1,2,3)],sombre)
     for t in (.24,.66):
         g = cable(t,0.)
         sol = sur_la_pente(mont,4.35+(1.95-4.35)*t,.8-.76*t)
         p.block(g[0],g[1]+.1*e,(g[2]+sol[2])*.5-.05*e,.03*e,.03*e,max(.16*e,abs(g[2]-sol[2])+.1*e),sombre)
         p.block(g[0],g[1]+.02*e,g[2]+.0*e,.26*e,.03*e,.026*e,sombre)
-    for t,s in ((.4,-1),(.62,1)):
+    cabine = bd._matter('e82116',.048,.05)
+    vitre = bd._matter('163942',.045,.05)
+    for t,s in ((.34,-1),(.66,1)):
         g = cable(t,s)
-        p.block(g[0],g[1]-.02*e,g[2]-.05*e,.012*e,.012*e,.12*e,sombre)
-        p.block(g[0],g[1]-.02*e,g[2]-.23*e,.38*e,.16*e,.24*e,rouge)
-        p.block(g[0],g[1]-.105*e,g[2]-.2*e,.32*e,.012*e,.085*e,sombre)
-        p.block(g[0],g[1]-.02*e,g[2]-.1*e,.4*e,.18*e,.024*e,blanc)
+        def piece(x,d,z,w,b,a,ton):
+            p.block(g[0]+x*e,g[1]+d*e,g[2]+z*e,w*e,b*e,a*e,ton)
+        piece(0,-.02,-.07,.024,.012,.14,sombre)
+        piece(0,-.02,-.28,.43,.21,.30,cabine)
+        piece(0,-.02,-.12,.45,.23,.025,blanc)
+        piece(0,-.132,-.30,.428,.013,.018,blanc)
+        for i in (-1,0,1):
+            piece(i*.131,-.132,-.215,.112,.013,.119,vitre)
+        piece(.166,-.132,-.37,.035,.012,.032,lumiere)
     for q in (haut_,bas):
         for i in range(3):
             p.block(q[0]+(i-1)*.12*e,q[1]-.18*e,q[2]-.03*e,.05*e,.012*e,.05*e,lumiere)

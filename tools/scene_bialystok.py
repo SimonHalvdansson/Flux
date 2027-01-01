@@ -3,7 +3,7 @@
 The court opens towards the viewer and the garden lies behind the palace. Both share one axis,
 which runs from the lower right to the upper left. One metre is about five real ones.
 """
-from math import hypot, radians
+from math import hypot, radians, tau
 from random import Random
 
 from city_plots import Plots
@@ -734,6 +734,140 @@ for u,v in ((5.6,-3.5),(6.7,-3.3),(7.8,-3.6),(6.1,-4.5),(7.3,-4.6)):
     for j in range(4):
         dziedziniec.block(.3*cos(j*pi/2+.4),.3*sin(j*pi/2+.4),.08,.11,.11,.16,'timber')
 dziedziniec.done('Dziedziniec • Murek, posągi i fontanny')
+
+
+def kareta():
+    """A coach in the palace court. Gilded ribs, little carriage lamps and
+    spoked wheels recall the illuminated coach put up beside the palace."""
+    gold, lacquer = 'Złocenie','153c48'
+    brass = 'c49134'
+    p = Plan().site(-.52,-7.76,.052,-.947,1.19)
+    origin = p.at
+
+    def ellipse(x,d,z,a,b,c,m,n=9):
+        rings(p,[[(x+a*sin(t)*cos(i*tau/n),d+b*sin(t)*sin(i*tau/n),z-c*cos(t))
+                  for i in range(n)] for t in (.18,.74,1.53,2.37,2.96)],m)
+
+    def wheel(x,v,r):
+        p.tube((x,0,r),(x,v*1.1,r),.019,'iron',n=6)
+        for i in range(16):
+            a,c = i*pi/8,(i+1)*pi/8
+            start = (x+r*cos(a),v,r+r*sin(a))
+            end = (x+r*cos(c),v,r+r*sin(c))
+            p.tube(start,end,.015,'iron',n=5)
+            p.tube((x,v,r),start,.009,gold,n=4)
+        ellipse(x,v*1.1,r,.031,.017,.031,gold)
+
+    p.block(0,0,.217,.689,.334,.056,brass)
+    lathe(p,0,0,[(.223,.307),(.287,.346),(.365,.34),(.404,.299)],lacquer,12,stretch=.623)
+    lathe(p,0,0,[(.4,.304),(.574,.28)],'3c5d6b',12,stretch=.623)
+    lathe(p,0,0,[(.561,.307),(.587,.341),(.613,.309),(.66,.17),(.674,.052)],lacquer,12,stretch=.632)
+    for z,r in ((.39,.339),(.573,.349),(.666,.116)):
+        lathe(p,0,0,[(z,r),(z+.019,r)],gold,12,stretch=.633)
+    for i in range(12):
+        a = i*pi/6
+        u,v = cos(a),.633*sin(a)
+        p.tube((.332*u,.332*v,.361),(.291*u,.291*v,.583),.012,gold,n=5)
+        p.tube((.351*u,.351*v,.59),(.06*u,.06*v,.681),.009,brass,n=4)
+    globe(p,0,0,.672,.033,'opal',6)
+    for s in (-1,1):
+        wheel(-.266,s*.232,.168)
+        wheel(.298,s*.222,.124)
+        p.block(0,s*.211,.218,.181,.112,.027,brass)
+        p.block(0,s*.209,.327,.183,.02,.117,'9a2532')
+        ellipse(0,s*.225,.321,.041,.009,.049,gold)
+        for t in (-1,1):
+            p.vertical(t*.28,s*.163,.347,.476,.009,brass,n=5)
+            lathe(p,t*.28,s*.163,[(.439,.024),(.51,.035),(.526,.013)],'opal',6)
+    p.block(.422,0,.294,.202,.289,.12,lacquer)
+    p.block(.424,0,.371,.182,.316,.046,'87212c')
+    p.block(.527,0,.217,.1,.29,.029,brass)
+    p.tube((.438,0,.363),(.446,0,.517),.053,'1b3346',.069,n=7)
+    globe(p,.454,0,.522,.041,'cc986b',7)
+    lathe(p,.451,0,[(.588,.076),(.603,.076),(.608,.053),(.667,.056)],'iron',8)
+    for s in (-1,1):
+        p.tube((.439,.04*s,.371),(.525,.04*s,.334),.029,'iron',n=5)
+        p.tube((.525,.04*s,.334),(.549,.04*s,.244),.026,'iron',n=5)
+        p.tube((.446,.046*s,.491),(.56,.047*s,.424),.021,'1b3346',n=5)
+        p.tube((.543,.046*s,.42),(1.211,.137*s,.42),.007,'iron',n=4)
+    p.tube((.443,0,.246),(1.214,0,.293),.019,brass,n=5)
+    for side in (-1,1):
+        p.within(origin,1.062+.066*side,.168*side)
+        cream,mane = ('f5ebd9','c2ab91') if side>0 else ('88412a','372223')
+        # The hind legs fold forward at the stifle and back at the hock.
+        # Alternate the pairs to give the two greys different strides.
+        ellipse(0,0,.258,.213,.088,.093,cream)
+        ellipse(-.121,0,.262,.098,.092,.101,cream)
+        p.tube((.119,0,.274),(.19,0,.462),.087,cream,.052,n=8)
+        p.tube((.043,0,.341),(.147,0,.492),.036,mane,.024,n=6)
+        p.tube((.185,0,.46),(.286,0,.401),.058,cream,.034,n=7)
+        ellipse(.281,0,.402,.043,.039,.033,mane)
+        p.tube((-.181,0,.316),(-.273,0,.197),.032,mane,.021,n=6)
+        p.tube((-.273,0,.197),(-.284,0,.091),.021,mane,.012,n=6)
+        p.tube((.148,0,.343),(.163,0,.371),.077,'881e32',.069,n=8)
+        p.tube((.174,0,.384),(.183,0,.404),.067,gold,.061,n=8)
+        for s in (-1,1):
+            p.tube((.185,s*.032,.482),(.18,s*.043,.549),.017,cream,.004,n=5)
+            ellipse(.221,s*.048,.469,.01,.01,.01,'iron',6)
+            p.tube((.151,s*.042,.477),(.273,s*.042,.393),.007,'iron',n=4)
+            p.tube((-.573,s*.096,.241),(.13,s*.089,.261),.008,'iron',n=4)
+            for sign in (-1,1):
+                k = side*s*sign
+                a = (.129*sign,s*.049,.243)
+                knee = (.129*sign+.043*k,s*.052,.134) if sign>0 else (-.109,s*.054,.171)
+                heel = (.121*sign+.073*k,s*.054,.081) if sign>0 else (-.177+.046*k,s*.052,.103)
+                z = .033 if k<0 else .057
+                foot = (.133*sign+k*.081,s*.052,z)
+                for j,(start,end) in enumerate(zip((a,knee,heel),(knee,heel,foot))):
+                    p.tube(start,end,(.035,.02,.014)[j],cream,(.02,.014,.013)[j],5)
+                ellipse(foot[0]+.011,foot[1],z-.018,.031,.021,.017,'iron',6)
+    p.done('Dziedziniec • Kareta')
+    for u,v in ((-1.14,-8.14),(.31,-9.14)):
+        lamp('Kareta',xyz(*lay(u,v),1.09),3.07,.197,'ffbd6f')
+
+
+def rosette():
+    # Inlaid stone outlines a walkable flower beneath the carriage.
+    p = Plan().site(0,-8.2)
+    for i in range(48):
+        a,b = i*pi/24,(i+1)*pi/24
+        def arc(r,t):
+            return r*cos(t),r*sin(t),.043
+        for r,t,m in ((.32,.542,'Cokół'),(.542,1.932,'Piaskowiec'),(1.932,2.011,'Cokół'),
+                      (2.011,2.173,'Piaskowiec' if i%2 else 'c2805d'),(2.173,2.249,'Cokół')):
+            p.face([arc(r,a),arc(t,a),arc(t,b),arc(r,b)],m)
+        if i%4==0:
+            p.face([(x,y,z+.005) for x,y,z in (arc(.54,b),arc(.936,b-.15),arc(1.919,b),arc(.936,b+.15))],
+                   'b17252' if i%8 else '698b78')
+    p.done('Marble tiles • Rozeta')
+    # Paired stone vases pick out the palace axis without closing it off.
+    p = Plan()
+    rng = Random(1789)
+    for s in (-1,1):
+        for v in (-4.28,-6.26,-10.02,-11.97):
+            p.site(2.719*s,v,.02)
+            p.block(0,0,.092,.282,.282,.188,'Cokół')
+            lathe(p,0,0,[(.181,.174),(.231,.174),(.261,.09),(.36,.239),(.431,.26),(.462,.271)],'Sztukateria',10)
+            lathe(p,0,0,[(.448,.211),(.511,.273),(.606,.113)],'3f6429',9)
+            for j in range(68):
+                r = rng.uniform(.031,.286)
+                h = .536-.351*r+rng.uniform(-.023,.044)
+                m = rng.choice(('507039','658334','527535','325838')) if j<36 else rng.choice(('d53148','ffc3a9','a42147'))
+                a = j*2.4
+                if j<36:
+                    p.tube((.041*cos(a),.041*sin(a),.503),(r*1.21*cos(a),r*1.21*sin(a),h+.073),
+                           .067,m,.011,4)
+                else:
+                    x,y = r*cos(a),r*sin(a)
+                    p.tube((.35*x,.35*y,.489),(x,y,h+.098),.017,'577038',n=3)
+                    lathe(p,x,y,[(h+.059,.029),(h+.092,.046),(h+.139,.018)],m,5)
+            if v in (-6.26,-10.02):
+                lamp('Waza',xyz(*lay(2.34*s,v-.419),.823),1.892,.25,'ffca82')
+    p.done('Dziedziniec • Wazy')
+
+
+rosette()
+kareta()
 
 group('14  •  Ogród')
 ogród, haft, rzeźby = Plan().site(), Plan().site(), Plan().site()
@@ -1517,6 +1651,8 @@ pary = []
 for box_,n in (((-9,9,-14.2,-3.6),38),((-1,1,-24,-15),9),((-9,9,-16.95,-16.5),7)):
     for _ in range(n):
         u, v = look.uniform(*box_[:2]), look.uniform(*box_[2:])
+        if hypot(u-.13,v+8.4)<1.93:
+            continue
         if not (5<u<8.4 and v>-5.2) and all(hypot(abs(u)-a,v-b)>.7 for a,b in ((3.5,-12.9),(6.4,-12.7))):
             pary.append((*lay(u,v),.03,look.choice((1,2,2,3,4))))
 for path,offs,step in ((mickiewicza,(-1.9,1.9),2.7),(kilinskiego,(-1.62,1.62),2.4),(palacowa,(-1.9,1.9),3.1),(skwer,(-.1,.1),3.4),(dolna,(-1.75,1.75),2.3)):

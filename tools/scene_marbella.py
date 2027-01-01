@@ -183,6 +183,7 @@ def dos_aguas(f, w, l, z, pendiente, mat, muro, vuelo=.06, x=0., d=0.):
 
 # What is afloat, as (kind, x, d, heading, length, strength of the wake).
 flota = [('yate',4.4,-31.5,196.,8.6,1.), ('queche',-5.3,-28.5,14.,4.5,.55), ('jabega',-1.2,-41.4,18.,3.6,.5), ('lancha',13.4,-19.2,10.,1.7,1.1), ('barco',14.8,-43.5,166.,3.1,.9)]
+flota.append(('carmen',-4.23,-36.84,8.,3.94,.47))
 escollera = [(-9.9,-13.6),(-10.6,-15.1),(-12.2,-16.5),(-15.6,-17.7),(-23.,-18.6),(-34.,-19.2)]         # the mole of the marina from its head to the left
 contradique = [(-8.75,-2.3),(-8.8,-6.),(-8.95,-9.7)]                               # the short one beside the beach
 espigon = [(16.4,-7.4),(16.1,-11.),(15.2,-14.2)]                                     # a groyne at the far end of the beach
@@ -1166,6 +1167,15 @@ def queche(x, d, rumbo, l, rng):
             p = piel((base/l)-u,1.,s)
             f.tube(p,(base-.01*l,0.,h),.0022*l,'Zinc',n=3)
     f.tube((top,0.,1.2*l),(zx-.01*l,0.,.79*l),.002*l,'Zinc',n=3)
+    # Dress the ketch for the seaward procession. The little pennants hang
+    # in the clear triangle between the mainsail and mizzen.
+    for i in range(12):
+        t = (i+.5)/12
+        u,z = top*(1.-t)+(zx-.01*l)*t,(1.2-.41*t)*l
+        f.lump(u,0.,z,.023,.023,.024,'Bombilla',n=5,bands=2)
+        f.face([(u-.048,.0,z-.04),(u-.012,-.037,z-.183),(u+.057,0.,z+.045)],
+               ('Blanco','Rojo','Amarillo','Celeste')[i%4])
+    f.light('Queche • vela',(.16*l,-.128*l,.215*l),2.4,.1,'ffd18b',(.04*l,-.069*l,.6*l))
     g = f.child(name='Queche • gente')
     persona(g.child(-.39*l,.0,.13*l,-90.),rng,.36)
     for u,s,a in ((-.27,.07,0.),(-.21,-.07,180.),(-.3,-.07,180.),(.24,.05,20.)):
@@ -1176,6 +1186,51 @@ def queche(x, d, rumbo, l, rng):
     f.tube((top,0.,1.2*l),(top,0.,1.32*l),.003*l,m,n=3)
     f.face([(top,0.,1.31*l),(top-.13*l,v*.03*l,1.29*l),(top,0.,1.265*l)],'Rojo')
     f.light('Queche',(-.25*l,-.02*l,.24*l),5.,.1,'ffc98a')
+
+
+def carmen(x, d, rumbo, l, _):
+    """An open fishing boat carrying an image of the patron saint under a flower arch."""
+    rng = Random(167)
+    f = Frame('Virgen del Carmen',x,d,mar,rumbo)
+    casco(f,l,1.24,((-.5,.42,.145),(-.424,.81,.131),(-.21,.98,.118),(.05,1.,.113),
+                    (.25,.91,.13),(.42,.53,.161),(.51,.04,.212)),
+          ((.15,'Patente'),(.34,'Turquesa'),(.82,'Blanco'),(.92,'Azul'),(1.,'Rojo')),'Teca',regala='Azul')
+    for s in (-1,1):
+        for i in range(7):
+            u = (i-3)*.394
+            v = s*(.612-.111*(u/1.2)**2)
+            f.tube((u,v,.469),(u+.052,v,.245),.054,'Lona',.049,n=6)
+            f.lump(u,v,.474,.068,.071,.072,'Rojo' if i%2 else 'Blanco',n=6,bands=3)
+        f.box(-.032,s*.327,.444,2.83,.19,.089,'Lona cruda')
+        for u in (-1.24,-.92,-.628,.74,1.03,1.316):
+            sentado(f.child(u,s*.338,.495,90.+90.*s),rng,.47,.015,rng.choice(('Blanco','Lona','Celeste','Azul')))
+    # A gilded pedestal, blue mantle, face, child, veil and starburst.
+    p = f.child(.074,0.,.465)
+    p.box(0.,0.,.145,.86,.79,.294,'Azul marino')
+    p.box(0.,0.,.323,.94,.821,.065,'Amarillo')
+    p.tube((0.,0.,.354),(0.,0.,.875),.241,'Celeste',.071,n=9)
+    p.tube((0.,-.068,.354),(0.,-.068,.839),.181,'Lona',.064,n=8)
+    p.lump(.0,.0,.941,.118,.13,.152,'Blanco',n=8,bands=4)
+    p.lump(.0,-.081,.934,.075,.089,.098,'Piel',n=7,bands=3)
+    p.lump(.128,-.167,.753,.078,.054,.109,'Lona cruda',n=6,bands=3)
+    p.lump(.138,-.17,.868,.053,.055,.061,'Piel',n=6,bands=3)
+    for i in range(13):
+        a = pi*i/12.
+        p.tube((.12*cos(a),.028,.96+.12*sin(a)),(.218*cos(a),.028,.96+.248*sin(a)),.019,'Amarillo',.006,n=4)
+    for v in (-.24,.24):
+        for i in range(18):
+            a = pi*i/17
+            u,z = .468*cos(a),.36+.97*sin(a)
+            p.lump(u,v,z,.071,.065,.104,('Rojo','Rosa','Blanco','Blanco')[i%4],n=6,bands=3)
+            if i%3 == 1:
+                p.lump(u,v-.058,z,.037,.039,.039,'Bombilla',n=6,bands=2)
+    for i in range(11):
+        p.lump((i-5)*.085,-.411,.363,.063,.067,.071,'Blanco' if i%2 else 'Rosa',n=6,bands=2)
+    p.light('Carmen • flores',(0.,-.51,.649),1.9,.16,'ffd498',(0.,0.,.73))
+    for u in (-1.66,1.72):
+        f.tube((u,.0,.51),(u,.0,1.066),.028,'Teca',n=5)
+        f.lump(u,0.,1.105,.072,.072,.084,'Bombilla',n=7,bands=3)
+        f.light('Carmen • farol',(u,-.12,1.0),.9,.08,'ffcf80')
 
 
 def jabega(x, d, rumbo, l, rng):
@@ -1505,8 +1560,11 @@ def terreno():
         f.box((a+b)*.5,-1.76,-.12,b-a,.11,.5,'Cal')
         f.box((a+b)*.5,-1.76,.145,b-a+.04,.17,.035,'Piedra ocre')
     for s in bajadas:
+        # The first riser used to stop short of the pavement, showing the
+        # distant hillside between the steps when tilting the phone down.
+        f.box(s,-1.7475,-.176,1.,.055,.352,'Losa rosa')
         for i in range(4):
-            f.box(s,-1.86-.17*i,-.23-.03*i,.96,.17,.4-.06*i,'Losa')
+            f.box(s,-1.86-.17*i,-.23-.03*i,1.,.17,.4-.06*i,'Losa')
         for k in range(17):
             t = -2.55-.2*k
             p = f.p(s,t,0.)
@@ -2373,7 +2431,7 @@ def plaza_iglesia(rng):
 def mar_vivo(rng):
     """The boats between the beach and the viewer."""
     for kind,x,d,rumbo,l,_ in flota:
-        {'yate': yate, 'queche': queche, 'jabega': jabega, 'lancha': lanchero, 'barco': pesquero}[kind](x,d,rumbo,l,rng)
+        {'yate': yate, 'queche': queche, 'jabega': jabega, 'lancha': lanchero, 'barco': pesquero, 'carmen': carmen}[kind](x,d,rumbo,l,rng)
     f = Frame('Tablas')
     for x,d,a in ((2.3,-20.6,12.),(3.9,-18.2,-160.),(5.7,-20.1,20.),(7.1,-17.4,8.),(-9.4,-21.,30.)):
         tabla(f.child(x,d,mar,a),rng)

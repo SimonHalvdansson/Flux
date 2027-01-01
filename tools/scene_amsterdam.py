@@ -279,7 +279,9 @@ def sash(L,u,z,w,h,room,attic=False,store=False):
     detailed = w>.635
     f = .056 if detailed else .036
     casing = ivory if not attic else 'Capping'
-    L.bar(u,-.041,z,w+2*f,.071,h+2*f,iron)
+    # Recess the iron backing inside the painted frame. Running the sides
+    # flush with the lintel leaves black seams in oblique light.
+    L.bar(u,-.041,z,w+1.64*f,.071,h+1.64*f,iron)
     L.bar(u,-.088,z,w,.057,h,room)
     if detailed:
         if not attic and rand(0,1)<.53:
@@ -313,8 +315,8 @@ def sash(L,u,z,w,h,room,attic=False,store=False):
         piece('Low iron glass',[L(u+dx*w,-.149,z+dz*h) for dx,dz in
              ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5))],[(0,1,2,3)])
     for side in (-1,1):
-        L.bar(u+side*(w+f)/2,-.134,z,f,.15,h+f*2,casing)
-        L.bar(u,-.132,z+side*(h+f)/2,w+f,.156,f,casing)
+        L.bar(u+side*(w+f)/2,-.134,z,f,.15,h+f*.4,casing)
+        L.bar(u,-.141,z+side*(h+f)/2,w+2.25*f,.156,f,casing)
     L.bar(u,-.143,z-h/2-f,w+f*3.8,.25,f*1.68,ivory)
     L.bar(u,-.172,z+h*.14,w,.053,f*.85,iron if attic else 'Dock')
     L.bar(u,-.171,z,w*.039,.041,h,'Dock' if store else iron)
@@ -455,7 +457,11 @@ def house(x,d,w,h,peak,wall,kind,angle=.32,z=.825,depth=5.65,floors=4):
         for sign in (-1,1):
             for u,v in flank[1::2]:
                 width = a/6
-                L.bar(sign*(u-width/2),.063,h+v,width+.142,.51,.118,ivory)
+                if u > width+.001:
+                    L.bar(sign*(u-width/2),.063,h+v,width+.142,.51,.118,ivory)
+                elif sign > 0:
+                    # A single cap crosses the top of the stepped gable.
+                    L.bar(0.,.063,h+v,2*width+.142,.51,.118,ivory)
     elif kind in ('neck','bell'):
         for sign in (-1,1):
             pipe([L(sign*(u-.043),-.113,h+v) for u,v in flank],.079,ivory,10)
@@ -920,6 +926,87 @@ for side,anchor in zip((-1,1),launch_posts):
     cleat = launch(side*2.83,.68 if side < 0 else .28,.843)
     line(cleat-up*.129,cleat+up*.057,.058,gold)
     pipe([cleat.lerp(anchor,j/12)-up*.245*sin(pi*j/12) for j in range(13)],.029,'Dock')
+
+# A low rondvaartboot, leaving the bridge. Rounded ends and sliding glass
+# bays keep the roof within the arch. The two open bays show the saloon.
+def rondvaartboot():
+    f = Plot(-.85,-23.44,level,-1.84,.84)
+    surface('Canal vermilion','ce472e',.32,.16,('902821',(3,3,7),.012))
+    surface('Canal glass','36586a',.17,.5,('254253',(3,3,4),.008))
+    red = 'Canal vermilion'
+    outline = [(-8.6,.29),(-8.35,1.17),(-7.88,1.7),(-7.1,1.91),(-6.,1.96),(4.8,1.96),
+               (5.9,1.9),(6.89,1.68),(7.73,1.29),(8.43,.65),(8.76,.04)]
+    for s in (-1,1):
+        prev = None
+        for x,w in outline:
+            y, h = w*s,.94+.2*(abs(x)/8.76)**5
+            edge = [f(x,y*t,z) for t,z in ((.78,-.58),(.98,.16),(1.,.573),(1.01,.678),(1.,h),(0.,h))]
+            if prev:
+                for i,mat in enumerate((iron,red,ivory,red,'Quarter sawn oak')):
+                    piece(mat,[prev[i],edge[i],edge[i+1],prev[i+1]],[tuple(range(4))[::-s]])
+                line(prev[3],edge[3],.078,iron,n=5)
+            prev = edge
+        for x in (-6.61,-3.4,.6,3.38,5.69):
+            line(f(x,s*1.95,.95),f(x+.09,s*1.995,.28),.105,ivory,.09,7)
+        pipe([f(x,s*w*.91,1.46) for x,w in outline[-5:]],.036,ivory)
+        for x,w in outline[-5:]:
+            line(f(x,s*w*.91,.98),f(x,s*w*.91,1.46),.031,ivory)
+    for x,w in (outline[0],outline[-1]):
+        piece(red,[f(x,t*w,z) for t,z in ((-.78,-.58),(.78,-.58),(1,1.1),(-1,1.1))],
+              [(0,1,2,3) if x>0 else (3,2,1,0)])
+    f.bar(-1.21,0.,1.02,12.24,3.68,.31,ivory)
+    for s in (-1,1):
+        f.bar(-1.19,s*1.845,1.07,12.1,.08,.074,gold)
+    # Cream frames, cool skylights and warm side panes.
+    def hoop(x):
+        return [f(x,d,z) for d,z in ((-1.79,1.14),(-1.75,1.86),(-1.6,2.11),(-1.29,2.26),
+                                     (0.,2.41),(1.29,2.26),(1.6,2.11),(1.75,1.86),(1.79,1.14))]
+    ribs = [hoop(-7.1+i*1.3) for i in range(10)]
+    for bay,(a,b) in enumerate(zip(ribs,ribs[1:])):
+        for j in range(8):
+            if bay in (3,4) and j in (3,4):
+                continue
+            mat = 'Canal glass' if j in (2,3,4,5) else ('Golden room','Coffee room','Parchment')[bay%3]
+            piece(mat,[a[j],b[j],b[j+1],a[j+1]],[(0,1,2,3)])
+    for i,rib in enumerate(ribs):
+        pipe(rib,.062 if i in (0,9) else .042,ivory,n=5)
+    for i in (1,3,5,7):
+        line(ribs[0][i],ribs[-1][i],.04,ivory,n=5)
+    piece('Canal glass',ribs[0],[tuple(range(9))])
+    piece('Canal glass',ribs[-1],[tuple(reversed(range(9)))])
+    for i in range(2,6):
+        x = -6.44+i*1.3
+        for s in (-1,1):
+            f.bar(x-.35,s*.93,1.41,.17,1.03,.54,'Leather')
+            line(f(x,s*1.18,1.28),f(x,s*1.18,1.75),.21,('284b60','c6792f','678267','a03a2d')[i%4],.175,7)
+            line(f(x,s*1.18,1.73),f(x+.02,s*1.18,1.97),.123,'c38b65',.115,7)
+            line(f(x+.02,s*1.18,1.91),f(x+.02,s*1.18,2.035),.14,'49372e',.093,7)
+    # A raised pilothouse with sloping screens and a navigation light.
+    f.bar(5.61,0.,1.23,1.74,2.46,.54,red)
+    f.bar(5.62,0.,1.53,1.8,2.5,.14,ivory)
+    f.bar(5.51,0.,1.93,1.61,2.28,.66,'Canal glass')
+    for s in (-1,1):
+        for v in (-1.,0.,1.):
+            line(f(5.52+.805*s,v*1.146,1.58),f(5.52+.805*s,v*1.146,2.31),.046,ivory)
+        f.bar(6.34,s*.61,1.68,.035,.92,.073,'Parchment')
+        f.bar(7.74,1.29*s,1.42,.115,.125,.087,'Lantern glass')
+    lamp('Cabin light',f(4.19,2.06,1.58),5.,.27,'ffbd73',f(4.3,2.13,.1))
+    f.bar(5.55,0.,2.31,1.94,2.55,.115,ivory)
+    line(f(5.88,0.,2.35),f(5.88,0.,2.58),.089,'Lantern glass')
+    lamp('Bow light',f(8.63,0,1.47),8.,.18,'ffbd73',f(8.14,0.,.42))
+    # Bow waves and a tapering propeller wash in the existing canal sheet.
+    for vertex in canal.data.vertices:
+        p = vertex.co-f.origin
+        x, y = p.dot(f.right)/f.scale, abs(p.dot(f.inward))/f.scale
+        if -19. < x < 9. and y < 8.:
+            t = 8.74-x
+            k = y-1.68*(1.-exp(-t*.58))-.194*t
+            bow = .109*exp(-k*k*1.8-.101*t)*cos(7.3*k)
+            wash = .042*exp(-y*y*.8-.17*abs(x+8.5))*sin(7.*x+2.3*y) if x < -8. else 0.
+            vertex.co.z += (bow+wash)*f.scale
+
+
+rondvaartboot()
 
 # Corner houses stand back from the canal walk. Their lower roofs let
 # the sun reach the underside of the bridge between the trees.
@@ -1437,7 +1524,8 @@ for side,d in ((1,-86.681),(-1,-93.19),(1,-102.172),(-1,-107.54),(1,-119.15),
                       (3.121,3.606,.167,.241,'Lantern glass'),(3.598,3.843,.312,.043,iron)):
         line(foot+up*a,foot+up*b,r,m,k,7)
     finial(foot+up*3.871,.068,gold)
-    lamp('Quay light',foot+up*2.914,16,.293,'ffae63')
+    if d > -130:
+        lamp('Quay light',foot+up*2.914,16,.293,'ffae63')
 
 from civic import strollers
 paths=[(side*span+bank_x(side,d),d,bank_h(d)+.026,count) for side,span,d,count in (

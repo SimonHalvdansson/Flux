@@ -119,7 +119,11 @@ class Plan(city_parts):
 def sheet(name,rows,m,h=0.,smooth=True):
     """Ground through rows of map points, west to east and south to north."""
     n = len(rows[0])
-    vs = [xyz(*lay(u,v,h)) for row in rows for u,v in row]
+    # A few metres of painted floor and road run under the live edge. Tilt can
+    # uncover them. Sink them together and taper the drop to zero at the join.
+    def height(v):
+        return h-.114*min(1.,max(0.,(34-v)*.83)) if name.startswith('Valley •') else h
+    vs = [xyz(*lay(u,v,height(v))) for row in rows for u,v in row]
     fs = [(k,k+1,k+n+1,k+n) for i in range(len(rows)-1) for k in range(i*n,i*n+n-1)]
     return mesh(name,vs,fs,m,smooth)
 
@@ -149,7 +153,7 @@ surface('Putz','f7e8c8',.74,texture=('e0cba6',(6,6,7),.005))
 surface('Rotsandstein','b9634c',.78,texture=('8f4838',(6,6,8),.01))
 surface('Kupfer','7fb09a',.5,.3,('568574',(5,5,9),.006))
 surface('Kies','e3cb9b',.92,texture=('c9ab76',(9,9,9),.004))
-surface('Waldsand','f2dcae',.92,texture=('dbc08a',(3,3,3),.006))
+surface('Waldsand','d5ba85',.92,texture=('ac945f',(3,3,3),.006))
 surface('Asphalt','a69c9a',.86,texture=('8d8486',(4,4,4),.004))
 surface('Trottoir','c9b8a2',.86,texture=('ac9a86',(7,7,7),.004))
 surface('Marktpflaster','d6bd9b',.8,texture=('b99f7f',(6,6,6),.004))
@@ -241,7 +245,14 @@ group('10  •  Stadt und Wald auf der Karte')
 # The road surface runs under every block. The forest floor starts beside the palace.
 across = [U*1.6 for U in range(-20,21)]
 sheet('Road bed',[[(U*lens(v),v) for U in across] for v in range(-64,3,6)],'Asphalt')
-sheet('Wooded shore',[[(U*lens(v),v) for U in across] for v in (2,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,36,38,40,42,44,46,48)],'Waldboden')
+def forest_floor(name,depths):
+    sheet(name,[[(U*lens(v),v) for U in across] for v in depths],'Waldboden')
+
+
+# Stop the modelled floor just inside the last bank of 3D trees. At full
+# tilt, a floor that continues beneath the painted trees rises over them.
+forest_floor('Wooded shore',range(2,35,2))
+forest_floor('Valley • Waldboden',range(26,49,2))
 garden, circle_road = 17.6, 18.9
 sheet('Continuous park',[ring(r) for r in (.1,3,6,9,12,15,garden)],'Rasen',.02)
 sheet('Road bed',[ring(r) for r in (garden,(garden+circle_road)/2,circle_road)],'Asphalt',.03)
@@ -250,7 +261,15 @@ for r in (garden+.06,circle_road-.06):
 for i in range(-8,9):
     if abs(i)<8:
         far = min(47.4/cos(i*ray),(26 if abs(i)>4 else 30)*lens(30)/max(.1,abs(sin(i*ray))))
-        ribbon('Allée',[ride(circle_road+(far-circle_road)*j/18,i) for j in range(19)],1.06,'Waldsand',.035)
+        seam = min(far,34/cos(i*ray))
+        for name,lo,hi in (('Allée',circle_road,seam),('Valley • Allée',seam,far)):
+            if hi<=lo: continue
+            path = [ride(lo+(hi-lo)*j/18,i) for j in range(19)]
+            if lo==seam:
+                path[:0] = [ride(v/cos(i*ray),i) for v in range(26,34,2)]
+            ribbon(name,path,.86,'Waldsand',.039)
+            # The grassy centre between the wheel tracks tapers off near the town.
+            ribbon(name,path[3:] if lo==circle_road else path,.21,'7c8747',.054)
     ribbon('Allée',[ride(r,i) for r in (4,7,10,13,garden)],.3,'Kies')
 
 group('11  •  Der Zirkel und die neun Straßen')
@@ -1181,6 +1200,22 @@ for s in (-1,1):
     bed([(s*3.3+1.24*cos(j*pi/10),-8.15+1.24*sin(j*pi/10)) for j in range(21)],.18,((0,3,2,4),(1,2,1,4))[s>0],60)
     bed([(s*x,-d) for x,d in ((2.1,11.3),(3.4,11.0),(4.8,10.5),(6.1,9.8))],.2,(1,1,2,4))
 bed([(.8*cos(j*pi/8),-9.+.8*sin(j*pi/8)) for j in range(17)],.16,(0,1,0,1,4),80)
+# Broader drifts of red and white around the two fountains. The paths
+# to the wings stay clear of the circular beds.
+garden_seed = look.getstate()
+for s in (-1,1):
+    for i in range(6):
+        for rad,tones in ((1.12,(0,0,3,3,4)),(1.36,(0,1,1,2,4))):
+            bed([(s*3.3+rad*cos(a),-8.15+rad*sin(a))
+                 for a in ((i+.09+.14*j)*pi/3 for j in range(7))],.16,tones,150,.12,.084)
+    for j in (1,2,3):
+        a = s*(j+.5)*ray
+        for d,w in ((11.8,.24),(12.3,.32),(12.8,.41)):
+            bed([(d*sin(a)+t*w*cos(a),-d*cos(a)+t*w*sin(a)) for t in (-1,1)],
+                .3,(0,0,3,1,4,5) if j%2 else (1,2,2,3,5),170,.12,.04)
+for j in (1,2,3,4,5,8,9,10,11,12,13,14,15,16,21,22,23):
+    bed([see[j],see[j+1]],.2,(1,4,5,4,5),84,.15,.042)
+look.setstate(garden_seed)
 blüten.flush('Terrace flowers • Schlossplatz')['breeze'] = .2
 
 group('20  •  Leben in der Stadt')
@@ -1317,8 +1352,8 @@ zug.done('Schlossgartenbahn • Zug')
 
 group('21  •  Hardtwald')
 wald = []
-for light,dark in (('567c3b','3a5a2c'),('668f41','466b30'),('47703a','2f4f2b'),('7c9c4b','57773a'),('8fa552','6b8340'),
-                   ('335a42','234234'),('3d6640','2a4a31')):
+for light,dark in (('507635','355126'),('6c903d','405622'),('3d6537','274728'),('8ca749','566c2d'),('a4a642','806c2c'),
+                   ('275345','173737'),('355e40','1c422c')):
     surface('Wald '+light,light,.88,texture=(dark,(6,6,6),.05))
     wald.append('Wald '+light)
 
@@ -1348,31 +1383,75 @@ def clear(u,v,margin):
 
 
 look = Random(32)
-bands = [(1.6,24,0.),(24,30,.05),(30,36,.1),(36,42,.16),(42,52,.23)]
+woods = Random(1914)
+bands = [(1.6,24,0.),(24,30,.05),(30,36,.1),(36,42,.17),(42,52,.25)]
 for lo,hi,haze in bands:
     p = Plan()
     for i in range(-7,8):
         for t in (-1,1):
             r = circle_road+.5
             while r<60:
-                u, v = ride(r,i,t*.8)
+                u, v = ride(r,i,t*woods.uniform(.7,.88))
                 if lo<=v<hi and seen(u,v,1.2) and v<47:
                     p.grow(u,v)
-                    crown(p,look.uniform(.25,.31),look.uniform(.4,.5),look.choice(wald[:4]),look)
+                    crown(p,look.uniform(.25,.376),look.uniform(.39,.78),look.choice(wald[:4]),look)
                 r += look.uniform(.42,.52)
     v = lo
-    while v<min(hi,47):
+    while v<hi:
         step = .54+.01*max(0,v-16)
         u = -29.*lens(v)
         while u<29.*lens(v):
             a, b = u+look.uniform(-.2,.2), v+look.uniform(-.2,.2)
-            if seen(a,b,1.2) and clear(a,b,1.14):
+            limit = 47.8+1.86*sin(.46*a)+1.24*cos(.85*a)+.93*sin(1.87*a)
+            if b<limit and seen(a,b,1.2) and clear(a,b,1.14):
                 p.grow(a,b)
-                crown(p,look.uniform(.48,.64)*step,look.uniform(.4,.66),
-                      look.choice(wald if sin(.31*a+1.7)*cos(.23*b-.4)>.05 else wald[:4]),look)
+                patch = sin(1.19*a-.83*b)+.64*cos(.74*b+.4*a)+.63*sin(.45*b)
+                fir = patch<-.56 and woods.random()<.73
+                h = look.uniform(.41,.94)+.12*sin(.7*a+.68*b)
+                tone = look.choice(wald[5:] if fir else wald[2:5] if patch>1.3 else wald[:4])
+                r = look.uniform(.46,.73)*step
+                if fir:
+                    lathe(p,0,0,[(.05,.31*r),(.17,r),(.74*h,.53*r),(1.39*h,.014)],tone,6)
+                else:
+                    crown(p,r,h,tone,look)
+                    if woods.random()<.36:
+                        p.grow(a+woods.uniform(-r,r),b+woods.uniform(-r,r),h=.27*h)
+                        crown(p,.65*r,.82*h,woods.choice((tone,*wald[:3])),woods,4)
             u += step
         v += step*.86
-    p.done('Wooded shore',True,haze)
+    # At the outermost tab the modelled trees lean forward against the
+    # sky. Paint the distant crowns with their shadows so the view
+    # behind them stays wooded all the way to the edge of the fields.
+    p.done('Wooded shore' if lo<36 else 'Valley • Hardtwald',True,haze)
+
+# A short tunnel of arching branches where each ride runs into the
+# distant woods. Their overlap keeps the far stretch peeking through
+# foliage as the camera tips forward over the near edge of the path.
+canopy=Plan()
+branches=Random(533)
+overhang=Random(2462)
+for i in range(-4,5):
+    crossing=33.4/cos(i*ray)
+    for j in range(5):
+        for s in (-1,1):
+            r=crossing+(j-2)*.587+branches.uniform(-.16,.16)
+            u,v=ride(r,i,s*branches.uniform(.72,.89))
+            if not seen(u,v,1.1):
+                continue
+            canopy.grow(u,v)
+            canopy.tube((0,0,0),(-s*.35*cos(i*ray),s*.35*sin(i*ray),.66),.055,'Hof',n=5)
+            canopy.grow(*ride(r,i,s*branches.uniform(.29,.457)),h=.391)
+            crown(canopy,branches.uniform(.52,.68),branches.uniform(.57,.941),
+                  branches.choice(wald[:4]),branches)
+            if j==0:
+                # The compressed ground runs nearly edge-on here.
+                # A lower bough over the ride shades the join between
+                # the modelled path and its distant continuation.
+                canopy.grow(*ride(30.85/cos(i*ray),i,s*.79))
+                canopy.tube((0,0,0),(-s*.55*cos(i*ray),s*.55*sin(i*ray),.573),.071,'Hof',n=5)
+                canopy.grow(*ride(30.91/cos(i*ray),i,s*.194),h=.312)
+                crown(canopy,.674,.693,overhang.choice(wald[:4]),overhang,8)
+canopy.done('Wooded shore',True,.103)
 
 arena = Plan()
 arena.grow(*stadion,-2.5*ray,.03)
@@ -1421,14 +1500,16 @@ for v0,v1 in zip(rows,rows[1:]):
         w = look.uniform(.7,2.)*(v1-v0)
         flur.move().face([lay(a+b*.25,b,.02) for a,b in ((u,v0),(u+w,v0),(u+w,v1),(u,v1))],look.choice(fields))
         u += w
-# The fields go on under the forest floor. The last tab looks over the trees onto this part of the card.
+# Carry the fields a little way under the thinning edge of the trees.
+# Match the two-metre rows of the sloping forest floor.
 under = Random(46)
-rows = [30,33.4,36.8,40.2,43.4,46.4]
+rows = [*range(38,47,2),46.4]
 for v0,v1 in zip(rows,rows[1:]):
-    u = -36*lens(v0)
+    u = -40*lens(v0)
     while u<36*lens(v0):
-        w = under.uniform(.7,2.)*(v1-v0)
-        flur.move().face([lay(a+b*.25,b,-.12) for a,b in ((u,v0),(u+w,v0),(u+w,v1+.1),(u,v1+.1))],under.choice(fields))
+        w = under.uniform(2.,6.)
+        tone = under.choice(('8b9d49','709350','a9b56b','b8a764','5e874a','9f9947','a5b770'))
+        flur.move().face([lay(a+b*.25,b,.019) for a,b in ((u,v0),(u+w,v0),(u+w,v1),(u,v1))],tone)
         u += w
 flur.done('Valley • Rheinebene',haze=.3,sky=.1)
 gehölz = Plan()
@@ -1584,6 +1665,8 @@ for s in (-1,1):
     wash('Schloss • Flügel',(s*3.6,-7.2,.25),(s*5.2,-5.2,1.1),30,1.)
     wash('Schloss • Pavillon',(s*5.6,-9.,.25),(s*6.7,-6.9,1.1),20,.8)
     wash('Schloss • Turm',(s*1.7,-2.2,3.6),(s*.1,-.4,5.6),30,.7)
+    wash('Schlossplatz • Fontäne',(s*3.3,-8.6,.23),(s*3.3,-8.15,.48),5.9,.27,'b9eaff')
+wash('Gartensee • Fontäne',lay(-4.2,11.34,.15),lay(-4.2,11.9,.62),3.6,.31,'ccecff')
 wash('Schloss • Laterne',(0,-1.9,5.2),(0,0,7.),16,.5)
 wash('Stadtkirche',(5.2,-35.6,1.6),(5.4,-33.4,3.2),22,.7)
 wash('Rathaus',(-4.4,-35.8,1.6),(-4.8,-33.6,2.4),16,.7)

@@ -29,6 +29,7 @@ import subprocess
 import sys
 
 from common import HERE, ROOT, STAGE, STUDIO, art, busy, files, out, pack_of, published, queue, results, run, same, scenes, weight
+from review_io import latest, queue_view, writing
 import scene_queue
 
 MODEL = 'Sharper 3D model: roofs, window frames and trees closer to the picture'
@@ -44,8 +45,11 @@ def problems(site, live, data, pack):
         return 'is not in the catalog and has no draft'
     if not (staged/'live/mesh.bin').is_file():
         return 'is not on the stage'
-    if site in busy(data):
+    if site in busy(data) or site in writing(queue_view()[0]):
         return 'is being baked at this moment'
+    screen = latest(site, STAGE)
+    if screen and screen.get('verdict') == 'fail':
+        return f"failed screening ({screen['findings'][0]['check']}). Check tools/studio/brief.py {site}"
     if not report.is_file() or report.stat().st_mtime < max((staged/name).stat().st_mtime for name in files(staged)):
         return f'has no report about this bake. Run tools/studio/accept.py {site} and look at the board'
     if not (STAGE/f'viewer/thumbnails/{site}.webp').is_file():
@@ -116,11 +120,34 @@ def publish(site, live, pack, remark, row):
 def environment():
     """Where Android Studio keeps Java and the SDK, unless the environment says so already."""
     found = dict(os.environ)
-    for name, usual in (('JAVA_HOME', Path('/Applications/Android Studio.app/Contents/jbr/Contents/Home')),
-                        ('ANDROID_HOME', Path.home()/'Library/Android/sdk')):
+    if sys.platform == 'win32':
+        studio = Path(os.environ.get('ProgramFiles', 'C:/Program Files'))/'Android/Android Studio'
+        defaults = [('JAVA_HOME', studio/'jre'), ('JAVA_HOME', studio/'jbr'),
+                    ('ANDROID_HOME', Path(found.get('LOCALAPPDATA', Path.home()/'AppData/Local'))/'Android/Sdk')]
+    else:
+        defaults = [('JAVA_HOME', Path('/Applications/Android Studio.app/Contents/jbr/Contents/Home')),
+                    ('ANDROID_HOME', Path.home()/'Library/Android/sdk')]
+    for name, usual in defaults:
         if name not in found and usual.is_dir():
             found[name] = str(usual)
     return found
+
+
+def test_command():
+    wrapper = [str(ROOT/'gradlew.bat')] if sys.platform == 'win32' else ['/bin/sh', './gradlew']
+    return [*wrapper, ':app:testDebugUnitTest', '--rerun', *(word for name in TESTS for word in ('--tests', '*'+name))]
+
+
+def repack(sites, log):
+    """Lower the priority of optional recompression on both workstations."""
+    command = [sys.executable, HERE/'repack.py', '--jobs', '2', *sites]
+    if sys.platform == 'win32':
+        options = dict(creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW)
+    else:
+        command = ['nice', '-n', '19', *command]
+        options = dict(start_new_session=True)
+    return subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL,
+                            stdout=log, stderr=subprocess.STDOUT, **options)
 
 
 def last(done, name):
@@ -150,13 +177,12 @@ def main():
         print(lines[-1], flush=True)
     # The tests read the files of the app and the tidying only our own build folders, so both run at the same time.
     tests = None if args.no_tests else subprocess.Popen(
-        ['/bin/sh', './gradlew', ':app:testDebugUnitTest', '--rerun', *(word for name in TESTS for word in ('--tests', '*'+name))],
+        test_command(),
         cwd=ROOT, env=environment(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     print(last(run(HERE/'tidy.py', '14'), 'tidy'))
     print(last(run(HERE/'clones.py'), 'clones'))
     with out('repack.log').open('a') as log:
-        subprocess.Popen(['nice', '-n', '19', sys.executable, HERE/'repack.py', '--jobs', '2', *args.sites], cwd=ROOT, stdin=subprocess.DEVNULL,
-                         stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        repack(args.sites, log)
     verdict = 'not run'
     if tests:
         said = [line for line in tests.communicate()[0].splitlines()

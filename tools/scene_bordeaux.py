@@ -36,6 +36,9 @@ surface('Or','f0c057',.28,.7)
 surface('Vernis','a4683a',.5,texture=('74452a',(4.,4.,.6),.01))
 surface('Toile','fbf4e2',.75)
 surface('Globe','ffe4b0',.3,glow=5.6)
+surface('Écume','c2d9dc',.24,.13,glow=.17)
+surface('Reflet','fcf3d2',.15,.36,glow=.52)
+surface('Coquelicot','ec4632',.58,glow=.12)
 surface('Rail','4a4744',.4,.5)
 city_bond(surface('Brique','b5735a',.8,texture=('8c4f3c',(3.,3.,3.),.01)),course=.07)
 surface('Nacre','eef0f0',.3,.1)
@@ -358,7 +361,7 @@ pavillon(p,0.,4.2)
 p.draw('Pavillon central',0,0,0)
 
 group('12  •  Miroir d’eau')
-surface('Seine','c3cbd2',.025,.94)
+mirror = surface('Seine','c3cbd2',.025,.94).node_tree
 bassin = -8.4, 8.4, -19.4, -7.75
 x0, x1, d0, d1 = bassin
 p = city_parts()
@@ -366,6 +369,75 @@ for a,b,c,e in ((x0-.45,x1+.45,d0-.45,d0),(x0-.45,x1+.45,d1,d1+.3),(x0-.45,x0,d0
     p.block((a+b)/2,(c+e)/2,.03,b-a,e-c,.07,'Granit')
 p.draw('Miroir • margelle',0,0,0)
 mesh('Miroir d’eau',[xyz(x,d,.052) for x,d in ((x0,d0),(x1,d0),(x1,d1),(x0,d1))],[(0,1,2,3)],'Seine')
+
+
+def reflets(steps):
+    """Disturb just the reflection at each pair of feet. The granite
+    itself stays level, with no need to tessellate the whole mirror."""
+    new, link = mirror.nodes.new, mirror.links.new
+    position = new('ShaderNodeNewGeometry').outputs['Position']
+
+    def calc(op, a, b=0., clamp=False):
+        node = new('ShaderNodeMath')
+        node.operation, node.use_clamp = op, clamp
+        for slot,value in zip(node.inputs,(a,b)):
+            if isinstance(value,float):
+                slot.default_value = value
+            else:
+                link(value,slot)
+        return node.outputs[0]
+
+    height = 0.
+    for x,d,r in steps:
+        dist = new('ShaderNodeVectorMath')
+        dist.operation = 'DISTANCE'
+        link(position,dist.inputs[0])
+        dist.inputs[1].default_value = xyz(x,d,.052)
+        t = calc('DIVIDE',dist.outputs['Value'],r)
+        envelope = calc('SUBTRACT',1.,t,True)
+        wave = calc('COSINE',calc('MULTIPLY',t,8*pi))
+        height = calc('ADD',height,calc('MULTIPLY',envelope,wave))
+    bump = new('ShaderNodeBump')
+    bump.inputs['Distance'].default_value = .00064
+    link(height,bump.inputs['Height'])
+    link(bump.outputs[0],mirror.nodes['Principled BSDF'].inputs['Normal'])
+
+
+def jeux():
+    p, steps = city_parts(), []
+    # A pair playing catch, with one foot in the air and the other flat
+    # on the wet stone. The small sprays catch the evening light.
+    for x,d,s,m in ((-3.32,-13.6,1,'Coquelicot'),(-1.76,-13.16,-1,'Bleu'),(3.3,-16.8,1,'eca522')):
+        q = Lieu(p,x,d,.052,flip=s < 0)
+        q.tube((0.,0.,0.),(-.034,0.,.128),.017,'d89f78',.021,5)
+        q.tube((-.042,.05,.132),(-.089,.053,.081),.023,'d89f78',.015,5)
+        q.tube((-.089,.053,.081),(-.164,.059,.11),.015,'d89f78',n=5)
+        q.tube((-.05,.018,.099),(-.037,.018,.155),.05,'324a65',n=7)
+        q.tube((-.039,.018,.135),(-.014,.018,.246),.041,m,.053,7)
+        q.tube((0.,-.023,.23),(.097,-.059,.312),.014,'d89f78',n=5)
+        q.tube((-.038,.058,.228),(-.135,.065,.238),.014,'d89f78',n=5)
+        lathe(q,0.,.014,[(.232,.023),(.271,.04),(.307,.036)],'d89f78',7)
+        lathe(q,-.012,.014,[(.282,.048),(.308,.045),(.328,.02)],'5a392a',7)
+        for j in range(6):
+            a = (j+.3)*pi/3
+            u,v = .123*cos(a),.123*sin(a)
+            q.tube((.55*u,.55*v,0.),(u,v,.022+.026*abs(sin(4*a))),.012,'Reflet',.005,4)
+        steps.append((x,d,.83))
+    lathe(p,-2.53,-13.23,[(.521,.015),(.558,.061),(.608,.055),(.641,.018)],'Coquelicot',9)
+    # A striped parasol held above two walkers, clear of the central dome.
+    u,v = 4.76,-14.72
+    strollers('Sous l’ombrelle',57,[(u,v,.054,2)],['3d6488','Toile'],.404)
+    steps.append((u,v,.98))
+    p.tube((u,v,.264),(u+.076,v,.69),.012,'Fonte',n=5)
+    for i in range(12):
+        a,b = i*pi/6,(i+1)*pi/6
+        p.face([(u+.076,v,.672)]+[(u+.076+.349*cos(t),v+.349*sin(t),.532-.046*cos(t))
+                                   for t in (a,b)],'Coquelicot' if i%2 else 'Toile')
+    p.draw('Jeux • pas dans l’eau',0,0,0)
+    reflets(steps+[(-5.1,-18.1,.67),(2.1,-14.,.63),(-4.7,-10.8,.73)])
+
+
+jeux()
 
 group('13  •  Trois Grâces et candélabres')
 
@@ -419,6 +491,15 @@ for k in range(3):
     q = Lieu(p,gx+.62*cos(a),gd+.62*sin(a),.34)
     lathe(q,0,0,[(0.,.13),(.08,.14),(.2,.07),(.24,.02)],'Bronze vert',7)
 lathe(p,gx,gd,[(1.72,.05),(1.8,.09),(1.88,.06),(1.96,.02)],'Bronze vert',7)
+for k in range(12):
+    q = Lieu(p,gx,gd,0.,k*pi/6+.18)
+    def jet(t):
+        return .548+.304*t,0.,1.018+.16*t-.853*t*t
+    for j in range(6):
+        q.tube(jet(j/6),jet((j+1)/6),.015,'Écume' if (k+j)%3 else 'Reflet',n=4)
+    lathe(q,.85,0,[(.335,.075),(.373,.057),(.409,.012)],'Écume',6)
+for s in (-1,1):
+    lamp('Trois Grâces • vasque',xyz(.56*s,-.58,.56),6.,.13,'ffde9f',xyz(gx,gd,1.39)).visible_glossy = False
 p.draw('Fontaine des Trois Grâces',0,0,0)
 
 p = city_parts()
@@ -1168,6 +1249,14 @@ def batcub(p, x, d, turn):
     q.block(.3,0,.68,.42,.46,.24,'cool')
     q.block(.28,0,.81,.52,.54,.035,'Bleu')
     q.vertical(-.2,0,.55,1.1,.012,'Nacre',n=5)
+    q.vertical(-.2,0,1.1,1.161,.034,'Globe',n=5)
+    for s in (-1,1):
+        q.block(.749,.28*s,.426,.02,.067,.04,'Globe')
+        q.block(-.23,.375*s,.291,1.53,.023,.044,'Bleu')
+        for a,b in ((.0,.74),(.75,1.68),(1.76,2.6),(2.81,3.21),(3.59,3.83)):
+            def sillage(t,w):
+                return 1.03-t,s*(.33+.165*t+w),.037+.008*sin(t*7)
+            q.face([sillage(a,0),sillage(a,.056),sillage(b,.031),sillage(b,0)][::s],'Écume')
 
 
 def vedette(p, x, d, turn):
@@ -1193,6 +1282,10 @@ def voilier(p, x, d, turn, voile, k=1.):
     q = Lieu(p,x,d,fleuve,turn,k)
     carene(q,((-.75,.17,-.05,.17),(-.2,.24,-.08,.15),(.35,.2,-.06,.17),(.72,.07,0.,.22),(.86,.01,.1,.24)),'Vernis')
     q.vertical(.12,0,.12,2.3,.02,'Mât',.01,6)
+    q.vertical(.12,0,2.3,2.371,.033,'Globe',n=5)
+    q.face([(.12,0,2.274),(-.278,.052,2.198),(.12,0,2.118)],'Coquelicot')
+    q.tube((-.664,0.,.21),(.271,0.,.21),.039,'Toile',n=5)
+    lamp('Voilier • foc',xyz(*q.point(-.23,-.35,.46)),1.6,.11,'ffcb89',xyz(*q.point(-.04,0,1.12)))
     q.tube((.1,0,.42),(-.86,0,.46),.014,'Mât',n=5)
     for pts,o in (([(.09,.46),(-.82,.5),(.07,2.24)],.02),([(.84,.3),(.2,.42),(.15,1.96)],-.03)):
         polygon(q,pts,o,.012,voile)
@@ -1202,7 +1295,7 @@ def voilier(p, x, d, turn, voile, k=1.):
 p = city_parts()
 batcub(p,-3.6,-31.6,.12)
 vedette(p,-10.6,quai(-10.6)-1.12,.06)
-voilier(p,4.6,-34.6,.3,'Toile',1.05)
+voilier(p,4.3,-34.6,.3,'Toile',1.24)
 voilier(p,20.4,-33.2,2.7,'b8553f',1.1)
 voilier(p,-13.4,-37.4,.5,'Toile')
 # The landing stage of the river bus.

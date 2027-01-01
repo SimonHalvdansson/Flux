@@ -1,5 +1,5 @@
 """Porto. The Ribeira below the cathedral and the bishops' palace, seen from the quay of Gaia."""
-from math import atan2, cos, hypot, pi, radians, sin, sqrt
+from math import atan2, cos, exp, hypot, pi, radians, sin, sqrt
 from random import Random
 
 from hillside import TreeSpan, aim_camera, color, focus, foliage
@@ -40,6 +40,12 @@ surface('Breu','493023',.62,texture=('2c1a12',(3.,2.,4.),.01))
 surface('Vela','fbe9c5',.8,texture=('e2c794',(1.4,1.4,2.),.012))
 surface('Aro','6d6a67',.4,.5)
 surface('Globo','ffe2ad',.3,glow=5.2)
+surface('Esteira','d6ebe7',.51,glow=.11)
+surface('Estampa','1e5581',.77,texture=('347694',(3.,4.,4.),.008))
+surface('Lampião','ffbc5b',.33,glow=2.8)
+surface('Balão • cereja','f13a24',.44,glow=.72)
+surface('Balão • limão','ffc12f',.44,glow=1.36)
+surface('Balão • mar','26b5bc',.44,glow=.66)
 rebocos = ('Reboco ocre','Reboco amarelo','Reboco almagre','Reboco rosa','Reboco branco','Reboco creme','Reboco azul',
            'Reboco branco','Reboco verde','Reboco cinza')
 telhas = ('Telha','Telha nova','Telha velha','Telha','Telha clara','Telha escura')
@@ -1307,6 +1313,37 @@ def barril(b, x, d, z, k, m, turn=0.):
         rings(q,[ring(t-.025,w),ring(t+.025,w)],'Aro',False)
 
 
+def arrais(q, x, v, z, roupa, remo=False):
+    """One hand on the sweep, or both hands on the bow lines."""
+    for s in (-1,1):
+        q.tube((x+.062*s,v+.043*s,z),(x,v+.03*s,z+.214),.025,'273d52',.041,6)
+        hand = (-1.41+.093*s,-.01,z+.253+.053*s) if remo else (x+.106,v+.085*s,z+.193)
+        elbow = (x+.083,v+.091*s,z+.236)
+        q.tube((x+.01,v+.064*s,z+.31),elbow,.024,roupa,n=6)
+        q.tube(elbow,hand,.019,'ce9062',n=5)
+    q.tube((x,v,z+.18),(x+.02,v,z+.344),.056,roupa,.083,8)
+    q.vertical(x+.03,v,z+.335,z+.438,.051,'ce9062',n=7)
+    q.vertical(x+.045,v,z+.417,z+.431,.079,'e5b16a',n=9)
+    q.vertical(x+.03,v,z+.431,z+.472,.056,'e8bd78',.048,8)
+
+
+def regata(q):
+    arrais(q,-1.68,-.14,1.105,'a42215',True)
+    arrais(q,1.59,-.18,.17+.92*.62*(1.59/2.5)**3.4,'Cal')
+    q.tube((1.44,-.34,.41),(1.7,-.25,.503),.012,'Vela',n=4)
+    q.tube((1.7,-.25,.503),(1.25,-.42,1.91),.009,'Vela',n=4)
+    # Bow waves split at the stem and skip out across the ripples.
+    for s in (-1,1):
+        def onda(t, w):
+            return 1.91-t,s*(.168+.175*t+.237*(1-exp(-1.5*t))+w),.031+.008*sin(t*3.)
+        for a,b in ((0.,.6),(.6,1.24),(1.24,2.32),(2.4,3.4),(3.56,4.32),(4.65,5.3),(5.5,5.73),(6.1,6.84)):
+            q.face([onda(a,0),onda(a,.047),onda(b,.072),onda(b,0)][::s],'Esteira')
+            if a > 1.8:
+                q.face([onda(a-.11,.18),onda(a,.22),onda(b-.15,.21)][::s],'Esteira')
+    lamp('Rabelo • pano',xyz(*q.point(.34,-1.1,.67)),5.,.22,'ffcb86',xyz(*q.point(-.2,0,1.7)))
+    lamp('Rabelo • leme',xyz(*q.point(-1.55,-.45,1.67)),1.65,.14,'ffbd77')
+
+
 def rabelo(name, x, d, turn, k, tinta, vela=0.):
     """A rabelo with its cargo of casks, the raised steering platform and the long oar."""
     p = city_parts()
@@ -1344,6 +1381,11 @@ def rabelo(name, x, d, turn, k, tinta, vela=0.):
     q.tube((-1.3,0,1.42),(-3.75,-.2,.02),.03,'Nogueira',.045,5)
     q.tube((-3.5,-.18,.16),(-3.98,-.22,-.1),.05,'Carvalho',.07,5)
     q.vertical(-.2,0,.17,3.5,.045,'Nogueira',.022,7)
+    q.vertical(-.2,0,3.5,3.59,.045,'Globo',.037,6)
+    q.vertical(2.51,0,.86,1.03,.061,'Lampião',n=7)
+    q.vertical(2.51,0,1.03,1.084,.08,'Bronze velho',.025,7)
+    q.face([(-.2,0,3.45),(-.51,.047,3.48),(-.51,.047,3.351),(-.2,0,3.282)],tinta)
+    q.face([(-.51,.047,3.48),(-.915,-.042,3.385),(-.51,.047,3.351)],tinta)
     def verga(t):
         return -.2+1.7*t,-.05-.36*t,2.62+.1*t
     q.tube(verga(-1.),verga(1.),.03,'Carvalho',n=5)
@@ -1352,13 +1394,25 @@ def rabelo(name, x, d, turn, k, tinta, vela=0.):
         q.tube((-.2,0,3.4),(2.2*s,0,.72),.007,'Breu',n=3)
         q.tube((-.2,0,3.3),(.1,s*.5,.4),.007,'Breu',n=3)
     if vela:
+        regata(q)
+        # An azulejo motif follows the belly of the square sail. Colour
+        # the cloth itself so the print cannot float off it.
         def pano(i, j):
-            t, f = i/5-1, j/8
+            t, f = i/15-1, j/16
             a, b, c = verga(t*(.93-.1*f))
             return a,b-.03-vela*(1-t*t)*sin(pi*f),c-.02-1.72*f
-        for i in range(10):
-            for j in range(8):
-                q.face([pano(i,j),pano(i,j+1),pano(i+1,j+1),pano(i+1,j)],'e7ad55' if j == 5 else 'Vela')
+        for i in range(30):
+            for j in range(16):
+                a,b = int(abs(i-14.5)),int(abs(j-7.5))
+                if max(a,b) <= 1:
+                    m = 'e7ad55'
+                elif a+b in (4,5) or (a+b < 4 and min(a,b) == 0):
+                    m = 'Estampa'
+                elif (a in (8,9) and b < 2) or (a == 7 and b == 0):
+                    m = 'd5863b'
+                else:
+                    m = 'Estampa' if a == 13 or b == 7 else 'Vela'
+                q.face([pano(i,j),pano(i,j+1),pano(i+1,j+1),pano(i+1,j)],m)
     else:
         for j in range(6):
             a, b = -1.+(j+.02)/3, -1.+(j+.98)/3
@@ -1375,7 +1429,7 @@ rabelo('Rabelo 1',-5.4,-31.2,.12,1.02,'b83b1b')
 rabelo('Rabelo 2',2.4,-30.4,.12,1.06,'e4aa19')
 rabelo('Rabelo 3',10.6,-26.6,.36,1.,'2c6851')
 rabelo('Rabelo 4',-13.8,-33.,.1,1.,'a42215')
-rabelo('Rabelo 5',-6.6,-7.2,-.22,.92,'e7b733',.42)
+rabelo('Rabelo 5',-1.53,-16.11,-.19,1.09,'bf3823',.46)
 
 
 def passeio(name, x, d, turn, k, tinta):
@@ -1391,6 +1445,9 @@ def passeio(name, x, d, turn, k, tinta):
             q.block(-1.15+.36*i,s*.17,.44,.2,.2,.18,'c9512f' if tinta != 'a42215' else '3a6b8a')
             q.tube((-1.2+.44*i,s*.33,.34),(-1.2+.44*i,s*.33,.92),.012,'Cal',n=4)
     q.block(-.1,0,.94,2.5,.8,.04,'Cal')
+    q.block(-.1,-.396,.922,2.48,.012,.047,tinta)
+    for u in (-1.05,-.31,.43,1.01):
+        q.vertical(u,-.302,.829,.924,.036,'Lampião',n=6)
     p.draw(name,0,0,0)
 
 
@@ -1640,9 +1697,25 @@ flores.flush('Varandas • geraniums')
 
 
 group('26  •  Candeeiros')
+posts = []
 for i,(x,d,z,h) in enumerate(((-9.6,1.4,.5,1.05),(-7.,.45,.5,1.05),(-4.9,.4,.5,1.05),(-1.3,.4,.5,1.05),(1.1,.4,.5,1.05),(3.6,.4,.5,1.05),
                               (6.1,.4,.5,1.05),(8.7,.45,.5,1.05),(11.4,.7,.5,1.05),(-4.4,3.9,.5,1.05),(-1.5,5.6,.5,1.05))):
     city_lamp(x,d,z,h,'double' if i in (2,6) else 'classic',power=9.)
+    if i < 9:
+        posts.append((x,d))
+# São João. Small paper lanterns hang between the iron lamps.
+festa = city_parts()
+for j,((a,b),(x,d)) in enumerate(zip(posts,posts[1:])):
+    n = round(2.45*(x-a))
+    run = [(a+(x-a)*i/n,b+(d-b)*i/n,1.413-.143*sin(pi*i/n)) for i in range(n+1)]
+    for left,right in zip(run,run[1:]):
+        festa.tube(left,right,.006,'Ferro',n=4)
+    for i,(u,v,h) in enumerate(run[1:-1]):
+        m = ('Balão • cereja','Balão • limão','Balão • mar','Vela')[(i+3*j)%4]
+        lathe(festa,u,v,[(h-.193,.036),(h-.139,.082),(h-.076,.08),(h-.035,.044)],m,8)
+        festa.vertical(u,v,h-.035,h,.018,'Ferro',n=5)
+        festa.vertical(u,v,h-.234,h-.193,.028,'Lampião',n=5)
+festa.draw('São João • balões',0,0,0)
 for d in (8.4,11.4,14.6,18.,21.6):
     for s in (-1,1):
         city_lamp(rua(d)+s*.62,d+.3*s,terra(rua(d),d),.95,'classic',power=8. if s > 0 else 0.)

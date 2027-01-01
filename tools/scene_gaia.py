@@ -10,7 +10,7 @@ from math import atan2, hypot, radians
 from random import Random
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
 from city_districts import District
-from hillside import aim_camera, foliage, key, moments
+from hillside import aim_camera, color, foliage, key, moments
 
 pitch = 11.413
 distance = 1.967*focus
@@ -739,6 +739,12 @@ def bridge():
 
 
 def metro():
+    glass = surface('Linha D • janelas','415961',.21,.16)
+    bs = glass.node_tree.nodes['Principled BSDF']
+    bs.inputs['Emission Color'].default_value = color('ffdf99')
+    for frame,phase in moments:
+        key(bs.inputs['Emission Strength'],'default_value',
+            dict(day=.021,evening=.14,night=1.41,dawn=.58,dusk=1.09)[phase],frame)
     b = city_parts()
     for i in range(3):
         u = (i-1)*2.771
@@ -752,13 +758,17 @@ def metro():
             b.block(u,v,.589,2.673,.041,.434,'reveal')
             for j in range(6):
                 x = u+(j-2.5)*.421
-                b.block(x,v*1.074,.611,.373,.023,.33,'cool' if j%3==0 else 'curtain')
+                b.block(x,v*1.074,.611,.373,.023,.33,'Linha D • janelas')
+                if (j+2*i)%3:
+                    b.vertical(x-.047,side*.437,.441,.558,.059,'reveal',n=5)
+                    b.vertical(x-.043,side*.437,.551,.661,.043,'reveal',n=6)
                 if j in (0,5):
                     b.block(x,v*1.089,.447,.037,.027,.573,'zinc')
             b.block(u,v,.286,2.749,.041,.097,ivory)
             if i!=1:
-                b.block(u+(i-1)*1.377,.0,.594,.043,.689,.417,'cool')
                 b.block(u+(i-1)*1.374,side*.244,.294,.053,.119,.063,'opal')
+        if i!=1:
+            b.block(u+(i-1)*1.377,.0,.594,.043,.689,.417,'cool')
     wire(b,[(-.331,.0,.991),(.113,.0,1.381),(-.514,.0,1.716)],.024,steel)
     b.draw('Metro • Linha D',*rotate(*bridge_root,crossing,-3.631,-.397),high+.097,crossing)
 
@@ -798,15 +808,17 @@ def terracotta(b,w,d,h,rise,m,r,hip=True):
                    r.choice((roof,orange,'e16e32','c15c2c')),n=3)
     else:
         for s in (-1,1):
-            pts = [(.0,-c,h+rise),(a*s,-c,h),(a*s,c,h),(.0,c,h+rise)]
-            panel(b,pts[::s],m)
             b.tube((.0,-c,h+rise),(a*s,-c,h),.069,orange,n=6)
             b.tube((a*s,-c,h),(a*s,c,h),.057,orange,n=6)
+            # One continuous field of curved tiles. Separate tubes buried
+            # in a flat roof baked their undersides onto the sunlit slope.
             n = round(d/.167)
             for i in range(n):
-                v = (i+.5)*2*c/n-c
-                b.tube((s*a,v,h),(.0,v,h+rise),.027,
-                       r.choice((orange,'e17e36',roof,'cb5428')),n=3)
+                clay = r.choice((orange,'e17e36','cf6033','cb5428'))
+                line = [((i+t)*2*c/n-c,z) for t,z in ((0.,0.),(.58,.013),(1.,0.))]
+                for j,((v,y),(V,Y)) in enumerate(zip(line,line[1:])):
+                    panel(b,[(0.,v,h+rise+y),(a*s,v,h+y),(a*s,V,h+Y),
+                             (0.,V,h+rise+Y)][::s],m if j else clay)
         b.tube((.0,-c,h+rise),(.0,c,h+rise),.077,orange,n=6)
 
 
@@ -1220,9 +1232,69 @@ def windowbox(u,v,z,w,r):
     ob['breeze'] = .173
 
 
+poles = (-25.06,-17.01,-8.136,-1.723,5.991,9.514,14.641,21.53,28.331,35.741,43.871)
+
+
+def festa_de_sao_joao():
+    """Paper lanterns above the cafés and a light along the steel arch."""
+    colours = ('Malva','Ouro','Laranja','Lagoa')
+    for name,day,night in zip(colours,('d9446d','ffc554','fb6433','27b5b0'),
+                               ('ff3863','ffa32e','ff4422','0cdfdc')):
+        mat = surface(name,day,.73)
+        bs = mat.node_tree.nodes['Principled BSDF']
+        bs.inputs['Emission Color'].default_value = color(night)
+        for frame,phase in moments:
+            key(bs.inputs['Emission Strength'],'default_value',
+                dict(day=.053,evening=.54,night=3.18,dawn=.66,dusk=2.24)[phase],frame)
+    b = city_parts()
+    for i,(u,w) in enumerate(zip(poles,poles[1:])):
+        if i==1: continue  # the lower deck of the bridge
+        z = walk+1.996
+        sag = .137+.042*(w-u)
+        n = 2*round((w-u)*1.33)
+        grinalda(b,(u,.641,z),(w,.641,z),n,sag)
+        for j in range(1,n,2):
+            t = j/n
+            x,h = u+(w-u)*t,z-sag*4*t*(1-t)
+            r = .125 if j%4==1 else .092
+            b.vertical(x,.636,h-.161,h-.023,.009,iron,n=4)
+            lathe(b,x,.636,[(h-.164-k*r,m*r) for k,m in
+                  ((2.22,.37),(1.77,.91),(.88,1.02),(.26,.81),(.0,.412))],
+                  colours[(i+j//2)%4],7)
+            b.vertical(x,.636,h-.173-2.84*r,h-.162-2.12*r,.017,gold,n=4)
+        # Share the pool of light between the people at the tables.
+        ob = lamp('São João • cais',point((u+w)*.5,.52,z-sag-.283),
+                  12.8,.54,'ffa556')
+        ob.visible_glossy = False
+        noite(ob,12.8)
+    place(b,'São João • balões')
+    # Trace the existing bow, keeping the lamps clear of the upper track.
+    b = city_parts()
+    for i in range(1,68):
+        a = pi*i/68
+        x,y = -.5*bridge_span*(1.+cos(a)),-1.593+.304*sin(a)
+        z = .761+(high-1.529)*sin(a)**1.367
+        lume(b,x,y,z,.071,'opal')
+        if i in (11,22,34,46,57):
+            p = rotate(*bridge_root,crossing,x,y-.367)
+            ob = lamp('Ponte • Douro',xyz(*p,z-.124),39.,.56,'ffb761')
+            ob.visible_glossy = False
+            noite(ob,39.)
+    for i in range(23):
+        x = -34.+i*1.55
+        lume(b,x,-1.193,high+.363,.054,'opal')
+        if i%4==2:
+            p = rotate(*bridge_root,crossing,x,-1.816)
+            q = rotate(*bridge_root,crossing,x,-1.02)
+            ob = lamp('Ponte • via',xyz(*p,high+.394),14.,.261,'ffd294',xyz(*q,high-.56))
+            ob.visible_glossy = False
+            noite(ob,14.)
+    b.draw('Ponte • São João',*bridge_root,.0,crossing)
+
+
 def esplanada():
     group('18  •  Esplanadas')
-    for u in (-25.06,-17.01,-8.136,-1.723,5.991,9.514,14.641,21.53,28.331,35.741,43.871):
+    for u in poles:
         terrace_lamp(u,.641,walk+.023,True)
     for u,v in ((-14.326,9.731),(-11.617,8.12),(-5.631,7.719),(-3.419,7.843),(1.277,9.617)):
         terrace_lamp(u,v,square)
@@ -2448,6 +2520,7 @@ town()
 cableway()
 jardim()
 esplanada()
+festa_de_sao_joao()
 horizon()
 group('20  •  Ribeira do Porto')
 cais_da_ribeira()

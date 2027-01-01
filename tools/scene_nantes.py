@@ -278,6 +278,7 @@ def gate_tower(side):
                   (9.662,.538,.357)],'Slate')
     panel(p,x,y,9.634,.621,.381,.074,'Lead')
     spigot(p,x,y,9.639,.649)
+    oval(p,x,y,10.217,.113,.113,.157,'Leaf gold',8)
     for s in (-1,1):
         for t in (-1,1):
             rail(p,x+s*1.342,y+t*1.316,8.011,x+s*.258,y+t*.174,9.677,.03,'Seams',5)
@@ -367,11 +368,14 @@ draw(p,'Porte • soleil et campanile')
 
 p=city_parts()
 for x,w,h in [(-.382,1.464,1.893),(.846,.706,1.347)]:
-    for j in range(15):
-        panel(p,x,-4.014+.183*j,deck-.134,w,.178,.127,'Teak')
+    # Stay on the stone landing at either end. From a low camera the
+    # threshold used to show the water between the last board and the arch.
+    panel(p,x,-2.803,deck-.188,w-.081,3.156,.102,'Oak')
+    for j in range(17):
+        panel(p,x,-4.263+.181*j,deck-.107,w,.176,.101,'Teak' if j%4 else 'Oak')
     for side in (-1,1):
         u=x+side*(w*.5-.037)
-        panel(p,u,-2.713,deck-.217,.123,2.824,.187,'Oak')
+        panel(p,u,-2.81,deck-.239,.123,3.093,.159,'Oak')
         for j in range(5):
             p.vertical(u,-4.014+.639*j,deck-.147,deck+.349,.028,'Wrought iron',n=5)
         rail(p,u,-4.079,deck+.34,u,-1.364,deck+.34,.037,'Wrought iron')
@@ -424,11 +428,14 @@ for side in (-1,1):
     for j in range(4):
         x=start+bay*(j+.5)
         panel(p,x,y,deck-.133,bay,.177,.221,'Pale stone')
-        for k in range(-8,9):
-            u=x+k*.237
-            p.vertical(u,y,deck,deck+.537,.021,'Wrought iron',n=5)
-        for h in (.137,.437,.541):
-            panel(p,x,y,deck+h,bay,.071,.051,'Wrought iron')
+        for k in range(-7,8):
+            u=x+k*.269
+            p.vertical(u,y,deck+.054,deck+.537,.026,'Wrought iron',n=5)
+        for h in (.154,.42,.535):
+            panel(p,x,y,deck+h,bay-.291,.063,.039,'Wrought iron')
+        # A stone fascia and a second, narrower drip course catch the low light.
+        panel(p,x,y+.151*side,deck-.225,bay-.296,.142,.133,'Freestone')
+        panel(p,x,y+.197*side,deck-.116,bay-.364,.138,.067,'Pale stone')
 draw(p,'Pont dormant • voussoirs',a=-pi/2)
 
 group('13  •  Le Grand Gouvernement et le Grand Logis')
@@ -581,14 +588,41 @@ def needle(p,x,y,z,h):
     p.vertical(x,y,z+.321*h,z+h,.146*h,'Tuffeau',.014*h,n=4)
 
 
+def tracery(p,x,y,z,r):
+    # The central light is a pointed window. Keep the quatrefoil inside
+    # the head, above the four smaller cusped arches.
+    for i in range(16):
+        a,b=i*pi/8,(i+1)*pi/8
+        rail(p,x+r*cos(a),y,z+r*sin(a),x+r*cos(b),y,z+r*sin(b),.021,'Lime',5)
+        r1,r2=r*(.52+.216*cos(4*a)),r*(.52+.216*cos(4*b))
+        rail(p,x+r1*cos(a),y,z+r1*sin(a),x+r2*cos(b),y,z+r2*sin(b),.016,'Tuffeau',4)
+
+
 panel(p,0,5.167,1.474,3.731,9.127,3.044,'White ashlar')
 panel(p,0,5.311,3.661,1.827,9.561,2.993,'Render')
 frieze(p,0,5.311,[(6.439,2.047,9.773),(7.344,.127,8.973)],'Grey slate')
 panel(p,0,5.241,7.316,.137,9.193,.101,'Lead')
 panel(p,0,.339,1.417,2.673,.842,5.521,'Render')
 polygon(p,[(-1.316,6.914),(1.316,6.914),(0,7.963)],-.107,.811,'Tuffeau')
-lancet(p,0,-.134,4.571,1.468,2.137,5)
-lancet(p,0,-.134,1.718,1.037,2.038,1)
+lancet(p,0,-.134,4.124,1.534,2.596,1)
+for i in (-1,0,1):
+    panel(p,i*.366,-.238,4.115,.047,.135,1.637,'Lime')
+for i in (-2,-1,0,1):
+    x=(i+.5)*.366
+    for side in (-1,1):
+        rail(p,x+.183*side,-.294,5.659,x,-.294,5.938,.023,'Lime')
+tracery(p,0,-.307,6.111,.274)
+lancet(p,0,-.134,1.653,1.141,2.184,2)
+for h in (3.942,6.899):
+    panel(p,0,-.134,h,2.543,.324,.087,'White ashlar')
+for s in (-1,1):
+    for j in range(3):
+        rail(p,s*(.637+.097*j),-.314,2.941,0,-.314,3.861+j*.126,.053,'Lime')
+    rail(p,1.336*s,-.168,6.954,0,-.168,8.028,.064,'Lime')
+    for j in range(5):
+        needle(p,s*(.234+.217*j),-.174,7.776-.173*j,.21)
+    for j in range(6):
+        panel(p,s*(.114+.196*j),-.278,3.986,.113,.076,.061,'Carved stone')
 panel(p,0,-.111,6.797,2.181,.21,.097,'Pale stone')
 p.vertical(0,0,7.711,8.257,.029,'Dark bronze',n=5)
 rail(p,-.114,0,8.111,.114,0,8.111,.031,'Dark bronze')
@@ -597,15 +631,26 @@ for s in (-1,1):
     panel(p,x,.497,1.231,1.281,1.407,6.751,'White ashlar')
     for h in (3.861,5.841,7.771):
         panel(p,x,.497,h,1.451,1.553,.131,'Lime')
+    for i in range(-3,4):
+        panel(p,x+i*.159,-.241,7.911,.099,.149,.177,'Lime')
+        panel(p,x+s*.65,.497+i*.17,7.917,.127,.097,.193,'Lime')
     for t in (-1,1):
         lancet(p,x+t*.217,-.207,6.154,.326,1.337)
         for a in (-1,1):
             X=x+a*.539
             Y=.497+t*.681
             panel(p,X,Y,1.544,.237,.263,6.467,'Tuffeau')
-            needle(p,X,Y,7.971,.541)
+            needle(p,X,Y,7.971,.657)
+            for h in (3.649,5.612,7.516):
+                panel(p,X,Y,h,.307,.325,.1,'Lime')
+            if t<0:
+                for h in (4.086,6.031):
+                    panel(p,X,Y-.123,h,.116,.143,1.362,'Carved stone')
+                    needle(p,X,Y-.151,h+1.364,.463)
     lancet(p,x,-.207,4.316,.573,1.379)
-    lancet(p,x,-.209,1.717,.761,1.614)
+    lancet(p,x,-.209,1.674,.772,1.746)
+    for a in (-1,1):
+        rail(p,x+a*.473,-.323,2.738,x,-.323,3.572,.061,'Lime')
     for j in range(6):
         y=1.931+j*1.341
         panel(p,2.007*s,y,1.473,.346,.237,3.391,'White ashlar')
@@ -627,6 +672,11 @@ for s in (-1,1):
     for i in range(6):
         lancet(p,1.297+i*1.342,0,4.857,.733,1.286,3,i in (1,3))
     eglise(p,'claire-voie',s*.919,5.334-s*5.216,s*pi/2)
+    for i in range(6):
+        p=city_parts()
+        lancet(p,0,0,2.023,.951,2.141,3,i==1 or i==4)
+        panel(p,0,-.064,1.913,1.093,.161,.109,'Lime')
+        eglise(p,'chapelles',s*1.871,2.592+i*1.341,s*pi/2)
 
 group('15  •  Rue Prémion')
 town=Random(1915)
@@ -718,7 +768,9 @@ def afloat(p,name,x,d,a,**look):
     return bd.put(p,name,x,d,quai(d),a,haze=ville.air(d),sky=.1,**look)
 
 
-afloat(tabarly(29.,5.4),'Pont Éric-Tabarly',-25.,67.5,1.)
+# Keep the two fans of cables with the far shore instead of sampling
+# dozens of subpixel steel strands separately against the sky.
+afloat(tabarly(29.,5.4),'Pont Éric-Tabarly',-25.,67.5,1.,paint=True)
 for kind,l,u,t,a in [('tug',2.1,.6,.4085,2.7),('sail',1.3,1.5,.4,.5),('sail',1.4,-2.6,.4035,2.5),
                      ('cruise',4.6,16.2,.4165,2.9),('tug',2.,-14.2,.399,2.6)]:
     afloat(bd.ship(l,kind,hull='2f4a66'),'Loire • bateaux',*ville.spot(u,t),a)
@@ -1378,15 +1430,23 @@ for i in range(7):
         rail(p,u,v,.337,u+.639,v,1.674,.069,'Teak')
         rail(p,u,v,.337,u-.637,v,1.674,.069,'Teak')
     panel(p,u,0,1.544,.179,1.433,.173,'Oak')
-panel(p,-20.312,0,1.641,13.763,1.431,.13,'Teak')
-for j in range(79):
-    panel(p,-27.073+j*.174,0,1.731,.157,1.413,.047,'Teak' if j%4 else 'Rosewood')
+# The posts carry a pair of continuous oak stringers, then pale weathered
+# boards. Chart the tops as one walk. Sampling the sides into each narrow
+# plank separately turns the sunlit crossing dark on the phone.
+for side in (-1,1):
+    panel(p,-20.312,.597*side,1.561,13.763,.194,.163,'Oak')
+    panel(p,-20.312,.698*side,1.703,13.763,.065,.074,'Teak')
+panel(p,-20.312,0,1.629,13.763,1.378,.109,'Teak')
+planks=city_parts()
+for j in range(75):
+    patch(planks,-27.096+j*.183,0,1.779,.183,1.461,'ca8953' if j%4 else 'b37043')
+draw(planks,'Allée',0,9.263)
 for s in (-1,1):
     v=s*.674
-    for j in range(21):
-        p.vertical(-27.114+j*.679,v,1.699,2.13,.024,'Wrought iron',n=5)
-    for h in (1.878,2.011,2.13):
-        panel(p,-20.427,v,h,13.694,.033,.034,'Wrought iron')
+    for j in range(19):
+        p.vertical(-27.114+j*.749,v,1.737,2.127,.03,'Wrought iron',n=6)
+    panel(p,-20.359,v,1.941,13.553,.034,.036,'Wrought iron')
+    panel(p,-20.359,v,2.121,13.553,.081,.052,'bd7045')
 draw(p,'Poterne • pont de secours',0,9.263)
 p=city_parts()
 arch(p,0,-.043,1.747,1.193,1.893,.553,'Embrasure')
@@ -1469,6 +1529,16 @@ for j,(u,v) in enumerate([(-22.736,-21.471),(-18.147,-25.374),(-15.411,-26.311),
         z=height(x,y)
         cluster(*site(x,y,z+.216),vine.uniform(.231,.391),3*(j%4))
 draw(p,'Marc-Elder • jardinières')
+# Pink, blue and ivory hydrangeas on the open banks by the postern.
+# Leave a passage through the planting for the narrow bridge.
+for bank in (-1,1):
+    for j in range(13):
+        v=vine.uniform(-12.4,7.43)
+        u=bank*vine.uniform(24.2,25.13)+.337
+        if v>5.2 and bank>0: continue
+        for k in range(4):
+            a,b=u+vine.uniform(-.22,.22),v+.51*k
+            cluster(*site(a,b,height(a,b)+.27),vine.uniform(.31,.48),3*(j%4))
 petals.flush('Crown clusters • hortensias')['breeze']=.232
 blossoms.flush('Trailing flowers')
 

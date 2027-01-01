@@ -1,6 +1,6 @@
 # Scenes: where things stand and how to go on
 
-Flux shows 347 landscapes: 326 cities, 13 energy scenes and 8 houses. A Blender script draws each of them, Cycles lights it at five times of the day, and the app shows it as a painting or as a 3D model. Start here to change a scene, add one or repair one. As of 31 December 2026.
+Flux shows 347 landscapes, including 326 cities, 13 energy scenes and 8 houses. A Blender script draws each of them, Cycles lights it at five times of the day, and the app shows it as a painting or as a 3D model. Start here to change a scene, add one or repair one. See the [1 January 2027 review of 154 scenes](log.md#154-scenes-revisited) for the latest changes and measured sizes.
 
 [What to read](#what-to-read) · [Open work](#open-work) · [Change a scene](#change-a-scene) · [Add a city](#add-a-city) · [Rules](#rules-that-are-easy-to-break) · [Known flaws](#known-flaws) · [Missing cities](#cities-that-are-not-in-the-app) · [Facts](#how-reliable-the-facts-are) · [Checks](#checks) · [Working files](#working-files)
 
@@ -14,6 +14,8 @@ Flux shows 347 landscapes: 326 cities, 13 energy scenes and 8 houses. A Blender 
 | How do cameras, light, both renderers and their files work? | [tools/HILLSIDE.md](../../tools/HILLSIDE.md) |
 | Which script checks, bakes or publishes? | [tools/studio](../../tools/studio/README.md) |
 | How do I look at scenes and follow the bakes? | [viewer/README.md](../../viewer/README.md) |
+| What was the goal of a scene, what changed and what needs a closer look? | `python tools/studio/record.py ID` combines [the per-scene notes](records.jsonl) with the latest studio change. |
+| How should I run the queue on the workstation or a MacBook? | [Scheduling and measured throughput](throughput.md) |
 | Which cities does Google Play deliver, and how? | [scenes/README.md](../../scenes/README.md) |
 
 The studio shows everything at once: `python viewer/serve.py`, then [the gallery](http://127.0.0.1:8765/) and [the status page](http://127.0.0.1:8765/status).
@@ -21,18 +23,26 @@ The studio shows everything at once: `python viewer/serve.py`, then [the gallery
 ## Open work
 
 <!-- open:start -->
-Nothing waits for a bake or a check (31 December, 04:44).
+For the current workstation run `python tools/studio/brief.py`. The queue and pending reviews are local to each checkout. For unresolved artistic notes on any machine use `python tools/studio/record.py --open`.
 <!-- open:end -->
 
 Beyond the queue, the most useful things to do are the [known flaws](#known-flaws), the [doubts in the log](log.md#doubts-that-remain) and the [missing cities](#cities-that-are-not-in-the-app).
 
 ## Change a scene
 
+Start with `python tools/studio/brief.py ID` and the [batch workflow](../../tools/studio/README.md#review-a-batch). Leave existing workers running. On Windows the measured schedules are in [throughput.md](throughput.md). On a MacBook use the ordinary worker. If a bake is still running, `python tools/studio/brief.py --next 1 ID` prints its completion or failure once, including the log path.
+
+Before publishing, run `python tools/studio/screen.py --stage ID` and `python tools/studio/compare.py ID`. Open `build/studio/compare/current/index.html` to see the old scene on the left and the candidate on the right. Inspect the flagged areas, the whole composition, all lights, and both orientations in the studio. Small differences may be intentional, especially moving water, reflections and steam. A clear report still needs visual review.
+
+Update the short record with `python tools/studio/record.py ID --intent "..." --weakness "..." --next "..."`. Keep sources and longer decisions in the city directions or the log. Clear resolved fields with empty strings and leave deliberate artistic tradeoffs recorded. Every scene can be queried, including scenes that only have a studio note so far.
+
 The commands are in [tools/studio](../../tools/studio/README.md#from-an-idea-to-the-app). In short: edit `tools/scene_ID.py`, look at it with `preview_scene.py`, check and queue it with `finish.py`, bake with `scene_queue.py run`, look at the sheets of `round.py`, publish with `release.py`. The app always holds a complete set, because a bake waits on a stage until it has been looked at.
 
 Some older scenes fail a check that is newer than they are. Run `python tools/studio/review.py ID` before the change as well. If only the same complaints are left afterwards, `python tools/studio/enqueue.py ID "What is new"` queues the scene without the checks.
 
-| What changed | What to do | Time |
+The older single-worker timings below are rough planning figures. With overlapping jobs on the Windows workstation, [the measured batches](throughput.md) delivered about 17 to 23 cities per hour before the final encoding jobs drained. A single city takes longer than the interval between completions.
+
+| What changed | What to do | Older serial runs |
 | --- | --- | --- |
 | The drawing or its light | Full bake: `python tools/studio/finish.py ID` | 11 to 18 min |
 | Only the baker, or the 3D model can gain | `python tools/scene_queue.py add ID --surfaces` | 7 to 10 min |
@@ -66,38 +76,38 @@ In the oldest scenes (alpine, city, hydro, beacon, vineyard, polder, tuscany, lo
 
 ## Known flaws
 
-None of these stands out on a phone held normally. Pixel counts refer to the 3456 px wide lossless render. "Full tilt" means the outermost tab with the phone tilted as far as it goes.
+Check the [per-scene records](records.jsonl) first. `python tools/studio/record.py --open` lists the remaining notes. The most recent full bakes of Loures, L’Hospitalet and Seixal pass all 72 edge checks each. Their repairs survive a rebuild, including the right edge at Seixal. Small differences remain in the red hotel fins, the cobbles across the water and some narrow reflections.
+
+The low sun positions listed below were revisited. Both lights now pass the framing check, including the gap between the cards in Bari and Cartagena. Use `python tools/studio/suns.py ID` after changing a skyline or camera.
+
+<details>
+<summary>Earlier review before the 31 December and 1 January revisions</summary>
+
+These are earlier measurements for comparison. Pixel counts refer to the 3456 px wide lossless render. "Full tilt" means the outermost tab with the phone tilted as far as it goes.
 
 | Scene | What can be seen | How to repair it |
 | --- | --- | --- |
-| Messina | Thin black line at the lower left | End the grid `Stretto di Messina` under the Faro headland, full bake |
 | Maastricht | 162 px black where two planks of a boat meet, 128 px of gaps | Separate the planks |
 | Salerno | 123 px of gaps at the mountains, 25 px bare at the edge | |
-| Sofia | 275 px black where a roof and its iron ridge lie in one plane. The dawn sun is hidden by Vitosha. | Lift the ridge |
 | Leiden | Dark slit at one neck gable. The towering clouds look a little like mountains at night. | |
 | Haarlem | Slits at the neck gables, fainter in Breda, Nijmegen and Groningen | |
 | Nantes | 2,156 px at the timber bridge | |
 | Miskolc | 271 px in a rowing boat | |
 | Zielona Góra | The glass of the palm house is clearer in the model than in the painting | |
-| Halle | Three wind turbines are very thin | Larger ones are prepared in the script, base `rand.crest(u)` minus .3 |
-| Arnhem | A white house stands above the church tower at full tilt | |
-| Radom | The right-hand mill is cut by the edge of the phone | |
 | Hospitalet | 402 px between slats | |
 | Turku, Geneva | Small patches that differ from the painting | |
 | Karlsruhe | On the outermost tab the fields behind the forest lie in its shade and look like a grey-blue river | Carry the fields on above the forest floor, full bake |
-| Sundsvall, Trondheim | Water under the bridge and under the landing stage is lighter than around it | |
+| Sundsvall | Water under the bridge is lighter than around it | |
 | Gdańsk | Light flecks | |
-| Amsterdam, Białystok, Bordeaux, Bydgoszcz, Cluj-Napoca, Constanța, Eindhoven, Espoo, Gelsenkirchen, Gothenburg, Katowice, Lisbon, Lublin, Mönchengladbach, Murcia, Ostrava, Plovdiv, Porto, Rotterdam, Sintra | The low sun stands behind the time card on the phone | `suns.py ID` names a free place, `skyrow.py ID --sun X Z` sets it, then a full bake |
+| Białystok, Bordeaux, Bydgoszcz, Cluj-Napoca, Constanța, Eindhoven, Espoo, Gelsenkirchen, Gothenburg, Katowice, Lisbon, Lublin, Mönchengladbach, Murcia, Ostrava, Plovdiv, Porto, Rotterdam, Sintra | The low sun stands behind the time card on the phone | `suns.py ID` names a free place, `skyrow.py ID --sun X Z` sets it, then a full bake |
 | Cartagena, Marseille | The same behind the price card. Cartagena has no free place | |
 | Bari, Barcelona, Iași, Madrid, Naples | The sun touches the edge of a card. Bari has no better place | |
-| Gijón | Half of the evening sun stands behind a hill | |
-| Athens, Belgrade, Braga, Cascais, Dortmund, Granada, Košice, Lille, Lisbon, Messina, Niš, Sabadell, Sofia, Vigo | The dawn sun stands behind hills or houses, by 60 to 100 % | It mirrors the evening sun, so moving one moves the other |
-| Brno, Amsterdam, Trondheim, Warsaw | The evening sun stands on the side where it cannot be, see [the log](log.md#wrong-directions) | Settle the bearing first, then full bake |
+| Athens, Belgrade, Braga, Cascais, Dortmund, Granada, Košice, Lille, Lisbon, Niš, Vigo | The dawn sun stands behind hills or houses, by 60 to 100 % | It mirrors the evening sun, so moving one moves the other |
 | Gaia, Würzburg, Stara Zagora | Tile ribs darker, nearest vines softer, dome greyer than painted | |
 
 Bare or black spots of less than about 200 px, only at full tilt or only when enlarged: Albacete (tent interiors by day), Almería, Angers, Annecy, Bern, Cagliari, Elche, Feira, Heidelberg, Jyväskylä, Klaipėda, Kraków, Magdeburg, Marbella, Mülheim, Nijmegen, Perugia, Pitești, Ploiești, Reggio Emilia, Santander, Seville, Solingen, Tampere, Tours, Västerås, Volos, Zaragoza, and the hydrogen, offshore, oil, gas and coal scenes.
 
-Loures and Hospitalet have a small repair in the script and in the finished model. Only the painting still shows the older state. If Seixal is baked in full again, look at the slit in its foreground, which its present model has closed by hand.
+</details>
 
 ## Cities that are not in the app
 

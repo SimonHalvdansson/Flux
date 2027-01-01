@@ -1,4 +1,4 @@
-# Work log, December 2026
+# Work log, December 2026 and January 2027
 
 Between 22 and 30 December 2026 Flux grew from 111 to 347 scenes, and most of the older ones were redrawn. This file says what happened, why things were decided the way they were, what was measured, what went wrong and how it was repaired. It is condensed from a much longer diary.
 
@@ -31,8 +31,38 @@ The app had to be complete at every moment. A scene only changed after its new v
 | 26 December | → 346 | First and second round of foregrounds finished, third begun. Work stopped at 08:41. |
 | 30 December | 347 | Work went on at 18:24. Salerno was the last new city, then no more were added. The last foregrounds were drawn and most of them published. Göttingen was finished but held back. The cities were divided into download packs, and the app learned to fetch them. |
 | 31 December | 347 | The last bakes, until a quarter to five in the morning. The two nights gave Brno and Montpellier new foregrounds, 30 cities a lower evening sun, Luxembourg closed turret tops, and 13 cities a sharper 3D model under the same picture. Everything went to GitHub. |
+| 31 December, evening | 347 | [24 scenes revisited](#24-scenes-revisited) and a smaller base app. The list of packs stayed the same. |
+| 1 January 2027 | 347 | [154 scenes revisited](#154-scenes-revisited), including the first 24. Oulu was the last to finish. The queue is empty. |
 
 At the end the app held 326 cities, 13 energy scenes and 8 houses, and nothing waited for a bake. The cities with a lower sun are Leipzig, Łódź, Münster, Antwerp, Kaunas, Vienna, Hanover, Palma, Nuremberg, The Hague, Mannheim, Augsburg, Brussels, Helsinki, Poznań, Riga, Valencia, Graz, Stuttgart, Rome, Lyon, Verona, Venice, Zagreb, Palermo, Vilnius, Toulouse, Tallinn, Bologna and Málaga.
+
+### 24 scenes revisited
+
+The gallery at the end of the first pass is in `07ca38a`. Compare the evening thumbnails first, then switch between both renderers on the phone. The thumbnail crops the upper and lower edges of the portrait.
+
+* **Energy.** Solar and biogas gained a strip of pasture between the machinery and the viewer. Look for the service boat among the turbines, the crew launch below the oil platform, the skiff below the cooling towers and the gannets over the wave machines. The mirror field and hydrogen plant have service roads with vehicles. The landscape cameras keep the mower, cleaning truck and tanker in view on wide phones. `SceneAssetsTest` checks the framing of these vehicles, the platform and launch, and the turbine blades up to 21∶9.
+* **Houses.** The town house has a florist, a cyclist and a planted footpath. A family of ducks swims past the landing of the floating house.
+* **Cities.** Amsterdam, Arnhem, Brăila, Brno, Gijón, Halle, Messina, Paris, Radom, Ravenna, Sabadell, Sofia, Trondheim and Warsaw. The scene notes in `viewer/progress.json` name the changes. Recheck the shore of Messina, the house above Arnhem and the right-hand mill in Radom at full tilt. The bright water under the landing in Trondheim showed through a narrow gap behind the boat. A timber strake and two tyre fenders now shelter it. In Sofia the remaining `blackwhy` hits are the iron crosses of the windows. The upper storey of a hipped house gave its name to the hit.
+
+In addition to the 24 new bakes, Berlin has a higher landscape frame to fit the tip of the Fernsehturm and the launch on the Spree on the same screen. Moving the view a little left kept the shaft clear of the price chart.
+
+On the last tab, `darkgap` picks out the field boundaries at the biogas farm and behind the cooling towers. The rows of hedges are part of the painting. There are still small differences between the two renderers, especially the heather on the near cliff of the oil scene and the colour of fine ironwork and foliage. Compare both at the same crop before treating a colour difference as a hole.
+
+With the same 29 scenes installed, the scene folders went from 248.44 to 223.92 MB, plus 28.22 MB for the 636 city previews. Two fresh release APKs measured 281.06 and 256.44 MB. These are decimal sizes on disk. The optional cities saved another 6.44 MB across the packs. The method and encoder settings are in [HILLSIDE.md](../../tools/HILLSIDE.md). Bake new images from Cycles, keep their original dimensions and use the optional lossless pass last.
+
+To review these changes on a phone without Play, include the 11 affected packs in a debug build. This makes a 73-scene APK. Run a normal `assembleDebug` afterwards to return to the base set.
+
+```powershell
+./gradlew.bat :app:assembleDebug '-Pscenes=bg_sofia,cz_prague,de_leipzig,es_sabadell,es_vigo,it_bologna,it_palermo,nl_arnhem,no_bergen,pl_warsaw,ro_constanta'
+```
+
+### 154 scenes revisited
+
+The final pass covers all 13 energy scenes, all 8 houses and 133 cities. Look for the dolphins in Algeciras, the glowing balloon above Vilnius and the fish lanterns over the cycle lane in Oulu. The [scene records](records.jsonl) and `python tools/studio/record.py ID` give the intent, changes and remaining issues. At full tilt small slivers remain in a few places, including Cagliari, Mülheim and Catania. Steam and reflections sometimes look softer in the model. The [queue measurements](throughput.md) cover scheduling, memory use and the MacBook settings.
+
+Compared with `07ca38a9`, the 29 installed scene folders went from 248.44 to 210.43 MB and the previews from 28.42 to 26.07 MB. The unsigned release APK went from 281.06 to 240.89 MB. The 92 optional packs saved another 83.95 MB in scene files. Of the 154 revisions, 151 got smaller. Offshore, hydrogen and nuclear grew by 1.63 MB altogether. All sizes use decimal MB.
+
+After the art changes, the 162 repacked models decoded to the same data as before lossless compression. Both APKs matched their source assets. The release bundle held all 6,274 expected scene and preview files across 93 modules, checked byte for byte.
 
 ## The list of cities
 
@@ -185,7 +215,7 @@ The first tab shows a strip of ground that is not in the picture when the phone 
 | Seen | Cause | Remedy |
 | --- | --- | --- |
 | Bare strip at the lower edge (Loures, Nijmegen, Trieste) | Ground or water ended .3 to .6 m too soon, or there was only paving, which does not count as ground | Ground and water from row 1.07. Line `CARD` of `--check`, `tools/studio/edgetest.py` |
-| A slit at the picture's side edge (Seixal, 1.5 cm) | Two house corners lie exactly on the edge | Joined in the finished model only. The next full bake can open it again |
+| A slit at the picture's side edge (Seixal, 1.5 cm) | Two house corners lie exactly on the edge | Initially joined by hand. On 1 January the rebuilt street and shore passed all 72 edge checks after a full bake. |
 | Slits beside a sunken road (Hospitalet) | The ground ends at the wall | Ground goes 5 cm under the walls |
 
 ### Ground and water
@@ -255,7 +285,7 @@ Some new views were turned while they were drawn, because the first direction hi
 * Kassel looks along 85°. Along the axis the octagon hides the cascades.
 * Rimini: the fishing quarter of San Giuliano was first planned on the wrong bank.
 
-On 30 December the scripts were searched once more for views whose sun contradicts the rule. **Brno** looks north but has its evening sun on the right. **Amsterdam** (north-east, sun on the right), **Trondheim** and **Warsaw** (south-west, sun on the left) also contradict it. Berlin's script says north-east, although the television tower stands at about 97° from the Bode Museum. Settle the bearing before you touch the light of these five.
+The 30 December survey found four more reversed sunsets. On 31 December the evening sun moved to the left in north-facing **Brno** and north-east-facing **Amsterdam**, and to the right in **Trondheim** and **Warsaw**, which look south-west. Check the bearing before moving the light in **Berlin**. Its script says north-east, although the television tower stands at about 97° from the Bode Museum.
 
 ## Corrections after the research
 

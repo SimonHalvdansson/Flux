@@ -333,7 +333,8 @@ def rau():
     """The river upstream of the lake, a bright ribbon that leads to the mountains. Its far end belongs to the painted distance."""
     for name,mat,ds in (('Lacul Argeș • râul','Fjord',np.arange(18.7,65.9,.9)), ('Valley • Argeș',bd._wet(oras.haze,oras.sky),np.arange(65.5,84.,.9))):
         a, b = (np.interp(ds,q.p[::-1,1],q.p[::-1,0]) for q in (MAL,DINCOLO))
-        vs = [(x+f*(y-x)+e*oras.size(d),d,oras.base(d)+APA*oras.size(d)) for x,y,d in zip(a,b,ds) for f,e in ((0.,-.5),(0.,0.),(.5,0.),(1.,0.),(1.,.5))]
+        # The narrow upstream ribbon tucks under the bank past the church.
+        vs = [(x+f*(y-x)+e*oras.size(d),d,oras.base(d)+APA*oras.size(d)) for x,y,d in zip(a,b,ds) for f,e in ((0.,-1.28),(0.,0.),(.5,0.),(1.,0.),(1.,.82))]
         mesh(name,[xyz(*map(float,v)) for v in vs],[(5*i+j,5*i+j+1,5*i+j+6,5*i+j+5) for i in range(len(ds)-1) for j in range(4)],mat,True)
 
 
@@ -1180,6 +1181,30 @@ def masina(q, u, v, z, a, culoare, k=1.):
         c.block(-2.,f*.6,.76,.06,.24,.2,'Haină roșu')
 
 
+luminos('Lalea coral','ff3658','dc274e',day=0.,evening=.24,dusk=1.5,night=2.,dawn=.55)
+luminos('Lalea aurie','ffa327','ffab2d',day=0.,evening=.28,dusk=1.6,night=2.1,dawn=.65)
+surface('Tijă de cupru','367e6f',.46,.25)
+
+
+def lampa_lalea(q, x, d, z, k, m):
+    """Tulip festival lamps. Six folded glass petals around a bright centre."""
+    f = Loc(q,x,d,z,0.,k)
+    f.vertical(0.,0.,0.,.68,.035,'Tijă de cupru',.024,6)
+    for s in (-1,1):
+        p = (s*.22,.03*s,.35+s*.06)
+        f.face([(0,0,.15),p,(s*.36,.05*s,.66+s*.08),(.11*s,0,.44)],'Tijă de cupru')
+    rotund(f,0.,0.,[(.61,.025),(.74,.16),(.915,.115),(.97,.01)],'Lampă',6)
+    for j in range(6):
+        a = j*tau/6
+        def p(r,t,h):
+            return (r*cos(a+t),r*sin(a+t),h)
+        lo, hi = p(.05,0,.61), p(.191,0,1.13-.06*(j%2))
+        for s in (-1,1):
+            rim = p(.23,s*pi/6,.914)
+            f.face([lo,p(.23,0,.805),rim,p(.168,s*pi/6,.72)][::s],m)
+            f.face([p(.23,0,.805),hi,rim][::s],m)
+
+
 def podul():
     """The long road bridge: a deck of concrete beams on eight pairs of columns."""
     b = city_parts()
@@ -1213,6 +1238,11 @@ def podul():
         q.vertical(u,v,Z+.05,Z+1.02,.016,'Oțel',.011,5)
         q.tube((u,v,Z+1.),(u,.45*v,Z+1.06),.01,'Oțel',n=4)
         q.block(u,.4*v,Z+1.05,.05,.13,.03,'Lampă')
+    for i in range(1,n):
+        u = i*L/n
+        lampa_lalea(q,u,-.68,Z+.1,.75,'Lalea coral' if i%2 else 'Lalea aurie')
+        q.block(u,-.491,Z-.18,.43,.146,.065,'Lampă')
+        lumini.append(('Reflexie',q.punct(u,-.604,Z-.31),4.,.08,'ffa575'))
     for u,v,c in ((1.1,-.22,0),(3.2,-.22,1),(4.1,.22,2),(6.4,-.22,3),(7.6,.22,4),(9.4,.22,0),(10.2,-.22,5),(12.6,-.22,2),(12.9,.22,7)):
         masina(q,u,v,Z+.075,0. if v < 0 else pi,VOPSEA[c],.158)
     gata(b,'Podul peste lac')
@@ -1600,6 +1630,12 @@ def fanfara(x, d, k):
     for i in range(20):
         c.face([(-5.9+.59*i,-2.82,.02),(-5.9+.59*(i+1),-2.82,.02),(-5.9+.59*(i+1),-2.82,.58),(-5.9+.59*i,-2.82,.58)],'Pânză '+('roșu' if i%2 else 'alb'))
     c.block(6.2,.4,.2,.7,1.4,.4,'Lemn')
+    for s in (-1,1):
+        lampa_lalea(c,5.34*s,1.9,.64,3.52,'Lalea coral')
+        lampa_lalea(c,5.52*s,-1.46,.64,2.18,'Lalea aurie')
+        lumini.append(('Scenă',c.punct(4.2*s,-1.5,2.85),9.,.16,'ffd79a'))
+    for j in range(21):
+        c.block(-5.8+.58*j,-2.86,.54,.092,.084,.092,'Lampă')
     U, G = 'Haină bleumarin', 'Aur'
     def muzicant(u, v, ce, spre=-pi/2, w=.65):
         q = Loc(c,u,v,w,spre)
@@ -1658,6 +1694,7 @@ def taraba(x, d, turn, a, e, k=1.):
         u, c = -w/2+i*r, 'Pânză '+(a if i%2 else e)
         q.face([(u,-l/2-.25,2.12),(u+r,-l/2-.25,2.12),(u+r,l/2,2.8),(u,l/2,2.8)],c)
         q.face([(u,-l/2-.26,1.86),(u+r/2,-l/2-.26,1.78),(u+r,-l/2-.26,1.86),(u+r,-l/2-.26,2.13),(u,-l/2-.26,2.13)],c)
+        rotund(q,u+r/2,-l/2-.28,[(1.65,.025),(1.704,.066),(1.79,.032)],'Lampă',6)
     for s,u in ((-1,-w/2-.012),(1,w/2+.012)):
         f = [(u,-l/2-.25,1.9),(u,l/2,2.6),(u,l/2,2.8),(u,-l/2-.25,2.12)]
         q.face(f if s > 0 else f[::-1],'Pânză '+a)
@@ -1669,7 +1706,7 @@ def taraba(x, d, turn, a, e, k=1.):
             buchet(q,u,v,h+.2,11,.26,.24,numar[tuple(CULORI)[(i+int(v < -.6)*2+int(3*x))%6]])
     cineva(*q.punct(zar.uniform(-.8,.8),.35)[:2],turn-pi/2,maini=((.4,-.2,1.05),(.4,.2,1.05)))
     if d > -7.:
-        lumini.append(('Tarabă',q.punct(0,-.2,1.95),9.,.1,'ffb765'))
+        lumini.append(('Tarabă',q.punct(0,-1.29,1.57),8.,.12,'ffc97e'))
     return q
 
 

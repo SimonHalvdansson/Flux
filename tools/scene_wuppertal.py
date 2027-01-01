@@ -611,6 +611,48 @@ def wupper():
     grid_mesh('Wupper',514,102,ripple,'Fjord')
 
 
+def tuffi():
+    """A little sandstone elephant in the current below the suspension
+    railway. Place the stone between the piers in the view from the park."""
+    surface('Tuffi • sandstone','c6ad91',.79,texture=('837566',(4.,4.,7.),.021))
+    surface('Tuffi • ochre','a88b6f',.81,texture=('735c48',(4.,4.,6.),.017))
+    surface('Kehrwasser','bddad4',.39)
+    stone,shadow = 'Tuffi • sandstone','Tuffi • ochre'
+    f = along(-3.51,.94,angle=16.,name='Wupper • Tuffistein')
+    f.lump(.0,.0,.002,1.93,1.012,.22,'Waterline',n=14,bands=4)
+    f.lump(-.27,.0,.917,1.28,.787,.936,stone,n=14,bands=8)
+    f.lump(.847,.0,1.41,.782,.698,.809,stone,n=14,bands=8)
+    for s in (-1,1):
+        # Wide feet, carved ears with a fold at the rim, recessed eyes.
+        for x in (-.98,.627):
+            f.tube((x,s*.431,.027),(x+.036,s*.388,1.021),.326,stone,.377,n=9)
+            f.lump(x+.041,s*.434,.133,.349,.368,.213,shadow,n=9,bands=4)
+        f.lump(.577,s*.61,1.377,.478,.242,.566,shadow,n=10,bands=6)
+        f.lump(.642,s*.654,1.431,.426,.238,.497,stone,n=10,bands=6)
+        f.lump(1.323,s*.523,1.58,.077,.041,.07,'Bronze',n=7,bands=4)
+        f.line([(1.21,s*.523,1.687),(1.314,s*.498,1.722),(1.411,s*.417,1.69)],.048,stone,n=5)
+    trunk = [(1.317,.0,1.344,.328),(1.471,.0,.972,.256),(1.567,-.017,.683,.202),
+             (1.789,-.051,.583,.171),(2.018,-.058,.728,.141),(2.103,-.067,1.019,.126)]
+    for p,q in zip(trunk,trunk[1:]):
+        f.tube(p[:3],q[:3],p[3],stone,q[3],n=9)
+        f.lump(*p[:3],p[3],p[3],p[3],stone,n=9,bands=5)
+    f.line([(-1.167,.0,1.368),(-1.58,-.217,.943),(-1.663,-.297,.533)],.072,stone,n=6)
+    # Current split at the stone and short white crescents downstream.
+    r = Random(1950)
+    for i in range(41):
+        side = r.choice((-1,1))
+        a = r.uniform(-2.35,1.971)
+        w = r.uniform(.19,1.08)
+        radius = r.uniform(.85,1.51)
+        points = []
+        for j in range(7):
+            x = a+w*j/6
+            d = side*(radius+.124*sin(x*2.+radius)-.337*max(.0,x-1.)**2)
+            points.append((x,d,.014+.012*cos(j*.7)))
+        f.line(points,r.uniform(.009,.027),'Kehrwasser',n=3)
+    f.light('Tuffi • Strahler',(1.383,-2.813,1.793),26.41,.637,'ffcc89',(.3,.0,1.11))
+
+
 def bank_point(t,n,z):
     x,d,_ = centerline(t,n)
     return x,d,z
@@ -771,6 +813,16 @@ def opernhaus():
         if i%2:
             p.light('Foyer wall',(.0,-1.117,5.616),11.724,.947,'ffbe5d',(.0,.0,8.197))
     opera_sign(c.child(z=10.257))
+    # Crimson theatre banners on the outer columns of the round foyer.
+    for i in (-4,-3,3,4):
+        p = spoke(c,5.51,(i+.5)*.247)
+        p.tube((-.57,.0,9.36),(.57,.0,9.36),.045,'Gilt',n=6)
+        for j in range(10):
+            def tab(u,t):
+                return (u+.11*t,.061*sin(6.*u+t*8.)-.14*t,9.33-3.58*t+.39*t*abs(u))
+            p.face([tab(-.455,j/10),tab(.455,j/10),tab(.455,(j+1)/10),tab(-.455,(j+1)/10)],
+                   'Gilt' if j in (1,8) else 'Wine enamel')
+        p.light('Opernfahne',(.0,-1.374,8.411),4.91,.31,'ffda97',(.0,.0,7.331))
     for i in (-1,0,1):
         q = spoke(c,5.517,i*.371,10.517)
         q.light('Foyer • Gesims',(.0,-2.117,-.461),17.797,.711,'ffd794',(.0,.0,.0))
@@ -1652,6 +1704,7 @@ railway()
 kaiserwagen()
 group('20  •  Die Wupper')
 wupper()
+tuffi()
 apron()
 group('30  •  Engelsgarten')
 opernhaus()

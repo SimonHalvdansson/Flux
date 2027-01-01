@@ -89,6 +89,7 @@ leuchten('Saalfenster','ffc680','6f7f86',day=.06,evening=.75,dusk=1.25,night=1.3
 leuchten('Kirchenfenster','ffb260','59626b',day=.02,evening=.3,dusk=.7,night=.85,dawn=.3)
 leuchten('Laterne','ffe0a6','f4efe2',day=0.,evening=.7,dusk=2.4,night=3.4,dawn=.6)
 leuchten('Signal rot','ff5a45','c0392b',day=.4,evening=1.2,dusk=2.4,night=3.,dawn=1.2)
+leuchten('Emaille','fff0cd','fdfbf3',day=.02,evening=.24,dusk=.85,night=1.37,dawn=.52)
 scheiben = ('cool','smoke','honey','cool','curtain','cool','amber','smoke','cool','honey','cool','amber')
 kleidung = ('c9503f','f1e6d2','3f6a8f','e2ad55','5e7f63','8d5f86','d98a70','eff0ea','39506a','b7c3b0')
 haare = ('49342a','322a23','c9a279')
@@ -402,6 +403,12 @@ def schaum(x, d):
     return f
 
 
+# The far street drops away behind the bedroom windows between two
+# blocks. Continue the road bed below their staggered foundations.
+from city_details import ground_patch
+ground_patch('Asphalt',(.27,3.31),(30.,37.5),boden,cells=(5,11),below=.16)
+
+
 def welle(x, d):
     h = np.sin(.7*x+.9*d)+.6*np.sin(.35*x-1.1*d)
     return .009*np.cos(1.3*x-1.1*d+h)+.005*np.sin(2.9*x+2.3*d+.8*h)+.004*np.sin(2.3*x-6.2*d)
@@ -657,15 +664,27 @@ def blumenuhr(p, x, d, r=1.4, neigt=radians(34)):
             for _ in range((5,2,1,5,3)[k]):
                 s, w = sqrt(beete.uniform(b*b,a*a)), tau*(i+beete.random())/n
                 bluete(xyz(*P(w,s,.005)),.035,{'Blüte f2c230':1,'Blüte d63a2c':0,'Blüte fbf3e6':2,'Blüte 5b7f38':5,'Blüte 8a4fa3':3,'Blüte e8892f':6}[farbe(i,k)],.05)
-    for stunde,lang,breit in ((10+1/6,.5*r,.075),(2.,.74*r,.055)):
+    # Porcelain hour markers stand above the petals. Each quarter gets
+    # a broad gold lozenge, the other eight a short ivory baton.
+    for i in range(12):
+        a = pi/2-tau*i/12
+        if i%3 == 0:
+            pts = ((a,.768*r),(a+.077,.864*r),(a,.956*r),(a-.077,.864*r))
+            rings(p,[[P(t,s,h) for t,s in pts] for h in (.035,.065)],'Gold')
+            p.tube(P(a,.869*r,.067),P(a,.869*r,.086),.051,'Laterne',n=8)
+        else:
+            p.tube(P(a,.809*r,.068),P(a,.921*r,.068),.031,'Emaille',n=6)
+    for stunde,lang,breit,h in ((10+1/6,.5*r,.075,.077),(2.,.74*r,.055,.126)):
         a = pi/2-tau*stunde/12
         e, f = (cos(a),sin(a)), (-sin(a),cos(a))
         def Q(s, t, h):
             u, v = e[0]*s+f[0]*t, e[1]*s+f[1]*t
             return P(atan2(v,u),hypot(u,v),h)
         eck = ((-.12*r,-breit),(lang,-.45*breit),(lang,.45*breit),(-.12*r,breit))
-        rings(p,[[Q(s,t,.075) for s,t in eck],[Q(s,t,.115) for s,t in eck]],'Weiß')
-    rings(p,[[P(tau*i/10,.07*r,h) for i in range(10)] for h in (.07,.14)],'Gold')
+        rings(p,[[Q(s,t,h) for s,t in eck],[Q(s,t,h+.044) for s,t in eck]],'Emaille')
+    rings(p,[[P(tau*i/10,.07*r,h) for i in range(10)] for h in (.07,.19)],'Gold')
+    for s in (-1,1):
+        lamp('Uhr',xyz(*P(pi+.5 if s < 0 else -.5,1.6*r,1.3)),6.6,.32,'ffe3ba',xyz(x,d,z0)).visible_glossy = False
 
 
 blumenuhr(p,*UHR)
@@ -1265,7 +1284,11 @@ def luftschiff(q, l=3.2):
             f = [ecke(-.47,.05,o),(ecke(-.3,.11,o)),ecke(-.36,.2,o),ecke(-.47,.2,o)]
             q.face(f[::1 if o < 0 else -1],'Schiffsblau')
     q.block(.08*l,0,-.165*l,.2*l,.07*l,.055*l,'Hülle')
-    q.block(.08*l,0,-.16*l,.17*l,.073*l,.026*l,'cool')
+    q.block(.08*l,0,-.16*l,.17*l,.073*l,.026*l,'Saalfenster')
+    for u in range(4):
+        q.block((.024+.037*u)*l,0,-.165*l,.007*l,.078*l,.039*l,'Schiffsblau')
+    q.vertical(-.37*l,0.,.071*l,.099*l,.012*l,'Signal rot',n=6)
+    q.tube((.49*l,0.,0.),(.516*l,0.,0.),.011*l,'Emaille',n=6)
     for s in (-1,1):
         q.tube((.03*l,s*.07*l,-.13*l),(.09*l,s*.07*l,-.13*l),.018*l,'Zink',n=7)
 
@@ -1648,9 +1671,21 @@ KAI = atan2(-2.6,3.6)                               # the landing stage lies alo
 dampfer(Teil(p,-2.95,-17.15,OBER,KAI+pi),5.8,1.14,9,False)
 q = Teil(w_,-2.32,-16.27,OBER,KAI)
 q.block(0,0,.08,4.4,.5,.2,'Steg')
+wartende = Teil(p,-2.32,-16.27,OBER,KAI)
+for i,u in enumerate((-1.89,-1.56,-1.06,-.86,-.38,.06,.49,.77,1.39,1.74)):
+    v, h = .077*(-1)**i,.269 if i in (1,3,6) else .362
+    wartende.tube((u,v,.18),(u,v,.18+.43*h),.031,'Schiffsblau',n=5)
+    wartende.tube((u,v,.18+.42*h),(u,v,.18+.8*h),.053,kleidung[i],.042,n=6)
+    wartende.vertical(u,v,.18+.8*h,.18+.97*h,.033,'d9a27c',n=6)
+    wartende.vertical(u,v,.18+.93*h,.18+1.04*h,.041,haare[i%len(haare)],.025,n=6)
+    if i in (0,4,8):
+        wartende.block(u+.082,v,.241,.087,.069,.124,'Tuch gelb')
 for u in (-2.1,-.7,.7,2.1):
     p.vertical(*q.punkt(u,-.2)[:2],OBER-.6,OBER+.75,.05,'Holz',n=8)
     p.vertical(*q.punkt(u,-.2)[:2],OBER+.74,OBER+.79,.06,'Weiß',n=8)
+    wartende.vertical(u,-.2,.788,.894,.041,'Laterne',n=7)
+    wartende.vertical(u,-.2,.894,.94,.069,'Schiffsblau',.022,n=7)
+    lichter.append((q.punkt(u,-.055,.82),1.15))
 for u in (-1.2,1.1):
     a_, b_ = q.punkt(u,.22,.19), q.punkt(u,1.02,INSEL-OBER+.07)
     e = cos(KAI)*.2, sin(KAI)*.2

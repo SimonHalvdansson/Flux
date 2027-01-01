@@ -716,6 +716,13 @@ grit.flush('Shale chips')
 group('21  •  Bog cotton and gold moor grass')
 grass = Batch([foliage('Bent grass '+h,h) for h in
                ('423d20','686527','867231','a08541','b4904a','b7a15c','dbb873','efd592','eadbb1')])
+# The high bank falls away to open water. Keep the heather and bent
+# grass here in the far foliage layer so their tips can break its edge.
+rim_grass = Batch(grass.palette)
+
+
+def rim(x,d):
+    return d>12.15 and abs(x)>7.1
 
 
 def on_moor(x,d,clearance=0):
@@ -741,7 +748,7 @@ def random_ground():
     return rand(lower,upper),d
 
 
-def bristle(p,h,n,r,seed=False):
+def bristle(p,h,n,r,seed=False,*,blades=grass):
     lean = xyz(.133+.191*cos(.35*p.x+.728*p.y),-.083,0)*h
     for i in range(n):
         a = 2.399*i+rand(-.318,.318)
@@ -753,14 +760,14 @@ def bristle(p,h,n,r,seed=False):
         bend = root+lean*.341+side*(r*f*.24)+up*height
         w = xyz(-sin(a),cos(a),.128)*rand(.009,.022)
         shade = choose([0,1,1,2,2,3,3,4,5,6])
-        grass.arch(root,bend,tip,w,shade)
+        blades.arch(root,bend,tip,w,shade)
     if seed:
         for j in range(3):
             a = j*2.4+rand(-.4,.4)
             tip = p+lean*1.84+xyz(cos(a)*r*.844,sin(a)*r*.844,h*rand(1.039,1.457))
             w = xyz(.004,0,.004)
-            grass.face([p-w,p+w,tip+w,tip-w],choose([3,4,5]))
-            grass.leaf(tip,tip+up*.076+lean*.461,.017,a,choose([6,6,7,8]))
+            blades.face([p-w,p+w,tip+w,tip-w],choose([3,4,5]))
+            blades.leaf(tip,tip+up*.076+lean*.461,.017,a,choose([6,6,7,8]))
 
 
 for i in range(148672):
@@ -770,8 +777,9 @@ for i in range(148672):
     a = rand(0,2*pi)
     p = xyz(x,d,land(x,d)-.033)
     h = rand(.12,.245)*(.982+.27*sin(.682*x-.712*d))
-    grass.leaf(p,p+xyz(.127*cos(a)+.038,.121*sin(a),h),rand(.017,.036),a-yaw+pi/2,
-               choose([0,0,1,1,2,2,3,4,5,6]),.044)
+    blades = rim_grass if rim(x,d) else grass
+    blades.leaf(p,p+xyz(.127*cos(a)+.038,.121*sin(a),h),rand(.017,.036),a-yaw+pi/2,
+                choose([0,0,1,1,2,2,3,4,5,6]),.044)
     if len(grass.vs)>183000:
         grass.flush('Ground cover')
 grass.flush('Ground cover')
@@ -780,7 +788,8 @@ for i in range(5132):
     if not on_moor(x,d):
         continue
     h = (.276+.063*sin(x*2.34-.812*d)+.052*cos(.562*d+1.223*x))*rand(.818,1.428)
-    bristle(xyz(x,d,land(x,d)-.031),h,int(rand(14,25)),h*1.157,i%7==0)
+    bristle(xyz(x,d,land(x,d)-.031),h,int(rand(14,25)),h*1.157,i%7==0,
+            blades=rim_grass if rim(x,d) else grass)
     if len(grass.vs)>163000:
         grass.flush('Ornamental grasses')
 for i in range(766):
@@ -795,6 +804,7 @@ for i in range(759):
     if z>level+.146:
         bristle(xyz(x,d,z-.056),rand(.171,.449),12,rand(.269,.669),i%11==0)
 grass.flush('Ornamental grasses • far shore')
+rim_grass.flush('Wind • Coastal foliage • bent grass')
 
 
 group('22  •  Bell heather and autumn bracken')
@@ -805,10 +815,14 @@ fern = Batch([foliage('Bracken '+h,h) for h in
               ('60391f','a04e23','ba662b','ce7a39','917331','a68d43')])
 
 
+rim_heath = Batch(heath.palette)
+
+
 def bell_heather(x,d,r,h,tone):
     # Tight hemispherical shrubs. The canopy below the flowering shoots is
     # dark and fairly continuous, with the length of each spike falling off
     # towards the edges. Small colonies share a dominant flower colour.
+    sprigs = rim_heath if rim(x,d) else heath
     p = xyz(x,d,land(x,d)-.052)
     # The exposed heather leans along the slope, with low, ragged edges
     # and a taller lee side. Keep its roots clear of the gravel.
@@ -841,22 +855,22 @@ def bell_heather(x,d,r,h,tone):
             a = j*2*pi/7
             ribs.append(center+(side*cos(a)+perp*sin(a))*(r*rand(.264,.486))+up*h*rand(.189,.413))
         for j in range(7):
-            heath.face([ribs[j-1],ribs[j],top],choose((0,1,1,2,3,5)))
-            heath.face([ribs[j],ribs[j-1],center-up*.069],0)
+            sprigs.face([ribs[j-1],ribs[j],top],choose((0,1,1,2,3,5)))
+            sprigs.face([ribs[j],ribs[j-1],center-up*.069],0)
     for j in range(117):
         a = j*2.399
         v = lobe(a)
         f = sqrt(rand(.032,1.272))
         root = p+v*(r*f*.774)
         tip = p+v*(r*f*1.099)+up*(h*rand(.84,1.217)*(1.132-.549*f*f+.089*sin(3*a+phase)))
-        heath.leaf(root,tip,.051,a,choose([1,1,2,3,4,5]),.063)
+        sprigs.leaf(root,tip,.051,a,choose([1,1,2,3,4,5]),.063)
         if j%4:
             spike = tip-root
             q = tip+spike*rand(.102,.352)
             idx = choose((tone,tone,tone,5,6,7,8,11,12))
-            heath.leaf(tip-spike*.26,q,.028,a+1.476,idx,.008)
+            sprigs.leaf(tip-spike*.26,q,.028,a+1.476,idx,.008)
             if j%3==0:
-                heath.leaf(tip,q+v*.049,.022,a+.178,choose([8,9,10]),.011)
+                sprigs.leaf(tip,q+v*.049,.022,a+.178,choose([8,9,10]),.011)
 
 
 def bracken(x,d,scale):
@@ -902,6 +916,7 @@ for x,d,r in ((-5.611,-10.26,.72),(-4.527,-10.95,.63),(-4.396,-10.26,.39),
               (.363,-42.741,.629),(1.418,-44.691,.63),(1.955,-43.793,.617)):
     bell_heather(x,d,r,.88*r,choose([6,7,8,9,11]))
 heath.flush('Heather')
+rim_heath.flush('Wind • Coastal foliage • bell heather')
 for i in range(284):
     x,d = random_ground()
     if on_moor(x,d,.592):
@@ -1113,6 +1128,134 @@ def stag(x,d,turn):
 
 
 stag(10.661,12.147,17.6)
+
+
+def garden_dyke():
+    """A croft boundary of rough local stone, with upright coping and a timber gate."""
+    group('26  •  Down to the gate')
+    pick=Random(722)
+    f=Frame('Croft • drystone dyke')
+    surface('Gneiss','928c84',.83,texture=('555051',(7,9,19),.037))
+    surface('Slate grey','757a7a',.83,texture=('454646',(6,9,17),.032))
+    surface('Lichen stone','ab9f79',.86,texture=('7a785a',(8,11,8),.036))
+    stone=('Scree','Gneiss','Slate grey','Soapstone','Gneiss','Lichen stone')
+    d0=-11.63
+    x0=way(d0)
+    def course(x):
+        t=x-x0
+        return d0+.212*t+.51*sin(t*.21)-.018*t*t
+    def point(x,offset,height):
+        d=course(x)
+        return x,d+offset,land(x,d)+height
+
+    # Each end dies into a bank of bracken. Vary the joints from course
+    # to course. The short capstones bind across the full thickness.
+    for side in (-1,1):
+        for row in range(5):
+            head=row==4
+            t=.934
+            while t<17.5:
+                w=pick.uniform(.14,.25) if head else pick.uniform(.29,.68)
+                middle=t+w*.5
+                x=x0+side*middle
+                scale=1-.64*ease((t-10.35)/6.41)
+                z=.18*row*scale
+                base=z-(.17 if row==0 else .022)
+                top=z+pick.uniform(.141,.264)*scale if head else z+.18*scale
+                half=.224 if head else .291-.021*row
+                radius=half*pick.uniform(.9,1.1)
+                size=w*.509
+                outline=[(-.76,-1),(.83,-1),(1,-.61),(1,.74),(.57,1),
+                         (-.64,1),(-1,.68),(-1,-.78)]
+                verts=[]
+                for h,shrink in ((base,1),(top,.74 if head else .984)):
+                    for u,v in outline:
+                        verts.append(point(x+size*u*shrink+pick.uniform(-.019,.019),
+                                           radius*v*shrink,h+pick.uniform(-.028,.028)))
+                faces=[(i,(i+1)%8,(i+1)%8+8,i+8) for i in range(8)]
+                f.shape(verts,faces+[tuple(range(8,16))],pick.choice(stone))
+                t+=w
+        for _ in range(23):
+            x=x0+side*pick.uniform(1.21,12.84)
+            f.lump(*point(x,-.275,.033),.19,.157,.119,pick.choice(stone),pick,n=6,bands=3)
+    for side in (-1,1):
+        p=Frame('Croft • gateposts',*point(x0+side*.857,0,0),17.)
+        p.box(0,0,.554,.198,.191,1.44,'Sage')
+        p.box(0,0,1.24,.223,.218,.078,'Sage edge')
+        if side==1:
+            p.tube((0,0,1.257),(0,0,1.317),.117,iron,n=8)
+            p.tube((0,0,1.312),(0,0,1.573),.091,'Lamp glass',.118,8)
+            p.tube((0,0,1.569),(0,0,1.687),.169,iron,.037,8)
+            for j in range(4):
+                a=j*pi/2
+                p.tube((.094*cos(a),.094*sin(a),1.297),(.13*cos(a),.13*sin(a),1.573),.013,iron)
+            p.light('Gate light',(0,-.186,1.435),26,.28,'ffc275')
+            p.light('Threshold',(-.206,0,1.384),23,.324,'ffd7a6',(-.83,0,.02))
+            p.light('Pool on the path',(-.116,-.17,1.449),26,.39,'ffc387',(-1.745,-2.373,.23))
+        else:
+            p.box(0,-.23,.876,.41,.32,.437,'9d3023')
+            p.box(0,-.237,1.12,.451,.381,.07,'b94526')
+            p.box(0,-.402,.972,.29,.021,.052,iron)
+            p.box(0,-.402,.809,.14,.027,.09,'Oatmeal linen')
+
+    # The gate swings in towards the left side of the garden path. Put
+    # the hinges on the post rather than floating the gate over the dyke.
+    gate=Frame('Croft • gate',*point(x0-.762,-.014,0),64.)
+    for u in (.045,1.487):
+        gate.box(u,0,.622,.093,.081,1.017,'Sage')
+    for z in (.226,.538,.947):
+        gate.box(.765,0,z,1.496,.07,.093,'Sage edge')
+    for i in range(1,8):
+        gate.box(.191*i,.016,.603,.052,.041,.778,'Sage')
+    gate.beam((.074,-.046,.206),(1.422,-.046,.94),.095,.045,'Sage')
+    for z in (.213,.941):
+        gate.box(.147,-.052,z,.369,.042,.068,iron)
+        gate.tube((-.029,-.048,z-.084),(-.029,-.048,z+.084),.032,iron)
+    gate.box(1.501,-.042,.824,.157,.069,.064,'Aged brass')
+    finish()
+
+
+def sheepdog(d):
+    """Black and white collie at the bend, with a raised white-tipped tail."""
+    dark,white,tan='24222c','fff0d5','b16e38'
+    x=way(d)+.123
+    p=Frame('Croft • collie',x,d,land(x,d)+.035,-38)
+    p.x*=1.1
+    p.d*=1.1
+    p.z*=1.1
+    p.lump(-.03,0,.473,.417,.159,.202,dark,n=11,bands=6)
+    p.lump(.218,0,.493,.172,.176,.237,white,n=10,bands=5)
+    p.tube((.221,0,.532),(.318,0,.727),.167,white,.129,9)
+    p.tube((.282,0,.644),(.303,0,.689),.153,'bc3323',.147,10)
+    p.lump(.409,-.05,.59,.026,.023,.039,'Aged brass')
+    head=p.child(.343,0,.791,-28)
+    head.lump(0,0,0,.168,.151,.159,dark,n=10,bands=6)
+    head.lump(.094,0,.021,.085,.048,.125,white)
+    head.lump(.16,0,-.068,.148,.092,.084,white,n=9,bands=4)
+    head.lump(.272,0,-.04,.057,.062,.043,'211e1c')
+    head.lump(.192,0,-.146,.05,.053,.041,'e37668')
+    for s in (-1,1):
+        head.tube((-.04,s*.093,.071),(-.111,s*.15,.255),.088,dark,.012,6)
+        head.lump(.102,.108*s,.039,.029,.021,.024,tan)
+        head.lump(.13,.098*s,.016,.021,.025,.025,'191512')
+        for back in (True,False):
+            u=-.302 if back else .246
+            step=.089*s*(-1 if back else 1)
+            knee=(u+(.042 if back else -.023),.093*s,.263)
+            heel=(u+step*.82,.095*s,.118)
+            p.tube((u,s*.092,.481),knee,.092,dark if back else white,.06,7)
+            p.tube(knee,heel,.06,dark if back else white,.038,7)
+            p.tube(heel,(u+step,s*.097,.042),.043,white,.032,6)
+            p.lump(u+step+.027,s*.097,.044,.087,.047,.055,white)
+    for a,b,r,q,c in [((-.341,0,.524),(-.597,.076,.44),.071,.102,dark),
+                      ((-.597,.076,.44),(-.839,.09,.633),.102,.085,dark),
+                      ((-.839,.09,.633),(-.961,.07,.819),.085,.019,white)]:
+        p.tube(a,b,r,c,q,8)
+    finish()
+
+
+garden_dyke()
+sheepdog(-14.63)
 
 
 # --- The far side of the loch ----------------------------------------------------------------

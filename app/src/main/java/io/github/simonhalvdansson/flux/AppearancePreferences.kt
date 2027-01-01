@@ -52,14 +52,14 @@ object AppearancePreferences {
         ),
         OIL(
             "oil", R.string.scene_oil, hasWater = true,
-            landscapeBias = .135f, portraitBias = -.25f, landscapeShift = -.05f,
+            landscapeBias = .10f, portraitBias = -.132f, landscapeShift = -.05f,
         ),
         OFFSHORE(
             "offshore", R.string.scene_offshore, hasWater = true,
-            landscapeBias = .12f, portraitBias = -.17f, landscapeShift = -.015f,
+            landscapeBias = .25f, portraitBias = -.17f, landscapeShift = -.015f,
         ),
         NUCLEAR("nuclear", R.string.scene_nuclear, hasWater = true, landscapeBias = .08f, portraitBias = -.21f),
-        SOLAR("solar", R.string.scene_solar, landscapeBias = .1f, portraitBias = -.45f, landscapeShift = -.025f),
+        SOLAR("solar", R.string.scene_solar, landscapeBias = -.10f, portraitBias = -.45f, landscapeShift = -.025f),
         COAL(
             "coal", R.string.scene_coal, hasWater = true,
             landscapeBias = .2f, portraitBias = .03f, landscapeShift = -.055f,
@@ -72,14 +72,14 @@ object AppearancePreferences {
             "geothermal", R.string.scene_geothermal,
             landscapeBias = .32f, portraitBias = .17f, landscapeShift = -.055f,
         ),
-        CSP("csp", R.string.scene_csp, landscapeBias = .14f, portraitBias = 0f),
+        CSP("csp", R.string.scene_csp, landscapeBias = .06f, portraitBias = 0f),
         BIOGAS(
             "biogas", R.string.scene_biogas,
             landscapeBias = -.085f, portraitBias = -.6f, landscapeShift = -.015f,
         ),
         HYDROGEN(
             "hydrogen", R.string.scene_hydrogen, hasWater = true,
-            portraitBias = -.22f, landscapeShift = -.06f,
+            landscapeBias = -.115f, portraitBias = -.22f, landscapeShift = -.06f,
         ),
         WAVE(
             "wave", R.string.scene_wave, hasWater = true,
@@ -111,7 +111,7 @@ object AppearancePreferences {
         ),
         BERLIN(
             "berlin", R.string.scene_berlin, hasWater = true, isCity = true,
-            landscapeBias = .064f, portraitBias = -.4f,
+            landscapeBias = .41f, portraitBias = -.4f, landscapeShift = -.058f,
         ),
         PRAGUE(
             "prague", R.string.scene_prague, hasWater = true, isCity = true,
@@ -340,7 +340,7 @@ object AppearancePreferences {
             landscapeBias = 0.117f, portraitBias = -0.191f, landscapeShift = -0.046f,
         ),
         SINTRA(
-            "sintra", R.string.scene_sintra, isCity = true,
+            "sintra", R.string.scene_sintra, isCity = true, hasWater = true,
             landscapeBias = 0.119f, portraitBias = -0.175f, landscapeShift = -0.043f,
         ),
         PALMA(

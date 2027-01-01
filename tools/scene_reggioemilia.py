@@ -31,7 +31,7 @@ sc['orbit_target'] = tuple(xyz(0.,0.,target))
 import backdrop as bd  # reads the camera above
 from city_plots import Plots
 from civic import arch, archivolt, frieze, lathe, rings, strollers, tricolour
-from hillside import Batch, TreeSpan, color, foliage
+from hillside import Batch, TreeSpan, color, foliage, key, moments
 
 lens = bd.Lens()
 griglia = radians(26.)          # railway, motorway and the fields of the plain run up to the right
@@ -296,6 +296,11 @@ def suolo():
 
 
 suolo()
+# Continue the road beneath the overpass at the join between the fields
+# and the town. Follow the falling street level beyond the last ramp.
+from city_details import ground_patch
+ground_patch('Asfalto',(-3.25,2.25),(22.,31.),lambda x,d: terra(d),
+             cells=(6,12),below=.11)
 grid_mesh('Canale',330,9,lambda i,j: xyz(*piano(-47.+.22*i,canale-1.03+2.06*j/9),
           acqua+.0045*sin(1.9*i+1.3*j)+.003*sin(.7*i-2.1*j)),'Fjord')
 nt = material('Fjord').node_tree
@@ -402,15 +407,27 @@ def profilo(i):
     return rows
 
 
+# A lighting study for the home of the Tricolore. Leave the white steel bare
+# by daylight and wash the outside of four waves in each colour at night.
+tricolore = ('Portali • verde','Portali • bianco','Portali • rosso')
+for name,tint,energy in zip(tricolore,('0aff90','fff6e0','ff2031'),(.81,.51,1.18)):
+    steel = surface(name,'efece5',.42)
+    bs = steel.node_tree.nodes['Principled BSDF']
+    bs.inputs['Emission Color'].default_value = color(tint)
+    for frame,phase in moments:
+        key(bs.inputs['Emission Strength'],'default_value',energy*dict(dawn=0.,day=0.,evening=0.,dusk=.58,night=1.)[phase],frame)
+
+
 def stazione():
     p, g, b = city_parts(), city_parts(), city_parts()
     q, f, s = (Plot(o,*centro,0.,griglia) for o in (p,g,b))
     righe = [profilo(i) for i in range(len(tappe))]
     for i,(u,(out,inn,_)) in enumerate(zip(tappe,righe)):
         t = .027*scala(u)
+        wash = tricolore[min(2,3*i//(onde*passi))]
         over = 3 if abs(u-ferrovia_locale) < .5 else 0     # the portals over the local line stand on a beam
         for a,c,e,h in list(zip(out,out[1:],inn,inn[1:]))[over:]:
-            q.face([(u-t,*a),(u+t,*a),(u+t,*c),(u-t,*c)],'Acciaio bianco')
+            q.face([(u-t,*a),(u+t,*a),(u+t,*c),(u-t,*c)],wash)
             q.face([(u-t,*e),(u-t,*a),(u-t,*c),(u-t,*h)],'Acciaio bianco')
             q.face([(u+t,*e),(u-t,*e),(u-t,*h),(u+t,*h)],'Acciaio bianco')
     n = len(righe[0][0])
@@ -452,6 +469,10 @@ def stazione():
     s.face([(-2.2,-3.16,.612),(-2.2,-2.3,.612),(1.,-2.3,.612),(1.,-3.16,.612)],'Striscia')
     for u in (-2.1,-1.1,-.1,.9):
         s.vertical(u,-3.1,.03,.62,.022,'Acciaio bianco',n=6)
+    for u in (-2.42,1.24):
+        s.vertical(u,-3.2,.026,1.26,.014,'Acciaio',n=6)
+        for j,m in enumerate(('117352','fff9ef','cf2337')):
+            quad(s,u+.067+j*.128,-3.21,.635,.128,.575,m)
     p.draw('Mediopadana • portali',0,0,0)
     g.draw('Mediopadana • vetri',0,0,0)
     b.draw('Mediopadana • banchine',0,0,0)
@@ -553,7 +574,15 @@ def carrozza(p, u, v, l, muso=0, *, z=None, h=.47, w=.175, corpo='Rosso treno', 
         f = [(s*(l/2-.62),-.62*w,.875*h),(s*(l/2-.36),-.55*w,.71*h),(s*(l/2-.36),.55*w,.71*h),(s*(l/2-.62),.62*w,.875*h)]
         q.face([(e,o,t+.012) for e,o,t in (f if s > 0 else f[::-1])],'Nero lucido')
         for o in (-.34,.34):
-            q.block(s*(l/2-.05),o*w,.3*h,.03,.035,.025,'Faro' if muso < 0 else 'Fanale')
+            if dove:
+                q.block(s*(l/2-.035),o*w,.367*h,.035,.045,.026,'Faro' if muso > 0 else 'Fanale')
+            else:
+                q.block(s*(l/2-.05),o*w,.3*h,.03,.035,.025,'Faro' if muso < 0 else 'Fanale')
+        if dove:                              # regional livery on the Guastalla shuttle
+            quad(q,(a+b)/2,-w-.006,.225*h,b-a,.072,'Treno verde')
+            for side in (-1,1):
+                q.face([(s*(l/2+u),side*y*w,z*h) for u,y,z in
+                        ((-.36,.82,.578),(-.05,.51,.35),(-.17,.65,.62),(-.6,.68,.921))][::s*side],'Treno azzurro')
     for s in (-1,1):
         c = s*(l/2-.42)
         q.block(c,0.,.035,.42,1.5*w,.06,'Ferro')
@@ -1012,6 +1041,9 @@ def ferrovia_reggio_guastalla():
     dove.turn = griglia-pi/2
     for u,m in ((5.4,-1),(7.75,1)):
         carrozza(p,u,0.,2.3,m,z=.113,corpo='Treno bianco',gonna='Treno verde',porte='Treno azzurro',tetto='Grigio treno',dove=dove,h=.44,w=.165)
+    lamp('Guastalla • fari',xyz(*piano(t,-8.93),.285),8.,.12,'fff0cc',xyz(*piano(t,-10.37),.07))
+    q.block(t+.71,-5.2,.629,.324,1.328,.014,'Striscia')
+    lamp('Guastalla • fermata',xyz(*piano(t+.71,-5.2),.573),4.,.12,'ffeabf')
     p.draw('Ferrovia Reggio-Guastalla',0,0,0)
 
 

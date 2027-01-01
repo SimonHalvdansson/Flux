@@ -2,10 +2,12 @@ package io.github.simonhalvdansson.flux
 
 import androidx.compose.ui.geometry.Offset
 import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.zip.DeflaterOutputStream
 import kotlin.math.abs
 import org.junit.Assert.*
 import org.junit.Test
@@ -366,6 +368,64 @@ class ModelRendererTest {
                 abs(data.point(v, 1) + 18.5f) < .52f && data.point(v, 2) in .18f..1.1f
         }
         assertTrue("Missing moored boat in front of the nearest turbine", deck > 30)
+    }
+
+    @Test
+    fun narrowDeltasKeepTheirRunningSumAcrossBlocksAndTheirFullPrecision() {
+        val count = 8193
+        val header = ByteBuffer.allocate(100).order(ByteOrder.LITTLE_ENDIAN)
+        header.putInt(0x344d4c46).putInt(count).putInt(count).putInt(count)
+            .putInt(2048).putInt(2).putInt(1)
+        header.position(40)
+        repeat(4) { header.putFloat(1f) }
+        header.putInt(96, count)
+        val out = ByteArrayOutputStream()
+        out.write(header.array())
+        DeflaterOutputStream(out).use { stream ->
+            repeat(6) { lane ->
+                // The first five signed steps are 32767, -128, -127, 127, -32768.
+                stream.write(byteArrayOf(3, 0, -128, -128, -127, 127, -128))
+                stream.write(ByteArray(8192 - 5))
+                stream.write(byteArrayOf(-1, 127, -128, -1, 0, -128))
+                stream.write(byteArrayOf(0, 0, lane.toByte()))
+            }
+            // Start with a large index, step back, then cross the boundary.
+            stream.write(byteArrayOf(1, 0, -128, -1))
+            stream.write(ByteArray(8192 - 2))
+            stream.write(byteArrayOf(0, 32, 0, 0))
+            stream.write(byteArrayOf(1, 0, -128, 1, -32, -1, -1))
+            stream.write(ByteArray(2048) { it.toByte() })
+        }
+        val model = ModelData(out.toByteArray().inputStream())
+        assertEquals(32767, model.word(0, 0))
+        assertEquals(32639, model.word(1, 0))
+        assertEquals(32512, model.word(2, 0))
+        for (lane in 0..5) assertEquals(65536 - 129 + lane, model.word(8192, lane))
+        assertEquals(8192, model.vertex(0))
+        assertEquals(8191, model.vertex(8191))
+        assertEquals(0, model.vertex(8192))
+        assertEquals(0, model.buffer.position())
+        assertEquals(255, model.buffer.get(model.alphaOffset + 2047).toInt() and 255)
+    }
+
+    @Test
+    fun malformedShortBlocksAreRejected() {
+        val header = ByteBuffer.allocate(100).order(ByteOrder.LITTLE_ENDIAN)
+        header.putInt(0x344d4c46).putInt(3).putInt(3).putInt(3)
+            .putInt(2048).putInt(1).putInt(1)
+        header.position(40)
+        repeat(4) { header.putFloat(1f) }
+        header.putInt(96, 3)
+        for (bad in listOf(
+            byteArrayOf(4, 0, 0, 0, 0), // Too many words
+            byteArrayOf(0, 0, -128, 0, 0), // Unmatched marker
+            byteArrayOf(1, 0, 0, 0, 0, 0, 0), // Unused word
+        )) {
+            val out = ByteArrayOutputStream()
+            out.write(header.array())
+            DeflaterOutputStream(out).use { it.write(bad) }
+            assertThrows(IllegalStateException::class.java) { ModelData(out.toByteArray().inputStream()) }
+        }
     }
 
     @Test

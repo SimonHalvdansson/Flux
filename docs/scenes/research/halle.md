@@ -1,5 +1,7 @@
 # Halle · southeast above the Saale
 
+- View across the water for the wooded crags and the riverbank below the castle. [Halle an der Saale, GP Günter Papenburg](https://gp-bewerbungsportal.de/standort/halle-saale)
+
 - single source — Giebichenstein bridge · river axis (51.50417, 11.95222) <https://de.wikipedia.org/wiki/Giebichensteinbrücke>
 - confirmed — The crossing measures 261 × 16.5 m. <https://de.wikipedia.org/wiki/Giebichensteinbrücke> <https://lvwa.sachsen-anhalt.de/projekte/geocaching/saale-tour/kroellwitzer-bruecke>
 - single source — Structural height is 11 m. <https://de.wikipedia.org/wiki/Giebichensteinbrücke>

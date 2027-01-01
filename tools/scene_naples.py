@@ -276,6 +276,24 @@ def molding(f, loop, z, h, lip=.054, mat='Capstone'):
         f.face([(*a,z+h),(*b,z+h),(*c,z+h),(*e,z+h)],mat)
 
 
+def coping(f,path,outer,inner,z,h,mat,closed=False):
+    """Mitre both edges of a low wall so its top is one continuous strip."""
+    if closed:
+        edge_points = lambda width: offset(path,width)
+    else:
+        a,b = path[:2]
+        c,d = path[-2:]
+        extended = [(2*a[0]-b[0],2*a[1]-b[1]),*path,(2*d[0]-c[0],2*d[1]-c[1])]
+        edge_points = lambda width: offset(extended,width)[1:-1]
+    left,right = edge_points(outer),edge_points(inner)
+    for i in range(len(path) if closed else len(path)-1):
+        j = (i+1)%len(path)
+        a,b,c,d = left[i],left[j],right[j],right[i]
+        for p,q in ((a,b),(c,d)):
+            f.face([(*p,z),(*q,z),(*q,z+h),(*p,z+h)],mat)
+        f.face([(*a,z+h),(*b,z+h),(*c,z+h),(*d,z+h)],mat)
+
+
 def arched(f, w, h, stone, dark, reveal=.046, n=8, slope=.0):
     """An arched recess and radial voussoirs on a vertical or sloping face."""
     r = w*.5
@@ -669,6 +687,7 @@ def scrub(f, r, rng):
 
 def tufa():
     rng = Random(1671)
+    spray = Random(1427)
     base = island.child(name='Megaride • rock garden')
     for loop,rise,breadth in ((entrance,.479,.413),(curtain,.966,.573),(battery,.483,.437)):
         rim = offset(loop,-.193)
@@ -694,6 +713,13 @@ def tufa():
                     stone = rng.choice(('Ash rock','Grotto','Pale rock','Wet rock'))
                     boulder(q,rng.uniform(.084,.222),rng.uniform(.131,.299),
                             rng.uniform(.081,.406)*rise,rng,stone,n=5)
+                if spray.random()<.57:
+                    for j in range(9):
+                        u,v = x+spray.uniform(-.19,.19),-breadth-spray.uniform(.131,.537)
+                        r = spray.uniform(.041,.163)
+                        z = spray.uniform(.019,.037)
+                        p.face([(u-r,v,z),(u,v-.071,z+.009),(u+r,v+.031,z),(u+.034,v+.059,z+.006)],
+                               spray.choice(('84b1b5','cee1d6','6d9b9e','ebf2e1')))
 
 
 def visitor(f, rng, h=.181):
@@ -1225,6 +1251,7 @@ def quay():
     rng = Random(1931)
     base = Frame('Road bed')
     wall = Frame('Lungomare • blocks')
+    coping(wall,lungomare,-.102,.124,.3435,.107,'Beach stone')
     walk = Frame('Marble tiles • Partenope')
     trees = []
     for i,(a,b) in enumerate(zip(lungomare,lungomare[1:])):
@@ -1237,7 +1264,6 @@ def quay():
             base.face([(x,d,hillside(x,d)) for x,d in points],road)
         face,length = edge(wall,a,b)
         face.box(0.,.023,.113,length+.118,.183,.62,'Seawall')
-        face.box(0.,.011,.397,length+.094,.226,.107,'Beach stone')
         if i>19:
             continue
         count = max(2,round(length/.239))
@@ -1428,6 +1454,71 @@ def gozzo(f, length, paint, rng, detail=True):
                    .046*l,.057*l,.038*l,'Lemon' if j==0 else 'Net',rng,n=6,bands=2)
 
 
+def spray_trail(f,l,seed):
+    """A short V of foam. Long, thin sheets leave most of the water open."""
+    rng = Random(seed)
+    for s in (-1,1):
+        for i in range(93):
+            t = rng.random()
+            x = (.387-t*1.719)*l
+            y = s*l*(.131+.226*t+rng.gauss(.0,.024+.036*t))
+            a = rng.uniform(.021,.073)*l
+            v = rng.uniform(.009,.037)
+            z = rng.uniform(.021,.037)
+            f.face([(x-a,y+s*.027,z),(x,y-v,z+.006),(x+a,y-s*.016,z),(x,y+v,z+.008)],
+                   rng.choice(('b7dada','dae8d9','87b2b5','6d9eaa') if t<.583 else ('8bb8bf','6796a3')))
+
+
+def lampara(f,l):
+    """Two work lights above the gunwale. One hand on the line, one on the
+    net. A few cork floats are picked out in the reflected light."""
+    oilskin = 'Lemon' if l>1.55 else 'Rosso'
+    for s in (-1,1):
+        a = (.269*l,s*.082*l,.136*l)
+        c = (.296*l,s*.152*l,.346*l)
+        f.tube(a,c,.018,'Tin',n=5)
+        f.tube(c,(.426*l,s*.216*l,.316*l),.014,'Tin',n=5)
+        f.tube((.426*l,s*.216*l,.287*l),(.426*l,s*.216*l,.329*l),.093,'Indigo',.046,n=9)
+        f.tube((.426*l,s*.216*l,.278*l),(.426*l,s*.216*l,.301*l),.085,'Harbour light',.053,n=9)
+    f.tube((.297*l,-.159*l,.346*l),(.297*l,.159*l,.346*l),.016,'Tin',n=5)
+    f.light('Lampara',(.457*l,0,.22*l),13.18,.294,'ffdd91',(.593*l,0,.0))
+    f.light('Coperta',(.046*l,-.134*l,.473*l),2.871,.19,'ffcf6e')
+    p = f.child(-.141*l,0,.101*l,turn=-42.)
+    for s in (-1,1):
+        p.tube((s*.013,.052*s,.139),(-.063*s,.072*s,0),.037,'Indigo',.024,5)
+        p.tube((.057,.049*s,.261),(.149,.079*s,.157+.039*s),.027,oilskin,.016,5)
+        p.tube((.149,.079*s,.157+.039*s),(.209,.084*s,.141),.018,'bf6d33',n=4)
+    p.tube((0,0,.127),(.067,0,.266),.072,oilskin,.077,7)
+    p.lump(.089,0,.306,.048,.051,.062,'c77744',n=7,bands=3)
+    p.lump(.087,0,.349,.061,.056,.041,'Indigo',n=7,bands=3)
+    for j in range(7):
+        u = -.173+j*.087
+        p0=(u,-.131*l,.183*l-.046*cos(11*u))
+        p1=(u-.039,-.261*l,.036)
+        if j:
+            f.tube(last,p0,.009,'Cord',n=4)
+            f.tube(low,p1,.008,'Net',n=4)
+            f.tube(last,p1,.005,'Net',n=3)
+            f.tube(low,p0,.006,'Cord',n=3)
+        last,low=p0,p1
+    return low
+
+
+def cianciolo(a,b):
+    """The cork line sags between the two skiffs, clear of the passing launch."""
+    f = Frame('Baia • rete e galleggianti')
+    for i in range(31):
+        t=i/30.
+        x=a[0]+(b[0]-a[0])*t
+        d=a[1]+(b[1]-a[1])*t-1.207*sin(t*pi)
+        p=(x,d,.042+.013*cos(2.469*i))
+        if i:
+            f.tube(q,p,.008,'Varnish',n=3)
+        if i%2==0:
+            f.lump(*p,.066,.052,.049,'Sail' if i%4 else 'Rosso',n=6,bands=2)
+        q=p
+
+
 def pilot_house(f, length, color0, detail=True):
     l = length
     hull(f,l,.348*l,'White paint',color0,.963,True)
@@ -1575,6 +1666,7 @@ def fleet():
             if k%3==2:
                 tied = (-.347*length,.0,.112*length)
             p.tube(tied,(-abs(landing-x),.0,.174),.008,'Cord',n=4)
+    anchors = []
     for x,d,l,yaw,kind,tone in (
             (-6.037,-6.688,.868,16.,0,'Teal'),(-7.118,-6.113,.914,35.,0,'Rosso'),
             (-3.188,-9.16,1.197,17.,0,'Teal'),(-2.449,-10.152,.861,-6.,0,'Lemon'),
@@ -1585,8 +1677,8 @@ def fleet():
             (26.138,4.137,1.638,19.,2,'Teal'),(18.187,-3.21,2.781,206.,2,'Teal'),
             (14.087,-9.678,.961,29.,0,'Rosso'),(22.361,-12.187,1.349,-32.,1,'Indigo'),
             (12.986,-18.997,1.591,48.,1,'Teal'),(6.286,-21.717,2.363,174.,1,'Rosso'),
-            (4.128,-18.455,1.421,14.,0,'Lemon'),(3.313,-19.23,.994,24.,0,'Napoli blue'),
-            (-.581,-16.876,1.777,34.,0,'Teal'),(-4.317,-19.178,1.573,59.,0,'Indigo'),
+            (4.128,-18.455,1.421,-164.,0,'Lemon'),(3.313,-20.27,.994,24.,0,'Napoli blue'),
+            (-.581,-16.876,1.777,16.,0,'Teal'),(-4.317,-19.178,1.573,59.,0,'Indigo'),
             (17.161,-24.93,3.263,157.,2,'Napoli blue'),(22.546,-32.771,1.677,12.,1,'Rosso'),
             (9.693,-29.831,2.779,29.,2,'Indigo'),(5.337,-36.137,1.493,-33.,0,'Teal'),
             (13.142,-38.71,1.915,17.,0,'Lemon'),(17.48,-41.813,2.419,173.,1,'Napoli blue'),
@@ -1595,12 +1687,34 @@ def fleet():
         p = Frame('Baia • boats',x,d,0.,yaw)
         if kind==0:
             gozzo(p,l,tone,rng)
+            if x in (-.581,4.128):
+                u,v,_ = lampara(p,l)
+                a = radians(yaw)
+                anchors.append((x+u*cos(a)-v*sin(a),d+u*sin(a)+v*cos(a)))
         elif kind==1:
             pilot_house(p,l,tone)
+            if x in (1.474,6.286):
+                spray_trail(p,l,round(731*l))
         elif kind==2:
             yacht(p,l,tone,True)
+            if x in (7.233,9.693):
+                spray_trail(p,l,round(173*l))
         else:
             ferry(p,l)
+    cianciolo(*sorted(anchors))
+    # A small flock banks over the line. Leave the sail outlines clear.
+    for x,d,z,a,b in ((-.04,-14.51,.787,16.,.113),(1.184,-15.39,1.441,-32.,-.054),
+                       (2.363,-16.741,.796,23.,.039)):
+        bird = Frame('Baia • gabbiani',x,d,z,a)
+        bird.lump(0,0,0,.053,.122,.039,'Sail',n=7,bands=2)
+        bird.tube((0,-.073,.009),(0,-.168,.036),.029,'Sail',.017,5)
+        bird.tube((0,-.149,.03),(0,-.224,.029),.014,'Majolica gold',.004,4)
+        for s in (-1,1):
+            pts = [(0,-.059,0),(.183*s,-.043,.111+s*b),(.351*s,.088,.063+s*b),
+                   (.206*s,.092,.081+s*b),(0,.041,0)]
+            bird.face(pts if s>0 else pts[::-1],'Sail')
+            bird.face([pts[2],pts[3],(.431*s,.186,.009+s*b)],'Indigo')
+            bird.face([(0,.046,.0),(.08*s,.239,.041),(0,.17,.017)],'Sail')
     for i in range(32):
         x,d = rng.uniform(-1.313,23.771),rng.uniform(-34.719,-5.676)
         p = Frame('Baia • buoys',x,d)
@@ -1694,9 +1808,7 @@ def terrace(f, w, depth, rng, detail, lane=False):
     box0 = [(-w*.5,-depth*.5),(w*.5,-depth*.5),(w*.5,depth*.5),(-w*.5,depth*.5)]
     mat = rng.choice(('Roof sand','Roof pink','Cotto','Quay top'))
     slab(f,0.,0.,.014,w,depth,mat)
-    for i,a in enumerate(box0):
-        p,length = edge(f,a,box0[(i+1)%4])
-        p.box(0.,.014,.076,length+.046,.089,.147,'Ivory')
+    coping(f,box0,-.0305,.0585,.0025,.147,'Ivory',closed=True)
     house0 = f.child(w*rng.uniform(-.158,.183),depth*.146)
     house0.box(0.,0.,.146,w*.327,depth*.357,.261,'Cream')
     house0.box(0.,0.,.294,w*.347,depth*.381,.056,'Limestone')
@@ -1780,7 +1892,7 @@ def palazzo(f, w, depth, height, floors, rng, detail, shop=False, lane=False):
     f.box(0.,0.,height*.5-.584,w,depth,height+1.168,tone)
     f.box(0.,0.,height-.036,w+.086,depth+.071,.092,'Limestone')
     if detail:
-        f.box(0.,0.,height-.157,w+.047,depth+.054,.058,'Beach stone')
+        f.box(0.,0.,height-.157,w+.071,depth+.071,.058,'Beach stone')
     for i in range(4):
         if not detail and i not in (0,1):
             continue

@@ -261,18 +261,18 @@ for i,(x,d) in enumerate(crest):
     X,D=crest[(i+1)%nwall]
     L=hypot(X-x,D-d)
     # Bonded buttresses, interruption by repaired stretches of the wall.
-    def slab(u,v,z,Z,t,T,m):
+    def slab(u,v,z,Z,t,T,m,back=-.174):
         rings(p,[[(*flank(i,s,a+(summit-h)*.083),h)
-                  for s,a in [(u,w),(v,w),(v,-.174),(u,-.174)]] for h,w in [(z,t),(Z,T)]],m)
+                  for s,a in [(u,w),(v,w),(v,back),(u,back)]] for h,w in [(z,t),(Z,T)]],m)
     if i<=10 or i>=15:
         slab(0,1,summit-.182,summit+.129,.078,.051,'Poros')
         if i in (0,2,4,5,8,9,16):
             slab(.013,.926,5.143,summit-.483,.036,.053,'Poros' if i in (5,8,16) else 'Old mortar')
         for j in range(round(L*2.07)):
             u=j/round(L*2.07)
-            v=min(1,u+quarry.uniform(.306,.71)/L)
+            v=min((j+1)/round(L*2.07)-.006/L,u+quarry.uniform(.306,.71)/L)
             top=summit+quarry.uniform(.132,.211)
-            slab(u,v,summit-.066,top,.047,.055,quarry.choice(['Cut limestone','Ashlar','Poros']))
+            slab(u,v,summit-.049,top,.064,.071,quarry.choice(['Cut limestone','Ashlar','Poros']),-.163)
         for t in ([.039,.743] if L>6 else [.071]):
             slab(t,t+min(.683/L,.153),4.352,summit-.084,.602,.169,'Acropolis wall')
         for j in range(round(L)):
@@ -524,14 +524,19 @@ for j in range(9):
          r*cos(a),r*sin(a),z+.009,.073,'Cut limestone',4)
 p.draw('Odeon • marble cavea',*odeon,plaza,slope)
 
+p=city_parts()
 for j in range(19):
-    a=(j+.5)*pi/19
-    x,d=amphitheatre((r+.086)*cos(a),(r+.086)*sin(a),0)[:2]
-    p=city_parts()
-    p.block(0,0,z*.5,1.204,.417,z+.214,'Acropolis wall')
-    if j in (0,1,2,16,17,18):
-        p.block(0,0,z+.248,1.187,.389,.317,'Ashlar')
-    p.draw('Odeon • parapet',x,d,plaza,slope+a-pi/2)
+    # Sectors share radial edges, with raised returns at the stage ends.
+    # Let the end stones return just beyond the end faces of the seats.
+    a,b=(-.012 if j==0 else j*pi/19),(pi+.012 if j==18 else (j+1)*pi/19)
+    for bottom,top,half,stone in ((-.107,z+.107,.2085,'Acropolis wall'),
+                                  (z+.107,z+.407,.1945,'Ashlar')):
+        if bottom>0 and 3<=j<=15:
+            continue
+        inside,outside=r+.086-half,r+.086+half
+        plan=[(q*cos(t),q*sin(t)) for q,t in ((inside,a),(outside,a),(outside,b),(inside,b))]
+        rings(p,[[(*uv,H) for uv in plan] for H in (bottom,top)],stone)
+p.draw('Odeon • parapet',*odeon,plaza,slope)
 
 p=city_parts()
 for s in (-1,1):
@@ -559,8 +564,8 @@ for i,level in enumerate(tiers):
             continue
         for s in (-1,1):
             p.block(u+s*(pitch/2+radius)*.5,y+depth*.5,(base+limit)*.5,
-                    pitch*.5-radius+.003,depth,limit-base+.028,'Poros')
-        vault(p,u,y,limit,radius,radius,pitch+.003,top,depth,'Poros',7)
+                    pitch*.5-radius,depth,limit-base,'Poros')
+        vault(p,u,y,limit,radius,radius,pitch,top,depth,'Poros',7)
         if j>0 or i%3==0:
             archivolt(p,u,y-.022,limit,radius,radius,.049,.061,'Cut limestone',7)
         if j==0 and i%2==1:
@@ -1725,6 +1730,71 @@ for i,(x,d,w,L,h,t,s) in enumerate(frontages):
 
 group('20  •  Tables on the steps')
 bistro=Random(25162)
+surface('Suntan','d58b67',.69)
+surface('Walnut','482b26',.72)
+surface('Soundboard','fbc565',.38)
+surface('Votive','ffb75c',.42,glow=5.7)
+
+
+def supper(p,y,jackets):
+    # Side-on silhouettes, hands on the table and a blue carafe between them.
+    for s,coat in zip((-1,1),jackets):
+        x=.04+s*.375
+        knee=x-.14*s
+        rail(p,x,y,.226,knee,y,.216,.045,'Dark iron')
+        rail(p,knee,y,.22,knee-.012*s,y,.036,.031,'Dark iron')
+        p.tube((x,y,.224),(x-.025*s,y,.408),.063,coat,.071,6)
+        p.vertical(x-.038*s,y,.421,.523,.052,'Suntan',n=7)
+        p.vertical(x-.031*s,y,.492,.551,.063,'Walnut',.044,7)
+        for t in (-1,1):
+            rail(p,x-.03*s,y+t*.061,.394,x-.102*s,y+t*.086,.324,.026,coat)
+            rail(p,x-.102*s,y+t*.086,.324,x-.21*s,y+t*.049,.37,.019,'Suntan')
+        p.vertical(.04+.129*s,y,.344,.355,.079,'Aegean',.084,7)
+    p.vertical(.04,y-.142,.342,.411,.039,'Votive',n=6)
+
+
+def players(p,x):
+    # A small rebetiko duo on the terrace. A bowl-backed, long-necked
+    # bouzouki and the two bouts of a shorter guitar show up in profile.
+    for j,(u,y,coat) in enumerate(((x-.128,.291,'Linen'),(x+.396,.669,'Madder'))):
+        for s in (-1,1):
+            rail(p,u+s*.078,y,.027,u+s*.038,y,.317,.036,'Dark iron')
+            p.block(u+s*.078,y-.02,.031,.076,.127,.047,'Walnut')
+        p.vertical(u,y,.29,.512,.076,coat,.112,7)
+        p.vertical(u,y,.513,.643,.068,'Suntan',n=7)
+        p.vertical(u,y,.608,.675,.079,'Walnut',.053,7)
+        for k in range(1+j):
+            a=u-.09+k*.095
+            h=.374+.043*k
+            r=.105-k*.033
+            p.tube((a,y-.035,h),(a,y-.177,h),r*.452,'Café oak',r,9)
+            p.tube((a,y-.176,h),(a,y-.19,h),r,'Soundboard',n=9)
+        p.tube((u-.046,y-.19,.398),(u-.046,y-.197,.398),.031,'Walnut',n=7)
+        rail(p,u-.009,y-.154,.418,u+.354-j*.073,y-.153,.539,.021,'Dark iron')
+        rail(p,u+.126,y-.017,.474,u+.201,y-.146,.484,.028,'Suntan')
+        rail(p,u-.129,y-.044,.46,u-.081,y-.201,.395,.026,'Suntan')
+    p.vertical(x-.083,-.141,.011,.039,.142,'Café oak',.164,9)
+
+
+def festival(p,x,d,a,z,s):
+    # Two chains cross over the tables between four posts. Leave the
+    # central view up the steps to the theatre clear.
+    for t in (-1,1):
+        for u in (-1,1):
+            p.vertical(u*.952,t*1.91,.003,1.642,.021,'Deep green',n=5)
+        last=None
+        for j in range(13):
+            f=j/12
+            h=1.601-.296*sin(f*pi)
+            b=(.952*t*(1-2*f),3.82*f-1.91,h)
+            if last:
+                p.tube(last,b,.009,'Dark iron',n=4)
+            if j%2:
+                p.vertical(*b[:2],h-.133,h-.029,.056,'Warm lantern',.062,6)
+                p.vertical(*b[:2],h-.033,h+.011,.069,'Brass',.021,5)
+            last=b
+    for v in (-1.274,1.274):
+        lamp('Plaka • open tables',xyz(*move(x,d,a,-s*.242,v),z+1.124),8.5,.427,'ffbc71')
 
 
 def cafe_table(p,x,y,paint,detail):
@@ -1766,8 +1836,15 @@ def terrace(d,s,level,layout):
     p.block(0,0,-.181,2.229,4.922,.361,'Old mortar')
     p.block(0,0,-.031,2.271,4.973,.087,'Plaster')
     paint=bistro.choice(('Blue shutters','Deep green','Pistachio shutters','Madder'))
+    dining=Random(round(1000*d))
     for j in (-1,0,1):
         cafe_table(p,.04,j*1.417,paint,d< -55)
+        if d>-105 and (j==0 or dining.random()<.58):
+            supper(p,j*1.417,dining.sample(('Madder','Aegean','Canary','Linen','Deep green'),2))
+    if layout==2 and d>-95:
+        festival(p,x,d,a,z,s)
+        if -53<d<-41:
+            players(p,-s*.829)
     if layout==0:
         for t in (-1,1):
             umbrella(p,0,t*1.109,1.302,1.026,bistro.choice(('Linen','Canary','Madder')))
@@ -1791,7 +1868,7 @@ def terrace(d,s,level,layout):
         p.vertical(0,0,1.346,1.521,.014,'Dark iron',n=4)
     p.draw('Plaka • taverna',x,d,z,a)
     if d>-99:  # the lower ones stand below the frame
-        lamp('Taverna • lantern',xyz(x,d,z+1.142),10,.643,'ffc177')
+        lamp('Taverna • lantern',xyz(x,d,z+1.142),17,.543,'ffc177')
     for k in (-1,1):
         u,v=move(x,d,a,-s*.877,k*2.224)
         planter(u,v,z+.011,.231,level)

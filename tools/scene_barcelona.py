@@ -6,7 +6,7 @@ from mathutils import Vector
 
 from city_plots import Plots, fit_plot
 from country_homes import Frame, finish, haze, leaf
-from hillside import aim_camera, color, foliage, key, lamp, moments
+from hillside import aim_camera, color, focus, foliage, key, lamp, moments, sky_plan
 
 
 pitch, distance, target = 18.12, 228., 4.06
@@ -54,6 +54,9 @@ surface('Grey quay', 'aaa39e', texture=('74717a', (2., 3., 7.), .018))
 surface('Breakwater', '77747c', texture=('3c454e', (3., 3., 7.), .036))
 surface('Sea foam', 'e8f0e9', .426, glow=.167)
 surface('Sailcloth', 'fff7d5', .684, glow=.129)
+surface('Spinnaker • red', 'ed5640', .692, glow=.117)
+surface('Spinnaker • saffron', 'ffbe43', .692, glow=.121)
+surface('Spinnaker • blue', '2488ae', .649, glow=.089)
 surface('Sail battens', '949da6', .412, .293)
 surface('White hull', 'f2efea', .392)
 surface('Vela • mirror', '538dad', .254, .237, ('326793', (3., 3., 16.), .009))
@@ -73,6 +76,7 @@ for k, hue in enumerate(('265d80', '2e6996', '6596b6', '214767', '384c6b', '8054
 haze(['Vela • mirror', 'Vela • edge', 'Vela • reflection', 'Vela • windows'], 11., 64., .211)
 haze(['Glòries %d' % k for k in range(7)], 9., 45., .136)
 haze(['Beach', 'Grey quay', 'Sailcloth', 'Sail battens', 'White hull', 'Breakwater'], 23., 66., .194)
+haze(['Spinnaker • '+c for c in ('red', 'saffron', 'blue')], 23., 66., .167)
 
 glass = []
 for i, (base, tint, gain) in enumerate((
@@ -618,6 +622,39 @@ def street_level(d):
     return max(sea_level+.17, -.159*(d-crest)) if d>crest else 0.
 
 
+def regatta(boat, wake, s, colour):
+    """A full asymmetric kite, with the sheet trailing to the cockpit."""
+    boat.prism([(x*s, z*s) for x, z in ((-.585, -.052), (.463, -.052), (.759, .152),
+                                        (-.676, .127))], -.131*s, .262*s, 'White hull')
+    boat.box(-.077*s, 0., .166*s, .481*s, .193*s, .115*s, 'Vela • edge')
+    boat.box(-.104*s, -.09*s, .182*s, .337*s, .031*s, .043*s, 'Vela • mirror')
+    boat.tube((0, 0, .141*s), (0, 0, 1.885*s), .018*s, 'Sail battens', n=5)
+    boat.lump(0, 0, 1.898*s, .041*s, .041*s, .052*s, 'Marina lamps', n=5, bands=2)
+    boat.face([(-.658*s, .142*s, .276*s), (-.042*s, 0., .239*s),
+               (-.042*s, 0., 1.793*s), (-.213*s, .065*s, 1.607*s)], 'Sailcloth')
+
+    def kite(u, v):
+        # Bow the luff away from the mast and the middle panel towards us.
+        belly = sin(pi*v)
+        return ((.074+(.679*u+.097)*(1-v)+(.152+.308*u)*belly)*s,
+                (-.124-.278*sin(pi*u))*(1-v+.47*belly)*s,
+                (.358+1.391*v-.112*u*(1-v))*s)
+
+    for j in range(8):
+        mat = 'Sailcloth' if j in (2, 6) else 'Spinnaker • '+colour
+        for i in range(4):
+            points = [kite(i/4, j/8), kite((i+1)/4, j/8), kite((i+1)/4, (j+1)/8)]
+            if j < 7:
+                points.append(kite(i/4, (j+1)/8))
+            boat.face(points, mat)
+    boat.tube(kite(0., 0.), (-.473*s, -.13*s, .106*s), .008*s, 'Sail battens', n=4)
+    for side in (-1, 1):
+        for a, b in ((0., .43), (.49, 1.13), (1.32, 1.76), (1.94, 2.15)):
+            def crest(t, w):
+                return (.51-t)*s, side*(.109+.153*t+w)*s, .029
+            wake.face([crest(a, 0.), crest(b, 0.), crest(b, .039), crest(a, .064)], 'Sea foam')
+
+
 def coastline():
     # Give the sea, the beach and the breakwaters their own depth.
     # A distant backdrop opens a second channel behind the last houses.
@@ -677,8 +714,8 @@ def coastline():
         pier.lump(0, length, .569, .081, .077, .101, 'Port lamps' if k%2 else 'Marina lamps',
                   n=5, bands=2)
     for i, (x, d, scale) in enumerate(((-38.61, 75.14, 1.146), (-27.62, 72.8, .906),
-            (-22.18, 73.1, .743), (-16.082, 77.3, .813), (-8.498, 72.641, .863),
-            (-4.373, 69.366, .568), (4.926, 70.458, .869), (9.43, 75.76, .531),
+            (-22.18, 73.1, .743), (-17.142, 77.3, .813), (-10.27, 72.641, .863),
+            (-3.123, 69.366, .568), (3.313, 70.458, .869), (9.43, 75.76, .531),
             (17.177, 73.238, 1.175), (25.37, 76.65, .833), (27.144, 74.908, .678),
             (33.88, 71.83, 1.16), (42.39, 73.539, .847))):
         g = Frame('Port • white sails', x, d+7.131, sea_level+.025, (-1)**i*13.3)
@@ -690,29 +727,45 @@ def coastline():
         g.face([(.041*scale, 0., .162*scale), (.317*scale, .039*scale, .162*scale),
                 (.041*scale, 0., .893*scale)], 'Sailcloth')
     ripples = harbour.child(name='Sea glints')
+    for x, d, turn, scale, fabric in ((-25.2, 8.7, 16., 1.03, 'blue'),
+                                      (-15.43, 10.9, 10., .88, 'saffron'),
+                                      (-8.82, 7.3, 17., 1.14, 'red'),
+                                      (-5.64, 8.5, 12., .92, 'blue'),
+                                      (5.39, 10.5, 9., 1.08, 'saffron'),
+                                      (8.03, 7.1, 14., .86, 'red'),
+                                      (21.13, 13.4, 9., 1.16, 'red'),
+                                      (24.09, 11.3, 16., .94, 'saffron')):
+        regatta(harbour.child(x, d, turn=turn, name='Port • regatta'),
+                ripples.child(x, d, turn=turn), scale, fabric)
     for i in range(421):
         x, d = rng.uniform(-44., 44.), rng.uniform(5.84, 27.56)
         a = rng.uniform(.127, .681)
         ripples.face([(x, d, .021), (x+a, d+.049, .021), (x+.11, d+.076, .021)], 'Sea foam')
-    # Glints pick up the orange sky at sunset. They fade through late dusk.
-    glint = surface('Reflection of the sun', 'f8dbbd', .731).node_tree
-    output = glint.nodes['Material Output'].inputs['Surface']
-    glint.links.remove(output.links[0])
-    flash = glint.nodes.new('ShaderNodeEmission')
-    flash.inputs[0].default_value = color('ffd8a3')
-    flash.inputs[1].default_value = 1.71
-    mix = glint.nodes.new('ShaderNodeMixShader')
-    glint.links.new(glint.nodes.new('ShaderNodeBsdfTransparent').outputs[0], mix.inputs[1])
-    glint.links.new(flash.outputs[0], mix.inputs[2])
-    glint.links.new(mix.outputs[0], output)
-    for frame, phase in moments:
-        key(mix.inputs[0], 'default_value', {'evening': .51, 'dusk': .16}.get(phase, 0.), frame)
-    for _ in range(154):
-        d = rng.uniform(7.113, 28.17)
-        x = rng.gauss(13.932, 1.227-d*.026)
-        w = rng.uniform(.107, .813)
-        ripples.face([(x-w, d, .041), (x+w, d+.051, .041),
-                      (x+w*.447, d+.165, .041), (x-w*.762, d+.097, .041)], 'Reflection of the sun')
+    # Carry a path of light down from the sun in both directions. Project
+    # its screen x back onto the receding sea at the depth of each wave.
+    for side, name, gains in ((1, 'Sunset glints', {'evening': .51, 'dusk': .16}),
+                              (-1, 'Sunrise glints', {'dawn': .39})):
+        glint = surface(name, 'f8dbbd', .731).node_tree
+        output = glint.nodes['Material Output'].inputs['Surface']
+        glint.links.remove(output.links[0])
+        flash = glint.nodes.new('ShaderNodeEmission')
+        flash.inputs[0].default_value = color('ffd8a3')
+        flash.inputs[1].default_value = 1.71
+        mix = glint.nodes.new('ShaderNodeMixShader')
+        glint.links.new(glint.nodes.new('ShaderNodeBsdfTransparent').outputs[0], mix.inputs[1])
+        glint.links.new(flash.outputs[0], mix.inputs[2])
+        glint.links.new(mix.outputs[0], output)
+        for frame, phase in moments:
+            key(mix.inputs[0], 'default_value', gains.get(phase, 0.), frame)
+        # Slight camber keeps crossing ribbons off the same plane.
+        for i in range(154):
+            d = rng.uniform(7.113, 28.17)
+            depth = distance+(64.31+d)*cos(angle)+(target-sea_level)*sin(angle)
+            x = rng.gauss(side*sky_plan.sun_x*depth/focus, 1.227-d*.026)
+            w = rng.uniform(.107, .813)
+            z = .036+.007*sin(i*2.4)
+            ripples.face([(x-w, d, z), (x+w, d+.051, z),
+                          (x+w*.447, d+.165, z+.004), (x-w*.762, d+.097, z+.004)], name)
 
 
 glories = -11.303, 45.361
@@ -1007,7 +1060,14 @@ def roofscape(f, w, h, depth, skew, ratio, rng, detail):
                     k.box(-.127+.248*j, 0, rise+.193, .146, .163, .052, 'Tile ridge')
         if detail:
             g.box(skew, depth-.026, .036, w*ratio, .051, .072, 'Parapet')
-            g.face([edge[1], edge[2], (skew+b, depth, .126), (a, 0, .126)], trim)
+            # Stand the low coping just inside its parcel. The boundary
+            # itself is also the next house's wall on a stepped terrace.
+            dx = skew+b-a
+            def curb(v, inset, z):
+                return (a+dx*v/depth-inset, v, z)
+            coping = [curb(v, t, z) for z in (0., .126)
+                      for v,t in ((.036,.058),(.036,.01),(depth-.049,.01),(depth-.049,.058))]
+            g.shape(coping, [(j,(j+1)%4,4+(j+1)%4,j+4) for j in range(4)]+[(4,5,6,7)], trim)
             if detail>1 and rng.random()<.421:
                 cloth = rng.choice(('Canvas green', 'Canvas red', 'Chalk'))
                 # Leave a clear bay between the awning and stair enclosure.
@@ -1015,7 +1075,7 @@ def roofscape(f, w, h, depth, skew, ratio, rng, detail):
                 for s in (-1, 1):
                     for y in (-.249, .269):
                         t.tube((s*.241, y, 0), (s*.241, y, .234), .011, 'Rod iron', n=4)
-                    t.box(s*.241, .01, .238, .019, .56, .018, 'Rod iron')
+                    t.box(s*.241, .01, .233, .019, .56, .018, 'Rod iron')
                 for k in range(5):
                     ground_quad(t, (k-2)*.12, .01, .247, .118, .571, cloth if k%2 else 'Chalk')
             elif rng.random()<.276:
@@ -1178,7 +1238,8 @@ def marina_towers():
             if not j:
                 for k in range(4):
                     for s in (-1, 1):
-                        face.beam((s*.731, -.081, k*h/4.), (-s*.731, -.081, (k+1)*h/4.),
+                        y = -.084+.008*s
+                        face.beam((s*.731, y, k*h/4.), (-s*.731, y, (k+1)*h/4.),
                                   .059, .051, 'Vela • edge')
         tower.box(0, 0, h+.027, size+.081, size+.081, .139, 'Vela • edge')
         tower.lump(0, 0, h+.149, .062, .062, .079, 'Port lamps', n=5, bands=2)

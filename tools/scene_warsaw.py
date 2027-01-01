@@ -56,6 +56,12 @@ surface('Brick parapet','bc6347',.73,texture=('89442f',(6,7,3),.007))
 surface('Mazovian tile','e46937',.63,texture=('a03c25',(4.7,6.4,5.2),.008))
 surface('Gable tile','c14b2f',.65,texture=('84281c',(4.7,4.9,3.9),.006))
 surface('Slate blue','5a677c',.47,.28,('414456',(4.4,4.7,4.6),.005))
+# The long rows on either side of the square turn almost edge-on
+# to the lens. Bake the ridges into the colour on those roofs.
+street_tiles = {}
+for finish, light, dark in [('Gable tile','c14b2f','84281c'),('Mazovian tile','e46937','a03c25'),
+                            ('tile','bd5b36','853e29'),('redtile','d86639','a34029')]:
+    street_tiles[finish] = city_pantiles('Piwna • '+finish,light,dark,rib=.118,course=.083)
 surface('Flag white','fff8ed',.73)
 surface('Flag red','dd0737',.69)
 surface('Old silver','dfe2dc',.4,.43)
@@ -77,7 +83,9 @@ def sash(b,x,y,z,w,h,glass,*,frame=stone,detail=1,pediment=False):
     rect(b,x,y-.022,z+h*.598,w,w*.059,'earth')
     for side in (-1,1):
         u = x+side*(w+edge)*.5
-        b.block(u,y-.022,z+h/2,edge,.044,h+edge*2,frame)
+        # Stop the jambs at the sill and lintel. The side faces of the three
+        # stones would otherwise overlap when seen down the street.
+        b.block(u,y-.022,z+h/2,edge,.044,h,frame)
     b.block(x,y-.019,z+h+.5*edge,w+edge*2,.051,edge,frame)
     b.block(x,y-.038,z-.628*edge,w+edge*3.2,.095,edge*1.257,frame)
     if detail>1:
@@ -191,7 +199,7 @@ def clock(b,z,r,detail):
     tone = 'Zegar gold'
     n = 44 if detail else 16
     b.tube((0,.014,z),(0,-.034,z),r,'Enamel',n=n)
-    for scale, width in ((.96,.054),(.72,.024),(.495,.029)):
+    for scale, width in ((.944,.078),(.706,.037),(.476,.044)):
         archivolt(b,0,-.068,z,r*scale,r*scale,r*width,.041,tone,n,0,2*pi)
     if detail:
         for j,label in enumerate(('XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI')):
@@ -203,15 +211,15 @@ def clock(b,z,r,detail):
                 for side in ((0,) if letter=='I' else (-1,1)):
                     start = x-side*(.043 if letter=='X' else 0)
                     end = x+side*.044
-                    panel(b,[mark(start-.017,.535),mark(start+.017,.535),
-                             mark(end+.017,.689),mark(end-.017,.689)],tone)
+                    panel(b,[mark(start-.022,.535),mark(start+.022,.535),
+                             mark(end+.022,.689),mark(end-.022,.689)],tone)
             for k in (-1,0,1):
                 u = .13*k
                 panel(b,[mark(u-.021,.819),mark(u,.755),mark(u+.021,.819),mark(u,.911)],tone)
     for hour, reach in ((10.13,.492),(1.6,.763)):
         a = hour*pi/6
-        profile = [(-.045,-.172),(.045,-.172),(.037,reach*.693),
-                   (.086,reach*.713),(0,reach),(-.086,reach*.713),(-.037,reach*.693)]
+        profile = [(-.058,-.172),(.058,-.172),(.051,reach*.693),
+                   (.107,reach*.713),(0,reach),(-.107,reach*.713),(-.051,reach*.693)]
         polygon(b,[(r*(u*cos(a)+v*sin(a)),z+r*(v*cos(a)-u*sin(a))) for u,v in profile],
                 -.103,.023,tone)
     b.tube((0,-.133,z),(0,-.098,z),r*.095,gold,n=10)
@@ -899,7 +907,8 @@ def townhouse(x,d,w,depth,h,rot,wall,tile,bays,floors,style,seed,adorn=False):
     else:
         rise = .409*depth
         roof = city_parts()
-        clay_roof(roof,w+.038,depth+.159,h+.012,rise,tile,hip=.498 if style=='hip' else 0)
+        clay_roof(roof,w+.038,depth+.159,h+.012,rise,street_tiles.get(tile,tile),
+                  hip=.498 if style=='hip' else 0,detail=tile not in street_tiles)
         roof.draw('Piwna • tile ridges',*point(x,d,rot,0,depth/2),0,rot)
         for side in (-1,1):
             u = w*side/2
@@ -1033,6 +1042,14 @@ def kerb(t):
 def pave():
     group('11  •  Castle Square setts')
     b, r = city_parts(), Random(3612)
+    # A single bed under the bowed rows, then a narrower strip following
+    # the bend towards Krakowskie Przedmieście. The two beds share a seam.
+    panel(b,[(-14.67,-16.3,-.002),(14.67,-16.3,-.002),
+             (14.67,8.47,-.002),(-14.67,8.47,-.002)],'Joint sand')
+    for j in range(66):
+        a = 16.3+j
+        panel(b,[(walk(t)+s*7.24,-t,-.002) for s,t in
+                 ((-1,a+1),(1,a+1),(1,a),(-1,a))],'Joint sand')
     row, t = 0,-8.054
     while t<81:
         s = 1+.012*max(0,t-4)
@@ -1047,8 +1064,6 @@ def pave():
             return u,-m+bow,z
         half = 14.373 if t<=16 else 6.911
         n = ceil(half/pitch)
-        panel(b,[place(x,v,-.002) for x,v in [(-half,-1),(-half,2),(half,2),(half,-1)]],
-              'Joint sand')
         for j in range(-n,n):
             x = (j+.5*(row%2))*pitch
             z = r.uniform(.012,.021)
@@ -1605,6 +1620,94 @@ def passers_by():
             visitor(x,d,paving(x,d),a+r.uniform(-.617,.561),h,r)
 
 
+def dorozka(x,d,turn):
+    """A dorożka at the foot of the column. Local metres, facing left."""
+    b = city_parts()
+    trim, lacquer, leather = 'Gilt relief','Enamel','442a20'
+    velvet, grey, mane = '9f2930','f5ecd9','978778'
+
+    # A grey in harness with one foreleg forward. The shoulders, neck and
+    # jowls meet in sloping sections. A dark mane follows the crest.
+    rings(b,[[(t,w*cos(a),z+h*sin(a)) for a in (i*pi/4 for i in range(8))]
+             for t,w,z,h in [(-2.75,.12,1.25,.19),(-2.58,.31,1.28,.361),
+                             (-2.21,.34,1.23,.366),(-1.84,.3,1.255,.304),
+                             (-1.53,.32,1.307,.327),(-1.31,.191,1.34,.219)]],grey)
+    rings(b,[[(u+w*cos(i*pi/4),r*sin(i*pi/4),z) for i in range(8)]
+             for u,w,r,z in ((-2.49,.26,.22,1.24),(-2.66,.309,.201,1.581),
+                             (-2.868,.25,.149,1.967),(-3.053,.138,.111,2.146))],grey)
+    b.tube((-2.38,0,1.56),(-2.813,0,2.106),.112,mane,.089,n=6)
+    b.tube((-2.813,0,2.102),(-3.13,0,2.139),.089,mane,.069,n=6)
+    b.tube((-3.034,0,2.044),(-3.46,0,1.698),.203,grey,.108)
+    b.tube((-3.407,0,1.745),(-3.508,0,1.652),.122,'5f5653',.095)
+    b.tube((-1.375,0,1.512),(-1.189,0,1.057),.109,mane,.15)
+    b.tube((-1.189,0,1.057),(-1.102,0,.419),.15,mane,.06)
+    for s in (-1,1):
+        b.tube((-3.04,s*.096,2.15),(-2.981,s*.133,2.37),.068,grey,.009,n=5)
+        b.tube((-3.089,s*.181,2.111),(-3.204,s*.153,1.825),.026,leather,n=5)
+        b.tube((-3.179,s*.166,1.992),(-3.218,s*.145,1.951),.027,lacquer,n=5)
+        b.tube((-3.203,s*.15,1.833),(-3.439,s*.118,1.797),.02,leather,n=5)
+        for front in (False,True):
+            hip = -2.51 if front else -1.54
+            knee = hip+(-.101 if front else .179)
+            foot = hip+s*(.274 if front else -.156)
+            v = s*.187
+            b.tube((hip,v,1.251),(knee,v,.62),.156,grey,.075,n=6)
+            b.tube((knee,v,.644),(foot,v,.182),.074,grey,.055,n=6)
+            b.tube((foot,v,.184),(foot-.058,v,.088),.064,mane,.053,n=6)
+            b.tube((foot-.06,v,.109),(foot-.09,v,0.),.069,lacquer,.094,n=6)
+        # Collar, traces, shafts and reins to the driver's hands.
+        b.tube((-2.462,s*.239,1.64),(-2.687,s*.314,1.047),.055,leather,n=6)
+        b.tube((-2.6,s*.347,1.227),(.45,s*.487,.76),.034,leather,n=6)
+        b.tube((-2.632,s*.391,1.079),(.46,s*.493,.728),.039,'Café wood',n=6)
+        b.tube((-3.322,s*.144,1.796),(-1.881,s*.354,1.489),.014,lacquer,n=4)
+        b.tube((-1.881,s*.354,1.489),(-.023,s*.204,1.643),.014,lacquer,n=4)
+
+    # A sprung box on four spoked wheels, high at the rear.
+    for u,r in ((.226,.392),(2.019,.538)):
+        b.tube((u,-.762,r),(u,.762,r),.073,lacquer,n=6)
+        for side in (-1,1):
+            v = side*.733
+            for k in range(16):
+                a,t = pi*k/8,pi*(k+1)/8
+                rim = (u+r*cos(a),v,r+r*sin(a))
+                b.tube(rim,(u+r*cos(t),v,r+r*sin(t)),.038,lacquer,n=5)
+                if k%2==0:
+                    b.tube((u,v,r),rim,.022,'Café wood',n=4)
+            b.tube((u,v,r),(u,v+.093*side,r),.077,trim,n=6)
+    b.block(1.132,0,.656,2.643,1.14,.143,lacquer)
+    b.block(1.684,0,.864,1.556,1.191,.338,velvet)
+    b.block(1.977,0,1.084,.59,1.197,.153,velvet)
+    b.block(2.27,0,1.287,.113,1.229,.43,lacquer)
+    b.block(.304,0,.922,.364,1.098,.574,lacquer)
+    b.block(.304,0,1.245,.443,1.186,.111,velvet)
+    for s in (-1,1):
+        b.block(1.706,s*.604,1.035,1.566,.041,.044,trim)
+        b.block(1.119,s*.721,.428,.558,.319,.059,'Café wood')
+        b.vertical(.48,s*.579,1.14,1.481,.036,lacquer,n=5)
+        b.vertical(.48,s*.579,1.427,1.592,.086,'Amber lantern',n=6)
+        b.vertical(.48,s*.579,1.592,1.664,.107,lacquer,.018,6)
+        # Folded leather hood propped on brass ribs.
+        for k in range(3):
+            b.tube((1.94,s*.623,1.061),(2.325+.09*k,s*.644,1.636-.143*k),.023,trim,n=5)
+    b.tube((2.38,-.658,1.475),(2.38,.658,1.475),.165,leather)
+    # Driver and two passengers.
+    for u,v,z,coat,hat in ((.3,0,1.293,lacquer,lacquer),(1.94,.268,1.131,'246567','f1cb8e'),
+                           (1.919,-.266,1.131,'cb5744','643127')):
+        lathe(b,u,v,[(z,.192),(z+.407,.224),(z+.516,.116)],coat,7,stretch=1.12)
+        b.vertical(u,v,z+.49,z+.732,.133,'e0a16e',.123,7)
+        b.vertical(u,v,z+.707,z+.748,.213,hat,n=9)
+        b.vertical(u,v,z+.748,z+(.954 if not v else .832),.147,hat,.134,8)
+        for s in (-1,1):
+            b.tube((u,v+s*.19,z+.399),(u-.32,v+s*.185,z+(.35 if not v else .17)),
+                   .072,coat,.053,n=5)
+            b.tube((u,v+s*.109,z),(u-.371,v+s*.106,z-.128),.087,lacquer,.069,n=5)
+    scale = .413
+    b.draw('Plac Zamkowy • dorożka',x,d,paving(x,d),turn).scale=(scale,)*3
+    for side in (-1,1):
+        fill_light('Carriage lamps',(*point(x,d,turn,.26*scale,side*.742*scale),1.52*scale),
+                   (*point(x,d,turn,-1.91*scale,side*.336*scale),.79*scale),.221,3.35,'ffbf76')
+
+
 def benches():
     for x,d,a in [(-5.767,-12.381,.377),(-6.921,-22.34,-.491),
                   (4.681,-22.386,-1.331),(-7.688,-24.131,1.315),
@@ -1640,5 +1743,6 @@ terraces()
 avenues()
 planters()
 passers_by()
+dorozka(2.284,-5.81,.318)
 benches()
 horizon()

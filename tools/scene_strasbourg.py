@@ -1624,8 +1624,11 @@ def nappe(x0,x1,d0,d1):
     grid_mesh('Inlet',nx,ny,wave,'Fjord')
 
 
-nappe(-19.2,22.8,-93.,-3.96)
-nappe(-54.,33.,-3.96,6.12)
+# One continuous grid through all four channels. Separate strips used to
+# simplify differently in the phone mesh and left a line across the water.
+nappe(-19.2,27.,-93.,9.48)
+nappe(-54.,-19.2,-5.64,9.48)
+nappe(27.,33.,-5.64,9.48)
 
 wide = 52.
 terre('Road bed',[(-wide,-92),(-wide,4.8)],rive_nord,'Pavé',14)
@@ -2276,6 +2279,10 @@ for (_,(x,d),(u,v),_),n in zip(ponts,(2,0,4,2)):
     for i in range(n):
         t = (i+.5)/n
         reverbere(x+(u-x)*t,d+(v-d)*t+.52,.36,.9,13.)
+        if n==4:
+            # Low, broad lights graze the sandstone and reflect in the current.
+            a,b = x+(u-x)*t,d+(v-d)*t
+            lueur('Voûte • Ill',(a-.14,b-1.49,-.57),(a+.54,b-.18,.14),9.,.72,'ffb36c')
 foule('Ponts Couverts • passants',15,[(x,-12.9-.02*x+r.uniform(-.35,.3),.37,r.choice((1,2,2,3))) for x in
       (-15.2,-13.9,-12.6,-11.2,-7.2,-6.2,-2.1,-1.,.3,1.4,2.7,4.,5.1,6.3,7.2,11.8,13.1,14.6,15.9)])
 passants = []
@@ -2349,7 +2356,46 @@ def navigation():
     b.draw('Ill • cygnes',0,0,0)
 
 
+def joute(f,shirt,paint):
+    """The Alsatian pass. Oars up, helm ahead of the raised rear platform."""
+    coque(f,3.55,.51,[([(-.06,.78),(.11,1.)],paint),
+                     ([(.11,1.),(.155,1.01),(.16,.88)],blanc),
+                     ([(.16,.88),(.07,.76)],'Pont en bois')],.35,.52,.14,4)
+    f.block(-.26,0,.092,2.34,.23,.05,'Pont en bois')
+    for i in range(4):
+        u = 1.02-.49*i
+        side = 1 if i%2 else -1
+        passant(f,u,0,.12,pi,'rame',.45,shirt,blanc)
+        p = (u-.08,side*.09,.17)
+        q = (u-.19,side*.22,.83+.03*i)
+        f.tube(p,q,.014,'dfa868',n=4)
+        f.tube(q,(q[0]-.03,side*.256,q[2]+.19),.039,paint,.046,n=5)
+    passant(f,-.92,0,.14,0,'chaise',.44,blanc,shirt)
+    f.tube((-.84,.06,.28),(-1.15,.51,.02),.018,'ad744a',n=4)
+    for v in (-.13,.13):
+        f.tube((-1.16,v,.11),(-1.45,v,.34),.034,paint,n=4)
+    f.block(-1.46,0,.341,.6,.35,.055,paint)
+    # Front knee bent, back foot braced. The padded head faces across the gap.
+    g = Repere(f,-1.45,0,.37,-.83)
+    for foot,knee in (((-.19,-.023,0.),(-.11,-.036,.117)),((.17,.027,0.),(.147,.03,.15))):
+        g.tube(foot,knee,.024,blanc,n=4)
+        g.tube(knee,(-.024,0,.203),.031,blanc,n=4)
+    g.tube((-.024,0,.197),(.034,0,.35),.057,shirt,.068,n=6)
+    g.tube((.038,0,.349),(.055,0,.435),.035,'d3946c',n=6)
+    g.vertical(.056,0,.411,.46,.046,'432c23',.03,6)
+    g.tube((-.18,-.05,.30),(1.01,-.05,.351),.014,'f1c37b',n=5)
+    g.tube((1.,-.05,.351),(1.09,-.05,.354),.031,blanc,.045,n=5)
+    for v,u in ((-.05,.071),(.05,.22)):
+        g.tube((.023,v,.32),(u,-.05,.313),.019,'e2a378',n=4)
+
+
 navigation()
+for side,team,shirt,paint in ((1,'Strasbourg','d12532','eca91e'),(-1,'Zurich','2065cc','2359a5')):
+    a = .23
+    x,d = rotate(1.22,-23.75,a,side*.96,side*.61)
+    a_flot('Joutes • '+team,joute,x,d,a+(pi if side<0 else 0.),1.06,(3.55,.51,1.46,.54),
+           shirt=shirt,paint=paint)
+lueur('Joutes • bassin',(-.3,-27.,1.92),(1.22,-23.75,-.5),27.,1.5,'ffdfb4')
 
 for name,c in feuillage.items():
     ob = c.draw(name,0,0,0)

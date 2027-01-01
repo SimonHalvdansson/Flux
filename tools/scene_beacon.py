@@ -487,6 +487,85 @@ def tender():
 tender()
 
 
+def paddlers():
+    """Two sea kayaks on a diagonal through the gap between the skerries."""
+    surface('Kayak • apricot','ffc338',.33,texture=('f68014',(2,6,9),.004))
+    surface('Kayak • vermilion','fd5638',.34,texture=('bc241a',(2,6,9),.004))
+    surface('Kayak • neoprene','24242f',.61)
+    surface('Kayak • shell','236b92',.46)
+    surface('Kayak • fleece','2a4052',.52)
+    surface('Kayak • spray','bce5ea',.41,glow=.044)
+    surface('Kayak • face','bb7349',.71)
+    black='Kayak • neoprene'
+    skin='Kayak • face'
+    for x,d,a,side,paint,jacket,top in (
+            (4.68,-13.74,145,1,'Kayak • apricot','Kayak • vermilion','Kayak • shell'),
+            (.32,-20.96,139,-1,'Kayak • vermilion','Kayak • apricot','Kayak • fleece')):
+        f=Frame('Return through the sound',x,d,-1.33,a)
+        # A low, flared bow with a pale keel, a black seam around the
+        # cockpit and two hatches under criss-crossed deck elastics.
+        stations=[(-2.51,.018,.29),(-2.11,.088,.186),(-1.43,.213,.141),
+                  (-.87,.291,.132),(-.17,.336,.139),(.41,.33,.152),
+                  (1.17,.239,.178),(1.97,.121,.212),(2.56,.011,.328)]
+        def section(u,r,h):
+            return [(u,r*t,z) for t,z in ((0,-.17),(-.76,-.069),(-1,h-.073),
+                                          (-.94,h),(-.62,h+.052),(0,h+.087),
+                                          (.62,h+.052),(.94,h),(1,h-.073),(.76,-.069))]
+        hull=[section(*row) for row in stations]
+        for left,right in zip(hull,hull[1:]):
+            for i in range(10):
+                j=(i+1)%10
+                f.face([left[i],right[i],right[j],left[j]],'Pearl' if i in (0,1,8,9) else paint)
+        f.face(hull[0],paint)
+        f.face(hull[-1][::-1],paint)
+        for u,r,z in ((-1.15,.153,.221),(1.33,.125,.264)):
+            f.lump(u,0,z,r*1.19,r,.027,black,n=10,bands=4)
+            for s in (-1,1):
+                f.tube((u-.22,s*r,z+.028),(u+.22,-s*r,z+.026),.013,'Hemp',n=4)
+        f.lump(-.17,0,.232,.508,.273,.089,black,n=12,bands=4)
+        f.lump(-.246,0,.446,.17,.225,.285,top,n=9,bands=4)
+        f.lump(-.227,0,.528,.187,.239,.221,jacket,n=10,bands=5)
+        f.tube((-.226,0,.452),(-.226,0,.502),.215,black,n=10)
+        for s in (-1,1):
+            f.line([(-.351,s*.134,.565),(-.269,s*.133,.732),(-.147,s*.135,.689)],.046,jacket)
+            f.box(-.421,.1*s,.587,.013,.058,.082,'Pearl')
+        f.tube((-.18,0,.653),(-.147,0,.798),.074,skin,n=7)
+        f.lump(-.13,0,.849,.119,.113,.145,skin,n=10,bands=5)
+        f.lump(-.144,0,.949,.132,.129,.09,'Sailcloth',n=10,bands=4)
+        f.lump(-.021,0,.932,.116,.127,.018,'Sailcloth')
+        f.tube((-1.57,0,.117),(-1.57,0,.566),.018,black)
+        f.tube((-1.57,0,.545),(-1.57,0,.655),.049,'Light',n=8)
+        f.light('Kayak • stern',(-1.57,0,.663),1.4,.13,'fff4d9')
+        # Hands and blades share the tilted shaft. One blade dips just
+        # under the water, with a broken stroke of foam behind its tip.
+        def shaft(t):
+            return .206-.246*t,side*.877*t,.532-.465*t
+        f.tube(shaft(-1.03),shaft(1.03),.021,black,n=6)
+        for s in (-1,1):
+            hand=shaft(s*.369)
+            elbow=(-.219 if s>0 else -.066,side*s*.338,.426 if s>0 else .568)
+            f.tube((-.23,side*s*.188,.651),elbow,.083,top,.064,7)
+            f.tube(elbow,hand,.067,top,.048,7)
+            f.lump(*hand,.054,.054,.059,skin)
+            uv=[(.738,.017),(.833,.067),(1.066,.103),(1.182,.078),(1.205,.027)]
+            for i in range(len(uv)-1):
+                f.face([(u+w*q,v,z-.37*w*q) for j,q in ((i,-1),(i+1,-1),(i+1,1),(i,1))
+                        for t,w in [uv[j]] for u,v,z in [shaft(s*t)]], 'Sailcloth')
+            for i in range(24):
+                def eddy(j,outer):
+                    t=j/24
+                    r=.38+.77*t+.027*sin(t*21)+outer*(.043-.033*t)
+                    return (-1.27-3.98*t,s*r,.013+.019*cos(j*1.4+s))
+                f.face([eddy(i,0),eddy(i+1,0),eddy(i+1,1),eddy(i,1)],'Kayak • spray')
+        for i in range(11):
+            a=i*.48
+            f.tube((-.241+.206*sin(a),side+.178*cos(a),.012),
+                   (-.241+.206*sin(a+.42),side+.178*cos(a+.42),.016),.019,'Foam',n=4)
+    finish()
+
+
+paddlers()
+
 def sailboat(x,d,h,heading,coat,dinghy=False):
     def boat(s,t,z):
         # Longitudinal station, beam and height in units of mast length.

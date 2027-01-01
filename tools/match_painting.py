@@ -23,7 +23,6 @@ from pathlib import Path
 import shutil
 import struct
 from tempfile import TemporaryDirectory
-import zlib
 
 import numpy as np
 from PIL import Image
@@ -31,7 +30,8 @@ from PIL import Image
 import model_layers as layers
 from scene_paths import art
 from sightlines import FRAMES
-from surface_samples import HEADER, raster
+from model_streams import HEADER, decoded
+from surface_samples import raster
 
 ROOT = Path(__file__).resolve().parents[1]
 LIGHTS = ('evening', 'day', 'night', 'dawn', 'dusk')
@@ -89,7 +89,7 @@ class Match:
         self.frame = np.any([(across <= a) & (up <= b) for a,b in FRAMES], axis=0)
         self.look()
         atlas, painting = atlas.reshape(-1,3), painting.reshape(-1,3)
-        self.parts = [self.texels(*pixels, atlas, painting) for pixels in (self.firm_pixels(), self.leaf_pixels())]
+        self.parts = [self.texels(*pixels(), atlas, painting) for pixels in (self.firm_pixels, self.leaf_pixels)]
         self.charts = self.owners()
 
     def fragments(self, faces, values):
@@ -131,7 +131,9 @@ class Match:
         """The four texels that the filter blends, and their shares."""
         w, h = self.size
         u, v = np.clip(u-.5, 0, w-1.001), np.clip(v-.5, 0, h-1.001)
-        x, y = u.astype(np.int64), v.astype(np.int64)
+        # The largest atlas is 2048 by 3584. Four 32-bit addresses per
+        # pixel suffice even for the full-resolution source painting.
+        x, y = u.astype(np.int32), v.astype(np.int32)
         a, b = (u-x).astype(np.float32), (v-y).astype(np.float32)
         at = y*w+x
         return (np.stack((at, at+1, at+w, at+w+1), axis=1),
@@ -139,13 +141,16 @@ class Match:
 
     def plane(self, face, column):
         """Value of a column at the origin of the given triangles, and its slopes over the picture."""
-        t = self.tri[face]
+        # The painting has millions of pixels but only thousands of triangles.
+        # Calculate the plane once per triangle, then look up the coefficients.
+        t = self.tri
         (x1,y1), (x2,y2) = (t[:,1,:2]-t[:,0,:2]).T, (t[:,2,:2]-t[:,0,:2]).T
         a, b = t[:,1,column]-t[:,0,column], t[:,2,column]-t[:,0,column]
         area = x1*y2-x2*y1
         area = np.where(abs(area) < 1e-9, 1e-9, area)
         gx, gy = (a*y2-b*y1)/area, (b*x1-a*x2)/area
-        return t[:,0,column]-gx*t[:,0,0]-gy*t[:,0,1], gx, gy
+        origin = t[:,0,column]-gx*t[:,0,0]-gy*t[:,0,1]
+        return origin[face], gx[face], gy[face]
 
     def firm_pixels(self):
         """Pixels of walls and ground without leaves before them, and where they are clean."""
@@ -209,8 +214,14 @@ class Match:
         black.ravel()[pixel[~keep]] = True
         clean &= ~around(around(black, np.logical_or), np.logical_or).ravel()[pixel]
         cell, weight, pixel, clean = cell[keep], weight[keep], pixel[keep], clean[keep]
-        used, cell = np.unique(cell, return_inverse=True)
-        cell = cell.reshape(-1,4)
+        # A dense atlas lookup gives exactly the sorted IDs and inverse
+        # indices of unique(), without sorting four samples per pixel.
+        present = np.zeros(len(atlas), bool)
+        present[cell] = True
+        used = np.flatnonzero(present)
+        address = np.empty(len(atlas), np.int32)
+        address[used] = np.arange(len(used), dtype=np.int32)
+        cell = address[cell]
         total = np.bincount(cell[clean].ravel(), weight[clean].ravel(), len(used))
         near = weight > .04
         return dict(used=used, pixel=pixel, clean=clean, cell=cell, weight=weight, total=total,
@@ -243,18 +254,29 @@ class Match:
                 continue
             owner, pixel = part['touch']
             lower, upper = np.full((len(used),3), 255, np.uint8), np.zeros((len(used),3), np.uint8)
-            np.minimum.at(lower, owner, low[pixel])
-            np.maximum.at(upper, owner, high[pixel])
+            # Single channel indexed reductions use NumPy's 1D loop and
+            # need only one byte per touched texel in the scratch array.
+            for k in range(3):
+                np.minimum.at(lower[:,k], owner, low[pixel,k])
+                np.maximum.at(upper[:,k], owner, high[pixel,k])
             touched = (lower <= upper).all(axis=1)
             lower[~touched], upper[~touched] = 0, 255
             lower, upper = lower.astype(np.float32), upper.astype(np.float32)
             color = out[used].astype(np.float32)
-            cell, weight = part['cell'][clean], part['weight'][clean]
+            cell = part['cell'][clean].astype(np.intp, copy=False)
+            weight = part['weight'][clean]
             goal = painting[part['pixel'][clean]].astype(np.float32)
             share = (np.minimum(total*2, 1)/np.maximum(total, 1e-3))[:,None].astype(np.float32)
             for _ in range(turns):
-                gap = goal-np.einsum('nk,nkc->nc', weight, color[cell])
-                step = np.stack([np.bincount(cell.ravel(), (weight*gap[:,k:k+1]).ravel(), len(used)) for k in range(3)], axis=1)
+                # Do not allocate a four-corner RGB array for the entire
+                # painting. The order of the bincounts stays unchanged.
+                gap = np.empty(goal.shape, color.dtype)
+                for offset in range(0, len(gap), 131072):
+                    rows = slice(offset, offset+131072)
+                    gap[rows] = goal[rows]-np.einsum('nk,nkc->nc', weight[rows], color[cell[rows]])
+                step = np.empty((len(used), 3))
+                for k in range(3):
+                    step[:,k] = np.bincount(cell.ravel(), (weight*gap[:,k:k+1]).ravel(), len(used))
                 color = np.clip(color+share*step, np.maximum(lower-6, 0), np.minimum(upper+6, 255))
             out[used] = np.rint(color)
             if firm:
@@ -269,9 +291,10 @@ class Match:
         low[known], high[known], done[known] = lower, upper, True
         ring = known
         for _ in range(reach):
-            ring = np.unique(np.concatenate([ring+step for step in (1,-1,w,-w)]))
-            ring = ring[(ring >= 0) & (ring < len(out))]
-            ring = ring[(self.charts[ring] >= 0) & ~done[ring]]
+            adjacent = np.zeros(len(out)+2*w, bool)
+            for step in (1,-1,w,-w):
+                adjacent[ring+(w+step)] = True
+            ring = np.flatnonzero(adjacent[w:-w] & (self.charts >= 0) & ~done)
             a, b = np.full((len(ring),3), 255, np.uint8), np.zeros((len(ring),3), np.uint8)
             for step in (1,-1,w,-w):
                 other = np.clip(ring+step, 0, len(out)-1)
@@ -295,10 +318,8 @@ def picture_of(site, light, root=ROOT):
 def read(live):
     """Corners of a packed model."""
     data = (live/'mesh.bin').read_bytes()
-    magic, solid, total, count, w, h, top, *meta = HEADER.unpack_from(data)
-    if magic != b'FLM3':
-        raise ValueError(f'Unsupported model in {live}')
-    data = zlib.decompress(data[HEADER.size:])
+    _, solid, total, count, w, h, top, *meta = HEADER.unpack_from(data)
+    data = decoded(data)
     vertices = np.frombuffer(data, '<u2', count*6).reshape(6,count).cumsum(axis=1, dtype='<u2').T
     index = np.frombuffer(data, '<u4', total, count*12).cumsum(dtype='<u4')
     coverage = np.frombuffer(data, np.uint8, offset=count*12+total*4).reshape(h-top,w)

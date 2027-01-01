@@ -16,7 +16,10 @@ extent = 28.2
 near_edge = -80.
 waterline = -1.14
 
-surface('Cast stone', 'd9cfc3', .71, texture=('b4a99f', (5.6, 5.6, .69), .009))
+surface('Cast stone', 'e5ded2', .71, texture=('afa69e', (5.6, 5.6, .69), .009))
+surface('Oxide paint','b64d34',.62,texture=('90382b',(7,7,3),.011))
+surface('Signal ochre','f3ae36',.42,.2)
+surface('Cooling green','28787a',.4,.27)
 surface('Formwork seam', '877c77', .76)
 surface('Pale enamel','e1dfd4', .37, .09, ('c7c2b8', (3.8,3.8,2.3),.008))
 surface('Sage panels','7b968b', .39, .13, ('587768', (8,4,.87),.006))
@@ -30,8 +33,12 @@ group('09  •  Lake')
 # bands of reflected gold from the turbine gallery.
 wet_stone(waterline)
 lake = material('Fjord').node_tree
-lake.nodes['Principled BSDF'].inputs['Roughness'].default_value = .029
-lake.nodes['Bump'].inputs['Distance'].default_value = .015
+lake.nodes['Principled BSDF'].inputs['Roughness'].default_value = .045
+lake.nodes['Bump'].inputs['Distance'].default_value = .022
+for node in lake.nodes:
+    if node.type == 'VALTORGB':
+        node.color_ramp.elements[0].color = color('123744')
+        node.color_ramp.elements[1].color = color('32786d')
 
 
 def ripples(i, j):
@@ -75,7 +82,7 @@ def steam_material():
     nt.links.new(coord.outputs['Object'],noise.inputs['Vector'])
     axes = nt.nodes.new('ShaderNodeSeparateXYZ')
     nt.links.new(coord.outputs['Generated'],axes.inputs[0])
-    falloff = mathnode(nt,'POWER',axes.outputs['X'],1.71)
+    falloff = mathnode(nt,'POWER',axes.outputs['X'],1.51)
     cloud = mathnode(nt,'MULTIPLY',mathnode(nt,'POWER',noise.outputs[0],2.89),2.57)
     edge = mathnode(nt,'SUBTRACT',1,nt.nodes.new('ShaderNodeLayerWeight').outputs['Facing'])
     alpha = mathnode(nt,'MULTIPLY',falloff,mathnode(nt,'MULTIPLY',cloud,edge))
@@ -96,10 +103,10 @@ def plume(x, d, z, r):
         def sample(i, j):
             a, t = pi*i/17, j/54
             drift = (.19 + .09*k)*t + (3.26 + .39*k)*t*t
-            lift = 1.52*t + .21*sin(2.69*t) + .27*k*t
+            lift = 1.83*t + .21*sin(2.69*t) + .37*k*t
             wave = .14*sin(9*t+k+x) + .09*cos(21*t+2.7*k-x)
             cloud = .62 + .14*sin(25*t+3*a+k) + .08*cos(38*t-4*a)
-            width = cloud * (.8+.53*t) * (1-.98*t**9)
+            width = cloud * (.87+.66*t) * (1-.98*t**9)
             lateral = cos(a)*width
             return Vector((
                 (-drift + .13*k + wave*t + lateral*(1-.78*t)) * r,
@@ -137,6 +144,10 @@ def tower(x, d, h, r):
         grid_mesh('Lift seam',64,1,lambda u,v:point((i+1+.025*v)/15,u*pi/32,.004),'Formwork seam')
     for i in range(32):
         grid_mesh('Form joint',1,15,lambda u,v:point(v/15,(2*i+.041*u)*pi/32,.004),'Formwork seam')
+    # The high-visibility rings follow the flare of the concrete shell.
+    # Colour the uppermost course rather than the drifting vapour above it.
+    for lo,hi in ((.902,.915),(.938,.99)):
+        grid_mesh('Painted crown',64,2,lambda u,v:point(lo+(hi-lo)*v/2,u*pi/32,.013),'Oxide paint')
     for t in (0,1):
         def lip(i,j):
             radius, z = ((0,-.055),(.035,-.047),(.049,.032),(.031,.063),
@@ -146,6 +157,11 @@ def tower(x, d, h, r):
     grid_mesh('Cooling throat',64,5,lambda u,v:point(1-v*.085,u*pi/32,-.082),'Concrete')
     rod(xyz(x,d,h*.54),xyz(x,d,h*.57),r*.63,'Basalt',n=48)
     plume(x,d,h,r*.72)
+    for i in range(12):
+        a = i*pi/6
+        footlight = xyz(x+cos(a)*(r+.124),d+sin(a)*(r+.124),.078)
+        rod(footlight,footlight+up*.211,.047,'Blue steel',n=6)
+        rod(footlight+up*.211,footlight+up*.262,.05,'Light',n=6)
     for sign in (-1,1):
         p = xyz(x+sign*r*.58,d-r*1.25,.29)
         target = xyz(x+sign*r*.31,d-r*.58,h*.69)
@@ -156,6 +172,50 @@ def tower(x, d, h, r):
 shells = [(-7.48,10.2,5.32,2.27),(-.25,18.4,6.63,2.72)]
 for spec in shells:
     tower(*spec)
+
+# Separate the silvery shells against the pasture with a concrete ring
+# and a low return gallery. The two runs end behind the main roof.
+group('09  •  Service court')
+for x,d,h,r in shells:
+    rod(xyz(x,d,-.05),xyz(x,d,.016),r+.653,'Slate',n=64)
+    rod(xyz(x,d,.012),xyz(x,d,.035),r+.518,'Concrete',n=64)
+
+
+def arcade(x0,d0,x1,d1):
+    a,b = xyz(x0,d0,0),xyz(x1,d1,0)
+    n = max(2,round((b-a).length/1.54))
+    side = (b-a).normalized().cross(up)
+    for i in range(n+1):
+        p = a.lerp(b,i/n)
+        for s in (-1,1):
+            shoe = p+side*s*.381
+            rod(shoe-up*.093,shoe+up*.848,.069,'Concrete',n=6)
+        rod(p-side*.512+up*.838,p+side*.512+up*.838,.064,'Slate',n=6)
+    for s in (-1,1):
+        offset = side*s*.214+up*1.066
+        rod(a+offset,b+offset,.188,'Cooling green' if s==1 else 'Aluminium',n=12)
+        for i in range(n+1):
+            p = a.lerp(b,i/n)+offset
+            rod(p,p+(b-a).normalized()*.057,.217,'Concrete',n=12)
+
+
+arcade(-5.6,9.04,-2.62,6.11)
+arcade(-.25,15.42,-.25,6.16)
+slab(-.25,15.27,.729,1.626,1.13,1.43,'Sage panels')
+slab(-.25,15.27,1.492,1.73,1.24,.116,'Patina')
+slab(.15,9.76,-.036,7.68,6.43,.139,'Concrete')
+slab(2.02,10.6,.721,2.75,3.46,1.411,'Sage panels')
+slab(2.02,10.6,1.46,2.9,3.61,.121,'Patina')
+for i in range(7):
+    slab(1.084+.302*i,8.853,1.06,.21,.095,.473,'Blue glass' if i%3==0 else 'Window light',0)
+for d in (9.68,10.64,11.6):
+    rod(xyz(2.38,d,1.48),xyz(2.38,d,1.68),.41,'Aluminium',n=16)
+    rod(xyz(2.38,d,1.68),xyz(2.38,d,1.71),.355,'Slate',n=16)
+for x in (-2.63,3.59):
+    for d in (7.22,12.17):
+        rod(xyz(x,d,.018),xyz(x,d,1.51),.029,'Slate',n=6)
+        slab(x,d,1.51,.21,.206,.107,'Light')
+        lamp('Courtyard',xyz(x,d,1.44),4.8,.29,'ffd499')
 
 before_hall = set(sc.objects)
 group('09  •  Containment')
@@ -182,6 +242,7 @@ for j in range(10):
     b = base+xyz((r+.014)*cos(a),(r+.014)*sin(a),1.39)
     box(b,(.082,.11,2.16),'Concrete',.014,a-yaw)
 rod(cap(0,pi/2),cap(0,pi/2)+up*.31,.021,trim)
+rod(base+up*2.74,base+up*2.887,r+.047,'Cooling green',n=64)
 ball(cap(0,pi/2)+up*.31,(.032,.032,.043),'Ruby lamp')
 lamp('Dome wash',base+xyz(1,-2.6,.35),32,.61,'ffc680',base+xyz(.7,-1.4,3))
 
@@ -193,6 +254,9 @@ for frame, phase in moments:
 
 group('09  •  Turbine gallery')
 # Set the glazing back from the limestone piers and the wide roof eave.
+slab(-.045,3.34,-.049,9.94,6.699,.16,'Concrete')
+for i in range(12):
+    slab(-3.68+.676*i,.21,.035,.632,.036,.008,'Pale enamel',0)
 slab(.12,4.73,1.09,7.95,2.41,2.18,'Sage panels')
 slab(.12,2.06,.15,7.95,3.02,.30,'Concrete')
 slab(.12,2.11,1.91,7.95,3.02,.54,'Sage panels')
@@ -241,6 +305,12 @@ for i in range(6):
 
 for i in range(30):
     slab(-3.78+i*.269,3.21,2.318,.025,5.64,.03,'Blue steel',0)
+# Glazed roof monitor between the shallow ribs of the gallery.
+slab(.12,2.06,2.459,6.43,1.18,.285,'Cooling green')
+for i in range(11):
+    slab(-2.773+i*.578,1.454,2.46,.519,.031,.194,'Window light' if i%3 else 'Blue glass',0)
+slab(.12,2.06,2.626,6.61,1.32,.076,'Patina')
+slab(.12,.431,2.008,7.94,.096,.087,'Signal ochre')
 for a,d in [(-2.65,4.45),(-1.64,4.45),(1.68,3.63),(2.76,3.63)]:
     slab(a,d,2.49,.81,.95,.35,'Concrete')
     slab(a,d-.49,2.49,.73,.04,.31,'Blue steel')
@@ -290,6 +360,32 @@ def clearing(a,d):
 
 woodland = extent+2
 slab(0,12,-.9,2*woodland,24,1.78,'Moss bed')
+# An access road runs between the trees and the cooling tower to the
+# terrace. Both bends lead around the concrete apron at the foot.
+surface('River gravel','b8a891',.84,texture=('837562',(10,10,8),.013))
+lane = []
+for controls in (((-4.76,2.58),(-7.07,2.6),(-6.05,4.56),(-8.82,6.24)),
+                 ((-8.82,6.24),(-13.67,9.17),(-11.84,13.93),(-8.63,15.63)),
+                 ((-8.63,15.63),(-6.67,16.67),(-6.65,21.82),(-9.58,23.96))):
+    points = [xyz(x,d,.011) for x,d in controls]
+    for i in range(25):
+        t = i/25
+        a,b,c,d = points
+        lane.append(a*(1-t)**3+3*b*t*(1-t)**2+3*c*t*t*(1-t)+d*t**3)
+
+
+def drive(i,j):
+    side = (lane[min(i+1,len(lane)-1)]-lane[max(0,i-1)]).cross(up).normalized()
+    return lane[i]+side*(j-.5)*1.08
+
+
+grid_mesh('Road bed',len(lane)-1,1,drive,'River gravel')
+for i in range(6,len(lane),13):
+    p = drive(i,0)
+    rod(p,p+up*.732,.021,'Slate',n=6)
+    rod(p+up*.732,p+up*.804,.053,'Light',n=8)
+    lamp('Road marker',p+up*.679,2.15,.168,'ffce97')
+
 # Loose copses of pines leave the view into the valley open.
 state = rng.getstate()
 rng.seed(88)
@@ -303,7 +399,10 @@ for sign in (-1,1):
     for i in range(32):
         a,d = sign*rand(9.2,extent-.21),rand(.47,12.5)
         if not clearing(a,d):
-            pine(xyz(a,d,-.06),rand(1.85,4.91),1.41)
+            p = xyz(a,d,-.06)
+            if a<0 and any((q-p).length<.86 for q in lane):
+                p -= xyz(1.79,0,0)
+            pine(p,rand(1.85,4.91),1.41)
 for a,d,h in [(-8.3,2.1,3),(-5.2,1.5,2.26),(3.8,7.45,3.13),
               (4.9,7.5,3.5),(8.38,.93,2.15),(-10.32,4.6,4.71)]:
     pine(xyz(a,d,-.12),h,1.56)
@@ -394,9 +493,8 @@ group('12  •  Reed beds')
 def shore(x):
     # The left headland frames the reflected light. The right bank recedes
     # to leave a longer reach of open water in front of the dome.
-    u = x/18.8
-    d = -61+13.4*u*u-16*u
-    return d + 1.53*sin(x*.69) + .71*sin(x*1.6)
+    d = -49 + 24*exp(-((x+12)/6.8)**2) + 16*exp(-((x-12)/5.8)**2)
+    return d + 1.44*sin(x*.69) + .72*sin(x*1.6) + .264*cos(x*3.1)
 
 
 def near_bank(x,t):
@@ -445,28 +543,55 @@ pine(near_bank(-.88*extent,10.3),6.76,1.52,True)
 for a,t,h in [(-.88,10.3,5.93),(-.79,12,5.05),(-.71,14,4.51),(-.69,12,2.77)]:
     pine(near_bank(a*extent,t),h,1.37)
 
+
+def landing_clear(x,t):
+    # Leave a way to the little landing from the left bank.
+    return abs(x+9.1+.26*t)<1.02 and t<8
+
+
+for a,t,h in [(-11.71,5.2,5.56),(-13.12,3.47,3.97),(11.23,7.68,5.66),
+              (13.44,4.46,4.),(8.86,8.14,2.45)]:
+    pine(near_bank(a,t)-up*.14,h,1.52)
+leaves.flush('Birch canopy')
+leaves.palette = [foliage('Lakeside '+tone,tone) for tone in
+                  ('ae581f','bd812e','e49822','f3b752','986820')]
+for a,t,h in [(-10.1,3.77,3.36),(-7.12,6.1,3.78),(-6.31,6.61,2.6),
+              (8.67,4.17,4.22),(9.58,5.09,3.29)]:
+    birch(near_bank(a,t)-up*.054,h,1.4)
+for a,t,h in [(-14.44,12.,3.13),(-12.5,7.34,2.61),(10.83,9.44,3.04),(13.52,6.23,4.13)]:
+    birch(xyz(a,t,-.096),h,1.57)
+
 # Low meadow and the taller sedges along the inlet.
 rng.seed(1132)
 for i in range(round(extent*923)):
     a = rand(-extent,extent)
     t = rand(1,shore(a)-near_edge)
-    sedge(near_bank(a,t),rand(.11,.34))
+    if not landing_clear(a,t):
+        sedge(near_bank(a,t),rand(.11,.34))
 groundcover.flush('Ground cover')
 for i in range(round(extent*64)):
     a = rand(-extent,extent)
     t = rand(1,shore(a)-near_edge)
     h = rand(.34,.78)+.16*sin(a+t*.41)
-    tuft(near_bank(a,t)-up*.077,h,.89,47,1 if i%16==0 else 0)
+    if not landing_clear(a,t):
+        tuft(near_bank(a,t)-up*.077,h,.89,47,1 if i%16==0 else 0)
+tussock.flush('Heather')
+# The tall sedges rise beyond the outline of the bank. Keep them with
+# the lakeside trees so the 3D terrain does not clip them at the waterline.
 for a,n in [(-.67,11),(-.53,13),(-.34,9),(-.07,6),(.36,15),(.46,10),(.84,14)]:
     for i in range(n):
         x = a*extent + rand(-.66,.66)
-        p = near_bank(x,rand(-.29,2))
+        depth = rand(-.29,2)
+        if landing_clear(x,depth):
+            continue
+        p = near_bank(x,depth)
         h = rand(1.18,2.47)
         tip = p + xyz(rand(-.06,.31),rand(-.39,.39),h)
         rod(p,tip,.022,'Reed',.012,6)
         rod(tip-up*.18,tip+up*.064,.041,'Warm oak',.021,7)
         if i%2==0:
             tuft(p,.91*h,.61,42)
+tussock.flush('Bank scrub • sedges')
 
 # Willowherb flower spikes, tucked in the pockets between the glacial stones.
 bloom = Batch([foliage('Willowherb '+c,c) for c in
@@ -502,9 +627,81 @@ for a,t,h in [(-.78,15,1.41),(-.86,31,1.88),(-.45,12,1.48),(-.58,39,1.56),
     for i in range(28):
         x = a*extent+rand(-1.41,1.41)
         depth = t+rand(-4.76,4.76)
-        if shore(x)-depth > near_edge:
+        if shore(x)-depth > near_edge and not landing_clear(x,depth):
             willowherb(near_bank(x,depth)-up*.06,h*rand(.51,1.32))
 bloom.flush('Heather')
+
+
+# A larch landing on the near side of the reservoir. The deck and
+# gunwales run on the same axes, about half a metre above the waves.
+group('12  •  Autumn landing')
+surface('Honey larch','c89554',texture=('905434',(3,13,4),.017))
+surface('Old pile','6e4937',texture=('422f28',(9,9,1),.027))
+surface('Hull red','ba3226',.31,.06)
+surface('Fender','282e37',.61)
+azimuth = -.53
+start = xyz(-9.24,-32.05,waterline)
+deck_x, deck_d = xyz(cos(azimuth),sin(azimuth),0), xyz(-sin(azimuth),cos(azimuth),0)
+
+
+def quay(x,d,z):
+    return start+deck_x*x+deck_d*d+up*z
+
+
+def board(x,d,z,w,l,h,tone,edge=0):
+    box(quay(x,d,z),(w,l,h),tone,edge,azimuth-yaw)
+
+
+for side in (-1,1):
+    board(.466*side,5.22,.366,.134,10.65,.206,'Old pile')
+for i in range(55):
+    board(0,i*.193,.512,1.43,.18,.089,'Honey larch' if i%4 else 'Warm oak',.007)
+for i in range(11):
+    board(-.88,10.65+.194*i,.512,3.22,.18,.089,'Warm oak' if i%3 else 'Honey larch',.007)
+for x in (-2.29,.534):
+    board(x,11.51,.362,.134,2.22,.206,'Old pile')
+for d in (1.12,3.45,5.78,8.11,10.49,12.62):
+    for x in ((-2.396,.63) if d>10.3 else (-.65,.65)):
+        rod(quay(x,d,-.24),quay(x,d,.829),.101,'Old pile',.097,n=10)
+        rod(quay(x,d,.793),quay(x,d,.838),.11,'Aluminium',n=10)
+        if x<-.5 and d>3.3:
+            rod(quay(x,d,.833),quay(x,d,.922),.071,'Light',n=8)
+            lamp('Landing lantern',quay(x,d,.97),3.25,.155,'ffc270')
+for x,d in ((.65,8.11),(.63,10.49)):
+    rod(quay(x,d,.838),quay(x,d,1.433),.041,'Old pile',n=8)
+    rod(quay(x,d,1.433),quay(x,d,1.595),.094,'Hall lights',n=8)
+    rod(quay(x,d,1.595),quay(x,d,1.641),.141,'Patina',.074,n=8)
+    lamp('Mooring lantern',quay(x,d,1.487),5.2,.162,'ffb964')
+for d in (3.45,5.78):
+    rod(quay(-.65,d,.734),quay(-.65,d+1.165,.599),.023,'Reed',n=5)
+    rod(quay(-.65,d+1.165,.599),quay(-.65,d+2.33,.734),.023,'Reed',n=5)
+
+# A clinker-built skiff, with the bow tethered to the last pile.
+def skiff(i,side,z):
+    t = i/24
+    w = sin(.49+2.64*t)**.76
+    return quay(1.608+side*w*(.403+.157*z),6.62+3.195*t+.09*z,
+                -.143+.536*z+(.031+.16*t**4)*z)
+
+
+for side in (-1,1):
+    for low,high,tone in ((0,.24,'Blue steel'),(.24,.843,'Hull red'),
+                          (.843,.921,'Pale enamel'),(.921,1.,'Hull red')):
+        grid_mesh('Gunwale',24,1,lambda i,j:skiff(i,side,low+j*(high-low)),tone)
+    for i in range(24):
+        rod(skiff(i,side,1.),skiff(i+1,side,1.),.034,'Honey larch',n=5)
+for i in (0,24):
+    mesh('Transom',[skiff(i,s,z) for s,z in ((-1,0),(1,0),(1,1),(-1,1))],[(0,1,2,3)],'Hull red')
+grid_mesh('Floorboards',24,1,lambda i,j:skiff(i,2*j-1,.46),'Old pile')
+for d,w in ((7.14,.84),(8.21,1.01),(9.21,.76)):
+    board(1.608,d,.315,w,.231,.068,'Honey larch',.011)
+board(1.608,6.55,.298,.212,.219,.531,'Fender',.045)
+board(1.608,6.49,.531,.339,.317,.229,'Blue steel',.057)
+for x,s in ((1.49,1),(1.73,-1)):
+    rod(quay(x+s*.127,7.22,.371),quay(x-s*.083,9.18,.409),.024,'Reed',n=6)
+    board(x+s*.109,7.476,.382,.117,.562,.052,'Honey larch',.019)
+for i,d in ((0,5.78),(24,10.49)):
+    rod(skiff(i,-1,1),quay(.63,d,.725),.019,'Reed',n=6)
 
 
 group('13  •  River valley')

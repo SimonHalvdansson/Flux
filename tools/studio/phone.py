@@ -12,16 +12,19 @@ from functools import lru_cache
 import hashlib
 import io
 import math
+from pathlib import Path
 import struct
 import subprocess
+import sys
+from tempfile import TemporaryDirectory
 from typing import NamedTuple
-import zlib
 
 import numpy as np
 from PIL import Image
 
 from common import HERE, ROOT, art, out
 import model_layers as layers
+from model_streams import HEADER, decoded
 
 # Surfaces that carry the light of the painting along with the lens and not with the wall.
 PROJECTED = [layers.GLASS, layers.WATER, layers.FALL, layers.FOAM, layers.GRASS, layers.FOLIAGE, layers.PAVING, layers.TERRAIN]
@@ -54,19 +57,26 @@ def read_mesh(site, wide=False, base=ROOT):
     folder = art(site, base)
     live = folder/('wide' if wide and site in layers.TWO_SETS else '')/'live'
     data = (live/'mesh.bin').read_bytes()
-    magic, solid, total, count, w, h, top, *rest = struct.unpack_from('<4s6I17fI', data)
-    if magic != b'FLM3':
-        raise ValueError(f'{live} has a model of another version')
-    data = zlib.decompress(data[100:])
+    _, solid, total, count, w, h, top, *rest = HEADER.unpack_from(data)
+    data = decoded(data)
     corners = np.frombuffer(data, '<u2', count*6).reshape(6, count).cumsum(axis=1, dtype='<u2').T
     index = np.frombuffer(data, '<u4', total, 12*count).cumsum(dtype='<u4')
+    # Do not pass an incomplete or corrupt delivery to the native rasteriser.
+    if (not (0 < rest[-1] <= solid <= total and count and 0 < w <= 2048 and 0 < h <= 3584)
+            or total % 3 or solid % 3 or rest[-1] % 3 or index.max() >= count
+            or not np.isfinite(rest).all()):
+        raise ValueError(f'{site}: invalid model dimensions or triangle indices')
     view = folder/('wide' if wide else '')/'villa.mesh'
     if not view.is_file():
         view = art(site)/('wide' if wide else '')/'villa.mesh'
+    magic, _, _, *camera = struct.unpack_from('<4sHH8f', view.read_bytes())
+    if (magic != b'FLX4' or not np.isfinite(camera).all() or min(camera[:3]) <= 0 or
+            not .1 < camera[0]/camera[1] < 10):
+        raise ValueError(f'{site}: invalid camera')
     return Mesh(site, wide, live, w, h, top, rest[6], solid, rest[-1],
                 corners[:,:3].astype(float)*(np.array(rest[3:6])/65535.)+rest[:3], corners[:,3:5]*np.array([w, h])/65535.,
                 corners[:,5], index, np.frombuffer(data, np.uint8, -1, 12*count+4*total).reshape(h-top, w),
-                struct.unpack_from('<4sHH8f', view.read_bytes())[3:])
+                tuple(camera))
 
 
 def skin(mesh, light):
@@ -95,17 +105,31 @@ def ground(mesh, x, y, height=0., tab=0, tilt=(0, 0)):
 @lru_cache(None)
 def rasteriser():
     source = HERE/'phone.cpp'
-    library = out(f'phone-{hashlib.sha1(source.read_bytes()).hexdigest()[:10]}.so')
+    windows = sys.platform == 'win32'
+    extension = 'dll' if windows else 'so'
+    library = out(f'phone-{hashlib.sha1(source.read_bytes()).hexdigest()[:10]}.{extension}')
     if not library.is_file():
-        new = library.with_suffix(f'.{id(source)}')
-        try:
-            subprocess.run(['c++', '-O3', '-std=c++17', '-shared', '-fPIC', '-o', new, source], check=True)
-        except FileNotFoundError:
-            raise SystemExit('phone.cpp needs a C++ compiler. On a Mac: xcode-select --install') from None
-        new.replace(library)
+        # Several checks can start at once. Keep compiler outputs separate
+        # and leave a loaded Windows DLL alone if another check finished first.
+        with TemporaryDirectory(dir=library.parent) as folder:
+            new = Path(folder)/library.name
+            try:
+                if windows:
+                    subprocess.run(['cl', '/nologo', '/O2', '/std:c++17', '/EHsc', '/LD', source,
+                                    '/link', '/EXPORT:draw', f'/OUT:{new}'], cwd=folder, check=True)
+                else:
+                    subprocess.run(['c++', '-O3', '-std=c++17', '-shared', '-fPIC', '-o', new, source], check=True)
+            except FileNotFoundError:
+                if windows:
+                    raise SystemExit('Run this once in the x64 Visual Studio Developer shell to compile phone.cpp') from None
+                raise SystemExit('phone.cpp needs a C++ compiler. On a Mac: xcode-select --install') from None
+            try:
+                new.rename(library)
+            except FileExistsError:
+                pass
     draw = ctypes.CDLL(str(library)).draw
     draw.restype = None
-    draw.argtypes = [ctypes.c_int]*5+[ctypes.c_void_p]*4+[ctypes.c_int]*2+[ctypes.c_void_p]*5+[ctypes.c_int]
+    draw.argtypes = [ctypes.c_int]*5+[ctypes.c_void_p]*4+[ctypes.c_int]*2+[ctypes.c_void_p]*6+[ctypes.c_int]
     return draw
 
 
@@ -133,11 +157,26 @@ def view(mesh, light, pixels, tab=0, tilt=(0, 0), texture=None, layers_too=False
     colours, depth = np.zeros((h, w, 3), np.uint8), np.zeros((h, w), np.float32)
     kinds, faces = np.full((h, w), 999, np.uint16), np.full((h, w), -1, np.int32)
     heights = np.ascontiguousarray(mesh.points[:,2], np.float32) if mesh.site == 'oslo' else None
+    # In open water the sun path has its own projection, separate from
+    # the tower reflections. Without it the review flags a missing strip
+    # at every sunrise and sunset. Same varyings as MODEL_VERTEX, at rest.
+    sunlight = None
+    if mesh.width >= 605 and mesh.height >= 749 and (
+            (mesh.site == 'offshore' and light != 'night') or
+            (mesh.site == 'oil' and light not in ('night','day'))):
+        horizon = (4.9 if mesh.site == 'offshore' else 1.195)*mesh.pivot
+        dx, dy, dz = np.array(move)/horizon
+        along = y*c-z*s
+        across = x*(1-dy*c+dz*s)+dx*along
+        height = ray[:,1]*s+ray[:,2]*c
+        sunlight = np.ascontiguousarray(np.column_stack(
+            (across*focal*near, height*focal*near, along*near)), np.float32)
     texture = np.ascontiguousarray(texture)
     rasteriser()(w, h, mesh.width, mesh.height, mesh.top,
                  *(array.ctypes.data for array in (texture, mesh.alpha, corners, index)), len(index), solid,
                  *(array.ctypes.data for array in (colours, depth, kinds, faces)),
-                 None if heights is None else heights.ctypes.data, ('night', 'dusk', 'dawn', 'evening', 'day').index(light))
+                 None if heights is None else heights.ctypes.data, None if sunlight is None else sunlight.ctypes.data,
+                 ('night', 'dusk', 'dawn', 'evening', 'day').index(light))
     return (colours, depth, kinds, faces) if layers_too else Image.fromarray(colours)
 
 

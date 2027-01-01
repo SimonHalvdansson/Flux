@@ -24,6 +24,7 @@ sc['orbit_target'] = tuple(xyz(0.,0.,target))
 import backdrop as bd  # reads the camera above
 from city_kit import city_bond, city_pantiles, city_parts
 from civic import lathe, polygon, rings, strollers, tricolour
+from dutch_gables import gabled_roof, spiegel
 from hillside import TreeSpan, color, foliage, key, moments
 
 lot, peil, KIM = Random(1574), -.8, .419   # the year of the relief, the water below the quays, the horizon in the frame
@@ -424,38 +425,6 @@ def schilddak(q, w, l, h, rise, dak, over=.07):
              [(s*e,t*f,h+rise) for s,t in ((-1,-1),(1,-1),(1,1),(-1,1))]],dak)
 
 
-def spiegel(rechts):
-    """Close the right half of a gable, given from the foot to the top, into a full outline."""
-    return [(-rechts[0][0],rechts[0][1]),*rechts,*((-u,h) for u,h in rechts[:0:-1])]
-
-
-def gevel(q, soort, w, z, rise, y, dik, muur, dek):
-    """The gables of the Low Countries: stepped, bell, neck and spout. y is the front, z the eaves."""
-    a = w/2
-    if soort == 'trap':
-        n = 5 if w > 1.8 else 4
-        s = a/n
-        polygon(q,spiegel([(a-s*k,z+rise*(k+t)/n+(.06 if t else .06*(k > 0))) for k in range(n) for t in (0,1)]),y,dik,muur)
-        for k in range(n):
-            for t in (-1,1) if k < n-1 else (0,):
-                q.block(t*(a-s*(k+.5)),y+dik/2,z+rise*(k+1)/n+.08,(s if t else 2*s)+.05,dik+.06,.04,dek)
-        return
-    if soort == 'klok':
-        r = [(a,z),(a,z+.1*rise),(.9*a,z+.2*rise),(.7*a,z+.34*rise),(.52*a,z+.55*rise),(.42*a,z+.8*rise),(.42*a,z+.92*rise),(.2*a,z+1.06*rise)]
-    elif soort == 'hals':
-        r = [(a,z),(a,z+.08*rise),(.44*a,z+.1*rise),(.42*a,z+.98*rise),(.3*a,z+1.1*rise),(.04,z+1.2*rise)]
-        for t in (-1,1):
-            q.face([(t*.98*a,y-.012,z+.09*rise),(t*.44*a,y-.012,z+.09*rise),(t*.44*a,y-.012,z+.66*rise),(t*.56*a,y-.012,z+.4*rise),
-                    (t*.78*a,y-.012,z+.22*rise)][::-t],dek)
-    else:
-        r = [(a,z),(a,z+.1*rise),(.2*a,z+.9*rise),(.2*a,z+1.12*rise)]
-    polygon(q,spiegel(r),y,dik,muur)
-    for (u,h),(U,H) in zip(r[1:],r[2:]):
-        for t in (-1,1):
-            q.tube((t*u,y,h),(t*U,y,H),.03,dek,n=4)
-    q.block(0,y+dik/2,r[-1][1],2*r[-1][0]+.08,dik+.06,.045,dek)
-
-
 def kapel(q, u, v0, t, h, k, w, f, muur, dak):
     """A dormer t metres up a roof of pitch k that starts at v0 and the height h."""
     v, z = v0+t, h+k*t
@@ -528,9 +497,7 @@ def huis(p, x, d, turn, w, l, h, lagen, muur, dak, stijl='trap', rise=None, *, l
     k = 0.
     if stijl in ('trap','klok','hals','tuit'):
         rise = rise or .74*w
-        zadel(q,0,.06,w,l-.24,h,rise,dak,None,.04)
-        for y in (-b,b-.16):
-            gevel(q,stijl,w,h,rise,y,.16,muur,lijst)
+        gabled_roof(q,stijl,w,l,h,rise,dak,muur,lijst)
         for u,v in ((-.18*w,.12),(.18*w,.12),(0,.5)) if stijl != 'hals' else ((0,.14),(0,.56)):
             raam(q,u,-b,h+v*rise,.24*s,.4*s,lijst,fijn)
         for i in range(round(.7*rise/.2)) if spek else ():
@@ -643,6 +610,10 @@ def de_put(p, x, d):
             q = [(s*u,-l-.1,z),(s*u,l+.12,z),(s*U,l+.12,Z),(s*U,-l-.1,Z)]
             k.face(q if s > 0 else q[::-1],'Molenkap')
             for v,t in ((-l-.1,-1),(l+.12,1)):
+                # A return under the projecting shingles meets the gable.
+                # The narrow white trim alone leaves daylight at the joint.
+                k.face([(s*u,v,z),(s*U,v,Z),(s*U*.92,t*(l-.04),Z-.045),
+                        (s*u*.92,t*(l-.04),z-.045)][::s*t],'Molenhout')
                 k.tube((s*u,v,z),(s*U,v,Z),.055,'Molenwit',n=4)
     for s in (-1,1):                                                       # white corners and a skirt round the foot
         for v in (-l,l):
@@ -1469,7 +1440,7 @@ def wolk(name, tops, base, d, seed, share, haze=.5, low=.65, lobe=.3, foot=.3):
     toon, open_, deel = (boom_.nodes.new('ShaderNode'+k) for k in ('MixShader','BsdfTransparent','Attribute'))
     deel.attribute_name = 'Cover'
     g = bd._Graph(mat)                    # thinner in the dark, where nothing lights them
-    g.set(toon.inputs[0],g.math('MULTIPLY',deel.outputs['Fac'],g.daily(dict(night=.5,dusk=.42,dawn=1.,day=1.,evening=1.))))
+    g.set(toon.inputs[0],g.math('MULTIPLY',deel.outputs['Fac'],g.daily(dict(night=.115,dusk=.24,dawn=1.,day=1.,evening=.85))))
     boom_.links.new(open_.outputs[0],toon.inputs[1])
     boom_.links.new(eind.links[0].from_socket,toon.inputs[2])
     boom_.links.new(toon.outputs[0],eind)
@@ -1494,7 +1465,46 @@ for i,(base,lobe,tops) in enumerate((     # towers of cloud over the flat land, 
         (.6,.15,[(8.1,.6),(8.4,.8),(9.,.84),(9.4,1.08),(9.9,1.16),(10.3,.92),(10.9,.9),(11.4,.78),(12.,.6)]),
         (.62,.15,[(-9.8,.62),(-9.4,.82),(-8.7,.86),(-8.2,1.12),(-7.7,1.18),(-7.2,.92),(-6.5,.88),(-5.9,.62)]),
         (.66,.14,[(2.7,.66),(2.9,.84),(3.6,.9),(4.,1.04),(4.4,.88),(4.8,.66)]))):
-    wolk('Wolkenbank %d'%(i+1),tops,base,250.-.1*i,51+i,.86,.48-.12*(base > 1.),lobe=lobe,foot=.16)
+    wolk('Wolkenbank %d'%(i+1),tops,base,250.-.1*i,51+i,.86,.48-.12*(base > 1.),lobe=lobe,foot=.36)
+
+
+def vuurwerk():
+    """The closing fireworks over the polder. The arcs live on the distant sky plate."""
+    r = Random(310)
+    sparks = city_parts()
+    for name,tone,strength in [('Sintels','ffa048',.88),('Goudregen','ffbb59',3.2),
+                               ('Vonk','fff0c9',6.),('Scharlaken','ff3734',4.)]:
+        mat = surface(name,'000000')
+        bs = mat.node_tree.nodes['Principled BSDF']
+        bs.inputs['Emission Color'].default_value = color(tone)
+        bs.inputs['Emission Strength'].default_value = strength
+        bs.inputs['Specular IOR Level'].default_value = 0
+        for f,phase in moments:
+            key(bs.inputs['Alpha'],'default_value',dict(night=1.,dusk=.29).get(phase,0.),f)
+
+    for u,h,R,n,tip in ((-5.6,2.36,1.17,38,'Vonk'),(-4.19,1.53,.66,22,'Scharlaken'),
+                        (13.7,4.02,1.89,52,'Scharlaken'),(16.4,3.51,1.23,30,'Vonk')):
+        for i in range(n):
+            angle = (i+r.uniform(-.32,.32))*2*pi/n
+            radius = R*r.uniform(.62,1.08)
+            drift = r.uniform(.18,.41)
+            d = r.uniform(142.,152.)
+            def point(t,side):
+                a = u+radius*t*cos(angle)-side*sin(angle)+.08*t*t
+                b = h+radius*t*sin(angle)+side*cos(angle)-R*drift*t*t
+                x,z = lens.at(a,KIM-b/lens.rise,d)
+                return x,d,z
+            # Slow gold trails break into small bright cinders at the tips.
+            for lo,hi,width,finish in ((.24,.57,.007,'Sintels'),(.58,.81,.009,'Goudregen'),
+                                       (.85,.89,.011,tip),(.95,1.,.017,tip)):
+                if r.random() < (.45 if lo < .5 else .1):
+                    continue
+                sparks.face([point(lo,-.6*width),point(hi,-width),point(hi,width),point(lo,.6*width)],finish)
+    ob = sparks.draw('Valley • Vuurwerk • Drie October',0,0,0)
+    ob.visible_shadow = ob.visible_diffuse = ob.visible_glossy = False
+
+
+vuurwerk()
 
 
 group('17  •  Schepen')
@@ -1703,6 +1713,13 @@ p.draw('Oude haven • schepen',0,0,0)
 p = city_parts()                          # the large barge that sails in, with a crew of students
 GX, GD, GA, GL = 1.7,-27.2,2.36,8.4
 q = tjalk(p,*vaar(GX,GD,GA,GL,.31*GL,1.1),GL,'Teer','Mosterd','Scheepsgroen','Creme',ROODWIT,0,m=TAAN,op=1.,fok=1.,kluiver=1.5,lij=-1,hoek=.92,H=6.7)
+# A strand of lights from the truck of the mast to the flagstaff on the stern.
+slinger(q,(.24*GL,.033,6.96),(-.5*GL-.16,0.,1.44),.57,17)
+for u,v,z in [(-.18*GL,.84,1.13),(.29*GL,.39,1.04)]:
+    q.vertical(u,v,.37,z,.017,'Mast',n=5)
+    lathe(q,u,v,[(z-.02,.071),(z+.105,.087),(z+.15,.055)],'Peertje',7)
+    lathe(q,u,v,[(z+.15,.1),(z+.216,.018)],'Goud',7)
+    lichten.append((q.point(u,v+.112,z+.09),.14))
 r = Random(1574)
 for u,v,m,sj in ((-.455,.12,'27384e',None),(-.36,.36,'f4f1ea','c8322c'),(-.3,-.38,'27384e','f4f1ea'),(-.06,.4,'f4f1ea','c8322c'),(.02,-.41,'c8322c','f4f1ea'),(.1,.4,'27384e','f4f1ea'),(.17,-.4,'f4f1ea','c8322c'),
                  (.31,.22,'c8322c','f4f1ea'),(.33,-.2,'f4f1ea','c8322c'),(.41,.04,'27384e','f4f1ea')):

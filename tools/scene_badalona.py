@@ -343,6 +343,10 @@ for _i in range(11):
 
 # What is under way, as (x, d, heading, length, strength of the wake).
 rumbs = [(-13.4,-15.5,62.,1.9,1.),(-11.2,9.,38.,2.,.8),(-20.,-33.,150.,1.3,.4),(-15.6,-41.,205.,1.3,.4),(-18.2,-6.,170.,1.3,.4),(-5.6,-41.5,28.,1.3,.35)]
+# The leaders of the patí regatta are beyond the yellow swimming line.
+# One course table keeps each wake attached to its own pair of hulls.
+regata = ((-11.22,-22.1,146.,1.93,'Vermell'),(-7.95,-26.8,155.,2.03,'Blau'),
+          (-9.47,-32.52,150.,2.10,'Groc'),(-13.8,-35.1,142.,1.96,'Turquesa'))
 breakers = ((.5,.04,1.,.4),(1.3,.065,.95,2.1),(2.5,.07,.6,4.4))        # distance from the waterline, height, share of foam and phase
 
 
@@ -425,6 +429,14 @@ def wakes(X, D):
         arms = np.exp(-((np.abs(v)-.13*l-.24*(back+.3*l))/(.12+.03*back))**2)*np.exp(-back/(1.5*l))*(s < .42*l)
         trail = np.exp(-(v/(.06+.1*l+.1*back))**2)*np.exp(-back/(2.4*l))*(s < -.36*l)
         out = np.maximum(out,power*np.maximum(.8*arms,trail))
+    # A sailing patí draws two short, narrow lines without the prop wash.
+    for x,d,turn,l,_ in regata:
+        t = radians(turn)
+        s = ((X-x)*cos(t)+(D-d)*sin(t))/l
+        v = np.abs((D-d)*cos(t)-(X-x)*sin(t))/l
+        aft = np.maximum(0.,.16-s)
+        wash = np.exp(-((v-.14-.081*aft)/(.053+.021*aft))**2)
+        out = np.maximum(out,.68*wash*np.exp(-.7*aft*aft)*(s<.28))
     return out
 
 
@@ -432,7 +444,9 @@ def mediterrani():
     """Clear and green over the sand, small waves along the beach, blue out to the horizon."""
     mar_material()
     rows = spaced((-78.,-20.,.42),(-20.,5.,.22),(5.,24.,.34),(24.,60.,.6),(60.,offing+3.,1.))
-    right = np.array([across(vora_x,d)+1.2 for d in rows])
+    # Beyond the sand mesh the sea must reach the seawall, including the
+    # concave stretch below the solar pergola at the far left.
+    right = np.array([across(vora_x,d)+1.2 if d<56. else across(passeig_x,d)+.86 for d in rows])
     left = np.array([-lens.reach(d)-3. for d in rows])
     t = np.linspace(0.,1.,161)[:,None]
     X = right+(left-right)*(.36*t+.64*t**1.8)
@@ -1326,14 +1340,14 @@ def hull(f, l, beam, paint, stripe, sheer=1., transom=False, deck='Fusta'):
         last = flanks
 
 
-def pati(f, l, band, wind=0., rng=None):
+def pati(f, l, band, wind=0., rng=None, racing=False):
     """The patí de vela, born on this beach: two slender hulls, five benches, one raked mast and a single sail without a boom."""
     for s in (-1,1):
         rings = [(-.5,.014,.07),(-.3,.05,.075),(0.,.056,.08),(.3,.044,.09),(.5,.006,.13)]
         points = [(u*l,s*.14*l+k*w*l,z*l*e) for u,w,z in rings for k,e in ((-1,1.),(1,1.),(.6,.0),(-.6,.0))]
-        f.shape(points,[(4*j+i,4*j+(i+1)%4,4*j+4+(i+1)%4,4*j+4+i) for j in range(4) for i in range(4)],'Blanc')
+        f.shape(points,[(4*j+i,4*j+(i+1)%4,4*j+4+(i+1)%4,4*j+4+i) for j in range(4) for i in (1,2,3)],'Blanc')
         for (u,w,z),(v,q,y) in zip(rings,rings[1:]):
-            f.face([(u*l,s*.14*l-w*l,z*l+.002),(v*l,s*.14*l-q*l,y*l+.002),(v*l,s*.14*l+q*l,y*l+.002),(u*l,s*.14*l+w*l,z*l+.002)],band)
+            f.face([(u*l,s*.14*l-w*l,z*l),(v*l,s*.14*l-q*l,y*l),(v*l,s*.14*l+q*l,y*l),(u*l,s*.14*l+w*l,z*l)],band)
     for u in (-.34,-.2,-.04,.1,.24):
         f.box(u*l,0.,.1*l,.055*l,.36*l,.016*l,'Fusta clara')
     head = (-.13*l,.03*l*wind,1.2*l)
@@ -1342,7 +1356,24 @@ def pati(f, l, band, wind=0., rng=None):
         f.tube((.02*l,s*.16*l,.1*l),(-.07*l,.02*l*wind,.9*l),.003*l,'Ferro',n=3)
     f.tube((.42*l,0.,.1*l),(-.05*l,.02*l*wind,.86*l),.003*l,'Ferro',n=3)
     if wind:
-        canvas(f,(.075*l,0.,.17*l),(-.47*l,.12*l*wind,.16*l),(-.12*l,.03*l*wind,1.17*l),(0.,.11*l*wind,0.),'Vela',5,band)
+        if racing:
+            # A dyed lower panel, a narrow cream band, then white sailcloth.
+            a,b,c = (.075*l,0.,.17*l),(-.47*l,.14*l*wind,.16*l),(-.12*l,.03*l*wind,1.17*l)
+            def at(u,t):
+                y = .14*l*wind*(1-t)*sin(pi*u)*sin(pi*(.26+.69*t))
+                return tuple((a[k]+(b[k]-a[k])*u)*(1-t)+t*c[k]+(y if k==1 else 0.) for k in range(3))
+            last = 0.
+            for t,m in ((.18,band),(.216,'Blanc'),(.28,band),(.47,'Vela'),(.63,'Vela'),(.7,band),(.86,'Vela'),(1.,'Vela')):
+                for j in range(6):
+                    u,v = j/6,(j+1)/6
+                    edge = [at(u,last),at(v,last),at(v,t)]
+                    f.face(edge+[at(u,t)] if t<1. else edge,m)
+                last = t
+            f.tube((.04*l,0.,.1*l),a,.007*l,'Ferro',n=3)
+            f.tube((-.38*l,0.,.1*l),b,.005*l,'Ferro',n=3)
+            f.face([head,(-.33*l,.05*l*wind,1.165*l),(-.128*l,.03*l*wind,1.136*l)],band)
+        else:
+            canvas(f,(.075*l,0.,.17*l),(-.47*l,.12*l*wind,.16*l),(-.12*l,.03*l*wind,1.17*l),(0.,.11*l*wind,0.),'Vela',5,band)
         if rng:
             bather(f.child(-.24*l,-.13*l*wind,.1*l,180. if wind > 0 else 0.),rng,'sit',.42,False)
 
@@ -1466,6 +1497,10 @@ def embarcacions(rng):
     for x,d,turn,kind,tone in ((-2.6,-51.6,38.,'board','Turquesa'),(-4.5,-49.4,30.,'board','Taronja'),(-4.4,-30.,64.,'board','Groc'),(-1.6,-26.4,52.,'kayak','Vermell'),(-3.2,-24.6,46.,'pair','Groc'),
                                (-12.4,-27.6,12.,'board','Blanc'),(-1.7,-9.6,74.,'board','Vermell'),(.4,-8.2,80.,'kayak','Taronja'),(-13.,-5.,40.,'pair','Blau clar'),(-3.4,2.4,20.,'board','Groc'),(-9.4,-20.4,205.,'kayak','Groc')):
         paddler(f.child(x,d,float(nivell(d))+.02,turn),rng,kind,tone)
+    skippers = Random(2146)
+    for x,d,a,l,band in regata:
+        boat = Frame('Gran Premi • patí de vela',x,d,.001,a)
+        pati(boat,l,band,-1.,skippers,racing=True)
     # Yellow buoys mark off the water for swimmers.
     f = Frame('Boies')
     for i in range(33):

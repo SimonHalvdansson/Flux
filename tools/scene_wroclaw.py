@@ -217,15 +217,17 @@ def traceries():
         for i in range(n):
             x = width*(i+.5-n*.5)
             foot = z-(.368 if tier==0 else .398)
-            vault(b,x,-.254,z,width-.067,rise,.067,.101,carved,7)
+            vault(b,x,-.254,z,width-.114,rise,.056,.101,carved,7)
             for side in (-1,1):
                 x1 = x+side*.153
                 vault(b,x1,-.251,z+.006,.244,.232,.037,.093,carved,5)
-                b.block(x+side*.336,-.219,(z+foot)/2+.028,.053,.137,z-foot+.061,carved)
+                # One shared jamb on each division between adjacent lancets.
+                if i==0 or side>0:
+                    b.block(x+side*width*.5,-.219,(z+foot)/2+.028,.078,.137,z-foot+.061,carved)
             cusp(b,x,-.252,z+.357,.131,3,carved,milk)
             b.block(x,-.219,(z+foot)/2,.047,.116,z-foot+.116,carved)
             if tier>0:
-                vault(b,x+.346,-.254,foot+.066,.594,.663,.056,.12,carved,6)
+                vault(b,x+.346,-.267,foot+.066,.577,.663,.056,.12,carved,6)
     for s in (-1,1):
         b.tube((s*half,-.236,bottom),(0,-.236,bottom+height),.124,soot,n=6)
         b.tube((s*(half-.186),-.251,bottom),(0,-.251,bottom+height-.289),
@@ -358,7 +360,7 @@ def tiled_roof(b,x,width,eaves,peak,length,start,cols,rows,seed):
             b.tube(point(0,j),point(cols,j),.009,tiles[1],n=4)
         b.tube(point(0,0),point(cols,0),.043,lead,n=7)
     b.tube((x,start,peak),(x,start+length,peak),.064,tiles[1],n=8)
-    polygon(b,[(x-width*.5,eaves),(x+width*.5,eaves),(x,peak)],
+    polygon(b,[(x-width*.5+.037,eaves),(x+width*.5-.037,eaves),(x,peak-.044)],
             start+length-.141,.128,brick)
 
 
@@ -814,7 +816,7 @@ def distant_roof(b,w,h,r,length,patterned=False):
                 m = ('tile',patina)[(i+j//2)%2] if patterned else 'slate'
                 face = [point(i,j),point(i,j+1),point(i+1,j+1),point(i+1,j)]
                 panel(b,face if s<0 else face[::-1],m)
-        polygon(b,[(-w*.5,h),(w*.5,h),(0,h+r)],s*(length*.5-.077),.101,brick)
+        polygon(b,[(-w*.5+.03,h),(w*.5-.03,h),(0,h+r-.043)],s*(length*.5-.077),.101,brick)
 
 
 def st_elizabeth():
@@ -1373,7 +1375,7 @@ def bench(x,d,a):
     b.draw('Rynek • benches',x,d,.014,a)
 
 
-def cart(x,d,a):
+def cart(x,d,a,stripe=red):
     b = city_parts()
     for s in (-1,1):
         v = s*.443
@@ -1387,7 +1389,7 @@ def cart(x,d,a):
     b.block(0,0,.381,2.039,.904,.133,wood)
     for i in range(7):
         u = (i-3)*.319
-        m = cloth if i%2 else red
+        m = cloth if i%2 else stripe
         for side in (-1,1):
             v = side*.707
             panel(b,[(u-.16,0,1.817),(u+.16,0,1.817),
@@ -1421,11 +1423,118 @@ def flower_market():
         bench(x,d,(-1 if x<0 else 1)*(1.221+.226*cos(j)))
 
 
+# A midsummer fair down the open side of the square. Keep an aisle through
+# the middle and a longer clear view of the Town Hall behind the first pair.
+swieto = [(-2.34,-14.33,.54,pine),(2.91,-17.47,-.14,red),
+          (2.77,-25.03,-.66,'Blue canvas'),(-1.98,-31.27,.78,'Honey canvas'),
+          (-2.53,-41.87,.27,red),(2.31,-45.25,-.39,pine),
+          (2.28,-57.87,-.71,'Honey canvas'),(-1.84,-60.45,.43,'Blue canvas')]
+
+
+def garlands():
+    group('16  •  Jarmark Świętojański')
+    surface('Blue canvas','3c7a9c',.69,texture=('325378',(10,11,10),.005))
+    surface('Honey canvas','de882f',.71)
+    surface('Pitch boards','865537',.74,texture=('513523',(12,11,1),.01))
+    b = city_parts()
+    # Lantern strings bridge the gaps between the herbs and the flower carts.
+    for i,(x0,x1,y0,y1) in enumerate(((-3.43,3.19,-18.6,-15.41),(-3.28,3.83,-34.79,-31.75),
+                                       (-3.17,4.03,-51.74,-53.37))):
+        h = 2.23+.19*i
+        for s,(x,d) in enumerate(((x0,y0),(x1,y1))):
+            b.vertical(x,d,.01,h+.16,.053,wood,.034,7)
+            b.vertical(x,d,.02,.22,.16,iron,n=8)
+            b.vertical(x,d,h+.15,h+.29,.082,gilt,.016,6)
+            for j,m in enumerate((red,pine,cloth)):
+                r = 1 if s else -1
+                u = x+r*.42
+                z = h+.109-.157*j
+                panel(b,[(x,d,z),(u,d-.106,z-.181),(x,d,z-.137)],m)
+        def cord(t):
+            return Vector((x0+(x1-x0)*t,y0+(y1-y0)*t,h-.44*4*t*(1.-t)))
+        for j in range(20):
+            a,v = cord(j/20),cord((j+1)/20)
+            b.tube(a,v,.016,'Pitch boards',n=4)
+            x,d,z = a.lerp(v,.5)
+            b.vertical(x,d,z-.106,z,.017,iron,n=5)
+            lathe(b,x,d,[(z-.204,.019),(z-.16,.05),(z-.117,.039),(z-.098,.018)],halo if j%3 else 'Beeswax',6)
+        if i==1:
+            for j in range(9):
+                x,d,z = cord(.1+.1*j)
+                shade = (red,pine,'Honey canvas')[j%3]
+                panel(b,[(x-.18,d,z),(x+.21,d,z),(x+.1,d-.06,z-.41)],shade)
+            continue
+        # Suspended wreath with radiating petals, leaves and streaming ribbons.
+        x,d,z = cord(.5)
+        z -= .52
+        for j in range(26):
+            t = 2*pi*j/26
+            def rim_point(a,r):
+                return (x+r*cos(a),d+.085*sin(a),z+r*sin(a))
+            b.tube(rim_point(t,.41),rim_point(t+2*pi/26,.41),.074,pine,n=5)
+            for a in (-.142,.142):
+                panel(b,[rim_point(t,.4),rim_point(t+a,.476),rim_point(t+a,.626)],'Rynek '+greens[2][j%3+1])
+            q,w,e = rim_point(t,.411)
+            b.tube((q,w-.054,e),(q,w-.134,e),.087,'Rynek '+blossoms[(j//2+i)%4][2],.049,7)
+        for j,m in enumerate((red,cloth,'Honey canvas',pine,red)):
+            q = x+(j-2)*.13
+            panel(b,[(q-.045,d,z-.324),(q+.045,d,z-.324),(q+.12,d-.11,z-.694-.071*(j%2)),(q+.03,d-.11,z-.82)],m)
+        lamp('Jarmark • wianek',xyz(x,d-.32,z+.12),3.44,.27,'ffc067',xyz(x,d,z-.3))
+    b.draw('Rynek • wianki i lampiony',0,0,.016)
+
+    # Painted timber huts, with two open shutters and a striped awning.
+    queue = []
+    r = Random(1543)
+    for index,(x,d,a,m) in enumerate(swieto):
+        for j in range((6,4,3,8,6,6,3,5)[index]):
+            q,v = rotate(x,d,a,r.uniform(-.96,.96),-1.22-.27*j)
+            queue.append((q,v,.017,r.choice((1,1,2,2,3))))
+        if index in (2,5,7):
+            cart(x,d,a,m)
+            for s in (-1,1):
+                q,v = rotate(x,d,a,s*1.29,-.61)
+                tub(q,v,.309,index%4,index*37+s)
+            continue
+        b = city_parts()
+        b.block(0,0,.247,2.03,1.29,.463,'Pitch boards')
+        b.block(0,.58,.975,1.99,.094,1.056,wood)
+        for j in range(11):
+            b.block((j-5)*.182,-.659,.256,.17,.063,.399,m if j%2 else wood)
+        for s in (-1,1):
+            b.block(.986*s,0,.974,.09,1.266,1.026,wood)
+            b.block(1.016*s,-.832,.962,.462,.069,.936,m)
+            b.block(1.016*s,-.872,.95,.39,.026,.05,wood)
+            # Broad planks below a peaked roof with cream bargeboards.
+            panel(b,[(0,-.876,1.962),(s*1.218,-.876,1.328),(s*1.218,.807,1.328),(0,.807,1.962)],m)
+            b.tube((0,-.886,1.962),(s*1.218,-.886,1.328),.058,cloth,n=5)
+            b.tube((s*1.218,-.876,1.328),(s*1.218,.807,1.328),.042,wood,n=5)
+        panel(b,[(-1.,-.648,1.408),(1.,-.648,1.408),(0.,-.648,1.946)],'Pitch boards')
+        b.tube((0.,-.93,1.967),(0.,.89,1.967),.053,wood,n=7)
+        b.block(0,-.61,.526,1.871,.413,.11,wood)
+        for j in range(9):
+            left = (j-4.5)*.211
+            shade = cloth if j%2 else m
+            panel(b,[(left,-.646,1.414),(left+.211,-.646,1.414),(left+.211,-.933,1.218),(left,-.933,1.218)],shade)
+            b.block(left+.104,-.933,1.178,.208,.024,.08,shade)
+            b.vertical(left+.105,-.982,1.108,1.171,.031,halo,n=5)
+        for j in range(5):
+            u = (j-2)*.35
+            b.vertical(u,-.674,.573,.776,.094,'Pitch boards',.138,8)
+            q,v = rotate(x,d,a,u,-.71)
+            bouquet(q,v,.763,.318,(index+j)%4,index*31+j)
+        b.draw('Jarmark • drewniane domki',x,d,.016,a)
+        q,v = rotate(x,d,a,0.,-1.294)
+        lamp('Jarmark • flowers',xyz(q,v,1.083),12.41,.26,'ffca73',xyz(x,d,.32))
+    strollers('Jarmark • kupujący',373,queue,('ae4735','457861','325987','f5dfba','ffba55','d0a577','554239'),.421)
+
+
 def walkers():
     group('17  •  Rynek')
     r = Random(4181)
     clusters = []
     def family(x,d,count):
+        if any(abs(x-u)<1.41 and abs(d-v)<1.18 for u,v,_,_ in swieto):
+            return
         if any(hypot(x-u,d-v)<.526 for u,v,z,n in clusters):
             return
         clusters.append((x,d,.018,count))
@@ -1461,4 +1570,5 @@ lanterns()
 dwarves()
 chestnuts()
 flower_market()
+garlands()
 walkers()

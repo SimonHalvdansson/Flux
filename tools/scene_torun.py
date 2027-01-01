@@ -273,6 +273,10 @@ def płat(name, u0, u1, v0, v1, z, m, n=1.):
 
 
 płat('Road bed',-8.,13.6,-2.3,-.9,BULWAR,'Płyty')
+p = city_parts()
+fuga = Działka(p,*miasto(2.8,-.9),BULWAR-.01,OŚ)
+fuga.block(0,0,.008,21.6,.07,.073,'Ciosy')
+p.draw('Krawężnik bulwaru',0,0,0)
 płat('Continuous park',-8.,13.6,-.9,.36,BULWAR+.03,'Trawa')
 płat('Road bed',-7.1,12.3,1.,17.6,0.,'Bruk')
 płat('Road bed',12.3,16.8,9.,17.6,0.,'Bruk')
@@ -283,7 +287,9 @@ for i in range(5):
         u0, u1 = -8.+2.4*k, -8.+2.4*(k+1)
         q = Działka(p,*miasto((u0+u1)/2,-3.4+.22*(i+.5)+(.6 if i == 4 else 0.)),0.,OŚ)
         top = WODA+.1+(BULWAR-WODA-.1)*(i+1)/5+(.012 if i == 4 else 0.)
-        q.block(0,.3 if i < 4 else -.45,top-.3,u1-u0,.9 if i < 4 else .5,.6,'Ciosy')
+        # Each lower tread projects slightly at the two open ends.
+        side = (4-i)*.013*((k == 8)-(k == 0))
+        q.block(side/2,.3 if i < 4 else -.45,top-.3,u1-u0+abs(side),.9 if i < 4 else .5,.6,'Ciosy')
 p.draw('Schody bulwaru',0,0,0)
 
 
@@ -516,10 +522,20 @@ def zegar(f, y, z, r):
         k, h = .76*r, (.2 if i%2 == 0 else .11)*r
         a, b = (sin(t),cos(t)), (cos(t)*.034*r,-sin(t)*.034*r)
         f.face([(a[0]*(k+e*h/2)+g*b[0],y-.028,z+a[1]*(k+e*h/2)+g*b[1]) for e,g in ((-1,-1),(-1,1),(1,1),(1,-1))][::-1],'Żelazo')
+    # A gilded cuff ends in a dark hand. Keep the two fingers legible
+    # against the pale dial even at the scale of the first tab.
     t = -2.2
-    a, b = (sin(t),cos(t)), (cos(t),-sin(t))
-    f.face([(a[0]*e*r+g*r*b[0],y-.05,z+a[1]*e*r+g*r*b[1]) for e,g in ((-.3,.05),(-.3,-.05),(.55,-.045),(.6,-.09),(.88,0.),(.6,.09),(.55,.045))],'Złoto')
-    f.block(0,y-.05,z,.12*r,.05,.12*r,'Złoto')
+    def hand(e,g,out):
+        return r*(sin(t)*e+cos(t)*g),y-out,z+r*(cos(t)*e-sin(t)*g)
+    def stroke(a,b,c,d,m,out=.042):
+        f.face([hand(e,g,out) for e,g in ((a,-c),(a,c),(b,d),(b,-d))],m)
+    stroke(-.29,.45,.05,.06,'Żelazo')
+    stroke(.403,.532,.109,.074,'Złoto',.048)
+    stroke(.516,.685,.071,.103,'Żelazo',.052)
+    for i in (-1,1):
+        f.tube(hand(.62,i*.046,.056),hand(.895 if i < 0 else .833,i*.047,.056),
+               .032*r,'Żelazo',.019*r,n=5)
+    f.tube((0,y-.04,z),(0,y-.085,z),.087*r,'Złoto',n=12)
 
 
 def przypora(f, u, y, w, h1, h2, d1, d2, m):
@@ -559,6 +575,9 @@ def katedra(p):
         for i in range(13):
             # A frieze of small arches under the parapet.
             f.block((i-6)*.21,-a-.05,h-.24,.07,.1,.16,m)
+            # Infill above the lancets prevents a row of holes where the
+            # shaded tower core drops out of the mobile mesh.
+            f.block((i-6)*.21,-a+.018,h-.219,.21,.044,.183,m)
     gzyms(q,2*a,2*a,h-.1,'Cegła jasna',.1,.12)
     for k in range(4):
         f = Działka(q,0,0,0,k*pi/2)
@@ -1444,7 +1463,40 @@ def tratwa(p, x, d, turn):
         flisak(q,u,v,.14,end,los.choice(('Tynk biały','Tynk kremowy','Tynk błękitny')))
     flisak(q,1.95,-.45,.14,shirt='Tynk róż')
     x, d, z = q.local(.95,-.55,1.74)
-    tricolour('Proporzec',x,d,z,.4,('3f6fb0','f4f0e6'),0.)
+    tricolour('Proporzec',x,d,z,.53,('3f6fb0','f4f0e6'),0.)
+    # Bundles lashed to the decking and a lantern by the straw shelter.
+    for i in range(3):
+        c = -2.65+.26*i
+        lathe(q,c,.4,[(.15,.096),(.29,.124),(.4,.1),(.425,.06)],'Słoma',8)
+        q.vertical(c,.4,.314,.34,.125,'Drewno',n=8)
+    q.vertical(-.83,.67,.13,.87,.023,'Drewno',n=5)
+    lathe(q,-.83,.67,[(.86,.068),(1.02,.067)],'Latarnia',6)
+    lathe(q,-.83,.67,[(1.02,.087),(1.09,.026)],'Żelazo',6)
+    lamp('Tratwa • latarnia',xyz(*q.local(-.83,.83,1.01)),12.,.1,'ffb568')
+
+
+def wianki(p):
+    """Small rings of greenery carried past the raft by the evening current."""
+    stream = Random(853)
+    for i,(x,d) in enumerate(((-11.2,-51.5),(-10.25,-50.7),(-9.26,-51.16),(-8.55,-49.7),(-7.4,-50.26),
+                              (-6.98,-48.7),(-5.48,-49.37),(-4.17,-48.48),(-2.23,-47.65),(-1.36,-48.3),
+                              (2.09,-45.31),(3.04,-45.72),(4.29,-44.5),(6.54,-43.61),(7.18,-42.24),
+                              (7.94,-41.94),(10.26,-40.84))):
+        z = poziom(x,d)
+        q = Działka(p,x,d,z,stream.uniform(-pi,pi))
+        r = stream.uniform(.188,.31)
+        for j in range(12):
+            a,b = tau*j/12,tau*(j+1)/12
+            u,v = r*cos(a),r*sin(a)
+            q.tube((u,v,.036),(r*cos(b),r*sin(b),.036),.058,
+                   ('507634','739943','446637')[j%3],n=4)
+            if j%3 != 1:
+                q.vertical(u,v,.066,.13,.028,('ffead5','e8ac42','cd4550','f3b4cd')[(i+j//2)%4],.06,n=5)
+        q.vertical(0,0,.004,.05,.099,'Słoma',n=7)
+        q.vertical(0,0,.05,.116,.042,'Tynk biały',n=6)
+        q.vertical(0,0,.11,.206,.042,'Żar',.007,n=5)
+        if i%3 == 0:
+            lamp('Wianki',xyz(x,d,z+.196),2.1,.06,'ffad42')
 
 
 def szkuta(p, x, d, turn, L=4.6):
@@ -1486,6 +1538,7 @@ def szkuta(p, x, d, turn, L=4.6):
 
 p = city_parts()
 tratwa(p,-1.5,-43.2,pi+.05)
+wianki(p)
 szkuta(p,6.4,-27.6,.06)
 statek(p,*miasto(3.6,-4.6),OŚ,5.4,'2f4f6b',2)
 statek(p,-3.2,-26.4,pi-.3,3.1,'b23a2e')
@@ -1720,7 +1773,7 @@ def gmach(p, x, d, z, turn, w, l, h, wall, trim='Tynk blend'):
                     if y+hh < h-.05:
                         okno(f,u,-c/2,y,.22,hh,trim,2)
             for y in (.94,h-.03):
-                f.block(0,-c/2-.03,y,a+.1,.1,.08,trim)
+                f.block(0,-c/2-.046,y,a+.1,.1,.08,trim)
     a, b, r = w/2+.08, l/2+.08, .95
     rings(q,[[(-a,-b,h),(a,-b,h),(a,b,h),(-a,b,h)],[(-a+b*.9,-.03,h+r),(a-b*.9,-.03,h+r),(a-b*.9,.03,h+r),(-a+b*.9,.03,h+r)]],'Dachówka')
     f = Działka(q,0,-l/2+.5,0)

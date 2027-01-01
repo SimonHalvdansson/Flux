@@ -473,6 +473,8 @@ def spoljna(p, at, turn, scale=1.):
         r = Plot(q,s*.6,f+.1,0.,s*.3)
         r.block(-s*.03,.24,.6,.06,.48,1.2,'Drvo')
     arch(q,0.,f+.58,0.,.7,1.2,.35,'Svetlo keja',8)
+    lamp('Kapija • ulaz',xyz(*q.point(.15,f-.146,1.224)),16.,.211,'ffba71')
+    lamp('Kapija • luk',xyz(*q.point(-.496,f-1.593,1.637)),24.,.382,'ffdcad')
     q.block(0,0,H-.06,W+.16,L+.16,.14,'Tešanik svetli')
     merloni(q,H,W,L,.56,.34)
     # Two low arches carry the way over the moat.
@@ -482,7 +484,24 @@ def spoljna(p, at, turn, scale=1.):
         for s in (-1,1):
             r = Plot(q,s*.95,v,0.,s*pi/2)
             lukovi(r,0.,-1.25,1.25,-1.2,-.2,[(0.,1.5,-.3)],'Tešanik','Tešanik tamni','reveal',.5)
+            archivolt(r,0.,-.017,-1.05,.75,.75,.087,.035,'Tešanik svetli',10)
+            r.block(0,-.013,-.19,2.5,.094,.083,'Tešanik tamni')
             r.block(0,.08,.145,2.5,.17,.35,'Tešanik svetli')
+            r.block(0,.08,.34,2.5,.219,.056,'Kamen beli')
+    # The low arches end partway up the bank. Seat the road against
+    # the hillside beyond, carrying the parapets over the abutment.
+    q.block(0,-6.637,-.55,1.84,.774,1.04,'Tešanik')
+    q.block(0,-1.2,-.116,1.88,.1,.172,'Tešanik')
+    for s in (-1,1):
+        q.block(.855*s,-6.574,.12,.181,.683,.284,'Tešanik')
+        q.block(.855*s,-6.574,.286,.218,.681,.057,'Tešanik svetli')
+        for y in (-3.75,-6.241):
+            q.block(.897*s,y,.13,.287,.33,.632,'Tešanik')
+            q.block(.897*s,y,.46,.322,.366,.078,'Kamen beli')
+            lathe(q,.897*s,y,[(.49,.092),(.54,.077),(.691,.04)],'Gvožđe',6)
+            lathe(q,.897*s,y,[(.686,.06),(.867,.089)],'Topla lampa',4,pi/4)
+            lathe(q,.897*s,y,[(.86,.119),(.945,.011)],'Gvožđe',4,pi/4)
+            lamp('Most • fenjer',xyz(*q.point(.897*s,y,.762)),5.8,.118,'ffcb93')
     return q
 
 
@@ -671,12 +690,20 @@ arsenal(q,0,0,0.,5.2,2.6,1.5,5)
 p.draw('Građevine u tvrđavi',0,0,0)
 
 
-def staza(p, line, w, z, m='Staza', wide=None):
+def staza(p, line, w, z, m='Staza', *, banks=False):
     """A path along a smooth line."""
     line = krivulja(line)
     a, b = pomak(line,-w/2), pomak(line,w/2)
     for i in range(len(line)-1):
-        p.face([(x,d,teren(x,d)+z) for x,d in (b[i],b[i+1],a[i+1],a[i])],m)
+        slab = [(x,d,teren(x,d)+z) for x,d in (b[i],b[i+1],a[i+1],a[i])]
+        p.face(slab,m)
+        if banks:
+            # A continuous edge down to the coarser park mesh, even on
+            # the convex shoulder of the bank above the dry moat.
+            for j,k in ((0,1),(2,3)):
+                x,d,h = slab[j]
+                u,v,g = slab[k]
+                p.face([slab[k],slab[j],(x,d,h-.311),(u,v,g-.311)],'Ploče')
 
 
 vrata = kapija.point(0,-2.7)[:2]
@@ -1050,11 +1077,11 @@ q.draw('Oznake na putu',0,0,0)
 setaliste = krivulja([(24.,sever(24.)-1.5),(18.2,-.3),(18.6,-4.2),uz(*JZ,3.4,10.4,zapad),uz(*JZ,10.,7.9,zapad),uz(*JZ,18.,7.1,zapad),uz(*JZ,25.,7.2,zapad),
                       (1.,-33.6),(-2.6,-37.4),(-7.4,-36.8),uz(*SZ,7.5,7.7,sever_zid),uz(*SZ,18.,7.4,sever_zid),uz(*SZ,34.,7.4,sever_zid)],6)
 p = city_parts()
-staza(p,setaliste[::6],1.1,.03)
-prilaz = [kapija_b.point(0,v)[:2] for v in (-6.1,-7.,-8.2)]+[uz(*BG,1.4,10.9,zapad)]
-staza(p,prilaz,1.5,.044)
-prilaz_v = [kapija_v.point(0,v)[:2] for v in (-6.1,-7.4)]+[uz(*VG,-.4,10.6,sever_zid),uz(*VG,-.4,12.1,sever_zid)]
-staza(p,prilaz_v,1.4,.044)
+staza(p,setaliste[::6],1.1,.03,banks=True)
+prilaz = [kapija_b.point(0,v)[:2] for v in (-6.35,-7.,-8.2)]+[uz(*BG,1.4,10.9,zapad)]
+staza(p,prilaz,1.5,.049,banks=True)
+prilaz_v = [kapija_v.point(0,v)[:2] for v in (-6.35,-7.4)]+[uz(*VG,-.4,10.6,sever_zid),uz(*VG,-.4,12.1,sever_zid)]
+staza(p,prilaz_v,1.4,.049,banks=True)
 p.draw('Gravel',0,0,0)
 
 
@@ -1352,6 +1379,8 @@ for _ in range(12):
     ljudi.append((x,sever(x)+1.6,setnja,r.choice((1,2))))
 for x,d,_,n in setaci(setaliste[::6],22,.35)+setaci(prilaz,3,.4)+setaci(prilaz_v,3,.4):
     ljudi.append((x,d,teren(x,d)+.04,n))
+for u,v,count in ((-.46,-1.95,1),(-.22,-2.62,2),(.47,-3.07,1),(.37,-4.46,2),(-.39,-5.69,2)):
+    ljudi.append((*kapija_b.point(u,v,-.029),count))
 for _ in range(26):
     # On the pavements of the street.
     i, t = r.randrange(3,len(ulica)-3), r.random()
@@ -1373,6 +1402,106 @@ for _ in range(9):
     ljudi.append((x,d,.045,r.choice((1,2,2))))
 strollers('Nišlije',9,ljudi,odeca,.35)
 
+group('20  •  Džez')
+surface('Mesing','edbc52',.32,.49,('cc8721',(3.,5.,6.),.016))
+surface('Scena','1a3653',.63,texture=('302844',(3.,2.,1.),.018))
+surface('Crveni lak','b53927',.37,.16)
+surface('Barska svetla','ffa84a',.5,glow=2.)
+
+
+def dzez():
+    """A small fringe concert on the flat grass in the moat, not the main festival stage."""
+    p = city_parts()
+    q = Plot(p,*uz(*JZ,13.05,1.72,zapad),-.95,okret_z-.326)
+    q.block(0,0,.097,4.52,1.38,.24,'Scena')
+    q.block(0,0,.223,4.61,1.419,.043,'Drvo')
+    q.block(0,-.698,.175,4.462,.036,.023,'Mesing')
+    # Slim gilded ribs fan out behind the players. The centre stays
+    # open above the shell so the merlons keep their silhouette.
+    for i in range(-8,9):
+        x = i*.216
+        h = 1.363+.428*cos(i*.265)
+        q.block(x,.537,h*.5+.124,.215,.078,h-.181,'Scena' if i%2 else '205573')
+        q.block(x-.09,.486,h*.5+.193,.019,.027,h-.347,'Mesing')
+        q.block(x,.513,h+.04,.218,.113,.033,'Mesing')
+    for i in range(3):
+        archivolt(q,0,.45,.917,.48+.132*i,.48+.132*i,.039,.029,
+                  'Barska svetla' if i==1 else 'Mesing',18)
+    for s in (-1,1):
+        x = 2.007*s
+        for i in range(2):
+            h = .382+.262*i
+            q.block(x,-.318,h,.345,.35,.254,'272536')
+            q.tube((x,-.48,h),(x,-.507,h),.102,'111b24',.061,n=10)
+        for i in (-1,1):
+            q.vertical(x+.097*i,.284,.243,1.644,.019,'Čelik',n=5)
+        for i in range(8):
+            q.tube((x+.094*(-1)**i,.284,.307+.164*i),(x-.094*(-1)**i,.284,.471+.164*i),.01,'Čelik',n=4)
+        q.block(x,.089,1.61,.304,.477,.072,'Gvožđe')
+        for i in (-1,1):
+            a = (x+.075*i,-.105,1.604)
+            b = (x+.075*i-.108*s,-.148,1.449)
+            q.tube(a,b,.057,'Gvožđe',.08,7)
+            q.tube(b,(b[0]-.018*s,b[1]-.012,1.427),.068,'Topla lampa',n=7)
+        lamp('Džez • reflektor',xyz(*q.point(1.724*s,-.187,1.4)),20.,.257,
+             'ff9344' if s<0 else '63c5ff',xyz(*q.point(.568*s,0,.476)))
+    lamp('Džez • front',xyz(*q.point(.12,-1.25,1.467)),30.,.43,'ffdfac')
+    for j,(x,d,t,cloth) in enumerate(((-1.49,-.091,.33,'Platno'),(-.56,.146,.12,'ba4e34'),
+                                      (-.166,-.233,.27,'Platno'),(.476,-.148,-.123,'e4a62d'),
+                                      (1.375,.106,-.285,'63b59a'))):
+        b = Plot(q,x,d,.246,t,1.174)
+        skin = ('885139','d28c63','9d5936','ce8261','e3a878')[j]
+        for s in (-1,1):
+            b.tube((s*.061,-.016*s,.017),(s*.024,0,.227),.023,'272536',.031,5)
+            b.tube((.054*s,-.018,.357),(.093*s,-.078,.276),.021,cloth,n=5)
+            b.tube((.093*s,-.078,.276),(.057*s,-.16,.353 if j==2 else .298),.017,skin,n=5)
+        b.vertical(0,0,.201,.374,.051,cloth,.069,7)
+        b.vertical(0,-.014,.372,.473,.04,skin,.048,7)
+        b.vertical(0,-.014,.439,.482,.05,'402823',.041,7)
+        if j in (0,2,4):
+            lathe(b,0,-.011,[(.447,.101),(.455,.087),(.456,.055),(.498,.044)],'Platno' if j!=2 else '272536',10)
+        if j==0:  # upright bass
+            b.vertical(.079,-.104,.0,.634,.018,'Drvo',n=5)
+            lathe(b,.079,-.108,[(.04,.021),(.065,.082),(.136,.093),(.204,.046),
+                               (.259,.071),(.32,.052),(.335,.011)],'Crveni lak',9)
+            b.tube((.079,-.205,.077),(.081,-.129,.615),.009,'Platno',n=4)
+            b.vertical(.079,-.104,.606,.664,.032,'Drvo',n=6)
+        elif j==1:  # kit and brass cymbals
+            for s in (-1,1):
+                b.vertical(.163*s,-.17,0.,.384+.05*s,.007,'Čelik',n=4)
+                b.vertical(.163*s,-.17,.381+.05*s,.417+.05*s,.102,'Mesing',.023,10)
+                b.vertical(.093*s,-.158,.164,.257,.057,'Crveni lak',n=8)
+                b.vertical(.093*s,-.158,.253,.268,.059,'Platno',n=8)
+            b.tube((0,-.08,.112),(0,-.23,.112),.114,'Crveni lak',n=12)
+            b.tube((0,-.23,.112),(0,-.242,.112),.103,'Platno',n=12)
+        elif j in (2,3):
+            start = (0,-.058,.402)
+            for k,end in enumerate([(.037,-.162,.36),(.095,-.273,.374),(.129,-.349,.392)] if j==2 else
+                                   [(.04,-.103,.342),(.104,-.164,.172),(.141,-.207,.239)]):
+                b.tube(start,end,.013 if k<2 else .024,'Mesing',(.013,.021,.061)[k],n=8)
+                start = end
+            b.tube(start,(start[0]+.006,start[1]-.008,start[2]+.008),.049,'Bronza',n=8)
+        else:  # keys
+            b.block(0,-.146,.252,.4,.142,.081,'Crveni lak')
+            b.block(0,-.135,.301,.39,.093,.021,'Platno')
+            for s in (-1,1):
+                b.tube((.17*s,-.144,0),(-.17*s,-.144,.25),.013,'Gvožđe',n=4)
+    p.draw('Džez u rovu',0,0,0)
+    guests = Random(259)
+    crowd = []
+    for i in range(18):
+        for j in range(3):
+            if guests.random()>.812:
+                continue
+            u = 10.174+.311*i+guests.uniform(-.092,.092)
+            v = 2.816+.418*j+guests.uniform(-.137,.137)-.105*(u-13.)
+            x,d = uz(*JZ,u,v,zapad)
+            crowd.append((x,d,teren(x,d)+.011,1+int(guests.random()<.32)))
+    strollers('Publika',443,crowd,odeca,.385)
+
+
+dzez()
+group('20  •  Ljudi i svetla')
 p = city_parts()
 svetla = []
 
@@ -1424,11 +1553,11 @@ for u in (-3.,0.,3.):
 lamp('Stambol kapija • prolaz',xyz(*kapija.point(0,-2.05,1.5)),26.,.2,'ffb765')
 for u in (-1.6,1.6):
     reflektor('Bali-begova džamija',bali_beg.point(u,-4.4,.2),bali_beg.point(u*.5,-1.,1.8),42.)
-reflektor('Beogradska kapija',kapija_b.point(1.,-3.8,-.5),kapija_b.point(.2,-1.1,1.3),52.)
-for i in range(5):
-    x, d = uz(*JZ,5.8+2.9*i,3.7,zapad)
-    a, b = uz(*JZ,5.8+2.9*i,0.,zapad)
-    reflektor('Bedem',(x,d,-.72),(a,b,.75),26.,.6,spread=74.)
+reflektor('Beogradska kapija',kapija_b.point(1.71,-3.32,.398),kapija_b.point(.23,-1.1,1.1),58.)
+for offset in (5.8,8.7,16.43,18.17):
+    x, d = uz(*JZ,offset,3.18,zapad)
+    a, b = uz(*JZ,offset,0.,zapad)
+    reflektor('Bedem',(x,d,-.72),(a,b,.75),23.,.6,spread=74.)
 for i,w in ((1,34.),(3,30.)):
     # The faces of the south-western and the north-western bastion.
     q = B_JZ if i == 1 else B_SZ

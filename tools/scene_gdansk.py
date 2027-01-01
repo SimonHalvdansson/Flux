@@ -990,7 +990,8 @@ portal=-73.317
 p=city_parts()
 panel(p,-9.214,0,-.191,8.714,11.87,14.188,'Szeroka • brick')
 panel(p,6.526,0,-.194,14.131,11.87,14.193,'Szeroka • brick')
-panel(p,-2.574,0,6.581,5.183,11.87,7.411,'Szeroka • brick')
+# Meet the two piers at their inner edges above the vault.
+panel(p,-2.69825,0,6.581,4.3175,11.87,7.411,'Szeroka • brick')
 for s in (-1,1):
     points=[(2.321*s,3.661),(2.087*s,4.576),(1.411*s,5.417),
             (0,6.314),(0,6.914),(2.366*s,6.914)]
@@ -1071,7 +1072,7 @@ for j in range(8):
         window(p,x,y,z,1.416,2.261,homes.choice(glazing),'Oak heart','Carved stone',True)
         panel(p,x,y-.061,z-.341,2.874,.33,.181,'Carved stone')
     for s in (-1,1):
-        panel(p,x+s*1.337,y-.073,.174,.176,.247,17.969,'Carved stone')
+        panel(p,x+s*1.337,y-.073,.174,.131,.247,17.969,'Carved stone')
     if j%2: continue
     panel(p,x,-5.914,18.334,1.717,4.137,2.136,'Hanse brick')
     pane(p,x,-8.016,18.861,.953,1.298,'Gate glass')
@@ -1134,7 +1135,7 @@ brick_scale=.124
 p=city_parts()
 for j in (-1,0,1):
     x=j*13.116
-    panel(p,x,-4.484,-.821,13.271,92.14,32.914,'Szeroka • brick')
+    panel(p,x,-4.484,-.821,13.116,92.14,32.914,'Szeroka • brick')
     frieze(p,x,-4.716,[(31.616,13.683,92.437),(44.917,.241,91.942)],'Gate tiles')
     polygon(p,[(x-6.811,31.084),(x+6.811,31.084),(x,45.947)],-51.217,1.341,'Hanse brick')
     for k in range(-2,3):
@@ -1174,7 +1175,8 @@ for s in (-1,1):
         arch(p,x,31.47 if s<0 else 54.741,37.421,2.317,24.627,2.717,'Clinker',5)
         panel(p,s*12.986,y,37.676,.264,2.113,23.941,'Clinker')
         if j%2==0:
-            arch(p,x,31.321,50.114,1.961,10.943,1.931,'Embrasure',5)
+            if s<0:
+                arch(p,x,31.321,50.114,1.961,10.943,1.931,'Embrasure',5)
             panel(p,s*13.131,y,51.113,.117,1.447,9.343,'Embrasure')
     for y in (31.786,54.483):
         panel(p,s*12.432,y,5.476,2.613,2.237,60.893,'Hanse brick')
@@ -1362,12 +1364,13 @@ p=city_parts()
 for a,b in [((-31.474,5.281,4.27),(-38.146,17.121,4.337)),
             ((36.142,4.147,4.414),(46.813,17.121,4.337))]:
     rail(p,*a,*b,.129,'Hemp')
-for s in (-1,1):
-    for j in range(11):
-        y=6.093+j*1.103
-        z=6.511-.286*j
-        panel(p,.117,y,z,2.319,1.331,.191,'Dove grey')
+for j in range(11):
+    y=6.093+j*1.103
+    z=6.511-.286*j
+    panel(p,0,y,z,2.319,1.331,.191,'Dove grey')
+    for s in (-1,1):
         p.vertical(s*1.116,y,z+.171,z+1.313,.071,'Ship white',n=5)
+for s in (-1,1):
     rail(p,s*1.113,6.094,7.831,s*1.113,17.124,4.963,.071,'Ship white')
 ob=p.draw('Sołdek • gangway',*cargo(0,0,0),heading)
 ob.scale=(tonnage,)*3
@@ -1514,19 +1517,22 @@ def lamp_post(p,x,y,z,h,k=1,double=False):
 
 
 
-def light(x,d,z,h=1.374,a=axis,twin=False):
+def light(x,d,z,h=1.374,a=axis,twin=False,power=1.):
     p=city_parts()
     lamp_post(p,0,0,.021,h,h*.524,twin)
     p.draw('Mariacka • gaslights',x,d,z,a)
-    lamp('Mariacka • lantern glow',xyz(x,d,z+h*.796),8.94*h,.417,'ffba69')
+    # Keep the lantern glass in the reflections, without a second white
+    # spot from the much larger pool of light used to illuminate the quay.
+    if power and abs(x)<25.:
+        lamp('Mariacka • lantern glow',xyz(x,d,z+h*.796),power*8.94*h,.417,'ffba69').visible_glossy=False
 
 
 
 for i,u in enumerate((-151,-133,-119,-105,-93,-81,-67,-53,-39,-24,-11,10,24,
                       39,53,67,81,95,109,123,137,151)):
-    light(*site(u,bank+1.623),1.59,axis,abs(u)<18 or u in (-81,-67))
+    light(*site(u,bank+1.623),1.59,axis,abs(u)<18 or u in (-81,-67),1.55 if i%2 else 0.)
 for u in range(-181,-24,15):
-    light(*site(u,island-2.314),1.324,axis,u in (-91,-76,-61))
+    light(*site(u,island-2.314),1.324,axis,u in (-91,-76,-61),1.6 if u%2 else 0.)
 for j,u in enumerate((-138,-130,-118,-51.612,-44.131,-28.881,-21.674,
                       21.184,26.969,58.179,73.817,90.1,103.447,113.951)):
     p=city_parts()
@@ -1609,8 +1615,20 @@ def flood(label,p,power,size,tint,target=None):
 
 
 
+# Adjacent shopfronts share an amber wash. The windows themselves are
+# emissive, so the light can span several narrow facades.
+lit=[]
 for u,v,h in lights:
-    flood('Długie Pobrzeże • shopfronts',xyz(*site(u,v,h)),8.7,.613,'ffba6e')
+    x,d,z=site(u,v,h)
+    if abs(x)>24.: continue
+    for i,(a,b,c,n) in enumerate(lit):
+        if hypot(a-x,b-d)<2.98 and abs(z-c)<.7:
+            lit[i]=((n*a+x)/(n+1),(n*b+d)/(n+1),(n*c+z)/(n+1),n+1)
+            break
+    else:
+        lit.append((x,d,z,1))
+for x,d,z,n in lit:
+    flood('Długie Pobrzeże • shopfronts',xyz(x,d,z),8.7*n,.52+.19*n,'ffba6e')
 for u,v,h,x,y,z,w,col in [
         (-15.741,-7.71,2.477,-12.41,-4.117,11.471,21,'ffd699'),
         (-19.861,-5.117,12.33,-13.713,-1.88,13.716,17,'ffdfa4'),
@@ -1630,8 +1648,8 @@ flood('Żuraw • timbers',xyz(*site(-.118,-7.716,4.311)),6.1,.579,'ffbe79')
 x,d=mary[0]-43.13*brick_scale*sin(church_axis),mary[1]+43.13*brick_scale*cos(church_axis)
 flood('Mariacka • west tower',xyz(x-1.4,d-5.2,8.1),34,1.161,'ffce9e',xyz(x,d,8.6))
 flood('Ratusz • spire',xyz(hall[0]-1.17,hall[1]-2.68,9.4),21,.819,'f4efe2',xyz(*hall,9.8))
-for u in range(-123,133,13):
-    flood('Motława • washes',xyz(*site(u,bank-3.17,-1.254)),5.1,.746,
+for u in range(-78,62,28):
+    flood('Motława • washes',xyz(*site(u,bank-3.17,-1.254)),9.2,1.48,
           'ffbc71',xyz(*site(u,bank+.127,-.391)))
 
 for u,v,h,x,y,z,w in [(-1.41,-19.11,9.17,1.,-10.013,13.811,32),
@@ -1649,6 +1667,80 @@ flood('Galeon • deckhouse',xyz(*aboard(-7.746,-1.185,6.716)),4.66,.713,'ffa94a
 
 for u,v,z in [(-31.147,10.314,10.341),(-10.331,11.913,7.413),(18.317,9.361,6.431)]:
     flood('Sołdek • deck light',xyz(*cargo(u,v,z)),7.417,.586,'ffb966')
+
+def motlawa():
+    """The old double-ended museum ferry crossing to Ołowianka. Dimensions in metres."""
+    p=city_parts()
+    x,d=move(*gate,axis,-15.4,-17.3)
+    yaw=axis-pi/2
+    k=.394
+    def station(u,v,z):
+        return *move(x,d,yaw,k*u,k*v),k*z
+
+    def section(r,z):
+        return [(r*u,r*v,z) for u,v in ((-6,-1.18),(-5.32,-2.18),(-4,-2.3),(4,-2.3),
+            (5.32,-2.18),(6,-1.18),(6,1.18),(5.32,2.18),(4,2.3),(-4,2.3),(-5.32,2.18),(-6,1.18))]
+    rings(p,[section(.85,-.49),section(.97,.12),section(1.,.72)],'Transom blue',False)
+    rings(p,[section(1.,.72),section(1.01,.89)],'Ship white',False)
+    rings(p,[section(1.01,.89),section(1.01,.99),section(.97,1.)],'Black hull',False)
+    p.face(section(.97,1.),'Ship deck')
+    panel(p,0,0,1.,4.34,2.8,1.15,'Ship white')
+    panel(p,0,0,2.14,4.27,2.73,1.05,'Gate glass')
+    panel(p,0,0,3.175,4.83,3.3,.162,'Galley red')
+    panel(p,0,0,3.337,4.64,3.11,.047,'Ship white')
+    panel(p,0,0,3.38,1.31,1.3,.25,'Transom blue')
+    rail(p,0,0,3.5,0,0,5.1,.064,'Ship white')
+    rail(p,0,-.6,4.37,0,.6,4.37,.043,'Ship white')
+    p.vertical(0,0,5.01,5.22,.116,'Lantern',n=6)
+    rng=Random(1987)
+    for s in (-1,1):
+        for i in range(5):
+            panel(p,(i-2)*1.055,s*1.36,2.14,.078,.141,1.055,'Ship white')
+        for i in (-1,0,1):
+            panel(p,s*2.146,i*.69,2.14,.146,.082,1.062,'Ship white')
+        panel(p,s*2.15,0,2.18,.032,.61,.94,'Warm glass')
+        for i in (-1.5,-.5,.5,1.5):
+            panel(p,i*1.055,s*1.37,2.19,.938,.038,.932,'Warm glass' if i!=.5 else 'Dove grey')
+        panel(p,0,s*1.414,1.47,4.27,.052,.246,'Galley red')
+        # Open platforms either side of the wheelhouse.
+        for side in (-1,1):
+            for u in (2.32,3.61,4.9):
+                p.vertical(s*u,side*2.115,.97,1.97,.045,'Ship white',n=5)
+            for z in (1.46,1.95):
+                rail(p,s*2.32,side*2.115,z,s*4.9,side*2.115,z,.037,'Ship white')
+                rail(p,s*4.9,side*2.115,z,s*5.83,side*1.1,z,.037,'Ship white')
+            p.vertical(s*5.83,side*1.1,.966,2.,.052,'Ship white',n=5)
+            for u in (1.31,4.39):
+                lathe(p,s*u,side*2.315,[(.22,.079),(.36,.154),(1.03,.142),(1.13,.067)],'Black hull',7)
+            for i in range(12):
+                a,b=pi*i/6,pi*(i+1)/6
+                rail(p,s*3.62+.358*cos(a),side*2.211,1.67+.358*sin(a),
+                     s*3.62+.358*cos(b),side*2.211,1.67+.358*sin(b),.083,'Life orange' if i%3 else 'Ship white')
+        for i in range(3):
+            for j in range(5):
+                if rng.random()<.39: continue
+                u,v=s*(2.77+.821*i),.73*(j-2)+rng.uniform(-.116,.116)
+                h=rng.uniform(1.4,1.83)
+                for a in (-.12,.12):
+                    rail(p,u,v+a,1.,u,v+.69*a,1.+.48*h,.081,'Pitch',4)
+                p.vertical(u,v,1.+.42*h,1.+.826*h,.204,rng.choice(coats),.257,n=6)
+                oval(p,u,v,1.+.901*h,.141,.151,.174,'deab84',6)
+                p.vertical(u,v,1.+.924*h,1.+1.01*h,.167,rng.choice(('Marline','Pitch','Buttercream')),.12,n=6)
+        lamp('Motława • cabin',xyz(*station(s*2.76,.08,2.63)),4.1,.23,'ffc984').visible_glossy=False
+        for u in (-3.4,3.4):
+            panel(p,u,s*2.14,1.91,.211,.21,.143,'Lantern')
+        for i in range(46):                   # ripples from the screws and narrow bow wash
+            t=rng.random()
+            u,v=5.65-17.*t,s*(2.4+.047*t+max(0.,t-.34)*2.85+rng.uniform(-.13,.13))
+            oval(p,u,v,.061,.104+rng.random()*.237,.091,.045,'Linen',5)
+    rail(p,-5.22,-1.61,1.,-5.22,-1.61,3.31,.052,'Ship white')
+    tricolour('Motława • ensign',*station(-5.22,-1.61,3.29),1.34*k,['Polish white','Polish red'],axis+.161)
+    ob=p.draw('Motława • museum ferry',x,d,0.,yaw)
+    ob.scale=(k,)*3
+
+
+motlawa()
+
 
 group('22  •  Moorings')
 # The landing sites have a break in the handrail for gangways and lines.
@@ -1784,7 +1876,7 @@ for j,x in enumerate((-14.344,0.,14.731)):
     rail(p,0,-L*.51,H+rise,0,L*.51,H+rise,.117,'Clay ridge')
     for t in (-1,1):
         y=t*L*.5
-        polygon(p,[(-w*.5,H-.612),(w*.5,H-.612),(0,H+rise+.11)],y,.361,m)
+        polygon(p,[(-w*.5,H-.612),(w*.5,H-.612),(0,H+rise+.11)],y-.18,.361,m)
         for s in (-1,1):
             rail(p,0,y+t*.181,H+rise+.187,s*w*.508,y+t*.181,
                  H+.061,.186,'Clay ridge')
@@ -1820,7 +1912,7 @@ for j,x in enumerate((-14.344,0.,14.731)):
                     rail(p,t*w*.49,y-.297,z+.172,t*w*.357,y-.297,z+H*.25-.114,
                          .133,frame,4)
         for k in (-.2715,-.09,.09,.2715):
-            panel(p,k*w,y-.287,0,.247,.346,H+rise*(1-abs(k)*2),frame)
+            panel(p,k*w,y-.314,0,.247,.346,H+rise*(1-abs(k)*2),frame)
         for s in (-1,1):
             rail(p,s*w*.491,y-.323,H,0,y-.323,H+rise,.173,frame)
     for i in range(5):
@@ -1869,7 +1961,7 @@ for j,x in enumerate((-23.818,-27.617,-31.415)):
 for s in (-1,1):
     for i in range(4):
         tree(*square(s*24.213,-31.614-i*11.284),riverbank.uniform(2.717,4.211),1.281,i==2)
-        light(*square(s*19.413,-27.883-i*11.284),1.813,bearing)
+        light(*square(s*19.413,-27.883-i*11.284),1.813,bearing,power=1.6 if i%2==0 else 0.)
     for j in range(4):
         planter(*square(s*(5.716+j*3.277),-37.614),.347,j*3)
     for j in range(4):
@@ -1933,8 +2025,8 @@ for i in range(13):
                        riverbank.choice(tiles),a,style=style,rise=rise,
                        bays=4,dormers=(i+j)%3==1,chimneys=riverbank.randrange(1,3))
         p=city_parts()
-        panel(p,0,0,H-.261,w+.111,L+.157,.126,'Carved stone')
         pitch=H/round(H/1.213)
+        panel(p,0,0,H-.261,w+.14*pitch,L+.157,.126,'Carved stone')
         roofline=H-.119+.008*pitch
         if style=='front':
             for k in (-1,1):
@@ -1954,5 +2046,5 @@ for i in range(13):
                     pane(p,Q+s*.344,-L*.5-.041,V,.158,.539*pitch,'Blue shutters')
         p.draw('Ołowianka • cornices',X,D,Z,a)
         if i%3==0 and j%2:
-            light(*square(x,y-9.181),1.637,bearing)
+            light(*square(x,y-9.181),1.637,bearing,power=1.5 if j%4==1 else 0.)
 leaves_flush()

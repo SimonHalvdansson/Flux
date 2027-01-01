@@ -599,6 +599,29 @@ def breadth(x):
     return 1.36+.588*sin(x*pi/length)
 
 
+def girlande(b):
+    """Red and white flags along the back rail, leaving the view from the restaurant clear."""
+    for j in (14,20,26,32,50,56,62,68,74):
+        def line(t):
+            u = length*(j+6*t)/96.
+            return u,breadth(u)+.04*sin(t*tau),elevation(u)+2.15-1.53*t*(1.-t)
+        for t in (0.,1.) if j in (32,74) else (0.,):
+            x,y,z = line(t)
+            b.vertical(x,y,elevation(x)+1.024,z+.07,.025,iron,n=5)
+            b.vertical(x,y,z+.034,z+.126,.054,lampglass,n=5)
+        for k in range(11):
+            a,c = line(k/11),line((k+1)/11)
+            b.tube(a,c,.009,iron,n=3)
+            x,y,z = line((k+.5)/11)
+            tail = x+.094,y-.181-.067*sin(k),z-.379-.056*cos(k*1.1)
+            cloth = ('c92d29','fff2d6','df4e34','fff2d6')[k%4]
+            pts = [line((k+.1)/11),tail,line((k+.89)/11)]
+            b.face(pts,cloth)
+            b.face(pts[::-1],cloth)
+            if k:
+                b.vertical(a[0],a[1],a[2]-.086,a[2]+.014,.049,lampglass,n=4)
+
+
 spine, parades = city_parts(),[]
 for j in range(2):
     q = length*(.294 if j else .706)
@@ -640,6 +663,7 @@ for i in range(96):
                 lamp('Lichtband',xyz(*bridge(*p[:2]),p[2]+.72),2.781,.384)
     if i%3==1 and random()<.668:
         parades.append((*bridge(start,uniform(-.938,.964)),elevation(start)+.031,pick([1,2,3])))
+girlande(spine)
 spine.draw('Hafenbrücke',*west,0,course)
 strollers('Spaziergang',931,parades,wardrobe,.431)
 
@@ -745,7 +769,7 @@ centre = Riverside('Innenstadt',1288,turn=.37,cell=(9.4,7.4),street=.68,**terrai
 oberkassel = Riverside('Oberkassel',1909,turn=-.31,cell=(8.2,6.4),street=.62,**terrain)
 air = centre.haze
 masonry = bd._matter('9a8d80',air,.1,shade=.72,grain=2.3), bd._matter('d8cbbb',air,.1,shade=.86)
-bow = 61.   # the modelled river ends here, the painted one starts a little nearer
+bow = 66.   # take the live water around the turn and under the last section of stone quay
 
 
 def city_bank(d):
@@ -1124,8 +1148,8 @@ def meadow():
 def right_bank():
     """The Altstadt on its quay, the Hofgarten with the Dreischeibenhaus and the towers of the centre."""
     centre.quay(right_shore)
-    embankment('Rheinufer • Kaimauer',[p for p in right_shore if p[1]<66.])
-    embankment('Valley • Rheinufer • Golzheim',[p for p in right_shore if p[1]>64.])
+    embankment('Rheinufer • Kaimauer',[p for p in right_shore if p[1]<=66.])
+    embankment('Valley • Rheinufer • Golzheim',[p for p in right_shore if p[1]>=66.])
     paving = bd._matter('a99c90',air,.1,shade=.82,grain=.8,pools=.5)
     def ground(i,j):
         d = 9.+56.*j/38.
@@ -1199,10 +1223,61 @@ def right_bank():
     centre.stats()
 
 
+def rheinkirmes():
+    """The Ferris wheel above a row of striped tents on the Oberkassel meadows."""
+    x0,d0 = -19.17,51.138
+    height = oberkassel.ground(x0,d0)-.058
+    b = city_parts()
+    r,h,n = 2.247,2.818,20
+    ivory,red = 'fff1cd','d44737'
+    def spoke(i,y,k=1.):
+        a = tau*i/n
+        return k*r*sin(a),y,h+k*r*cos(a)
+    b.block(0.,0.,.066,3.7,1.26,.249,iron)
+    b.block(0.,0.,.217,3.8,1.28,.092,ivory)
+    for s in (-1,1):
+        for end in (-1,1):
+            b.tube((end*1.37,.492*s,.202),(0.,.302*s,h),.094,ivory,.061,n=6)
+        for i in range(n):
+            a,c = spoke(i,.152*s),spoke(i+1,.152*s)
+            b.tube((0.,s*.248,h),a,.014,ivory,n=4)
+            b.tube(a,c,.027,red,n=5)
+            if s<0:
+                b.tube(spoke(i,-.179,.89),spoke(i+1,-.179,.89),.021,
+                       'Neon' if i%5<3 else lampglass,n=4)
+                b.tube(a,spoke(i+1,-.171,.89),.012,ivory,n=3)
+    b.tube((0.,-.42,h),(0.,.396,h),.213,red,n=10)
+    b.tube((0.,-.473,h),(0.,-.413,h),.146,lampglass,n=10)
+    for i in range(n):
+        u,_,z = spoke(i,0.)
+        b.tube((u,-.192,z),(u,.192,z),.034,alloy,n=4)
+        b.block(u,0.,z-.244,.278,.239,.143,(red,'e4ac37','197c8f',red)[i%4])
+        b.block(u,0.,z-.122,.244,.214,.134,warm if i%3 else cloud)
+        b.block(u,0.,z-.038,.319,.267,.047,ivory)
+        b.tube((u,-.183,z),(u,-.207,z),.05,lampglass,n=5)
+    b.draw('Rheinkirmes • Riesenrad',x0,d0,height,-.187)
+    for j in range(7):
+        # Keep the booths on flat meadow, uphill of the sandy slope. Follow
+        # the approach to the bridge rather than the curve of the shoreline.
+        x = -27.21+j*1.047
+        d = 51.98+(x+15.65)*.388
+        ground = oberkassel.ground(x,d)
+        p = city_parts()
+        colour = (red,'e69828','347787')[j%3]
+        p.block(0.,0.,.091,.831,.836,.534,colour)
+        p.block(0.,0.,.366,.847,.871,.118,lampglass)
+        for t in range(8):
+            def eave(i):
+                return .611*cos(i*tau/8),.611*sin(i*tau/8),.432
+            p.face([eave(t),eave(t+1),(0.,0.,.872)],ivory if t%2 else colour)
+        p.draw('Rheinkirmes • Festzelte',x,d,ground-.104,.15*j)
+
+
 def left_bank():
     """Oberkassel behind its flood meadows, with sheep, poplars and St. Antonius."""
     oberkassel.quay(left_shore)
     meadow()
+    rheinkirmes()
     x,d = -24.4,55.6
     bd.put(flock(38,3),'Schafherde',x,d,oberkassel.ground(x,d)-.03,.12,haze=.07)
     oberkassel.put(bd.church(3.1,2,wall='c9b79c',trim='e3d5bd',roof='8c4a38',cap='6d7780',head='pyramid',crossing='tower',
@@ -2485,5 +2560,32 @@ for x,s,a,n in ((22.9,-6.2,.2,2),(25.8,-5.8,3.2,2),(27.6,-10.9,2.9,3),(23.7,-10.
     for i in range(n):
         (kind if i==2 else mensch)(f,*gleis(x+.06*i,s+.24*i),kai+.004,a,'geht')
 f.draw('Kai • Fahrräder',0,0,0)
+
+# A stop for lemonade on the broad part of the bridge. Keep the cycles
+# to one side, so walkers can pass between the stand and the restaurant.
+f = city_parts()
+g = Teil(f,*west,0.,course)
+for i in (27.1,28.4,29.34,37.6,46.1,47.54,54.7):
+    x = length*i/96
+    rad(g,x,-.65 if i<40 else .69,elevation(x)+.031,0. if i<40 else pi,
+        ('c63732','2e6295','e0a343')[int(i)%3])
+u = length*33.6/96.
+wagenstand = Teil(g,u,1.26,elevation(u)+.024,-.023,1.12)
+wagenstand.block(0.,0.,.17,1.097,.44,.254,'188c89')
+wagenstand.block(0.,0.,.306,1.146,.486,.047,'fff5e4')
+for s in (-1,1):
+    archivolt(wagenstand,s*.351,-.245,.116,.094,.094,.026,.034,iron,9,0,tau)
+    wagenstand.vertical(s*.451,.159,.313,.91,.013,'fdf1d8',n=4)
+schirm(wagenstand,0.,0.,.292,.794,.87,'edac32','fff6d2')
+for k in (-1,0,1):
+    wagenstand.vertical(.163*k,-.068,.323,.489,.054,('f2cf45','ef6729','98b858')[k],n=6)
+    wagenstand.vertical(.163*k,-.068,.489,.522,.055,'fff6e0',n=6)
+mensch(wagenstand,-.676,-.048,0.,0.,oben='fbf1de')
+mensch(wagenstand,.289,-.45,0.,1.56,oben='a72a3f')
+kind(wagenstand,-.07,-.458,0.,1.58,'zeigt')
+for i,t in ((34.6,.87),(35.3,1.2),(39.15,.33),(44.,.039),(52.,-1.31),(53.,-1.19)):
+    x = length*i/96
+    mensch(g,x,t,elevation(x)+.039,pi if i<41 else 0.,'geht')
+f.draw('Kirmes • Limonade',0,0,0)
 geaest.draw('Crown clusters • Birken',0,0,0)
 kronen.flush('Crown clusters • Hafen')

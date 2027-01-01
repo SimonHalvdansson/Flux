@@ -1,5 +1,6 @@
 """A farm-scale biogas works in the German hill country, run by landscapes.py."""
 from math import radians
+from country_homes import Frame, finish
 from hillside import aim_camera, color, key, moments, foliage
 
 wide = 'wide' in args
@@ -850,6 +851,95 @@ for x,d,turn,coat,grazing in ((9.7,9.4,2.7,RED,True),(11.1,11.2,.35,RED,False),(
 harvest.flush('Bales, tractor and cattle')
 
 
+# The near pasture follows the slope outside the bend. Keep the gate and
+# stock on this side of the wheel tracks, in front of the engine house.
+def pasture():
+    rails = Frame('Meadow • split rails')
+    posts = [(13.6,-12.7),(11.3,-12.84),(9.,-13.),(6.7,-13.32),(4.55,-13.87),
+             (3.57,-15.8),(3.24,-17.84),(1.43,-21.03),(-.18,-22.92),(-1.95,-24.78),
+             (-3.6,-26.71),(-5.11,-28.65),(-6.73,-30.69),(-8.38,-32.74),(-10.,-34.8),
+             (-11.86,-36.72),(-13.72,-38.54),(-15.74,-40.22),(-17.92,-41.66)]
+    for i,(x,d) in enumerate(posts):
+        z = ground(x,d)
+        gate = i in (6,7)
+        thick, h = (.176,1.39) if gate else (.116,1.17+.047*sin(i*6.7))
+        rails.box(x,d,z+.5*h-.07,thick,thick,h+.14,'Larch')
+        if gate:
+            rails.box(x,d,z+h,.19,.19,.064,'Zinc')
+        if not i:
+            continue
+        a,b = posts[i-1]
+        za = ground(a,b)
+        if i == 7:
+            # The diagonal rises from the lower hinge to the upper latch.
+            for h in (.29,.67,1.07):
+                rails.beam((x,d,z+h),(a,b,za+h),.09,.115,'Chestnut')
+            rails.beam((x+.096,d-.055,z+1.07),(a+.096,b-.055,za+.29),.072,.102,'Chestnut')
+            for h in (.31,1.07):
+                rails.box(a,b,za+h,.23,.215,.103,'Black enamel')
+            rails.box(x,d,z+1.06,.235,.22,.12,'Zinc')
+        else:
+            rails.beam((x,d,z+.948),(a,b,za+.948),.074,.116,'Larch')
+            for h in (.34,.64):
+                rails.tube((x,d,z+h),(a,b,za+h),.016,'Zinc',n=4)
+    finish()
+
+
+def heifer(x, d, angle, size, coat, grazing, step):
+    """A piebald cow. The shoulders lean into the slope, hooves land on the grass."""
+    f = Frame('Cattle • lower pasture',x,d,ground(x,d),angle)
+    c, s = cos(radians(angle)), sin(radians(angle))
+    grade = (ground(x+c,d+s)-ground(x-c,d-s))*.5
+    f.x, f.d = (f.x+grade*up).normalized()*size, f.d*size
+    f.z = f.x.cross(f.d).normalized()*size
+    white = 'White coat'
+    profile = [(-1.,.98,.19,.32),(-.87,1.,.345,.39),(-.65,.99,.365,.4),(-.43,.98,.379,.419),
+               (-.23,.95,.4,.44),(-.06,.951,.41,.438),(.14,.97,.39,.408),(.33,1.,.362,.4),
+               (.51,1.02,.349,.39),(.71,1.04,.277,.336)]
+    def hide(i,j):
+        u,h,r,b = profile[i]
+        a = pi*j/6+.09*cos(i*4.1+j)
+        return u+.063*sin(i*2+j*1.8),r*cos(a),h+b*sin(a)
+    for i in range(len(profile)-1):
+        for j in range(12):
+            patch = sin(i*.95+x+.61*j)+.49*cos(i+j*1.93-x)+.28*sin(i*4.-1.15*j)
+            tone = white if j in (8,9) or patch>.51 else coat
+            f.face([hide(i,j),hide(i,(j+1)%12),hide(i+1,(j+1)%12),hide(i+1,j)],tone)
+    for i in (0,len(profile)-1):
+        f.face([hide(i,j) for j in range(12)][::1 if i else -1],coat)
+    for s in (-1,1):
+        for end in (-1,1):
+            hip = (end*.646-.105,.184*s,.929)
+            knee = (end*.702-.1+.067*s*step,.227*s,.47)
+            u = end*.704-.08+.147*s*step*end
+            foot = f.p(u,.226*s,0.)
+            v = (ground(foot.dot(east),foot.dot(north))-foot.z)/f.z.z
+            f.tube(hip,knee,.174,coat,.079,7)
+            f.tube(knee,(u,.226*s,v+.069),.079,white,.047,6)
+            f.lump(u+.027,.226*s,v+.053,.087,.059,.067,'Muzzle',n=6)
+    z = .48 if grazing else 1.29
+    f.tube((.5,0.,1.115),(.97,0.,z+.08),.324,coat,.181,8)
+    f.lump(.612,0.,1.088,.245,.297,.272,coat,n=8,bands=5)
+    f.lump(1.042,0,z,.209,.172,.22,white,n=8,bands=5)
+    nose = (1.217,0.,z-.277) if grazing else (1.357,0.,z-.109)
+    f.tube((1.051,0.,z),nose,.156,white,.119,8)
+    f.lump(*nose,.118,.151,.086,'Muzzle',n=7)
+    for s in (-1,1):
+        f.tube((1.02,.122*s,z+.111),(.959,.32*s,z+.153),.067,coat,.039,6)
+        f.lump(1.134,.146*s,z+.004,.032,.024,.031,'Black enamel',n=5)
+        f.lump(.99,.271*s,z+.094,.032,.019,.047,'Fender yellow',n=5)
+    f.tube((-.94,0.,1.23),(-1.11,.062*step,.51),.039,coat,.022,5)
+    f.tube((-1.11,.062*step,.51),(-1.15,.097*step,.36),.051,'Muzzle',.014,5)
+
+
+pasture()
+heifer(5.64,-19.3,194.,.88,'Red coat',True,1.)
+heifer(8.27,-18.39,229.,.68,'Red coat',False,-1.)
+heifer(2.18,-26.26,-16.,.91,'Muzzle',True,-1.)
+heifer(10.8,-23.2,12.,.81,'Muzzle',False,1.)
+finish()
+
+
 group('12  •  Valley and wooded hills')
 # The farm stands on a spur. Behind its brow the land falls into a valley with a village, and all of that
 # is painted on the sky. p and v are frame metres right of and above the middle of the portrait picture.
@@ -1370,7 +1460,9 @@ for i in range(753):
         grass(verge(t,rand(-.163,.163),.057),rand(.044,.127),.176,9)
 for x,d,kind in [(-9.58,-62,1),(-8.07,-61,3),(-6.94,-63,3),(-5.23,-62,2),
                  (-4.71,-58,1),(-3.97,-61,3),(-1.26,-62,1),(-6.27,-53,2),
-                 (-8.46,-48,3),(-7.66,-23,1),(-5.77,-17,3),(-4.17,-18,2)]:
+                 (-8.46,-48,3),(-7.66,-23,1),(-5.77,-17,3),(-4.17,-18,2),
+                 (3.49,-17.56,2),(3.79,-16.9,1),(.18,-22.59,3),(-3.2,-26.3,1),
+                 (-4.11,-27.64,2),(6.27,-13.37,1),(7.26,-13.88,3)]:
     p=field(x,d)
     wildflowers(p,rand(1.063,1.606),kind,26)
     for j in range(6): tuft(p,rand(.411,.862),.695,23,0)

@@ -11,6 +11,7 @@ from random import Random
 
 import numpy as np
 
+from city_details import ground_patch
 from city_kit import city_bond, city_parts, city_paving
 from civic import tricolour
 from country_homes import Frame, finish, haze, leaf
@@ -1342,12 +1343,79 @@ def cueva(f, x, d, z, turn, w, rng):
     c = g.child(rng.uniform(-.2,.2)*w,1.15,h+.05)
     torno(c,[(-.4,.13),(.34,.1),(.36,.14),(.41,.14),(.52,.04)],'Cal',8)
     g.lump(-s*.02*w,-.05,.62,.03,.03,.045,'Farol',n=5,bands=2)
+    g.light('Cuevas • portal',(-s*.02*w,-.246,.55),1.85,.089,'ffc481')
+
+
+def baile(g):
+    """Two dancers, one hand aloft. Each tier of the skirt follows the same sweeping pleats."""
+    for s,dress,trim in ((-1,'Rojo','Blanco'),(1,'Negro','Rojo')):
+        f = g.child(.298*s,-.058*s,0.,-s*41.)
+        def hem(i,z,r):
+            a = pi*i/9
+            return (.104*s*(1.-z/.42)+r*cos(a),r*sin(a),z+.036*(1.-z/.42)*cos(a*3))
+        for z,r in ((.043,.269),(.143,.217),(.236,.176)):
+            for i in range(18):
+                R = r+(.034 if i%2 else -.02)
+                S = r+(.034 if not i%2 else -.02)
+                f.face([hem(i,z,R),hem(i+1,z,S),hem(i+1,z+.04,S-.016),hem(i,z+.04,R-.016)],trim)
+                f.face([hem(i,z+.04,R-.016),hem(i+1,z+.04,S-.016),hem(i+1,.38,.074),hem(i,.38,.074)],dress)
+        f.tube((0.,0.,.364),(-s*.047,0.,.539),.076,dress,.118,n=7)
+        f.lump(-s*.055,0.,.65,.065,.067,.084,'Piel',n=7)
+        f.lump(-s*.055,.021,.695,.072,.069,.059,'Pelo',n=7)
+        f.lump(-s*.055,.088,.697,.046,.046,.047,'Pelo',n=6)
+        f.lump(s*.006,-.027,.71,.037,.042,.036,'Rojo',n=6)
+        f.line([(.042*s,0.,.522),(.211*s,.01,.726),(.01*s,0.,.882),(-.047*s,-.025,.852)],.028,'Piel',n=5)
+        f.line([(-.13*s,0.,.512),(-.28*s,-.055,.426),(-.19*s,-.202,.381)],.029,'Piel',n=5)
+
+
+def tablao():
+    """An open-air stage on a stone terrace, level with the upper cave houses."""
+    x,d = -4.93,-15.52
+    h = suelos_cueva[2]-.218
+    f = Frame('Tablao de las cuevas',x,d,h,5.)
+    f.box(0.,0.,-1.344,2.88,1.28,1.836,'Tapial')
+    for u in (-1.313,-.461,.461,1.313):
+        f.box(u,-.637,-1.341,.161,.21,1.861,'Sillar')
+        f.box(u,-.663,-.535,.221,.256,.221,'Cal')
+    for i in range(12):
+        f.box(1.688,.596-.143*i,-1.156-.073*i,.416,.151,2.292-.146*i,'Losa clara')
+    f.box(0.,0.,-.234,2.97,1.33,.434,'Cal')
+    for i in range(10):
+        f.box(0.,-.612+.136*i,-.02,3.014,.131,.04,'Tabla' if i%3 else 'Madera')
+    f.box(0.,-.671,-.153,2.989,.034,.117,'Añil')
+    baile(f)
+    for s in (-1,1):
+        # Bent knees and a guitar resting on the player's lap.
+        k = f.child(s*.897,.164,0.,s*-34.)
+        k.box(0.,.012,.137,.213,.191,.256,'Madera')
+        for j in (-1,1):
+            k.line([(j*.051,.012,.3),(j*.076,-.197,.26),(j*.092,-.225,.039)],.047,'Negro',n=5)
+        k.tube((0.,.021,.28),(0.,0.,.536),.081,'Blanco',.114,n=7)
+        k.lump(0.,-.014,.641,.066,.072,.083,'Piel morena',n=7)
+        k.lump(0.,-.014,.697,.071,.074,.055,'Pelo',n=7)
+        k.lump(-.069,-.167,.367,.135,.052,.128,'Naranja',n=8,bands=4)
+        k.lump(.061,-.167,.414,.094,.052,.086,'Amarillo',n=8,bands=4)
+        k.lump(.021,-.217,.404,.034,.01,.034,'Negro',n=6)
+        k.tube((.074,-.16,.424),(.373,-.158,.569),.024,'Puerta',n=5)
+        k.line([(-.093,0.,.521),(-.178,-.154,.496),(-.061,-.215,.39)],.024,'Piel morena',n=4)
+        k.line([(.089,0.,.521),(.155,-.081,.355),(.239,-.17,.52)],.024,'Piel morena',n=4)
+        f.tube((1.398*s,.42,0.),(1.398*s,.42,1.528),.026,'Hierro',n=5)
+        k = f.child(s*1.277,-.39)
+        torno(k,[(0.,.087),(.19,.148),(.232,.157)],'Barro')
+        for i in range(10):
+            k.lump(.111*cos(2.4*i),.111*sin(2.4*i),.261+.064*cos(i),.054,.059,.063,'Rojo' if i%3 else 'Verde',n=5)
+        f.light('Tablao',(s*.917,-.733,1.14),9.,.134,'ffcf92',(0.,0.,.3))
+    line = [(1.4*t,.42,1.136+.375*t*t) for t in np.linspace(-1.,1.,15).tolist()]
+    f.line(line,.009,'Hierro',n=3)
+    for i,(x,d,z) in enumerate(line[1:-1]):
+        f.lump(x,d,z-.061,.054,.054,.079,'Farol' if i%3 else 'Rojo',n=6)
 
 
 def cuevas_habitadas(rng):
     f = Frame('Cuevas')
     for (x,d,turn,w),z in zip(cuevas,suelos_cueva):
         cueva(f,x,d,z,turn,w,rng)
+    tablao()
 
 
 # --- The lower town --------------------------------------------------------------------------
@@ -1584,7 +1652,7 @@ def puerto_pesquero(rng):
         prisma(g,rectangulo(w,l),-.1,h,tone,roof)
         for s in (-1,1):
             g.face([(s*(w/2+.12),-s*(l/2+.1),h-.02),(s*(w/2+.12),s*(l/2+.1),h-.02),(0.,s*(l/2+.1),h+.3),(0.,-s*(l/2+.1),h+.3)],roof)
-            g.face([(s*w/2,s*l/2,h-.02),(-s*w/2,s*l/2,h-.02),(0.,s*l/2,h+.28)],tone)
+            g.face([(s*w/2,s*l/2,h),(-s*w/2,s*l/2,h),(0.,s*l/2,h+.28)],tone)
             k = g.child(s*w/2,0.,0.,90.*s)
             for i in range(m := int(l/.8)):
                 u = l*((i+.5)/m-.5)
@@ -1748,6 +1816,7 @@ def plazuela(rng):
     indalo(g,0.,-.022,.32,.68)
     g.box(0.,-.2,.09,.95,.42,.26,'Cal')
     g.box(0.,-.2,.225,.8,.3,.02,'Alberca')
+    g.light('Fuente del Indalo',(0.,-.412,.434),2.,.087,'ffe2a9',(0.,0.,.668))
     for a,b,tone in ((.75,-.1,'Azul'),(1.05,-.75,'Blanco'),(.25,-.8,'Azul')):
         sombrilla(f.child(x+a,d+b,terreno(x+a,d+b),rng.uniform(0.,90.)),.33,tone)
     palmera(f.child(x-1.25,d+.1,terreno(x-1.25,d+.1)),1.9,rng)
@@ -1920,7 +1989,9 @@ def suelo():
     """Paving and trodden earth between the houses."""
     def spaced(*spans):
         return [a+(b-a)*k/n for a,b,step in spans for n in (max(1,round((b-a)/step)),) for k in range(n)]+[spans[-1][1]]
-    rows, cols = spaced((-94.,-20.,.9),(-20.,18.,.5),(18.,25.,.7)), spaced((0.,.4,.02),(.4,.9,.009),(.9,1.,.02))
+    # Overlap the distant waterfront past the top of the approach road.
+    # At full tilt the ground used to stop just short of the next mesh.
+    rows, cols = spaced((-94.,-20.,.9),(-20.,18.,.5),(18.,25.,.7),(25.,28.6,.6)), spaced((0.,.4,.02),(.4,.9,.009),(.9,1.,.02))
     index, vs, fs = {}, [], []
     for i,k in enumerate(cols):
         for j,d in enumerate(rows):
@@ -1929,12 +2000,16 @@ def suelo():
             if alturas_suelo[a,b]-tierra[a,b] < 1.8:
                 via = .14*(abs(x-float(np.interp(d,ronda_d,ronda_x))) < 1.5)
                 index[i,j] = len(vs)
-                vs.append(xyz(x,d,float(tierra[a,b])-(.12 if d > 23.5 else via)))
+                vs.append(xyz(x,d,float(tierra[a,b])-(.12+.06*max(0.,d-25.) if d > 23.5 else via)))
     for (i,j),k in index.items():
         q = index.get((i+1,j)),index.get((i+1,j+1)),index.get((i,j+1))
         if None not in q:
             fs.append((k,*q))
     mesh('Road bed',vs,fs,'Losa',True)
+    # The reserve around San Pedro cuts through two city blocks. A narrow
+    # paved lane keeps the sea from appearing between them at full tilt.
+    ground_patch(bd._matter('c4ad94',town.haze,town.sky,shade=.8,grain=.8),
+                 (-3.,1.5), (37.,58.), lambda x,d: town.base(d), cells=(6,21), below=.16)
 
 
 def riscos():

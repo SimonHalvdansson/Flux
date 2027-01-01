@@ -5,7 +5,7 @@ degrees), the High Bridge (191), the fort on the Sint-Pietersberg (201), the old
 Servatius (237) and the town hall (243). The river runs from left to right, towards the north. The evening sun belongs in the west, on
 the right.
 
-Drawn from memory, without research notes, photographs or a map; the bearings may be ten degrees off. The order is the true one, but the
+The layout is drawn from memory, without a map. The bearings may be ten degrees off. The order is the true one, but the
 picture is arranged: whatever stands at its sides is drawn closer to the middle, the banks bend as in a panorama, and the old bridge is
 turned to about 30 degrees from the picture plane, so that its arches show. The road bridge that should stand in front, just downstream, is
 left out. The churches keep their real sides: the choirs look east, towards the river.
@@ -377,6 +377,34 @@ PIJLERS = [STEEN+.34+STEEK*i for i in range(8)]
 baan = lambda u: .3+.72*float(zacht((u+2.4)/5.))-.36*float(zacht((u-12.)/14.))
 
 
+def servaas(q):
+    """A mitre, staff and two attendants on the upstream face of the first stone pier."""
+    u, v = PIJLERS[0], BREED+.17
+    z = baan(u)
+    q.block(u,v,z-.26,.59,.47,.81,'Brugsteen')
+    q.block(u,v,z+.16,.65,.52,.12,'Hardsteen licht')
+    q.block(u,v,z+.29,.5,.39,.14,'Hardsteen')
+    lathe(q,u,v,[(z+.36,.155),(z+.69,.105),(z+.82,.143),(z+.87,.077)],'Mergel licht',8)
+    lathe(q,u,v,[(z+.84,.065),(z+.94,.09),(z+1.,.079),(z+1.05,.115),(z+1.21,.018)],'Mergel licht',6)
+    for s in (-1,1):
+        q.tube((u+.086*s,v,z+.77),(u+.158*s,v+.046,z+.67),.058,'Mergel licht',n=6)
+        lathe(q,u+s*.192,v+.056,[(z+.36,.075),(z+.57,.056),(z+.63,.068),(z+.707,.023)],'Mergel',6)
+    q.vertical(u-.167,v+.054,z+.38,z+1.07,.018,'Mergel',n=6)
+    lampen.append((q.plek(u,v-.33,z+.48),6.,'ffda9a'))
+
+
+def stadswapen(q, u):
+    """A red festival banner hung over the rail, with the Maastricht star."""
+    z, v = baan(u), -BREED-.118
+    q.tube((u-.36,v,z+.16),(u+.36,v,z+.16),.025,'Messing',n=6)
+    for s in (-1,1):
+        q.tube((u+s*.238,v,z+.16),(u+s*.238,-BREED+.06,z+.16),.018,'IJzer',n=4)
+    polygon(q,[(u-.27,z+.17),(u-.27,z-.44),(u,z-.59),(u+.27,z-.44),(u+.27,z+.17)],v,.024,'Lak rood')
+    punten = [(u+r*sin(pi*j/5),v-.014,z-.134+r*cos(pi*j/5)) for j in range(10) for r in [.082 if j%2 else .22]]
+    for a,b in zip(punten,punten[1:]+punten[:1]):
+        q.face([(u,v-.014,z-.134),b,a],'Doek wit')
+
+
 def brug(p):
     """Seven stone arches on round-nosed piers, and a flat steel span on the side of Wyck that lets tall ships pass."""
     q = Deel(p,*OOST,0.,KOERS)
@@ -398,12 +426,17 @@ def brug(p):
             balk(q,[(float(u),s*(BREED+.012),baan(u)-.11) for u in np.linspace(u0+.02,u1-.02,max(2,round((u1-u0)/1.2)))],.12,.07,'Hardsteen licht')
     for i,u in enumerate(PIJLERS[:-1]):             # cutwaters with rounded noses and conical caps
         boven = PEIL+1.12
+        # A low light grazes each vault. Keep the light itself out of the river reflection.
+        lampen.append((q.plek(u+STEEK/2,-.3,PEIL+.79),18.,'ffb05b'))
+        if i%2:
+            stadswapen(q,u)
         for s in (-1,1):
             neus = [(u+.31*cos(pi*j/8),s*(BREED-.02)+s*.42*sin(pi*j/8)) for j in range(9)][::s]
             rings(q,[[(x,y,z) for x,y in neus] for z in (-2.2,boven)],'Brugsteen',caps=False)
             rings(q,[[(u+(x-u)*1.12,y+s*.03,z) for x,y in neus] for z in (boven,boven+.06)],'Hardsteen licht')
             for a,b in zip(neus,neus[1:]):
                 q.face([(a[0],a[1],boven+.06),(b[0],b[1],boven+.06),(u,s*(BREED+.004),boven+.38)],'Hardsteen licht')
+    servaas(q)
     a, b = VAL-.12, STEEN+.12                       # the steel span: a flat box with a slightly arched belly and railings
     us = np.linspace(a,b,13)
     buik = lambda u: baan(u)-.2-.2*(2*(u-a)/(b-a)-1)**2
@@ -422,6 +455,8 @@ def brug(p):
             q.vertical(float(u),c,baan(u),baan(u)+.25,.011,'Staal',n=4)
     for i,u in enumerate([VAL-.3,*PIJLERS[:-1],LANG+.1]):   # lanterns above the piers
         for s in (-1,1):
+            if s>0 and i==1:
+                continue                            # the statue stands here
             x, d, _ = q.plek(u,s*(BREED-.05))
             lantaarn(p,x,d,baan(u)+.25,.62,24. if s < 0 and i%2 == 0 else 0.)
     return q
@@ -1703,10 +1738,24 @@ def salonboot(p, x, d, a, L=6.4, W=1.85):
     buis(q,[(v0-.13,-1.115*b2,1.415),(v1-.02,-1.115*b2,1.415)],.018,'Mahonie donker',4)
     boei(q,-.1*L,-1.01*b2,.76)
     q.block(-.17*L,0.,1.56,.5,.42,.08,'Teak')       # on the roof: a rack, a horn, the mast with its lamp
-    q.vertical(-.03*L,0.,1.5,2.35,.022,'Mahonie',.014,n=6)
+    q.vertical(-.03*L,0.,1.5,2.63,.022,'Mahonie',.014,n=6)
     q.tube((-.03*L,0.,1.95),(-.03*L,0.,2.02),.035,'Lampje',n=6)
     q.tube((-.03*L,-.26,2.12),(-.03*L,.26,2.12),.01,'Mahonie',n=4)
     q.tube((-.005*L,.2,1.56),(.03*L,.2,1.56),.02,'Messing',.05,8)
+    # A dressed ship. Both stays finish at the masthead, clear of the saloon.
+    for u,z,n in ((-.505*L,1.6,8),(.43*L,1.22,8)):
+        top = (-.03*L,0.,2.61)
+        if u>0:                                     # the aft stay uses the flagstaff
+            q.vertical(u,0.,hoogte(u/L)-.04,z,.016,'Messing',n=5)
+        snoer(q,top,(u,0.,z),.135,n)
+        for j in range(n):
+            t = (j+.5)/n
+            w = (u-top[0])*.32/n
+            x, y = top[0]*(1-t)+u*t, top[2]*(1-t)+z*t-.54*t*(1-t)
+            dy = (z-top[2]+.54*(2*t-1))*.32/n
+            q.face([(x-w,0.,y-dy),(x-.09,.043,y-.25),(x+w,0.,y+dy)][::1 if u>0 else -1],
+                   ('Doek rood','Doek wit','Doek blauw','Doek geel')[j%4])
+    lampen.append((q.plek(.05*L,-.24,2.01),4.,'ffc67d'))
     # the open deck aft
     q.block(-.445*L,0.,.8,.34,.62*W,.18,'Mahonie')
     q.block(-.445*L,0.,.91,.32,.6*W,.05,'Doek crème')

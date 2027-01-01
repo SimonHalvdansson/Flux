@@ -20,7 +20,7 @@ sc['orbit_target'] = tuple(xyz(seite,0.,target))
 import backdrop as bd  # reads the camera above
 from city_plots import Plots
 from civic import arch, archivolt, frieze, lathe, polygon, rings, saloon, strollers
-from hillside import TreeSpan, color, foliage
+from hillside import TreeSpan, color, foliage, key, moments
 
 NEAR, LEVEL, WASSER = 14., 1.15, -.84   # where the far town begins, its ground, and the river
 MAUER, BREITE = 4.4, 13.8               # from the quay to the Fürstenwall, and across the river
@@ -253,7 +253,10 @@ for k,((A,A_,a),(B,B_,c)) in enumerate(zip(line,line[1:])):
     z, w = terrasse(A[0]), terrasse(B[0])
     turn = atan2(B[1]-A[1],B[0]-A[0])-pi
     b.face([(*B,-.3),(*A,-.3),(*A,z+.16),(*B,w+.16)],'Bruchstein')
-    b.face([(*A_,z-.4),(*B_,w-.4),(*B_,w+.22),(*A_,z+.22)],'Bruchstein')
+    # At the north end the upper pavement rises above the sandstone cap.
+    top_a = max(z+.22,boden(*A_)+.015)
+    top_b = max(w+.22,boden(*B_)+.015)
+    b.face([(*A_,z-.4),(*B_,w-.4),(*B_,top_b),(*A_,top_a)],'Bruchstein')
     for lo,hi,p_,q_ in ((.16,.22,A_,B_),(-.27,-.22,A,B)):     # coping and string course follow the slope
         b.face([(*c,w+lo),(*a,z+lo),(*a,z+hi),(*c,w+hi)],'Sandstein hell')
         b.face([(*a,z+hi),(*p_,z+hi),(*q_,w+hi),(*c,w+hi)],'Sandstein hell')
@@ -991,6 +994,12 @@ b.draw('Johanniskirche und Altes Rathaus',0,0,0)
 
 group('14  •  Hubbrücke und Sternbrücke')
 ST = 'Stahl schwarz'
+for name,glas,licht in (('Elbblau','41526d','357fff'),('Elbrot','943534','ff392c'),
+                        ('Bordlicht','fff5dd','ffcf7e'),('Grünlicht','2f9781','4af4aa')):
+    bs = surface(name,glas,.27).node_tree.nodes['Principled BSDF']
+    bs.inputs['Emission Color'].default_value = color(licht)
+    for frame,phase in moments:
+        key(bs.inputs['Emission Strength'],'default_value',dict(dawn=.43,day=.04,evening=.8,dusk=2.7,night=4.1)[phase],frame)
 
 
 def gittermast(q, u, v, z0, z1, a, c, n, r=.034):
@@ -1039,6 +1048,21 @@ for u0,u1,bogen in ((1.3,10.2,.86),(10.9,15.6,0.)):         # the lift span with
         return FB+.66+bogen*(1-((u-(u0+u1)/2)/((u1-u0)/2))**2)
     for v in (-.44,.44):
         fachwerk(H,v,us,FB-.03,oben)
+        if bogen:
+            # The installation runs along the two sides of the moving span.
+            # At this scale the red and blue resolve as broken lines of light.
+            s = 1 if v > 0 else -1
+            for i,(a,c) in enumerate(zip(us,us[1:])):
+                d = v+.05*s
+                m = 'Elbblau' if (i < len(us)//2) == (s == 1) else 'Elbrot'
+                for j in range(4):
+                    u = a+(.08+.216*j)*(c-a)
+                    h = .19+.043*((i+2*j)%3)
+                    H.tube((u,d,FB+.085),(u,d,FB+h),.019,m,n=5)
+                    H.tube((u,d,FB+h),(u+.118,d,FB+h),.019,m,n=5)
+                    if (i+j)%3:
+                        H.tube((u+.118,d,FB+h),(u+.118,d,FB+.1),.019,m,n=5)
+                H.tube((a,d,FB+.053),(c,d,FB+.053),.02,ST,n=5)
     for i,u in enumerate(us):
         H.block(u,0,FB-.07,.06,.92,.07,ST)
         if 0 < i < len(us)-1 and bogen:
@@ -1199,14 +1223,21 @@ surface('Platten','cfc6b6',.8,texture=('aba292',(1.4,1.4,1.4),.008))
 city_paving(material('Platten'),.62,.62,AXEL)
 rasen(feld(-1.5,2.7,-2.,1.8,um=PLATZ),'Platten',.03,'Road bed')
 surface('Strahl','f2f7f8',.15)
+surface('Sprühwasser','b0d4e1',.3,glow=.38)
 b = city_parts()
 strahlen = [(u,v) for u in (-.7,.1,.9,1.7) for v in (-1.3,-.5,.3)]
 for u,v in strahlen:
     X, D = feld(u,u,v,v,um=PLATZ)[0]
     z = boden(X,D)
     b.block(X,D,z+.035,.2,.2,.02,'Zink')
-    lathe(b,X,D,[(z+.04,.022),(z+.34,.03),(z+.5,.055),(z+.56,.02)],'Strahl',6)
-    lathe(b,X,D,[(z+.04,.075),(z+.14,.045),(z+.3,.02)],'Strahl',6)
+    h = .47+.17*cos(3*u-2*v)+.23*cos(u+v)
+    lathe(b,X,D,[(z+.04,.029),(z+h*.6,.018),(z+h*.95,.052),(z+h,.019)],'Sprühwasser',7)
+    lathe(b,X,D,[(z+.04,.078),(z+.12,.048),(z+.28,.027)],'Strahl',6)
+    for i in range(5):
+        a = 2*pi*i/5+u
+        b.tube((X+.048*cos(a),D+.048*sin(a),z+h*.94),
+               (X+.11*cos(a),D+.11*sin(a),z+h*(.81+.081*sin(i-v))),.013,'Strahl',.006,n=4)
+    lathe(b,X,D,[(z+.046,.096),(z+.062,.096)],'Bordlicht',9)
 b.draw('Wasserspiel auf dem Domplatz',0,0,0)
 # Lawns: the garden round the choir, along the wall, at the convent, in the west and at St John's.
 for ecken in ([ufer(x,o)[:2] for x,o in ((-.4,5.),(-5.6,5.),(-5.4,5.6),(-1.2,6.6))],
@@ -1362,9 +1393,17 @@ q.block(-3.3,0,.55,1.32,.88,.12,'smoke')
 q.vertical(-3.1,0,1.05,1.5,.014,'Zierputz',n=5)
 q.block(-3.1,0,1.36,.03,.34,.02,'Zierputz')
 q.block(3.75,0,.44,.3,.36,.2,'39465a')
+for s in (-1,1):
+    q.block(-3.1,s*.351,1.09,.092,.065,.075,'Grünlicht' if s < 0 else 'Elbrot')
+    for i in range(6):
+        u = -1.96+i*.99
+        q.tube((u,s*.498,.52),(u+.18,s*.502,.52),.022,'Bordlicht',n=5)
+        q.tube((u,s*.536,.34),(u+.035,s*.542,.114),.056,ST,n=6)
+q.vertical(-3.1,0,1.47,1.55,.042,'Bordlicht',n=6)
+lichter.append((q.point(-2.49,-.225,1.11),1.6))
 flagge(q,-4.1,0,.34,('2b2b2d','b8372f','e8b93c'))
-saloon_ = Plot(q,-2.42,0,.55,pi/2)
-q = auf(b,-1.9,8.4,kurs=pi+.05)                        # an excursion boat of the white fleet
+FLOTTE = .18,9.15
+q = auf(b,*FLOTTE,kurs=pi+.05)                        # an excursion boat of the white fleet
 rumpf(q,4.6,.92,-.18,.22,'Putz weiß',.24)
 q.block(-.2,0,.24,3.5,.94,.03,'3f6a8f')
 q.block(-.3,0,.4,3.1,.78,.3,'honey')
@@ -1376,7 +1415,19 @@ gelaender(q,[(-1.9,-.42,.59),(1.2,-.42,.59),(1.2,.42,.59),(-1.9,.42,.59),(-1.9,-
 q.block(1.,0,.76,.5,.56,.32,'Putz weiß')
 q.block(1.01,0,.8,.52,.58,.14,'smoke')
 for i in range(7):
-    q.block(-1.6+.36*i,(-1)**i*.2,.66,.12,.2,.13,liv.choice(('b8483a','3f6a8f','e2ad55','5e7f63')))
+    u,v = -1.6+.36*i,(-1)**i*.2
+    q.block(u,v,.66,.12,.2,.13,liv.choice(('b8483a','3f6a8f','e2ad55','5e7f63')))
+    q.vertical(u,v,.723,.826,.044,'ebad87',.05,n=6)
+    q.vertical(u,v,.809,.858,.054,'45372b' if i%3 else 'Putz weiß',.03,n=6)
+for s in (-1,1):
+    for u in (-1.84,-.75,.34):
+        q.vertical(u,.392*s,.586,1.062,.018,'Zierputz',n=5)
+    for j in range(6):
+        a = -1.91+j*.39
+        q.face([(a,0.,1.199),(a+.39,0.,1.199),(a+.39,s*.461,1.04),(a,s*.461,1.04)][::s],
+               '35557a' if j%2 else 'Putz weiß')
+        q.vertical(a+.19,.455*s,.971,1.045,.028,'Bordlicht',n=6)
+lichter.append((q.point(-.6,0,.921),.76))
 flagge(q,-2.1,0,.24,('2b2b2d','b8372f','e8b93c'),.28)
 for x,o,l_,kurs,m,n in ((-2.8,2.4,1.5,.1,'c9503f',1),(1.8,3.,1.5,pi-.06,'e2ad55',1),(12.4,9.2,1.6,.05,'3f6a8f',2),(14.6,10.6,1.5,.1,'c9503f',1),
                         (-13.6,8.,1.6,pi,'e2ad55',2),(-20.4,6.,1.6,.05,'5e7f63',1)):
@@ -1398,7 +1449,7 @@ b.draw('Lastkahn, Ausflugsschiff und Kanus',0,0,0)
 
 surface('Schaum','dfe9ea',.4)
 b = city_parts()                                        # foam behind the screws and at the bows
-for x,o,l_,w_,kurs in ((5.4,6.6,8.6,1.1,.02),(-1.9,8.4,4.6,.95,pi+.05)):
+for x,o,l_,w_,kurs in ((5.4,6.6,8.6,1.1,.02),(*FLOTTE,4.6,.95,pi+.05)):
     q = auf(b,x,o,.014,kurs)
     for i in range(46):
         t_ = liv.random()**1.5
@@ -1876,8 +1927,9 @@ for x,d in ((12.2,-5.6),(14.5,-6.3),(12.,-1.4),(15.2,-10.4),(18.8,-8.4),(9.6,2.4
 for x,t_ in ((-15.,4.2),(-8.4,4.2),(-3.,4.3),(2.,4.2),(8.,4.2),(14.4,4.2),(21.,4.2),(5.,12.4),(11.4,15.),(-5.4,11.8),(-7.4,18.6)):
     X, D = strand(x,t_)
     laterne(b,X,D,boden(X,D)+.04,1.35,30.)
-for u in (.95,4.,7.4,10.55,14.4):
-    laterne(H,u,.41,FB,.62,0.,.05)
+for u in (1.78,4.36,7.08,9.64,12.1,14.4):
+    # H is already drawn. Put the lamps into this batch in scene coordinates.
+    laterne(b,*H.point(u,.332,FB),.68,2.1,.05)
 b.draw('Laternen',0,0,0)
 for p_,watt in lichter:
     lamp('Elbe • Laterne',xyz(*p_),watt,.1,'ffc47c')

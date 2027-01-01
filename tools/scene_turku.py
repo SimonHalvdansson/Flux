@@ -275,7 +275,11 @@ def sorvi(f, levels, mat, n=8, x=0., d=0., phase=None, lid=True):
 
 def _rima(f, a, b, o, mat):
     """One standing seam from a to b, o to either side."""
-    lo, hi = ([(p[0]-o[0],p[1]-o[1],p[2]),(p[0],p[1],p[2]+.03),(p[0]+o[0],p[1]+o[1],p[2])] for p in (a,b))
+    # A low rolled seam. Keep both strips facing up on both slopes so that
+    # their baked light agrees with the broad sheet when viewed from above.
+    if o[0]*(b[1]-a[1])-o[1]*(b[0]-a[0]) < 0:
+        a,b = b,a
+    lo, hi = ([(p[0]-o[0],p[1]-o[1],p[2]),(p[0],p[1],p[2]+.014),(p[0]+o[0],p[1]+o[1],p[2])] for p in (a,b))
     for k in (0,1):
         f.face([lo[k],lo[k+1],hi[k+1],hi[k]],mat)
 
@@ -799,7 +803,7 @@ def rantamuurit(rng):
 
 
 # x, d, heading, length and strength of the wake of all that is under way
-kulkijat = [(7.6,-26.,96.,1.25,.4),(8.4,-4.2,-84.,1.5,.9),(6.9,26.,-86.,1.5,.75),(5.6,71.6,-86.,2.2,.8),(-3.4,68.,-150.,1.5,.8),(-12.4,73.5,20.,1.9,.45),(-20.5,77.5,-14.,1.8,.4),(-6.6,79.,200.,1.7,.45),(-25.5,83.,190.,1.7,.4)]
+kulkijat = [(7.6,-26.,96.,1.25,.4),(9.14,-3.53,-84.,1.5,.9),(6.9,26.,-86.,1.5,.75),(5.6,71.6,-86.,2.2,.8),(-3.4,68.,-150.,1.5,.8),(-12.4,73.5,20.,1.9,.45),(-20.5,77.5,-14.,1.8,.4),(-6.6,79.,200.,1.7,.45),(-25.5,83.,190.,1.7,.4)]
 
 
 def vedenpinta():
@@ -889,7 +893,10 @@ def vedenpinta():
 
     ulos = lambda d: -lens.reach(d)-1.5
     pinnoita('Aurajoki',rivit(-78.,55.,.42,1.0015),26,lambda d: vas(d)-.05,lambda d: oik(d)+.05)
-    pinnoita('Satama-allas',rivit(55.,MERI,.38),120,lambda d: vas(d)-.05 if d < 55.05 else ulos(d),lambda d: oik(d)+.05)
+    # Carry the harbour under the ferry quay and past the lower sea sheet.
+    # A sideways glance aft of the steamer otherwise sees sky between them.
+    pinnoita('Satama-allas',rivit(55.,MERI+7.,.38),120,lambda d: vas(d)-.05 if d < 55.05 else ulos(d),
+             lambda d: oik(d)+.05+min(.85,max(0.,(d-76.)*.17)))
 
 
 # --- Houses ------------------------------------------------------------------------------------
@@ -1316,6 +1323,45 @@ def oikea_ranta(rng):
     siniristi(ranta('Liput',oik,.7,-31.4,.03),2.1,.72)
 
 
+for paper,base,light,gain in (
+        ('Helmi','fbf3dc','ffdaa2',1.55),('Jää','c1e9ed','75ddef',1.21),
+        ('Sini','658bc2','467be9',.84),('Rusko','f2a154','ff7124',1.34)):
+    surface('Lyhty • '+paper,base,.63)
+    hehku('Lyhty • '+paper,light,gain,(.28,.034,.22,.92,1.))
+
+
+def valopolku():
+    """An imaginary summer Path of Light. Folded swans float on the Aura."""
+    for x,d,yaw,k in ((7.34,-6.67,-145.,1.16),(7.81,-1.22,-139.,.59),
+                      (7.68,-8.86,-154.,.62)):
+        f = Frame('Valopolku • joutsenet',x,d,vesi(d)+.064*k,yaw)
+        def pt(x,y,z):
+            return x*k,y*k,z*k
+        # A floating dark base, below the lit folds.
+        f.lump(*pt(-.03,0,-.056),.53*k,.259*k,.092*k,'Laivasto',n=10)
+        for s in (-1,1):
+            bow,keel,tail = pt(.42,0,.08),pt(-.09,0,-.022),pt(-.81,0,.354)
+            root,tip = pt(.019,.29*s,.22),pt(-.62,.47*s,.814)
+            aft = pt(-.406,s*.228,.147)
+            crease = pt(-.115,s*.184,.426)
+            breast = pt(.33,s*.095,.31)
+            for tri,m in [((keel,bow,root),'Jää'),((aft,keel,root),'Helmi'),
+                          ((tail,aft,root),'Jää'),((tip,tail,root),'Sini'),
+                          ((crease,tip,root),'Helmi'),((root,bow,breast),'Helmi'),
+                          ((root,breast,crease),'Jää'),((breast,bow,pt(.42,0,.359)),'Jää')]:
+                f.face(tri[::s],'Lyhty • '+m)
+        neck = ((.313,.166,.148),(.278,.454,.096),(.17,.757,.073),
+                (.211,.958,.071),(.363,1.046,.086),(.499,1.01,.071))
+        for (u,w,r),(a,b,q) in zip(neck,neck[1:]):
+            f.tube(pt(u,0,w),pt(a,0,b),k*r,'Lyhty • Helmi',k*q,5)
+            f.lump(*pt(a,0,b),k*q,k*q,k*q,'Lyhty • Helmi',n=5,bands=2)
+        f.tube(pt(.498,0,1.026),pt(.651,0,.924),.057*k,'Lyhty • Rusko',.009*k,5)
+        for s in (-1,1):
+            f.lump(*pt(.436,.069*s,1.044),.02*k,.012*k,.019*k,'Musta',n=5,bands=2)
+        lamp('Valopolku • heijastus',xyz(x,d-.183*k,vesi(d)+.301*k),
+             4.1*k*k,.21*k,'8bdbff')
+
+
 def rantaveneet(rng):
     """Small boats and jetties upstream of the bridge."""
     f = 'Rantaveneet'
@@ -1515,6 +1561,17 @@ def kirkkopuisto(K, rng):
         x, d = kehä((1.02,.9,.8)[j],2*pi*i/n)
         return xyz(x,d,maa(x,d)+.035)
     grid_mesh('Gravel',n,2,lambda i,j: polku(i,2-j),'Sora')
+    # The lantern walk follows the outer edge of the old churchyard.
+    walk = Frame('Valopolku • kirkkopiha')
+    for i in range(43):
+        if i in (7,8,39,40): continue
+        x,d = kehä(1.021,3.35+i*.073)
+        z = maa(x,d)
+        h = .176+.073*sin(.461*i)
+        walk.tube((x,d,z-.08),(x,d,z+h),.014,'Rauta',n=4)
+        walk.lump(x,d,z+h,.082,.082,.097,'Lyhty • '+('Helmi','Rusko','Helmi','Jää')[i%4],n=6,bands=3)
+        if i%8==4:
+            lamp('Valopolku • kirkkopiha',xyz(x,d,z+.244),2.18,.188,'ffba64')
     grid_mesh('Hand-laid limestone paving',n,1,lambda i,j: (lambda x,d: xyz(x,d,maa(x,d)+.03))(*kehä((.8,.2)[1-j],2*pi*i/n)),'Kiveys vaalea')
     f, top = Frame('Kirkkopihan muuri'), Frame('Kirkkopihan muuri • kansi')
     muuri = [i for i in range(n) if not (2 <= i <= 5 or 57 <= i <= 60)]
@@ -2132,6 +2189,7 @@ rantamuurit(Random(2))
 group('12  •  Vesi ja veneet')
 vedenpinta()
 rantaveneet(Random(3))
+valopolku()
 group('13  •  Piispankatu ja rannat')
 vasen_ranta(Random(1827))
 kadun_elama(Random(4))

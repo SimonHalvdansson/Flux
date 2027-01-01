@@ -4,9 +4,10 @@ The fan follows a radial plan. A smaller set of Cartesian axes runs along
 each teaching wing and the stair to the forecourt. The garden, granite
 outcrops and islands condense several parts of the campus and shoreline.
 """
-from math import atan2, hypot, radians
+from math import atan2, degrees, hypot, radians
 from random import Random
 from civic import arch, archivolt, frieze, lathe, polygon, rings, strollers
+from country_homes import Frame, finish
 from city_districts import District, ridge
 from city_plots import Plots
 from hillside import aim_camera, foliage, key, moments
@@ -282,14 +283,16 @@ def skylights():
             b.tube(ray(x+.067,a,z+.146),ray(x+.266,a,z+h),.019,oxide,n=4)
         strip(b,x+.114,z+.146,.076,.047,teal)
         strip(b,x+.194,z+.557,.081,.041,copper)
-        strip(b,x-.113,z+h-.091,.537,.126,teal)
+        # The two folded copper edges meet inside the sidewall. Stagger
+        # their end caps so neither colours the other on the fan ends.
+        strip(b,x-.113,z+h-.091,.537,.126,teal,-theta+.003,theta-.003)
         strip(b,x-.164,z+h-.014,.406,.126,oxide)
         cap = (x+span,z+rise+.066+(.341 if tall else .0))
         lip = (x-.164,z+h+.107)
         band(b,lip,cap,copper)
         for side in (-1,1):
             sidewall(b,side,[(x-.166,z-.139),(x+span,z+rise-.137),
-                             cap,lip],.127,teal,-.121)
+                             (cap[0],cap[1]-.124),(lip[0],lip[1]-.124)],.127,teal,-.121)
             sidewall(b,side,[(x-.16,z+h-.049),(cap[0],cap[1]-.156),
                              cap,lip],.134,oxide,-.126)
         for i in range(count):
@@ -298,7 +301,7 @@ def skylights():
                    .023,oxide,n=5)
         place(b,'Auditorio • Nauhaikkunat')
     b = city_parts()
-    strip(b,outer-.169,summit-.539,.353,.539,copper)
+    strip(b,outer-.169,summit-.539,.353,.499,copper)
     strip(b,outer-.244,summit-.04,.527,.081,oxide)
     for j in range(46):
         t = theta*(j/22.5-1)
@@ -317,7 +320,7 @@ def stairs():
     for j in range(n):
         y = v+j*run
         t = ground+h*(j+1)
-        b.block(x,y,.5*(ground+t)-.07,width,run+.017,t-ground+.141,basalt)
+        b.block(x,y,.5*(ground+t)-.07,width,run,t-ground+.141,basalt)
         b.block(x,y-.013,t,width+.011,run+.011,.077,granite)
     b.block(-.179,6.741,(terrace+ground)*.5,9.431,2.541,terrace-ground+.031,brick)
     b.block(-.179,6.734,terrace,9.537,2.574,.063,granite)
@@ -326,7 +329,7 @@ def stairs():
         for i in range(7):
             t = .249+ground+h*(2*i+2)
             y = v+(2*i+.5)*run
-            b.block(u,y,.5*(t+ground)-.071,.413,.689,t-ground+.17,basalt)
+            b.block(u,y,.5*(t+ground)-.071,.413,2*run,t-ground+.17,basalt)
             b.block(u,y,t,.429,.664,.06,granite)
         for q in (u-s*.541,x):
             if q==x and s>0:
@@ -638,7 +641,7 @@ def crossing():
         for j in range(29):
             t = reach*(j/14-1.)
             h = deck(t)+.063
-            b.block(t,v,h,.647,.299,.136,granite)
+            b.block(t,v,h,reach/14,.299,.136,granite)
             if j%2==0:
                 b.vertical(t,v,h,h+.603,.031,basalt,n=6)
                 b.vertical(t,v,h+.013,h+.131,.059,zinc,n=7)
@@ -934,7 +937,7 @@ def pole(x,d,tall):
     lathe(b,.0,.0,[(tall,.114),(tall+.179,.144),(tall+.193,.094)],lampglass,11)
     lathe(b,.0,.0,[(tall+.187,.173),(tall+.241,.124),(tall+.257,.033)],teal,11)
     b.draw('Lyhty',x,d,z)
-    wash('Puistovalaisin',(x,d,z+tall-.107),(x,d-.217,z),5.613,.487,local=False)
+    wash('Puistovalaisin',(x,d,z+tall-.107),(x,d-.217,z),21.7,.487,local=False)
 
 
 def bench(x,d,a):
@@ -1005,6 +1008,129 @@ def student_life():
     strollers('Opiskelijat',519,small,
               ('345365','c94b2c','346970','ecc038','f3d7b9','a63628','335051'),.873,
               ground=lambda x,d,z: z+grade(x,d)-ground)
+
+
+def summer_studio():
+    """A temporary exhibition on the campus lawn under bent plywood ribs."""
+    group('17  •  Kampus')
+    ply = 'Koivuvaneri'
+    surface(ply,'f7cf8a',.63,texture=('b37c41',(3,4,37),.009))
+    x,d = 4.91,-32.23
+    z = max(grade(x+i,d+j) for i in range(-3,4) for j in (-2,0,2))+.12
+    p = Frame('Kesänäyttely • wood pavilion',x,d,z,22)
+    p.box(0,0,-.391,6.17,3.793,.73,pine)
+    for k in range(29):
+        p.box((k-14)*.215,0,-.041,.204,3.87,.081,wood if k%3 else ply)
+    for j in range(2):
+        p.box(0,2.039+j*.258,-.346-j*.119,2.311,.276,.47,wood)
+        p.box(-1.03,-2.038-j*.265,-.346-j*.119,1.79,.283,.466,wood)
+    # Each arch opens onto the lawn. A ripple travels over the ridge,
+    # from the tall west entrance round to the eastern display.
+    def arch_point(t,u):
+        a = pi*u
+        wave = sin(pi*(t*1.743-.252))
+        return ((t-.5)*5.56+.267*sin(a)*wave,
+                -1.63*cos(a),.126+(2.19+.467*wave)*sin(a)**.7)
+    for i in range(20):
+        t=i/19
+        for j in range(12):
+            if 3<=i<=9 and j<3:
+                continue
+            a,b=j/12,(j+1)/12
+            pts=[arch_point(q,r) for q,r in ((t-.016,a),(t+.016,a),(t+.016,b),(t-.016,b))]
+            p.face(pts,ply if i%4 else 'd7a560')
+            p.face([pts[1],(pts[1][0],pts[1][1]*.963,pts[1][2]-.051),
+                    (pts[2][0],pts[2][1]*.963,pts[2][2]-.051),pts[2]],wood)
+        for u in ((1,) if 3<=i<=9 else (0,1)):
+            p.box((t-.5)*5.56,(2*u-1)*1.63,.078,.195,.113,.156,wood)
+    for u in (.649,.932):
+        p.line([arch_point(i/19,u) for i in range(20)],.029,wood,n=5)
+    p.line([arch_point(i/19,.25) for i in range(20)],.058,wood,n=5)
+    for t in (.08,.41,.81):
+        a,b,c=arch_point(t,.5)
+        p.tube((a,b,c),(a,b,1.427),.014,basalt)
+        p.lump(a,b,1.405,.143,.143,.096,lampglass)
+        p.light('Work light',(a,b,1.331),37,.273,'ffce8c')
+    p.light('Exhibition light',(-.85,-1.01,1.56),30,.39,'ffcd8c')
+    # A model of a courtyard block on the plinth. Two coloured posters
+    # and their respective maquettes stand outside the eastern end.
+    p.box(-1.,0,.264,1.83,1.08,.528,marble)
+    for k in range(5):
+        p.box(-1.74+.371*k,.184,.549+k*.027,.294,.319,.153+.054*k,'faf5ed')
+    p.box(-1.687,-.191,.658,.398,.38,.26,'faf5ed')
+    for k,m in ((0,'df6b41'),(1,'2b7274')):
+        u,v=rotate(x,d,radians(22),3.74+.931*k,-.21+.86*k)
+        f=p.child(3.74+.931*k,-.21+.86*k,grade(u,v)-z,7-24*k)
+        for s in (-1,1):
+            f.box(s*.354,0,.573,.046,.07,1.382,wood)
+        f.box(0,0,.848,.886,.078,.947,'fff5db')
+        f.box(-.111,-.049,1.172,.455,.033,.057,basalt)
+        f.box(0,-.051,.831,.772,.027,.527,m)
+        for j in range(4):
+            f.box(-.274+.163*j,-.068,.684+.048*j,.114,.032,.21+.096*j,marble)
+    finish()
+    strollers('Kesänäyttely • guests',1971,
+              [(1.319,-32.131,0.,2),(7.91,-31.88,0.,2),(5.87,-28.49,0.,1),
+               (2.102,-35.131,0.,1),(3.66,-36.14,0.,2)],
+              ('356068','cb4e27','e9bb39','ffffe2','536780'),.908,
+              ground=lambda u,v,_: grade(u,v))
+
+    # The treads on the fan are outdoor seats as well as stairs.
+    for row,a,coat in [(3,-.321,'eac991'),(3,-.281,'b8442a'),(6,.198,'307577'),
+                       (8,-.134,'355263'),(8,-.173,'ffedd1'),(5,.333,'f4bc2d')]:
+        u,v,h=ray(start+step*row+.082,a,terrace+lift*(row+1)+.046)
+        f=Frame('Amfi • sketchbooks',*world(u,v),h,degrees(turn-a))
+        for s in (-1,1):
+            f.line([(.061*s,0,.055),(.074*s,-.204,.077),(.073*s,-.267,-.126)],.049,'324455')
+            f.line([(.091*s,0,.262),(.139*s,-.119,.191),(.069*s,-.216,.211)],.043,coat)
+        f.tube((0,0,.029),(0,-.039,.293),.091,coat,.116)
+        f.lump(0,-.08,.39,.074,.077,.094,'d49069')
+        f.lump(0,-.064,.446,.087,.087,.068,'422f2b')
+        f.box(0,-.217,.179,.294,.193,.028,marble)
+    finish()
+
+
+def meadow():
+    # Drifts of flowers below the bench leave the long view to the
+    # auditorium clear. Repeat a few along the path down to the creek.
+    r=Random(514)
+    b=city_parts()
+    for x,d,rx,rd in [(-1.14,-20.28,2.21,.87),(1.31,-20.99,1.42,.69),
+                      (-1.827,-22.06,.74,.49),(8.24,-33.86,1.32,.58),
+                      (9.94,-33.61,1.23,.89),(-4.67,-37.63,1.19,.73)]:
+        for j in range(round(32*rx*rd)):
+            a=j*2.399
+            k=sqrt(r.random())
+            rush(b,x+rx*cos(a)*k,d+rd*sin(a)*k,r.uniform(.192,.461),r,j%4!=0)
+    b.draw('Ground cover • wildflowers',0,0,0)
+
+
+def bridge_cyclist():
+    # Keep both tyres on the curved deck and the crank between the hubs.
+    t=1.184
+    f=Frame('Graniittisilta • cyclist',bridge_x,bridge_d,0.,90+degrees(skew)).child(t,-.241)
+    z=deck(t)+.019
+    for s in (-1,1):
+        x=.336*s
+        h=deck(t+x)+.222
+        wheel=[(x+.196*cos(i*pi/9),0,h+.196*sin(i*pi/9)) for i in range(19)]
+        f.line(wheel,.018,basalt,n=5)
+        for j in range(0,18,3):
+            f.tube((x,0,h),wheel[j],.006,zinc,n=4)
+        f.tube((x,0,h),(-.122*s,0,z+.482),.021,terracotta)
+        f.tube((x,0,h),(0,0,z+.199),.021,terracotta)
+        knee=(-.144,s*.082,z+.417-.064*s)
+        f.line([(.121,0,z+.541),knee,(.086*s,s*.093,z+.182-.08*s)],.049,'284562')
+        f.line([(-.08,s*.078,z+.76),(-.169,.103*s,z+.629),(-.275,.11*s,z+.563)],.041,'fb9939')
+    f.line([(.137,0,z+.536),(.121,0,z+.439),(-.239,0,z+.456),(-.275,0,z+.561)],.022,basalt)
+    f.tube((-.275,-.13,z+.561),(-.275,.13,z+.561),.014,zinc)
+    f.tube((.113,0,z+.517),(-.061,0,z+.768),.099,'fb9939',.131)
+    f.lump(.112,.0,z+.739,.111,.119,.131,teal)
+    f.lump(-.123,.0,z+.836,.084,.083,.116,'dca47b')
+    f.lump(-.133,.0,z+.931,.118,.114,.082,marble,n=9,bands=4)
+    f.lump(-.326,0,z+.489,.039,.034,.04,lampglass)
+    f.light('Cycle light',(-.381,0,z+.48),4.,.113,'ffe5bd',(-1.43,0,z-.178))
+    finish()
 
 
 sedge = [foliage('Kaisla • '+h,h) for h in
@@ -1136,5 +1262,8 @@ walks()
 forum()
 gardens()
 student_life()
+summer_studio()
+meadow()
+bridge_cyclist()
 riparian()
 sailboats()

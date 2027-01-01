@@ -22,6 +22,7 @@ sc['orbit_target'] = tuple(xyz(0.,0.,target))
 
 import backdrop as bd  # reads the camera above
 from city_kit import city_bond, city_pantiles, city_parts, city_paving
+from city_details import festoon
 from civic import lathe, rings, saloon, strollers
 from hillside import TreeSpan, color, foliage, key, moments, sunrise, sunset
 
@@ -333,8 +334,8 @@ near = lambda x,d,u,v: (~((np.abs(u) < EDGE)&(v > -.9)&(v < 49.95)))&(canal(x,d)
 across = np.concatenate((-EDGE-.45*np.arange(72,0,-1),np.linspace(-EDGE,EDGE,13),EDGE+.45*np.arange(1,96)))
 for name,us,vs,spot,height,keep,m in (
         ('Canal bank',across,.45*np.arange(-94,125),flight,land,near,'Sluttning'),
-        ('Field',np.arange(3.,46.,.6),np.arange(13.4,57.,.6),lambda u,v: (u,v),lambda x,d: land(x,d)-.03,
-         lambda x,d,u,v: ((STRAND.ab(x,d) > .3)|((STRAND.ab(x,d) > -1.)&(d > 19.)))&seen(x,d),'Slätt'),
+        ('Field',np.arange(3.,46.,.6),np.arange(13.4,79.,.6),lambda u,v: (u,v),lambda x,d: land(x,d)-.03,
+         lambda x,d,u,v: ((STRAND.ab(x,d) > .3)|((STRAND.ab(x,d) > -1.)&(d > 19.)))&((d < 56.5)|(x < 9.))&seen(x,d),'Slätt'),
         *[('Shore',np.linspace(a-1.25*w,a+1.25*w,round(5*w)+4),np.linspace(b-1.25*l,b+1.25*l,round(9*l)+4),lambda u,v: (u,v),lambda x,d,i=i: island(i,x,d),
            lambda x,d,u,v,i=i: island(i,x,d) > lake(d)-.7,'Slätt') for i,(a,b,w,l,h) in enumerate(HOLM)]):
     ob, x, d, z = field(name,us,vs,spot,height,keep,m)
@@ -1076,7 +1077,7 @@ cruiser(Part(q,.1,2.2,POOL[0],pi/2),1.9,'Lack grön',2)
 for line_,s,o,kind,L,tone,trim in (
         (QUAY,5.2,-.55,'y',2.1,'Lack vit','Lack blå'), (QUAY,7.7,-.6,'c',2.,'','Lack röd'), (QUAY,10.1,-.55,'y',2.3,'Lack vit','Lack grön'), (QUAY,12.4,-.6,'c',1.7,'','Lack blå'),
         (QUAY,18.2,-.55,'y',2.1,'Lack blå','Lack vit'), (QUAY,21.,-.6,'c',1.9,'','Lack blå'), (QUAY,24.2,-.55,'y',2.2,'Lack vit','Lack röd'),
-        (NEAR,NEAR.near(-1.2,-50.1),-.6,'c',2.2,'','Lack blå'), (NEAR,NEAR.near(-3.9,-50.6),-.58,'y',2.2,'Lack vit','Lack röd'), (NEAR,NEAR.near(-6.6,-50.2),-.6,'y',2.,'Mahogny','Lack vit'),
+        (NEAR,NEAR.near(-1.2,-50.1),-.6,'c',2.2,'','Lack blå'), (NEAR,NEAR.near(-3.5,-50.5),-.58,'y',1.88,'Lack vit','Lack röd'), (NEAR,NEAR.near(-7.04,-50.),-.6,'y',1.81,'Mahogny','Lack vit'),
         (NEAR,NEAR.near(-9.2,-48.4),-.6,'c',1.8,'','Lack röd'), (NEAR,NEAR.near(-10.6,-44.),-.6,'y',2.1,'Lack vit','Lack blå'), (NEAR,NEAR.near(8.,-58.),-.6,'c',2.,'','Lack grön')):
     x, d, a = line_.at(s,o)
     q = Part(p,x,d,KANAL,a)
@@ -1449,6 +1450,83 @@ for o,v,a in ((3.55,4.2,pi/2),(3.55,17.4,pi/2),(3.55,25.,pi/2),(3.55,38.6,pi/2),
 for x,d in ((-6.2,12.3),(-8.6,11.6),(-5.2,11.),(-9.2,9.9),(-7.8,14.4),(-4.6,13.6)):
     lathe(p,x,d,[(ROXEN-.03,.05),(ROXEN+.05,.06),(ROXEN+.12,.02)],dice.choice(('c1845a','d9a27c','49342a')),7)
 p.draw('Picknick och cyklar',0,0,0)
+
+
+def midsommar():
+    """An imagined midsummer dance on the grass between the lane and the canal."""
+    p = city_parts()
+    x, d = -5.12, -53.35
+    z = land(x,d)
+    q = Part(p,x,d,z+.31,.075)
+    wreath = ('487242','597b36','72943e','456443')
+    cornflowers = ('Lykta','Flagg gul','Duk rosa','Duk vit','Flagg blå')
+    q.vertical(0.,0.,-.41,2.62,.052,'Näver',.026,n=7)
+    q.tube((-.88,0,2.15),(.88,0,2.15),.046,'Trä',n=6)
+    for side in (-1,1):
+        # Two woven wreaths, with alternating bright and dark tufts around a hoop.
+        u = side*.57
+        for i in range(22):
+            a, b = tau*i/22, tau*(i+1)/22
+            start = (u+.3*cos(a),0,1.75+.32*sin(a))
+            end = (u+.3*cos(b),0,1.75+.32*sin(b))
+            q.tube(start,end,.055+.012*cos(5*a),wreath[i%4],n=5)
+            q.tube(start,(u+.39*cos(a),-.024,1.75+.41*sin(a)),.04,wreath[(i+1)%4],.006,n=4)
+            if i%2 == 0:
+                q.tube(start,(start[0],-.087,start[2]),.031,cornflowers[i%5],.045,n=5)
+        anchors = festoon(q,(0.,0.,2.53),(side*.89,0.,2.15),5,
+                          sag=.125,cord='487242',radius=.043)
+        for i,(a,b,h) in enumerate(anchors):
+            q.vertical(a,b,h-.055,h+.073,.053,cornflowers[(i+side)%5],.041,n=5)
+        def hem(j,w):
+            return side*(.85+.034*j+.045*sin(.9*j)+w),.03*j,2.14-.117*j-.058*i
+        for i,m in enumerate(('Flagg blå','Flagg gul')):
+            # Silk streamers dip out from the end of each arm.
+            for k in range(7):
+                q.face([hem(k,0.),hem(k,.052),hem(k+1,.052),hem(k+1,0.)],m)
+    for i in range(24):
+        a = .8*i
+        q.tube((0,0,.38+.091*i),(.109*cos(a),.109*sin(a),.47+.091*i),
+               .067,wreath[i%4],.026,n=4)
+    lathe(q,0.,0.,[(2.55,.05),(2.62,.088),(2.71,.047),(2.74,.004)],'Guld',7)
+
+    # Join adjacent hands as the ring steps to the left. Children reach up.
+    n = 19
+    def step(i):
+        a = tau*i/n
+        r = 1.36+.07*sin(4*a)
+        e, f = x+r*cos(a), d+r*sin(a)
+        return e,f,land(e,f)+.022, .35 if i in (2,7,13) else .51+.028*cos(7*a)
+    for i in range(n):
+        a = tau*i/n
+        u,v,g,h = step(i)
+        w = Part(p,u,v,g,a+pi,h)
+        cloth = ('Flagg blå','Duk röd','Duk gul','Näver','457771','f8eae1')[i%6]
+        for side in (-1,1):
+            w.tube((side*.055,side*.152,0.),(0,side*.057,.46),.047,'303e53',n=4)
+            U,V,G,H = step((i-side)%n)
+            hand = ((U+u)/2,(V+v)/2,(G+g+.67*(h+H))/2+.047*sin(3*(a-side*pi/n)))
+            p.tube(w.spot(0.,side*.104,.725),hand,.017,cloth,.012,n=4)
+        if i%3 != 1:
+            w.vertical(0,0,.23,.5,.197,('af3742','264876','eeb444','ede5ce')[i%4],.107,n=7)
+        w.vertical(0,0,.43,.794,.115,cloth,.156,n=6)
+        w.vertical(0,0,.78,.963,.069,('b87e5d','e4b797','8a5941','d6a17f')[i%4],.1,n=6)
+        w.vertical(0,0,.913,1.018,.106,HAIR[i%4],.066,n=6)
+        if i%2:
+            w.vertical(0,0,.947,.998,.133,cornflowers[1+i%4],.12,n=7)
+    for side in (-1,1):
+        lights.append((q.spot(side*.58,-.26,1.91),13.))
+    p.draw('Midsommar • ringdans',0,0,0)
+
+    # Light pennants on the white veranda, below the little red roof.
+    p = city_parts()
+    q = Part(p,*plot('café'))
+    for start in (-2.,0.):
+        festoon(q,(start,-2.37,.955),(start+2.,-2.37,.955),9,sag=.11,
+                cord='Trä',flags=('Flagg blå','Flagg gul','Duk vit'),drop=.19,breeze=-.08)
+    p.draw('Sommarkafé',0,0,0)
+
+
+midsommar()
 
 
 def banner(x, d, z, w, turn=.12):

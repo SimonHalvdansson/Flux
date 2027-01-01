@@ -190,7 +190,7 @@ class SceneAssetsTest {
         landmark(Scene.WIND, 3.65f, -.68f, 7.25f)
         landmark(Scene.WIND, -3.86f, 13.2f, 6.41f)
         landmark(Scene.WIND, -12.74f, 27.4f, 5.68f)
-        landmark(Scene.OFFSHORE, 1.7f, -12f, 5.03f)
+        landmark(Scene.OFFSHORE, 1.7f, -12f, 6.36f)
         landmark(Scene.OFFSHORE, -2.31f, -18.5f, 0f)
         // Digester domes, yard, steam vent and hall.
         landmark(Scene.BIOGAS, -3.68f, -1.64f, 5.777f)
@@ -2393,6 +2393,30 @@ class SceneAssetsTest {
             }
             assertEquals(folder.path, 1, wraps)
         }
+    }
+
+    @Test
+    fun landmarksAndForegroundVehiclesStayInFrameOnWidePhones() {
+        // Depth and elevation in the baked camera's coordinates, before the phone crop.
+        fun checkFrame(scene: Scene, upper: Pair<Float, Float>, lower: Pair<Float, Float>, inset: Float) {
+            val camera = assets.resolve(scene.folderPath(true) + "villa.mesh")
+                .inputStream().use { SceneCamera.read(it) }
+            for (aspect in listOf(16f / 9f, 20f / 9f, 21f / 9f)) {
+                val viewport = SceneViewport(scene, true, aspect)
+                val frame = SceneFraming.Standard
+                val visible = camera.rise / (1f + 2f * viewport.marginY)
+                for ((depth, z) in listOf(upper, lower)) {
+                    val height = camera.y(depth, z) / visible + frame.verticalBias(viewport) * viewport.marginY
+                    val v = .5f - height * frame.scale(viewport) + frame.y(viewport)
+                    assertTrue("$scene at $aspect, screen y=$v", v in inset..(1f - inset))
+                }
+            }
+        }
+        checkFrame(Scene.OIL, .529f to 13.25f, -6.4f to -1.44f, .04f) // Beacon and launch
+        checkFrame(Scene.SOLAR, 24f to 3.88f, -31.757f to 2.423f, .05f) // Far field and mower
+        checkFrame(Scene.HYDROGEN, 3.943f to 6.55f, -19.05f to -.06f, .05f) // Tank and tanker
+        checkFrame(Scene.CSP, 0f to 13.546f, -14.63f to -1.36f, .025f) // Aerial and cleaning truck
+        checkFrame(Scene.BERLIN, 24.5f to 16.65f, -29.35f to -1.62f, .02f) // TV tower and Spree launch
     }
 
     @Test

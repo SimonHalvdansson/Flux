@@ -272,6 +272,10 @@ def sáv(name, line, s0, s1, profile, m, step=.7, smooth=True):
 VÉG = jobb.hol(58.)
 ALSÓ, FELSŐ = 2.5, 3.9            # from the water: the foot and the head of the stairs
 messze = jobb.hol(-18.6)
+# Beyond the steps the graded bank continues into the flood-plain woods.
+# Tuck the low end under the river to cover the sawtooth edge of its grid.
+sáv('Continuous park',jobb,jobb.hol(-21.7),messze+.54,
+    [(-.67,-2.1),(.25,-.95),(1.7,-.41),(5.8,-.09),(11.2,-.16)],'Gyep',1.2)
 sáv('Quay coping',jobb,messze,VÉG,[(-.35,-2.1),(0.,-1.36),(.5,-.8)],'Rézsűkő',smooth=False)
 sáv('Quay coping',jobb,messze,VÉG,[(.46,-.86),(.46,-.73),(.74,-.73),(.74,-.8)],'Mészkő',smooth=False)
 sáv('Road bed',jobb,messze,VÉG,[(.72,RAKPART),(ALSÓ+.02,RAKPART)],'Kövezet')
@@ -2220,10 +2224,74 @@ def vízen(x, t):
     return túl(x,-t)[:2]
 
 
+def sárkányhajó(p, x, d, turn):
+    """A dragon boat clearing the bathing floats. Paired paddlers take the stroke from the drum."""
+    q = Telek(p,x,d,vízszint(x,d),turn)
+    lacquer, gold, jade, ivory = 'b02b26','ffbf38','147875','ffefc6'
+    length = 5.6
+    ring = törzs(q,length,.324,((-.075,.76,None),(.087,.97,jade),(.157,1.,lacquer),
+                                (.18,1.023,gold),(.198,1.,lacquer)),
+                 form=((-.5,.12),(-.425,.63),(-.31,.92),(-.15,1.),(.14,1.),
+                       (.31,.91),(.42,.6),(.5,.035)),sheer=.17)
+    q.face(ring(.15,.98),'Fa')
+    # Stagger the shoulders slightly along each bench.
+    for i in range(8):
+        u = (i-3.5)*.452
+        q.block(u,0,.19,.095,.58,.028,'Deszka')
+        for s in (-1,1):
+            v = .147*s
+            skin = bőrök[(i+s)%len(bőrök)]
+            lean = .082+.014*sin(1.4*i+s)
+            q.tube((u,v,.19),(u+lean,v,.402),.066,jade,.084,n=6)
+            q.tube((u+.65*lean,v,.32),(u+lean,v,.403),.083,gold,.09,n=6)
+            q.vertical(u+lean,v,.4,.498,.038,skin,.053,n=6)
+            q.vertical(u+lean-.01,v,.48,.547,.069,ivory if i%2 else lacquer,.031,n=6)
+            # The outer hand is down the shaft, with the inner hand across the chest.
+            low, high = (u-.067,.51*s,.09), (u+.296,.25*s,.485)
+            grip = tuple(a+.49*(b-a) for a,b in zip(low,high))
+            for hand,side in ((grip,1),(high,-1)):
+                q.tube((u+lean,v+s*side*.069,.383),hand,.026,skin,.018,n=5)
+            q.tube(low,high,.012,'Vas',n=4)
+            q.tube((u-.18,.59*s,-.045),low,.051,gold,.032,n=4)
+            q.tube((u-.235,.61*s,.026),(u-.112,.536*s,.037),.009,'Hab',.026,n=4)
+    # Drummer facing aft, red drum with a hide top, standing sweep at the stern.
+    ülő(q,2.21,0,.052,-pi/2,lacquer,hat=gold,h=.49)
+    lathe(q,1.92,0,[(.203,.102),(.389,.137),(.416,.142)],lacquer,10)
+    q.vertical(1.92,0,.417,.44,.142,ivory,n=10)
+    for s in (-1,1):
+        q.tube((2.04,.053*s,.405),(1.908,.067*s,.505+s*.048),.012,'Fa',n=5)
+    skin = bőrök[0]
+    q.vertical(-2.18,0,.17,.41,.057,'39465a',n=6)
+    q.vertical(-2.18,0,.41,.646,.077,lacquer,.095,n=6)
+    q.vertical(-2.18,0,.646,.75,.06,skin,n=6)
+    q.vertical(-2.18,0,.721,.783,.081,ivory,.041,n=7)
+    q.tube((-2.18,-.051,.61),(-2.36,-.213,.484),.027,skin,n=5)
+    q.tube((-2.17,.042,.583),(-2.52,-.172,.391),.025,skin,n=5)
+    q.tube((-2.265,-.205,.54),(-3.017,-.16,.083),.019,'Fa',n=5)
+    q.tube((-2.965,-.16,.12),(-3.26,-.15,-.041),.044,'Fa',.069,n=5)
+    # Curled tail and upturned dragon head, with paired horns and a white jaw.
+    q.tube((-2.68,0,.17),(-2.818,0,.376),.087,jade,.115,n=6)
+    q.tube((-2.818,0,.376),(-3.046,0,.532),.126,gold,.007,n=6)
+    q.tube((2.69,0,.18),(2.85,0,.57),.123,lacquer,.098,n=7)
+    q.tube((2.75,0,.54),(3.122,0,.55),.135,gold,.092,n=7)
+    q.tube((2.85,0,.45),(3.108,0,.423),.068,ivory,.041,n=5)
+    for s in (-1,1):
+        q.tube((2.855,.085*s,.605),(2.627,.164*s,.802),.044,lacquer,.005,n=5)
+        q.tube((2.92,.078*s,.583),(2.91,.147*s,.593),.052,ivory,.043,n=7)
+        q.tube((2.93,.141*s,.589),(2.93,.158*s,.589),.031,'Vas',n=6)
+        q.tube((2.913,.09*s,.528),(2.67,.196*s,.413),.028,jade,.004,n=5)
+    for u in (-2.55,2.52):
+        q.vertical(u,0,.18,.615,.016,'Fa',n=5)
+        lathe(q,u,0,[(.59,.04),(.645,.073),(.71,.055),(.726,.01)],'Lámpás',8)
+        q.vertical(u,0,.716,.758,.075,lacquer,.031,n=7)
+    sodor(p,x,d,turn,length,.29,63,2.41,30)
+    return q
+
+
 p = city_parts()
-SÉTAHAJÓ = (5.6,-31.4,-.62)
+SÉTAHAJÓ = (6.24,-32.08,-.62)
 hajó(p,*SÉTAHAJÓ,5.2,'3f77a8',1,guests=10)
-sodor(p,*SÉTAHAJÓ,5.2,.42,9,4.2,46)
+sodor(p,*SÉTAHAJÓ,5.2,.42,9,3.32,39)
 # Ships at the town quay: a floating restaurant above the bridge, two smaller ones below it.
 for s,L,hull,decks in ((12.2,6.6,'2f4a5e',2),(-9.2,4.4,'8a3a32',1),(-27.,3.8,'3f6a58',1)):
     x, d, a = jobb.at(KAPU+s,-.52-(.1*L if decks > 1 else .14*L))
@@ -2236,8 +2304,8 @@ for s,L,hull,decks in ((12.2,6.6,'2f4a5e',2),(-9.2,4.4,'8a3a32',1),(-27.,3.8,'3f
 p.draw('Hajók',0,0,0)
 
 p = city_parts()
-for x,d,turn,c,v,h,b in ((9.6,-37.6,2.38,'d9482f',('e8b23a',),'f3f0e6',1),(12.6,-41.2,2.3,'3a78b0',('d9482f',),'e8b23a',-1),(-2.4,-24.4,-.9,'e8b23a',('3a78b0',),'d9482f',1),(-6.6,-15.2,2.2,'4f9a5e',('e8622f',),'f3f0e6',-1),
-                          (-1.7,-28.2,2.2,'d9482f',('3f7d4c','c8342f','f4f0e6','3f7d4c'),'f3f0e6',1),(-15.4,-6.4,-1.1,'e8b23a',('d9482f',),'f3f0e6',1),(17.6,-37.4,2.7,'f4f0e6',('3a78b0','e8b23a'),'d9482f',1),(-20.4,4.,-1.4,'d9482f',('4f9a5e',),'f3f0e6',1)):
+for x,d,turn,c,v,h,b in ((9.6,-37.6,2.38,'d9482f',('e8b23a',),'f3f0e6',1),(12.6,-41.2,2.3,'3a78b0',('d9482f',),'e8b23a',-1),(-.46,-22.43,-.91,'e8b23a',('3a78b0',),'d9482f',1),(-8.6,-17.5,2.2,'4f9a5e',('e8622f',),'f3f0e6',-1),
+                          (-8.7,-13.1,2.2,'d9482f',('3f7d4c','c8342f','f4f0e6','3f7d4c'),'f3f0e6',1),(-15.4,-6.4,-1.1,'e8b23a',('d9482f',),'f3f0e6',1),(17.6,-37.4,2.7,'f4f0e6',('3a78b0','e8b23a'),'d9482f',1),(-20.4,4.,-1.4,'d9482f',('4f9a5e',),'f3f0e6',1)):
     L = 1.28+.62*(len(v)-1)
     kajak(p,x,d,turn,c,v,h,L,b)
     sodor(p,x,d,turn,1.1*L,.06,round(10*x+99),1.3)
@@ -2257,6 +2325,9 @@ for i in range(26):
     x, d = vízen(-6.6+.92*i,4.4+.3*sin(.9*i))
     lathe(p,x,d,[(vízszint(x,d)-.05,.03),(vízszint(x,d)+.01,.085),(vízszint(x,d)+.08,.07),(vízszint(x,d)+.115,.015)],'e8622f' if i%2 else 'Vakolat fehér',8)
 p.draw('Kajakok és hattyúk',0,0,0)
+p = city_parts()
+SÁRKÁNY = sárkányhajó(p,-.86,-25.85,-.71)
+p.draw('Sárkányhajó',0,0,0)
 
 
 # --- The jetty, and what stands on the beach and the lawn -------------------------------------------------------------------
@@ -2568,5 +2639,7 @@ for s,w in ((6.4,34.),(11.5,30.),(16.,28.)):
 fény('Medence',MX,MD,föld(MX,MD)+.4,26.,'8fe6ea',.5)
 x, d, _ = SÉTAHAJÓ
 fény('Hajó',x-.4,d-.1,VÍZ+1.25,14.,'ffd9a0')
+for u in (-2.55,2.52):
+    fény('Sárkányhajó',*SÁRKÁNY.local(u,-.08,.705),4.6,'ffb364',.14)
 x, d, _ = jobb.at(KAPU+12.,-1.6)
 fény('Étteremhajó',x,d,VÍZ+1.75,18.,'ffd9a0')

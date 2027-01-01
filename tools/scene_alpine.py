@@ -1,4 +1,4 @@
-"""What lies behind the solar terrace: the Bernese Oberland, drawn from memory.
+"""The alpine meadow and, behind the solar terrace, the Bernese Oberland drawn from memory.
 
 hillside.py builds the house, the wood and the ridge with its two turbines and runs this script at its
 end. The camera looks south (bearing about 170 degrees) across a lake at the foot of the Eiger, the Mönch
@@ -14,6 +14,109 @@ import numpy as np
 import backdrop as bd
 from city_kit import city_parts
 from civic import rings
+
+
+def roe_deer(x,d,turn,scale,young=False):
+    """A doe watching the path, or her spotted fawn. Each leg meets the sloping ground."""
+    parts = city_parts()
+    angle = radians(turn)
+    c,s = cos(angle),sin(angle)
+    z = soil(x,d)+.027
+    fur = 'Reh • cinnamon' if young else 'Reh • chestnut'
+    cream,hoof,dark = 'Reh • cream','Reh • hoof','Reh • umber'
+
+    def loins(rows,m,n=10):
+        rings(parts,[[(u,v+w*cos(j*2*pi/n),h+b*sin(j*2*pi/n)) for j in range(n)]
+                     for u,v,h,w,b in rows],m)
+
+    def oval(u,v,h,a,b,e,m,n=8):
+        loins([(u+a*sin(t),v,h,b*cos(t),e*cos(t)) for t in (-1.36,-.713,0.,.713,1.36)],m,n)
+
+    # High round haunches, tucked belly, a deeper chest.
+    loins([(-.535,0,.746,.055,.072),(-.452,0,.739,.148,.154),
+           (-.317,0,.741,.171,.18),(-.102,0,.703,.145,.152),
+           (.069,0,.691,.157,.177),(.241,0,.691,.16,.196),
+           (.354,0,.698,.124,.164),(.43,0,.718,.061,.095)],fur,12)
+    oval(-.498,0,.721,.063,.109,.118,cream)
+    for side in (-1,1):
+        for hind in (True,False):
+            u = -.34 if hind else .274
+            toe = u+(-.025+.079*side if hind else .029+.066*side)
+            v = .104*side
+            h = (soil(x+scale*(toe*c-v*s),d+scale*(toe*s+v*c))-z-.021)/scale
+            if hind:
+                oval(u,.081*side,.646,.139,.093,.186,fur)
+                knee = (-.225,v,.505)
+                hock = (toe-.055,v,.288+.33*h)
+            else:
+                knee = (.217,v,.471)
+                hock = (toe+.012,v,.301+.39*h)
+            heel = (toe-.031,v,h+.086)
+            parts.tube((u,.078*side,.743),knee,.095 if hind else .074,fur,.057,7)
+            parts.tube(knee,hock,.058,fur,.031,6)
+            parts.tube(hock,heel,.029,dark,.019,6)
+            parts.tube(heel,(toe,v,h+.04),.022,fur,.03,5)
+            parts.tube((toe,v,h+.062),(toe+.024,v,h),.026,hoof,.046,6)
+        if young:
+            for j in range(7):
+                u = -.37+j*.105
+                a = .811+.023*cos(7*u)-.047*(u+.41)
+                oval(u,side*.119,a,.032,.022,.024,cream,5)
+                if j<6:
+                    oval(u+.053,side*.149,a-.083,.028,.019,.021,cream,5)
+
+    # The fawn stretches forward. Its mother's head turns independently of the shoulders.
+    neck = (.55,0,.944) if young else (.479,0,1.14)
+    parts.tube((.245,0,.71),neck,.158,fur,.074,10)
+    parts.tube((.376,0,.733),(neck[0]+.057,0,neck[2]-.043),.072,cream,.037,8)
+    twist = radians(29 if young else -34)
+    def head(u,v,h):
+        return neck[0]+u*cos(twist)-v*sin(twist),u*sin(twist)+v*cos(twist),neck[2]+h
+    rows = [(-.092,.034,.045,.049),(-.029,.039,.101,.112),(.047,.036,.099,.108),
+            (.127,.011,.069,.076),(.206,-.017,.051,.05),(.237,-.034,.044,.036)]
+    rings(parts,[[head(u,w*cos(j*pi/5),h+b*sin(j*pi/5)) for j in range(10)]
+                 for u,h,w,b in rows],fur)
+    parts.tube(head(.108,0,-.036),head(.231,0,-.066),.041,cream,.026,8)
+    oval(*head(.236,0,-.018),.033,.046,.031,hoof)
+    for side in (-1,1):
+        oval(*head(.085,.087*side,.065),.021,.019,.023,hoof)
+        oval(*head(.092,.099*side,.071),.007,.007,.007,cream,n=4)
+        ear = [head(u,side*v,h) for u,v,h in
+               [(-.014,.049,.116),(-.027,.044,.217),(-.09,.149,.335),
+                (-.091,.188,.233),(-.044,.11,.103),(.011,.118,.216),(-.086,.106,.21)]]
+        faces = []
+        for j in range(5):
+            a,b = (j,(j+1)%5) if side==-1 else ((j+1)%5,j)
+            faces.extend(((a,b,5),(b,a,6)))
+        parts.add(ear,faces,fur)
+        parts.tube(head(.003,.067*side,.141),head(-.06,.153*side,.287),.031,cream,.013,6)
+    animal = parts.draw('Rehkitz' if young else 'Reh',x,d,z,angle)
+    animal.scale = (scale,)*3
+    for face in animal.data.polygons:
+        if len(face.vertices)==4:
+            face.use_smooth = True
+
+
+group('06  •  Am Waldrand')
+surface('Reh • chestnut','c6672d',.77,texture=('8e4724',(7.,7.,8.),.018))
+surface('Reh • cinnamon','db8845',.79)
+surface('Reh • umber','6b3924',.82)
+surface('Reh • cream','ffe4b3',.76)
+surface('Reh • hoof','261819',.58)
+roe_deer(-3.577,-15.586,3,1.42)
+roe_deer(-1.427,-16.44,182,.964,young=True)
+# Low brass cowls along the meadow side. Keep their pools off the stone treads.
+for i,d in enumerate((-11.71,-19.37,-23.41)):
+    x = walk(d)-1.81
+    p = ground(x,d)
+    rod(p-up*.12,p+up*.684,.036,'Warm oak',.031,8)
+    rod(p+up*.659,p+up*.718,.128,'Brass',.102,10)
+    rod(p+up*.71,p+up*.938,.093,'Strip',.124,10)
+    rod(p+up*.931,p+up*1.041,.182,'Brass',.049,10)
+    lamp('Meadow • pool',p+xyz(-.191,-.14,.82),6.3,.21,'ffca81')
+    if i==1:
+        lamp('Meadow • path spill',p+xyz(-.04,.46,1.19),17,.51,'ffcd93',ground(-3.37,-15.54,1.11))
+lamp('Meadow • from the terrace',ground(-4.61,-14.4,2.01),13,.74,'ffd6a2',ground(-3.57,-15.54,1.12))
 
 # The ridges cut from paper make room for the real thing.
 for k in range(5):

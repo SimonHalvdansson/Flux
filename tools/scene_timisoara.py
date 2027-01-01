@@ -935,6 +935,9 @@ for j,(a,c) in enumerate(zip(shore,shore[1:])):
     t = atan2(bega(c)-bega(a),c-a)
     Plot(wall,(a+c)/2,(bega(a)+bega(c))/2+hw+.06,quay+.004*(j%2),t).block(0,0,0,hypot(c-a,bega(c)-bega(a))+.02,.16,.07,'Bordură')
     Plot(wall,(a+c)/2,(bega(a)+bega(c))/2-hw-.06,quay+.004*(j%2),t).block(0,0,0,hypot(c-a,bega(c)-bega(a))+.02,.16,.07,'Bordură')
+# Return the quay behind the eastern bridge. From the far tab the eye
+# can see the waterline under the oblique span, behind the kerb.
+Plot(wall,10.8,bega(10.8)+hw+.16,quay-.25,.017).block(0,0,0,2.4,.26,.44,'Beton')
 walk.draw('Towpath',0,0,0)
 grass.draw('Bank',0,0,0)
 lawn.draw('Continuous park',0,0,0)
@@ -1253,6 +1256,47 @@ for j,(s0,s1) in enumerate(paturi):
 p.draw('Piața Victoriei • flori',0,0,0)
 verde_.draw('Piața Victoriei • gard viu',0,0,0)
 
+# Timfloralis. Each side of the parterre has a walk through three gates.
+# Work in the flared paths, with the feet clear of the lamps and hedges.
+def poarta(q, width, palette, rng):
+    h = .46
+    archivolt(q,0.,-.074,h,width-.077,width-.077,.154,.148,'Gard viu',16)
+    archivolt(q,0.,-.057,h,width-.095,width-.095,.022,.114,'Aur',16)
+    for sign in (-1,1):
+        x = sign*width
+        lathe(q,x,0.,[(.01,.105),(.17,.14),(.196,.13)],'Tablă roșie',8)
+        lathe(q,x,0.,[(.152,.143),(.18,.145)],'Bordură',8)
+        lathe(q,x,0.,[(.18,.09),(h+.01,.078)],'Gard viu',8)
+    # Loose sprays of two colours. The denser side changes as the garland
+    # winds over the frame. Each cluster has a distinct front and back.
+    petals = [(0,1,4),(1,2,4),(2,3,4),(3,0,4),(1,0,5),(2,1,5),(3,2,5),(0,3,5)]
+    n = round(pi*width/.085)
+    for i in range(-3,n+4):
+        a = pi*max(0,min(i,n))/n
+        z = h+.078*min(0,i,n-i)
+        for j,radial in enumerate((.064*sin(5*a),.087)):
+            r = width+radial+rng.uniform(-.025,.025)
+            x,y = r*cos(a), (.008 if j else -.093)+rng.uniform(-.026,.026)
+            w = z+r*sin(a)
+            size = rng.uniform(.076,.118) if not j else rng.uniform(.054,.09)
+            tone = palette[(i//4+j)%len(palette)]
+            vs = [(x+size*cos(k*pi/2+a),y,w+size*sin(k*pi/2+a)) for k in range(4)]
+            q.add(vs+[(x,y-size,w),(x,y+size,w)],petals,flori[tone])
+    for i in range(1,10):
+        a = i*pi/10
+        x, z = (width-.103)*cos(a), h+(width-.103)*sin(a)
+        lathe(q,x,-.055,[(z-.034,.009),(z,.034),(z+.03,.012)],'opal',5)
+
+
+p, rose = city_parts(), Random(2015)
+for s,tones in ((14.25,(5,1,3,0)),(23.35,(2,4,3,4)),(32.85,(0,4,3,0))):
+    for side in (-1,1):
+        x, d = pt(side*.408*half(s),s)
+        radius = .091*half(s)
+        poarta(Plot(p,x,d,0.,axis+side*.408*flare),radius,tones,rose)
+        lamp('Timfloralis',xyz(x,d-.19,.34+radius),8.,.14,'ffd493')
+p.draw('Piața Victoriei • Timfloralis',0,0,0)
+
 # Cathedral Park: walks, round beds and low shrubs between the apse and the canal, so that the water stays in view.
 drum([(-11.05,7.5),(-6.,8.6),(-1.6,9.1),(3.2,9.),(7.,8.4),(11.45,7.5)],.62,'Alee','Allée',.016)
 drum([(-1.2,4.8),(-1.6,9.1)],.6,'Alee','Allée',.018)
@@ -1305,6 +1349,10 @@ lant(q,[(0.,0.,.78,.03),(0.,0.,1.12,.045),(0.,0.,1.36,.012)],'Spumă',6)
 p.draw('Fântâna cu pești',0,0,0)
 x, d = pt(0.,FANTANA)
 mesh('Fântâna • apă',[xyz(x+1.46*cos(i*pi/12),d+1.46*sin(i*pi/12),.17) for i in range(24)],[tuple(range(24))],'Fjord')
+for i in range(3):
+    a = 2*pi*i/3-pi/2
+    # Light the jets without reflecting the three bulbs on the surface.
+    lamp('Fântâna • pești',xyz(x+.87*cos(a),d+.87*sin(a),.34),11.,.21,'bceceb').visible_glossy = False
 
 p = city_parts()
 q = Plot(p,*pt(0.,LUPA),0.,axis)

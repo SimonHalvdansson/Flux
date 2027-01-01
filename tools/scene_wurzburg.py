@@ -439,6 +439,8 @@ def anstrahlen(name, unten, oben, kraft, ton='ffdcb0'):
 leuchten('Fensterlicht','ffb765','5b6a70',day=.03,evening=.3,dusk=.85,night=1.05,dawn=.26)
 leuchten('Schaufenster','ffbd72','6d7c80',day=.04,evening=.38,dusk=.9,night=1.05,dawn=.3)
 leuchten('Zugfenster','ffe2ae','39464e',day=.02,evening=.28,dusk=.95,night=1.2,dawn=.3)
+leuchten('Schlusslicht','ff3322','93212a',day=.36,evening=1.3,dusk=2.8,night=3.6,dawn=1.2)
+leuchten('Richtung','ffb834','51422a',day=.44,evening=.75,dusk=1.7,night=2.,dawn=.59)
 leuchten('Laternenglas','ffe0a6','f4efe2',day=0.,evening=.7,dusk=2.4,night=3.4,dawn=.6)
 SCHEIBEN = ('cool','smoke','Fensterlicht','cool','smoke','Fensterlicht','smoke','cool','smoke','Fensterlicht')
 KLEIDER = ('c9503f','f1e6d2','3f6a8f','e2ad55','5e7f63','8d5f86','d98a70','eff0ea','39506a','b7c3b0')
@@ -451,7 +453,8 @@ TÖNE = ('3c552b','4f7a2c','6a963a','8bb045','a8c04a','c3ca4e','d9cf4e','ead04e'
         '2f4e2a','487234','668a3c','89ae4b','a8c55b', '4b5a2b','7d8a38','b0a041','d6b44e','e3c65f', '28442a','3a5f33','557f42','7b9c50',     # 10 limes, 15 walnuts that turn, 20 woods
         '24402c','34583a','4b7048', '33562e','4f7d3d','6f9f4f')                                                                    # 24 yews, 27 roses and hedges
 LINDE, WALNUSS, WALD, EIBE, HECKE = (10,11,12,13,14), (15,16,17,18,19), (20,21,22,23), (24,25,26,25), (27,28,29,28)
-laub = Batch([foliage('Laub '+h,h) for h in TÖNE])
+HERBST = ('d27632','b74926','e59029')
+laub = Batch([foliage('Laub '+h,h) for h in TÖNE+HERBST])
 blüte = Batch([foliage('Blüte '+h,h) for h in ('47743c','c8323a','e889a0','fbf3e6','f3c34e','ee8c62', '9caa3e','c3c757','e4df8c', '2d2b54','47427f','7470aa')])
 ROT, ROSA, WEISS, GELB, LACHS = range(1,6)
 HELL, BLAU = (6,7,8), (9,10,11)                     # white and blue grapes
@@ -515,9 +518,14 @@ def rebstock(x, d, z, kurs, dl, nach, s, reife, n, bok, trauben, ton, fein, kern
     osb, a = einheit(np.cross(np.broadcast_to(e,nor.shape),nor)), saat.uniform(-.7,.7,n)[:,None]
     f = einheit(e*np.cos(a)+osb*np.sin(a))
     o = np.cross(nor,f)
-    k = (saat.uniform(.13,.2,n)*s*(1. if fein else 1.22))[:,None]
+    k = (saat.uniform(.13,.2,n)*s*(1.139 if fein else 1.22))[:,None]
     gold = .82*reife+.1*h+saat.uniform(-.2,.2,n)
-    blätter(np.stack((q-f*k*.95-o*k*.3,q-o*k*.95,q+f*k*.95-o*k*.2,q+o*k*.95),1),1+np.clip(gold*9,0,8.99).astype(int))
+    töne = 1+np.clip(gold*9,0,8.99).astype(int)
+    if d < -12.:
+        # Colour turns in small groups, starting on exposed canes.
+        rust = (gold+.18*sin(x+.32*d)>.89)&(h>.27)
+        töne[rust] = len(TÖNE)+(np.arange(n)[rust]+int(d))%len(HERBST)
+    blätter(np.stack((q-f*k*.95-o*k*.3,q-o*k*.95,q+f*k*.95-o*k*.2,q+o*k*.95),1),töne)
     for i in range(trauben):                         # the grapes hang below the leaves, most of them on our side
         v = 1. if saat.random() < .85 else -1.
         c = P+e*dl*((i+saat.uniform(.15,.85))/trauben-.5)+w*v*saat.uniform(.22,.31)*s+HOCH*saat.uniform(.66,1.)*s
@@ -754,6 +762,22 @@ mensch(w,'c9503f',rock='39506a',haar='c9a279',hände=((-.26,-.12,.95),(.3,-.34,1
 glas(w,.3,-.36,1.62,1.35)
 for s in (-1,1):                                    # a string of lights between two poles
     q.vertical(s*3.05,.95,-.1,2.9,.045,'Holz',.035,n=6)
+    for i in range(8):
+        a = s*2.4*i
+        u,v,w_ = s*3.05+.066*cos(a),.95+.066*sin(a),2.71-.135*i
+        q.face([(u-.17,v,w_+.03),(u,v-.08,w_+.135),(u+.15,v,w_-.018),
+                (u-.021,v-.06,w_-.123)],'Tuch grün' if i%3 else 'Tuch gelb')
+        if i%3==1:
+            lathe(q,u,.82,[(w_-.21,.019),(w_-.073,.091),(w_,.06)],'Trauben dunkel',6)
+# A third post behind the bench supports the two swags and the wreath.
+q.vertical(0.,1.184,-.113,2.85,.052,'Holz',.041,n=6)
+q.tube((0.,1.184,2.829),(0.,.933,2.829),.032,'Eisen',n=5)
+kette_mitte = Teil(q,0.,.95,2.83)
+for j in range(24):
+    a,b = j*pi/12,(j+1)*pi/12
+    kette_mitte.tube((.334*cos(a),0,.334*sin(a)),(.334*cos(b),0,.334*sin(b)),
+                      .068,'Tuch grün' if j%4 else 'Tuch gelb',n=5)
+lathe(kette_mitte,0.,-.021,[(-.22,.027),(.04,.134),(.13,.117)],'Trauben dunkel',8)
 kette = [(-3.05+6.1*i/18,.95,2.82-.52*(1-(2*((i%9)/9 if i < 18 else 1.)-1)**2 if i%9 else 0.)) for i in range(19)]
 for a,b in zip(kette,kette[1:]):
     q.tube(a,b,.011,'Dunkel',n=3)
@@ -896,6 +920,26 @@ for x,d,k in ((7.4,-62.4,-1),(4.7,-45.2,-1),(.9,-36.6,1),(-2.8,-27.,-1),(-3.6,-1
     lathe(q,0.,0.,[(1.74,.11),(1.82,.05),(1.86,.012)],'Eisen',6)
     licht(*q.ort(0.,0.,2.),38.)
 p.draw('Spaziergänger im Weinberg',0,0,0)
+
+# Thirteen open book spines at a bend of the trail. A small variation on
+# the Literaturbalkon, set lower on the vineyard to keep the view open.
+surface('Kupfer am Pfad','ac5428',.43,.39)
+p = city_parts()
+for i in range(13):
+    x = 1.14+i*.215
+    d = -3.58-.446*(x-1.14)-.22*sin(pi*i/12.)
+    z = grund(x,d)
+    q = Teil(p,x,d,z,-.33+.047*(i-6))
+    h = .76+.086*cos(i*1.03)
+    q.block(0.,0.,.036,.224,.235,.179,'Werkstein')
+    q.block(0.,0.,h/2,.147,.066,h,'Kupfer am Pfad')
+    q.block(-.056,-.039,h*.52,.017,.027,h*.914,'Gold')
+    for j in range(4):
+        q.block(.013,-.036,h-.14-.037*j,.062+.027*sin(i+2*j),.024,.013,'Tuch weiß')
+    if i%4==0:
+        q.block(.0,-.071,.144,.111,.045,.039,'Laternenglas')
+        licht(*q.ort(.01,-.248,.239),4.7)
+p.draw('Stein • Literaturweg',0,0,0)
 
 
 def blütenkopf(x, d, z, m, k):
@@ -1060,7 +1104,7 @@ def wagen(q, L=3.1, kopf=0):
         e = (1.-k)*.5
         ringe.append(((u0-(.16*(.72-w)/.5 if kopf < 0 and w < .72 else 0.)+e*(kopf < 0),v,w),(u1+(.16*(.72-w)/.5 if kopf > 0 and w < .72 else 0.)-e*(kopf > 0),v,w)))
     for i,(a,b) in enumerate(zip(ringe,ringe[1:])):
-        q.face([a[0],a[1],b[1],b[0]][::-1],('Lack rot','Lack rot','Stahl','Stahl','Stahl','Lack rot','Lack rot')[i])
+        q.face([a[0],a[1],b[1],b[0]],('Lack rot','Lack rot','Stahl','Stahl','Stahl','Lack rot','Lack rot')[i])
     q.face([a[0] for a in ringe],'Lack rot')
     q.face([a[1] for a in ringe][::-1],'Lack rot')
     q.block(0.,0.,.19,L-.5,.46,.16,'Dunkel')
@@ -1076,6 +1120,11 @@ def wagen(q, L=3.1, kopf=0):
         for i in range(9):
             u = a+(b-a)*i/8
             f.face([(u-.018,-B-.014,.47),(u+.018,-B-.014,.47),(u+.018,-B-.014,.7),(u-.018,-B-.014,.7)],'Lack rot')
+            if i in (0,3,4,7):
+                for j in range(1+(i==3)):
+                    x = u+.086+.12*j
+                    f.block(x,-B-.017,.505,.082,.014,.065,'Schatten')
+                    f.vertical(x-.01,-B-.017,.537,.602,.029,'Dunkel',n=6)
         for u in (-.24*L,.24*L):
             f.face([(u-.16,-B-.018,.24),(u+.16,-B-.018,.24),(u+.16,-B-.018,.74),(u-.16,-B-.018,.74)],'Lack weiß')
             for e in (-.075,.075):
@@ -1083,9 +1132,19 @@ def wagen(q, L=3.1, kopf=0):
     if kopf:
         e = L/2-.155
         f = Teil(q,0.,0.,0.,kopf*pi/2)
-        f.face([(-.22,-e-.012,.5),(.22,-e-.012,.5),(.2,-e+.02,.8),(-.2,-e+.02,.8)],'Zugfenster')
+        f.face([(-.249,-e-.093,.474),(.249,-e-.093,.474),(.21,-e+.013,.8),(-.21,-e+.013,.8)],'Schiefer')
+        f.block(0.,-e-.021,.732,.269,.029,.047,'Richtung')
         for v in (-.2,.2):
-            f.face([(v-.04,-e-.075,.32),(v+.04,-e-.075,.32),(v+.04,-e-.06,.38),(v-.04,-e-.06,.38)],'Laternenglas')
+            f.block(v,-e-.137,.362,.102,.047,.073,'Laternenglas' if kopf>0 else 'Schlusslicht')
+        if kopf>0:
+            f.block(0.,-e+.043,.854,.073,.061,.054,'Laternenglas')
+            licht(*f.ort(0.,-e-.281,.396),3.7,'ffe9b6')
+    else:
+        # A sprung pantograph meeting the contact wire above the middle car.
+        for v in (-.11,.11):
+            q.tube((.27,v,H),(-.06,v,1.164),.019,'Eisen',n=5)
+            q.tube((-.06,v,1.164),(.193,v,1.278),.015,'Eisen',n=5)
+        q.block(.193,0.,1.293,.067,.412,.022,'Dunkel')
     q.block(-.2*L,0.,H+.02,.7,.3,.06,'Stahl')
 
 

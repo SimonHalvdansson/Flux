@@ -333,7 +333,7 @@ def cape_material():
     tree.links.new(out,bs.inputs['Base Color'])
 
 
-def terrain(name, xs, ds, keep, mat='Cabo', fine=True):
+def terrain(name, xs, ds, keep, mat='Cabo', fine=True, join=None):
     """A piece of ground over uneven rows and columns, with what grows there painted on."""
     X, D = np.meshgrid(xs,ds,indexing='ij')
     off = offshore(X,D)[0]
@@ -346,6 +346,16 @@ def terrain(name, xs, ds, keep, mat='Cabo', fine=True):
         U, V, Z = X+.24*cliff*a, D+.24*cliff*b, Z+.2*cliff*c
     else:
         U, V = X, D
+    if join is not None:
+        # Bind the fine mesh to the two coarse edges behind the stadium.
+        # Even the jittered cliff tops have to meet the paving here.
+        ax,ad = join
+        def edge(x,d):
+            return relevo(x,d,offshore(x,d)[0])
+        U[0],V[0] = xs[0],ds
+        U[:,0],V[:,0] = xs,ds[0]
+        Z[0] = np.interp(ds,ad,edge(np.full_like(ad,xs[0]),ad))
+        Z[:,0] = np.interp(xs,ax,edge(ax,np.full_like(ax,ds[0])))
     n = len(ds)
     use = np.zeros((len(xs)-1,n-1),bool)
     near = off < .9
@@ -388,9 +398,13 @@ def lands():
     cape_material()
     terrain('Headland',spaced((-27.,-12.,.26),(-12.,3.,.17),(3.,9.4,.13)),spaced((-25.6,-13.,.13),(-13.,town_at,.18)),
             lambda x,d: np.full(x.shape,True))
-    terrain('Bank',spaced((-46.,-24.,1.1),(-24.,9.4,.45)),spaced((town_at,43.,.4),(43.,59.,.6)),
-            lambda x,d: ~((x > 3.2)&(d > 40.4)),'Lousado',fine=False)
-    terrain('Castle hill',spaced((3.2,10.4,.17)),spaced((40.4,58.,.17)),lambda x,d: np.full(x.shape,True))
+    xs = spaced((-46.,-24.,1.1),(-24.,3.2,.45),(3.2,9.4,.45))
+    ds = spaced((town_at,40.4,.4),(40.4,59.,.54))
+    terrain('Bank',xs,ds,lambda x,d: ~((x > 3.2)&(d > 40.4)),'Lousado',fine=False)
+    # The first row and column subdivide every edge of the bank exactly.
+    hill_x = np.r_[np.linspace(3.2,9.4,3*(xs>3.2).sum()+1),np.linspace(9.4,10.4,7)[1:]]
+    hill_d = np.linspace(40.4,59.,3*(ds>40.4).sum()+1)
+    terrain('Castle hill',hill_x,hill_d,lambda x,d: np.full(x.shape,True),join=(xs,ds))
 
 
 def strand():
@@ -1134,6 +1148,57 @@ def person(f, rng, h=.36):
     f.tube((0.,0.,.42*h),(0.,0.,.8*h),.1*h,cloth,.12*h,n=6)
     f.lump(0.,0.,.9*h,.065*h,.07*h,.085*h,skin,n=6,bands=2)
     f.tube((0.,.01*h,.92*h),(0.,.01*h,1.*h),.076*h,rng.choice(('Pelo','Pelo','Pelo claro','Cal')),.045*h,n=6)
+
+
+def papaventos():
+    """Families flying kites on the headland. Bow the sail and carry its tail out to sea."""
+    f = Frame('Papaventos')
+    rng = Random(421)
+    def fly(x,d,dx,dz,k,turn,c):
+        z = chan(x,d)
+        # One hand on the reel, the other feeding the line.
+        g = f.child(x,d,z)
+        for s in (-1,1):
+            g.tube((s*.054,.021*s,0.),(s*.02,0.,.159),.019,'Mariño',n=4)
+            g.tube((s*.038,0.,.26),(.115+.036*s,-.054,.29+.036*s),.014,'Pel',n=4)
+        g.tube((0.,0.,.141),(-.018,0.,.285),.034,c[0],.049,n=6)
+        g.lump(.004,0.,.324,.031,.033,.04,'Pel',n=6,bands=2)
+        g.lump(.0,0.,.347,.044,.039,.031,c[1],n=6,bands=2)
+        person(g.child(-.21,.091,.01,-56.),rng,.421)
+        g.line([(.151+t*(dx-.151),-.054+.174*t+.144*t*(1.-t),
+                 .326+(dz-.326)*t-1.12*t*(1.-t)) for t in np.linspace(0.,1.,9).tolist()],.008,'Branco',n=3)
+        sail = g.child(dx,.12,dz,turn)
+        # Four pieces of ripstop on each side of the spine. The wingtips
+        # curve back from the reel and the leading edge leans into the wind.
+        def point(u,v):
+            return k*(u+.28*v),k*(.16*abs(u)+.13*abs(v)),k*(v-.25*u)
+        def cloth(a,b,hue):
+            p = [point(*a),point(*b),point(.0,.0)]
+            sail.face(p,hue)
+            sail.face(p[::-1],hue)
+        for s in (-1,1):
+            cloth((0.,.49),(.43*s,.087),c[0] if s>0 else c[1])
+            cloth((.43*s,.087),(.319*s,-.1),'Branco')
+            cloth((.319*s,-.1),(.153*s,-.381),c[1] if s>0 else c[0])
+            cloth((.153*s,-.381),(0.,-.64),c[0] if s>0 else c[1])
+        tip = point(0.,-.64)
+        def tail(t,v):
+            return (tip[0]+k*(1.3*t+.119*sin(8*t)),tip[1]+k*.18*sin(10*t),
+                    tip[2]+k*(v-.21*sin(8*t)-.34*t-.13*sin(3.7*t)))
+        for j in range(16):
+            a,b = j/16,(j+1)/16
+            p = [tail(a,-.029),tail(b,-.029),tail(b,.029),tail(a,.029)]
+            m = c[0] if j%5 else 'Branco'
+            sail.face(p,m)
+            sail.face(p[::-1],m)
+            if j%5==2:
+                for s in (-1,1):
+                    p = [tail(b,0.),tail(b+.028,.113*s),tail(b-.026,.1*s)]
+                    sail.face(p,c[1])
+                    sail.face(p[::-1],c[1])
+    fly(-2.92,-11.92,4.53,4.16,1.04,17.,('Vermello','Amarelo'))
+    fly(-9.33,-9.71,4.18,2.84,.744,-12.,('Azul','Turquesa'))
+    fly(2.1,-6.65,7.21,4.91,.891,8.,('Laranxa','Azul'))
 
 
 def visitors(rng):
@@ -2105,6 +2170,7 @@ rocks(rng)
 crags(rng)
 heath(rng)
 visitors(rng)
+papaventos()
 cove(rng)
 signs()
 group('12  •  Monte Alto')

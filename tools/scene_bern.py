@@ -160,6 +160,18 @@ shader = surface('Wagenfenster','55646c',.2,.2).node_tree.nodes['Principled BSDF
 shader.inputs['Emission Color'].default_value = color('ffbf72')
 for frame,phase in moments:
     key(shader.inputs['Emission Strength'],'default_value',1.1*wache[phase],frame)
+for name,paint,tint,power in (('Lampion rot','d82b24','ff3620',2.5),('Lampion weiß','fff3d7','ffd49a',4.6)):
+    paper = surface(name,paint,.66).node_tree.nodes['Principled BSDF']
+    paper.inputs['Emission Color'].default_value = color(tint)
+    for frame,phase in moments:
+        key(paper.inputs['Emission Strength'],'default_value',power*wache[phase],frame)
+
+
+def lampion(b,x,d,z,w,m):
+    """A folded paper lantern on a little brass base. z is the lower rim."""
+    lathe(b,x,d,[(z-.147*w,.51*w),(z,.57*w)],'Gold',8)
+    lathe(b,x,d,[(z+t*w,r*w) for t,r in ((0.,.55),(.41,.91),(.98,1.),(1.58,.91),(2.,.55))],m,9)
+    lathe(b,x,d,[(z+2.*w,.56*w),(z+2.19*w,.37*w)],'Gold',8)
 
 
 # --- Walls -------------------------------------------------------------------------------
@@ -1216,6 +1228,10 @@ def kornhausbruecke():
                 b.vertical(e,y,fahrbahn(e)+.03,fahrbahn(e)+.2,.009 if j == 0 else .0045,'Stahl',n=3)
         b.face([(u,-w/2,p-.05),(u,w/2,p-.05),(v,w/2,q-.05),(v,-w/2,q-.05)],'Stahl')
     fachwerkbogen(b,.42,KL-.42,-2.35,fahrbahn(KL/2)-.2,24)
+    for t in (.16,.53,.84):
+        u = t*KL
+        scheinwerfer('Kornhausbrücke • Bogen',(*kornhaus(u,-1.52),PEGEL+.28),
+                     (*kornhaus(u,-.29),fahrbahn(u)-.6),41.,.28,'ffc696')
     fachwerkbogen(b,-3.6,-.42,-1.05,fahrbahn(-2)-.2,8,stark=.7)
     for i in range(2):
         a = KL+.42+i*6.6
@@ -1401,6 +1417,13 @@ def kettensteg():
             b.tube((u,f,kette(s)),(v,k*(e+.05*o),kette(t)),.032*m,'Eisen',.032*o,n=4)
             if kette(s) > z+.7*m:
                 b.vertical(u,f,z,kette(s),.012*m,'Eisen',n=3)
+            # A chain of alternating lanterns above the handrail for 1 August.
+            if i%3 == 1:
+                b.vertical(u,k*w,z+.612*m,z+.795*m,.025*m,'Eisen',n=5)
+                lampion(b,u,k*w,z+.8*m,.139*m,'Lampion rot' if i%2 else 'Lampion weiß')
+                if k < 0 and i%6 == 1:
+                    scheinwerfer('Kettensteg • Lampion',(*dreh(*p,a,u,-w),z+1.04*m),
+                                 (*dreh(*p,a,u,0.),z),31.*m*m,.17*m)
     for t in (0.,1.):
         u,z,w,m = an(t)
         for k in (-1,1):
@@ -1622,6 +1645,16 @@ def badetreppe(s,w,stufen=6):
             b.tube(p,q,.032,'Lack rot',n=6)
         b.tube((y,.62,UFER-.4),(y,.62,UFER+.18),.026,'Lack rot',n=5)
     x,d,a = am_ufer(s)
+    # Red and white life rings by the handrails, on the dry side of the quay.
+    u = -.5*w-.384
+    b.vertical(u,-.24,UFER-.02,UFER+.863,.028,'Stahl',n=6)
+    b.block(u,-.217,UFER+.778,.25,.087,.047,'Lack rot')
+    def rand(i):
+        return u+.223*cos(pi*i/10),-.17,UFER+.517+.223*sin(pi*i/10)
+    for i in range(20):
+        b.tube(rand(i),rand(i+1),.061,'Lack weiß' if i%5 < 2 else 'Lack rot',n=7)
+    lampion(b,u,-.24,UFER+.874,.065,'Lampion weiß')
+    scheinwerfer('Badetreppe',(*dreh(x,d,a,u,-.24),UFER+.92),(*dreh(x,d,a,0.,.41),UFER-.24),9.,.12)
     b.draw('Badetreppe',x,d,0,a)
 
 
@@ -1986,7 +2019,12 @@ def gummiboot(b,x,d,a,l,tone,n,r):
         # A paddle on each side.
         p,q = at((-.27 if s > 0 else .24)*l,s*.1*w,.75*k),at((-.36 if s > 0 else .34)*l,s*.72*w,-.02*k)
         b.tube(p,q,.03*k,'Holz',n=4)
-        b.block(*q[:2],q[2]+.04*k,.16*k,.16*k,.12*k,'Lack gelb')
+        b.tube(tuple(.212*v+.788*u for v,u in zip(p,q)),q,.053*k,'Lack gelb',.113*k,n=6)
+    if n >= 3:
+        h,j = dreh(x,d,a,-.423*l,0.)
+        b.vertical(h,j,z+.3*k,z+1.07*k,.034*k,'Holz',n=5)
+        lampion(b,h,j,z+1.09*k,.149*k,'Lampion weiß')
+        scheinwerfer('Boot • Lampion',(h,j,z+1.32*k),(x,d,z+.23*k),21.*k*k,.19*k)
     for i in range(9):
         t = i/9
         for s in (-1,1):

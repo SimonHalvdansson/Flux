@@ -43,14 +43,14 @@ def silleria(name, warm, cool, mortar, course, ways):
         bond.inputs[slot].default_value = value
     bs = tree.nodes['Principled BSDF']
     body = add('ShaderNodeMixRGB')
-    body.inputs[0].default_value = .6
+    body.inputs[0].default_value = .76 if name == 'Arenisca' else .6
     link(bs.inputs['Base Color'].links[0].from_socket,body.inputs[1])
     link(bond.outputs['Color'],body.inputs[2])
     link(body.outputs[0],bs.inputs['Base Color'])
 
 
-silleria('Arenisca','dfb977','c2934f','94703c',.13,iglesia.x+iglesia.d)
-silleria('Muralla','c0b295','998a6c','746750',.2,xyz(1.,.7,0.))
+silleria('Arenisca','d7b583','b0824c','785437',.161,iglesia.x+iglesia.d)
+silleria('Muralla','aeaa92','807968','695947',.19,xyz(1.,.7,0.))
 silleria('Mampostería','bda784','917c5b','705e44',.1,xyz(1.,.8,0.))
 silleria('Ladrillo','b05c3e','8c452f','c09a80',.05,xyz(1.,.7,0.))
 silleria('Ladrillo claro','c98a5f','a86b45','d3b18c',.05,xyz(1.,.7,0.))
@@ -89,10 +89,10 @@ for i,(base,shade,tint,gain) in enumerate((
     bs.inputs['Emission Color'].default_value = color(tint)
     for frame,phase in moments:
         key(bs.inputs['Emission Strength'],'default_value',{'dawn':.55,'day':.02,'evening':.72,'dusk':.95,'night':1.05}[phase]*gain,frame)
-bs = surface('Vidriera','5a4c3c',.3,.1,('352a22',(9.,9.,9.),.001)).node_tree.nodes['Principled BSDF']
+bs = surface('Vidriera','253448',.41,.08,('171e2d',(9.,9.,9.),.001)).node_tree.nodes['Principled BSDF']
 bs.inputs['Emission Color'].default_value = color('ffb45e')
 for frame,phase in moments:
-    key(bs.inputs['Emission Strength'],'default_value',{'dawn':.25,'day':0.,'evening':.22,'dusk':.9,'night':1.6}[phase],frame)
+    key(bs.inputs['Emission Strength'],'default_value',{'dawn':.12,'day':0.,'evening':.059,'dusk':.83,'night':1.5}[phase],frame)
 bs = surface('Piscina','35bcc4',.08,.1,('1f98ab',(1.2,1.2,1.2),.006)).node_tree.nodes['Principled BSDF']
 bs.inputs['Emission Color'].default_value = color('4fe0dc')
 for frame,phase in moments:
@@ -327,11 +327,11 @@ def mar():
     add, link = tree.nodes.new, tree.links.new
     bs = tree.nodes['Principled BSDF']
     tree.nodes['Bump'].inputs['Distance'].default_value = .022
-    for slot,value in (('Roughness',.13),('Metallic',.28),('Specular IOR Level',.36)):
+    for slot,value in (('Roughness',.14),('Metallic',.21),('Specular IOR Level',.31)):
         bs.inputs[slot].default_value = value
     ramp = bs.inputs['Base Color'].links[0].from_node
-    ramp.color_ramp.elements[0].color = color('0a4364')
-    ramp.color_ramp.elements[1].color = color('1c6e98')
+    ramp.color_ramp.elements[0].color = color('063951')
+    ramp.color_ramp.elements[1].color = color('147897')
     out = ramp.outputs[0]
     def field(label):
         node = add('ShaderNodeAttribute')
@@ -343,7 +343,7 @@ def mar():
         link(a,node.inputs[0])
         link(b,node.inputs[1])
         return node.outputs[0]
-    for label,tone in (('Bajío','4fb2a6'),('Viento','5f9fbf')):
+    for label,tone in (('Bajío','2db8a3'),('Viento','469cba')):
         mix = add('ShaderNodeMixRGB')
         link(field(label),mix.inputs[0])
         link(out,mix.inputs[1])
@@ -426,7 +426,7 @@ def mar():
 
 def arena():
     """Fine golden sand, dark and shining where the tide has just left it."""
-    tree = surface('Arena','e5c27d',.9,texture=('d3a962',(.8,.8,.8),.012)).node_tree
+    tree = surface('Arena','eabd75',.9,texture=('cd944d',(1.1,.62,.8),.019)).node_tree
     add, link = tree.nodes.new, tree.links.new
     bs = tree.nodes['Principled BSDF']
     wet, mix, gloss, ripple, band = [add('ShaderNode'+k) for k in ('Attribute','MixRGB','MapRange','TexNoise','MapRange')]
@@ -443,10 +443,10 @@ def arena():
     link(band.outputs[0],shade.inputs['Scale'])
     link(wet.outputs['Fac'],mix.inputs[0])
     link(shade.outputs[0],mix.inputs[1])
-    mix.inputs[2].default_value = color('94714a')
+    mix.inputs[2].default_value = color('896242')
     link(mix.outputs[0],bs.inputs['Base Color'])
     link(wet.outputs['Fac'],gloss.inputs[0])
-    gloss.inputs['To Min'].default_value, gloss.inputs['To Max'].default_value = .92, .16
+    gloss.inputs['To Min'].default_value, gloss.inputs['To Max'].default_value = .92, .102
     link(gloss.outputs[0],bs.inputs['Roughness'])
     ni, nj = 90, 270
     D = np.linspace(-70.,1.6,nj+1)
@@ -461,7 +461,9 @@ def arena():
     edge = np.clip((off+1.5+.5*np.sin(.5*s)+.3*np.sin(1.3*s+1.))/.6,0.,1.)
     # Runnels and shallow pools that the ebb leaves behind, parallel to the water.
     pools = np.exp(-((off+3.1+.35*np.sin(.41*s)+.2*np.sin(1.1*s))/.34)**2)*np.clip(1.9*np.sin(.33*s+.8)+.5*np.sin(.9*s)-.3,0.,1.)
-    ob.data.attributes.new(name='Mojada',type='FLOAT',domain='POINT').data.foreach_set('value',np.maximum(edge,.8*np.clip((pools-.4)/.25,0.,1.)).ravel())
+    ebb = np.exp(-((off+2.35+.34*np.sin(.83*s)+.18*np.cos(2.4*s))/.39)**2)
+    wetness = np.maximum.reduce((edge,np.clip((pools-.29)/.5,0.,1.),.87*ebb))
+    ob.data.attributes.new(name='Mojada',type='FLOAT',domain='POINT').data.foreach_set('value',wetness.ravel())
 
 
 def beach_z(off):
@@ -529,12 +531,13 @@ def arch(f, w, h, rise, frame, mat, glass=None, n=8, depth=.94):
 def celosia(f, x, z, w, h, frame=.045):
     """A round-headed window closed with a stone lattice."""
     g = f.child(x,0.,z)
-    arch(g,w,h-w*.5,w*.5,frame,'Arenisca lisa','Vidriera')
+    arch(g,w,h-w*.5,w*.5,frame,'Arenisca parda','Vidriera',depth=1.4)
     for i in (-1,1):
-        panel(g,i*w*.17,-.022,h*.46,w*.07,h*.9,'Arenisca lisa')
-    for i in range(1,max(3,round(h/w*3))):
-        t = i/max(3,round(h/w*3))
-        panel(g,0.,-.0165,h*t,w*(1. if t < .72 else .7),w*.07,'Arenisca lisa')
+        panel(g,i*w*.17,-.022,h*.46,w*.046,h*.9,'Arenisca lisa')
+    rows = max(3,round(h/w*2.25))
+    for i in range(1,rows):
+        t = i/rows
+        panel(g,0.,-.0165,h*t,w*(1. if t < .72 else .7),w*.046,'Arenisca lisa')
     g.box(0.,-.026,-.02,w*1.3,.06,.04,'Arenisca lisa')
 
 
@@ -699,7 +702,7 @@ def tower(f):
             g.box(x,-.06,2.4,.3,.13,3.2,'Arenisca')
             g.shape([(x+u*.15,v,z) for u,v,z in ((-1,-.125,4.),(1,-.125,4.),(1,0.,4.22),(-1,0.,4.22),(-1,0.,4.),(1,0.,4.))],[(0,1,2,3),(0,3,4),(1,5,2)],'Arenisca lisa')
             g.box(s*(r+.045),0.,2.2,.09,.3,2.8,'Arenisca')
-        arch(g.child(0.,0.,2.7),1.02,2.05,.51,.05,'Arenisca lisa',None,n=10,depth=.7)
+        arch(g.child(0.,0.,2.7),1.02,2.05,.51,.064,'Arenisca parda',None,n=10,depth=1.48)
         for z in (3.34,4.2):
             g.box(0.,-.012,z+.21,.46,.05,.46,'Arenisca lisa')
             for s in (-1,1):
@@ -713,7 +716,8 @@ def tower(f):
     prism(f,ring,5.72,6.66,'Arenisca')
     for a in range(4):
         g = f.child(0.,0.,0.,90.*a).child(0.,-r)
-        arch(g.child(0.,-.002,5.84),.34,.38,.17,.05,'Arenisca lisa','Sombra',n=8)
+        arch(g.child(0.,-.002,5.805),.414,.4,.207,.069,'Arenisca parda','Sombra',n=8,depth=1.56)
+        g.box(0.,-.067,5.79,.621,.172,.07,'Arenisca lisa')
         g.lump(0.,-.035,6.12,.085,.05,.1,'Campana',n=7,bands=4)
         g.tube((-.13,-.035,6.24),(.13,-.035,6.24),.018,'Madera',n=4)
         # Small gabled stones cover the cut corners.
@@ -770,7 +774,7 @@ def church():
         for z in (.2,.54):
             panel(door,x,-.018,z,.2,.26,'Madera')
     for d in (2.07,3.61,5.14,9.0):
-        celosia(g,d,.58,.26,.56)
+        celosia(g,d,.5,.314,.674)
     g.box(long*.5,-.05,1.47,long+.1,.12,.07,'Arenisca lisa')
     g.box(long*.5,-.03,.2,long,.07,.2,'Arenisca lisa')
     # The transept rises across the naves.
@@ -784,7 +788,7 @@ def church():
         if s < 0:
             continue
         for x in (-.44,0.,.44):
-            celosia(h,x,1.62,.27,.92+.14*(x == 0.),.04)
+            celosia(h,x,1.58,.314,.954+.164*(x == 0.),.05)
         for x in (-.62,.62):
             celosia(h,x,.52,.27,.56)
         for x in (-w+.13,w-.13):
@@ -799,6 +803,11 @@ def church():
             celosia(back,s*x,2.36,.24,.46)
         lombard(back,(s*1.1,3.),(s*(wide+.05),3.),.17)
     # A round choir inside a lower ambulatory looks out to sea.
+    # Continue the two nave steps around the apse. The base of this
+    # semicircle used to stop a step above the paving of the atrium.
+    for radius,top in ((2.207,.061),(2.073,.123)):
+        walk = [(radius*cos(pi*i/14),long+radius*sin(pi*i/14)) for i in range(15)]
+        prism(f,walk,-.041,top,'Piedra')
     for radius,z0,eave,peak in ((1.14,1.5,2.6,3.1),(1.95,.1,1.62,2.24)):
         n = 14
         ring = [(radius*cos(pi*i/n),radius*sin(pi*i/n)+long) for i in range(n+1)]
@@ -817,9 +826,9 @@ def church():
             h.box(0.,-.04,eave-.03,step+.03,.1,.07,'Arenisca lisa')
             lombard(h,(-step*.5,eave-.08),(step*.5,eave-.08),.14)
             if radius > 1.5 and i%3 == 1:
-                celosia(h,0.,.6,.25,.6)
+                celosia(h,0.,.514,.284,.701)
             elif radius > 1.5 and i%3 == 2 or i in (0,n-1):
-                h.box(.16 if i else 0.,-.06,.76,.16,.12,1.4,'Arenisca')
+                h.box(.16 if i else 0.,-.06,.793,.16,.12,1.37,'Arenisca')
             elif radius < 1.5 and i%3 == 1:
                 celosia(h,0.,2.02,.14,.36,.025)
     # The porch and its arcades look west on the Campo Valdés, away from the beach.
@@ -841,6 +850,8 @@ def floodlights():
     f.light('San Pedro • ábside',(1.7,long+2.7,.32),24.,.3,'ffc98d',(.6,long+1.1,1.6))
     f.light('San Pedro • torre',(1.5,2.4,3.1),30.,.25,'ffcf98',(.5,1.1,6.2))
     f.light('San Pedro • campanario',(-1.4,2.6,3.2),24.,.25,'ffcf98',(0.,1.1,6.6))
+    f.light('San Pedro • campana',(1.97,.62,5.91),9.,.21,'ffcd84',(.72,.9,6.4))
+    f.light('San Pedro • aguja',(.72,2.43,6.65),7.,.25,'ffd79f',(.21,1.46,7.34))
     f.light('San Pedro • crucero',(wide+1.05,6.,.34),16.,.3,'ffc98d',(wide,7.1,2.8))
 
 
@@ -1578,6 +1589,12 @@ def railing():
         if i%8 == 0:
             g.box(-w*.5,0.,.2,.2,.21,.4,'Piedra')
             g.lump(-w*.5,0.,.46,.08,.08,.08,'Piedra',n=7,bands=4)
+        if i%16 == 8:
+            # Shielded light beneath the cap, spilling onto the sea wall.
+            x,d = beside(muro[i+2],-.076)
+            a,b = beside(muro[i+2],-.485)
+            f.box(x,d,.26,.086,.086,.074,'Farol')
+            f.light('Paseo al atardecer',(a,b,.134),4.8,.326,'ffc17d',(x,d,-1.17))
 
 
 def flight(f, x0, x1, d0, d1, z0, z1, mat='Hormigón'):
@@ -1861,6 +1878,47 @@ def gardens(rng):
 
 
 # --- The beach -------------------------------------------------------------------------------
+
+def cove(rng):
+    """Canvas shelters in the lee of the promenade and the first rocks uncovered by the ebb."""
+    f = Frame('Casetas de lona')
+    for k,cloth in enumerate(('Azul','Azul','Rojo','Verde','Verde')):
+        x, d = -6.69+.899*k,-1.018-.336*k
+        hut = f.child(x,d,on_sand(x,d)[0],-18.)
+        # Open fronts with striped side curtains, peaked roofs and a short valance.
+        for i in range(7):
+            a,b = -.385+.11*i,-.275+.11*i
+            top,tip = .919-.443*abs(a),.919-.443*abs(b)
+            m = cloth if i%2==0 else 'Blanco'
+            hut.face([(a,-.46,top),(b,-.46,tip),(b,.41,tip),(a,.41,top)],m)
+            hut.face([(a,-.46,top),(a,-.46,.661),(b,-.46,.661),(b,-.46,tip)],m)
+            for s in (-.371,.371):
+                hut.face([(s,a,-.082),(s,b,-.082),(s,b,.751),(s,a,.751)],m)
+        hut.box(0.,.368,.334,.74,.032,.837,cloth)
+        for s in (-.35,.35):
+            hut.tube((s,-.413,-.082),(s,-.413,.774),.018,'Blanco',n=5)
+        if k in (1,3):
+            bather(hut.child(0.,-.57,.019,26.),rng,'sit')
+
+    for x,d,r,tone in ((-5.74,-3.4,.59,'Naranja'),(-4.01,-4.5,.518,'Azul'),(-2.17,-4.22,.65,'Rojo'),(-.52,-4.98,.535,'Turquesa')):
+        g=f.child(x,d,on_sand(x,d)[0],rng.uniform(-35.,35.))
+        parasol(g,r,tone,h=.72)
+        g.box(0.,-.41,.04,.701,.272,.02,'Toalla')
+        bather(g.child(-.05,-.41,.064,90.),rng,'lie')
+    for x,d in ((.714,-4.09),(1.06,-4.45)):
+        surfer(f.child(x,d,on_sand(x,d)[0],58.),rng)
+
+    rocks = Frame('Lastras de la orilla')
+    for k in range(58):
+        t = rng.random()
+        x = 3.29+3.83*t+rng.gauss(0.,.31)
+        d = -4.289-.61*sin(4.*t)+rng.gauss(0.,.23)
+        z,off = on_sand(x,d)
+        r = rng.uniform(.083,.352)
+        g = rocks.child(x,d,z-.062,rng.uniform(6.,46.))
+        g.lump(0.,0.,0.,1.46*r,.921*r,.537*r,
+               'Roca' if off<-.41 else 'Sombra',rng,n=6,bands=3)
+
 
 def beach(rng):
     """A summer afternoon at low tide: parasols on the dry sand, walkers along the water, surfers on their way in."""
@@ -2269,6 +2327,7 @@ beach_stairs()
 gardens(rng)
 terraces(rng)
 group('13  •  Playa de San Lorenzo')
+cove(Random(3516))
 beach(rng)
 bay(rng)
 group('14  •  Puerto y ciudad')

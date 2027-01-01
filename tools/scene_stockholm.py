@@ -391,7 +391,7 @@ def steamer():
                                       (.436,.482,1.007,1.007,'Spar varnish')]:
         shell(hull,bottom,top,tone,start,end)
     shell(promenade,1.164,1.187,'Spar varnish')
-    shell(promenade,1.90,1.951,'Light oak')
+    shell(promenade,1.90,1.951,'Light oak',1.011,1.011)
     shell(promenade,2.028,2.043,'Weather deck')
     shell(saloon,1.354,1.394,'Spar varnish')
     # The darker forward wheelhouse is separated from the glowing teak saloon.
@@ -1402,6 +1402,94 @@ def motor_launch(f):
     detail.flush('Launch • fittings')
 
 
+def regatta(f,l):
+    """A broad reach down Strömmen, seen over the masts of af Chapman."""
+    group('11  •  Gotland Runt')
+    # A matte weave keeps the blue dye legible on the rounded shoulder when
+    # indirect and direct light are combined into the phone texture.
+    for name,dye,glow in (('Baltic nylon','127eb4',.094),('Ocean nylon','0e4581',.085),
+                          ('Buttercup nylon','ffbb27',.133)):
+        cloth = surface(name,dye,.81,glow=glow)
+        cloth.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = .09
+    Hull('Racer • topsides',f,l,.282*l,.091*l,
+         [(-.15,0),(0,.23),(0,.32),(0,.86),(0,.95),(0,1.)],
+         ['Tar','Ivory enamel','Ferry blue','Swedish gold','Mahogany'],
+         stem=.052*l,stern=.061*l,full=.55,sharp=1.94,sheer=.27,well=.022,deck='Light oak')
+    cabin(f,-.66,.56,.66,.42,.708,'Ivory enamel',(.202,.108),pitch=.285,roof='Weather deck')
+    f.trim(-1.27,0,.464,.94,.77,.041,'Mahogany')
+    f.trim(-1.27,0,.489,.85,.68,.018,'Tar')
+    ensign(f,-.492*l,0,.491,.979,.477,1.71)
+    g=Heeled(f,.116)
+    def at(x,y,z):
+        return g(x*l,y*l,z*l)
+    def cord(a,b,tone='Tar',r=.009):
+        detail.tube(at(*a),at(*b),r,tone,n=4)
+    mast=(.055,0,1.276)
+    boom=(-.36,.216,.235)
+    detail.tube(at(.074,0,.096),at(*mast),.046,'Flashing',.025)
+    cord((.072,0,.229),boom,'Flashing',.036)
+    for side in (-1,1):
+        cord((.02,.13*side,.095),(.062,0,.95))
+        cord((.061,0,.63),(.061,.081*side,.63),'Flashing',.016)
+    cord((-.49,0,.116),mast)
+    cord((.49,0,.116),(.058,0,1.09))
+
+    def nylon(name,point,nu,nv,palette,colour):
+        verts=[at(*point(i/nu,j/nv)) for i in range(nu+1) for j in range(nv+1)]
+        faces,tones=[],[]
+        for i in range(nu):
+            for j in range(nv):
+                k=i*(nv+1)+j
+                faces.append((k,k+nv+1,k+nv+2,k+1))
+                tones.append(colour(i,j))
+        mesh(name,verts,faces,palette,True,tones)
+
+    def main(u,v):
+        foot=(1-.92*v)*(1+.09*sin(pi*v))
+        return (.069-.014*v-.429*foot*u,
+                .217*foot*u+.061*foot*sin(pi*u),.243+.998*v+.004*u)
+    nylon('Racer • mainsail',main,7,16,['Canvas','Ferry blue'],
+          lambda i,j: int(j in (12,14)))
+    for v in (.242,.493,.742,.94):
+        cord(main(0,v),main(1,v),'Weather deck',.007)
+    # The two lower corners have separate sheets. The rounded shoulder
+    # rises well beyond the bow and the broad foot curves back round the jib stay.
+    def kite(u,v):
+        fullness=sin(v*pi)**.79
+        span=1-v
+        bow=.167*sin(u*pi)*span**.69
+        return (.066+(.022+.452*u)*span+.256*fullness*u+.518*bow,
+                -.012-(.294-.277*u)*span-.096*fullness-bow,
+                1.205-(.961+.077*u)*span-.049*span*sin(u*pi))
+    def stripe(i,j):
+        if j<2 or j>=21:
+            return 1
+        if j in (2,15):
+            return 3
+        if j in (8,9,10):
+            return 2
+        if j in (7,11):
+            return 3
+        return int(i<2 or i>11 or j in (3,14))
+    nylon('Racer • spinnaker',kite,14,24,
+          ['Baltic nylon','Ocean nylon','Buttercup nylon','Canvas'],stripe)
+    cord((.47,0,.101),kite(1,0),'Flashing',.019)
+    cord((-.326,-.098,.102),kite(0,0),'Hemp')
+    cord(kite(.5,1),mast)
+    cord(boom,(-.253,0,.113),'Hemp')
+    for x,y,shirt in ((-1.78,-.291,'Vermilion'),(-1.316,-.352,'Canvas'),
+                      (-.813,-.502,'Buoy orange'),(-.347,-.533,'Vermilion')):
+        f.line((x,y,.46),(x+.036,y-.042,.697),.093,shirt,.072)
+        f.line((x+.031,y-.04,.689),(x+.067,y-.045,.811),.056,'Peach')
+        f.line((x+.061,y-.04,.784),(x+.068,y-.042,.842),.062,'Tar',.045)
+        f.line((x+.017,y-.075,.643),(x+.168,y-.13,.524),.034,'Limestone')
+    for p,r in ((mast,.05),((.502,0,.118),.043),((-.493,0,.145),.04)):
+        detail.tube(at(*p),at(*p)+up*.061,r,'Saloon lantern')
+    lamp('Racer • cockpit',f(-1.08,-.18,1.08),7.4,.19,'ffbe78')
+    lamp('Racer • foredeck',at(.433,-.337,.149),16.,.65,'ffdda8',at(.294,-.14,.635))
+    detail.flush('Racer • crew, sheets and spars')
+
+
 def taxi_boat(f):
     group('11  •  Motor boats')
     Hull('Taxi boat • hull',f,3.,.95,.36,[(-.12,0),(.05,0),(0,.55),(0,1.)],['Boot top','Ivory enamel','Ferry blue'],
@@ -1466,9 +1554,9 @@ def skeppsholmen():
             holm.trim(-.02+random.uniform(-.012,.012),-.32-(i+.5*(row%2))*.6,z,.3,.588,h-.012,random.choice(tones))
     detail.flush('Holmen • revetment')
     for i in range(52):
-        holm.trim(.4+i*.8,-.21,-.02,.79,.42,.17,'Dressed stone')
+        holm.trim(.4+i*.8,-.196,-.02,.79,.448,.17,'Dressed stone')
     for i in range(33):
-        holm.trim(.21,-.82-i*.8,-.02,.42,.79,.17,'Dressed stone')
+        holm.trim(.196,-.82-i*.8,-.02,.448,.79,.17,'Dressed stone')
     for i in range(66):
         for j in range(3):
             holm.trim(.72+(i+.5*(j%2))*.62,-.66-j*.47,-.025,.61,.46,.08,'Pavement')
@@ -1567,6 +1655,7 @@ def skeppsholmen():
 chapman=holm.offset(4.9,1.78,-.5,pi)
 outward=afloat(12.9,.702,192.)
 ferry=afloat(-5.8,.728,-9.)
+racer=afloat(1.72,.711,-17.)
 yachts=((afloat(-15.4,.868,222.),3.5,'Mahogany',None),(afloat(-19.4,.70,134.),3.,'Ivory enamel','Ferry blue'),
         (afloat(19.2,.668,226.),2.7,'Ivory enamel','Vermilion'))
 launch=afloat(-6.9,.903,168.)
@@ -1577,7 +1666,7 @@ paddlers=((afloat(-11.3,.957,24.),'Buoy orange'),(afloat(-13.2,.972,31.),'Funnel
 wakes=[(f.origin,f.angle,l,b,power,spread,trail) for f,l,b,power,spread,trail in (
     (outward,7.8,1.6,.95,.17,24.),(ferry,5.6,1.65,1.,.2,17.),(yachts[0][0],3.2,.7,.42,.16,6.),
     (yachts[1][0],2.8,.6,.4,.16,5.),(yachts[2][0],2.5,.5,.4,.16,4.5),(launch,3.2,.8,.7,.19,9.),
-    (taxi,2.9,.95,1.1,.24,15.))]
+    (taxi,2.9,.95,1.1,.24,15.),(racer,5.12,1.421,.773,.155,12.3))]
 
 
 def wash(p):
@@ -1717,6 +1806,7 @@ skeppsholmen()
 full_rigger(chapman)
 archipelago_steamer(outward)
 djurgarden_ferry(ferry)
+regatta(racer,5.12)
 for deck,length,paint,ribbon in yachts:
     sloop(deck,length,paint,ribbon=ribbon)
 motor_launch(launch)

@@ -184,9 +184,30 @@ def lágy(t):
     return t*t*(3.-2.*t)
 
 
+def szakasztáv(p, x, d):
+    """For one tree or building, project onto all the segments at once."""
+    a, b = p[:-1].T
+    u, v = (p[1:] - p[:-1]).T
+    t = ((x-a)*u+(d-b)*v)/np.maximum(1e-9,u*u+v*v)
+    k = np.clip(t,0.,1.)
+    return np.hypot(x-a-k*u,d-b-k*v), t
+
+
 def távol(vonal, X, D, zárt=True):
     """Distance of points from a line, positive inside a closed one. Works on arrays."""
     X, D = np.asarray(X,float), np.asarray(D,float)
+    if X.ndim == D.ndim == 0:
+        p = np.asarray(vonal+vonal[:1] if zárt else vonal,float)
+        best = szakasztáv(p,X,D)[0].min()
+        if not zárt:
+            return best
+        a, b = p[:-1].T
+        x, d = p[1:].T
+        cross = (b > D) != (d > D)
+        # Only edges that straddle the ray enter the parity test. They
+        # cannot be horizontal, even at a repeated vertex.
+        hit = a[cross]+(D-b[cross])*(x-a)[cross]/(d-b)[cross]
+        return best if np.count_nonzero(X < hit)%2 else -best
     best, benne = np.full(X.shape,1e9), np.zeros(X.shape,bool)
     for (a,b),(p,q) in zip(vonal,vonal[1:]+(vonal[:1] if zárt else [])):
         u, v = p-a, q-b
@@ -236,7 +257,7 @@ def talaj(x, d):
     """The ground: banks that fall to the lake, a level walk below the cliffs, the hill of the hotel."""
     x, d = np.asarray(x,float), np.asarray(d,float)
     rög = .1*bd._fractal(.5*x,.5*d,5,3)*(1.-lágy((d-7.)/3.))-.07*lágy((d-8.)/2.)       # the town lays its own floor
-    h = táj(x,d)+rög
+    h = t = táj(x,d)+rög
     r, fok = np.hypot(x-KERT[0],d-KERT[1]), np.degrees(np.arctan2(x-KERT[0],KERT[1]-d))
     h = h+(Z0-.03-h)*(1.-lágy((r-5.6)/2.4))*np.where(d < 6.,1.,1.-lágy((d-6.)/2.6))
     q = -távol(tópart,x,d)
@@ -246,7 +267,6 @@ def talaj(x, d):
     for fal,z in ((SZIKLAFAL,.42),(ALAGÚTFAL,-.6)):
         c = fal_mögött(fal,x,d)
         közel = (np.abs(c) < 9.)
-        t = táj(x,d)+rög
         h = np.where(közel & (c > -.2),z+(t-z)*lágy((c-1.5)/.35),h)
         if z > 0.:
             h = np.where((c <= -.2) & (c > -2.6) & (q > 0.),np.minimum(h,np.minimum(z,.22+1.2*np.maximum(0.,q))),h)
@@ -259,6 +279,15 @@ def talaj(x, d):
 def fal_mögött(fal, x, d):
     """Metres behind a wall of rock, negative in front of it. Points past its ends count as far away."""
     x, d = np.asarray(x,float), np.asarray(d,float)
+    if x.ndim == d.ndim == 0:
+        p = fal.p
+        e, t = szakasztáv(p,x,d)
+        i = e.argmin()
+        if (i == 0 and t[i] < -.02) or (i == len(p)-2 and t[i] > 1.02):
+            return -99.
+        a, b = p[i]
+        u, v = p[i+1]-p[i]
+        return e[i] if (d-b)*u > (x-a)*v else -e[i]
     best, side = np.full(x.shape,1e9), np.full(x.shape,-99.)
     p = fal.p
     for i in range(len(p)-1):
@@ -440,7 +469,7 @@ def ember(f, rng, h=.4):
     f.tube((0.,.01*h,.925*h),(0.,.01*h,1.01*h),.077*h,rng.choice(('Barna haj','Barna haj','Szőke haj','Piros','Sötétkék','Sárga','Fehér')),.045*h,n=6)
 
 
-def alak(f, rng, h=.8, kabát=None, ül=None, kéz=None, sapka=True):
+def alak(f, rng, h=.8, kabát=None, ül=None, kéz=None, sapka=True, fogás=None):
     """Someone in the foreground, standing or on a seat of the given height. kéz is a point both hands reach for."""
     h *= rng.uniform(.95,1.05)
     kabát = kabát or rng.choice(ruhák)
@@ -456,8 +485,9 @@ def alak(f, rng, h=.8, kabát=None, ül=None, kéz=None, sapka=True):
         m = kéz or (s*.14*h,-.08*h,.5*h+o)
         könyök = (s*.15*h,-.04*h if kéz is None else .3*m[1],.6*h+o)
         f.tube((s*.115*h,0.,.77*h+o),könyök,.034*h,kabát,n=5)
-        f.tube(könyök,(m[0]+s*.02*h,m[1],m[2]),.027*h,kabát,.024*h,n=5)
-        f.lump(m[0]+s*.02*h,m[1],m[2],.024*h,.024*h,.024*h,bőr,n=6)
+        tenyér = (m[0]+s*(.02*h if fogás is None else fogás),m[1],m[2])
+        f.tube(könyök,tenyér,.027*h,kabát,.024*h,n=5)
+        f.lump(*tenyér,.024*h,.024*h,.024*h,bőr,n=6)
     f.tube((0.,0.,.44*h+o),(0.,0.,.58*h+o),.095*h,kabát,.09*h,n=8)
     f.tube((0.,0.,.57*h+o),(0.,0.,.79*h+o),.088*h,kabát,.12*h,n=8)
     f.tube((0.,0.,.79*h+o),(0.,0.,.83*h+o),.12*h,kabát,.05*h,n=8)
@@ -1189,9 +1219,11 @@ def viadukt(rng):
     s1 = s0+ÍVEK*ÍV
     p = [VÁGÁNY.mellett(s1+(VÁGÁNY.hossz-s1)*i/16,o) for i in range(17) for o in (-.95,.95)]
     mesh('Gravel',[xyz(x,d,3.07) for x,d in p],[(2*i,2*i+1,2*i+3,2*i+2) for i in range(16)],'Zúzott kő')
-    for s,watt in ((2.6,9.),(6.9,12.),(11.2,12.),(15.5,12.)):      # floodlights in the water, one for every second arch
-        (x,d), (p,q) = VÁGÁNY.mellett(s0+s,-3.4), VÁGÁNY.mellett(s0+s,0.)
-        f.light('Viadukt',(x,d,.35),watt,.25,'ffc07c',(p,q,1.9))
+    # Graze the inside of alternate arches and let the reflected light draw the curve.
+    for i in range(0,ÍVEK,2):
+        s = s0+(i+.5)*ÍV
+        (x,d), (p,q) = VÁGÁNY.mellett(s,-1.5), VÁGÁNY.mellett(s,0.)
+        f.light('Viadukt',(x,d,.33),21. if i < 6 else 15.,.32,'ffb965',(p,q,2.1))
 
 
 def alagút(rng):
@@ -1319,7 +1351,7 @@ def vonat(rng):
         else:
             kocsi(f,1.86,rng,('Bordó','Sötétzöld','Bordó')[k-1])
             if k < 3:
-                f.light('Kocsi',(0.,0.,.94),3.,.1,'ffbf78')
+                f.light('Kocsi',(0.,0.,.94),5.,.1,'ffbf78')
     x, d, fok = pályán(KAPU+VONAT[0])
     c, s = cos(radians(fok)), sin(radians(fok))
     # The smoke drifts back over the train, to the right in the picture.
@@ -1559,37 +1591,58 @@ def csónak(f, l, szín_, rng, evezős=None, utasok=(), evező=True, csík='Feh�
         top = h*(1.+.42*((t-.42)/.58)**2*(1. if t > .42 else .3))
         kül = [(0.,-.35*h),(.6*w,-.3*h),(.92*w,.1*h),(.99*w,.7*top),(1.05*w,top)]
         bel = [(.94*w,top),(.86*w,.55*top),(.6*w,.16*h),(0.,.14*h)]
-        sor = [[((t-.5)*l,s*y,z) for y,z in kül+bel] for s in (-1,1)]
+        # Inset the lining at both ends so it cannot share the transom's plane.
+        x = (t-.5)*l
+        belső = x+(.014*l if i == 0 else -.009*l if i == n else 0.)
+        sor = [[(x,s*y,z) for y,z in kül]+[(belső,s*y,z) for y,z in bel] for s in (-1,1)]
         if last:
             for k,(p,q) in enumerate(zip(last,sor)):
                 for j,m in enumerate((szín_,szín_,szín_,csík,'Fa világos','Fa világos','Fa világos','Deszka')):
                     lap_ = [p[j],q[j],q[j+1],p[j+1]]
                     f.face(lap_ if k == 0 else lap_[::-1],m)
-        else:
-            tat = [*sor[0][:5],*sor[1][:5][::-1]]
-            f.face(tat,szín_)
-            f.face([*sor[0][5:],*sor[1][5:][::-1]],'Fa világos')
-            f.face([sor[0][4],sor[0][5],sor[1][5],sor[1][4]],'Fa világos')
+        if i in (0,n):
+            # Close the stern and the narrow stem in strips, including the top rail.
+            a,b_ = sor if i else sor[::-1]
+            for j in range(8):
+                lap_ = [a[j],b_[j],b_[j+1],a[j+1]]
+                if j in (0,7):
+                    lap_.pop(0 if j == 0 else -1)
+                f.face(lap_,szín_ if j < 3 else csík if j == 3 else 'Fa világos')
         last = sor
     for x in (-.32,-.02,.24):
         f.box(x*l,0.,.72*h,.08*l,.9*2*félszélesség(x+.5,b,.72),.016*l,'Fa világos')
     if lámpás:                               # a lantern on the bow
         f.tube((.4*l,0.,h),(.4*l,0.,h+.14*l),.006*l,'Vas',n=5)
         f.lump(.4*l,0.,h+.16*l,.02*l,.02*l,.026*l,'Lámpafény',n=8,bands=5)
-        f.light('Csónaklámpa',(.36*l,0.,h+.17*l),lámpás,.05,'ffc27c')
+        f.light('Csónaklámpa',(.345*l,0.,h+.17*l),lámpás,.09,'ffc27c')
     ül = .74*h
     if evezős:                               # the rower looks aft and holds both oars
-        alak(f.child(-.02*l,0.,ül,90.),rng,.3*l,evezős,ül=.01*l,kéz=(0.,-.095*l,.09*l))
+        alak(f.child(-.02*l,0.,ül,-90.),rng,.3*l,evezős,ül=.01*l,kéz=(0.,-.09*l,.111*l),fogás=.04*l)
     for x,turn,kabát in utasok:
         alak(f.child(x*l,0.,ül,turn),rng,.29*l,kabát,ül=.01*l)
     if evező:
         for s in (-1,1):
-            villa = (.07*l,s*1.02*félszélesség(.57,b,.72),h*1.08)
-            vég = (.2*l,s*.5*l,-.012*l)
-            f.tube((-.12*l if evezős else -.1*l,s*.05*l,ül+.1*l if evezős else ül+.03*l),vég if evezős else (.34*l,s*.09*l,ül+.05*l),.0085*l,'Fa világos',n=5)
-            if evezős:
-                f.beam((.17*l,s*.43*l,.012*l),(.235*l,s*.6*l,-.03*l),.045*l,.01*l,'Fehér')
-                f.box(*villa,.03*l,.02*l,.03*l,'Vas')
+            if not evezős:
+                f.tube((-.1*l,s*.05*l,ül+.03*l),(.34*l,s*.09*l,ül+.05*l),.0085*l,'Fa világos',n=5)
+                continue
+            # A single straight shaft from the grip through the brass crutch to the blade.
+            def rúd(y):
+                return ((-.11+.31*(y-.04)/.46)*l,s*y*l,(.2072-.2192*(y-.04)/.46)*l)
+            f.tube(rúd(.027),rúd(.49),.0085*l,'Fa világos',n=6)
+            f.box(*rúd(.181),.027*l,.018*l,.031*l,'Arany')
+            f.beam(rúd(.433),rúd(.58),.044*l,.012*l,'Fehér')
+            # Broken, tapering rings left where each blade has caught the surface.
+            def pont(t, w):
+                return ((.17+1.38*w*cos(t))*l,s*(.49+w*sin(t))*l,.004)
+            for r,szög in ((.074,.14),(.126,2.95)):
+                for j in range(9):
+                    a, b_ = szög+.28*j, szög+.28*(j+1)
+                    ív = [pont(a,r),pont(b_,r)]
+                    if j < 8:
+                        ív.append(pont(b_,r+.012*sin((j+1)*pi/9)))
+                    if j:
+                        ív.append(pont(a,r+.012*sin(j*pi/9)))
+                    f.face(ív[::s],'Lenvászon')
 
 
 def vízibicikli(f, l, rng, szín_='Piros', utasok=2):
@@ -1615,7 +1668,7 @@ def vízibicikli(f, l, rng, szín_='Piros', utasok=2):
     f.box(.26*l,0.,.16*l,.12*l,.4*l,.1*l,szín_)
     for s in (-1,1):
         f.box(-.12*l,s*.13*l,.16*l,.2*l,.2*l,.06*l,szín_)
-        f.box(-.23*l,s*.13*l,.27*l,.04*l,.2*l,.22*l,szín_)
+        f.box(-.232*l,s*.13*l,.27*l,.04*l,.184*l,.22*l,szín_)
         if (s > 0 and utasok) or utasok > 1:
             alak(f.child(-.14*l,s*.13*l,.16*l,90.),rng,.37*l,ül=.03*l,kéz=(0.,-.1*l,.1*l))
     f.tube((.2*l,0.,.2*l),(.12*l,0.,.31*l),.012*l,'Acél',n=5)
@@ -1703,6 +1756,19 @@ def csónakház(rng):
     for i in range(6):
         for y in (-.5*l-.2,-.5*l-1.56):
             f.tube(((i/5-.5)*(b+1.3),y,-1.2),((i/5-.5)*(b+1.3),y,-.03 if i not in (0,5) else .3),.06,'Cölöp',n=7)
+    # Show timber in the deep shadow below the landing. The two
+    # rubbing strakes span the piles and the braces reach the water.
+    edge=-.5*l-1.56
+    for h,tone in ((-.096,'Deszka'),(-.273,'Fa barna')):
+        f.box(0.,edge-.073,h,b+1.432,.087,.137,tone)
+    for i in range(5):
+        u=(i/5-.5)*(b+1.3)
+        f.beam((u,edge,-.56),(u+.96,edge,-.19),.086,.097,'Cölöp')
+        for h in (-.096,-.273):
+            f.tube((u,edge-.099,h),(u,edge-.129,h),.022,'Fa sötét',n=6)
+    for s in (-1,1):
+        f.box(s*2.464,edge+.673,-.099,.082,1.413,.138,'Deszka')
+        f.light('Stég', (s*1.776,edge-.069,-.162),.57,.117,'ffd58b')
     f.light('Csónakház',(.7,-.5*l-.6,1.02),13.,.13,'ffb96c')
     for u in (-.33,1.0):
         f.lump(u,-.5*l-.1,1.12,.05,.05,.07,'Lámpafény',n=8,bands=5)
@@ -1745,7 +1811,7 @@ def hajók(rng):
     f = Frame('Csónakok')
     csónak(vízen(f,2.4,-46.4,158.,3.3,.55),3.3,'Kék',rng,'Lenvászon',((-.33,90.,'Piros'),(.24,-90.,'Sárga')),lámpás=7.)
     csónak(vízen(f,4.6,-32.5,28.,2.7,.45),2.7,'Zöld',rng,'Narancs',((-.33,90.,'Kék'),),lámpás=5.)
-    csónak(vízen(f,-1.6,-22.5,200.,2.4,.4),2.4,'Fehér',rng,'Piros',((-.33,90.,'Türkiz'),),csík='Piros')
+    csónak(vízen(f,-1.6,-22.5,200.,2.4,.4),2.4,'Fehér',rng,'Piros',((-.33,90.,'Türkiz'),),csík='Piros',lámpás=4.)
     csónak(vízen(f,-15.8,-27.2,12.,2.5,.4),2.5,'Bordó',rng,'Fehér',((-.33,90.,'Sárga'),))
     csónak(vízen(f,17.4,-20.6,165.,2.5,.4),2.5,'Türkiz',rng,'Bordó',((-.33,90.,'Fehér'),))
     for x,d,t,l,k in ((-3.3,-43.4,28.,2.4,'Piros'),(6.3,-22.,190.,2.1,'Piros'),(12.6,-17.4,20.,2.,'Piros'),(-11.2,-20.4,170.,2.,'Piros')):
@@ -1827,12 +1893,12 @@ def erdők(rng):
             x, d = rng.uniform(x0,x1), rng.uniform(d0,d1)
             if not feltétel(x,d) or not kép(x,d,1.):
                 continue
-            z = hol(x,d)
             h = magas(x,d)*rng.uniform(.78,1.2)
             tű = rng.random() < fenyves+.3*(bd._fractal(.13*x,.13*d,21,2) > .16)
             r = h*(.2 if tű else rng.uniform(.37,.47))
             if -float(távol(tópart,x,d)) < .35*r+.1 or not szabad(x,d,r):
                 continue
+            z = hol(x,d)
             kész += 1
             if tű:
                 fenyő(f,k,x,d,z,1.22*h,rng.choice((1,2,2,3)),rng,8,7)

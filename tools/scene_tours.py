@@ -1199,7 +1199,39 @@ def tonneau_couche(q, u, v, z, r=.13, l=.34, axe=0.):
         q.tube((u+s*.5*a,v+s*.5*b,z+r),(u+s*.6*a,v+s*.6*b,z+r),.95*r,'Fonte',.93*r,10)
 
 
-def voile_carree(f, large, haut, bas, creux, n=12, m=10):
+def armes_de_tours(f, toile):
+    """Three silver towers and a gold lily band painted on the port half of the sail."""
+    def piece(points, tone, relief=.033):
+        # Sample the billowed canvas at the corners of each piece. Run the
+        # broad areas in strips so they stay on the cloth between seams.
+        vs = []
+        for x,y in points:
+            u,v,z = toile(3.39+2.34*x,4.24-2.07*y)
+            vs.append((u,v-relief,z))
+        f.face(vs,tone)
+
+    rouge, bleu, or_, argent = 'ac3f32','274b7c','ffca54','fff4dc'
+    def edge(x,t):
+        base = -1.34+.36*abs(x)+.26*x**4
+        return x,base+(.52-base)*t/5
+    for i in range(8):
+        a,b = (i-4)*.25,(i-3)*.25
+        # Follow the vertical belly as well as the horizontal bend. A single
+        # chord between the point and the chief would cover the towers.
+        for j in range(5):
+            piece([edge(a,j),edge(b,j),edge(b,j+1),edge(a,j+1)],rouge,.023)
+        piece([(a,.52),(b,.52),(b,1.12),(a,1.12)],bleu)
+    for x,y in ((-.499,-.156),(.499,-.156),(0.,-.914)):
+        piece([(x+u,y+v) for u,v in ((-.296,0.),(.296,0.),(.248,.377),(.305,.377),(.305,.574),(.169,.574),
+              (.169,.483),(.069,.483),(.069,.574),(-.069,.574),(-.069,.483),(-.169,.483),(-.169,.574),
+              (-.305,.574),(-.305,.377),(-.248,.377))],argent,.054)
+        piece([(x+u,y+v) for u,v in ((-.081,0.),(.081,0.),(.081,.173),(0.,.231),(-.081,.173))],rouge,.067)
+    for x in (-.631,0.,.631):
+        piece([(x+u,y) for u,y in ((-.083,.614),(-.061,.731),(-.206,.787),(-.173,.903),(-.056,.793),
+              (-.098,.932),(0.,1.071),(.098,.932),(.056,.793),(.173,.903),(.206,.787),(.061,.731),(.083,.614))][::-1],or_,.055)
+
+
+def voile_carree(f, large, haut, bas, creux, n=12, m=10, *, blason=False):
     """A square sail seen from behind: it hangs in the plane v = 0 and fills away from the viewer."""
     def at(i, j):
         k, h = i/n, j/m
@@ -1212,8 +1244,12 @@ def voile_carree(f, large, haut, bas, creux, n=12, m=10):
         f.tube(at(*a),at(*b),.022,'Bois flotté',n=4)
     for j in (3,5):                                       # two rows of reef points
         for i in range(1,n):
+            if blason and i <= 6:
+                continue
             u, v, z = at(i,j)
             f.tube((u,v-.015,z),(u+.01,v-.035,z-.17),.009,'Bois flotté',n=3)
+    if blason:
+        armes_de_tours(f,at)
     return at(0,m), at(n,m)
 
 
@@ -1227,15 +1263,19 @@ def gabare(q, L=7.8):
             q.tube((k*u,s*k*.97*b,k*(o-.24)),(k*v,s*k*.97*e,k*(h-.24)),.028,'Bois',n=4)
     q.vertical(.75*k,0,0.,6.7*k,.085*k,'Bois',.045*k,8)
     f = Cadre(q,.75*k,0,0,radians(-116.),k)               # the yard is braced round, so that the west wind fills the sail
-    f.tube((-2.55,-.09,6.05),(2.55,-.09,6.05),.05,'Bois',n=6)
     for s in (-1,1):
         f.tube((0,-.09,6.05),(s*2.55,-.09,6.05),.052,'Bois',.03,6)
         f.tube((0,0,6.62),(s*2.4,-.09,6.07),.01,'Fonte',n=3)
-    coins = voile_carree(f,4.7,5.98,1.5,.62)
+    coins = voile_carree(f,4.7,5.98,1.5,.62,blason=True)
     for coin,(a,b) in zip(coins,((-1.2,-.76),(-.9,.76))):    # the sheets
         q.tube(f.dehors(*coin),(k*a,k*b,.58*k),.013,'Fonte',n=3)
     for u,v in ((3.4,0.),(-3.3,0.),(-.5,.78),(-.5,-.78),(.1,.78),(.1,-.78)):   # stays and shrouds
         q.tube((.75*k,0,6.3*k),(k*u,k*v,(.95 if u > 3 else .6)*k),.011,'Fonte',n=3)
+        if abs(u)>3.:
+            for j in range(7):
+                a = (j+.55)/7.6
+                x,z = k*(.75*(1-a)+u*a),k*(6.3*(1-a)+(.95 if u>3 else .6)*a)
+                lathe(q,x,0,[(z-.115,.03),(z-.067,.067),(z-.019,.042),(z+.017,.015)],'Verre de lanterne',6)
     # The rudder: a broad blade far behind the stern on a long tiller.
     polygon(q,[(k*u,k*z) for u,z in ((-6.5,-.3),(-3.96,-.3),(-3.96,.72),(-4.5,.7),(-6.6,.16))],-.035,.07,'Bois brun')
     q.tube((-4.6*k,0,.76*k),(-1.7*k,.12,1.02*k),.045,'Bois',.028,6)
@@ -1390,6 +1430,7 @@ lathe(barge,.62,-.2,[(1.62,.03),(1.68,.075),(1.82,.075),(1.88,.02)],'Verre de la
 barge.tube((.75,0,1.92),(.62,-.2,1.9),.012,'Fonte',n=3)
 p.draw('Gabare',0,0,0)
 feu('Gabare • lanterne',xyz(*barge.point(-.5,-.5,1.7)),44.,.12,'ffc47c')   # it lights the sail from the deck
+feu('Gabare • blason',xyz(*barge.point(.27,1.32,2.24)),23.,.28,'ffe1aa',xyz(*barge.point(1.5,.81,3.99)))
 x, d, z = barge.point(.75,0,6.55)
 flamme = tricolour('Girouette',x,d,z+.1,1.5,('c9483a','d8604a'),2.75)
 for v in flamme.data.vertices:                            # the cloth is cut to a long pennant
@@ -1640,6 +1681,8 @@ def montgolfiere(name, u, top, r, tons):
             b.tube((.15*r*i,.15*r*j,-.5*r),(.14*r*i,.14*r*j,.05*r),.014*r,'Fonte',n=3)
     lathe(b,0,0,[(-.3*r,.02*r),(-.2*r,.06*r),(.0,.01*r)],'Verre de lanterne',6)
     bd.put(b,name,x,d,z,.2,haze=.1,paint=True)
+    # A short burst of burner light through the lower part of the envelope.
+    feu(name+' • brûleur',xyz(x,d-.91*r,z-.13*r),35.*r*r,.19*r,'ff8c39',xyz(x,d-.62*r,z+.93*r))
 
 
 montgolfiere('Montgolfière',.55,.3765,.62,('c9483a','f6ead0','c9483a','e6a63c'))

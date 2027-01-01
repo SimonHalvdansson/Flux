@@ -15,6 +15,7 @@ sc['orbit_target'] = tuple(xyz(0.,0.,target))
 
 import backdrop as bd  # reads the camera above
 from civic import lathe, polygon, rings, strollers
+from dutch_gables import gabled_roof, gevel, spiegel
 from hillside import TreeSpan, color, foliage
 
 paint, water_level = Random(1994), -.7
@@ -46,6 +47,12 @@ for name,tone,rough,metal in (
 # Glass of trains, buses and boats: dark by day, lit from inside after sunset.
 surface('Lichtraam','3f4b55',.25,glow=.34)
 material('Lichtraam').node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = (1.,.6,.27,1.)
+for name,tint,glow in (('Museumblauw','1974cd',.87),('IJsblauw','5ce6ee',1.26),
+                       ('Meloen','ff6758',.82),('Robijn','cb2355',.48),('Torenrand','ffc260',1.45)):
+    surface(name,tint,.39,.13,glow=glow)
+surface('Kalksteen','d9c7ad',.68,texture=('9a9080',(6.,5.,2.5),.02))
+surface('Kajuit','37495b',.26,glow=1.05)
+material('Kajuit').node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = color('ffca7c')
 daken = ('Pannen','Pannen donker','Pannen licht','Pannen zwart','Leien','Pannen','Pannen zwart')
 muren = ('Baksteen','Wit','Baksteen donker','Baksteen licht','Crème','Baksteen','Lichtgrijs','Baksteen donker','Zandgeel')
 ruiten = ('cool','smoke','honey','cool','curtain','cool','amber','smoke','cool','honey','cool','amber')
@@ -146,7 +153,9 @@ ramp.elements[0].color, ramp.elements[1].color = color('24403f'), color('5f8478'
 
 def golf(i, j):
     x = -34.5+i*.3
-    lo, hi = zuid(x)-.4, (18.4 if A0 < x < A1 else noord(x))+.4
+    # Leave a column of waves inside each wall of the A. Rounding this
+    # narrow arm inwards exposed a sliver of sky behind the moored tjalken.
+    lo, hi = zuid(x)-.4, (18.8 if A0-.31 < x < A1+.31 else noord(x))+.4
     d = lo+(hi-lo)*j/52
     t = sin(.9*x+.5*d)+.5*sin(.3*x-1.1*d)
     h = .01*cos(1.9*x-.7*d+t)+.005*sin(4.1*x+1.3*d+.6*t)+.003*sin(2.3*x-6.2*d)
@@ -172,6 +181,7 @@ for xs in oevers:
 bank_wall(p,zuidkant,zuid,water_level-.4,0.,'Kaaimuur',-1)
 p.face([(A0,18.8,-1.1),(A0,noord(A0),-1.1),(A0,noord(A0),0.),(A0,18.8,0.)][::-1],'Kaaimuur')
 p.face([(A1,18.8,-1.1),(A1,noord(A1),-1.1),(A1,noord(A1),0.),(A1,18.8,0.)],'Kaaimuur')
+p.face([(A0,18.8,-1.1),(A1,18.8,-1.1),(A1,18.8,0.),(A0,18.8,0.)],'Kaaimuur')
 p.draw('Kaaimuren',0,0,0)
 
 
@@ -220,38 +230,6 @@ def schilddak(q, w, l, h, rise, dak, over=.07):
     voet = [(-a,-b),(a,-b),(a,b),(-a,b)]
     rings(q,[[(u,v,h-.05) for u,v in voet],[(u,v,h) for u,v in voet],
              [(s*e,t*f,h+rise) for s,t in ((-1,-1),(1,-1),(1,1),(-1,1))]],dak)
-
-
-def spiegel(rechts):
-    """Close the right half of a gable, given from the foot to the top, into a full outline."""
-    return [(-rechts[0][0],rechts[0][1]),*rechts,*((-u,h) for u,h in rechts[:0:-1])]
-
-
-def gevel(q, soort, w, z, rise, y, dik, muur, dek):
-    """The gables of the north: stepped, bell, neck and spout. y is the front, z the eaves."""
-    a = w/2
-    if soort == 'trap':
-        n = 5 if w > 1.7 else 4
-        s = a/n
-        polygon(q,spiegel([(a-s*k,z+rise*(k+t)/n+(.06 if t else .06*(k > 0))) for k in range(n) for t in (0,1)]),y,dik,muur)
-        for k in range(n):
-            for t in (-1,1) if k < n-1 else (0,):
-                q.block(t*(a-s*(k+.5)),y+dik/2,z+rise*(k+1)/n+.08,(s if t else 2*s)+.05,dik+.06,.04,dek)
-        return
-    if soort == 'klok':
-        r = [(a,z),(a,z+.1*rise),(.9*a,z+.2*rise),(.7*a,z+.34*rise),(.52*a,z+.55*rise),(.42*a,z+.8*rise),(.42*a,z+.92*rise),(.2*a,z+1.06*rise)]
-    elif soort == 'hals':
-        r = [(a,z),(a,z+.08*rise),(.44*a,z+.1*rise),(.42*a,z+.98*rise),(.3*a,z+1.1*rise),(.04,z+1.2*rise)]
-        for t in (-1,1):
-            q.face([(t*.98*a,y-.012,z+.09*rise),(t*.44*a,y-.012,z+.09*rise),(t*.44*a,y-.012,z+.66*rise),(t*.56*a,y-.012,z+.4*rise),
-                    (t*.78*a,y-.012,z+.22*rise)][::-t],dek)
-    else:
-        r = [(a,z),(a,z+.1*rise),(.2*a,z+.9*rise),(.2*a,z+1.12*rise)]
-    polygon(q,spiegel(r),y,dik,muur)
-    for (u,h),(U,H) in zip(r[1:],r[2:]):
-        for t in (-1,1):
-            q.tube((t*u,y,h),(t*U,y,H),.03,dek,n=4)
-    q.block(0,y+dik/2,r[-1][1],2*r[-1][0]+.08,dik+.06,.045,dek)
 
 
 def kapel(q, u, v0, t, h, k, w, f, muur, dak):
@@ -317,9 +295,7 @@ def huis(p, x, d, z, w, l, h, lagen, muur, dak, turn=0., stijl='trap', rise=None
     if stijl in ('trap','klok','hals','tuit'):
         rise = rise or .72*w
         k = 0.
-        zadel(q,0,.06,w,l-.24,h,rise,dak,None,.05)
-        for y in (-b,b-.16):
-            gevel(q,stijl,w,h,rise,y,.16,muur,lijst)
+        gabled_roof(q,stijl,w,l,h,rise,dak,muur,lijst,over=.05,step_width=1.7)
         for u,v in ((-.18*w,.12),(.18*w,.12),(0,.5)) if stijl != 'hals' else ((0,.14),(0,.56)):
             raam(q,u,-b,h+v*rise,.24*s,.4*s,lijst,fijn)
         top = h+.4*rise
@@ -421,6 +397,9 @@ for u,v,k in ((-.8,.4,.5),(.5,-.3,.7),(1.,.6,.4)):
 for t in (-1,1):
     g.block(0,t*(TL/2-.03),TH+.05,TW+.08,.12,.14,'Goud licht')
     g.block(t*(TW/2-.03),0,TH+.05,.12,TL-.16,.14,'Goud licht')
+    g.block(t*(TW/2-.024),-TL/2-.013,TH/2,.056,.074,TH,'Goud licht')
+    g.block(t*(TW/2-.104),-TL/2-.056,TH/2,.024,.014,TH-.15,'Torenrand')
+g.block(0,-TL/2-.061,TH-.09,TW-.17,.03,.027,'Torenrand')
 # The framed portal lines up with the footbridge.
 f = om(p,0.,-1.25)
 f.block(0,0,1.08,1.84,.5,2.16,'Goud diep')
@@ -430,9 +409,17 @@ for i in range(11):
             continue
         u, z = (i-5)*.166, .083+j*.166
         f.face([(u-.076,-.262,z-.076),(u+.076,-.262,z-.076),(u+.076,-.262,z+.076),(u-.076,-.262,z+.076)],paint.choice(mozaiek))
-f.face([(-.58,-.262,.02),(.58,-.262,.02),(.58,-.262,1.64),(-.58,-.262,1.64)],'amber')
+f.face([(-.58,-.27,.02),(.58,-.27,.02),(.58,-.27,1.64),(-.58,-.27,1.64)],'Lichtraam')
 for u in (-.29,0.,.29):
-    f.block(u,-.27,.83,.025,.02,1.62,'Lijn')
+    f.block(u,-.285,.83,.025,.02,1.62,'Lijn')
+for s in (-1,1):
+    f.block(s*.587,-.311,.82,.033,.14,1.64,'IJsblauw')
+    f.block(s*.915,-.26,1.072,.048,.066,2.18,'Robijn')
+    f.block(s*.121,-.341,.412,.022,.057,.187,'Goud')
+f.block(0,-.373,.947,1.37,.38,.057,'Museumblauw')
+f.block(0,-.568,.943,1.32,.018,.022,'IJsblauw')
+for z in (1.306,1.616):
+    f.block(0,-.294,z,1.158,.038,.027,'Lijn')
 for s,kleuren,kern in ((-1,('Turkoois','Turkoois licht','Turkoois'),'6fae9f'),(1,('Roze','Roze licht','Roze'),'c98590')):
     b = om(p,s*(TW/2+.71),.1)
     bekleed(b,1.4,2.3,0.,2.7,kern,kleuren,(.35,.45))
@@ -448,8 +435,25 @@ def taps(q, w, l, w1, l1, z0, z1, m):
     rings(q,[[(s*a/2,t*b/2,z) for s,t in ((-1,-1),(1,-1),(1,1),(-1,1))] for a,b,z in ((w,l,z0),(w1,l1,z1))],m)
 
 
+def leeuw(q,side):
+    """Pair of carved lions on the corner piers of the brick pavilion."""
+    r = Plot(q,side*1.69,-2.03,1.965,side*.17)
+    r.block(0,0,.046,.474,.506,.092,'Kalksteen')
+    lathe(r,0,.072,[(.077,.131),(.168,.191),(.319,.102),(.442,.125),(.474,.085)],'Kalksteen',8)
+    for s in (-1,1):
+        lathe(r,s*.132,.044,[(.092,.071),(.203,.098),(.286,.051)],'Kalksteen',7)
+        r.tube((.088*s,-.044,.354),(.102*s,-.137,.114),.055,'Kalksteen',.035,6)
+        r.block(.104*s,-.161,.127,.114,.137,.075,'Kalksteen')
+    lathe(r,0,-.062,[(.339,.088),(.452,.174),(.573,.181),(.642,.113),(.683,.051)],'Kalksteen',9)
+    for s in (-1,1):
+        r.vertical(s*.107,-.112,.589,.683,.049,'Kalksteen',.028,6)
+        r.tube((.063*s,-.202,.558),(.063*s,-.231,.556),.018,'Eik',n=6)
+    lathe(r,0,-.201,[(.434,.051),(.489,.092),(.552,.047)],'Kalksteen',7)
+
+
 taps(q,3.62,4.3,3.34,4.,-.2,1.75,'Groninger rood')
 for s in (-1,1):
+    leeuw(q,s)
     for t in (-1,1):
         r = Plot(q,s*1.69,t*2.03)
         taps(r,.52,.52,.42,.42,-.2,1.9,'Groninger rood')
@@ -501,6 +505,9 @@ platen = ((((-1.95,-2.,0),(-.3,-2.35,0),(-.1,-2.6,1.95),(-2.2,-2.25,1.4)),'Staal
           (((1.3,-2.95,.6),(2.75,-2.55,.75),(2.95,-2.35,1.75),(1.55,-2.85,1.5)),'Staal blauw'))
 for pts,m in platen:
     plaat(s,pts,.07,m,'Staal grijs')
+    # Dark joints give the overlapping steel sheets their depth in full sun.
+    for a,b in zip(pts,pts[1:]):
+        s.tube(a,b,.024,'Lijn',n=5)
     # The architects' scribbles were cut out along the lines of the enlarged sketch.
     a, b, c, e = pts
     for i in range(4):
@@ -540,6 +547,28 @@ def loopbrug():
         for s in (-1,1):
             x, d, _ = q.point(s*.86,(i+.5)/4*L)
             lantaarn(p,x,d,.02,.95,1.4 if s < 0 else 0.)
+    # The large blue entrance arch on the station bank. Recess the turquoise
+    # lining behind the blue reveal so the two bands separate in free orbit.
+    for s in (-1,1):
+        q.block(s,0,.714,.18,.244,1.42,'Museumblauw')
+        q.block(s*.894,.012,.714,.043,.132,1.432,'IJsblauw')
+        q.block(s,0,.122,.281,.336,.216,'Lichtgrijs')
+    arc = [(cos(j*pi/22),1.416+.637*sin(j*pi/22)) for j in range(23)]
+    for a,b in zip(arc,arc[1:]):
+        q.tube((a[0],0,a[1]),(b[0],0,b[1]),.11,'Museumblauw',n=8)
+        q.tube((.894*a[0],.012,.852*a[1]+.21),(.894*b[0],.012,.852*b[1]+.21),
+               .026,'IJsblauw',n=6)
+    # A miniature of the island plan turned on its side, with a seat facing
+    # the bridge and the round pavilion at its head.
+    f = Plot(q,-.707,.51*L,.04,.35)
+    f.block(0,0,.072,.349,.511,.144,'Staal grijs')
+    for s in (-1,1):
+        f.tube((s*.14,0,.13),(s*.058,0,.431),.056,'Robijn',.04,5)
+    f.block(.05,0,.226,.49,.272,.043,'IJsblauw')
+    f.block(0,0,.559,.14,.107,.426,'Goud licht')
+    f.block(0,0,.717,.534,.12,.068,'Museumblauw')
+    f.tube((0,-.083,.932),(0,.054,.932),.151,'Meloen',n=14)
+    f.tube((0,-.101,.932),(0,-.081,.932),.085,'Zeegroen',n=12)
     p.draw('Museumbrug',0,0,0)
     return q, L
 
@@ -976,6 +1005,7 @@ lens = bd.Lens()
 grond = lens.recede(16.,0.,178.,.4065)
 town = bd.City('Binnenstad',1040,near=16.,far=72.,top=.44,level=0.,turn=.24,shrink=.42,start=6.,storey=.54,pitch=.4,street=.52,
                cell=(8.4,7.),haze=(.03,.2))
+town.lamp_radius = .031
 polder = bd.plain('Ommeland',1469,near=30.,far=178.,top=.4065,turn=.5,shrink=.3,cell=(3.6,10.),haze=(.04,.28),fill=False)
 town.base, polder.base = lambda d: grond(d)-.03, lambda d: grond(d)-.06
 polder.street, polder.warp = .17, .06
@@ -1312,11 +1342,19 @@ def rondvaart(p, x, d, a, L=3.8):
         return [(u*L*m,-.125*L*w*k,z) for u,w in vorm]+[(u*L*m,.125*L*w*k,z) for u,w in vorm[::-1]]
     rings(q,[ring(.8,-.12),ring(.98,.08),ring(1.,.22)],'Scheepsblauw',False)
     rings(q,[ring(1.,.22),ring(1.04,.24),ring(1.04,.29),ring(.9,.29)],'Wit')
-    rings(q,[ring(.86,.28,.8),ring(.84,.48,.78),ring(.6,.6,.72)],'Lichtraam')
-    rings(q,[ring(.62,.6,.74),ring(.6,.64,.72)],'Wit')
-    for i in range(7):
+    rings(q,[ring(.86,.28,.8),ring(.84,.48,.78),ring(.6,.6,.72)],'Kajuit')
+    rings(q,[ring(.62,.6,.74),ring(.6,.64,.72)],'Brugblauw')
+    q.block(-.102*L,0,.644,.485*L,.423,.024,'cool')
+    for i in range(8):
+        u = (-.333+.066*i)*L
+        q.block(u,0,.671,.022,.476,.034,'Wit')
         for s in (-1,1):
-            q.block((-.34+.1*i)*L,s*.104*L,.39,.02,.02,.24,'Wit')
+            q.tube((u,s*.11*L,.28),(u,s*.109*L,.465),.022,'Eik',n=4)
+            q.tube((u,s*.109*L,.465),(u,s*.078*L,.612),.022,'Eik',n=4)
+            if i%3 == 0:
+                q.vertical(u,s*.132*L,.046,.285,.047,'Robijn',.054,n=6)
+    q.vertical(.29*L,0,.492,.795,.018,'Gietijzer',n=6)
+    q.vertical(.29*L,0,.772,.849,.041,'Torenrand',n=6)
 
 
 p = city_parts()
@@ -1579,6 +1617,13 @@ for (x,d,z),k in lichten:
     # The lantern glass shows in the water, not the light source inside it.
     lamp('Groningen • licht',xyz(x,d,z),32.*k,.1,'ffc47c').visible_glossy = False
 # The museum's own lights: the tower stands in gold above the water, the pavilions glow beside it.
+lamp('Museum • koper',xyz(*eiland(-.61,-2.74),9.46),147.,2.69,'ffd897',
+     xyz(*eiland(.48,-1.1),6.47)).visible_glossy = False
+for side in (-1,1):
+    lamp('Museum • leeuw',xyz(*eiland(-6.2+side*1.68,-3.48),1.2),16.,.42,'e5e3ff',
+         xyz(*eiland(-6.2+side*1.68,-2.11),2.31)).visible_glossy = False
+lamp('Museum • oost',xyz(*eiland(6.31,-4.21),1.46),51.,1.3,'7ec8ff',
+     xyz(*eiland(5.81,-1.74),2.97)).visible_glossy = False
 for u,v,watt,maat,naar in ((-2.9,-4.7,230.,.5,(-.5,-1.1,6.4)),(2.9,-4.7,230.,.5,(.5,-1.1,7.8)),(3.9,1.9,60.,.4,(1.7,.4,6.)),(-4.3,-3.8,56.,.5,(-6.1,-1.6,2.9)),
                          (4.,-4.2,64.,.5,(5.8,-2.,3.2)),(-3.75,2.,34.,.4,(-4.1,4.4,3.4))):
     lamp('Museum • schijnwerper',xyz(*eiland(u,v),.25),watt,maat,'ffd08a',xyz(*eiland(*naar[:2]),naar[2]))

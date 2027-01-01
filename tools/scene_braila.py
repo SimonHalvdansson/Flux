@@ -5,7 +5,7 @@ right, away to the tower on the far bank, left. The bridge, the ships and both s
 towers of 192 m, spans of 490, 1,120 and 365 m. Only the depth behind them is pressed together. True order from left to right: Jijila
 100 degrees, the Măcin mountains 126, the main span 130, Smârdan 160. Jijila and Smârdan have moved in to the edges of the frame, and the
 granite ridge is drawn half as high again. West and the evening sun are on the right. The side arm, the fishermen's yard and the
-herds in front are typical of this river but invented. Drawn without photographs: cross beams, colours and lamps are assumptions.
+herds in front are typical of this river but invented. The cross beams, colours and lighting are an interpretation.
 """
 from math import atan2, cos, hypot, pi, radians, sin, sqrt, tau
 from random import Random
@@ -117,10 +117,12 @@ for name,tone,shade in (
         ('Var albastru','4f86b5','3a6c98'), ('Lemn','a07c55','6f5337'), ('Lemn vechi','8f8474','655b4e'), ('Smoală','2b2826','191716'), ('Nisip','dcc694','b9a06c'),
         ('Pânză','efe6d0','cbbfa2'), ('Fân','cfae5c','a07f38')):
     surface(name,tone,.8,texture=(shade,(2.4,2.6,3.),.012))
-for name,tone,rough,metal in (('Cablu','dfe2e2',.45,.15), ('Fier','3a4045',.5,.3), ('Alb','f4f2ea',.45,.02), ('Roșu','c23c2e',.5,0.), ('Verde','3d7f5b',.5,0.), ('Albastru','2f6596',.5,0.),
+for name,tone,rough,metal in (('Fier','3a4045',.5,.3), ('Alb','f4f2ea',.45,.02), ('Roșu','c23c2e',.5,0.), ('Verde','3d7f5b',.5,0.), ('Albastru','2f6596',.5,0.),
                               ('Negru','23262a',.5,.05), ('Rugină','8d4a34',.6,.1), ('Cauciuc','26282b',.8,0.)):
     surface(name,tone,rough,metal)
 city_bond(surface('Stuf acoperiș','bd9d60',.9,texture=('7f6438',(1.4,1.6,7.),.03)),course=.13)
+surface('Oțel vopsit','486279',.32,.24,texture=('24394a',(3.,1.,7.),.008))
+surface('Muchie','f4eddb',.63,texture=('c1b8aa',(2.,3.,6.),.012))
 
 
 def lumina(name, tone, stins=None, **putere):
@@ -134,6 +136,9 @@ def lumina(name, tone, stins=None, **putere):
 
 lumina('Fereastră','ffbc6c','56616a',day=.02,evening=.45,dusk=1.1,night=1.2,dawn=.5)
 lumina('Lampă pod','ffe2b0','e9e6da',day=0.,evening=1.,dusk=4.,night=5.5,dawn=1.)
+# Cool reflected skylight on the steel jacket, warm pools along the deck.
+lumina('Cablu','b7d5ea','647983',day=0.,evening=.008,dusk=.089,night=.089,dawn=.009)
+lumina('Piesă de prindere','ffe2bc','374456',day=0.,evening=.02,dusk=.24,night=.33,dawn=.026)
 lumina('Far','fff0cf','f4efe2',day=.1,evening=1.4,dusk=3.,night=3.6,dawn=1.)
 lumina('Stop','ff4a30','a83a30',day=.05,evening=.8,dusk=2.,night=2.6,dawn=.8)
 lumina('Baliză','ff3524','b8382c',day=.2,evening=2.,dusk=5.,night=7.,dawn=2.)
@@ -259,9 +264,9 @@ def lunca_material(name, haze=None):
     g = bd._Graph(surface(name,'8a9c52',.9))
     nisip, ud, uscat, drum = (g.node('Attribute',attribute_name=k).outputs['Fac'] for k in ('Nisip','Ud','Uscat','Drum'))
     part = lambda grain, low, high, a=0., b=1.: g.node('MapRange',grain,low,high,a,b).outputs[0]
-    verde = g.blend(part(g.noise(.9,4.),.34,.68),color('5d7f38'),color('8aa44e'))
-    verde = g.blend(g.math('MULTIPLY',part(g.noise(.42,3.),.46,.7),uscat),verde,color('c3ae62'))
-    verde = g.blend(part(g.noise(7.5,3.),.5,.75,0.,.34),verde,color('4c6630'))
+    verde = g.blend(part(g.noise(.9,4.),.32,.63),color('486829'),color('98af5b'))
+    verde = g.blend(g.math('MULTIPLY',part(g.noise(.42,3.),.48,.68),uscat),verde,color('d4b465'))
+    verde = g.blend(part(g.noise(7.5,3.),.5,.75,0.,.44),verde,color('425725'))
     bare = g.blend(part(g.noise(2.6,4.),.35,.68),color('d9c38d'),color('efddaa'))
     bare = g.blend(ud,bare,color('8f7c56'))
     edge = part(g.math('MULTIPLY_ADD',g.noise(2.8,5.),.7,g.math('SUBTRACT',nisip,.35)),.42,.58)
@@ -331,8 +336,8 @@ def spuma(x, d):
     for a,b,curs,L,B,tare in NAVE.values():
         p, q = (e-a)*cos(curs)+(y-b)*sin(curs), np.abs((y-b)*cos(curs)-(e-a)*sin(curs))
         r, t = np.maximum(-(p+L/2-4.),0.), np.maximum(L/2+4.-p,0.)
-        dara = np.exp(-(q/(.42*B+.045*r))**2)*np.exp(-r/(24.+8.*B))*(p < -L/2+6.)
-        arm = .62*np.exp(-((q-.5*B-.3*t)/(4.+.03*t))**2)*np.exp(-t/(12.+8.*B))*(p < L/2+6.)
+        dara = np.exp(-(q/(.48*B+.075*r))**2)*np.exp(-r/(32.+8.*B))*(p < -L/2+6.)
+        arm = .83*np.exp(-((q-.5*B-.29*t)/(5.+.037*t))**2)*np.exp(-t/(16.+8.*B))*(p < L/2+6.)
         out = np.maximum(out,tare*np.maximum(.95*dara,np.maximum(arm,.4*np.exp(-((q-.5*B)/4.)**2)*(np.abs(p) < L/2))))
     return out
 
@@ -353,10 +358,11 @@ u = x*scara(d)
 licht = lambda loc: np.exp(-((u-loc)/(.75+.03*np.maximum(0.,-d)))**2)*np.clip((d+80.)/40.,0.,1.)
 semne(ob,Mic=np.clip(.75*np.exp(pe_apa(x,d)/.7),0.,.8),Spuma=np.where(d > -14.,spuma(x,d),0.),Apus=licht(3.3),Rasarit=licht(-3.3))
 g = bd._Graph(material('Fjord'))
-g.nt.nodes['Bump'].inputs['Distance'].default_value = .024
-g.bs.inputs['Roughness'].default_value = .09
+g.nt.nodes['Bump'].inputs['Distance'].default_value = .037
+g.bs.inputs['Roughness'].default_value = .12
+g.bs.inputs['Metallic'].default_value = .38
 ramp = g.bs.inputs['Base Color'].links[0].from_node.color_ramp
-ramp.elements[0].color, ramp.elements[1].color = color('3a5148'), color('7f9a8c')
+ramp.elements[0].color, ramp.elements[1].color = color('133b42'), color('45786e')
 semn = lambda k: g.node('Attribute',attribute_name=k).outputs['Fac']
 grain = lambda size, low, high: g.node('MapRange',g.noise(1.,2.6,size),low,high).outputs[0]
 g.set(g.bs.inputs['Base Color'],g.blend(semn('Mic'),g.bs.inputs['Base Color'].links[0].from_socket,color('a99b6c')))
@@ -365,7 +371,7 @@ cale = g.math('ADD',g.math('MULTIPLY',semn('Apus'),g.daily(dict(day=0.,evening=.
 g.set(g.bs.inputs['Emission Strength'],g.math('MULTIPLY',cale,grain((1.4,4.,1.),.52,.7)))
 g.bs.inputs['Emission Color'].default_value = color('ffc98a')
 foam = g.node('BsdfDiffuse',color('eef6f5'))
-g.nt.links.new(g.node('MixShader',g.math('MULTIPLY',semn('Spuma'),grain((4.2,4.2,1.),.24,.62)),g.bs.outputs[0],foam.outputs[0]).outputs[0],
+g.nt.links.new(g.node('MixShader',g.math('MULTIPLY',semn('Spuma'),grain((5.2,4.2,1.),.19,.61)),g.bs.outputs[0],foam.outputs[0]).outputs[0],
                g.nt.nodes['Material Output'].inputs['Surface'])
 bd._fade(material('Fjord'),(0.,0.,48.,.2),.15)
 
@@ -403,7 +409,11 @@ def turn(q, s):
     """A portal of concrete: two legs that lean towards each other and three beams."""
     ax = lambda w: 22.-7.4*(w-4.)/186.                          # distance of a leg from the middle of the road
     talpa = [(-31.,-9.),(-27.,-13.),(27.,-13.),(31.,-9.),(31.,9.),(27.,13.),(-27.,13.),(-31.,9.)]
-    rings(q,[[(s+a*b,v*b,w) for v,a in talpa[::-1]] for b,w in ((1.05,-6.),(1.05,3.),(1.,4.5),(1.,7.),(.94,8.5))],'Beton')
+    def soclu(rows,m):
+        rings(q,[[(s+a*b,v*b,w) for v,a in talpa[::-1]] for b,w in rows],m)
+    soclu(((1.08,-6.),(1.08,3.),(1.04,4.5)),'Beton umed')
+    soclu(((1.,4.44),(1.,7.),(.94,8.5)),'Beton')
+    soclu(((1.014,6.8),(1.014,7.6)),'Muchie')
     for e in (-1,1):
         rows = []
         for i in range(13):
@@ -412,12 +422,29 @@ def turn(q, s):
             c = e*ax(w)
             rows.append([(s+x,c+y,w) for x,y in ((-a,-b+k),(-a+k,-b),(a-k,-b),(a,-b+k),(a,b-k),(a-k,b),(-a+k,b),(-a,b-k))])
         rings(q,rows,'Beton')
+        # Recessed construction joints and a bright arris facing the river.
+        for z in (12.,41.5,78.,105.,146.,171.):
+            t=(z-8.)/177.6
+            a,b=5.2-1.1*t,4.6-t
+            q.block(s,e*ax(z),z,2*a+.16,2*b+.16,.59,'Beton umed')
+        for side in (-1,1):
+            q.face([(s+side*(5.2-1.1*t+.1),e*ax(w)+side*v,w)
+                    for t,w,v in ((0.,8.5,-3.),(0.,8.5,-1.3),(1.,185.6,-1.3),(1.,185.6,-2.46))],'Muchie')
         q.block(s,e*ax(186.),186.5,11.,9.4,2.4,'Beton')
-        q.block(s,e*ax(186.),188.9,7.,4.4,2.6,'Tablier')
-        q.block(s,e*ax(186.),191.3,1.8,1.8,2.2,'Baliză')
+        q.block(s,e*ax(186.),187.84,11.7,10.1,.59,'Muchie')
+        q.block(s,e*ax(186.),188.9,7.2,5.3,2.6,'Oțel vopsit')
+        q.block(s,e*ax(186.),191.3,2.4,2.4,2.2,'Baliză')
     for w,h,l in ((36.4,7.,7.6),(110.,6.4,6.8),(176.,8.,6.8)):
         v = ax(w)
         q.block(s,0,w,l,2*v-6.,h,'Beton')
+        q.block(s,0,w+h*.5,l+.4,2*v-5.,.76,'Muchie')
+        q.block(s,0,w-h*.5,l+.2,2*v-5.,.53,'Beton umed')
+        for e in (-1,1):
+            # Haunches below the beams leave the middle of the portal open.
+            tip=e*(v-2.)
+            z=w-h*.5
+            loft(q,[[(s+x,tip-y*e,z-hh) for y,hh in ((0.,-.09),(6.,-.09),(0.,6.3))[::e]]
+                    for x in (-.43*l,.43*l)],'Beton')
 
 
 def pod():
@@ -425,7 +452,10 @@ def pod():
     turn(q,0.)
     turn(q,MARE)
     ss = pasi(VEST-60.,EST+20.,20.)
-    grinda(q,ss,((-15.8,-1.),(-10.5,-3.9),(10.5,-3.9),(15.8,-1.),(14.4,0.),(-14.4,0.)),'Tablier')
+    grinda(q,ss,((-15.8,-1.),(-10.5,-4.3),(10.5,-4.3),(15.8,-1.),(14.4,0.),(-14.4,0.)),'Oțel vopsit')
+    for sign in (-1,1):
+        v=15.4*sign
+        grinda(q,ss,((v-.68,-1.15),(v+.68,-1.15),(v+.68,.41),(v-.68,.41)),'Tablier')
     for s0,s1 in zip(ss,ss[1:]):
         a, b = cale_z(s0)+.16, cale_z(s1)+.16
         q.face([(s0,-13.,a),(s1,-13.,b),(s1,13.,b),(s0,13.,a)],'Asfalt')
@@ -436,15 +466,20 @@ def pod():
             q.face([(s,v-.22,cale_z(s)+.32),(s+8.,v-.22,cale_z(s+8.)+.32),(s+8.,v+.22,cale_z(s+8.)+.32),(s,v+.22,cale_z(s)+.32)],'Alb')
     for v in (-14.6,14.6):
         for a,b in ((VEST,0.),(0.,MARE),(MARE,EST)):
+            # Two cable runs have to be legible against both the hills and
+            # sky at phone size. Enlarge the radius, retain the true sag.
+            radius=1.34 if v>0 else 1.16
             rows, k = [], pasi(a,b,24.)
             for i,s in enumerate(k):
                 e = (cablu_z(min(b,s+1.))-cablu_z(max(a,s-1.)))/(min(b,s+1.)-max(a,s-1.))
-                r = .85*sqrt(1+e*e)
-                rows.append([(s,v+.85*cos(tau*j/6),cablu_z(s)+r*sin(tau*j/6)) for j in range(6)])
+                r = radius*sqrt(1+e*e)
+                rows.append([(s,v+radius*cos(tau*j/8),cablu_z(s)+r*sin(tau*j/8)) for j in range(8)])
             loft(q,rows,'Cablu')
             for s in k[1:-1]:
                 if cablu_z(s)-cale_z(s) > 5.:
-                    q.tube((s,v,cale_z(s)),(s,v,cablu_z(s)),.26,'Cablu',n=3)
+                    q.tube((s,v,cale_z(s)),(s,v,cablu_z(s)),.47,'Cablu',n=5)
+                    q.block(s,v,cablu_z(s),1.48,2.84,3.11,'Piesă de prindere')
+                    q.block(s,v,cale_z(s)+.78,1.65,1.66,1.83,'Fier')
     # The far anchorage and the viaduct, which comes down on slim piers.
     for s,l in ((VEST-26.,52.),(EST+26.,52.)):
         q.block(s,0,10.,l,44.,22.,'Beton')
@@ -494,13 +529,13 @@ def trafic():
             s += r.choice((26.,34.,48.,70.,96.))
     q.draw('Trafic pe pod',0,0,0)
     q = Real(E1,Y1,CURS)
-    for i,s in enumerate(pasi(VEST+22.,CAP-24.,50.)):
+    for i,s in enumerate(pasi(VEST+22.,CAP-24.,37.)):
         v, z = (-14.,14.)[i%2], cale_z(s)
         if min(abs(s),abs(s-MARE)) < 9.:
             continue
         q.tube((s,v,z),(s,v,z+11.),.24,'Fier',.17,4)
         q.tube((s,v,z+11.),(s,.76*v,z+11.8),.16,'Fier',n=3)
-        q.block(s,.76*v,z+11.7,2.6,1.7,.5,'Lampă pod')
+        q.block(s,.76*v,z+11.7,2.95,2.14,.95,'Lampă pod')
     q.draw('Stâlpi de iluminat pe pod',0,0,0)
 
 
@@ -676,7 +711,7 @@ group('12  •  Munții Măcin')
 bd.hills('Podișul Niculițel',[(-31,.5),(-22,.95),(-17,.8),(-11,.55),(-4,.4),(5,.6),(12,.75),(20,.5),(31,.4)],d=212.,foot=CIMP,haze=.6)
 bd.mountains('Munții Măcin',[(-31,.2),(-20,.3),(-14,.55),(-10.5,1.05),(-8,1.35),(-6,1.2),(-3,1.5),(1.5,1.45),(3.4,1.75),(5.4,1.2),(8,.8),(12,.45),(18,.25),(31,.2)],d=190.,foot=CIMP,haze=.46,rugged=.6,treeline=.5,seed=5)
 bd.mountains('Culmea Pricopanului',[(-31,.1),(-15,.12),(-9.5,.35),(-7,.75),(-5.6,1.15),(-4.6,1.75),(-3.7,1.35),(-2.9,1.7),(-1.9,1.25),(-1.,2.05),(-.1,1.45),(.8,1.6),(1.9,1.),(3.,.85),(4.6,.45),(7,.2),(12,.1),(31,.1)],
-             d=164.,foot=CIMP,haze=.3,rugged=.9,treeline=.32,rock=('a08d88','7a6a70'),seed=9)
+             d=164.,foot=CIMP,haze=.46,rugged=.9,treeline=.32,rock=('a08d88','7a6a70'),seed=9)
 
 # --- On the river ---------------------------------------------------------------------------------------------------------
 
@@ -1809,6 +1844,20 @@ for i in range(46):
 planteaza((-7.9,-6.75,1.1,'w'),(-7.2,-6.9,1.4,'w'),(-6.6,-6.7,1.,'a'),(8.8,-3.55,1.05,'w'),(9.5,-3.75,1.4,'w'),(10.4,-3.6,1.2,'a'),(11.1,-3.95,1.5,'w'),(12.1,-3.8,1.3,'e'),(12.8,-4.2,1.5,'w'),(4.9,-4.25,.8,'w'),(4.35,-4.6,1.05,'w'),
           *((u,v,h,f) for u,v,h,f in ((14.3,-2.62,1.05,'w'),(15.1,-2.55,1.3,'a'),(15.9,-2.6,1.15,'w'),(17.4,-2.5,1.25,'w'),(18.2,-2.52,1.45,'a'),(19.1,-2.45,1.2,'w'),(20.8,-2.4,1.35,'w'),(21.7,-2.36,1.5,'a'),(22.6,-2.3,1.3,'w'),(24.1,-2.25,1.4,'w'))),
           *((13.6+1.06*i,-4.7-.155*i,1.9+.24*sin(2.6*i),'p') for i in range(10)))
+# A ragged edge of riparian woodland, with a clear channel between
+# the two groups. Keep the hulls and the foundations above the canopy.
+planteaza((-5.88,-6.77,1.29,'a'),(-5.42,-6.46,1.03,'w'),(-4.83,-6.71,1.41,'w'),
+          (-4.28,-6.33,1.32,'s'),(-3.6,-6.56,1.25,'a'),(-2.87,-6.77,1.67,'a'),
+          (-1.98,-6.22,.99,'w'),(-1.21,-5.88,.77,'w'),(-.77,-6.04,1.05,'s'),
+          (-.09,-5.64,.96,'w'),(.57,-5.69,1.18,'a'),(1.17,-5.72,.95,'s'),
+          (5.58,-4.76,1.21,'a'),(6.37,-4.41,.94,'w'),(6.95,-4.86,1.41,'e'),
+          (7.55,-4.46,1.17,'w'),(8.33,-4.03,1.3,'p'))
+for j in range(76):
+    u=soarta.choice([soarta.uniform(-7.4,1.38),soarta.uniform(4.64,7.85)])
+    v=float(np.interp(u,*zip(*APROAPE)))-soarta.uniform(.42,1.13)
+    x,d=loc(u,v)
+    if malul(x,d)>.4:
+        tufa(x,d,soarta.uniform(.13,.32),soarta.choice([SALCIE,ARIN,RACHITA]))
 gata('malul Dunării')
 planteaza((-10.9,-11.6,3.2,'s'),(-4.5,-9.5,1.7,'w'),(-5.3,-8.9,2.,'a'),(-6.1,-9.3,1.6,'w'),(-3.6,-8.5,1.3,'w'),(-7.1,-9.,1.8,'e'),(2.1,-7.9,1.3,'w'),(2.9,-7.4,1.7,'a'),(3.7,-7.9,1.9,'w'),(4.6,-7.2,1.6,'w'),(5.5,-7.7,1.9,'e'),(1.5,-8.7,1.1,'w'),(6.3,-7.1,1.3,'a'),
           (-20.2,-10.8,3.,'e'),(-21.6,-11.2,3.3,'w'),(-23.3,-11.,3.2,'a'),(-18.6,-10.9,2.3,'w'),(-15.6,-10.3,2.2,'w'),(-14.4,-10.,2.5,'a'),(-13.4,-10.4,1.9,'w'),
@@ -1979,8 +2028,10 @@ for e,y,k,k1 in ((E1,Y1,1.,1.),(E2,Y2,.42,1.6)):
             lumineaza('Turn',q.punct(u,s*32.,9.),150.*k,.35,'ffe3b8',q.punct(0,s*17.,92.))
         lumineaza('Turn',q.punct(-30.*k1,s*30.,60.),46.*k,.3,'ffe3b8',q.punct(0,s*14.,176.))
 q = Real(E1,Y1,CURS)
-for s in (-440.,-330.,-220.,-110.,-20.,90.,220.,370.,540.):
-    lumineaza('Pod',q.punct(s,-6.,cale_z(s)+12.),24.,.08,'ffd9a0')
+for i,s in enumerate(pasi(VEST+22.,CAP-24.,37.)):
+    if i%2==0 and min(abs(s),abs(s-MARE)) >= 9.:
+        lumineaza('Pod',q.punct(s,-10.6,cale_z(s)+11.),15.*(1.-.55*neted(s/MARE)),.09,
+                  'ffbf78',q.punct(s,0.,cale_z(s)))
 for name,h,putere in (('convoi',11.,7.),('croaziera',15.,9.),('bac',10.,8.)):
     e, y = NAVE[name][:2]
     lumineaza('Vase',real(e,y-9.,h),putere,.08,'ffcf90')

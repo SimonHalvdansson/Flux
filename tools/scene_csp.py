@@ -8,7 +8,7 @@ datum = -.9
 
 # A high, long lens opens up the concentric service roads and keeps the
 # foreground mirrors at the same scale as the far side of the field.
-distance, elevation, aim = (223.,16.4,2.48) if 'wide' in args else (258.,16.4,2.35)
+distance, elevation, aim = (205.,16.7,2.93) if 'wide' in args else (221.,16.7,3.17)
 camera_pitch = radians(elevation)
 eye = xyz(0,-distance*cos(camera_pitch),aim+distance*sin(camera_pitch))
 aim_camera(eye,elevation)
@@ -40,9 +40,9 @@ def timed_emitter(name, tone, phases):
 
 
 group('07  •  Albariza')
-clay=surface('Dry clay','c99456',.891,texture=('765238',(2.31,2.04,.96),.096))
+clay=surface('Dry clay','be8754',.891,texture=('64482f',(1.66,1.61,.96),.059))
 grain=next(n.color_ramp for n in clay.node_tree.nodes if n.type=='VALTORGB')
-grain.elements.new(.543).color=color('9f7249')
+grain.elements.new(.543).color=color('95653d')
 surface('Lime dust','e0c799',.73,texture=('b08a5e',(1.8,2,1),.039))
 surface('Limewash','f2dfba',.64,texture=('c7b193',(1.3,1.8,1.4),.012))
 surface('Tower concrete','ead2af',.73,texture=('b8a389',(3.2,3.2,.99),.011))
@@ -154,9 +154,9 @@ def dusty(m):
 
 
 group('07  •  Olive groves')
-soil_colors=['b97943','d9ac67','c08b51','9a783e','d0a471','9d7046']
+soil_colors=['b38845','d9ac67','bda852','8c873b','c99565','918045']
 parcels=Batch([dusty(surface('Dryland '+h,h,texture=('805336',(1.6,2,1),.027))) for h in soil_colors])
-orchard=Batch([dusty(surface('Arbequina '+h,h)) for h in ('5a5834','7e793d','414531','544635')])
+orchard=Batch([dusty(surface('Arbequina '+h,h)) for h in ('405538','707f42','304033','544635')])
 
 
 def olive(p,r):
@@ -242,7 +242,7 @@ rod(belfry+up*1.173,belfry+up*1.496,.183,'Pantile',.009,n=4)
 rod(belfry+up*1.43,belfry+up*1.612,.012,'Dull bronze',n=5)
 for i in range(21):
     p=slope(rand(4.04,11.84),rand(42.12,45.71))-up*.043
-    rod(p,p+up*rand(.31,.792),.083,'Arbequina 414531',.014,n=7)
+    rod(p,p+up*rand(.31,.792),.083,'Arbequina 304033',.014,n=7)
 
 receiver_height = 12.71
 receiver_z = datum + receiver_height
@@ -323,9 +323,7 @@ rod(foot+up*14.39,foot+up*14.446,.039,signal,n=8)
 
 # Switch rooms, insulated pipework and the thermal store.
 plant(-2.31,-1.78,.875,2.44,1.94,1.675,'Limewash',.023)
-plant(-2.31,-1.78,1.722,2.53,2.02,.104,'Concrete')
 plant(-2.31,-3.44,.457,2.52,1.41,.894,'Limewash')
-plant(-2.31,-3.44,.952,2.58,1.49,.111,'Concrete')
 plant(-4.028,-1.91,.478,.945,2.28,.944,'Limewash')
 plant(2.09,1.884,.489,3.09,1.571,.949,'Limewash')
 tanks=[(1.39,-1.59,2.61,.359),(2.21,-.97,1.78,.348),(2.57,-2.07,2.12,.311)]
@@ -382,12 +380,14 @@ for t in (-1.13,-1.54):
         plant(-2.92+i*.62,t,1.891,.418,.324,.246,'Steel')
         plant(-2.92+i*.62,t,2.034,.445,.347,.051,'Aluminium')
         plant(-2.92+i*.62,t-.165,1.871,.273,.063,.129,'Slate')
+# A single slab reaches down through the walls. Superimposing the finish
+# and a second concrete lid caused black roofs in the landscape painting.
 for x,y,z,w,l in [(-2.31,-1.78,1.791,2.53,2.02),(-2.31,-3.44,1.025,2.58,1.49),
                   (2.09,1.884,.962,3.15,1.635),(-4.028,-1.91,.959,1.014,2.371)]:
     for s in (-1,1):
         plant(x+s*w*.484,y,z,.084,l,.123,'Limewash')
         plant(x,y+s*l*.475,z,w,.081,.123,'Limewash')
-    plant(x,y,z-.058,w,l,.082,'Gate')
+    plant(x,y,z-.081,w,l,.132,'Tower concrete')
 
 
 def window(x,y,z,side=False):
@@ -475,7 +475,7 @@ def silver():
     geo=nt.nodes.new('ShaderNodeNewGeometry')
     cloud=nt.nodes.new('ShaderNodeTexNoise')
     cloud.inputs['Detail'].default_value=3.2
-    cloud.inputs['Scale'].default_value=.214
+    cloud.inputs['Scale'].default_value=.138
     cloud.inputs['Roughness'].default_value=.55
     offset=nt.nodes.new('ShaderNodeVectorMath')
     offset.operation='MULTIPLY_ADD'
@@ -488,10 +488,10 @@ def silver():
     u.position,v.position=.497,.612
     for f,phase in moments:
         shade,lit,amount={
-            'night':('2b437c','779ad8',.098),
+            'night':('293b73','7caff1',.131),
             'dawn':('93879b','ffb876',.52),
-            'day':('80afe2','fffff2',.921),
-            'evening':('535d78','ffbc86',.972),
+            'day':('3079c0','fffdeb',.931),
+            'evening':('354e7c','ffaf69',.957),
             'dusk':('605086','e57d66',.211)
         }[phase]
         key(u,'color',color(shade,amount),f)
@@ -501,7 +501,7 @@ def silver():
         key(bs.inputs['Roughness'],'default_value',.51 if phase=='night' else .24,f)
     nt.links.new(cloud.outputs['Fac'],ramp.inputs[0])
     nt.links.new(ramp.outputs[0],bs.inputs['Emission Color'])
-    bs.inputs['Emission Strength'].default_value=.72
+    bs.inputs['Emission Strength'].default_value=.84
     return m
 
 
@@ -541,17 +541,19 @@ def heliostat(x,d,w):
     # Four framed facets on one motorised yoke. Combine the distant panes.
     mount = pole+normal*(.072*w)
     square(mount,u,v,3)
-    aligned = d>5 and abs(x-9.61)<rand(-.281,2.6)
-    rim = d>0 and abs(x-9.61)<3.154+2.18*sin(31*x+d*3.88)
+    streak = 5.51+.164*d+.46*cos(.68*d)
+    aligned = d>5 and abs(x-streak)<rand(-.281,2.6)
+    rim = d>0 and abs(x-streak)<3.154+2.18*sin(31*x+d*3.88)
     glass = 1 if aligned else 5 if rim else 0
     if d<8:
-        n=normal*(.003*w)
+        # Leave room for vertex quantisation between the frame and the facets.
+        n=normal*(.011*w)
         for i in (-1,1):
             for j in (-1,1):
-                square(mount+n+u*.5*i+v*.5*j,u*.491,v*.489,glass)
+                square(mount+n+u*.5*i+v*.5*j,u*.488,v*.485,glass)
     else:
-        square(mount+normal*.004,u*.963,v*.942,glass)
-    if d < -36 and abs(x)<15:
+        square(mount+normal*(.011*w),u*.963,v*.942,glass)
+    if -59 < d < -34 and abs(x)<15:
         box(p+up*.035*w,(.275*w,.223*w,.093*w),'Concrete',w*.005,-yaw-.22)
         rod(p+up*.075*w,pole,.045*w,'Nickel',n=12)
         # Flanged reducer, azimuth drive and the tilting yoke.
@@ -573,26 +575,32 @@ def heliostat(x,d,w):
 group('07  •  Heliostat field')
 # Fixed pitch and uniform hardware across the full field. Leave radial
 # maintenance lanes between the groups of trackers.
-lanes = (-.29,1.35,2.62,4.56)
+lanes = (-.41,1.35,2.62,4.56)
 sun_bearing = xyz(.21,-.95,.24).normalized()
-ring_pitch = 2.79
-service_ring = 6.76+5.5*ring_pitch
+ring_pitch = 3.11
+rings = 20
+service_ring = 6.76+2.5*ring_pitch
+bay = .29
+outer_ring = 6.76+10.5*ring_pitch
+boundary = 6.76+(rings-.5)*ring_pitch
 
 
 def on_lane(x,d,width):
-    return (abs(sqrt(x*x+d*d)-service_ring)<width
+    radius = sqrt(x*x+d*d)
+    return (min(abs(radius-service_ring),abs(radius-outer_ring))<width
             or any(abs(x*cos(a)+d*sin(a))<width and x*sin(a)>d*cos(a) for a in lanes))
 
 
-mirror_width = .96
-for j in range(22):
+mirror_width = 1.234
+for j in range(rings):
     radius = 6.76+ring_pitch*j
-    count = round(2*pi*radius/(mirror_width*1.44))
+    count = round(2*pi*radius/(mirror_width*1.34))
     for i in range(count):
         t = (i+.5*(j%2))*2*pi/count
         x,d = radius*sin(t), -radius*cos(t)
         if d>27 or abs(x)>37: continue
-        if on_lane(x,d,1.1): continue
+        if on_lane(x,d,1.24): continue
+        if j==3 and abs(t-bay)*radius<2.54: continue
         heliostat(x,d,mirror_width)
 panels.flush('Heliostats')
 
@@ -619,24 +627,106 @@ for angle,end in zip(lanes,(109,38,32,38)):
     access_road(end-5.67,lane)
 
 
-def circuit(t,offset,h):
-    radius=service_ring-offset
+def circuit(t,offset,h,loop=service_ring):
+    radius=loop-offset
     x,d=radius*sin(2*pi*t),-radius*cos(2*pi*t)
     return xyz(x,d,ground(x,d)+h+.012)
 
 
 access_road(2*pi*service_ring,circuit)
+# Gravel pull-off in the break in the fourth row.
+grid_mesh('Pump bay',27,5,
+          lambda i,j: circuit((bay+(i/27-.5)*.309)/(2*pi),-.432-j*.318,.013),
+          'Limestone fines')
 
 
 # A perimeter road links the outer rows to the main radial access lane.
 def perimeter(t,offset,h):
     angle = 1.1*(t-.5)
-    radius = 6.76+21.5*ring_pitch-offset
+    radius = boundary-offset
     x,d=radius*sin(angle),-radius*cos(angle)
     return xyz(x,d,ground(x,d)+h+.012)
 
 
-access_road(1.1*(6.76+21.5*ring_pitch),perimeter)
+access_road(1.1*boundary,perimeter)
+access_road(2*pi*outer_ring,lambda t,w,z: circuit(t,w,z,outer_ring))
+
+# The cleaning tanker runs tangentially along the inspection ring. Its
+# folded washing arm clears the mirror rows on either side of the track.
+group('11  •  Mirror maintenance')
+surface('Pump red','dc4120',.42,.13)
+surface('Cistern blue','158cb0',.38,.14)
+surface('Cab glass','1a3543',.23,.44)
+surface('Tyres','242028',.79)
+
+
+def tanker(theta):
+    x,d = service_ring*sin(theta), -service_ring*cos(theta)
+    base = ground(x,d)+.055
+
+    def location(u,v):
+        return x+u*cos(theta)-v*sin(theta),d+u*sin(theta)+v*cos(theta)
+
+    def q(u,v,z):
+        return xyz(*location(u,v),base+z)
+
+    def panel(u,v,z,w,l,h,m,edge=.008):
+        box(q(u,v,z),(w,l,h),m,edge,theta-yaw)
+
+    panel(0,0,.274,2.61,.651,.144,'Tyres')
+    panel(-.987,0,.478,.708,.76,.501,'Pump red',.037)
+    panel(-.986,0,.771,.679,.741,.341,'Cab glass',.037)
+    panel(-.99,0,.958,.728,.787,.084,'Pump red',.022)
+    panel(-1.354,0,.412,.049,.43,.233,'Tyres')
+    panel(-1.358,0,.297,.088,.795,.077,'Nickel')
+    panel(-.975,0,1.041,.117,.396,.071,'Vitrine')
+    panel(.364,0,.37,1.83,.832,.088,'Pump red')
+    rod(q(-.506,0,.696),q(1.211,0,.696),.329,'Limewash',n=18)
+    for u in (-.455,.964):
+        rod(q(u,0,.696),q(u+.072,0,.696),.347,'Cistern blue',n=18)
+    for side in (-1,1):
+        panel(-1.335,side*.292,.457,.04,.136,.084,'Light')
+        panel(-.713,side*.359,.784,.107,.046,.337,'Pump red')
+        panel(.35,side*.328,.693,1.418,.023,.093,'Cistern blue')
+        panel(.003,side*.372,.288,.469,.091,.174,'Steel')
+        panel(1.31,side*.29,.271,.059,.166,.091,'Marker')
+        for u in (-1.007,.648,1.042):
+            h=ground(*location(u,.337*side))-base+.192
+            rod(q(u,side*.234,h),q(u,side*.411,h),.174,'Tyres',n=14)
+            rod(q(u,side*.411,h),q(u,side*.429,h),.097,'Nickel',n=10)
+    rod(q(1.28,0,.368),q(1.28,0,1.158),.063,'Gate',n=7)
+    rod(q(1.28,0,1.151),q(-.514,0,1.097),.054,'Pump red',n=6)
+    rod(q(-.51,-.452,1.095),q(-.51,.452,1.095),.055,'Steel',n=7)
+    wash(q(-1.43,0,.449),q(-2.258,0,0),6.8,.31,'ffdc96')
+    wash(q(.67,-.497,1.053),q(.47,-1.202,0),7.9,.323,'ffbc62')
+    # A technician in a reflective vest, leaning in at the pump.
+    for du in (-.084,.084):
+        boot=xyz(*location(.55+du,-1.061),ground(*location(.55+du,-1.061))+.047)
+        rod(boot,q(.55+du*.53,-1.032,.337),.054,'Cab glass',n=6)
+        rod(q(.55+du*1.37,-1.019,.466),q(.55+du*1.67,-.747,.393),.036,'Gate',n=6)
+    rod(q(.55,-1.032,.287),q(.55,-.991,.512),.129,'eeb816',.103,n=8)
+    rod(q(.55,-1.021,.353),q(.55,-1.014,.398),.133,'Pearl',n=8)
+    ball(q(.55,-.935,.617),(.097,.097,.112),'a36642')
+    ball(q(.55,-.923,.687),(.111,.121,.081),'Pearl')
+
+
+tanker(bay)
+
+# Low amber pools mark the junctions and make the arc of the service
+# road legible at night. Keep all the lights below the mirror drives.
+def marker(x,d):
+    p=xyz(x,d,ground(x,d))
+    rod(p-up*.079,p+up*.298,.049,'Gate',n=7)
+    rod(p+up*.294,p+up*.393,.061,'Vitrine',n=8)
+    rod(p+up*.396,p+up*.433,.064,'Steel',n=8)
+    wash(p+up*.323,p,2.83,.32,'ffaf64')
+
+
+for t in (-1.07,-.79,-.54,-.28,-.067,.51,.73,.97):
+    marker((service_ring-.56)*sin(t),-(service_ring-.56)*cos(t))
+for t in (lanes[0],lanes[2]):
+    for r in (6.71,11.04,17.26,21.46,25.63):
+        marker(r*sin(t)+.586*cos(t),-r*cos(t)+.586*sin(t))
 
 group('12  •  Esparto and sage')
 dry_palette=[foliage('Esparto '+h,h) for h in ('c4944e','e2b86d','f7d385','a77543',
@@ -702,12 +792,21 @@ for i in range(1904):
     if x*x+d*d<31.46 or on_lane(x,d,.75): continue
     h=rand(.081,.218)
     esparto(xyz(x,d,ground(x,d)-.027),h,11)
-for i in range(83):
+for i in range(117):
     a=rand(0,2*pi)
-    r=rand(4.35,4.77)
-    if abs(cos(a)-.174)<.086: continue
+    r=rand(4.64,5.38)
+    if on_lane(r*cos(a),r*sin(a),.91): continue
     p=foot+r*(east*cos(a)+north*sin(a))+up*.027
-    sage(p,rand(.151,.249),29)
+    sage(p,rand(.214,.427),23)
+for i in range(197):
+    t=rand(-1.15,1.15)
+    r=service_ring+choose([-1,1])*rand(.719,.954)
+    if r>service_ring and abs(t-bay)<.16: continue
+    x,d=r*sin(t),-r*cos(t)
+    if on_lane(x,d,.631): continue
+    p=xyz(x,d,ground(x,d)-.039)
+    if i%4==0: sage(p,rand(.21,.35),14)
+    else: esparto(p,rand(.23,.43),23)
 for i in range(1852):
     x,d=rand(-17,17),rand(-78,-22)
     if not on_lane(x,d,.61):

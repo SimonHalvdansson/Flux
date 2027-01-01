@@ -25,6 +25,7 @@ sc['orbit_target'] = tuple(xyz(0.,0.,target))
 import backdrop as bd  # reads the camera above
 from city_kit import city_bond, city_pantiles, city_parts
 from civic import lathe, polygon, rings, strollers, tricolour
+from dutch_gables import gabled_roof, gevel
 from hillside import TreeSpan, color, foliage, key, moments
 
 lot, peil = Random(1779), -.8             # the year of the mill. The water lies this far below the quays
@@ -65,6 +66,8 @@ def gloed(name, tone, glas=None, **kracht):
 gloed('Lichtraam','ffb868',day=.12,evening=.8,dusk=1.1,night=1.,dawn=.6)
 gloed('Kerkraam','ffb260','59626b',day=.02,evening=.3,dusk=.7,night=.85,dawn=.3)
 gloed('Molenraam','ffb35c','4a4a4c',day=.05,evening=.7,dusk=1.1,night=1.2,dawn=.5)
+gloed('Corso • boordlicht','ffbf71','ffefcd',day=.12,evening=1.9,dusk=2.4,night=3.,dawn=1.2)
+gloed('Rondvaart • glas','ffbd70','3a5363',day=.03,evening=.38,dusk=.7,night=1.05,dawn=.36)
 ruiten = ('cool','smoke','honey','cool','curtain','cool','amber','smoke','cool','honey','cool','amber')
 
 
@@ -396,38 +399,6 @@ def schilddak(q, w, l, h, rise, dak, over=.07):
              [(s*e,t*f,h+rise) for s,t in ((-1,-1),(1,-1),(1,1),(-1,1))]],dak)
 
 
-def spiegel(rechts):
-    """Close the right half of a gable, given from the foot to the top, into a full outline."""
-    return [(-rechts[0][0],rechts[0][1]),*rechts,*((-u,h) for u,h in rechts[:0:-1])]
-
-
-def gevel(q, soort, w, z, rise, y, dik, muur, dek):
-    """The gables of the Low Countries: stepped, bell, neck and spout. y is the front, z the eaves."""
-    a = w/2
-    if soort == 'trap':
-        n = 5 if w > 1.8 else 4
-        s = a/n
-        polygon(q,spiegel([(a-s*k,z+rise*(k+t)/n+(.06 if t else .06*(k > 0))) for k in range(n) for t in (0,1)]),y,dik,muur)
-        for k in range(n):
-            for t in (-1,1) if k < n-1 else (0,):
-                q.block(t*(a-s*(k+.5)),y+dik/2,z+rise*(k+1)/n+.08,(s if t else 2*s)+.05,dik+.06,.04,dek)
-        return
-    if soort == 'klok':
-        r = [(a,z),(a,z+.1*rise),(.9*a,z+.2*rise),(.7*a,z+.34*rise),(.52*a,z+.55*rise),(.42*a,z+.8*rise),(.42*a,z+.92*rise),(.2*a,z+1.06*rise)]
-    elif soort == 'hals':
-        r = [(a,z),(a,z+.08*rise),(.44*a,z+.1*rise),(.42*a,z+.98*rise),(.3*a,z+1.1*rise),(.04,z+1.2*rise)]
-        for t in (-1,1):
-            q.face([(t*.98*a,y-.012,z+.09*rise),(t*.44*a,y-.012,z+.09*rise),(t*.44*a,y-.012,z+.66*rise),(t*.56*a,y-.012,z+.4*rise),
-                    (t*.78*a,y-.012,z+.22*rise)][::-t],dek)
-    else:
-        r = [(a,z),(a,z+.1*rise),(.2*a,z+.9*rise),(.2*a,z+1.12*rise)]
-    polygon(q,spiegel(r),y,dik,muur)
-    for (u,h),(U,H) in zip(r[1:],r[2:]):
-        for t in (-1,1):
-            q.tube((t*u,y,h),(t*U,y,H),.03,dek,n=4)
-    q.block(0,y+dik/2,r[-1][1],2*r[-1][0]+.08,dik+.06,.045,dek)
-
-
 def kapel(q, u, v0, t, h, k, w, f, muur, dak):
     """A dormer t metres up a roof of pitch k that starts at v0 and the height h."""
     v, z = v0+t, h+k*t
@@ -500,9 +471,7 @@ def huis(p, x, d, turn, w, l, h, lagen, muur, dak, stijl='trap', rise=None, *, l
     k = 0.
     if stijl in ('trap','klok','hals','tuit'):
         rise = rise or .74*w
-        zadel(q,0,.06,w,l-.24,h,rise,dak,None,.04)
-        for y in (-b,b-.16):
-            gevel(q,stijl,w,h,rise,y,.16,muur,lijst)
+        gabled_roof(q,stijl,w,l,h,rise,dak,muur,lijst)
         for u,v in ((-.18*w,.12),(.18*w,.12),(0,.5)) if stijl != 'hals' else ((0,.14),(0,.56)):
             raam(q,u,-b,h+v*rise,.24*s,.4*s,lijst,fijn)
         for i in range(round(.7*rise/.2)) if spek else ():
@@ -1474,12 +1443,19 @@ def rondvaart(p, x, d, a):
     hoog = romp(q,L,B,'Wit',(.32,.26,.42),.3,.1,.86,'Scheepsblauw','Vlonder','Scheepsblauw')
     u0, u1 = -.38*L, .26*L
     q.block((u0+u1)/2,0,.3,u1-u0,1.04,.12,'Wit')
-    q.block((u0+u1)/2,0,.5,u1-u0-.06,.98,.32,'Lichtraam')
+    q.block((u0+u1)/2,0,.5,u1-u0-.06,.98,.32,'Rondvaart • glas')
     q.block((u0+u1)/2,0,.69,u1-u0+.08,1.1,.06,'Wit')
-    q.block((u0+u1)/2,0,.73,u1-u0-.5,.5,.03,'cool')
+    q.block((u0+u1)/2,0,.73,u1-u0-.5,.68,.03,'Rondvaart • glas')
+    q.block((u0+u1)/2,0,.333,u1-u0+.06,1.1,.068,'Scheepsrood')
     for i in range(8):
+        u = u0+.03+(u1-u0-.06)*i/7
+        q.block(u,0,.75,.035,.76,.02,'Wit')
         for s in (-1,1):
-            q.block(u0+.03+(u1-u0-.06)*i/7,s*.5,.51,.05,.04,.32,'Wit')
+            q.block(u,s*.5,.51,.044,.04,.32,'Eik')
+            if i in (0,3,7):
+                q.vertical(u,.7*s,.082,.269,.045,'Scheepsblauw',.068,n=6)
+            if i%2:
+                q.vertical(u,.51*s,.695,.779,.034,'Corso • boordlicht',n=6)
     for t in (-.46,.32):
         q.block(t*L,0,.26,.3,.5,.1,'Eik')
     mens(q,.33*L,.0,.3,'27384e',.46)
@@ -1492,6 +1468,78 @@ def zwaan(p, x, d, h):
     q.tube((-.16,0,.1),(-.02,0,.07),.03,'Wit',.05,n=5)
     q.tube((.09,0,.06),(.14,0,.2),.017,'Wit',n=5)
     q.tube((.14,0,.2),(.195,0,.18),.019,'e07f3f',.009,n=5)
+
+
+def corso(p, x, d, turn):
+    """An imagined waterborne entry in the spring flower parade."""
+    L,B = 5.18,1.54
+    vaar(x,d,turn,L,B,.78)
+    q = Vak(p,x,d,grond(d)+peil,turn)
+    hoog = romp(q,L,B,'Scheepsgroen',(.42,.31,.53),.24,.19,.79,'Creme','Eik')
+    vlag_achter(q,-.48*L,hoog(-.48),.48)
+    q.block(-2.15,.24,.451,.51,.5,.18,'Eik')
+    mens(q,-2.19,.31,.54,'34446c',.59,'dbb876')
+    q.vertical(-2.19,.31,1.114,1.158,.076,'f4f1ea',.063,n=6)
+    for s in (-1,1):
+        q.tube((-2.19,.31+s*.075,.971),(-1.94,.24+s*.057,.824),.028,'34446c',.019,n=5)
+    q.block(-1.78,0,.488,.14,.62,.32,'Eik')
+    r = Random(174)
+    # Layers of flowering bulbs, with little warm lamps under the edges.
+    q.block(-.042,0,.431,3.42,1.35,.28,'375535')
+    for j in range(19):
+        u = (j-9)*.221
+        b = .75*min(1.,1.43-.212*u*u)
+        for k in range(-3,4):
+            v = (k/3)*b+r.uniform(-.057,.057)
+            z = .475+.2*(1-abs(k)/3)+r.uniform(-.05,.05)+.068*cos(3*u+k*.24)
+            if j < 3:
+                z -= .085
+            m = ('e2496e','f99a4b','ffcd36','fff6cf','9560c6','c81f60')[int(6+.7*j+.31*k)%6]
+            lathe(q,u,v,[(z-.135,.067),(z-.048,.143),(z+.07,.121)],m,6,r.random())
+            for a in (r.random(),2.4,4.6):
+                x,d = u+.081*cos(a),v+.081*sin(a)
+                lathe(q,x,d,[(z+.052,.076),(z+r.uniform(.1,.167),.028)],m,5,a)
+    for side in (-1,1):
+        for j in range(11):
+            u = (j-5)*.354
+            v = side*(.806-.084*max(u-1.04,0.)-.13*max(-u-1.38,0.))
+            lathe(q,u,v,[(.265,.025),(.319,.061),(.369,.03)],'Corso • boordlicht',5)
+        lichten.append((q.point(-.37,side*.87,1.02),.23))
+
+    def tulp(u,v,h,lean,scale,colors):
+        # Curved stems and the two ranks of three cupped petals.
+        stem = [(u+lean*t*t,v-.08*t,.59+(h-.59)*t) for t in (0,.45,.75,1.)]
+        for a,b in zip(stem,stem[1:]):
+            q.tube(a,b,.05,'507735',.046,n=6)
+        for side in (-1,1):
+            height = (h-.55)*r.uniform(.68,1.07)
+            def leaf(t,w):
+                bend = .56*t*t+w*sin(pi*t)*.13
+                return u+side*bend,v-.22*t+.068*abs(w),.56+height*t
+            for j in range(5):
+                for k in (-1,1):
+                    q.face([leaf(j/5,0),leaf(j/5,k),leaf((j+1)/5,k),leaf((j+1)/5,0)][::side*k],
+                           '60843a' if k==1 else '879e43')
+        x,d,z = stem[-1]
+        for k in range(6):
+            angle = k*pi/3+.15
+            rows = []
+            for j,(height,radius,span) in enumerate(((0.,.065,.65),(.19,.337,.61),(.45,.354,.58),(.662,.28,.46))):
+                row = []
+                for m in (-1.,-.5,0.,.5,1.):
+                    t = angle+m*span
+                    a = scale*radius*(1-.13*(k%2))*(1-.116*m*m)
+                    H = scale*(height+(.076-.143*m*m+.05*(k%2) if j==3 else 0.))
+                    row.append((x+a*cos(t)+lean*.36*H,d+a*sin(t),z+H))
+                rows.append(row)
+            q.add([p for row in rows for p in row],[(i,i+1,i+6,i+5) for i in range(15) if i%5!=4],
+                  colors[k%2])
+    tulp(-.64,.08,1.32,-.39,.92,('f87a5e','ffc0a1'))
+    tulp(.08,.15,1.8,-.042,1.09,('d61949','ff5573'))
+    tulp(.74,-.16,1.17,.43,.95,('ffac1f','ffe186'))
+    for u,z in ((-1.1,1.37),(.18,1.84),(1.18,1.22)):
+        pos = xyz(*q.point(u,.94,z))
+        lamp('Corso • tulp',pos,9.,.46,'fff0cc',xyz(*q.point(u,0,z+.17))).visible_glossy = False
 
 
 p = city_parts()                          # barges and houseboats along the near quay
@@ -1513,8 +1561,11 @@ for s,L,B,muur_,dak,verd in ((RB(-20.4),4.6,1.6,'Wit','Antraciet',False),(RB(-34
     woonboot(Vak(p,x,d,grond(d)+peil,a+pi),L,B,muur_,dak,verd)
 p.draw('Koudenhorn • schepen',0,0,0)
 p = city_parts()
-roeiboot(p,4.4,-17.4,2.66)
+roeiboot(p,5.72,-18.6,2.66)
 p.draw('Roeiers • acht',0,0,0)
+p = city_parts()
+corso(p,.64,-12.27,2.94)
+p.draw('Bloemencorso',0,0,0)
 p = city_parts()
 roeiboot(p,12.3,-23.6,2.05,4,'e2ad55','27384e','e2ad55')
 roeiboot(p,6.7,-31.4,2.52,8,'3f6a8f','f4f1ea','2b4b70')

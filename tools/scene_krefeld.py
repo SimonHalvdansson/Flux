@@ -226,7 +226,7 @@ def spiegel(X, D):
     return WASSER+.006*np.sin(.9*X+1.7*D+t)+.004*np.sin(2.1*X-2.6*D+.7*t)+boden(D)
 
 
-decke('Continuous park',gitter(-30.,-15.2,.8)+gitter(-14.8,12.,.4)+gitter(12.8,32.,.8),gitter(-70.,-14.8,.9)+gitter(-14.4,16.4,.4),gelaende,'Wiese')
+decke('Continuous park',gitter(-30.,-15.2,.8)+gitter(-14.8,12.,.4)+gitter(12.8,32.,.8),gitter(-70.,-14.8,.9)+gitter(-14.4,16.4,.4)+gitter(16.8,19.6,.4),gelaende,'Wiese')
 decke('Burggraben',gitter(-14.4,34.,.34),gitter(-13.4,18.,.3),spiegel,'Fjord',lambda x,d: land(x,d) < .75)
 
 group('10  •  Burg Linn')
@@ -1289,6 +1289,15 @@ def stand(p, x, d, turn, k, w=1.75, l=1.1):
             lathe(q,u,v,[(.52,.055),(.6,.075),(.61,.02)],t,8)                      # baskets and bread
     q.vertical(.2*w,.12,.0,.62,.09,stoffe[(k+2)%7],.075,n=7)
     lathe(q,.2*w,.12,[(.62,.03),(.67,.055),(.74,.055),(.79,.02)],'c1845a',7)
+    if k%2:
+        # Hang the day's weaving under the back eave facing the green.
+        q.tube((-.81,.55,.94),(.81,.55,.94),.02,'Holz',n=5)
+        for j in range(4):
+            u = .39*(j-1.5)
+            lo = .28+.09*((j+k)%3)
+            q.face([(a,.56,h) for a,h in ((u-.16,.95),(u+.16,.95),(u+.16,lo),(u-.16,lo))],
+                   stoffe[(j+k)%7])
+            q.block(u,.574,lo+.062,.319,.012,.035,'Leinen')
 
 
 def ritterzelt(p, x, d, r, h, k):
@@ -1355,29 +1364,52 @@ for u,v,k in ((-4.9,1.2,1),(5.5,-1.5,2),(-5.9,1.,3)):
 
 
 def ross(q, u, v, turn, fell, tuch, k=1.):
-    """A horse under its cloth, standing, with a knight and his lance."""
+    """A rider leans forward, aiming for the little ring hanging beside the rail."""
     f = Plot(q,u,v,0.,turn,k)
     rings(f,[[(x,w*cos(j*pi/4),z+h*sin(j*pi/4)) for j in range(8)] for x,z,w,h in
              ((-.37,.52,.03,.04),(-.33,.53,.11,.13),(-.12,.5,.125,.14),(.12,.5,.12,.14),(.28,.55,.1,.13),(.36,.6,.05,.08))],fell)
     f.tube((.28,0,.6),(.46,0,.84),.09,fell,.06,n=7)
     f.tube((.43,0,.86),(.63,0,.74),.06,fell,.035,n=6)
-    for x in (-.28,.24):
-        for y in (-.07,.07):
-            f.tube((x,y,.46),(x+.02,y,0),.035,fell,.022,n=5)
-    f.tube((-.36,0,.56),(-.44,0,.2),.035,'443b3a',.02,n=5)
+    for y in (-.045,.045):
+        f.tube((.46,y,.88),(.48,y*1.35,.964),.021,fell,.004,n=4)
+    for x,y,knee,foot,h in ((-.28,-.07,-.35,-.26,.095),(-.28,.07,-.33,-.5,0.),
+                            (.24,-.07,.39,.52,0.),(.24,.07,.33,.18,.18)):
+        f.tube((x,y,.46),(knee,y,.27),.044,fell,.031,n=5)
+        f.tube((knee,y,.27),(foot,y,h+.033),.029,fell,.019,n=5)
+        f.vertical(foot,y,h,h+.048,.036,'382e2a',.024,n=5)
+    f.tube((-.36,0,.56),(-.64,.05,.42),.055,'443b3a',.019,n=5)
     for y in (-1,1):
-        f.face([(-.36,y*.14,.62),(.26,y*.14,.62),(.3,y*.16,.2),(-.4,y*.16,.2)][::y],tuch)
-        f.face([(-.36,y*.14,.62),(.26,y*.14,.62),(.3,y*.16,.2),(-.4,y*.16,.2)][::-y],tuch)
+        f.face([(-.36,y*.14,.62),(.26,y*.14,.62),(.3,y*.16,.23),(-.46,y*.16,.23)][::y],tuch)
+        for i in range(5):
+            a = -.46+.152*i
+            f.face([(a,y*.16,.23),(a+.152,y*.16,.23),(a+.076,y*.162,.15)][::y],
+                   stoffe[2] if i%2 else 'Leinen')
         f.tube((-.02,y*.09,.66),(.06,y*.17,.36),.04,'8d9294',n=5)
     f.face([(-.36,-.14,.62),(.26,-.14,.62),(.26,.14,.67),(-.36,.14,.67)],tuch)
     f.vertical(-.02,0,.62,.95,.08,tuch,.1,n=7)
     lathe(f,-.02,0,[(.94,.03),(.97,.06),(1.05,.062),(1.1,.02)],'b9c0c2',8)
-    f.tube((.08,-.16,.4),(.08,-.16,1.75),.014,'Holz',n=4)
-    f.tube((-.02,-.09,.88),(.08,-.16,.78),.03,'b9c0c2',n=4)
+    f.tube((-.01,0,1.07),(-.18,.02,1.24),.049,tuch,.067,n=6)
+    f.tube((-.18,.02,1.24),(-.32,.05,1.17),.067,tuch,.008,n=5)
+    f.tube((-.02,.09,.88),(.13,.16,.85),.034,'b9c0c2',n=5)
+    f.tube((-.02,-.09,.88),(.17,-.17,.78),.034,'b9c0c2',n=5)
+    f.tube((.17,-.17,.78),(.47,-.075,.77),.009,'Holz',n=4)
+    def shaft(j):
+        return -.43+.25*j,.16,.78+.03*j
+    for i in range(9):
+        f.tube(shaft(i),shaft(i+1),.028-.002*i,'Leinen' if i%2 else tuch,n=5)
 
 
-ross(q,-4.7,-.75,.15,'6b4a35',stoffe[1])
-ross(q,4.8,.8,pi-.1,'d9d2c6',stoffe[0])
+ross(q,-2.18,-.83,.032,'6b4a35',stoffe[1],1.17)
+ross(q,2.65,.85,pi+.02,'d9d2c6',stoffe[0],1.17)
+q.vertical(0,0,.69,1.92,.036,'Holz',n=6)
+q.block(0,0,1.88,.061,1.44,.067,'Holz')
+for side in (-1,1):
+    v = side*.58
+    q.vertical(0,v,1.43,1.89,.015,'Holz',n=4)
+    for i in range(14):
+        a, b = tau*i/14, tau*(i+1)/14
+        q.tube((.05*cos(a),v+.155*cos(a),1.28+.155*sin(a)),
+               (.05*cos(b),v+.155*cos(b),1.28+.155*sin(b)),.022,'e9b747',n=5)
 p.draw('Turnierplatz',0,0,0)
 for i,(u,v) in enumerate(stangen):
     x, d, z = q.point(u,v,1.68)
@@ -1464,6 +1496,31 @@ for x,d,m in ((3.4,-41.2,'Leinen roh'),(4.1,-40.8,'Leinen halb'),(17.4,-39.4,'Le
     lathe(p,x,d,[(gelaende(x,d)-.02,.2),(gelaende(x,d)+.24,.28)],'c49a62',12)      # baskets of cloth
     lathe(p,x,d,[(gelaende(x,d)+.2,.24),(gelaende(x,d)+.32,.18),(gelaende(x,d)+.36,.04)],m,10)
 p.draw('Leinenrollen',0,0,0)
+
+# A dyer's frame with indigo prints next to the unbleached linen. Each
+# pattern follows the folds of a single piece of cloth hung over the bar.
+p = city_parts()
+x, d = 8.95,-40.44
+rahmen = t = Plot(p,x,d,gelaende(x,d),.16)
+for s in (-1,1):
+    t.vertical(s*2.21,0,-.14,1.32,.043,'Holz',n=6)
+    t.tube((s*2.21,0,.85),(s*2.21,-.46,-.05),.033,'Holz',n=5)
+t.tube((-2.35,0,1.26),(2.35,0,1.26),.037,'Holz',n=6)
+for sign in (-1,1):
+    t.vertical(sign*2.21,0,1.31,1.5,.077,'Laterne',.064,n=6)
+    t.vertical(sign*2.21,0,1.5,1.56,.093,'Eisen',.023,n=6)
+for i in range(5):
+    def cloth(u,v):
+        return (.84*(i-2)+.75*u,-.06+.053*sin(9*u+i)*v-.12*v*v,1.29-v*(.87+.06*(i%3)))
+    for j in range(8):
+        for k in range(10):
+            border = k in (1,9) or j in (0,7)
+            motif = abs(j-3.5)+abs(k-5)==2.5 if i%2 else (j+k)%4 == 0
+            m = 'Leinen' if (border and (k+j)%2) or (not border and motif) else ('25466d','396491','285375')[i%3]
+            t.face([cloth(jj/8-.5,kk/10) for jj,kk in ((j,k),(j,k+1),(j+1,k+1),(j+1,k))],m)
+    for sign in (-1,1):
+        t.block(.84*(i-2)+sign*.27,-.055,1.276,.042,.057,.157,'bf9865')
+p.draw('Flachsmarkt • Blaudruck',0,0,0)
 
 group('18  •  Eichen, Linden und Kopfweiden')
 crowns = Batch([foliage('Laub '+h,h) for h in
@@ -1759,6 +1816,9 @@ for i,(t,s) in enumerate(((.12,1),(.23,-1),(.33,1),(.42,-1),(.52,1))):
     lamp('Markt • Laterne',xyz(x-s*v*.9,d+s*u*.9,gelaende(x,d)+1.35),230.,.25,'ffb765')
 for x,d in ((4.4,-22.6),(8.,-20.6)):
     lamp('Markt • Laterne',xyz(x,d,gelaende(x,d)+1.4),230.,.25,'ffb765')
+for u in (-2.4,2.4):
+    for place,power in ((yard.point(u,-1.72,1.82),98.),(rahmen.point(u,-.22,1.43),32.)):
+        lamp('Ritterwiese',xyz(*place),power,.21,'ffca82')
 for x,d,z,goal,power in ((-7.9,-1.8,.1,(-5.5,1.1,2.8),80.),(-5.9,-7.,.1,(-3.7,-3.7,2.8),85.),(7.4,-2.2,.1,(5.1,-.3,2.6),70.),(9.3,1.6,.35,(9.6,6.2,1.5),80.),(12.6,1.2,.35,(12.,5.8,1.5),80.),
                          (15.6,3.2,.4,(17.4,6.,1.8),110.)):
     lamp('Burg • Strahler',xyz(x,d,z),power,.35,'ffcf98',xyz(*goal))

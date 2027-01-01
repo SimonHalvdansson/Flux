@@ -15,6 +15,7 @@ from random import Random
 
 import numpy as np
 
+from city_details import ground_patch
 from city_kit import city_pantiles, city_paving
 from civic import tricolour
 from country_homes import Frame, finish, haze
@@ -398,6 +399,8 @@ def terras():
 
 # What is under way, as (x, d, heading, length, strength of the wake).
 rota = [(-4.75,4.6,-28.,8.6,.8), (.85,19.4,157.,4.2,.6), (23.4,43.4,196.,2.4,.8), (4.6,55.,8.,1.8,.6), (4.4,.4,196.,2.1,.3), (3.75,37.,18.,1.35,.5), (-2.4,50.,165.,1.05,.4)]
+treino = ((2.65,-8.3,24.,'Amarelo','Azul escuro',1),(.54,-12.1,26.,'Turquesa','Branco',-1),
+          (-1.44,-16.3,23.,'Encarnado','Amarelo',1))
 
 
 def tejo_material():
@@ -443,6 +446,14 @@ def esteiras(X, D):
         trail = np.exp(-(v/(.05+.06*l+.05*back))**2)*np.exp(-back/(.9*l))*(s < -.4*l)
         bow = np.exp(-(((np.hypot((s-.4*l)/.12,v/.1))/l)-.4)**2/.05)*(s > .3*l)
         out = np.maximum(out,power*np.maximum(np.maximum(.75*arms,trail),.7*bow))
+    # Long narrow wakes widening behind the racing shells.
+    for x,d,turn,*_ in treino:
+        a = radians(turn)
+        back = -(X-x)*cos(a)-(D-d)*sin(a)
+        across = abs((D-d)*cos(a)-(X-x)*sin(a))
+        astern = np.maximum(0.,back-2.1)
+        foam = np.exp(-((across-.17-.15*astern)/(.15+.025*astern))**2)
+        out = np.maximum(out,.93*foam*np.exp(-astern/3.)*(back > -1.9))
     return out
 
 
@@ -926,6 +937,7 @@ def baia_do_seixal(rng):
     for u in (-3.,-1.8,-.6,.7,2.6,4.6):
         pessoa(f.child(u,1.45,z+.25,rng.uniform(150.,210.)),rng,sit=u < 2.)
     f.lump(-4.9,0.,z+1.5,.14,.14,.2,'Lanterna',n=6,bands=3)
+    luz(f,'Baía do Seixal • velas',(-1.,7.5,3.2),62.,.38,'ffc17b',(-2.2,1.,7.6),evening=0.,dawn=.05)
 
 
 def bote(f, l, paint, stripe, rng, crew=0, oars=False, engine=False):
@@ -1255,6 +1267,9 @@ def frente_ribeirinha():
     ob = mesh('Seixal • chão',[xyz(*p) for p in np.stack((X.ravel()[keep],D.ravel()[keep],Z.ravel()[keep]),1).tolist()],back.reshape(-1,4).tolist(),'Margem',True)
     for label,values in dict(Laje=ease((12.8-r)/1.2),Verde=ease((r-13.)/1.)*ease((w-.5)/.6),Molhado=0.*r).items():
         ob.data.attributes.new(name=label,type='FLOAT',domain='POINT').data.foreach_set('value',values.ravel()[keep].astype(np.float32))
+    # Carry a stone bed underneath the two staggered house corners at
+    # the right edge. It must survive the last half-pixel of sensor travel.
+    ground_patch('Empedrado', (20.,26.), (-8.,6.), 0., cells=(6,14))
     g = f.child(name='Mobiliário do cais')
     for i in range(18,len(cais)-6,13):                                 # lamps, benches and bollards
         p = cais[i]
@@ -1469,6 +1484,15 @@ def estaleiro(rng):
             g.tube((n*i/7,s*.46,-1.),(n*i/7,s*.46,.34 if i%2 else .1),.06,'Madeira',n=6)
     g.tube((n,-.4,0.),(n,-.4,1.5),.035,'Ferro',n=5)
     g.lump(n,-.4,1.6,.08,.08,.11,'Lanterna',n=6)
+    # A lifebuoy on the outer post and a short ladder down to the red dinghy.
+    for i in range(16):
+        u, v = 2*pi*i/16,2*pi*(i+1)/16
+        g.tube((n-.16*cos(u),-.47,.55+.16*sin(u)),(n-.16*cos(v),-.47,.55+.16*sin(v)),
+               .045,'Branco' if not i%4 else 'Laranja',n=6)
+    for u in (.32,.78):
+        g.line([(n-u,.36,.014),(n-u,.36,.27),(n-u,.6,.27),(n-u,.6,-.63)],.025,'Inox',n=5)
+    for z in (-.05,-.2,-.35,-.5):
+        g.tube((n-.32,.6,z),(n-.78,.6,z),.027,'Inox',n=5)
     pessoa(Escala('Pontão',a[0]+.86*(b[0]-a[0]),a[1]+.86*(b[1]-a[1]),-.38,120.,k),rng)
     pessoa(Escala('Pontão',a[0]+.6*(b[0]-a[0]),a[1]+.6*(b[1]-a[1]),-.38,60.,k),rng,1.2)
     for x,d,turn,l,paint,stripe in ((-1.9,-33.3,142.,4.8,'Encarnado','Branco'),(2.6,-32.9,128.,4.6,'Azul','Amarelo'),(6.4,-29.4,30.,4.2,'Amarelo','Verde')):
@@ -1965,7 +1989,8 @@ def cidade_de_lisboa(rng):
     lamps()
     t.stats()
     # The hillsides between the houses, seen through the same air.
-    us, ds = np.arange(-31.,18.6,.5), np.array(list(np.arange(norte+.2,93.,1.2))+[93.])
+    # Continue the shoreline through the gap behind the Barreiro sails.
+    us, ds = np.arange(-31.,25.6,.5), np.array(list(np.arange(norte+.2,93.,1.2))+[93.])
     U, D = np.meshgrid(us,ds,indexing='ij')
     points = []
     for u,d in zip(U.ravel(),D.ravel()):
@@ -2227,11 +2252,49 @@ def navio(f, l):
     f.tube((.2*l,0.,.15*l),(.2*l,0.,.21*l),.004*l,white,n=4)
 
 
+def caiaque(x, d, turn, paint, shirt, side):
+    """A K4 crew in mid-stroke, training between the moorings."""
+    f = Escala('Canoagem • treino',x,d,rio(d),turn,.47)
+    previous = None
+    for u,b,r in ((-5.5,.012,.25),(-4.,.192,.17),(-2.5,.29,.16),(1.8,.3,.17),(4.,.19,.23),(5.5,.01,.32)):
+        ring = [(u,0.,-.18),(u,b,.02),(u,b,r),(u,-b,r),(u,-b,.02)]
+        if previous:
+            for k,m in enumerate(('Branco',paint,paint,paint,'Branco')):
+                j = (k+1)%len(ring)
+                f.face([previous[k],previous[j],ring[j],ring[k]],m)
+        previous = ring
+    # The hands meet the same shaft. The lower blade enters the water.
+    def shaft(t):
+        return .426+.15*t,.83*side*t,.414-.64*t
+
+    for i in range(4):
+        c = f.child(-2.38+1.5*i,0.,.17)
+        skin = ('Pele morena','Pele clara','Pele','Pele morena')[i]
+        c.lump(.09,0,0,.42,.233,.068,'Azul escuro',n=7)
+        c.tube((-.09,0,0),(.02,0,.3),.146,paint,.18,n=7)
+        c.tube((.02,0,.3),(.09,0,.55),.18,shirt,.212,n=7)
+        c.lump(.128,0,.726,.124,.114,.15,skin,n=7)
+        cap = 'Branco' if shirt != 'Branco' else 'Encarnado'
+        c.lump(.114,0,.819,.148,.123,.094,cap,n=7)
+        c.box(.238,0,.81,.151,.17,.016,cap)
+        c.tube(shaft(-.84),shaft(.84),.035,'Preto',n=5)
+        for s in (-1,1):
+            c.line([(.084,.157*side*s,.497),(.2-.12*s,.31*side*s,.5-.142*s),shaft(.36*s)],.05,skin,n=5)
+            c.tube(shaft(.74*s),shaft(1.15*s),.064,paint,.117,n=5)
+        c.lump(.58,.88*side,-.152,.21,.082,.047,'Branco',n=6,bands=2)
+        for j in range(3):
+            c.lump(.39-.09*j,(.94+.06*j)*side,-.12+.14*sin(.85*(i+j)),.041,.026,.044,'Branco',n=4,bands=2)
+    f.lump(-5.,0.,.26,.073,.068,.078,'Luz branca',n=5,bands=2)
+    luz(f,'Canoagem • proa',(3.4,0.,.56),1.4,.1,'ffdba6')
+
+
 def no_rio(rng):
     """Everything under way, from the same list that draws the wakes."""
     def at(i, name, real):
         x, d, turn, l, _ = rota[i]
         return Escala(name,x,d,rio(d)-.01,turn,l/real)
+    for crew in treino:
+        caiaque(*crew)
     catamara(at(2,'Catamarã',30.),30.,rng)
     f = at(3,'Cacilheiro',28.)
     b = Barca(f,28.,7.4,1.7,.2,.5,1.,0.,.7,12,.1)
@@ -2258,7 +2321,7 @@ def no_rio(rng):
         f = Escala('Boias',x,d,rio(d)-.05,0.,k)
         f.lump(0.,0.,.25,.42,.42,.4,mat,n=8,bands=4)
         f.tube((0.,0.,.5),(.05,0.,1.3),.06,'Ferro',.03,n=4)
-    for x,d,turn,l,paint,stripe in ((7.4,-6.4,24.,4.8,'Encarnado','Branco'),(11.6,-9.4,40.,5.2,'Azul','Amarelo'),(15.4,-13.4,28.,4.8,'Branco','Azul'),(9.6,-19.4,60.,5.,'Verde','Encarnado'),(2.4,-14.8,34.,4.6,'Amarelo','Verde'),(-2.2,-23.4,50.,4.8,'Azul claro','Branco'),(5.6,-25.4,20.,4.6,'Rosa forte','Branco')):
+    for x,d,turn,l,paint,stripe in ((8.8,-7.9,24.,4.8,'Encarnado','Branco'),(11.6,-9.4,40.,5.2,'Azul','Amarelo'),(15.4,-13.4,28.,4.8,'Branco','Azul'),(9.6,-19.4,60.,5.,'Verde','Encarnado'),(5.8,-15.7,34.,4.6,'Amarelo','Verde'),(-2.2,-23.4,50.,4.8,'Azul claro','Branco'),(5.6,-25.4,20.,4.6,'Rosa forte','Branco')):
         bote(Escala('Botes',x,d,rio(d)-.01,turn,.43),l,paint,stripe,rng)
 
 

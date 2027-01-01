@@ -4,7 +4,28 @@ Small scripts that check, bake and publish the scenes. They build on `tools/prev
 
 Run them from the repository root. `--help` prints what a script is for, how to call it and how to read its output.
 
-They need macOS or Linux, Python 3.10 or later with NumPy, SciPy and Pillow 11.3 or later, `blender` 5.3 on the `PATH`, and a C++ compiler for `phone.cpp` (on a Mac `xcode-select --install`). `release.py` runs the Android tests, which need a JDK and the Android SDK.
+For rendering and full visual checks, use Python 3.10 or later with NumPy, SciPy and Pillow 11.3 or later, `blender` on the `PATH` and a C++ compiler for `phone.cpp`. On a Mac use `xcode-select --install` for the compiler. The original Mac workflow uses Blender 5.3. `release.py` runs the Android tests, which need a JDK and the Android SDK.
+
+The Windows workstation uses Blender 5.2 LTS. Put `blender.exe` on the path, set `$env:PYTHONUTF8='1'` and run the first phone check in an x64 Visual Studio Developer PowerShell with `cl.exe` available. The check compiles a local DLL under `build` and reuses it until `phone.cpp` changes. Queue locks, the Gradle wrapper and the priority of background recompression follow the host OS. The shell scripts below remain for Unix shells.
+
+Check [the live queue](http://127.0.0.1:8765/status) before starting a worker. With a free Windows workstation, `python tools/scene_queue.py run --overlap` prepares both city cameras and maps surfaces while lighting runs. On a MacBook keep `python tools/scene_queue.py run` for Metal. See [throughput and GPU memory](../../docs/scenes/throughput.md) for measurements, the optional `--stagger` experiment and how to compare runs.
+
+## Review a batch
+
+Start here on an existing checkout. Run the commands from the repository root. They work with the app's packs, staged scenes and the shared Alpine folder. The reports, saved copies and images stay under `build/studio`.
+
+1. **Check what is running.** `python tools/studio/brief.py` gives the current CPU and GPU stages, pending count, recent completions per hour, estimated finish when there is enough history, free disk, available telemetry, exceptions and log paths. It reads the same queue files as [the live page](http://127.0.0.1:8765/status), including independent batches. The web server can be off. Use `--limit 10` for a longer list or `python tools/studio/brief.py krakow klaipeda` for the local findings and saved notes on two scenes. A script alone never means its geometry is ready.
+2. **Get notified.** `python tools/studio/brief.py --next 3 --timeout 1800` prints the initial summary and then only new completions or failures. It exits after three results, on the first failure (exit 1) or after 1,800 seconds (exit 2). Use `--follow` for a terminal left open, or append scene IDs to limit which new events count. It watches local queue file replacements using the optional `python -m pip install watchfiles`. Without it, a small timestamp check is used. No messages leave the checkout. Neither mode touches jobs or marks work reviewed.
+3. **Keep a reference if needed.** The current app serves as the before view while a bake is on stage. Before replacing the app copy, `python tools/studio/compare.py --save bridges bonn ghent` preserves those two scenes in `build/studio/before/bridges`. Use a fresh name for each baseline. The folder uses the stage layout, including for cities in packs.
+4. **Screen the exceptions.** `python tools/studio/screen.py --stage bonn ghent` runs or reuses the full acceptance checks. It checks required assets, camera and grid dimensions, triangles and indices, masks, size growth, per-camera lighting, framing, lost geometry, variant discrepancies and the existing edge, gap and paint checks. For a fast first look use `--quick`. For a fresh checkout, `python tools/studio/screen.py --app --assets all` checks the installed asset files without a C++ compiler, Blender or a bake. For the app after publication, pass `--app --against build/studio/before/bridges`. Use `--fresh` to repeat a full check after changing the checks themselves.
+5. **Look at the artwork.** `python tools/studio/compare.py --name rivers bonn ghent` writes `build/studio/compare/rivers/index.html`, a contact sheet per four scenes and clickable full-resolution pairs. Open the HTML file directly. The left image is the reference. Use the arrow keys, Actual size and Escape. The standard views are portrait by day, landscape at evening, portrait at night and a tilted last tab. The first two reported spots with coordinates get enlarged crops at the reported pose where available. For a specific detail pass `--zoom bonn:wide:0.71:0.48`. After publishing use `--app --before bridges`. Use `--lights dawn,day,evening,dusk,night` for both cameras at every light, `--pixels 2400` for more detail or `--paintings` to compare the lighter renderer. These are static views. Check motion, the real app overlays and animated elements such as turbine rotors separately.
+6. **Leave the handoff.** `python tools/studio/record.py bonn` reads the goal, change, remaining weakness and next step. `python tools/studio/record.py bonn --intent "Keep the bridge clear against the hills" --weakness "The far bank meets the pier at full tilt" --next "Check the last tab"` updates only those fields. The existing studio note supplies the change unless you give `--changes`. Use `--open` to find unresolved notes. These short entries travel in [records.jsonl](../../docs/scenes/records.jsonl). They do not change queue or publication status.
+
+Full checks write the familiar board and text file and a structured verdict in `build/studio/screen/stage/ID.json`. App and saved copies get their own folders. `fail` means that an input or a check failed. `review` asks for a closer look. `clear` means no substantial issue was detected. The report retains small findings as notes. For instance, growth over both 64 kB and 3%, a triangle count change over 20%, or a skyline shift over 5.5% of the frame merits inspection. The comparison is with the prior version, so deliberate camera changes can trigger a warning. `--strict` gives review flags a nonzero exit too. Reports are invalidated when the files change. After compressing or repairing a model on the stage, repeat the check before publishing it.
+
+Use the sheets to choose what to examine closely. Keep the normal review of the framing, architecture, lighting, free orbit, wireframe and motion in both orientations. A checker cannot tell whether the composition is good.
+
+For a gap at a paving joint, fix the adjoining edges first. If two grids have different slopes or spacing, [city_details.py](../city_details.py) has a small `ground_patch` for dry ground. Use `festoon` for a sagging cord with pennants or custom hanging details. [Examples and limits](../HILLSIDE.md#local-city-details) explain the units, clearances and checks. Import the helper only in scenes that use it.
 
 ## From an idea to the app
 
@@ -19,7 +40,7 @@ END
 python tools/preview_scene.py delft --phases evening day night
 # 3. Run every check, then look at build/studio/sheets/check-delft.jpg
 python tools/studio/review.py delft
-# 4. Check again and put it into the queue. The worker runs in a terminal of its own, one is enough. 11 to 20 minutes a scene
+# 4. Check again and put it into the queue. Run one worker in its own terminal.
 python tools/studio/finish.py delft --text "New city"
 python tools/scene_queue.py run
 # 5. Wait for the bake. "round.py 4 90" waits for four, or until 90 minutes after the first one

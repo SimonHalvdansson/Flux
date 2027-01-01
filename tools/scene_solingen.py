@@ -55,7 +55,6 @@ surface('Laden hell','4f8d5f',.55)
 surface('First','434c57',.5)
 surface('Ziegelstein','96594a',.8,texture=('6d3f35',(3.,3.,4.),.01))
 surface('Zug rot','cb2a2c',.35)
-surface('Zug weiß','f6f4ee',.35)
 surface('Seil','4a5054',.45,.4)
 surface('Gelb','f0b832',.5)
 surface('Rot','cf3f34',.55)
@@ -552,49 +551,75 @@ def gleise(s):
 
 gleise(-1)
 gleise(1)
-surface('Zugfenster','262d33',.25)
+surface('Kesselschwarz','242830',.44,.29)
+surface('Flaschengrün','205345',.52,.14)
+surface('Messing','e0a954',.39,.59)
+surface('Elfenbein','f9eed4',.57)
+glas = surface('Abteilfenster','374a5c',.22,.26,glow=1.71)
+glas.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = color('ffd080')
 
 
-def triebwagen(p, u, v, z):
-    """A railcar of two coupled halves without any lettering: red below, a dark band of windows, white above."""
-    b, l = .15, 1.82
-    for i in (0,1):
-        q = Platz(p,u+(i-.5)*(l+.05),v,z,i*pi)
-        nase = lambda h: -l/2+max(0.,h-.17)*.75
-        for h0,h1,m in ((.045,.075,'Eisen'),(.075,.175,'Zug rot'),(.175,.295,'Zugfenster'),(.295,.345,'Zug weiß')):
-            a, e = nase(h0), nase(h1)
-            q.face([(a,-b,h0),(l/2,-b,h0),(l/2,-b,h1),(e,-b,h1)],m)
-            q.face([(l/2,b,h0),(a,b,h0),(e,b,h1),(l/2,b,h1)],m)
-            q.face([(a,b,h0),(a,-b,h0),(e,-b,h1),(e,b,h1)],m)
-            q.face([(l/2,-b,h0),(l/2,b,h0),(l/2,b,h1),(l/2,-b,h1)],m)
-        a, e = nase(.345), nase(.345)+.1
+def dampflok(q):
+    """A tank engine on an excursion to Schaberg. Three coupled drivers and a bogie at either end."""
+    schwarz, rot = 'Kesselschwarz', 'Zug rot'
+    q.block(0,0,.117,1.54,.272,.058,rot)
+    q.block(0,0,.164,1.51,.29,.045,schwarz)
+    # Smokebox, boiler bands, water tanks and coal bunker.
+    q.tube((-.717,0,.287),(.298,0,.287),.131,schwarz,n=14)
+    for u in (-.574,-.318,-.006,.249):
+        q.tube((u,0,.287),(u+.016,0,.287),.137,'Stahl hinten',n=12)
+    q.tube((-.741,0,.287),(-.709,0,.287),.097,'Eisen',n=12)
+    q.block(.44,0,.276,.58,.266,.205,schwarz)
+    q.block(.438,0,.386,.36,.237,.128,'Abteilfenster')
+    q.block(.438,0,.472,.414,.314,.039,schwarz)
+    for s in (-1,1):
+        q.block(.022,s*.104,.251,.627,.077,.134,schwarz)
+        q.block(.023,s*.143,.297,.614,.008,.012,'Messing')
+        for u in (.276,.456,.595):
+            q.block(u,s*.122,.396,.026,.041,.134,schwarz)
+        q.block(-.549,s*.117,.127,.207,.082,.118,'Eisen')
+        q.block(-.766,s*.094,.212,.05,.048,.049,'Laterne')
+        q.block(-.791,s*.098,.115,.043,.061,.057,schwarz)
+    lathe(q,-.59,0,[(.382,.077),(.443,.05),(.516,.058),(.538,.078)],schwarz,10)
+    for u in (-.372,-.115,.095):
+        lathe(q,u,0,[(.39,.068),(.444,.063),(.459,.041)],'Messing' if u>0 else schwarz,8)
+    for i,u in enumerate((-.694,-.538,-.264,-.041,.182,.504,.646)):
+        r=.097 if 2<=i<=4 else .059
+        q.tube((u,-.119,r),(u,.119,r),r,'Eisen',n=12)
         for s in (-1,1):
-            r = [(a,s*b,.345),(l/2,s*b,.345),(l/2,s*(b-.06),.4),(e,s*(b-.06),.4)]
-            q.face(r if s < 0 else r[::-1],'Zug weiß')
-        q.face([(e,-b+.06,.4),(l/2,-b+.06,.4),(l/2,b-.06,.4),(e,b-.06,.4)],'Stahl')
-        q.face([(a,b,.345),(a,-b,.345),(e,-b+.06,.4),(e,b-.06,.4)],'Zug weiß')
-        for s in (-1,1):
-            f = Platz(q,0,0,0,0. if s < 0 else pi)
-            for k,(c,w) in enumerate(((-.62,.16),(-.38,.13),(-.16,.2),(.09,.2),(.34,.13),(.62,.34))):
-                c = c if s < 0 else -c
-                if k in (1,4):
-                    f.block(c,-b-.004,.21,w,.012,.25,'Zug weiß')
-                    f.face([(c-.05,-b-.014,.19),(c+.05,-b-.014,.19),(c+.05,-b-.014,.3),(c-.05,-b-.014,.3)],'Zugfenster')
-                else:
-                    f.face([(c-w/2,-b-.005,.19),(c+w/2,-b-.005,.19),(c+w/2,-b-.005,.28),(c-w/2,-b-.005,.28)],'honey' if k%2 == 0 else 'cool')
-        for t in (-.6,.55):
-            q.block(t,0,.03,.34,.2,.07,'Eisen')
-        q.block(.3,0,.42,.5,.17,.05,'Stahl hinten')
-        for s in (-1,1):
-            q.block(-l/2-.004,s*.1,.13,.012,.045,.035,'Laterne')
-    p.block(u,v,z+.2,.07,.24,.3,'Eisen')
+            q.tube((u,s*.111,r),(u,s*.129,r),r*.83,rot,n=10)
+            q.tube((u,s*.123,r),(u,s*.147,r),r*.271,'Stahl',n=6)
+    for s in (-1,1):
+        q.tube((-.598,s*.152,.109),(.193,s*.152,.091),.014,'Stahl',n=4)
+    lamp('Lok • Spitzenlicht',xyz(*q.point(-.82,0,.242)),6.,.085,'ffdaa6',xyz(*q.point(-1.89,0,.036)))
+    bd.plume('Sonderzug • steam',*q.point(-.59,0,.535),1.63,mouth=.056,lean=2.23,wide=.235,haze=.06,seed=79,paint=False)
+
+
+def abteilwagen(q, i):
+    """Green coaches, arched silver roofs and a dining car with a cream window band."""
+    q.block(0,0,.239,1.73,.295,.288,'Flaschengrün')
+    q.block(0,0,.177,1.744,.299,.018,'Messing')
+    if i==2:
+        q.block(0,0,.284,1.735,.308,.166,'Elfenbein')
+    roof=[(x,.167*cos(a*pi/8),.378+.079*sin(a*pi/8)) for x in (-.896,.896) for a in range(9)]
+    q.add(roof,[(j,j+1,j+10,j+9) for j in range(8)]+[tuple(range(8,-1,-1)),tuple(range(9,18))],'Stahl')
+    for s in (-1,1):
+        q.block(s*.581,0,.062,.394,.231,.123,'Eisen')
+        q.block(s*.735,0,.246,.172,.32,.281,'Flaschengrün')
+        q.block(s*.735,0,.285,.119,.334,.116,'Abteilfenster')
+        if i==3:
+            q.block(.869,s*.106,.168,.029,.04,.047,'Rot')
+    for j in range(8):
+        q.block((j-3.5)*.159,0,.282,.121,.317,.118,'Abteilfenster' if (j+2*i)%5 else 'cool')
+    q.block(-.907,0,.191,.091,.156,.177,'Eisen')
 
 
 zug_ = city_parts()
 T = Platz(zug_,0,0,0,DREH)
-for u in (.7,4.5):
-    triebwagen(T,u,-.17,SOK)
-zug_.draw('Regionalzug',0,0,0)
+dampflok(Platz(T,-2.16,-.17,SOK))
+for i in range(4):
+    abteilwagen(Platz(T,-.5+1.819*i,-.17,SOK),i)
+zug_.draw('Sonderzug zum Brückenfest',0,0,0)
 
 
 # --- Ridges behind the bridge ---------------------------------------------------------------------------------------------
@@ -1924,4 +1949,9 @@ for u,v,über,watt,ziel in STRAHLER:
     # Modest warm floodlights below the arch and beside the piers.
     x, d, _ = Q.local(u,v)
     strahler(Q,u,v,max(OBEN+.4,grund(x,d)+über),watt,ziel,.4)
+# Grazing light under the lattice follows the lower chord. Keep the river
+# and the woods behind it in shadow so the arch remains readable at night.
+for u in range(-72,73,18):
+    x,v,z = knoten(u,unten(u),-1)
+    strahler(Q,x,v-.47,z-.28,5.8,(x,v+.04,z+.145),.42,'ffcf95')
 lamp('Haltepunkt',xyz(*Q.local(-20.2,.5,BAHN+.85)),20.,.1,'ffc98a').visible_glossy = False

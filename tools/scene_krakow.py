@@ -651,6 +651,11 @@ def basilica():
             p.box(0.,.0,.254,.871,.111,.113,'Restored stone')
             panel(p,.0,-.017,.627,.577,.407,'Sandstone')
             panel(p,.0,-.022,.627,.393,.337,'Bronze')
+        # Give each bay a brick frieze connecting the heads of the
+        # lancets to the cornice. The large wall behind is mostly hidden.
+        for i in range(4):
+            span = width*.25
+            long.box((i-1.5)*span,-.007,3.64,span-.003,.051,.25,'Arch brick')
         long.box(0.,-.037,3.794,width+.244,.151,.097,'Sandstone')
         long.box(0.,-.533,1.913,width+.123,1.103,.106,'Gable stone')
         long.face([(-2.327,-1.124,1.969),(2.327,-1.124,1.969),
@@ -1237,7 +1242,7 @@ def town_hall():
             spire(face.child(x,-.081,4.322),.811,.131,'Gable stone',False)
         if i==1:
             for j in range(6):
-                face.box(.0,-.357-.107*j,.617-.116*j,1.227,1.044,.134,'Marble')
+                face.box(.0,-.357-.107*j,.626-.116*j,1.227,1.044,.116,'Marble')
             arch(face.child(z=.642),.694,.433,.346,.101,
                  'Gable stone','Oak',n=10,deep=True)
             face.box(.0,-.137,.337,1.276,.496,.673,'Restored stone')
@@ -1360,8 +1365,10 @@ def kamienica(f, w, h, floors, rng, detail, street, ornate=False):
                 balcony.box(x,-.231,.149,.026,.031,.269,'Cast iron')
             balcony.box(0.,-.231,.277,length+.067,.067,.041,'Cast iron')
     if detail:
-        f.box(0.,-.021,pitch0,w+.027,.114,.056,'Gable stone')
-        f.box(0.,-.021,h-.137,w+.036,.107,.073,'Sandstone')
+        # Let both string courses stand proud of the corner strips. The old
+        # cornice also shared its top with the return around the whole house.
+        f.box(0.,-.038,pitch0,w+.027,.114,.056,'Gable stone')
+        f.box(0.,-.044,h-.137,w+.036,.107,.061,'Sandstone')
         for s in (-1,1):
             f.box(s*(w*.5-.071),-.026,h*.5,.131,.097,h,'Gable stone')
             if detail>1:
@@ -1451,12 +1458,15 @@ def townhouse(f, w, depth, height, rng, detail, special=0, near=False, party=())
             if special==1:
                 volute_gable(p,w+.093,rise*1.363,tone)
             else:
-                p.prism([(-.496*w,.0),(.496*w,.0),(.0,rise)],.0,.137,tone)
-                for j in range(7):
+                # One stepped façade. Seven overlapping boxes used to leave
+                # vertical slivers of coincident paint on both exposed sides.
+                steps = [(-.49*w,0.),(.49*w,0.)]
+                for j in reversed(range(7)):
                     x = (j-3)*w*.14
                     h = rise*(1.166-abs(j-3)*.259)
-                    p.box(x,.0,h*.5,w*.15,.137,h,tone)
+                    steps.extend(((x+.07*w,h),(x-.07*w,h)))
                     p.box(x,.0,h,w*.157,.217,.068,'Gable stone')
+                p.prism(steps,-.0685,.137,tone)
                 for j in (-1,0,1):
                     p0 = p.child(.237*j,-.081,.114)
                     arch(p0,.113,.19,.074,.034,'Carved limestone','Shadow',n=6)
@@ -2069,16 +2079,101 @@ def person(f, rng, small=False):
         f.box(.201*h,.0,.331*h,.159*h,.271*h,.341*h,rng.choice(('Linen','Lemon','Lilac')))
 
 
+def krakowiak(f, cloth, skirt):
+    """Turning partners. The skirts flare outwards, the men wear red caps."""
+    for s in (-1,1):
+        f.tube((.044*s,.036*s,.014),(.02*s,0.,.138),.017,'Navy' if skirt else 'Pearl',.02,n=5)
+        f.tube((.029*s,0.,.207),(.109*s,-.036,.222+.022*s),.019,'Silk',.011,n=5)
+    if skirt:
+        f.tube((0.,.0,.058),(.0,.014,.144),.107,cloth,.038,n=9)
+        f.tube((0.,.0,.044),(.0,.0,.058),.109,'Silk',.107,n=9)
+        f.tube((0.,.0,.142),(.0,.0,.221),.038,'Pine cloth',.048,n=7)
+    else:
+        f.tube((0.,.0,.092),(.0,.0,.216),.061,'Navy',.049,n=7)
+        f.tube((0.,.0,.136),(.0,.0,.159),.062,'Scarlet',.06,n=7)
+    f.lump(.0,.0,.258,.036,.033,.044,'Carnation',n=6,bands=3)
+    f.tube((0.,.0,.271),(.0,.0,.323),.049,'Scarlet' if not skirt else cloth,.024,n=7)
+    if not skirt:
+        f.tube((.033,0.,.286),(.079,.0,.398),.008,'Pine cloth',.016,n=4)
+
+
+def folk_fair():
+    """An open dance floor and embroidered awnings at the summer craft fair."""
+    surface('Maple boards','cd8c52',.55,texture=('b96e42',(6.,1.2,2.),.007))
+    f = market.child(z=-.042,name='Rynek • targi sztuki ludowej')
+    rng = Random(472)
+    circle = f.child(8.61,1.52)
+    circle.tube((.0,.0,-.01),(.0,.0,.066),1.37,'Walnut',n=16)
+    circle.tube((.0,.0,.066),(.0,.0,.089),1.39,'Maple boards',n=16)
+    for i in range(8):
+        a = 2*pi*i/8+.17
+        circle.face([(r*cos(a+t),r*sin(a+t),.096) for r,t in
+                     ((.19,0.),(.56,-.225),(1.21,0.),(.56,.225))],'Scarlet' if i%2 else 'Ivory')
+        pair = circle.child(cos(a),sin(a),.09,45*i+8.)
+        krakowiak(pair.child(.094,.11,.0,-27.),('Scarlet','Azure','Lemon','Geranium')[i%4],True)
+        krakowiak(pair.child(-.071,-.144,.0,149.),'Navy',False)
+        # The band on the front of the dais is broken at each angle.
+        for k in (0,1):
+            r = 2*pi*(i*2+k+.5)/16
+            rail = circle.child(1.358*cos(r),1.358*sin(r),.044,r*180/pi+90)
+            rail.box(.0,.0,.0,.516,.024,.044,'Scarlet' if k else 'Ivory')
+    for i in range(3):
+        a = 2*pi*i/3
+        p = circle.child(.279*cos(a),.279*sin(a),.09,120*i+90.)
+        person(p,rng)
+        p.lump(.0,-.053,.164,.086,.031,.056,'Lemon' if i else 'Velvet',n=7,bands=3)
+        p.tube((.06,-.063,.17),(.161,-.06,.229),.011,'Bronze',n=5)
+
+    # The west side stays open for the carriages. Hang a warm light below
+    # each painted roof, leaving gaps between the stalls for the footpaths.
+    for i,(x,d,a) in enumerate(((11.28,1.93,-90.),(11.28,.57,-90.),(11.28,-.79,-90.),
+                                (11.28,-2.15,-90.),(11.28,-3.51,-90.),(6.42,-6.5,180.),(7.78,-6.5,180.))):
+        q = f.child(x,d,0.,a)
+        tone = ('Scarlet','Pine cloth','Azure','Lemon')[i%4]
+        for s in (-1,1):
+            for t in (-1,1):
+                q.box(.51*s,.35*t,.319,.033,.035,.652,'Walnut')
+        q.box(.0,-.295,.085,1.03,.127,.15,tone)
+        q.box(.0,-.295,.166,1.105,.208,.039,'Oak')
+        for j in range(5):
+            u = (j-2)*.228
+            colour = 'Silk' if j%2 else tone
+            for s in (-1,1):
+                q.face([(u-.114,0.,.856),(u+.114,0.,.856),(u+.114,s*.478,.607),(u-.114,s*.478,.607)][::s],colour)
+            q.face([(u-.114,-.478,.607),(u,-.478,.484),(u+.114,-.478,.607)],colour)
+            q.lump(u,-.274,.238,.061,.055,.072,('Ivory','Lemon','Geranium','Azure','Silk')[j],n=6,bands=2)
+            q.lump(u,-.481,.57,.018,.023,.021,'Lamp glass',n=5,bands=2)
+        q.light('Targi',(.0,-.553,.451),3.8,.087,'ffb76d')
+        person(q.child(.08,.061,0.,6.),rng)
+    for i in range(20):
+        a = .1+i*.297
+        r = rng.uniform(1.52,1.711)
+        person(circle.child(r*cos(a),r*sin(a),.0,a*180./pi-90.),rng,i%4 == 1)
+    for i in range(3):
+        a = 2*pi*i/3+.34
+        post = circle.child(1.82*cos(a),1.82*sin(a))
+        post.tube((.0,.0,.0),(.0,.0,1.11),.031,'Pine cloth',.021,n=5)
+        post.lump(.0,.0,1.175,.087,.087,.105,'Lamp glass',n=8,bands=4)
+        post.light('Taniec',(-.31*cos(a),-.31*sin(a),1.05),11.6,.16,'ffcd86')
+        b = a+2*pi/3
+        def garland(t):
+            return (1.82*((1-t)*cos(a)+t*cos(b)),1.82*((1-t)*sin(a)+t*sin(b)),1.08-.86*t*(1-t))
+        for j in range(10):
+            circle.tube(garland(j/10),garland((j+1)/10),.011,'Walnut',n=4)
+            u,v,z = garland((j+.5)/10)
+            circle.lump(u,v,z-.045,.031,.031,.054,'Warm glass' if j%2 else 'Lamp glass',n=5,bands=2)
+
+
 def passersby():
     f = market.child(z=-.042,name='Rynek • promenades')
     rng = Random(1621)
     # Reserve the sightline in front of the white team, the statue and the doors.
     groups = ((4.573,-6.119,5),(4.271,-2.014,4),(4.991,2.879,3),
               (4.481,5.738,5),(5.541,7.111,3),(6.483,4.772,2),
-              (6.853,1.183,4),(7.649,-.417,3),(9.113,.936,3),
-              (9.013,3.338,4),(9.839,6.627,2),(9.117,8.714,3),
+              (6.312,.785,4),(7.649,-.783,3),(9.07,-3.211,3),
+              (9.013,3.862,4),(9.839,6.627,2),(9.117,8.714,3),
               (11.691,5.927,3),(11.19,3.47,2),(13.427,.719,3),
-              (12.944,-1.971,4),(9.731,-3.221,2),(6.191,-4.911,2),
+              (12.944,-1.971,4),(9.231,-1.412,2),(6.191,-4.911,2),
               (5.393,-7.268,4),(4.314,-9.061,3),(7.736,-9.811,3),
               (.269,-8.977,4),(-2.237,-9.827,5),(-4.871,-8.119,2),
               (-6.913,-9.717,4),(-8.614,-6.516,3),(-9.511,-3.324,5),
@@ -2091,7 +2186,7 @@ def passersby():
             a,b = .213*(j%3-1),.226*(j//3)-.074
             person(party.child(a,b+rng.uniform(-.051,.031),.0,rng.uniform(-156.,156.)),
                    rng,j>1 and rng.random()<.291)
-    for x,d in ((5.81,3.261),(8.782,1.927),(-9.173,-.344),(4.027,-7.719)):
+    for x,d in ((5.81,3.261),(8.782,-2.077),(-9.173,-.344),(4.027,-7.719)):
         for i in range(6):
             p = f.child(x+rng.uniform(-.537,.511),d+rng.uniform(-.431,.497),
                         .0,rng.uniform(0.,357.))
@@ -2125,6 +2220,7 @@ def terraces():
     for x,d,yaw in ((3.297,2.063,86.),(3.769,-5.289,94.),(8.704,9.712,16.),
                     (-6.117,9.341,19.),(-9.138,-1.177,33.),(12.459,2.217,-31.)):
         cart(f.child(x,d,0.,yaw),rng,x<4.)
+    folk_fair()
     passersby()
 
 

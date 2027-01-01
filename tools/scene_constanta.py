@@ -78,6 +78,9 @@ for name,tone in (
     surface(name,tone,.6)
 surface('Fier','2e3335',.42,.4)
 surface('Oțel','c3c9cb',.25,.7)
+surface('Zinc patinat','596c80',.41,.49,('425571',(3.,5.,2.),.004))
+surface('Falț','8091a3',.42,.46)
+surface('Tâmplărie','372b31',.51,.14)
 surface('Bronz','5f6f58',.42,.45)
 surface('Aur','e2b13e',.3,.75)
 surface('Marmură neagră','2a2829',.25,.1)
@@ -106,8 +109,8 @@ for i,(base,shade,tint,gain) in enumerate((
 # Panes of the great window: sea green, clear and honey, all lit from the hall behind.
 vitralii = []
 for i,(base,shade,tint,gain) in enumerate((
-        ('3f7f8b','265663','ffc873',1.5), ('5f9aa4','376e7a','ffcd88',1.5), ('c08a3c','8c5c22','ffae4a',1.6),
-        ('2f6675','1c4551','ffbd66',1.35), ('7fb0b2','4b7f85','ffd798',1.6))):
+        ('3f7f8b','265663','ffb94f',1.3), ('5f9aa4','376e7a','fcd9a0',1.55), ('c08a3c','8c5c22','ff952c',1.34),
+        ('2f6675','1c4551','ffa653',.84), ('7fb0b2','4b7f85','ffca76',1.18))):
     vitralii.append('Vitraliu %d'%i)
     surface(vitralii[-1],base,.2,.15,(shade,(5.,5.,5.),.001))
     stralucire(vitralii[-1],tint,gain,(.32,.03,.18,.85,1.))
@@ -366,6 +369,7 @@ def arch(f, w, h, rise, frame, mat, glass=None, n=8, depth=.05):
 dig = curve([(12.2,-4.2),(11.6,1.),(10.4,6.),(9.1,12.),(8.4,19.),(8.3,26.5),(9.5,33.5),(12.6,39.6),(18.2,44.2),(25.,47.4),(33.,49.2)],.3)
 dig_d, dig_x = np.array([p[1] for p in dig]), np.array([p[0] for p in dig])
 wind = -.77, .64                 # where the waves come from: north-east to east, the viewer's left
+bric = -5.63, 29.72, -11.      # Mircea, clearing the old harbour
 
 
 def ashore(points, X, D):
@@ -484,6 +488,17 @@ def wave_field(name, X, D):
     Z += .03*swell*out_there*np.clip((46.-D)/20.,0.,1.)
     caps = np.sin(3.1*along+2.3*np.sin(.71*s))*np.sin(1.03*along-2.3*s+1.)*np.sin(.61*along+.93*s+.4)
     foam = np.maximum(foam,.8*np.clip((swell-.74)/.2,0.,1.)*np.clip((caps-.36)/.24,0.,1.)*out_there*np.clip((40.-D)/16.,0.,1.))
+    # Carry the bow wave and two lines of broken foam on the existing
+    # water grid. This way the crests move with the sea at every tilt.
+    x,d,angle=bric
+    t=radians(angle)
+    aft=2.36-(X-x)*cos(t)-(D-d)*sin(t)
+    across=abs((X-x)*sin(t)-(D-d)*cos(t))
+    track=np.clip(1.2-aft/12,0.,1.)*np.clip(aft*2,0.,1.)
+    bow=across-(.372+.149*aft+.063*np.sin(2.49*aft))
+    spray=np.exp(-(bow/.17)**2)*track*(.7+.29*swell)
+    foam=np.maximum(foam,spray)
+    Z+=.026*spray
     away = np.clip((D-4.)/40.,0.,1.)
     u = X*np.array([lens.scale(d) for d in D[0]])
     fields = {
@@ -637,7 +652,7 @@ def scoica(f, r, foot, spring):
             t = -b+sqrt(b*b-(foot-spring)**2+r*r)
         return s*t*u, foot+s*t*w
     n, m = 11, 4
-    f.face([(*at(pi*i/44,1.)[:1],-.012,at(pi*i/44,1.)[1]) for i in range(45)],'Ornament')
+    f.face([(*at(pi*i/44,1.)[:1],-.012,at(pi*i/44,1.)[1]) for i in range(45)],'Tâmplărie')
     for i in range(n):
         lobe = pi*(i+.5)/n
         half_a = pi*.5/n
@@ -650,7 +665,9 @@ def scoica(f, r, foot, spring):
             f.face([(x,-.03,z) for x,z in low+up[::-1]],mat)
         if i:
             a = pi*i/n
-            f.tube((at(a,.1)[0],-.035,at(a,.1)[1]),(at(a,.985)[0],-.035,at(a,.985)[1]),.022,'Ornament',.034,n=5)
+            f.tube((at(a,.1)[0],-.035,at(a,.1)[1]),(at(a,.985)[0],-.035,at(a,.985)[1]),.016,'Tâmplărie',.024,n=5)
+            x,z=at(a,.721)
+            f.lump(x,-.069,z,.038,.024,.038,'Aur',n=6,bands=2)
     f.lump(0.,-.05,foot+.07,.2,.07,.16,'Ornament',n=10,bands=4)
 
 
@@ -702,7 +719,7 @@ def volute_gable(f, w, z, rise, depth, mat='Stuc', n=9):
 
 
 def nava(f):
-    """The great hall across the building: a shell window at both ends below a curved slate roof."""
+    """The great hall, its shell window and the barrel of the restored zinc roof."""
     long = 8.7
     eave = 4.05
     crown = [(1.86,eave),(1.86,eave+.34),(1.76,eave+.66),(1.5,eave+.98),(1.1,eave+1.24),(.6,eave+1.41),(0.,eave+1.48)]
@@ -714,14 +731,19 @@ def nava(f):
         panel(g,0.,0.,eave*.5,long-.3,eave,'Stuc')
         g.box(0.,-.05,eave-.05,long-.5,.14,.12,'Ornament')
     # The roof follows the gable, half a hand lower.
-    slate = [(2.44,eave-.02),(2.36,eave+.22),(2.14,eave+.5),(1.8,eave+.78),(1.36,eave+1.02),(.82,eave+1.2),(0.,eave+1.3)]
-    ribs = mirrored(slate)
-    for i,((x,z),(y,w)) in enumerate(zip(ribs,ribs[1:])):
-        f.face([(x,-.1,z),(x,long-.4,z),(y,long-.4,w),(y,-.1,w)],'Ardezie')
-    for k in range(20):
-        d = .12+.42*k
-        if d < long-.45:
-            f.line([(x*1.004,d,z+.008) for x,z in ribs],.014,'Ardezie deschisă',n=3)
+    ribs = mirrored([(2.44,eave-.02),(2.36,eave+.22),(2.14,eave+.5),(1.8,eave+.78),
+                     (1.36,eave+1.02),(.82,eave+1.2),(0.,eave+1.3)])
+    # Fold the zinc itself into standing seams. Slender tubes on top of a
+    # smooth barrel broke into little dark dots in the Android textures.
+    sections = [(-.1,0.)]
+    for k in range(21):
+        d = -.1+(long-.3)*(k+.5)/21
+        sections.extend(((d-.043,0.),(d-.012,.028),(d+.012,.028),(d+.043,0.)))
+    sections.append((long-.4,0.))
+    for (a,h),(b,k) in zip(sections,sections[1:]):
+        points = [(x*(1+lift/2.44),d,z+lift) for x,z in ribs for d,lift in ((a,h),(b,k))]
+        f.shape(points,[(i,i+1,i+3,i+2) for i in range(0,len(points)-2,2)],
+                'Falț' if h or k else 'Zinc patinat')
     f.box(0.,long*.5-.2,eave+1.31,.14,long-.6,.05,'Plumb')
     for k in range(36):
         d = .1+.22*k
@@ -803,15 +825,22 @@ def aripa(f, s, rng):
     ledge(1.56,.06,.08)
     ledge(top-.36,.04,.05)
     ledge(top-.02,.14,.1)
-    # Slate mansard behind a balustrade with urns.
+    # Double standing seams around the hips of the mansard.
     a, b = (.32,.0) if s < 0 else (.0,.32)
     low = [(lo+a,d0+.32),(hi-b,d0+.32),(hi-b,d1),(lo+a,d1)]
     a, b = (.62,.0) if s < 0 else (.0,.62)
     mid = [(lo+a,d0+.62),(hi-b,d0+.62),(hi-b,d1),(lo+a,d1)]
     a, b = (1.3,.0) if s < 0 else (.0,1.3)
     up = [(lo+a,d0+1.3),(hi-b,d0+1.3),(hi-b,d1),(lo+a,d1)]
-    frustum(f,low,top+.02,mid,top+.7,'Ardezie')
-    frustum(f,mid,top+.7,up,top+.98,'Ardezie deschisă','Plumb')
+    frustum(f,low,top+.02,mid,top+.7,'Zinc patinat')
+    frustum(f,mid,top+.7,up,top+.98,'Zinc patinat','Plumb')
+    for i in (0,1 if s>0 else 3):
+        j=(i+1)%4
+        bays=max(3,round(hypot(low[i][0]-low[j][0],low[i][1]-low[j][1])/.273))
+        for k in range(1,bays):
+            t=k/bays
+            f.line([((1-t)*row[i][0]+t*row[j][0],(1-t)*row[i][1]+t*row[j][1],top+h)
+                    for row,h in ((low,.036),(mid,.719),(up,.993))],.013,'Falț',n=4)
     for (p,q) in zip(mid[:3],mid[1:3]+mid[3:4]):
         f.tube((*p,top+.71),(*q,top+.71),.03,'Plumb',n=4)
     f.box((lo+hi)*.5,(d0+d1)*.5+.8,top+1.1,.7,2.2,.26,'Marchiză')
@@ -844,18 +873,20 @@ def aripa(f, s, rng):
 
 
 def rotonda(f, rng):
-    """The round pavilion at the seaward corner, under a slate dome."""
+    """The round pavilion at the seaward corner, under a ribbed zinc dome."""
     g = f.child(-wing,1.35)
     r, top, n = 1.42, 3.2, 20
     lathe(g,[(0.,r+.06),(.42,r+.06),(.44,r)],'Ornament',n,lid=False)
     lathe(g,[(.4,r),(top,r)],'Stuc',n,lid=False)
     for z,out,h in ((1.56,.06,.08),(top-.34,.04,.05),(top,.15,.1)):
         lathe(g,[(z-h*.5,r),(z-h*.5,r+out),(z+h*.5,r+out),(z+h*.5,r-.1)],'Ornament',n,lid=False)
-    lathe(g,[(top+.04,r+.02),(top+.26,r+.0),(top+.62,r*.9),(top+.92,r*.7),(top+1.14,r*.42),(top+1.24,r*.2)],'Ardezie',n)
-    for i in range(n//2):
-        a = 2*pi*(2*i+.5)/n
+    lathe(g,[(top+.04,r+.02),(top+.26,r+.0),(top+.62,r*.9),(top+.92,r*.7),(top+1.14,r*.42),(top+1.24,r*.2)],'Zinc patinat',n)
+    for h,q in ((.21,1.009),(.47,.953),(.712,.851),(.926,.704)):
+        lathe(g,[(top+h-.012,r*q),(top+h+.013,r*q)],'Plumb',n,lid=False)
+    for i in range(n):
+        a = 2*pi*(i+.5)/n
         rib = (top+.05,r+.04), (top+.27,r+.02), (top+.63,r*.9+.02), (top+.93,r*.7+.02), (top+1.15,r*.42+.02)
-        g.line([(q*cos(a),q*sin(a),z) for z,q in rib],.018,'Ardezie deschisă',n=3)
+        g.line([(q*cos(a),q*sin(a),z) for z,q in rib],.016,'Falț',n=4)
     lathe(g,[(top+1.2,.34),(top+1.27,.34),(top+1.27,.22),(top+1.55,.2),(top+1.6,.28),(top+1.72,.14),(top+1.95,.02)],'Plumb',10)
     for i in range(7):
         h = g.child(0.,0.,0.,139.+26.*i+90.).child(0.,-r*cos(pi/n)-.012)
@@ -2200,13 +2231,91 @@ def portul(rng):
         f.light(name,at,w,.3,'ffd7a0')
 
 
+def mircea():
+    """The white barque with yellow rails. Two square-rigged masts,
+    a gaff sail on the mizzen and flying jibs at the bowsprit."""
+    x,d,turn=bric
+    f=Frame('Nava-școală Mircea',x,d,marea,turn)
+    k=.072
+    # Work in the ship's metres. The waterline is shorter than the deck.
+    def point(x,y,z):
+        return k*x,k*y,k*z
+    def spar(a,b,r,m='Lemn'):
+        f.tube(point(*a),point(*b),k*r,m,n=5)
+    def light(x,y,z,r=.38):
+        f.lump(*point(x,y,z),k*r,k*r,k*r,'Felinar',n=5,bands=2)
+    sections=((-36.,-30.,3.1,5.6),(-31.,-27.,4.85,5.3),(-22.,-20.,5.94,3.92),
+              (-6.,-5.,6.,3.52),(13.,12.,5.94,3.51),(25.,22.,4.94,4.37),
+              (31.,28.,3.01,5.67),(37.6,32.,.24,6.4))
+    prev=None
+    for along,below,half,height in sections:
+        ring=[point(u,s*w,z) for s in (-1,1) for u,w,z in (
+              ((below,half*.87,-1.83),(along,half,height-.69),(along,half,height))
+              if s<0 else ((along,half,height),(along,half,height-.69),(below,half*.87,-1.83)))]
+        if prev:
+            for j,m in enumerate(('Alb','Galben','Lemn','Galben','Alb')):
+                f.face([prev[j],ring[j],ring[j+1],prev[j+1]],m)
+        else:
+            f.face(ring,'Alb')
+        prev=ring
+    f.face(prev[::-1],'Alb')
+    for u,w,h in ((-24,7,5.14),(-6,8,3.82),(7,6,4.01),(24,8,4.8)):
+        f.box(*point(u,0,h),w*k,6.5*k,1.78*k,'Alb')
+        f.box(*point(u,0,h+1.),(w+.6)*k,7.21*k,.31*k,'Lemn')
+        light(u,-3.48,h+.42)
+    for u in range(-22,18,3):
+        spar((u,-6.06,2.04),(u,-5.77,2.04),.368,'Bleumarin')
+
+    # The yards are braced around together, the middle of each sail
+    # bellies forward and its lower edge lifts clear of the next yard.
+    yard_angle=radians(42.)
+    for u,top in ((-19.,39.),(-3.2,44.),(18.,44.)):
+        spar((u,0,3.17),(u,0,top),.306,'Galben')
+        for s in (-1,1):
+            spar((u,0,top-.4),(u-5,s*5.,4.23),.098,'Tâmplărie')
+        light(u,0,top)
+        if u< -10: continue
+        def sheet(v,z,fill=0.):
+            return u+v*sin(yard_angle)+fill,v*cos(yard_angle)-.36,z
+        yards=((8.,11.8),(15.7,11.5),(22.6,10.9),(29.4,9.82),(36.2,8.78),(42.,7.36))
+        for i,((bottom,a),(high,b)) in enumerate(zip(yards,yards[1:])):
+            spar(sheet(-b-.45,high),sheet(b+.45,high),.176,'Lemn')
+            rows=[]
+            for t in (0.,.52,1.):
+                rows.append([point(*sheet(s*(a+(b-a)*t),
+                                   bottom+1.37+(high-bottom-1.44)*t+.61*(1.-s*s)*(1.-t),
+                                   .30+1.64*(1.-s*s)*sin(pi*t)))
+                             for s in (-1.,-.53,0.,.53,1.)])
+            for low,up in zip(rows,rows[1:]):
+                for j in range(4):
+                    f.face([low[j],low[j+1],up[j+1],up[j]],'Pânză' if i%2 else 'Alb')
+    spar((31.,0.,5.2),(45.36,0.,8.8),.286,'Galben')
+    for i in range(3):
+        u=45.36-5.4*i
+        z=41.-6.4*i
+        spar((18.,0.,z),(u,0.,8.8-i*.81),.114,'Lemn')
+        f.face([point(19.,0.,z-1.4),point(22.+i,-1.8,10.8),point(u,-.19,8.8-i*.81)],'Pânză' if i%2 else 'Alb')
+    spar((-3.2,0.,43.),(-19.,0.,38.3),.077)
+    spar((-3.2,0.,43.),(18.,0.,43.),.087)
+    spar((-19.,0.,33.8),(-33.,0.,26.5),.216)
+    spar((-19.,0.,8.5),(-35.,0.,9.41),.254)
+    f.face([point(-19.35,0.,8.73),point(-19.35,0.,33.6),point(-32.84,0.,26.4),point(-34.82,0.,9.69)],'Pânză')
+    f.face([point(-19.44,0.,38.1),point(-31.,0.,28.5),point(-19.44,0.,34.45)],'Alb')
+    for i,m in enumerate(('Bleumarin','Galben','Roșu')):
+        def corner(j,t):
+            return point(-32.4-1.917*j-.83*t,-.253*j,26.83-.871*j-3.84*t+.79*sin(2*j))
+        f.face([corner(i,0),corner(i+1,0),corner(i+1,1),corner(i,1)],m)
+    for u in (-11.,10.):
+        f.light('Mircea • vele',point(u,-7.,8.),7.6,.28,'ffd993',point(u+7.,0.,26.))
+
+
 def rada(rng):
-    """Ships at anchor head to the wind, a cruise ship coming in and a few sails."""
+    """Ships at anchor head to the wind. Mircea passes under sail."""
     for i,(x,d,l,kind,hull) in enumerate(((-17.4,47.5,2.9,'cargo','35506b'),(-9.6,53.6,2.4,'cargo','7a3b30'),(-3.2,46.4,3.,'container','2c5a52'),
                                         (9.6,54.,2.3,'cargo','4a4f58'),
                                         (16.,52.4,2.5,'container','35506b'),(-23.4,54.4,2.2,'cargo','8c3a2e'),(22.8,54.6,2.2,'cargo','3b5f7f'))):
         bd.put(bd.ship(l,kind,hull=hull),'Nave la ancoră • %d'%i,x,d,marea,2.72+.05*(i%3),haze=.22+.006*(d-40.))
-    bd.put(bd.ship(4.2,'cruise',hull='f4f4f0'),'Pacheboat',5.,39.2,marea,-.12,haze=.14)
+    mircea()
     fleet = Frame('Veliere')
     for x,d,yaw,l,tone in ((-13.6,9.5,28.,1.7,'Alb'),(-16.4,16.,24.,1.6,'Roșu'),(-9.4,21.,32.,1.35,'Alb'),
                          (4.6,16.8,206.,1.4,'Galben'),(-20.,27.,28.,1.3,'Alb'),(6.,27.5,202.,1.05,'Alb')):

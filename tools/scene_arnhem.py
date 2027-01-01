@@ -293,8 +293,13 @@ def schuim(x, d):
     for X,D,a,L,b,kracht in VAART:
         e, t = -(x-X)*cos(a)-(d-D)*sin(a), np.abs((d-D)*cos(a)-(x-X)*sin(a))
         na = np.maximum(e-L,0.)
-        boeg = np.exp(-((t-b-.17*np.maximum(e,0.))/(.12+.02*np.maximum(e,0.)))**2)*np.exp(-np.maximum(e,0.)/(2.+.4*L))*(e > 0)
-        hek = .85*np.exp(-(t/(.7*b+.05*na))**2)*np.exp(-na/(2.+.45*L))*(e > .97*L)
+        # Two diverging ridges, a smaller trailing wave, and a broken stripe
+        # of prop wash. Make the ridges wider than a single water-grid sample.
+        r = np.maximum(e,0.)
+        rand = t-b-.18*r
+        boeg = np.exp(-(rand/(.185+.017*r))**2)+.46*np.exp(-((rand+.49)/(.13+.02*r))**2)
+        boeg *= np.exp(-r/(2.6+.55*L))*(e > 0)
+        hek = np.exp(-(t/(.82*b+.056*na))**2)*np.exp(-na/(2.+.55*L))*(e > .97*L)
         f = np.maximum(f,kracht*np.maximum(boeg,hek))
     return f
 
@@ -314,7 +319,7 @@ g = bd._Graph(material('Fjord'))
 g.nt.nodes['Bump'].inputs['Distance'].default_value = .024
 g.bs.inputs['Roughness'].default_value = .085
 verloop = g.bs.inputs['Base Color'].links[0].from_node.color_ramp
-verloop.elements[0].color, verloop.elements[1].color = color('2d4c53'), color('71969a')
+verloop.elements[0].color, verloop.elements[1].color = color('1f4956'), color('589398')
 merk = lambda k: g.node('Attribute',attribute_name=k).outputs['Fac']
 korrel = lambda maat, laag, hoog: g.node('MapRange',g.noise(1.,2.6,maat),laag,hoog).outputs[0]
 g.set(g.bs.inputs['Base Color'],g.blend(merk('Ondiep'),g.bs.inputs['Base Color'].links[0].from_socket,color('9c9468')))
@@ -323,7 +328,7 @@ pad = g.math('ADD',g.math('MULTIPLY',merk('Avond'),g.daily(dict(day=0.,evening=.
 g.set(g.bs.inputs['Emission Strength'],g.math('MULTIPLY',pad,korrel((1.4,4.,1.),.52,.7)))
 g.bs.inputs['Emission Color'].default_value = color('ffc98a')
 wit = g.node('BsdfDiffuse',color('eef6f5'))
-g.nt.links.new(g.node('MixShader',g.math('MULTIPLY',merk('Schuim'),korrel((4.2,4.2,1.),.24,.62)),g.bs.outputs[0],wit.outputs[0]).outputs[0],
+g.nt.links.new(g.node('MixShader',g.math('MULTIPLY',merk('Schuim'),korrel((4.2,4.2,1.),.29,.61)),g.bs.outputs[0],wit.outputs[0]).outputs[0],
                g.nt.nodes['Material Output'].inputs['Surface'])
 bd._fade(material('Fjord'),(6.,0.,34.,.14),.15)
 
@@ -348,12 +353,19 @@ def boog(q):
             n = Vector((-t.z,0,t.x))*.115
             ringen.append([(u+n.x*k,v+.075*s,h+n.z*k) for k,s in ((-1,-1),(-1,1),(1,1),(1,-1))])
         rings(q,ringen,m)
+        # A cap and the recessed dark lower flange outline the old steel ribs.
+        for a,b in zip(ringen,ringen[1:]):
+            for i,j,w,colour in ((0,1,.205,'Brugstaal donker'),(2,3,.2,m)):
+                ends = [(p[i][0],v,p[i][2]) for p in (a,b)]
+                balk(q,*ends,w,.036,colour)
         for u,h in zip(us[1:-1],hs[1:-1]):
             q.block(u,v,(DEK+h-.1)/2+.02,.045,.075,h-DEK-.14,m)
+            q.block(u,v,DEK+.19,.105,.148,.13,'Brugstaal donker')
+            q.block(u,v,h-.146,.11,.14,.11,m)
         for i in range(2*PANELEN+1):       # lamps along the top
             u = SPAN*i/PANELEN/2
             h = float(np.interp(u,us,hs))+.115
-            lathe(q,u,v,[(h,.018),(h+.05,.032),(h+.1,.01)],'Booglamp',5)
+            lathe(q,u,v,[(h,.023),(h+.05,.042),(h+.1,.012)],'Booglamp',6)
     for i in range(2,PANELEN-1):           # portals and wind bracing
         a, b = (us[i],hs[i]), (us[i+1],hs[i+1])
         q.block(a[0],0,a[1],.09,2*HART-.15,.11,m)
@@ -1150,21 +1162,42 @@ bd.hills('Posbank',[(-40,.6),(-10,1.),(0,1.6),(5,2.2),(9,2.7),(13,2.85),(17,2.5)
 def landhuis():
     """The white country house of Sonsbeek, two storeys and a portico."""
     b = city_parts()
-    b.block(0,0,.3,2.3,1.1,1.6,'Stuc')
+    b.block(0,0,.38,2.3,1.1,1.44,'Stuc')
     schilddak(Vak(b),2.3,1.1,1.1,.4,'Leien',.08)
-    b.block(0,-.66,.42,.8,.3,1.3,'Stuc')
+    b.block(0,0,1.045,2.36,1.16,.075,'Wit')
+    b.block(0,0,.52,2.34,1.14,.045,'Wit')
+    b.block(0,-.66,.5,.8,.3,1.05,'c3b89e')
+    for z in (0.,.58):
+        vlak(b,-.28,.28,z,z+.4,-.814,'smoke')
     polygon(b,[(-.48,1.07),(.48,1.07),(0,1.38)],-.84,.4,'Wit')
     for i in range(4):
-        b.vertical(-.33+.22*i,-.84,-.2,1.04,.045,'Wit',n=6)
+        b.vertical(-.33+.22*i,-.89,-.04,1.1,.045,'Wit',n=6)
     for j,z in enumerate((.1,.62)):
         for i in range(8):
             u = (i-3.5)*.29
             if abs(u) > .42:
                 vlak(b,u-.07,u+.07,z,z+.32,-.562,'honey' if (i+j)%3 == 0 else 'smoke')
+        for s in (-1,1):
+            for v in (-.33,0.,.33):
+                b.block(1.153*s,v,z+.16,.02,.14,.32,'smoke')
+    b.block(0,-.04,-.24,2.88,2.22,.38,'928673')
+    b.block(0,-.06,-.04,2.96,2.26,.06,'819058')
+    b.block(0,-.97,.015,.91,.32,.07,'dfd1ac')
+    # Keep the house, its terrace and the line of trees on the same skyline
+    # layer. The spire of St Eusebius sweeps to their right at full tilt.
+    rng = Random(903)
+    for i in range(64):
+        x = rng.uniform(-2.65,2.65)
+        side = abs(x) > 1.34
+        d = rng.uniform(-1.9,.26) if side else rng.uniform(-2.25,-1.35)
+        h = rng.uniform(.48,1.45) if side else rng.uniform(.18,.6)
+        z, r = -.45-.1*abs(x), rng.uniform(.28,.59)
+        lathe(b,x,d,[(z-.23,.19*r),(z+.23*h,.9*r),(z+.6*h,r),(z+.85*h,.72*r),(z+h,.2*r)],
+              rng.choice(('344e35','476237','658248','59743c','6c8b4b')),7)
     return b
 
 
-for naam,maak,u,t,turn,k in (('Huis Sonsbeek',landhuis(),-5.95,.5,-.1,1.),('De Witte Molen',bd.windmill(2.6,wall='e9e2d2'),-13.6,.32,.3,.95),('Rosendael',bd.castle(3.,3.4,towers=1),6.6,.8,.2,.7)):
+for naam,maak,u,t,turn,k in (('Huis Sonsbeek',landhuis(),-10.44,.64,-.18,.84),('De Witte Molen',bd.windmill(2.6,wall='e9e2d2'),-13.6,.32,.3,.95),('Rosendael',bd.castle(3.,3.4,towers=1),6.6,.8,.2,.7)):
     bd.put(maak,naam,*sonsbeek.slope(u,t),turn,haze=.2,paint=True,sky=.1,scale=k)
 
 
@@ -1273,6 +1306,13 @@ def vrachtschip(p, x, d, a, L=8.8, B=1.08, kleur='Schip zwart', luik='Schip groe
     q.vertical(-.372*L,0,1.04,1.45,.014,'Schip wit',n=4)
     q.block(-.372*L,0,1.27,.04,.36,.03,'Schip wit')
     q.vertical(.455*L,0,.4,1.05,.014,'Schip wit',n=4)
+    q.vertical(.455*L,0,1.02,1.095,.036,'Booglamp',n=6)
+    for s in (-1,1):
+        q.block(-.357*L,s*.363,.965,.11,.05,.078,'Rood' if s < 0 else 'Schip groen')
+        q.block(-.37*L,s*.365,1.015,.055,.04,.046,'Booglamp')
+        for i in range(4):
+            u = (-.28+.19*i)*L
+            q.tube((u,s*.49*B,.2),(u,s*.52*B,.2),.083,'Rubber',n=9)
     reling(q,-.33*L,.41*L,.45*B,.2,.13)
     lichten.append((q.punt(-.31*L,0.,1.1),12.))
     vlag_achter(q,-.5*L,hoog(-.5))
@@ -1764,13 +1804,26 @@ def fietser(p, x, d, z, turn, shirt, k=1.05):
     """Somebody on a bicycle."""
     q = Vak(p,x,d,z,turn,k)
     for u in (-.13,.13):
-        q.tube((u,-.008,.09),(u,.008,.09),.09,'iron',n=12)
-    for a,b in (((-.13,.09),(-.04,.22)),((-.04,.22),(.1,.23)),((-.02,.09),(.1,.23)),((.13,.09),(.09,.29))):
-        q.tube((a[0],0,a[1]),(b[0],0,b[1]),.011,shirt,n=4)
+        # Open centres let the paving show through at the scale of the phone.
+        def rim(i, r, v):
+            a = i*tau/12.
+            return (u+r*cos(a),v,.09+r*sin(a))
+        for i in range(12):
+            for s in (-1,1):
+                q.face([rim(i,.09,0.),rim(i+1,.09,0.),rim(i+1,.071,s*.009),rim(i,.071,s*.009)][::-s],'iron')
+            if i%3 == 0:
+                q.face([(u,0.,.09),rim(i,.08,0.),rim(i+.15,.08,0.)],'Zink')
+    for a,b in (((-.13,.09),(-.04,.22)),((-.04,.22),(.1,.23)),((-.02,.09),(.1,.23)),((.13,.09),(.09,.29)),((-.13,.09),(-.02,.09))):
+        q.tube((a[0],.012,a[1]),(b[0],.012,b[1]),.009,shirt,n=4)
+    q.block(.09,0.,.29,.019,.137,.013,'Gietijzer')
     q.tube((-.05,0,.24),(.02,0,.41),.055,shirt,.065,n=6)
-    q.tube((.01,0,.39),(.1,0,.3),.02,shirt,n=4)
-    q.tube((-.05,0,.24),(.02,0,.11),.027,'293445',n=4)
+    for s in (-1,1):
+        q.tube((.01,.04*s,.39),(.09,.056*s,.3),.019,shirt,n=4)
+        knee, pedal = (.018+.02*s,.036*s,.172+.025*s), (-.027+.026*s,.036*s,.109+.032*s)
+        q.tube((-.05,.022*s,.24),knee,.025,'293445',n=5)
+        q.tube(knee,pedal,.019,'293445',.014,n=5)
     lathe(q,.03,0,[(.42,.02),(.46,.045),(.52,.043),(.55,.01)],lot.choice(('c1845a','49342a','c9a279')),7)
+    lathe(q,.028,0,[(.508,.05),(.536,.054),(.56,.029)],'Wit',7)
 
 
 def bank(p, x, d, z, turn):

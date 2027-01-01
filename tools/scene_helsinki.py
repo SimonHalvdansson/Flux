@@ -121,6 +121,9 @@ surface('Signal red','ff3025',.271,glow=4.697)
 surface('Signal green','31ed9c',.297,glow=4.671)
 surface('Canvas','ffdda3',.619)
 surface('Sail','f7ecd4',.527,glow=.087)
+surface('Flax','e7d4a3',.68,texture=('c39867',(7.,6.,4.),.013),glow=.042)
+surface('Tanbark','bc572f',.69,texture=('903c22',(8.,5.,3.),.015))
+surface('Tar','2a353a',.46,texture=('11252e',(4.,6.,9.),.012))
 surface('Nordic blue','004988',.357)
 surface('White paint','fff9ea',.412)
 surface('Black paint','14222e',.397)
@@ -615,6 +618,7 @@ def terrace():
 # Everything under way in the harbour: its place in the picture (across and down), the heading in
 # degrees from the right, length, beam, then strength, spread and length of the wake.
 UNDERWAY = {'steamer': (6.1,.699,197.,5.4,1.2,1.,.17,17.), 'shuttle': (-4.7,.768,-36.,3.4,1.05,.95,.2,8.),
+            'galeas': (-1.154,.726,-19.,4.63,.984,.747,.169,10.3),
             'launch': (-8.2,.884,9.,2.3,.72,.8,.2,6.), 'sloop': (17.6,.668,214.,3.5,.9,.42,.16,5.),
             'ketch': (20.6,.79,33.,4.1,1.05,.45,.16,6.), 'dinghy': (.4,.8,151.,2.4,.66,.36,.16,4.)}
 
@@ -1276,10 +1280,12 @@ def schooner(f,length,paint,rng,berth):
         p.line([(-boom*l,.0,.231*l),(-boom*.726*l,.0,.407*l),
                 (-boom*l*.831,.0,.799*z),(.0,.0,z*.891)],.007,'Cord',n=4)
         for s in (-1,1):
-            # A spread of stays goes from the crosstrees to the chainplates.
+            # The four lower stays share one upper shroud above the crosstrees.
+            spreader = (.0,.073*l*s,.714*z)
+            p.tube((.0,.0,z*.948),spreader,.006,'Tar',n=4)
             for j in range(4):
                 end = ((j-1.5)*.037*l,s*(.109-.018*i)*l,.087*l)
-                p.line([(.0,.0,z*.948),(.0,.073*l*s,.714*z),end],.006,'Tar',n=4)
+                p.tube(spreader,end,.006,'Tar',n=4)
             for j in range(13):
                 t = .077+j*.067
                 d = s*l*((.109-.018*i)*(1.-t)+.073*t)
@@ -1393,7 +1399,7 @@ def marina():
             (-8.314,-17.421,-2.,1.917,'Teal',False),
             (-8.249,-19.643,-6.,2.564,'White paint',True),
             (-9.958,-22.364,-88.,2.81,'Nordic blue',True),
-            (-7.43,-25.916,-21.,2.263,'Orange',True),
+            (-1.725,-23.79,-69.,2.263,'Orange',True),
             (px,pd,heading*180./pi,3.011,'Emerald',True),
             (12.729,-11.883,178.,2.697,'Hull red',True),
             (17.89,-16.343,-13.,1.849,'Orange',False),
@@ -1551,9 +1557,16 @@ def uspenski():
         pos = (radius*sin(a),-1.077*radius*cos(a),elev)
         g.lump(*pos,.677*b,b,1.217*b,rng.choice(('Mica','Granite','Ash grey','Granite','Moss')),
                rng,n=7)
+    # Cut a single flight in the granite. Each tread shares its edge with the next riser.
+    stairs = [(-4.87,-h-.06)]
     for k in range(24):
-        t = k/24.
-        g.box(.0,-4.813+2.461*t,-h+.5*h*t,.826,.143,h*t+.117,'Pavement')
+        level = -h+(k+1)*h/24
+        stairs.extend([(-4.87+2.51*i/24,level) for i in (k,k+1)])
+    stairs.append((-2.36,-h-.06))
+    rim = [(x,y,w) for y,w in stairs for x in (-.413,.413)]
+    faces = [(i,i+1,i+3,i+2) for i in range(0,len(rim)-2,2)]
+    faces += [tuple(range(0,len(rim),2)),tuple(range(len(rim)-1,0,-2))]
+    g.shape(rim,faces,'Pavement')
     for k in range(17):
         a = .45+k*.331
         t = rng.random()
@@ -2260,7 +2273,7 @@ def railway_station(h, tower):
     for k in range(-4,5):
         b.block(k*10.4*m,56*m,14.4*m,1.3*m,60*m,1.1*m,'e9ebe6')
     # Entrance: the great arch between two granite piers, edged with green copper.
-    b.block(0,9*m,10*m,36*m,23*m,26*m,granite)
+    b.block(0,9*m,10*m,36.6*m,23*m,26*m,granite)
     b.block(0,9*m,23.4*m,37*m,24*m,1.1*m,copper)
     vault(0,27,0,26,20,8.6,False)
     arc = [(10.5*cos(k*pi/12),9.+10.5*sin(k*pi/12)) for k in range(13)]
@@ -2283,9 +2296,8 @@ def railway_station(h, tower):
     stand([(26,6.2),(31,6.),(31.4,6.6),(41,6.5),(41.6,7.),(42.6,6.4)],copper)
     for k in range(4):
         a = k*pi/2
-        for u in (-1,1):
-            p = turned(a,u*4.7*m,4.7*m)
-            b.vertical(tx*m+p[0],ty*m+p[1],0,29*m,2.9*m,granite,2.6*m,n=4)
+        p = turned(a,4.7*m,4.7*m)
+        b.vertical(tx*m+p[0],ty*m+p[1],0,29*m,2.9*m,granite,2.6*m,n=4)
         p = turned(a,4.8*m,4.8*m)
         lathe(b,tx*m+p[0],ty*m+p[1],[(29*m,2.8*m),(33*m,2.7*m),(33.4*m,2.*m),(35*m,1.9*m),(36.2*m,.3*m)],copper,8,pi/8)
         opening(b,a,0,5.32*m,8*m,2.6*m,16*m,'cool',tx*m,ty*m,steps=3)
@@ -3079,9 +3091,84 @@ def tickets():
         visitor(f.child(rng.uniform(-3.4,3.2),rng.uniform(-3.,1.4),.0,rng.uniform(-178.,178.)),rng)
 
 
+def galeas():
+    """A wooden coastal trader crossing the steamer's wake. The foremast
+    carries the larger gaff sail. The smaller mizzen is tanned canvas."""
+    f,l,b = afloat('Eteläsatama • kaljaasi','galeas')
+    hull(f,l,b,'Tar','Canvas',.928,True)
+    rng = Random(1947)
+    for s in (-1,1):
+        # Planking, bulwark and a short waist rail that follows the sheer.
+        curve = [(-2.143,.413,.558),(-1.824,.449,.512),(-1.056,.487,.472),
+                 (-.198,.497,.453),(.748,.459,.469),(1.616,.341,.575),(2.058,.151,.672),(2.366,.014,.822)]
+        for h,r,m in ((0.,.028,'Varnish'),(.135,.016,'Canvas')):
+            f.line([(x,s*d,z+h) for x,d,z in curve],r,m,n=5)
+        for (x,d,z),(X,D,Z) in zip(curve,curve[1:]):
+            for t in (0.,.333,.667):
+                u,v,w = x+t*(X-x),s*(d+t*(D-d)),z+t*(Z-z)
+                f.tube((u,v,w-.02),(u,v,w+.146),.011,'Varnish',n=4)
+        for i in range(9):
+            x = (i-4)*.354
+            edge = s*(.494-.027*x*x-.027*x)
+            f.tube((x,edge,.34),(x,edge+.037*s,.34),.047,'Gilt',n=9)
+            f.tube((x,edge+.033*s,.34),(x,edge+.044*s,.34),.036,'Boat windows',n=7)
+        lifering(f.child(-1.443,s*.485,.464),.099)
+        f.lump(1.43,s*.381,.738,.033,.033,.045,'Signal red' if s>0 else 'Signal green',n=6)
+    cabin(f,-1.964,-1.155,.568,.412,.846,'Varnish',4,('Smoke glass','Boat windows'),'White paint',.068)
+    f.box(-.074,0,.429,1.033,.492,.137,'Varnish')
+    for i in range(7):
+        f.box(-.48+i*.139,0,.515,.098,.423,.055,'Smoke glass' if i%3 else 'Boat windows')
+    for x in (-.766,.584,1.293):
+        visitor(f.child(x,-.252,.413,rng.uniform(-39.,26.)),rng,.293)
+    ensign(f.child(-2.208,0,.452,178.),.941,.584)
+
+    def cloth(tack,clew,throat,peak,belly,colour):
+        """Loft the panels from foot to head, with a hollow leech and full belly."""
+        def at(i,j):
+            u,v = i/8,j/8
+            w = ((1.-u)*(1.-v),u*(1.-v),(1.-u)*v,u*v)
+            x,y,z = [sum(k*p[axis] for k,p in zip(w,(tack,clew,throat,peak))) for axis in range(3)]
+            return (x+.032*u*sin(pi*v),y-belly*sin(pi*u)*(1.-.68*v)*(.51+.49*sin(pi*v)),z-.058*sin(pi*u)*(1.-v))
+        for i in range(8):
+            for j in range(8):
+                vs = [at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)]
+                if j==7 and throat==peak:
+                    vs.pop()
+                f.face(vs,colour)
+        for i in (0,2,4,6,8):
+            f.line([at(i,j) for j in range(9)],.005,'Canvas' if colour=='Sail' else 'Cord',n=3)
+        f.line([at(i,0) for i in range(9)],.009,'Cord',n=4)
+
+    for x,h,w,z,colour in ((.954,4.761,1.743,1.064,'Sail'),(-.962,3.857,1.437,1.25,'Tanbark')):
+        f.tube((x,0,.318),(x-.084,0,h),.057,'Mast',.024,8)
+        f.tube((x-.078,0,h-.343),(x-.085,0,h+.046),.029,'White paint',.021,6)
+        f.lump(x-.086,0,h+.056,.027,.027,.039,'Lamp glass',n=5)
+        # Boom, gaff, throat halyard and shrouds.
+        tack,clew = (x-.049,0,z),(x-w,-.316,z+.128)
+        throat,peak = (x-.085,0,h*.689),(x-w*.827,-.245,h-.572)
+        f.tube(tack,clew,.039,'Varnish',.026,6)
+        f.tube(throat,peak,.035,'Mast',.025,6)
+        f.line([throat,(x-.085,0,h-.269),peak],.009,'Cord',n=4)
+        cloth(tack,clew,throat,peak,.281,colour)
+        cloth((x-.112,0,h*.705),(peak[0]+.147,-.223,peak[2]-.049),
+              (x-.117,0,h-.285),(x-.117,0,h-.285),.099,'Flax')
+        for s in (-1,1):
+            for k in range(3):
+                f.tube((x-.066,0,.72*h),(x-.4+.181*k,s*.458,.473),.009,'Cord',n=4)
+            f.tube((x-.085,0,h-.215),(x-.205,s*.452,.483),.006,'Cord',n=4)
+    f.tube((1.523,0,.572),(3.139,0,1.033),.054,'Varnish',.023,7)
+    f.line([(2.312,0,.271),(3.139,0,1.033),(.864,0,4.693),(-1.047,0,3.703),(-2.18,0,.624)],
+           .009,'Cord',n=4)
+    cloth((2.965,0,1.102),(1.688,-.162,1.17),(.944,0,4.472),(.944,0,4.472),.204,'Sail')
+    cloth((2.131,.042,.863),(1.128,-.083,1.056),(.948,.056,3.312),(.948,.056,3.312),.173,'Flax')
+    f.light('Kaljaasi • perä',(-1.698,-.29,1.002),2.96,.12,'ffd293')
+    f.light('Kaljaasi • kansi',(.06,-.26,.767),2.13,.146,'ffbf7d')
+
+
 def traffic():
     steamship()
     shuttle()
+    galeas()
     rng = Random(552)
     f, l, _ = afloat('Eteläsatama • purjeet','launch')
     skiff(f,l,'Varnish',rng,True)

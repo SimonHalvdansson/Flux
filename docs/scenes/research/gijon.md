@@ -1,5 +1,7 @@
 # Gijón · northwest across San Lorenzo
 
+- Low-tide reference for the sand, pools and rocks below San Pedro and the colourful canvas shelters along San Lorenzo. [Renfe, Gijón, la vida es una playa](https://www.renfe.com/es/es/revista-club/a---de-200/gijon-vida-playa)
+
 - single source — San Pedro · tower and porch match (43.54573, -5.66068) <https://es.wikipedia.org/wiki/Iglesia_de_San_Pedro_(Gijón)>
 - confirmed — Asturian Romanesque revival character <https://es.wikipedia.org/wiki/Iglesia_de_San_Pedro_(Gijón)> <https://sanpedrogijon.es/>
 - uncertain — Five aisles, dimensions, west bearing, stone colour, spire and lighting not reliably established <https://es.wikipedia.org/wiki/Iglesia_de_San_Pedro_(Gijón)>

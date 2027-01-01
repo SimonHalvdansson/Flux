@@ -1556,12 +1556,14 @@ class City(Site):
                 if top < low[bins(u,u)].max(initial=0)+.004:
                     yield e
 
+    lamp_radius = .062
+
     def _lights(self):
         """Street lamps as small squares that face the camera."""
         warm = _spark('ffb765',4.2,self.haze,self.sky)
         for x,d,z in self._visible(self.sparks):
             if self.start < d < self.far and self.plots.fits(x,d,.1,.1):
-                r = .062*self.size(d)**.6
+                r = self.lamp_radius*self.size(d)**.6
                 b = self.batch(d,'lamps')
                 b.face([(x-r,d,z-r),(x+r,d,z-r),(x+r,d,z+r),(x-r,d,z+r)],warm)
 

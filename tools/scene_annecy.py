@@ -149,6 +149,11 @@ for name,tone in dict(géranium='d3232b',géranium_rose='ef6f93',pétunia='c7358
     foliage('Fleur '+name,tone)
 vitres = 'cool','cool','smoke','smoke','curtain','amber','honey'
 veille = dict(night=1.,dusk=.85,evening=.16,dawn=.4,day=.01)     # floodlights and lamps from dusk to dawn
+for label,tone,tint,power in (('Lampion ivoire','f7dfbc','ffc484',4.),('Lampion rubis','c83a36','ff4132',2.1)):
+    bulb = surface(label,tone,.52).node_tree.nodes['Principled BSDF']
+    bulb.inputs['Emission Color'].default_value = color(tint)
+    for frame,phase in moments:
+        key(bulb.inputs['Emission Strength'],'default_value',power*veille[phase],frame)
 
 
 # --- Walls, roofs and houses -------------------------------------------------------------
@@ -823,7 +828,10 @@ def gravier(X, D):
 
 
 sol(GAUCHE,jardin,np.arange(-36.,-3.,.5),np.arange(-86.,21.,.5),pave('Pavés du jardin',('d9d0be','ad9f8b','bfb19d')),lambda x, d: x > -36.,pelouses)
-sol(DROITE,ville,np.arange(.4,36.,.5),np.arange(-86.,21.,.5),pave('Pavés du marché',('d9d0be','ad9d88','c1b29c'),False,True),lambda x, d: d < 9.6,gravier)
+# Carry the quay behind Rue Perrière to the next row of houses. At full
+# tilt one could see the painted town through this corner of the pavement.
+sol(DROITE,ville,np.arange(.4,36.,.5),np.arange(-86.,21.,.5),pave('Pavés du marché',('d9d0be','ad9d88','c1b29c'),False,True),
+    lambda x, d: (d < 9.6)|((x < 7.4)&(d < 19.6)),gravier)
 
 
 def murs_de_quai():
@@ -1422,6 +1430,33 @@ escalier(quai_d,-24.4,-1,6)
 group('17  •  Bateaux')
 
 
+def masque(f, s, tissu, revers):
+    """A guest of the Venetian carnival. Fluted skirt, ruff, white mask, a crown of feathers and an open fan."""
+    def pli(i,h,r):
+        a = tau*i/18
+        return r*cos(a),r*sin(a),h
+    for i in range(18):
+        r,t = (.362,.301) if i%2 else (.301,.362)
+        f.face([pli(i,0.,r),pli(i+1,0.,t),pli(i+1,.063,t),pli(i,.063,r)],'Laiton')
+        f.face([pli(i,.063,r),pli(i+1,.063,t),pli(i+1,.59,.122),pli(i,.59,.122)],tissu if i%3 else revers)
+    lathe(f,0.,0.,[(.56,.122),(.61,.105),(.825,.197),(.88,.088)],revers,10)
+    lathe(f,0.,0.,[(.816,.112),(.905,.223),(.931,.166)],'Toile crème',12)
+    lathe(f,0.,0.,[(.895,.038),(.976,.107),(1.105,.126),(1.14,.061)],'Laque blanche',9)
+    lathe(f,0.,0.,[(1.079,.21),(1.122,.218),(1.126,.124),(1.244,.089)],tissu,12)
+    for j in (-1,1):
+        f.block(.047*j,-.11,1.036,.055,.02,.03,'Ombre')
+        f.tube((j*.161,0.,.802),(j*.235,-.058,.625),.068,tissu,.051,n=7)
+        f.tube((j*.235,-.058,.625),(j*.196,-.232,.795),.05,revers,.035,n=6)
+    for j in range(-3,4):
+        u = .096*j
+        f.tube((.052*s,0.,1.16),(.121*s+u,.065,1.512-.057*abs(j)),.054,
+               ('Toile crème',revers,tissu,'Laiton')[abs(j)],.012,n=6)
+    def arc(i):
+        return .2*s+.208*cos(pi*i/8),-.242,.794+.208*sin(pi*i/8)
+    for i in range(8):
+        f.face([(.2*s,-.242,.794),arc(i),arc(i+1)],revers if i%2 else 'Toile jaune')
+
+
 def barque_fleurie(x, d, a):
     """The flower seller's long flat boat, with her crates from bow to stern and a boatman at the pole."""
     b, r = city_parts(), Random(1860)
@@ -1432,6 +1467,8 @@ def barque_fleurie(x, d, a):
     for i in range(8):
         u = -2.3+.62*i
         for j,v in enumerate((-.52,0.,.52)):
+            if i in (3,4) and j:
+                continue
             t, h = tons[(i+3*j)%8], (.26,.5,.4)[j]+.07*((i+j)%3)
             q.block(u,v,z+.18,.57,.49,.32,'Bois')
             points = []
@@ -1439,6 +1476,20 @@ def barque_fleurie(x, d, a):
                 e, f = r.uniform(-.5,.5), r.uniform(-.5,.5)
                 points.append(q.point(u+e*.64,v+f*.56,z+.34+h*(1.05-1.5*max(abs(e),abs(f))**2)*r.uniform(.5,1.)))
             fleurir('Terrace flowers',points,t,r,.066,.26,racine=q.point(u,v,z))
+    q.block(-.13,.227,z+.217,1.22,1.02,.425,'Bois')
+    masque(Repere(q,-.422,.184,z+.429,-.228),-1,'Laque bleue','Toile lavande')
+    masque(Repere(q,.189,.326,z+.429,-.56),1,'Laque rouge','Toile rouge')
+    # Lanterns around the gunwale, low enough to leave the flowers visible.
+    cord = []
+    for i in range(16):
+        u = -2.796+i*.372
+        h = .251+.346*abs(u/3.9)**2.4
+        v = -.966+.193*abs(u/2.8)**2.7
+        lathe(q,u,v,[(h-.078,.027),(h,.081),(h+.081,.031)],'Lampion ivoire' if i%3 else 'Lampion rubis',8)
+        q.vertical(u,v,h+.078,h+.161,.022,'Laiton',n=5)
+        cord.append((u,v,h+.157))
+    for start,end in zip(cord,cord[1:]):
+        q.tube(start,end,.015,'Laiton',n=4)
     q.block(-3.05,0,.42,.95,1.24,.05,'Bois gris')
     q.block(3.02,0,.42,.9,1.2,.05,'Bois gris')
     m = personne(b,*q.point(-3.05,.05,.445),.92,r,a-pi/2-.5,'f2ede0','f0dcae',0.)
@@ -1457,6 +1508,8 @@ def barque_fleurie(x, d, a):
     ob.visible_glossy = False
     for frame,phase in moments:
         key(ob.data,'energy',26.*veille[phase],frame)
+    for s in (-1,1):
+        projecteur('Carnaval',q.point(s*1.437,-1.64,2.18),q.point(0.,.1,.947),37.,.24,'ffd297')
 
 
 def tonneau(b, u, v, z, r, h, debout=True):

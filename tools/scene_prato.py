@@ -405,8 +405,9 @@ def schiera(name, seed, points, *, w=(1.6,2.5), l=(1.9,2.4), floors=(2,3,3,4), d
              stacks=r.choice((1,1,2,2)),blind=blind,extra='abbaino' if r.random() < extras else None)
     for start,stop,x,d,k,w1,l1,t in row:
         q = Plot(p,x,d,level(x,d),t,k)
-        q.block(0,-l1/2-.17,.015,w1+.02,.34,.05,'Lastrico')
-        q.block(0,-l1/2-.355,.015,w1+.02,.03,.056,'Pietra chiara')
+        # A joint between neighbouring slabs keeps their tilted ends apart.
+        q.block(0,-l1/2-.17,.015,w1-.035,.34,.05,'Lastrico')
+        q.block(0,-l1/2-.355,.015,w1-.035,.03,.056,'Pietra chiara')
     if own:
         p.draw(name,0,0,0)
     return row
@@ -467,13 +468,14 @@ def nastro(p, side, ds, rows, m):
 passi = [-62.+1.25*i for i in range(65)]+[19.2+1.2*i for i in range(35)]
 passi = sorted(set([q for q in passi if q < 18.7]+[19.2+1.2*i for i in range(35)]))
 velo = bd._matter('b3a899',town.haze,town.sky,shade=.82,grain=.8,pools=1.1)      # the paving of the far streets
-for name,rows,m,low in (('Road bed',[q for q in passi if q < 19.3],'Selciato',lambda d: .02 if 16. < d < 18. else 0.),
+for name,rows,m,low in (('Road bed',[q for q in passi if q < 19.3],'Selciato',lambda d: -.06 if d > 12. else 0.),
                         ('Road bed • nord',[q for q in passi if q > 19.1],velo,lambda d: -.06)):
     p = city_parts()
     for a,b in zip(rows,rows[1:]):
         y, z = suolo(a)+low(a), suolo(b)+low(b)
-        p.face([(-60.,a,y),(riva(a,-1,.8),a,y),(riva(b,-1,.8),b,z),(-60.,b,z)],m)
-        p.face([(riva(a,1,.8),a,y),(66.,a,y),(66.,b,z),(riva(b,1,.8),b,z)],m)
+        # Run beneath both shoulders so neither bank can open onto the sky.
+        p.face([(-60.,a,y),(riva(a,-1,.64),a,y),(riva(b,-1,.64),b,z),(-60.,b,z)],m)
+        p.face([(riva(a,1,.64),a,y),(66.,a,y),(66.,b,z),(riva(b,1,.64),b,z)],m)
     p.draw(name,0,0,0)
 
 argine = bd._matter('869c5b',town.haze,town.sky,shade=.72,grain=1.2)
@@ -500,10 +502,12 @@ def corrente():
                                                   g.node('MapRange',g.noise(1.,2.6,(2.6,2.6,1.)),.44,.62,0.,1.).outputs[0]))
     n, vs, fs, glow = 14, [], [], []
     ds = [-62.+.42*i for i in range(290)]
-    ds = [q for q in ds if q < 60.]+[60.]
+    # Carry the current beneath the far river where the two banks change mesh.
+    ds = [q for q in ds if q < 60.]+[60.,60.5,61.,61.5,62.]
     for d in ds:
         for j in range(n+1):
-            x = fiume(d)+(2*j/n-1)*(mezzo(d)+.12)
+            extra = .32*max(0.,min(1.,(d-52.)/4.))
+            x = fiume(d)+(2*j/n-1)*(mezzo(d)+.12+extra)
             wave = .008*cos(2.9*x-1.7*d+sin(.9*x+.5*d))+.005*sin(5.1*x+3.3*d)
             vs.append(xyz(x,d,acqua(d)+wave))
             glow.append(exp(-((lens.see(x,d,acqua(d))[0]-sunrise)/1.5)**2))
@@ -1030,6 +1034,49 @@ for i,m in enumerate(('c4553f','e9b65f','3f7f8f','7a4f86','5f9a68','d98a4a')):
     # Lengths of cloth on the front of the museum.
     f = Plot(q,0,0,0,0.)
     quad(f,-6.4+1.2*i+.6,-4.835,.34,.2,1.02,m)
+
+
+def drappi(q):
+    """An installation for the museum. Bolts of wool fan out from the iron hoop."""
+    palette = ('982b43','d44b34','f2a438','f3dfba','219998','20557e','423765')
+    z = 8.9*.75+.014
+    for i,m in enumerate(palette):
+        u = -.48+1.14*i
+        h = 2.16+.23*cos(.74*i)
+        v = -5.08
+        q.vertical(u,v,.02,h+.11,.023,'Ferro',n=6)
+        q.vertical(u,v,.02,.16,.093,'Pietra serena',n=6)
+        q.vertical(u,v,h+.04,h+.125,.042,'Globo',n=6)
+
+        def textile(t,j):
+            # t along the warp, j from one selvedge to the other.
+            a = -2.61+.27*(i+.39*j)
+            x, d = 6.7+.315*cos(a),1.4+.315*sin(a)
+            swell = sin(pi*t)
+            x += (u+.46*j-x)*t+.142*swell*sin(7*t+.33*i)
+            d += (v-d)*t+.022*swell*j
+            height = z+(h-z)*t-(.84+.08*sin(i))*swell
+            fold = .09*sin(4.5*j+8*t+.52*i)+.02*sin(10*j-5*t)
+            return x,d,height+fold*swell-.095*t*t*(1-j*j)
+
+        q.tube((u-.49,v,h),(u+.49,v,h),.016,'Ferro',n=5)
+        ts = [k/12 for k in range(11)]+[.874,.891,.95,1.]
+        for k,(t,b) in enumerate(zip(ts,ts[1:])):
+            for j in (-1.,-.5,0.,.5):
+                q.face([textile(t,j),textile(b,j),textile(b,j+.5),textile(t,j+.5)],
+                       ('Marmo' if i!=3 else '9d2637') if k==11 else m)
+        for j in (-1.,1.):
+            x,d,r = textile(0,j)
+            q.tube((6.7,1.4,z),(x,d,r),.009,'Ferro',n=4)
+    lamp('Campolmi • tessuti',xyz(*q.point(3.8,-6.3,5.1)),61.,1.8,'ffdbb3',xyz(*q.point(4.,-3.2,2.6)))
+    lamp('Campolmi • torre',xyz(*q.point(8.1,-.18,1.6)),42.,.58,'ffb870',xyz(*q.point(6.7,1.4,5.6)))
+    lamp('Campolmi • cortile',xyz(*q.point(3.84,-3.9,1.32)),14.,.42,'ffc16d')
+
+
+drappi(q)
+strollers('Campolmi • visitatori',87,[(*q.point(u,v,.025),n) for u,v,n in
+          ((3.,-3.79,2),(4.48,-4.68,3),(4.37,-2.29,1),(3.32,-1.16,2),(3.31,-4.91,2))],
+          ('e9dec6','317f8f','36363e','e8af6b','8f2846'),.34)
 p.draw('Cimatoria Campolmi',0,0,0)
 plots.reserve(*OPIFICIO[:2],15.4,11.,OPIFICIO[2],fixed=True)
 
@@ -1503,7 +1550,7 @@ for s in (-1,1):
         t = (i+.4)/7
         x, d = (line[0][j]+(line[1][j]-line[0][j])*t for j in (0,1))
         verdi.append((x,d,1.5*r.uniform(.94,1.08),'tiglio',.05))
-for s,t,h,kind in ((-6.6,-5.4,1.5,'pino'),(-6.3,-2.2,1.2,'albero'),(-6.7,1.4,1.7,'pino'),(-6.4,4.6,1.4,'albero'),(-5.2,-6.5,1.15,'albero'),
+for s,t,h,kind in ((-6.7,-6.42,1.38,'pino'),(-6.3,-2.2,1.2,'albero'),(-6.7,1.4,1.7,'pino'),(-6.4,4.6,1.4,'albero'),(-5.2,-6.5,1.15,'albero'),
                    (5.9,-6.6,1.2,'albero'),(6.6,3.8,1.5,'pino'),(6.5,6.2,1.3,'albero'),(3.6,6.8,1.5,'cipresso'),(6.8,1.4,1.2,'albero'),
                    (-2.6,-6.7,.8,'albero'),(2.4,-6.8,.8,'albero')):
     x, d = pianta(s,t)
@@ -1536,7 +1583,7 @@ for i in range(13):
     x, d = MERCATALE[0]+1.15*cos(a), MERCATALE[1]+2.7*sin(a)
     verdi.append((x,d,1.02,'tiglio',suolo(d)))
 for x,d,h,kind in ((-9.3,17.6,1.2,'albero'),(-9.6,20.6,1.2,'pino'),(-8.7,23.4,1.2,'albero'),(-7.6,15.2,1.1,'albero'),(1.3,17.4,1.,'albero'),(1.9,20.2,1.,'albero'),
-                   (-20.6,4.2,1.3,'albero'),(-18.9,4.6,1.3,'cipresso'),(-9.5,11.4,1.3,'pino'),(-8.4,9.2,1.2,'albero')):
+                   (-20.6,4.2,1.3,'albero'),(-18.9,4.6,1.3,'cipresso'),(-9.5,11.4,1.3,'pino'),(-7.13,9.58,1.14,'albero')):
     verdi.append((x,d,h,kind,suolo(d)))
 for x,d,h,kind in ((-17.6,-42.6,1.7,'albero'),(-14.9,-43.9,1.5,'pino'),(-9.,-44.2,1.7,'albero'),(-6.4,-42.4,1.8,'pino'),(-4.2,-44.3,1.6,'albero'),(-1.6,-43.,1.6,'magnolia'),
                    (.9,-44.6,1.7,'albero'),(3.6,-42.8,1.8,'pino'),(5.6,-44.,1.6,'albero'),(8.3,-43.4,1.5,'magnolia'),(11.4,-42.9,1.7,'albero'),(13.4,-41.,1.6,'pino'),

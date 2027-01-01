@@ -66,6 +66,10 @@ surface('Valonauha','ffc27a',.3,glow=4.5)
 surface('Valkoinen valo','fff0cf',.3,glow=6.)
 surface('Punainen valo','ff4433',.32,glow=6.)
 surface('Vihreä valo','43f08a',.32,glow=5.)
+surface('Valopallo','fff9e3',.35)
+kellon_mukaan('Valopallo','fff2cf',3.8,(.26,.015,.23,.74,1.))
+surface('Sillan reuna','d9dcde',.43)
+kellon_mukaan('Sillan reuna','7ce0ff',1.15,(.14,0.,.11,.68,1.))
 city_bond(pinta('Kirkkotiili','ab503c','82392d',.86))
 city_bond(pinta('Tiili puna','b45a43','8c4030',.86))
 city_bond(pinta('Tiili tumma','98503f','733a2e',.86))
@@ -390,7 +394,9 @@ polut = [([(-30.,5.),(-22.,5.6),(-14.,5.4),(-9.,3.4),(-5.6,.75),(0.,.5),(5.4,.2)
 def maanpinnat():
     """The sheet of ground with streets, park and forest floor, and the paved harbour beside it."""
     xs = np.linspace(-37.,36.,250)
-    ds = np.concatenate((np.arange(.9,24.,.27),np.arange(24.,46.1,.5)))
+    # The back of the paved harbour runs down to -1.4 in the east. Carry
+    # the terrain under that edge, including the gap behind the storehouses.
+    ds = np.concatenate((.9+np.arange(-10,0)*.27,np.arange(.9,24.,.27),np.arange(24.,46.1,.5)))
     X, D = np.meshgrid(xs,ds,indexing='ij')
     E, T = kaavaan(X,D)
     inn, kovaa = etäisyys(maaraja,X,D), etäisyys(satama,X,D)
@@ -1111,6 +1117,19 @@ def huvilat(rng):
 
 # --- The bridge ------------------------------------------------------------------------------------
 
+def valopallot(f, s, valo):
+    """Four opal globes on the bridge posts, in place of the town's single lanterns."""
+    sorvi(f,[(-.05,.055),(.11,.055),(.15,.033),(1.22,.021)],'Rauta',7)
+    for i in range(4):
+        a = pi/4+i*pi/2
+        x, d = .152*cos(a), .152*sin(a)
+        h = 1.22 if i%2 else 1.375
+        f.tube((0.,0.,1.07),(x,d,h-.05),.016,'Rauta',n=5)
+        f.lump(x,d,h,.072,.072,.074,'Valopallo',n=7,bands=4)
+    if valo:
+        f.light('Katuvalo',(0.,-.1*s,1.1),8.,.19,'ffe6a8')
+
+
 def silta(rng):
     """The long bridge to Kuokkala: slender piers, lamps, traffic and a path for walkers and cyclists on the viewer's side."""
     (x0,d0), (u,v) = SILTA
@@ -1131,6 +1150,8 @@ def silta(rng):
             y, o = (.9,.05) if s > 0 else (-.86,0.)
             kylki = [(a,s*.95,p-.12),(b,s*.95,q-.12),(b,s*.95,q+.1),(a,s*.95,p+.1)]
             f.face(kylki[::-1] if s > 0 else kylki,'Valkoinen')
+            if a > 4.5:
+                f.face([(a,s*.958,p-.112),(b,s*.958,q-.112),(b,s*.958,q-.056),(a,s*.958,p-.056)][::-s],'Sillan reuna')
             f.face([(a,y,p+.1),(b,y,q+.1),(b,s*.95,q+.1),(a,s*.95,p+.1)][::s],'Valkoinen')
             f.face([(a,y,p+o),(b,y,q+o),(b,y,q+.1),(a,y,p+.1)][::s],'Valkoinen')
             uuma = [(a,s*.6,p-palkki(a)-.1),(b,s*.6,q-palkki(b)-.1),(b,s*.6,q-.1),(a,s*.6,p-.1)]
@@ -1148,10 +1169,13 @@ def silta(rng):
         f.box(t,0.,z+.17,.27,1.16,.14,'Betoni')
         if i:
             f.box(t,0.,-.74,.4,1.24,.26,'Graniitti')
+            if i <= 10:
+                f.light('Siltavalo',(t,.78,-.44),4.8,.12,'77caff',(t,.3,z+.08))
+                f.light('Siltavalo',(t+.16,-.62,-.43),2.8,.11,'6bafff',(t,-.32,z+.08))
     for i in range(12):
-        t, s = 2.9+väli_*i, 1 if i%2 else -1
-        q = f.p(t,s*.84,0.)
-        valaisin(*paikallinen(q)[:2],1.2,(15.,0.,15.,15.)[i%4] if i < 9 else 0.,korko(t)+.05)
+        t = 2.9+väli_*i
+        for s in (-1,1):
+            valopallot(f.child(t,s*.84,korko(t)+(.05 if s > 0 else 0.)),s,i < 9 and s == (-1)**i)
     for t,y,turn,maali in ((3.6,-.58,0.,'Punainen'),(7.3,-.02,180.,'Valkoinen'),(11.,-.58,0.,'Sininen'),(15.4,-.58,0.,'Keltainen'),(16.6,-.02,180.,'Hopea'),(24.2,-.58,0.,'Turkoosi'),(29.4,-.02,180.,'Punainen')):
         auto(f.child(t,y,korko(t)+.005,turn),.98,maali,rng)
     bussi(f.child(20.6,-.02,korko(20.6)+.005,180.),2.3,'Vihreä')
@@ -1878,6 +1902,16 @@ def saunasaari(rng):
     # The jetty with a rowing boat, a ladder and a bather.
     a_, b_ = (-1.6,-30.6), (1.9,-33.6)
     f, m = laituri_('Saaren laituri',a_,b_,.86,JÄRVI+.36,rng)
+    # Hooded copper lamps on the timber piles framing the way back from the lake.
+    for u,v,h in ((.08,.447,.3),(m/3,-.447,.16),(2*m/3,.447,.3),(m-.08,-.447,.16)):
+        lyhty = f.child(u,v,h)
+        sorvi(lyhty,[(-.03,.066),(.035,.07),(.055,.05)],'Messinki',8)
+        sorvi(lyhty,[(.05,.049),(.181,.059)],'Lampun valo',8)
+        sorvi(lyhty,[(.177,.086),(.204,.088),(.26,.032)],'Messinki',8)
+        lyhty.light('Sauna',(0.,-.12 if v > 0 else .12,.09),1.36,.072,'ffac54')
+    for u,v in ((-6.9,-29.),(-5.6,-28.),(.5,-28.3)):
+        f_ = Frame('Koivujen valot',u,v,maa_(u,v)[0])
+        f_.light('Sauna',(.12,-.46,.16),8.5,.25,'ffba5b',(0.,.08,2.4))
     for s in (-1,1):
         f.tube((m-.3,.36+s*.09-.02,.42),(m-.3,.36+s*.09-.02,-.6),.018,'Valkoinen',n=5)
     henkilö(f.child(m-.75,-.1,.03,140.),rng,.82,'Pellava')
@@ -2162,5 +2196,5 @@ kaukaisuus(Random(27))
 haze(['Maa','Torni','Näkötasanne','Männynrunko','Tuohi','Runko',*('%s %d'%(suku,i) for suku in ('Mänty','Kuusi') for i in range(7))],20.,60.,.14)
 finish()
 for ob in sc.objects:                         # the glowing lanterns mirror in the lake, the lights inside them leave no spots
-    if ob.type == 'LIGHT' and ob.name.split('.')[0] in ('Katuvalo','Sauna','Höyrylaiva','Kahvilavene','Tanssisali'):
+    if ob.type == 'LIGHT' and ob.name.split('.')[0] in ('Katuvalo','Siltavalo','Sauna','Höyrylaiva','Kahvilavene','Tanssisali'):
         ob.visible_glossy = False

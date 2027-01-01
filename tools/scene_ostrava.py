@@ -57,8 +57,11 @@ def sklo(name, tone, light, power, rough=.14, metal=.3, vecer=.3):
         key(bs.inputs['Emission Strength'],'default_value',power*lighting[m][-1]*(vecer if m == 'evening' else 1.),frame)
 
 
-sklo('Sklo věže','8fc4d8','ffcf86',1.5)
-sklo('Sklo věže tmavé','5f97b0','ffb35c',.9)
+sklo('Sklo věže','72acc5','ffcf86',1.2,vecer=.16)
+sklo('Sklo věže tmavé','416779','ffb35c',.62,vecer=.09)
+sklo('Modré sklo','436885','8be5fa',.4,vecer=.17)
+sklo('Ruské kolo • tyrkys','39b2c3','2ad8fc',4.6,vecer=.31)
+sklo('Ruské kolo • jantar','ffcc67','ff9e32',5.,vecer=.39)
 sklo('Zrcadlo','8fb6c4','cfe6ff',.55)
 sklo('Zrcadlo tmavé','5d8394','ffd8a0',.35)
 sklo('Okna tramvaje','2b3a44','ffe2ae',1.1,vecer=.6)
@@ -437,7 +440,9 @@ def nastavba(q):
     for j,(w0,w1) in enumerate(zip(patra,patra[1:])):
         for i in range(n):
             (a,c),(e,f) = ((r*cos(t),r*sin(t)) for t in (tau*i/n,tau*(i+1)/n))
-            q.face([(a,c,w0),(e,f,w0),(e,f,w1),(a,c,w1)],'Sklo věže' if (7*i+3*j)%4 else 'Sklo věže tmavé')
+            m = 'Modré sklo' if (i+j)%7==0 else 'Sklo věže' if (7*i+3*j)%4 else 'Sklo věže tmavé'
+            q.face([(a,c,w0),(e,f,w0),(e,f,w1),(a,c,w1)],m)
+            q.tube((a,c,w1-1.35),(e,f,w1-1.35),.072,K,n=3)
         lathe(q,0,0,[(w1-.4,r+.28),(w1+.2,r+.28)],K,n,caps=False)
     for i in range(n):
         a, c = (r+.05)*cos(tau*i/n),(r+.05)*sin(tau*i/n)
@@ -459,6 +464,11 @@ def nastavba(q):
             q.tube(bod(t,r1),bod(t,r1,1.35),.12,K,n=3)
         if i%4 == 0:
             q.tube(bod(t,r,-.3),bod(t,r1-.1,-.4),.24,K,n=3)
+        if i in (2,11,16,17,22,41,46,63,76,79):
+            u,v,w = bod(t,8.61,.016)
+            q.vertical(u,v,w,w+.91,.203,'213347',.181,5)
+            q.vertical(u,v,w+.79,w+1.47,.266,('f39d37','9a4c41','426e8a','e3ddc9')[i%4],.211,5)
+            q.vertical(u,v,w+1.47,w+1.81,.141,'dc9f74',.137,5)
     lathe(q,0,0,[(71.2,9.9),(71.9,10.2)],K,24)
     zabradli(q,kruh(10.,18,71.9),step=99.,closed=True)
     lathe(q,0,0,[(71.9,3.4),(74.6,3.4)],'Sklo věže',12)
@@ -703,8 +713,12 @@ def most(q, u0, u1, v, w):
 
 
 most(Z,-172.,-27.,-17.,12.5)
-potrubi(Z,[(-28.,-15.5,14.2),(-21.,-15.5,14.2),(-21.,-6.,20.),(-21.,-3.,24.)],1.7,S,12)
-potrubi(Z,[(-28.,-18.9,13.5),(-14.5,-18.9,13.5),(-14.5,-13.,11.),(11.,-13.,11.),(15.,-9.,9.5),(42.,-9.,9.5)],.95,'Rez',8,spoje=8.)
+# Seat each bend inside a short collar. The old first metre coincided
+# exactly with the last metre of the straight run on the bridge.
+for v,z,r in ((-15.5,14.2,1.92),(-18.9,13.5,1.12)):
+    Z.tube((-27.47,v,z),(-26.53,v,z),r,S,n=12)
+potrubi(Z,[(-26.92,-15.5,14.2),(-21.,-15.5,14.2),(-21.,-6.,20.),(-21.,-3.,24.)],1.7,S,12)
+potrubi(Z,[(-26.92,-18.9,13.5),(-14.5,-18.9,13.5),(-14.5,-13.,11.),(11.,-13.,11.),(15.,-9.,9.5),(42.,-9.,9.5)],.95,'Rez',8,spoje=8.)
 for u in (-10.,0.,9.):
     kozlik(Z,u,-13.,10.,2.4)
 for u in (20.,30.,40.):
@@ -1079,6 +1093,21 @@ for s,t in zip(halt,halt[1:]):
     (a,c,_),(e,f,_),(g,h,_),(i,j,_) = (OSTRAVICE.at(q,k*(SIRE/2+.2)) for q,k in ((s,-1),(s,1),(t,1),(t,-1)))
     b.face([(x,d,town.base(max(17.,d))-.1*town.size(d)) for x,d in ((a,c),(e,f),(g,h),(i,j))],'Fjord')
 b.draw('Ostravice',0,0,0)
+# Keep the near meadow at the depth of the bend where the last blocks of
+# the town flatten into the painted valley. Its edge stays under the quay.
+b = city_parts()
+louka = bd._matter('7b8c55',town.haze,town.sky,shade=.7,grain=.9)
+for s,t in zip(halt,halt[1:]):
+    if OSTRAVICE.at(t)[1] < 40.:
+        continue
+    # The opposite bank turns back into view at the last two bends.
+    banks = [(2.28,3.2),(3.2,5.4),(5.4,8.4)]
+    if OSTRAVICE.at(t)[1] > 75.:
+        banks.extend(((-5.4,-3.8),(-3.8,-2.26)))
+    for a,c in banks:
+        body = [OSTRAVICE.at(station,offset) for station,offset in ((s,a),(s,c),(t,c),(t,a))]
+        b.face([(x,d,town.base(d)-.07*town.size(d)) for x,d,_ in body],louka)
+b.draw('Ostravice • niva',0,0,0)
 for s in kroky(OSTRAVICE.station(30.),OSTRAVICE.station(100.),1.7):
     x, d, _ = OSTRAVICE.at(s,-SIRE/2*town.size(OSTRAVICE.at(s)[1])-1.2)
     town.tree(x,d,.5*town.size(d))    # willows on the far bank only, the near one stays open
@@ -1291,8 +1320,16 @@ def haj(count, x0, x1, d0, d1, h, odstup, druh=briza, ok=lambda x,d: True, **jak
         druh(x,d,h*laub.uniform(.72,1.2),**jak)
 
 
+# Leave a small apron beside the avenue for the summer fair.
+wheel_x,wheel_d = 2.86,-8.61
+
+
+def mezi_stromy(x,d):
+    return MISTECKA.near(x,d)[0] < -2.8 and (abs(x-wheel_x)>2.31 or abs(d-wheel_d)>2.71)
+
+
 # Birches grew up between the tracks after the furnaces went out.
-haj(26,-4.6,6.,-24.,-6.2,2.3,1.15,ok=lambda x,d: MISTECKA.near(x,d)[0] < -2.8)
+haj(26,-4.6,6.,-24.,-6.2,2.3,1.15,ok=mezi_stromy)
 haj(9,-13.2,-3.2,-26.5,-21.6,2.1,1.2)
 haj(8,-14.8,-8.6,-9.6,-6.4,1.9,1.1)
 haj(7,6.3,7.2,-3.6,12.,1.7,1.5)
@@ -1359,6 +1396,85 @@ def skupiny(name, seed, mista, z=.09):
 skupiny('Alej • návštěvníci',1,[ALEJ.at(s,lide.uniform(-.35,.35))[:2] for s in kroky(.6,ALEJ.length-.3,1.3)])
 skupiny('Důl Hlubina • návštěvníci',2,[DVUR.at(s,lide.uniform(-.3,.3))[:2] for s in kroky(1.5,DVUR.length-1.,1.6)])
 skupiny('Vstup • návštěvníci',3,[(lide.uniform(-3.4,2.2),lide.uniform(-4.3,-3.)) for _ in range(9)],.06)
+
+
+def pout():
+    """A fairground wheel on the approach to the old works, in the spirit
+    of the summer festival. Each hanging cabin stays level on its axle."""
+    rng = Random(1911)
+    b = city_parts()
+    angle = -.342
+    f = Stavba(b,wheel_x,wheel_d,.061,angle)
+    r,h,n = 1.661,2.21,18
+    gold,blue = 'Ruské kolo • jantar','Ruské kolo • tyrkys'
+    light,steel = 'eee8da','285062'
+    f.block(0,0,-.121,3.417,2.19,.247,'Dlažba')
+    f.block(0,-.341,.069,1.747,1.964,.136,'Šedý plech')
+    for i in range(6):
+        top = .121-.043*i
+        f.block(0,-1.369-.085*i,top/2-.117,1.164,.086,top+.234,'Beton')
+    f.tube((0,-.623,h),(0,.61,h),.12,steel,n=12)
+    f.tube((0,-.665,h),(0,-.614,h),.201,gold,n=16)
+    f.tube((0,-.693,h),(0,-.658,h),.109,blue,n=14)
+
+    def point(j,v,radius=r):
+        a = j*tau/n
+        return radius*cos(a),v,h+radius*sin(a)
+
+    for side in (-1,1):
+        f.tube((0,side*.271,h),(0,side*.337,h),.227,light,n=12)
+        for s in (-1,1):
+            f.block(s*1.017,.724*side,.118,.362,.361,.221,steel)
+            f.tube((s*1.017,.724*side,.2),(0,side*.511,h),.081,light,.052,7)
+            for k in range(6):
+                t = .06+k*.147
+                f.block((1-t)*s*1.017,side*(.724-.213*t)-.063,.2+(h-.2)*t,.051,.049,.064,gold)
+        v = .224*side
+        for j in range(n):
+            a,c = point(j,v),point(j+1,v)
+            z = point(j+.5,v,r-.177)
+            for p in (a,c):
+                f.tube(p,z,.017,light,n=4)
+            f.tube(a,c,.028,steel,n=5)
+            f.tube(point(j-.5,v,r-.177),z,.019,light,n=4)
+            f.tube((0,side*.288,h),a,.013,light,n=4)
+            f.tube((0,side*.29,h),z,.012,steel,n=3)
+            if side<0:
+                f.tube(point(j,-.253),point(j+1,-.253),.018,gold if j%3==0 else blue,n=4)
+                for k in range(4):
+                    x,d,z = point(j+.5,-.244,.55+.237*k)
+                    f.vertical(x,d,z-.024,z+.024,.025,blue if j%2==0 else gold,n=5)
+    for i in range(n):
+        u,_,z = point(i,0)
+        m = ('dd4836','ffac39','117e8c','da4063','edc14f','2563a1')[i%6]
+        cabin = Stavba(f,u,0,z)
+        cabin.tube((0,-.256,0),(0,.256,0),.019,steel,n=5)
+        cabin.block(0,0,-.256,.242,.339,.124,m)
+        cabin.block(0,0,-.149,.225,.313,.104,'Modré sklo')
+        cabin.block(0,0,-.082,.266,.356,.036,m)
+        cabin.block(0,-.178,-.094,.239,.012,.016,gold)
+        cabin.block(0,0,-.032,.033,.24,.061,light)
+        for s in (-1,1):
+            cabin.vertical(.117*s,-.164,-.216,-.082,.013,light,n=4)
+    for s in (-1,1):
+        hut = Stavba(f,1.201*s,-.923,.006,.096*s)
+        hut.block(0,0,.218,.536,.369,.461,'1a6371')
+        hut.block(0,-.191,.311,.398,.022,.157,'Sklo věže')
+        hut.block(0,-.201,.221,.496,.14,.019,'Zábradlí')
+        hut.block(0,0,.466,.579,.419,.037,'d24237')
+        hut.block(0,-.219,.443,.552,.023,.017,gold)
+    b.draw('Letní pouť • Ruské kolo',0,0,0)
+    guests = []
+    for i in range(18):
+        u,v = rng.uniform(-1.551,1.551),rng.uniform(-2.403,-1.943)
+        x,d = wheel_x+u*cos(angle)-v*sin(angle),wheel_d+u*sin(angle)+v*cos(angle)
+        guests.append((x,d,teren(x,d)+.017,rng.choice((1,2,3))))
+    strollers('Letní pouť • návštěvníci',62,guests,SATY,.26)
+    for u,tint in ((-1.324,'49adfa'),(1.324,'ff7165')):
+        lamp('Letní pouť',xyz(wheel_x+u,wheel_d-1.12,1.046),10.7,.297,tint)
+
+
+pout()
 strollers('Místecká • chodci',4,[(*MISTECKA.at(s,lide.uniform(-2.15,-1.7))[:2],.13,lide.choice((1,2,2,3))) for s in kroky(4.,KRAJ-2.,3.1)],SATY,.31)
 strollers('Zastávka • cestující',5,[(*MISTECKA.at(MISTECKA.station(d),u)[:2],.13,3) for d,u in ((-25.2,3.5),(-24.2,3.48),(-17.4,1.65),(-16.4,1.65))],SATY,.31)
 strollers('Náměstí • chodci',7,[(lide.uniform(15.6,22.),lide.uniform(2.6,5.8),.08,lide.choice((1,2,3))) for _ in range(12)],SATY,.31)

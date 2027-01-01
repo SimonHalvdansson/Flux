@@ -14,7 +14,7 @@ from mathutils import Vector
 
 from city_kit import city_bond, city_parts, city_pantiles, city_paving
 from country_homes import Frame, finish, haze
-from hillside import aim_camera, color, focus, foliage, key, moments, sunrise, sunset
+from hillside import aim_camera, color, focus, foliage, key, lamp, moments, sunrise, sunset
 
 pitch, target = 16.5, 4.2
 lutning = radians(pitch)
@@ -1003,6 +1003,19 @@ def storbron(e0, e1):
             f.face([(a,d,lo[0]),(b,d,lo[1]),(b,d,hi[1]),(a,d,hi[0])],mat)
         f.face([(a,-.06,rygg(a)+.07),(b,-.06,rygg(b)+.07),(b,.3,rygg(b)+.07),(a,.3,rygg(a)+.07)],'Granit')
         f.face([(a,0.,p),(a,w,p),(b,w,q),(b,0.,q)],'Granit mörk')
+        f.face([(b,w,q),(a,w,p),(a,w,rygg(a)-.02),(b,w,rygg(b)-.02)],'Kvader ljus')
+        f.face([(b,w+.06,rygg(b)-.02),(a,w+.06,rygg(a)-.02),(a,w+.06,rygg(a)+.07),(b,w+.06,rygg(b)+.07)],'Granit')
+        f.face([(a,w-.3,rygg(a)+.07),(b,w-.3,rygg(b)+.07),(b,w+.06,rygg(b)+.07),(a,w+.06,rygg(a)+.07)],'Granit')
+    # Pale stone at the springing line and a small pool of reflected light
+    # under each vault, where the dark river used to lose its bank.
+    for c in (-l*.25,l*.25):
+        def sten(j, r):
+            a = pi*j/13
+            return c+(1.2+r)*cos(a),-.033,VATTEN-.12+(.62+r)*sin(a)
+        lamp('Broljus',f.p(c,.13,VATTEN+.25),9.,.16,'ffc989').visible_glossy = False
+        for i in range(13):
+            f.face([sten(i,.012),sten(i,.129),sten(i+1,.129),sten(i+1,.012)],'Granit' if i%3 else 'Kvader grå')
+    svarv(f,[(VATTEN-.22,.245),(-.09,.227),(-.05,.26),(-.015,.26),(.19,.07)],'Granit',10,d=.035)
     for d in (.06,w-.06):                       # balustrades
         m = 18
         for i in range(m+1):
@@ -1039,6 +1052,9 @@ def gångbro(e0, e1, mat='Vit'):
     for i in range(0,n+1,2):
         for d in (.02,w-.02):
             f.box(xs[i],d,z(xs[i])+.22,.05,.06,.46,mat)
+            if i%4 == 0:
+                f.lump(xs[i],d,z(xs[i])+.5,.047,.047,.058,'Lykta',n=6)
+    lamp('Gångbroljus',f.p(0.,.65,1.26),18.,.2,'ffd6a3').visible_glossy = False
 
 
 kajer()
@@ -2000,6 +2016,35 @@ def fontän(x, d):
             f.line([(r*c,r*q,z),((r+s)*c,(r+s)*q,z-.05),((r+1.35*s)*c,(r+1.35*s)*q,.3 if r > .5 else .95)],.011,'Vit',n=4)
 
 
+def drake(f, kropp, vinge, tagg):
+    """A painted dragon on a granite plinth. Curled tail, folded wings and a little double crest."""
+    svarv(f,[(-.044,.49),(.058,.52),(.11,.45)],'Granit',10)
+    f.lump(0.,0.,.37,.376,.216,.259,kropp,n=10,bands=5)
+    svans = [(-.16,0.,.374,.161),(-.43,.022,.234,.104),(-.63,.056,.202,.069),(-.79,.065,.308,.039),(-.781,.058,.459,.011)]
+    for a,b in zip(svans,svans[1:]):
+        f.tube(a[:3],b[:3],a[3],kropp,b[3],n=7)
+    f.lump(-.78,.059,.474,.063,.047,.092,tagg,n=6)
+    f.tube((.2,0.,.34),(.39,0.,.826),.173,kropp,.102,n=8)
+    f.lump(.434,0.,.851,.184,.153,.177,kropp,n=9,bands=5)
+    f.lump(.61,0.,.799,.167,.129,.099,kropp,n=8)
+    for s in (-1,1):
+        for x in (-.158,.213):
+            f.lump(x,s*.128,.22,.121,.099,.106,kropp,n=7)
+        f.lump(.484,s*.129,.909,.042,.039,.041,'Vit',n=6)
+        f.lump(.504,s*.153,.909,.021,.019,.022,'Svart',n=5)
+        f.tube((.34,s*.09,.933),(.212,s*.135,1.122),.053,tagg,.006,n=6)
+        f.lump(.689,s*.065,.879,.022,.016,.012,'Marin',n=5)
+        hand = .033,s*.16,.449
+        spets = -.285,s*.37,.932
+        for a,b in zip((hand,spets,(-.62,s*.361,.665)),(spets,(-.62,s*.361,.665),(-.39,s*.254,.649))):
+            f.tube(a,b,.022,tagg,n=5)
+        f.face([hand,spets,(-.62,s*.361,.665),(-.39,s*.254,.649),(-.346,s*.23,.46)][::s],vinge)
+    for i in range(5):
+        x, z = -.35+.158*i, .514+.118*sin(pi*i/4)
+        f.tube((x,0.,z-.1),(x-.048,0.,z+.11),.086,tagg,.002,n=6)
+    f.light('Drakljus',(.46,-.6,.85),6.,.15,'ffd793')
+
+
 def torgliv():
     rng = Random(51)
     statyn()
@@ -2026,6 +2071,8 @@ def torgliv():
     l = Frame('Lyktstolpar')
     for i,(e,s) in enumerate(((-3.9,-3.4),(3.9,-3.4),(3.9,3.5),(-3.9,3.5),(0.,-3.9),(-3.95,.9))):
         lyktstolpe(l.child(*stad(e,s),.05,-45.),1.35,56.,2)
+    drake(plats('Drakparaden',-2.86,.55,.031,-2.),'Turkos','Marin','Gul')
+    drake(plats('Drakparaden',-10.65,-20.1,.36,53.),'Röd','Orange','Gul')
     folk('Torgfolk',[(*stad(rng.uniform(-3.9,3.9),rng.uniform(-2.4,2.3)),rng.choice((1,2,2,3))) for _ in range(24)],rng)
     folk('Strosare',[(*stad(rng.uniform(4.7,6.4),rng.uniform(-3.6,4.4)),rng.choice((1,2,2))) for _ in range(8)]+[(*stad(rng.uniform(-4.,10.),rng.uniform(-6.2,-4.5)),rng.choice((1,2,2,3))) for _ in range(10)]
          +[(*stad(rng.uniform(-4.4,4.),rng.uniform(4.6,5.8)),rng.choice((1,2,2))) for _ in range(6)],rng)
@@ -2108,7 +2155,7 @@ def parken():
         blommor(k.child(x,d,rygg(s)+.28),.42,.42,rng,.02)
     cykel(c.child(*stad(-9.2,-20.4),rygg(-20.4),45.),rng)
     g = Frame('Brofolk')
-    for e,s,n in ((-10.6,-19.,2),(-11.3,-20.6,1),(-8.7,-18.9,2),(-10.2,-21.8,3),(-12.6,-20.1,2)):
+    for e,s,n in ((-10.6,-19.,2),(-11.6,-20.8,1),(-8.7,-18.9,2),(-10.2,-21.8,3),(-12.6,-20.1,2)):
         for q in range(n):
             x, d = stad(e+.2*q,s+rng.uniform(-.06,.06))
             människa(g.child(x,d,rygg(s),rng.uniform(0.,360.)),rng)

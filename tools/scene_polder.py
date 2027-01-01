@@ -114,6 +114,26 @@ for side in (-1,1):
 for i in range(3):
     part(jetty,-16.79-.29*i,.965-.074*i,1.38,.313,.136,'Weathered decking')
 
+# A rescue ring slung over the post on the open side of the landing.
+surface('Rescue orange','e65325',.39)
+def throw_ring(t):
+    f = Frame('Gangway • life ring',-.55,.31,0.,-38.5)
+    x, y, z = jetty+.73,-3.33-t,landing(t)+.39
+    def section(i,j):
+        a,b = i*pi/16,j*pi/4
+        r = .316+.071*cos(b)
+        return (x+.071*sin(b),y+r*cos(a),z+r*sin(a))
+    for i in range(32):
+        tone = 'Porcelain' if i%8 in (3,4) else 'Rescue orange'
+        for j in range(8):
+            f.face([section(i,j),section(i+1,j),section(i+1,j+1),section(i,j+1)],tone)
+    f.tube((x-.135,y,z+.29),(x+.086,y,z+.29),.019,iron)
+    f.tube((x+.086,y,z+.29),(x+.086,y,z+.39),.019,iron)
+    finish()
+
+
+throw_ring(.18+2*1.61)
+
 
 group('11  •  Siberian larch and folded zinc')
 glazing.node_tree.nodes['Mix Shader'].inputs[0].default_value = .105
@@ -488,11 +508,18 @@ for node in pond.nodes:
     elif node.type == 'TEX_NOISE':
         node.inputs['Detail'].default_value = 2.7
     elif node.type == 'VALTORGB':
-        node.color_ramp.elements[0].color = color('18364b')
-        node.color_ramp.elements[1].color = color('497486')
+        node.color_ramp.elements[0].color = color('153846')
+        node.color_ramp.elements[1].color = color('447d82')
     elif node.type == 'BSDF_PRINCIPLED':
         node.inputs['Roughness'].default_value = .086
         node.inputs['Metallic'].default_value = .47
+
+
+drake = (-3.26,-14.81,-14)
+hen = (1.95,-24.8,205)
+brood = [(2.68,-24.46,194),(3.14,-24.86,174),(3.53,-23.78,224),(4.07,-24.25,182),(4.38,-23.28,211)]
+swimmers = [(x,d,cos(radians(a)),sin(radians(a)),size) for x,d,a,size in
+            [(*drake,1.),(*hen,1.)]+[(*p,.59) for p in brood]]
 
 
 def ripple(i,j):
@@ -502,7 +529,18 @@ def ripple(i,j):
     wind = .69+.167*sin(.427*x-.64*d)+.112*cos(.42*d+.179*x)
     h = .0117*sin(.921*d+.435*x+shear)+.0065*sin(3.28*d+.648*x+1.23*shear)
     h += .0039*sin(8.93*d-.471*x+shear*2.3)+.0022*sin(13.37*d+1.17*x)
-    return xyz(x,d,h*wind)
+    # The tips of the V-shaped wakes are anchored to the breast of each
+    # bird. Model them in the pond itself so they reflect the same sky.
+    wake = 0.
+    if -27. < d < -12. and -7. < x < 8.:
+        for X,D,c,s,size in swimmers:
+            u = ((X-x)*c+(D-d)*s)/size+.26
+            if -.1 < u < 3.5:
+                v = abs((x-X)*s+(D-d)*c)/size
+                rim = v-.42*u
+                if -.5 < rim < .5:
+                    wake += .032*size*exp(-.85*u-15.*rim*rim)*cos(15.*rim)
+    return xyz(x,d,h*wind+wake)
 
 
 grid_mesh('Reed pond',288,740,ripple,'Fjord')
@@ -661,11 +699,12 @@ for i in range(690):
     path_offset = abs(dx*cos(az)+dt*sin(az)-jetty)
     if path_offset<.92 and -17.83<d<-11.2:
         continue
-    # Short new growth leaves a clear view onto the plank landing.
+    # Give the landing a low margin on both sides. The mobile renderer
+    # projects the fringe in rows, so leave room for parallax at full tilt.
     scale = 1.
-    if -18<d<-9.7 and path_offset<2.75:
-        a = max(0.,min(1.,(path_offset-.92)/1.83))
-        scale = .27+.73*a*a*(3-2*a)
+    if -18<d<-9.7 and path_offset<3.5:
+        a = max(0.,min(1.,(path_offset-1.44)/2.06))
+        scale = .14+.86*a*a*(3-2*a)
     iris = d<-11 and d>-22 and i%3==0
     reed_tuft(x,d,max(-.061,bank_height(x,d)-.083),rand(.567,1.634)*scale,
               rand(.356,.611)*(.55+.45*scale),19,choose((0,0,1,2,4)),iris)
@@ -675,6 +714,14 @@ for i in range(519):
     reed_tuft(x,shore(x)+rand(-.48,.676),-.03,rand(.448,1.061),.34,12,choose([0,0,0,2]))
 reeds.flush('Crown clusters • far reeds')
 
+# A second, shorter bank on the open side. Keep the planting of the
+# opposite shore independent of how many tufts there are here.
+bank_seed = rng.getstate()
+rush_island(8.71,-27.74,1.91,3.01,.91,True)
+rush_island(7.38,-29.08,.82,1.61,.67,True)
+reeds.flush('Crown clusters • yellow flags')
+rng.setstate(bank_seed)
+
 # Split, slightly cupped lily pads with white water lilies. Their undersides
 # sit just above the wave peaks so the rims stay intact in the reduced mesh.
 surface('Lily green','819342',.41,texture=('354f2a',(6,8,3),.021))
@@ -683,9 +730,9 @@ surface('Lily rim','9fae59',.52)
 surface('Petal','fff6e6',.43,glow=.038)
 surface('Core','e79f28',.6)
 lilies = Batch(['Lily green','Lily yellow','Lily rim','Petal','Core'])
-for x,d,count in ((-6.928,-16.902,27),(-8.934,-18.977,15),(-5.95,-34.321,19),
-                  (-6.425,-32.83,14),(4.849,-41.581,14),(5.239,-43.166,17),
-                  (5.327,-49.372,21),(12.062,-7.564,32),(-8.93,5.31,14)):
+
+
+def lily_bed(x, d, count):
     for j in range(count):
         a = 2.399*j
         p = xyz(x+.265*sqrt(j)*cos(a),d+.318*sqrt(j)*sin(a),rand(.023,.042))
@@ -706,11 +753,21 @@ for x,d,count in ((-6.928,-16.902,27),(-8.934,-18.977,15),(-5.95,-34.321,19),
                 lilies.face([p,mid+span,tip,mid-span],3)
             for k in range(7):
                 lilies.leaf(p,p+xyz(.048*cos(k),.048*sin(k),.122),.028,k,4)
+
+
+for spot in ((-6.928,-16.902,27),(-8.934,-18.977,15),(-5.95,-34.321,19),
+             (-6.425,-32.83,14),(4.849,-41.581,14),(5.239,-43.166,17),
+             (5.327,-49.372,21),(12.062,-7.564,32),(-8.93,5.31,14)):
+    lily_bed(*spot)
+willow_seed = rng.getstate()
+for spot in ((6.25,-28.35,21),(5.42,-29.33,8),(6.99,-25.83,9)):
+    lily_bed(*spot)
 lilies.flush('Water lilies')
+rng.setstate(willow_seed)
 
 
 def mallards():
-    """A pair of mallards at the edge of the lily bed."""
+    """A drake by the landing and a hen leading ducklings out of the reeds."""
     surface('Mere • jade','106950',.31,texture=('112d25',(4,3,4),.01))
     surface('Mere • breast','8b4724',.47)
     surface('Mere • silver','c6c1b7',.52)
@@ -718,12 +775,14 @@ def mallards():
     surface('Mere • blue','2a4d87',.34)
     surface('Mere • bill','eca628',.49)
     surface('Mere • ink','1a1719',.28)
+    surface('Mere • down','ffc758',.62)
+    surface('Mere • umber','573823',.53)
 
-    for x,d,angle,drake in ((-3.16,-14.737,11,True),(-4.353,-15.73,25,False)):
+    for (x,d,angle),male in ((drake,True),(hen,False)):
         f = Frame('Mallards',x,d,0,angle)
-        wing = 'Mere • silver' if drake else 'Mere • buff'
-        bib = 'Mere • breast' if drake else 'Mere • buff'
-        head = 'Mere • jade' if drake else 'Mere • buff'
+        wing = 'Mere • silver' if male else 'Mere • buff'
+        bib = 'Mere • breast' if male else 'Mere • buff'
+        head = 'Mere • jade' if male else 'Mere • buff'
         f.lump(-.035,0,.055,.333,.167,.149,wing,n=10,bands=5)
         f.lump(.169,0,.083,.154,.126,.134,bib,n=8,bands=5)
         f.tube((.175,0,.09),(.225,0,.226),.115,bib,.079,8)
@@ -734,9 +793,19 @@ def mallards():
         for side in (-1,1):
             f.lump(-.054,side*.095,.139,.225,.067,.069,wing)
             f.lump(-.11,side*.157,.136,.083,.015,.019,'Mere • blue')
-            if not drake:
+            if not male:
                 f.tube((.181,side*.066,.318),(.286,side*.081,.325),.015,'Mere • ink',n=5)
             f.lump(.281,side*.086,.319,.016,.014,.014,'Mere • ink',n=5)
+    for x,d,angle in brood:
+        f = Frame('Mallards',x,d,0,angle)
+        f.lump(-.02,0,.042,.171,.101,.086,'Mere • down',n=9,bands=5)
+        f.lump(-.055,0,.096,.132,.096,.058,'Mere • umber',n=8,bands=4)
+        f.lump(.104,0,.155,.082,.073,.086,'Mere • down',n=8,bands=5)
+        f.lump(.091,0,.206,.071,.061,.042,'Mere • umber',n=8,bands=4)
+        f.lump(.19,0,.15,.044,.037,.018,'Mere • bill',n=6)
+        for s in (-1,1):
+            f.tube((.046,s*.055,.162),(.143,s*.06,.181),.013,'Mere • umber',n=5)
+            f.lump(.14,s*.063,.177,.014,.011,.014,'Mere • ink',n=5)
     finish()
 
 

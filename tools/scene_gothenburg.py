@@ -689,7 +689,7 @@ def square_yard(p,h,index,length,rng):
         points = [(s*width*u,.03,-.023-.069*sin(u*pi)) for u in (0.,.25,.5,.75,1.)]
         y.line(points,.005,'Stays',n=4)
         if index in (0,2,4):
-            y.lump(s*width,.0,.0,.017,.017,.017,'Festival lights',n=5,bands=2)
+            y.lump(s*width,.0,.0,.025,.025,.025,'Festival lights',n=5,bands=2)
     if index not in (0,1,3):
         return
     # Individual tapered rolls keep the canvas bundled rather than filled with wind.
@@ -756,17 +756,19 @@ def bunting(f,points,rng):
         x,h = start
         a,t = end
         length = hypot(a-x,t-h)
-        n = round(length/.206)
+        n = round(length/.291)
         def knot(u):
             return x+(a-x)*u,-.047*sin(pi*u),h+(t-h)*u-.033*length*sin(pi*u)
         for k in range(n):
             p,q = knot(k/n),knot((k+1)/n)
             f.tube(p,q,.006,'Cord',n=4)
-            if k%2==0:
-                f.lump(*p,.017,.017,.017,'Festival lights',n=5,bands=2)
-            r = knot((k+.619)/n)
-            tip = (p[0]+rng.uniform(.047,.126),p[1]-.089,p[2]-rng.uniform(.133,.173))
-            f.face([p,r,tip],rng.choice(colors))
+            f.lump(*p,.026,.026,.028,'Festival lights',n=6,bands=3)
+            r = knot((k+.773)/n)
+            tip = (p[0]+rng.uniform(.062,.197),p[1]-.103,p[2]-rng.uniform(.169,.243))
+            ink = colors[(k+round(7*t))%len(colors)]
+            f.face([p,r,tip],ink)
+            if k%4==1:
+                f.face([p,tip,(p[0]+.018,p[1]-.143,tip[2]-.018)],'White paint')
 
 
 def viking():
@@ -786,8 +788,11 @@ def viking():
             for v,w in ((.141,.488),(.481,.741),(.719,.891),(.873,.981)):
                 rig.tube((x0,.0,h0*v),(x,.0,h*w),.007,'Cord',n=4)
     bunting(rig,((-5.559,1.364),)+masts+((4.286,1.462),),rng)
-    ensign(rig.child(-.884,.0,5.966,4.),.196,.478)
-    ensign(rig.child(2.996,.0,4.641,1.),.219,.417)
+    ensign(rig.child(-.884,.0,5.966,4.),.316,.627)
+    ensign(rig.child(2.996,.0,4.641,1.),.271,.479)
+    for x,h in masts:
+        rig.light('Mast light',(x,-.37,1.231),6.81,.144,'ffc579',(x,.0,h*.763))
+        rig.light('Deck light',(x,-.611,1.419),1.53,.163,'ffca75',(x,-.555,.631))
 
 
 def alvsnabben():
@@ -873,6 +878,50 @@ def alvsnabben():
             length = rng.uniform(.063,.229)*(1.-t*.617)
             f.lump(x,d,.011,length,.023,.021,rng.choice(('Spindrift','Snow paint')),
                    rng,n=4,bands=2)
+
+
+def canal_launch():
+    """A low, open sightseeing launch with the helm aft, passing under the bowsprit."""
+    rng=Random(1939)
+    f=city.child(-.657,-5.536,0.,-31.37,name='Paddan • kanalbåt')
+    hull(f,2.418,.581,'Canary','White paint',.58,True)
+    for j in range(9):
+        x=-.719+.171*j
+        half=.229-.122*max(0,x-.18)
+        f.box(x,0,.174,.089,2*half,.051,'White paint')
+        f.box(x-.052,0,.207,.023,2*half,.094,'Canary')
+        for i in (-1,0,1):
+            if rng.random()<.16:
+                continue
+            visitor(f.child(x,.625*i*half,.154,91+rng.uniform(-18,21)),rng,.201,True)
+    # The wheel and the skipper stand above the backrest of the last row.
+    f.box(-.936,0,.233,.152,.336,.216,'White paint')
+    f.box(-.937,0,.351,.163,.354,.037,'Varnish')
+    f.tube((-1.011,0,.307),(-1.059,0,.333),.061,'Cast iron')
+    visitor(f.child(-1.077,0,.166,89.),rng,.211)
+    ensign(f.child(-1.124,.147,.151,174),.418,.214)
+    for s in (-1,1):
+        f.lump(-.941,.189*s,.363,.024,.022,.021,'Signal red' if s>0 else 'Signal green')
+        f.box(-.944,s*.185,.291,.191,.032,.031,'Tram blue')
+        lifering(f.child(-.959,.229*s,.243),.069)
+        for j in range(6):
+            f.tube((-.741+j*.273,.262*s,.132),(-.749+j*.273,.29*s,.082),.023,'White paint')
+            f.lump(-.741+j*.273,.267*s,.149,.023,.016,.014,'Festival lights')
+        # Churn meets the chine, then leaves an open V with a hollow middle.
+        for j in range(97):
+            t=rng.random()
+            x=.993-4.431*t
+            y=.117+.162*sin(min(1.,t*5.7)*pi*.5)+.771*t*t
+            if t>.497 and j%3:
+                y*=rng.uniform(.047,.397)
+            d=s*(y+rng.uniform(-.049,.057))
+            f.lump(x,d,.007,rng.uniform(.051,.203)*(1.-.54*t),.021,.012,
+                   rng.choice(('Spindrift','Snow paint','Spindrift')),rng,n=5,bands=2)
+    f.box(.996,0,.216,.071,.124,.057,'White paint')
+    f.lump(1.044,0,.229,.031,.029,.027,'Lamp glass')
+    f.light('Bow light',(1.12,0,.238),.249,.091,'ffdb9e')
+    f.light('Helm',(-.81,-.189,.413),.831,.129,'ffc678')
+    f.light('Reading lights',(.41,-.24,.392),.471,.211,'ffd588')
 
 
 # Shore lines on both sides of the guest harbour, from the river into the city.
@@ -2064,14 +2113,14 @@ def trolley():
                 v = rng.choice((-1.,1.))*rng.uniform(.936,1.493)
                 visitor(q.child(u,v,.0,rng.uniform(-171.,171.)),rng)
         if i==7:
-            car = q.child(-.348,-.291,.020,name='Spårvägen • Göteborgsblå')
+            car = q.child(-1.881,-.291,.020,name='Spårvägen • Göteborgsblå')
             tramcar(car.child(-.781),True,rng)
             tramcar(car.child(.781),False,rng)
             car.box(.0,.0,.077,.133,.069,.033,'Tar')
-            for u in (-2.917,2.418):
+            for u in (-4.062,2.418):
                 for k in range(7):
                     paver(p,u,k*.187-.57,.003,.743,.079,'Pale courses')
-            seat = q.child(.617,-1.414)
+            seat = q.child(.97,-1.414)
             seat.box(.0,.0,.21,1.913,.029,.431,'Glazed steel')
             for j in range(5):
                 panel(seat,(j-2)*.377,-.019,.221,.353,.357,pane(rng))
@@ -2236,7 +2285,7 @@ def streets():
             h = rng.uniform(1.313,2.419)
             tall = h>1.813
             area.house(u,v,quay-.017,w,b,h,5 if tall else 4,rng.choice(walls),
-                       rng.choice(roofs),radians(turn),style=rng.choice(('hip','hip','gable','flat')),
+                       rng.choice(roofs),radians(turn),style=rng.choice(('hip','hip','gable','terrace')),
                        rise=rng.uniform(.346,.616),bays=round(w/.461),
                        dormers=rng.random()<.641,chimneys=rng.randint(1,3),
                        roof_detail=d>-45. and abs(u)<27.)
@@ -2317,6 +2366,7 @@ group('12  •  Barken Viking')
 viking()
 group('13  •  Hamnfärjan')
 alvsnabben()
+canal_launch()
 group('14  •  Hisingen')
 north_shore()
 south_shore()

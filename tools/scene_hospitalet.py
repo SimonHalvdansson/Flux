@@ -768,7 +768,9 @@ def torre(name, x, d, w, l, h, floors, bays, style, tone, turn=0., seed=1):
             for j in range(rows):
                 for i in range(n):
                     finestra(i,j,.05,mat=oficina(rng))
-                g.box(0.,.03,base+s*j,width,.06,.035,'Alumini')
+                # Return the rails into the front and rear bands. Their end
+                # caps used to share a plane with the next facade at every floor.
+                g.box(0.,.03,base+s*j,width-.12 if a%180 else width,.06,.035,'Alumini')
             for i in range(2*n+1):
                 z, x = base+rng.uniform(0.,1.2)*s, width*(i/(2*n)-.5)
                 while z < h-s:
@@ -835,6 +837,11 @@ def hotel():
         for p,q in zip(rows,rows[1:]):
             for k in range(3):
                 f.face([p[k],p[k+1],q[k+1],q[k]],'Vermell Ito')
+        # Above the roof the end and inside of each tube are visible.
+        p, q = rows[-2:]
+        f.face([p[3],p[0],q[0],q[3]],'Vermell fosc')
+        f.face(q,'Vermell Ito')
+        f.face(rows[0][::-1],'Vermell fosc')
     for j in range(1,plantes):                               # floors behind them
         def at(i, h):
             t = (j+h)/plantes
@@ -844,7 +851,12 @@ def hotel():
             f.face([at(i,0.),at(i+1,0.),at(i+1,.26),at(i,.26)],'Vermell fosc')
             f.face([at(i,.26),at(i+.2,.26),at(i+.2,1.),at(i,1.)],'Vermell fosc')
             f.face([at(i+.2,.26),at(i+1,.26),at(i+1,1.),at(i+.2,1.)],'Vermell fosc' if blind else cambres[rng.choice((0,0,0,1,1,2,2,3,3,4,5))])
-    f.face([(*contorn(2*pi*i/48,1.,.1),alt_hotel) for i in range(48)],'Vermell fosc')
+    f.face([(*contorn(2*pi*i/m+drift,1.,.12),alt_hotel) for i in range(m)],'Vermell fosc')
+    # Return the cladding to the glazing at the two exposed floor plates.
+    for t,side in ((1./plantes,-1),(1.,1)):
+        for i in range(m):
+            a,b = 2*pi*i/m+drift*t,2*pi*(i+1)/m+drift*t
+            f.face([(*contorn(u,t,r),t*alt_hotel) for u,r in ((a,.054),(b,.054),(b,.12),(a,.12))][::side],'Vermell fosc')
     f.box(.1,.15,alt_hotel+.1,1.2,1.,.24,'Vermell fosc')
     ground = [contorn(2*pi*i/36,.02,.2) for i in range(36)]
     for i,(p,q) in enumerate(zip(ground,ground[1:]+ground[:1])):
@@ -988,6 +1000,13 @@ def gran_via(rng):
             line = [p for p in line if abs(desviament(*p)) < fossa+.3]
             mur(f,line if level == 0. else line[::-1],-.24,.15,.07,'Formigó blanc')
     mur(f,[(-11.2,11.2),(-7.,11.2)],-.24,.15,.07,'Formigó blanc')
+    # Give the north portal a ceiling and a dark end behind the parapet.
+    # From the lower tabs the eye used to see the distant park through it.
+    f.box(-9.12,12.62,-.19,3.11,2.78,.18,'Formigó')
+    f.box(-9.14,13.78,-.69,3.06,.09,1.02,'Negre')
+    for u in (-10.31,-9.75,-8.51,-7.95):
+        f.box(u,11.205,-.236,.24,.075,.038,'Lluerna')
+        f.box(u,12.08,-.291,.21,.071,.038,'Lluerna')
     for d,panels in ((-40.4,((.42,'Blau',.6),(1.05,'Blau',.5))),(-3.4,((.4,'Blau',.56),(1.06,'Verd',.56)))):
         p = min(via,key=lambda q: abs(q[1]-d))
         g = f.child(p[0],p[1],fons,degrees(p[2])-90.)
@@ -1110,6 +1129,54 @@ def metro(x, d, turn, label):
         f.face([(-.92,y,.82),(-.78,y,.96),(-.92,y,1.1),(-1.06,y,.96)][::flip],'Metro')
         placa(f,-.92,y-.004*flip,.96,.13,.045,'Blanc')
     f.light(label,(.3,0.,.34),7.,.1,'ffd2a0')
+
+
+def castellers():
+    """A tres de set on the esplanade. The pinya supports four rows of three, then the dosos and two climbers."""
+    x,d = .72,-4.93
+    f = Frame('Colla Jove',x,d,vorera+.007)
+    rng = Random(2000)
+    verd = '619443'
+    def membre(g,h,pinya=False,casc=False):
+        pell = rng.choice(('Pell','Pell','Pell fosca'))
+        for s in (-1,1):
+            g.tube((s*.087*h,0.,0.),(s*.06*h,0.,.486*h),.058*h,'Blanc',.074*h,n=5)
+            g.tube((s*.126*h,0.,.733*h),(s*.19*h,-.121*h,.652*h),.049*h,verd,n=5)
+            g.tube((s*.19*h,-.121*h,.652*h),(s*.19*h,-.36*h,(1.03 if pinya else .726)*h),.042*h,pell,n=5)
+        g.tube((0.,0.,.46*h),(0.,0.,.8*h),.132*h,verd,.162*h,n=7)
+        g.tube((0.,0.,.417*h),(0.,0.,.531*h),.142*h,'Goma',n=7)
+        g.lump(0.,-.024*h,.881*h,.079*h,.079*h,.106*h,pell,n=6)
+        g.lump(0.,-.012*h,.943*h,.094*h,.092*h,.079*h,'Marí' if casc else rng.choice(('Vermell','Cabell','Cabell clar')),n=6)
+    for n,r in ((10,.235),(14,.402),(17,.559)):        # concentric rings facing the centre
+        for i in range(n):
+            a = 2*pi*(i+r)/n
+            membre(f.child(r*cos(a),r*sin(a),0.,degrees(a)-90.),rng.uniform(.309,.371),True)
+    z = 0.
+    for h in (.402,.394,.384,.352):
+        for i in range(3):
+            a = pi*(2*i/3+.5)
+            membre(f.child(.116*cos(a),.116*sin(a),z,degrees(a)-90.),h)
+        z += .787*h
+    for s in (-1,1):
+        membre(f.child(.081*s,.0,z,-90.*s),.313,casc=True)
+    z += .248
+    # A crouch across the shoulders, then a raised hand at the summit.
+    for s in (-1,1):
+        f.tube((s*.097,0.,z),(s*.058,-.014,z+.086),.031,'Blanc',n=6)
+        f.tube((s*.053,-.061,z+.09),(s*.106,.013,z+.129),.024,'Blanc',n=5)
+    f.lump(0.,.022,z+.089,.103,.058,.055,verd,n=7)
+    f.lump(-.094,-.018,z+.073,.041,.049,.046,'Marí',n=7)
+    f.tube((0.,0.,z+.116),(0.,-.044,z+.257),.043,verd,n=7)
+    f.lump(0.,-.053,z+.288,.032,.038,.045,'Pell',n=7)
+    f.lump(0.,-.042,z+.311,.041,.041,.035,'Vermell',n=7)
+    f.tube((-.034,-.035,z+.22),(-.094,.0,z+.122),.018,'Pell',n=6)
+    f.tube((.031,-.032,z+.229),(.103,-.068,z+.377),.018,'Pell',n=6)
+    f.lump(.103,-.068,z+.38,.023,.018,.035,'Pell',n=6)
+    for i in range(29):
+        a = 2*pi*i/29
+        r = rng.uniform(.895,1.128)
+        persona(f.child(r*cos(a),r*sin(a),0.,degrees(a)-90.),rng,.308)
+    focus_llum((x-1.05,d-.95,1.63),(x,d,.57),22.,.36,'ffe0b9',1.22)
 
 
 def esplanada(rng):
@@ -1676,7 +1743,8 @@ def vianants(rng):
              (-2.7,-19.8,3),(-3.7,-18.6,2),(-3.1,-16.6,1),(-2.8,-23.,2),(-4.4,-19.,2),(-11.2,-22.2,2),(-10.6,-24.1,3),(-13.1,-19.6,1),(-12.4,-25.2,2),(-7.1,-19.,2),
              (-.6,-31.4,2),(-1.4,-36.,1),(-1.2,-39.6,2),(-.6,-46.5,2),(-1.,-52.,2),(-8.6,-45.,1),(-9.,-39.5,2),(4.4,-28.6,1),(4.6,-23.,2),(5.2,-17.8,2),(7.4,-15.4,2),(10.8,-13.6,1),(9.2,-25.6,2),(10.6,-24.3,1),(8.4,-24.6,2)]
     spots += [(*vora(a,s),n) for a,s,n in ((2,-.5,2),(28,-.6,3),(40,-.45,1),(56,-.6,2),(68,-.5,2),(118,-.5,2),(138,-.6,1),(170,-.5,2),(196,-.6,2),(232,-.5,3),(312,-.6,2),(326,-.5,1),(344,-.6,3),(10,-2.25,2),(48,-2.25,1),(330,-2.25,2),(150,-2.25,2),(188,-2.25,1))]
-    gent([(x,d,n) for x,d,n in spots if sol(x,d) != fons and (oval(x,d) < 0. or voral(x,d) > .12 or oval(x,d) > anella)],rng)
+    gent([(x,d,n) for x,d,n in spots if sol(x,d) != fons and (oval(x,d) < 0. or voral(x,d) > .12 or oval(x,d) > anella)
+          and hypot(x-.72,d+4.93)>1.31],rng)
     f = Frame('Bancs')
     for a in (8,34,46,62,122,142,174,220,238,308,322,350):
         x, d = vora(a,-.72)
@@ -1871,6 +1939,7 @@ hotel()
 realia()
 atri()
 esplanada(rng)
+castellers()
 hx, hd = hotel_at
 for a,b in ((-2.4,-2.6),(1.9,-2.9),(3.1,.6),(-2.6,1.6)):
     focus_llum((hx+a,hd+b,.12),(hx+.3*a,hd+.3*b,5.4),62.,.2,'ff9a86',1.3)

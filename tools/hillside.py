@@ -174,7 +174,7 @@ else:
         'coal': (37, 9.8, 1, .8, -6.2, '758fc2'),
         'gas': (81, 9.7, 0, 0, -7.6, '6e9cdc'),
         'geothermal': (101, 11.35, 0, 0, 7.1, '7797c5'),
-        'csp': (102, 9.67, 0, 0, 9.55, '7499db'),
+        'csp': (102, 11.35, 0, 0, 5.48, '7499db'),
         'biogas': (103, 11.15, 0, 0, -8.55, '719cdb'),
     }[site]
 
@@ -464,8 +464,11 @@ if __name__ == '__main__':
         box((4.92,-3.4+k*.108,3.179),(8.8,.101,.016),'Floor',.002)
     for a,b,count in [((.5,-3.44),(9.28,-3.44),7),((.5,0),(.5,-3.44),3),((9.28,-3.44),(9.28,0),3)]:
         a,b = Vector((*a,3.18)),Vector((*b,3.18))
+        # The long front rail already carries both corner posts.
         for j in range(count+1):
             p=a.lerp(b,j/count)
+            if a.x == b.x and p.y == min(a.y,b.y):
+                continue
             rod(p,p+Vector((0,0,1.04)),.022,trim)
         for h in [.52,1.04]:
             rod(a+Vector((0,0,h)),b+Vector((0,0,h)),.022 if h==1.04 else .007,trim)

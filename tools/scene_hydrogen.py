@@ -36,12 +36,12 @@ def ease(t):
 
 
 group('10  •  Salt flats and limestone coves')
-surface('Caliche', 'd6b98c', .86, texture=('9d7f65', (2.94,3.18,3.1), .052))
+surface('Caliche', 'dfba80', .86, texture=('995e42', (2.54,3.18,3.1), .04))
 surface('Chalk', 'd7b684', .79, texture=('96725b', (2.8,3.7,5.1), .079))
 surface('Umber', 'ae835f', .76, texture=('624936', (3.4,3.6,6.3), .062))
 surface('Sandstone', 'bf956b', .82, texture=('674739', (2.14,2.35,3.4), .12))
 surface('Dusty verge', 'c8ac8f', .82, texture=('88725a', (6,6,3), .021))
-surface('Bitumen', '72696a', .7, texture=('514949', (7,6,1), .015))
+surface('Bitumen', '777070', .7, texture=('514f57', (7,6,1), .015))
 surface('Paint', 'e7dec1', .57)
 
 
@@ -70,11 +70,11 @@ def coastal_air(name, start, end, amount):
 # A deep blue channel between two pale headlands. The rough surface catches
 # skylight between the long, nearly parallel lines of the swell.
 coastal_air('Sandstone', 25, 53, .61)
-coastal_air('Fjord', 23, 50, .45)
+coastal_air('Fjord', 23, 50, .29)
 for node in material('Fjord').node_tree.nodes:
     if node.type == 'VALTORGB':
-        node.color_ramp.elements[0].color = color('144160')
-        node.color_ramp.elements[1].color = color('318597')
+        node.color_ramp.elements[0].color = color('0a435a')
+        node.color_ramp.elements[1].color = color('1b9499')
     elif node.type == 'BSDF_PRINCIPLED':
         node.inputs['Roughness'].default_value = .155
         node.inputs['Metallic'].default_value = .35
@@ -95,6 +95,23 @@ def mouth(x):
     return 18.7-.118*x+1.3*cos(.5*x)+.68*sin(.91*x)+.36*sin(2.62*x)
 
 
+# The road comes up from the valley round two outcrops. Distances measured
+# from the sliding gate. Ease into the bends so both verges follow the grade.
+gate = 8.23
+gate_x, gate_d = gate*cos(angle)+7.25*sin(angle), gate*sin(angle)-7.25*cos(angle)
+
+
+def route(s):
+    if s < 2.8:
+        t = max(0,s/2.8)
+        return gate_x+2.8*sin(angle)/cos(angle)*t*(1-.5*t)
+    for start,end,left,right in ((2.8,11.4,gate_x+1.4*sin(angle)/cos(angle),8.63),
+                                 (11.4,26.5,8.63,-2.91),(26.5,47.2,-2.91,13.2)):
+        if s <= end:
+            return left+(right-left)*ease((s-start)/(end-start))
+    return 13.2
+
+
 def ground(x,d):
     # Level aprons below the solar field, yard and access road blend into
     # a shallow arroyo and the dunes in the foreground.
@@ -107,6 +124,13 @@ def ground(x,d):
     fold += .053*cos(2.36*x-.64*d)+.029*sin(1.2*x+1.28*d)
     fold += 1.1*exp(-((x+9+.16*(d+31))/3.4)**2-((d+31)/14)**2)
     fold += .69*exp(-((x-6-.12*(d+53))/4.3)**2-((d+53)/16)**2)
+    if d < gate_d:
+        s = gate_d-d
+        shoulder = ease((abs(x-route(s))-2.13)*.38)
+        grade = -.66*ease((s-6)/24)-.46*ease((s-32)/18)
+        fold += 1.55*ease(s/5)*exp(-((x-1.3)/4.8)**2-((s-12)/8.45)**2)
+        fold += 1.27*exp(-((x-6.7)/6.7)**2-((s-24)/9.)**2)
+        return -.032+grade+shoulder*relief*(.095+fold)
     return -.032+relief*(.095+fold)-.346*max(0, d-mouth(x))**1.45
 
 
@@ -142,25 +166,23 @@ for j in range(92):
 # The approach road leaves the gate at right angles, then bends around
 # the foot of the mesa. All the stripes and shoulders share its curvature.
 group('10  •  Desert road')
-gate = 8.23
-gate_x, gate_d = gate*cos(angle)+7.25*sin(angle), gate*sin(angle)-7.25*cos(angle)
 road = Batch(['Dusty verge','Bitumen','Paint'])
-centerline = []
-for i in range(161):
-    t = i/160
-    x = gate_x+3*(1-t)**2*t*(5.45*sin(angle))+3*(1-t)*t*t*(5.9-gate_x)+t**3*(31-gate_x)
-    d = gate_d-3*(1-t)**2*t*(5.45*cos(angle))+3*(1-t)*t*t*(-17.1-gate_d)+t**3*(-24-gate_d)
-    centerline.append((x,d))
+centerline = [(route(i*.125),gate_d-i*.125) for i in range(530)]
+
+
+def verge(i, offset, lift):
+    x,d = centerline[i]
+    a,b = centerline[min(i+1,len(centerline)-1)]
+    c,e = centerline[max(0,i-1)]
+    normal = atan2(a-c,e-b)
+    u,v = x+offset*cos(normal), d+offset*sin(normal)
+    return xyz(u,v,ground(u,v)+lift)
+
+
 for left,right,lift,mat in [(-1.33,1.33,.014,0), (-1.14,1.14,.029,1),
-                           (-1.033,-.993,.039,2),(.993,1.033,.039,2)]:
-    for i,(x,d) in enumerate(centerline):
-        a,b = centerline[min(i+1,160)]
-        c,e = centerline[max(0,i-1)]
-        normal = atan2(a-c,e-b)
-        pair = []
-        for offset in (left,right):
-            u,v = x+offset*cos(normal), d+offset*sin(normal)
-            pair.append(xyz(u,v,ground(u,v)+lift))
+                           (-1.033,-.98,.039,2),(.98,1.033,.039,2)]:
+    for i in range(len(centerline)):
+        pair = [verge(i,offset,lift) for offset in (left,right)]
         if i:
             road.face([prev[0],pair[0],pair[1],prev[1]], mat)
         prev = pair
@@ -268,7 +290,7 @@ def sphere(index, x, y):
         return yard(x,y,z)+ray(a)*d
     vs, fs, ids = [], [], []
     levels = [pi*(i/32-.5) for i in range(1,32)]
-    levels.extend([-.037,.037])
+    levels.extend([-.077,-.061,-.036,.043])
     for lat in (-.93, -.44, .44, .93):
         levels.extend([lat-.0037, lat+.0037])
     levels.sort()
@@ -278,7 +300,7 @@ def sphere(index, x, y):
             if j:
                 a,b = j*n+i,j*n+(i+1)%n
                 fs.append((a-n,b-n,b,a))
-                ids.append(1 if abs((lat+levels[j-1])*.5)<.037
+                ids.append(1 if -.036<lat<=.043 or lat==-.061
                            else 2 if lat-levels[j-1]<.008 else 0)
     bottom = len(vs)
     vs.extend((yard(x,y,h-r),yard(x,y,h+r)))
@@ -525,6 +547,13 @@ for x in (-1.177,.284):
     work_light('Office spill',yard(u+x,v-1.902,1.267),5.35,.49,
                'ffb46f',yard(u+x,v-2.346,.096))
 block(u,v,1.884,3.781,3.45,.127,'Enclosure',.018)
+# A teal sunshade and perforated side screens over the south-facing windows.
+block(u-.41,v-1.927,1.569,2.818,.55,.065,'Manifold',.012)
+for i in range(3):
+    block(u-.41,v-1.827-.158*i,1.661,2.818,.087,.122,'Louvre')
+for dx in (-1.719,.861):
+    block(u+dx,v-1.852,1.019,.044,.42,1.068,'Fitting')
+    block(u+dx,v-2.063,.992,.036,.061,1.115,'Access orange')
 for dy in (-1.718,1.718):
     block(u,v+dy,1.969,3.79,.069,.117,'Resin')
 for dx in (-1.871,1.871):
@@ -656,6 +685,7 @@ for side in (-1,1):
         block(x,-7.264,dz,.115,.02,.055,'Access orange')
     block(x+.161*side,-6.823,.328,.305,.511,.449,'Enclosure')
     block(x+.161*side,-7.086,.376,.181,.014,.161,'Fitting')
+    work_light('Gate light',yard(x,-7.32,1.11),4.2,.34,'ffc276',yard(x-side*.58,-8.43,.02))
 
 # A handful of shielded lights cast small, separated pools across the yard.
 for x,y,direction in [(-7.48,-5.4,1),(-6.36,6.75,1),(9.92,5.91,-1),
@@ -671,6 +701,70 @@ net.flush('Security fence')
 finish_metal('Fence rails')
 
 
+group('10  •  Descent to the port')
+# Keep the inside of each bend clear. Along the drop the corrugations in
+# the galvanised guardrail catch the light independently of the asphalt.
+for start,end,side in ((67,123,1),(175,255,-1),(330,399,1)):
+    for i in range(start,end+1,8):
+        p = verge(i,side*1.29,-.05)
+        box(p+up*.21,(.043,.066,.46),'Fitting',0,-yaw)
+        if (i-start)%24 == 0:
+            box(p+up*.45,(.074,.072,.072),'Access orange',0,-yaw)
+    for h in (.275,.363):
+        tube([verge(i,side*1.257,h) for i in range(start,end+1,2)],
+             .038,'Galvanised steel',6)
+finish_metal('Crash barriers')
+
+
+def trailer(s):
+    # The short tube trailer takes the straight stretch between the gate
+    # and the first turn. A pair of skids supports each bank of cylinders.
+    i = round(s*8)
+    axle = (verge(i+10,0,0)-verge(i-10,0,0)).normalized()
+    left = up.cross(axle).normalized()
+    bearing = atan2(axle.y,axle.x)
+    origin = verge(i,-.31,.029)
+    def at(x,y,z):
+        return origin+axle*x+left*y+up*z
+    def panel(x,y,z,w,d,h,tone,r=0):
+        box(at(x,y,z),(w,d,h),tone,r,bearing)
+    panel(0,0,.34,4.36,.81,.155,'Graphite')
+    for x in (-1.8,-1.37,.88,1.78):
+        for side in (-1,1):
+            rod(at(x,.272*side,.205),at(x,.455*side,.205),.214,'1e2026',n=14)
+            rod(at(x,.448*side,.205),at(x,.468*side,.205),.123,'Brushed steel',n=10)
+            rod(at(x,.468*side,.205),at(x,.481*side,.205),.064,'Fitting',n=8)
+    # Squat cab with wraparound glazing, a white visor and exterior mirrors.
+    panel(1.73,0,.615,.963,.956,.409,'Manifold',.052)
+    panel(1.713,0,.985,.859,.91,.399,'Intake',.053)
+    panel(1.702,0,1.216,.97,.976,.119,'Porcelain',.039)
+    panel(1.321,0,1.013,.188,.937,.44,'Aquamarine')
+    panel(2.22,0,.497,.056,.566,.222,'Graphite')
+    for z in (.418,.48,.55):
+        panel(2.255,0,z,.018,.53,.014,'Brushed steel')
+    panel(2.219,0,.315,.09,.962,.121,'Enclosure',.013)
+    for side in (-1,1):
+        panel(2.099,.448*side,.994,.061,.036,.431,'Manifold')
+        panel(2.082,.535*side,1.087,.032,.2,.036,'Fitting')
+        panel(2.076,.608*side,.998,.055,.068,.172,'Graphite')
+        panel(2.219,.372*side,.51,.047,.147,.097,'Light')
+        panel(1.405,.385*side,1.315,.19,.106,.076,'Access orange',.024)
+    panel(-.581,0,.455,3.316,.976,.099,'Manifold')
+    for z in (.676,1.):
+        for y in (-.306,0,.306):
+            rod(at(-2.075,y,z),at(.927,y,z),.149,'Resin',n=12)
+            rod(at(-2.139,y,z),at(-2.073,y,z),.072,'Fitting',.147,n=10)
+    for x in (-2.187,-1.35,.21,1.015):
+        panel(x,0,1.18,.075,.989,.057,'Brushed steel')
+        for side in (-1,1):
+            panel(x,.472*side,.813,.078,.059,.705,'Manifold')
+            panel(x,.503*side,.459,.096,.024,.065,'Access orange')
+    work_light('Dipped beams',at(2.29,0,.529),19,.47,'ffe2af',at(3.82,0,0))
+
+
+trailer(6.99)
+
+
 group('12  •  Esparto and rock roses')
 # Patchy vegetation follows drainage cuts. Compacted soil at the fence and
 # alongside the road stays clear, as do the graded photovoltaic terraces.
@@ -680,8 +774,11 @@ def open_ground(x,d,r):
         return False
     if -20.37-r<a<-8.44+r and -1.81-r<b<10.44+r:
         return False
-    if -27<d<-8 and x>-.67-r:
-        if any((x-u)**2+(d-v)**2 < (1.42+r)**2 for u,v in centerline[::2]):
+    if d<gate_d+2+r:
+        at = round((gate_d-d)*8)
+        span = int((1.55+r)*8)+2
+        if any((x-u)**2+(d-v)**2 < (1.46+r)**2
+               for u,v in centerline[max(0,at-span):max(0,at+span):2]):
             return False
     return d<mouth(x)-.78
 
@@ -829,13 +926,71 @@ def ledge(x,d,angle,length,height):
 
 for args_ in [(-8.3,-28,-.32,5.36,.48),(-6.4,-29.5,-.17,3.37,.342),
               (-12.4,-14,.38,4.63,.45),(-15.1,-13.8,.45,3.87,.31),
-              (6.24,-48,.31,5.69,.51),(5.12,-50.7,.28,3.25,.34),
+              (8.4,-40,.31,5.69,.51),(7.8,-41.8,.28,3.25,.34),
+              (-.6,-21.5,-.16,6.84,.69),(-.4,-22.95,-.15,4.3,.36),
+              (-7.9,-39.8,.36,5.34,.64),(4.65,-36.,-.24,5.6,.52),
+              (-1.5,-53,.3,4.3,.46),(-3.7,-51.9,.22,6.4,.67),
               (12.5,-32,.49,6.23,.48),(17.3,6.27,-.47,5.13,.57)]:
     ledge(*args_)
 chips.flush('Shale chips')
 rockrose.flush('Dry thyme')
 esparto.flush('Wind • Esparto grass')
 sage.flush('Silver sage')
+
+
+# Stands of agave on the schist banks. A folded blade has a blue shadow
+# on one side of its rib and a sunlit yellow edge on the other. Only a few
+# old rosettes have sent up a candelabra above the clump.
+rosettes = Batch([surface('Pita '+tone,tone,.63) for tone in
+                  ('34544a','557a62','659381','93af82','b6bb68','906036','e7ab3e')])
+
+
+def agave(x,d,r,flower):
+    p = xyz(x,d,ground(x,d)-.08*r)
+    for i in range(24):
+        a = 2.4*i
+        reach = (i+1)/24
+        step = xyz(cos(a),sin(a),0)*r*rand(.82,1.12)
+        width = xyz(-sin(a),cos(a),0)*r*rand(.07,.144)
+        edge = p+step*(.12+.41*reach)+up*r*(.999-.704*reach)
+        crest = edge-up*.082*r
+        end = p+step*reach+up*r*(1.76-1.52*reach)
+        k = choose((0,0,1,1,2))
+        for sign in (-1,1):
+            wing = edge+width*sign
+            rosettes.face([p,wing,crest],k)
+            rosettes.face([crest,wing,end],k+(1 if sign==1 else 2))
+    if flower:
+        top = p+xyz(.17,0,3.76)*r
+        rod(p,top,.043*r,'8e673e',.022*r,n=6)
+        for i in range(11):
+            a = 2.4*i
+            v = top.lerp(p,.03+.038*i)
+            point = v+xyz(cos(a),sin(a),.028)*r*(.18+.037*i)
+            rosettes.face([v-up*r*.023,point,point+up*r*.043,v+up*r*.025],5)
+            for j in range(5):
+                u = a+2.4*j
+                rosettes.leaf(point,point+xyz(cos(u),sin(u),1.61)*.113*r,.062*r,u,6)
+
+
+rng.seed(1518)
+for x,d,r in ((-3.7,-18,.7),(12,-19,.89),(-.5,-24,.8),(-8,-32,.78),
+              (11,-31,.61),(4.3,-37,.7),(-6.4,-42,.75),(1.8,-50,.67),(8,-51,.81)):
+    for j in range(12):
+        u,v = x+rand(-2,2),d+rand(-1,1)
+        size = r*rand(.41,1.21)
+        if open_ground(u,v,size):
+            agave(u,v,size,j==1 or j==6)
+    for j in range(68):
+        u,v = x+rand(-4,4),d+rand(-3,3)
+        if open_ground(u,v,.42):
+            if j%3:
+                tussle(u,v,rand(.18,.51))
+            else:
+                rose(u,v,rand(.25,.59))
+rosettes.flush('Ground cover • agaves')
+rockrose.flush('Dry thyme • barranco')
+esparto.flush('Wind • Esparto grass on the banks')
 
 
 # --- The coast behind the plant ------------------------------------------------------------
@@ -1011,7 +1166,7 @@ def sierra(name, d, haze, line, limit, **options):
 # The two volcanic cones of the Frailes by the sea, the bare ranges of the desert, and snow on the Sierra
 # Nevada far behind them. All of them leave a gap for the low sun.
 sierra('Los Frailes',70.,.32,[(-31,7.4),(-24,8.),(-18.5,7.5),(-15.4,8.1),(-12.6,7.3),(-10.6,6.6),(-9.5,4.6),(-7.6,4.6),(-6.8,6.6),(-5.,7.),(-2.6,7.1),(-.6,7.5),(.5,8.3),(1.25,9.05),(1.6,9.2),(2.,9.05),
-    (2.8,8.1),(3.4,7.7),(3.9,8.1),(4.4,8.5),(4.8,8.3),(5.6,7.5),(6.5,6.9),(7.2,6.4),(7.8,6.2)],7.2,sky=.12,rugged=.5,rock=('94705f','6f5856'),cover=('7d7350','948258'),extent=34.,detail=.75,seed=5)
+    (2.8,8.1),(3.4,7.7),(3.9,8.1),(4.4,8.5),(4.8,8.3),(5.6,7.5),(6.5,6.9),(7.2,6.4),(7.8,6.2)],7.2,sky=.12,rugged=.86,rock=('9e7056','624d56'),cover=('726937','8f7648'),extent=34.,detail=1.3,seed=5)
 sierra('Sierra Alhamilla',88.,.52,[(-31,8.4),(-26,8.),(-21,8.6),(-17,7.9),(-13.6,8.2),(-11.8,7.3),(-10.2,6.6),(-9.5,4.6),(-7.6,4.6),(-7.2,6.6),(-6.2,7.3),(-4.4,8.3),(-2.6,7.9),(-.4,8.3),
     (1.8,7.7),(4.6,8.),(6.4,7.3),(7.7,6.8),(8.4,6.4),(9,6.2)],8.4,sky=.2,detail=.74,seed=8)
 sierra('Sierra Nevada',104.,.64,[(-31,8.6),(-24,9.1),(-18,8.3),(-14.4,9.),(-12.6,8.),(-11.2,7.2),(-10.,6.5),(-9.5,4.6),(-7.6,4.6),(-7.2,6.7),(-6.3,7.8),(-4.9,9.3),(-3.9,9.7),(-2.7,9.2),

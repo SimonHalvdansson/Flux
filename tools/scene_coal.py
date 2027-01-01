@@ -1,11 +1,13 @@
 """Brick riverside powerhouse in late autumn. Loaded by landscapes.py."""
 
 from math import radians
+from random import Random
+from country_homes import Frame, finish
 from hillside import aim_camera, color, key, moments, foliage
 
 # Fit the chimney and quay between the price and the chart.
 wide = 'wide' in args
-distance, target = (196.,4.04) if wide else (220.,4.82)
+distance, target = (196.,4.04) if wide else (220.,4.11)
 elevation = 12.9
 tilt = radians(elevation)
 aim_camera(xyz(0,-distance*cos(tilt),target+distance*sin(tilt)),elevation,distance+90)
@@ -427,6 +429,141 @@ for i in range(151):
     rock(xyz(x,d,.04),(.71,1.22,rand(.34,1.1)))
     planting(xyz(x,d,.47),.65,2)
 
+def lighter_train():
+    """A small river pusher, coupled short to a loaded lighter on the bend."""
+    hull, deck, rail = 'Barge pitch', 'Hatch boards', 'Bollard'
+    red, white, green = 'Hull red', 'Boat enamel', 'River green'
+    surface(hull,'223342',.41,.21,('101923',(2.,5.,8.),.008))
+    surface(deck,'b79b72',.73,texture=('6d5142',(2.,15.,10.),.006))
+    surface(rail,'1c1c20',.44,.17)
+    surface(red,'bd3820',.43,.11,('611d13',(2.,5.,6.),.011))
+    surface(white,'fff0c9',.33,.06)
+    surface(green,'1c655c',.36,.21)
+    surface('Manila rope','c59451',.81)
+    surface('Cut foam','c6d9d5',.52)
+    surface('Washed coal','343438',.39,.12,('15141a',(9.,13.,11.),.029))
+    surface('Signal green','47ff9c',.37,glow=2.1)
+    glass = surface('Wheelhouse glass','416875',.18,.31)
+    shader = glass.node_tree.nodes['Principled BSDF']
+    shader.inputs['Emission Color'].default_value = color('ffb058')
+    for frame, phase in moments:
+        key(shader.inputs['Emission Strength'],'default_value',
+            dict(day=.012,dawn=.24,evening=.235,dusk=1.42,night=1.86)[phase],frame)
+    boat = Frame('Navigation • lighter',.524,-15.53,-2.05,-19.)
+    tug = boat.child(-4.55,0,0,name='Navigation • tug')
+    load = boat.child(2.72)
+    details = Random(1843)
+
+    def hull_at(f, end, beam, top, colour):
+        # Hard chines, a rising bow and a dark rubbing strake just under the gunwale.
+        previous = None
+        for h, k, length_, mat in ((-.34,.79,.86,None),(.19,.94,.93,red),(.25,.96,.943,white),
+                                   (top-.13,1.,.989,colour),(top-.067,1.024,1.,rail),(top,.997,1.,colour)):
+            sheer = [(-1,.61),(-.951,.894),(-.83,1.),(.52,1.),(.821,.94),(.971,.73),(1.,.51)]
+            points = [(x*end*length_,s*y*beam*k,h+max(0.,x-.58)**2*.96)
+                      for s in (-1,1) for x,y in sheer[::-s]]
+            if previous:
+                for i in range(len(points)):
+                    f.face([previous[i-1],previous[i],points[i],points[i-1]],mat)
+            else:
+                f.face(points[::-1],hull)
+            previous = points
+        for i in range(len(points)//2-1):
+            f.face([points[i],points[i+1],points[-2-i],points[-1-i]],deck)
+        for side in (-1,1):
+            for offset in (-.784,.693):
+                p = f.child(end*offset,beam*.764*side,top+.018)
+                p.box(0,0,.053,.344,.182,.086,rail)
+                for s in (-1,1):
+                    p.tube((s*.094,0,.079),(s*.094,0,.231),.039,rail,n=6)
+                    p.tube((s*.094,0,.227),(s*.094,0,.255),.067,rail,n=7)
+
+    def tyre(f, x, y, h, r, mat):
+        f.line([(x+r*cos(i*pi/8),y,h+r*sin(i*pi/8)) for i in range(17)],.229*r,mat,6)
+
+    hull_at(load,4.419,1.208,.706,hull)
+    hull_at(tug,2.783,1.073,.768,green)
+    # The steel hatch coaming and ribs keep the dark cargo distinct from the gunwale.
+    for s in (-1,1):
+        load.box(0,s*.954,.912,6.691,.073,.45,'Weathered zinc')
+        load.box(0,s*.949,1.157,6.784,.103,.086,red)
+        load.box(s*3.33,0,.949,.122,1.837,.461,hull)
+        for j in range(13):
+            load.box((j-6)*.539,s*.996,.957,.063,.05,.363,hull)
+        for x in (-2.26,.08,2.27):
+            tyre(load,x,s*1.244,.473,.194,rail)
+            load.tube((x,s*1.1,.73),(x,s*1.234,.607),.018,'Manila rope',n=5)
+        for x in (-1.62,1.44):
+            tyre(tug,x,s*1.115,.485,.24,rail)
+            tug.tube((x,s*.947,.804),(x,s*1.122,.644),.023,'Manila rope',n=5)
+        boat.tube((-2.03,s*.65,.887),(-1.295,s*.651,.77),.068,rail,n=7)
+        boat.line([(-2.623,s*.82,.972),(-1.79,s*.872,.944),(-.742,s*.925,.901)],.024,'Manila rope',5)
+        for z in (.608,.746):
+            tug.box(2.71,s*.313,z,.183,.319,.253,rail)
+    for i in range(4):
+        x = (i-1.5)*1.526
+        load.lump(x,0,1.,1.084,.91,details.uniform(.489,.74),'Soot',details,11,6)
+        for j in range(34):
+            u,v = details.uniform(-.71,.71),details.uniform(-.662,.662)
+            z = 1.57-.339*(u*u+v*v)
+            r = details.uniform(.073,.182)
+            load.lump(x+u,v,z,r,r,r*1.18,details.choice(('Washed coal','Soot')),details,6,3)
+
+    # The raised pilothouse sees over the load. A low stack leaves the station's silhouette clear.
+    tug.box(.36,0,1.05,2.791,1.577,.562,white)
+    tug.box(.36,0,1.329,2.863,1.649,.096,green)
+    tug.box(.618,0,1.59,1.532,1.41,.46,white)
+    tug.box(.618,0,1.794,1.617,1.473,.099,green)
+    tug.box(.618,0,2.104,1.484,1.379,.592,'Wheelhouse glass')
+    tug.box(.618,0,2.443,1.769,1.634,.098,white)
+    tug.box(.618,0,2.512,1.832,1.68,.057,green)
+    for s in (-1,1):
+        for i in range(4):
+            tug.box(-.11+i*.486,s*.701,2.095,.064,.064,.607,white if i in (0,3) else green)
+            tug.tube((-.623+i*.615,s*.774,1.069),(-.623+i*.615,s*.825,1.069),.102,hull,n=9)
+            tug.tube((.618+s*.755,i*.461-.692,1.77),(.618+s*.755,i*.461-.692,2.427),.032,white,n=6)
+        tug.box(.67,s*.811,2.559,.175,.092,.104,'Stack marker' if s==1 else 'Signal green')
+        tyre(tug,-.471,s*.838,1.197,.254,red)
+        for x in (-1.91,-1.15,-.404,.32,1.067,1.803):
+            tug.tube((x,s*.948,.742),(x,s*.948,1.27),.019,white,n=5)
+        tug.tube((-1.95,s*.948,1.259),(1.816,s*.948,1.259),.026,white,n=5)
+    for z,top,mat in ((.76,1.51,hull),(1.51,1.885,red),(1.885,1.97,white),(1.97,2.104,rail)):
+        tug.tube((-1.556,0,z),(-1.556,0,top),.233,mat,n=12)
+    tug.tube((.31,0,2.514),(.31,0,3.273),.037,white,.024)
+    tug.tube((.31,-.397,2.907),(.31,.397,2.907),.025,white)
+    tug.tube((.83,-.19,2.63),(1.171,-.19,2.63),.043,'Manila rope',.097,8)
+    tug.tube((.91,-.19,2.52),(.91,-.19,2.628),.038,rail)
+    tug.tube((-.029,-.449,2.51),(-.327,-.449,3.321),.015,rail,.008,5)
+    tug.box(.819,0,2.362,1.281,1.47,.051,hull)
+    tug.lump(.31,0,3.291,.053,.053,.082,'Strip')
+    tug.light('Wheelhouse lamp',(-.128,-.868,1.836),12.,.188,'ffba6c')
+    load.tube((3.91,0,.718),(3.91,0,1.492),.031,white)
+    load.lump(3.91,0,1.519,.063,.063,.094,'Strip')
+    load.light('Foredeck lamp',(3.856,0,1.464),6.,.126,'ffce96')
+    load.tube((-3.861,0,.697),(-3.861,0,1.88),.033,green)
+    load.tube((-3.861,0,1.86),(-3.47,0,1.86),.046,green)
+    load.lump(-3.483,0,1.793,.063,.062,.071,'Strip')
+    load.light('Hatch lamp',(-3.394,-.084,1.746),11.,.134,'ffb15d',(-1.832,-.661,1.235))
+
+    # Fine broken lines in the wash, with the far ends disappearing into the little swells.
+    for s in (-1,1):
+        for begin, width, reach, spread in ((7.08,.633,9.2,.167),(-1.98,.742,6.412,.19),(-7.056,.268,6.791,.122)):
+            for j in range(52):
+                t = (j+details.uniform(0.,.29))/52
+                if details.random()<t*.592:
+                    continue
+                x = begin-t*reach
+                y = width+.515*(1.-exp(-17.*t))+t*reach*spread+.074*sin(39*t)
+                k = details.uniform(.087,.171)*(1.-.85*t)
+                z = .021+.004*cos(21.*t)
+                boat.face([(x,s*(y-k),z),(x+.144,s*y,z),(x,s*(y+k),z),
+                           (x-details.uniform(.131,.427),s*(y+.072),z-.008)][::s],'Cut foam')
+    finish()
+
+
+group('11  •  River traffic')
+lighter_train()
+
 # A shallow bend in the canal. The near bank wraps around the wider camera
 # so that both compositions include the towpath and the water's reflection.
 group('12  •  Towpath')
@@ -593,7 +730,6 @@ group('13  •  Mining valley')
 import numpy as np
 import backdrop as bd
 from bisect import bisect
-from random import Random
 from city_kit import city_parts
 from civic import lathe, rings
 land=Random(1926)

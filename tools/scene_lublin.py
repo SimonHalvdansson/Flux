@@ -412,17 +412,17 @@ def sash(p,x,y,z,w,h,trim,detail=1):
         pane(p,x,y-.071,z-.23,1.114*w,.136,trim)
 
 
-def balcony(p,x,y,z,w):
+def balcony(p,x,y,z,w,spacing=.119):
     panel(p,x,y-.163,z-.091,w+.119,.475,.087,'Limestone')
     for i in range(3):
         d=i*.146+.087
         panel(p,x,y-.377,z+d,w,.037,.032,'Wrought iron')
         for s in (-1,1):
-            panel(p,x+s*w*.484,y-.167,z+d,.037,.384,.033,'Wrought iron')
-    count=max(3,round(w/.119))
+            panel(p,x+s*(w/2-.015),y-.17,z+d,.036,.373,.033,'Wrought iron')
+    count=max(3,round(w/spacing))
     for j in range(count):
-        u=x+(j/(count-1)-.5)*w
-        p.vertical(u,y-.377,z,z+.406,.016,'Wrought iron',n=5)
+        u=x+(j/(count-1)-.5)*(w-.03)
+        p.vertical(u,y-.377,z-.012,z+.409,.016,'Wrought iron',n=5)
 
 
 def storefront(p,x,y,z,w,h,cloth,lit,shade=False):
@@ -439,10 +439,10 @@ def storefront(p,x,y,z,w,h,cloth,lit,shade=False):
         for j in range(7):
             u=x+(j-3)*w*.139
             m=cloth if j%2==0 else 'Linen'
-            p.add([(u+s*w*.071,y+v,z+h-Z)
+            p.add([(u+s*w*.0695,y+v,z+h-Z)
                    for v,Z in [(-.774,.369),(-.051,.166)] for s in (-1,1)],
                   [(0,1,3,2)],m)
-            panel(p,u,y-.741,z+h-.477,w*.141,.079,.117,m)
+            panel(p,u,y-.741,z+h-.477,w*.139,.079,.117,m)
     else:
         archivolt(p,x,y-.119,z+h-.174-w*.296,w*.397,w*.296,.051,.114,'Lime',8)
 
@@ -459,7 +459,9 @@ def townhouse(u,v,a,w,L,h,n,bays,wall,m,style):
     panel(p,0,L*.5,.031,w,L+.081,.156,'Ashlar')
     for z,b,k in [(H-.067,.091,.109),(H+.047,.071,.079),
                   (h-.274,.131,.121),(h-.147,.271,.087),(h-.077,.343,.163)]:
-        panel(p,0,L*.5,z,w,L+b,k,trim)
+        # Project the courses beyond the return wall. In end views
+        # the trim would otherwise lie on the same plane as the stucco.
+        panel(p,0,L*.5,z,w+b*.16,L+b,k,trim)
     for i in range(bays):
         x=(i+.5)*step-.5*w
         shade=style in (1,3,4,7,8)
@@ -482,13 +484,13 @@ def townhouse(u,v,a,w,L,h,n,bays,wall,m,style):
         else:
             panel(p,s*(w*.5-.117),-.031,H,.213,.191,h-H,trim)
     if style in (1,4,7):
-        panel(p,0,.197,h,w,.477,.311,wall)
+        panel(p,0,.197,h+.062,w-.084,.477,.249,wall)
         for i in range(bays+1):
-            x=(i/bays-.5)*(w-.221)
+            x=(i/bays-.5)*(w-.254)
             panel(p,x,.117,h-.047,.221,.331,.651,trim)
             oval(p,x,.117,h+.677,.103,.103,.144,trim,7)
             if i<bays:
-                X=x+(w-.221)/bays*.5
+                X=x+(w-.254)/bays*.5
                 archivolt(p,X,-.113,h+.131,(w-.221)/bays*.451,.314,.093,.167,trim,7)
         for s in (-1,1):
             panel(p,s*.169*w,.129,h,.171,.246,.861,trim)
@@ -876,7 +878,8 @@ for i in range(4):
     panel(p,0,-.971,.047*i,6.167-.223*i,2.511-.161*i,.07,'Limestone')
 panel(p,0,-.831,3.444,5.331,1.931,.331,'Ivory')
 panel(p,0,-.811,3.743,5.617,2.031,.107,'Lime')
-balcony(p,0,-1.397,3.86,5.431)
+# A wider rhythm of uprights keeps the two exposed iron railings open in the small atlas.
+balcony(p,0,-1.397,3.86,5.431,.283)
 frieze(p,0,3.911,[(5.266,10.113,8.314),(6.214,5.681,1.964)],'Zinc')
 for s in (-1,1):
     for i in (-1,0,1):
@@ -890,7 +893,7 @@ for i in (-1,0,1):
     shutter(p,i*.597,-.134,5.611,.347,.629)
 for j in range(-6,7):
     p.vertical(j*.167,-.371,6.441,6.841,.027,'Lime',n=5)
-balcony(p,0,-.061,6.447,2.171)
+balcony(p,0,-.061,6.447,2.171,.267)
 for s in (-1,1):
     for j in (-1,0,1):
         panel(p,s*1.141,j*.671+.887,6.431,.081,.083,.394,'Lime')
@@ -1324,6 +1327,135 @@ for i,(u,v) in enumerate([(-18.07,-8.916),(-9.414,-8.911),(-2.617,-8.481),
     flood('Plac • latarnie',xyz(*site(u,v,h*.821)),7.716,.386,'ffca81')
 draw(p,'Plac • lampy i ławki')
 
+
+def carnaval(x,y):
+    """A street act in Plac Łokietka. Keep the square open on both
+    sides and the tops of the masts below the brick gate."""
+    group('22b  •  Carnaval Sztukmistrzów')
+    p=city_parts()
+    ruby,linen,ink,yellow='c82f35','Linen','1e334f','ffba36'
+    # A circular mat with a canvas border, pegged below the line.
+    lathe(p,0,0,[(.003,1.803),(.041,1.803)],ink,40)
+    for i in range(32):
+        def ring(r,j,z=.044):
+            a=(i+j)*pi/16
+            return r*cos(a),r*sin(a),z
+        p.face([ring(.013,0),ring(1.719,0),ring(1.719,1),ring(.013,1)],
+               ruby if i%2 else 'a42539')
+        p.face([ring(1.189,0,.05),ring(1.665,.5,.05),ring(1.189,1,.05)],yellow)
+    lathe(p,0,0,[(.043,1.191),(.053,1.191)],linen,32)
+    lathe(p,0,0,[(.049,1.123),(.061,1.123)],ink,32)
+    for s in (-1,1):
+        u=s*2.711
+        p.block(u,0,.091,.461,.951,.177,ink)
+        for i in range(8):
+            p.vertical(u,0,.164+i*.262,.428+i*.262,.049,ruby if i%2 else linen,n=8)
+        for k in (-1,1):
+            rail(p,u,0.,1.561,u,.415*k,.171,.024,'Wrought iron',n=5)
+        p.vertical(u,0,2.24,2.377,.067,'Leaf gold',n=8)
+        oval(p,u,0,2.398,.081,.081,.089,'Lantern')
+        p.face([(u,0,2.252),(u,0,1.932),(u-.37,.074,1.995),(u-.37,.074,2.28)],'Reflector')
+        p.face([(u-.37,.074,2.28),(u-.37,.074,1.995),(u-.795,-.012,2.088)],ruby)
+        # Warm footlights point back towards the performer.
+        p.block(s*1.71,-.897,.167,.334,.248,.296,ink)
+        p.vertical(s*1.71,-.897,.313,.358,.093,'Lantern',n=8)
+        flood('Carnaval • reflektor',xyz(*site(x+s*1.71,y-.897,.491)),16.7,.197,'ffc881',
+              xyz(*site(x,y,1.912)))
+
+    def rope(u):
+        return 1.374+.351*(u/2.711)**2
+    for i in range(32):
+        a,b=(i-16)*2.711/16,(i-15)*2.711/16
+        rail(p,a,0,rope(a),b,0,rope(b),.019,'Wrought iron')
+    # One foot bears the weight, the trailing knee bends and the
+    # parasol balances the extended left arm.
+    z=rope(.047)+.016
+    p.block(.072,0,z,.125,.063,.034,ruby)
+    rail(p,.047,0,z,.021,-.038,z+.31,.028,linen)
+    rail(p,-.037,.021,z+.303,-.174,.037,z+.22,.032,linen)
+    rail(p,-.174,.037,z+.22,-.364,.026,z+.233,.027,linen)
+    p.block(-.372,.024,z+.242,.094,.056,.036,ruby)
+    lathe(p,0,0,[(z+.223,.202),(z+.258,.159),(z+.344,.067),(z+.447,.096)],ruby,12)
+    lathe(p,0,0,[(z+.219,.206),(z+.242,.192)],yellow,12,caps=False)
+    oval(p,.029,0,z+.509,.052,.056,.067,'e9a36f',8)
+    oval(p,.007,.012,z+.551,.062,.063,.052,ink,8)
+    oval(p,-.039,.021,z+.593,.038,.038,.036,ink,7)
+    for s in (-1,1):
+        rail(p,s*.062,0,z+.433,s*.183,-.041,z+.434+s*.077,.025,ruby)
+        rail(p,s*.183,-.041,z+.434+s*.077,s*.288,-.097,z+.481+s*.112,.021,'efb18e')
+    rail(p,.277,-.097,z+.551,.384,-.06,z+.907,.013,'Oak')
+    for i in range(12):
+        a,b=i*pi/6,(i+1)*pi/6
+        p.face([(.384,-.06,z+.906)]+[(.384+.417*cos(t),-.06+.418*sin(t),z+.737-.102*cos(t))
+                                      for t in (a,b)],'Reflector' if i%2 else linen)
+    flood('Carnaval • światło nad liną',xyz(*site(x,y-1.78,3.473)),27.1,.361,'ffddb3',
+          xyz(*site(x,y,1.875)))
+    # The first row of the crowd leaves a clear entrance towards the cafés.
+    r=Random(486)
+    stands=[]
+    for i in range(27):
+        if i in (1,5,14,15,19,24): continue
+        a=(i+.16)*pi/13.5
+        if abs(sin(a))<.243: continue
+        u,v=2.503*cos(a),2.177*sin(a)
+        stands.append((*site(x+u,y+v,pavement+.005),r.choice((1,2,2,3))))
+    strollers('Carnaval • widzowie',1844,stands,palette,.533)
+    draw(p,'Carnaval • linoskoczka',x,y,pavement+.006)
+
+    # A touring wagon parked just beyond the ring. Lanterns under
+    # the curved roof pick out the ticket window after dark.
+    p=city_parts()
+    gold='Leaf gold'
+    for u in (-.674,.674):
+        rail(p,u,-.517,.225,u,.517,.225,.034,ink)
+        for v in (-.48,.48):
+            def wheel(i,r):
+                a=i*pi/7
+                return u+r*cos(a),v,.226+r*sin(a)
+            for i in range(14):
+                rail(p,*wheel(i,.203),*wheel(i+1,.203),.024,ink)
+                rail(p,*wheel(i,.026),*wheel(i,.198),.012,gold,4)
+            rail(p,u,v-.053,.226,u,v+.053,.226,.048,ruby,8)
+    panel(p,0,0,.246,1.948,.861,.127,'Oak')
+    panel(p,0,0,.367,1.869,.863,.931,'981c37')
+    for z in (.394,.699,1.187,1.271):
+        panel(p,0,0,z,1.907,.892,.033,gold)
+    for u in (-.909,-.451,.451,.909):
+        panel(p,u,-.444,.388,.049,.042,.892,gold)
+    for s in (-1,1):
+        u=.687*s
+        panel(p,u,-.442,.741,.311,.029,.416,ruby)
+        for j in range(8):
+            def star(k):
+                a=k*pi/4
+                r=.151 if k%2==0 else .045
+                return u+r*cos(a),-.464,.946+r*sin(a)
+            p.face([(u,-.464,.946),star(j),star(j+1)],gold)
+    panel(p,0,-.437,.733,.783,.047,.429,'Lantern')
+    for u in (-.381,0,.381):
+        panel(p,u,-.466,.731,.031,.039,.437,'Oak')
+    panel(p,0,-.532,.694,.959,.247,.042,gold)
+    for i in range(3):
+        panel(p,-1.251+i*.104,0,.061+i*.101,.182,.681,.094,'Oak')
+    panel(p,-.944,0,.382,.039,.541,.805,ink)
+    panel(p,-.968,0,.73,.021,.346,.37,'Reflector')
+    for i in range(12):
+        def roof(j,u):
+            t=(j-6)*pi/24
+            return u,.788*sin(t),.743+.789*cos(t)
+        for s in (-1,1):
+            p.face([roof(i,s*.974),roof(i+1,s*.974),(s*.974,0,1.251)],ruby)
+            rail(p,*roof(i,s*1.034),*roof(i+1,s*1.034),.028,gold)
+        for j in range(13):
+            a,b=(j-6.5)*.159,(j-5.5)*.159
+            p.face([roof(i,a),roof(i,b),roof(i+1,b),roof(i+1,a)],ruby if j%2==0 else linen)
+    for j in range(-6,7):
+        oval(p,.159*j,-.556,1.227,.029,.029,.036,'Lantern',6)
+    u,v,a=8.47,-18.262,.246
+    draw(p,'Carnaval • wóz cyrkowy',u,v,pavement,a)
+    flood('Carnaval • kasa',xyz(*site(u,v-.821,1.057)),4.16,.227,'ffb466')
+
+
 palette=['982223','195e69','ffbc4a','336985','914621','487144','c9412b','244b7c',
          'e6d2ac','d7ba7f','d5d686','c07872','efe1ce','734a3f']
 paths=[(*site(u,v,.047),n) for u,v,n in [
@@ -1333,12 +1465,13 @@ paths=[(*site(u,v,.047),n) for u,v,n in [
        (4.411,-11.171,3),(7.334,-4.497,1),(9.437,-4.813,2),(11.117,-6.414,3),
        (13.241,-5.117,2),(15.147,-5.271,1),(16.617,-7.118,2),(21.017,-6.413,2),
        (10.316,-19.061,2),(-6.471,-17.317,3),(-3.917,-16.717,1),(3.381,-18.317,2),
-       (6.441,-21.343,2),(11.417,-21.341,1),(1.614,-24.631,2),(-1.417,-23.671,3),
+       (6.941,-21.083,2),(11.417,-21.341,1),(1.614,-24.631,2),(-1.417,-23.671,3),
        (-6.471,-25.116,2),(7.817,-27.171,3),(3.781,-30.616,2),(10.716,-31.174,1),
-       (-2.413,-20.133,2),(.341,-19.317,2),(4.171,-14.617,3),(8.411,-18.713,1),
+       (-2.413,-20.133,2),(.341,-19.317,2),(5.991,-13.377,3),(8.047,-19.382,1),
        (3.372,-26.347,2),(1.141,-27.814,1),(-1.131,-33.117,1),(4.411,-37.711,2),
        (-3.141,-30.137,2),(-3.714,-37.317,1),(6.673,-39.114,2)]]
 strollers('Plac Łokietka • spacer',31847,paths,palette,scale=.524)
+carnaval(3.462,-22.31)
 
 group('23  •  Oficyny i skwery')
 # The approach opens out at a second square. Roofs step down around

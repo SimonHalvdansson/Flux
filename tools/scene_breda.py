@@ -21,6 +21,7 @@ sc['orbit_target'] = tuple(xyz(0.,0.,target))
 import backdrop as bd  # reads the camera above
 from city_kit import city_bond, city_pantiles, city_parts
 from civic import archivolt, lathe, polygon, rings, strollers, tricolour
+from dutch_gables import gabled_roof
 from hillside import TreeSpan, color, foliage, key, moments
 
 lot, peil = Random(1590), -.75            # the year of the turf ship. The water lies this far below the quay
@@ -61,6 +62,7 @@ def gloed(name, tone, glas=None, **kracht):
 gloed('Lichtraam','ffb868',day=.12,evening=.8,dusk=1.1,night=1.,dawn=.6)
 gloed('Kerkraam','ffb260','59626b',day=.02,evening=.3,dusk=.7,night=.85,dawn=.3)
 gloed('Schietlicht','ff9f4c','3a2d28',day=.0,evening=.22,dusk=.8,night=1.1,dawn=.2)
+gloed('Festivallicht','ffce84','ffeac7',day=.2,evening=2.1,dusk=3.,night=3.8,dawn=.75)
 ruiten = ('cool','smoke','honey','cool','curtain','cool','amber','smoke','cool','honey','cool','amber')
 
 
@@ -356,38 +358,6 @@ def schilddak(q, w, l, h, rise, dak, over=.07):
              [(s*e,t*f,h+rise) for s,t in ((-1,-1),(1,-1),(1,1),(-1,1))]],dak)
 
 
-def spiegel(rechts):
-    """Close the right half of a gable, given from the foot to the top, into a full outline."""
-    return [(-rechts[0][0],rechts[0][1]),*rechts,*((-u,h) for u,h in rechts[:0:-1])]
-
-
-def gevel(q, soort, w, z, rise, y, dik, muur, dek):
-    """The gables of the Low Countries: stepped, bell, neck and spout. y is the front, z the eaves."""
-    a = w/2
-    if soort == 'trap':
-        n = 5 if w > 1.8 else 4
-        s = a/n
-        polygon(q,spiegel([(a-s*k,z+rise*(k+t)/n+(.06 if t else .06*(k > 0))) for k in range(n) for t in (0,1)]),y,dik,muur)
-        for k in range(n):
-            for t in (-1,1) if k < n-1 else (0,):
-                q.block(t*(a-s*(k+.5)),y+dik/2,z+rise*(k+1)/n+.08,(s if t else 2*s)+.05,dik+.06,.04,dek)
-        return
-    if soort == 'klok':
-        r = [(a,z),(a,z+.1*rise),(.9*a,z+.2*rise),(.7*a,z+.34*rise),(.52*a,z+.55*rise),(.42*a,z+.8*rise),(.42*a,z+.92*rise),(.2*a,z+1.06*rise)]
-    elif soort == 'hals':
-        r = [(a,z),(a,z+.08*rise),(.44*a,z+.1*rise),(.42*a,z+.98*rise),(.3*a,z+1.1*rise),(.04,z+1.2*rise)]
-        for t in (-1,1):
-            q.face([(t*.98*a,y-.012,z+.09*rise),(t*.44*a,y-.012,z+.09*rise),(t*.44*a,y-.012,z+.66*rise),(t*.56*a,y-.012,z+.4*rise),
-                    (t*.78*a,y-.012,z+.22*rise)][::-t],dek)
-    else:
-        r = [(a,z),(a,z+.1*rise),(.2*a,z+.9*rise),(.2*a,z+1.12*rise)]
-    polygon(q,spiegel(r),y,dik,muur)
-    for (u,h),(U,H) in zip(r[1:],r[2:]):
-        for t in (-1,1):
-            q.tube((t*u,y,h),(t*U,y,H),.03,dek,n=4)
-    q.block(0,y+dik/2,r[-1][1],2*r[-1][0]+.08,dik+.06,.045,dek)
-
-
 def kapel(q, u, v0, t, h, k, w, f, muur, dak):
     """A dormer t metres up a roof of pitch k that starts at v0 and the height h."""
     v, z = v0+t, h+k*t
@@ -442,10 +412,10 @@ def huis(p, x, d, turn, w, l, h, lagen, muur, dak, stijl='trap', rise=None, *, l
     for f,span,uit,k in zijden(q,w,l):
         n = assen if assen and k%2 == 0 else max(1,round(span/(.8*s)))
         t, deur = span/n, lot.randrange(n)
-        f.block(0,-uit,.05,span+.03,.05,.1,'Arduin')
+        f.block(0,-uit,.05,span+(-.05 if k%2 else .05),.05,.1,'Arduin')
         for j in range(lagen):
             if band and j:
-                f.block(0,-uit,(j-.02)*s,span+.03,.03,.045,band)
+                f.block(0,-uit,(j-.02)*s,span+(-.03 if k%2 else .03),.03,.045,band)
             if cafe and j == 0 and k in (0,1,3):
                 pui(f,-uit,span,.84*s,cafe,.5 if k == 0 else .35)
                 continue
@@ -458,9 +428,7 @@ def huis(p, x, d, turn, w, l, h, lagen, muur, dak, stijl='trap', rise=None, *, l
     k = 0.
     if stijl in ('trap','klok','hals','tuit'):
         rise = rise or .74*w
-        zadel(q,0,.06,w,l-.24,h,rise,dak,None,.04)
-        for y in (-b,b-.16):
-            gevel(q,stijl,w,h,rise,y,.16,muur,lijst)
+        gabled_roof(q,stijl,w,l,h,rise,dak,muur,lijst)
         for u,v in ((-.18*w,.12),(.18*w,.12),(0,.5)) if stijl != 'hals' else ((0,.14),(0,.56)):
             raam(q,u,-b,h+v*rise,.24*s,.4*s,lijst,fijn)
     elif stijl == 'lijst':                # the ridge along the street
@@ -579,7 +547,7 @@ def poortmuur(p):
     q.block(0,y+dik/2,MUUR+.05,2*B,dik+.16,.1,'Natuursteen')
     q.block(0,y+dik/2,MUUR+.13,2*B,dik-.1,.08,'Natuursteen')
     for t in (-1,1):
-        q.block(t*(GAT+(B-GAT)/2),y-.02,.07,B-GAT-.24,.08,.1,'Natuursteen')
+        q.block(t*(GAT+(B-GAT)/2),y-.011,.07,B-GAT-.24,.08,.1,'Natuursteen')
         q.block(t*(GAT+(B-GAT)/2),y-.01,peil+.06,B-GAT-.24,.06,.24,'Algen')
         for u in (2.05,3.3):                                               # loopholes
             vlak(q,t*u-.1,t*u+.1,.7,1.26,y-.012,'Natuursteen')
@@ -601,6 +569,17 @@ def poortmuur(p):
     for z in (.36,.66):
         k = sqrt(GAT**2-z*z)
         q.tube((-k,y+.42,KRUIN-GAT+z),(k,y+.42,KRUIN-GAT+z),.022,'Gietijzer',n=5)
+    # Two pennants with the three saltires of Breda, clear of the embrasures.
+    for t in (-1,1):
+        u = t*2.72
+        q.tube((u-.34,y-.136,1.87),(u+.34,y-.136,1.87),.027,'Goud',n=6)
+        polygon(q,[(u-.261,1.86),(u-.261,.872),(u,.638),(u+.261,.872),(u+.261,1.86)],
+                y-.14,.071,'Scheepsrood')
+        for x,z in ((u-.132,1.54),(u+.132,1.54),(u,1.21)):
+            for s in (-1,1):
+                q.tube((x-.084,y-.151,z-s*.085),(x+.084,y-.151,z+s*.085),.025,'Wit',n=4)
+        lamp('Spanjaardsgat • doek',xyz(*q.point(u,-.93,.421)),13.,.57,'ffdfbf',
+             xyz(*q.point(u,y,1.384))).visible_glossy = False
     for t in (-1,1):                                                       # the canal behind it
         q.block(t*(GAT+.14),y+dik+3.2,-.5,.3,6.6,1.04,'Kaaimuur')
         q.block(t*(GAT+.2),y+dik+3.2,.03,.5,6.6,.05,'Arduin')
@@ -630,7 +609,7 @@ def kasteel():
     rings(q,[ring(.09,h),ring(.09,h+.06),ring(-e/2,h+nok),ring(-e-.05,h+.03)],'Leien',False)
     for z,uit,hoog,m in ((.1,.05,.24,'Arduin'),(.98,.03,.05,'Natuursteen'),(1.9,.03,.05,'Natuursteen'),(h-.05,.07,.13,'Wit')):
         for f,span,far,k in zijden(q,W,L):
-            f.block(0,-far-uit/2,z,span+2*uit,uit,hoog,m)
+            f.block(0,-far-uit/2,z,span if k%2 else span+2*uit,uit,hoog,m)
     for f,span,far,k in zijden(q,W,L):
         n = 14 if k%2 == 0 else 11
         for i in range(n):
@@ -1060,6 +1039,13 @@ def tuig(q, L, B, u, z, H, lij, hoek=.6, kluiver=0.):
     rond = lambda t, h, k=1.: (u-.06-t*cos(k*hoek),lij*t*sin(k*hoek),h)
     q.vertical(u,0,z,z+H,.045,'Mast',.02,n=7)
     q.vertical(u,0,z+H,z+H+.07,.03,'Goud',n=6)
+    q.vertical(u,0,z+H-.13,z+H-.039,.052,'Festivallicht',n=6)
+    # An oil lantern hanging from the shroud on the quay side.
+    q.tube((u-.4,.46*B,z+.4),(u-.56,.46*B,z+.4),.021,'Gietijzer',n=5)
+    lathe(q,u-.51,.46*B,[(z+.21,.066),(z+.32,.084),(z+.39,.036)],'Festivallicht',7)
+    lichten.append((q.point(u-.55,.44*B,z+.565),.19))
+    lamp('Tjalk • zeil',xyz(*q.point(u-.41,.49*B,z+.739)),13.,.24,'ffc57e',
+         xyz(*q.point(u-.66,-.46*B,z+H*.42))).visible_glossy = False
     q.tube(rond(0,z+.5),rond(G,z+.66),.028,'Mast',n=5)
     for (a,b),(c,e) in zip(((0.,0.),(.45,.27),(.8,.42)),((.45,.27),(.8,.42),(1.,.47))):
         q.tube(rond(a*g,top+b*g*1.6,.9),rond(c*g,top+e*g*1.6,.9),.026,'Mast',n=5)
@@ -1218,6 +1204,80 @@ def vaar(x, d, a, L, B, kracht=.8):
     return x, d, a
 
 
+def waterpodium():
+    """A floating jazz quartet below the water gate."""
+    p = city_parts()
+    x,d,turn = -1.016,-10.062,-.193
+    q = Vak(p,x,d,grond(d)+peil,turn)
+    romp(q,4.76,1.765,'Scheepsblauw',(.35,.314,.397),.169,.19,.681,'Mosterd','Eik')
+    q.block(-.153,0,.314,3.826,1.556,.095,'Scheepsrood')
+    q.block(-.153,0,.374,3.88,1.58,.05,'Mast')
+    stage = Vak(q,0,0,.4)
+    for u in (-1.981,1.677):
+        for v in (-.722,.722):
+            stage.vertical(u,v,0,1.409,.032,'Gietijzer',n=6)
+            lathe(stage,u,v,[(1.38,.032),(1.43,.076),(1.519,.025)],'Festivallicht',7)
+        stage.tube((u,-.725,1.347),(u,.725,1.347),.024,'Gietijzer',n=5)
+        lamp('Jazz • spots',xyz(*stage.point(u,-.474,1.32)),21.,.29,'ffd6a2',
+             xyz(*stage.point(.31*u,0,.35))).visible_glossy = False
+    def festoon(t):
+        return -1.981+3.658*t,.722,1.35-1.132*t*(1-t)
+    for i in range(16):
+        stage.tube(festoon(i/16),festoon((i+1)/16),.012,'Gietijzer',n=3)
+        x,v,z = festoon((i+.5)/16)
+        lathe(stage,x,v,[(z-.107,.012),(z-.058,.046),(z,.018)],'Festivallicht',6)
+    for j in range(11):
+        lathe(stage,-1.91+.34*j,-.819,[(-.153,.034),(-.099,.052),(-.064,.026)],'Festivallicht',6)
+    for u in (-1.7,1.38):
+        stage.block(u,-.519,.136,.208,.16,.274,'Teer')
+        stage.tube((u,-.59,.125),(u,-.62,.125),.069,'Antraciet',n=8)
+
+    def player(u,v,angle,arms,jacket='Zeil',seated=False):
+        f = Vak(stage,u,v,0.,angle)
+        h = .272 if seated else .385
+        for side,hand in zip((-1,1),arms):
+            knee = (.061*side,-.169 if seated else -.043,.179)
+            f.tube((.04*side,0,h),knee,.047,'Teer',.038,6)
+            f.tube(knee,(.079*side,knee[1],.027),.041,'Teer',.031,6)
+            elbow = (.133*side,-.06,h+.086)
+            f.tube((.065*side,0,h+.199),elbow,.04,jacket,.027,6)
+            f.tube(elbow,hand,.029,jacket,.018,6)
+            f.tube(hand,(hand[0],hand[1]-.035,hand[2]),.026,'c67f53',n=6)
+        if seated:
+            f.vertical(0,0,.01,h-.02,.08,'Eik',n=7)
+        lathe(f,0,0,[(h-.04,.08),(h+.183,.104),(h+.23,.055)],jacket,8)
+        f.vertical(0,-.018,h+.218,h+.346,.048,'c67f53',.063,8)
+        lathe(f,0,0,[(h+.321,.114),(h+.343,.116),(h+.345,.078),(h+.403,.062)],'eabf72',9)
+        return f
+
+    # A raised piano lid and a bank of keys, a bass, a trumpet and a small drum kit.
+    f = player(-1.41,.15,pi/2,((-.11,-.24,.333),(.105,-.24,.319)),seated=True)
+    f.block(0,-.453,.26,.64,.32,.465,'Teer')
+    f.block(0,-.271,.305,.56,.18,.033,'Wit')
+    for i in range(13):
+        f.block(-.252+.042*i,-.301,.331,.018,.08,.019,'Teer')
+    f.tube((-.29,-.32,.493),(-.29,-.67,.681),.018,'Goud',n=4)
+    f.face([(-.342,-.284,.494),(.342,-.284,.494),(.342,-.704,.7),(-.342,-.704,.7)],'Antraciet')
+    f = player(-.553,.255,.13,((.053,-.136,.389),(.104,-.158,.756)),'c34d31')
+    lathe(f,.034,-.177,[(.042,.029),(.109,.126),(.211,.138),(.319,.083),
+                         (.39,.108),(.463,.069),(.493,.017)],'aa4e25',10,stretch=.55)
+    f.tube((.034,-.201,.124),(.154,-.171,.909),.023,'Teer',.016,5)
+    f = player(.16,-.203,.31,((-.028,-.19,.618),(.026,-.163,.614)))
+    f.tube((0,-.055,.659),(0,-.25,.678),.014,'Goud',n=6)
+    f.tube((0,-.25,.678),(0,-.413,.733),.021,'Goud',.092,9)
+    f.tube((0,-.412,.733),(0,-.418,.734),.068,'8e511a',n=8)
+    f = player(.935,.321,-.25,((-.125,-.26,.32),(.143,-.21,.381)),seated=True)
+    f.tube((0,-.452,.188),(0,-.253,.188),.184,'Scheepsrood',n=14)
+    f.tube((0,-.466,.188),(0,-.439,.188),.169,'Zeil',n=14)
+    for s in (-1,1):
+        f.vertical(.268*s,-.278,.01,.436,.012,'Zink',n=5)
+        f.vertical(.238*s,-.218,.186,.301,.113,'Scheepsrood',n=10)
+        f.vertical(.238*s,-.218,.302,.314,.117,'Zeil',n=10)
+        f.vertical(.268*s,-.278,.429,.457,.154,'Goud',.034,n=12)
+    p.draw('Jazz • waterpodium',0,0,0)
+
+
+waterpodium()
 p = city_parts()
 turfschip(p,*vaar(4.2,-5.4,WA+pi/2+.03,5.2,1.62))
 p.draw('Turfschip',0,0,0)

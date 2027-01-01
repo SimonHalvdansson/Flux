@@ -53,6 +53,8 @@ for name,tone,shade in (('Telha','bb6c45','8c4e33'), ('Telha nova','c87f53','9a5
     city_pantiles(name,tone,shade)
 surface('Ferro','2b312f',.45,.4)
 surface('Bronze','6f6248',.45,.5,('4a4431',(3.,3.,2.),.012))
+surface('Latão','e7bb62',.33,.43,('a7702f',(3.,2.,4.),.01))
+surface('Damasco','ac2841',.69,texture=('741627',(8.,6.,2.),.014))
 surface('Sombra','383230',.8)
 surface('Portada','5a3b2a',.6,texture=('3a2519',(4.,4.,.6),.012))
 surface('Verde garrafa','31533f',.6)
@@ -268,7 +270,11 @@ def torre(q, side):
                 quad(f,0,-w/2-.024,1.25+b,.34,.018,'Ferro')
     t.block(0,0,5.5,w-.2,w-.2,.1,'Granito escuro')
     t.block(0,0,7.05,.12,w-.5,.12,'Portada')
-    lathe(t,0,0,[(6.24,.33),(6.3,.31),(6.46,.23),(6.74,.17),(6.9,.12),(6.95,.03)],'Bronze',12)
+    lathe(t,0,0,[(6.18,.362),(6.26,.358),(6.32,.288),(6.47,.228),(6.74,.177),
+                 (6.84,.16),(6.9,.12),(6.95,.043),(7.02,.043)],'Bronze',16)
+    lathe(t,0,0,[(6.23,.367),(6.287,.348),(6.32,.296)],'Latão',16)
+    lathe(t,0,0,[(6.008,.028),(6.064,.077),(6.117,.046),(6.202,.024)],'Bronze',8)
+    t.block(0,0,7.02,.816,.121,.137,'Portada')
     frieze(t,0,0,[(7.66,w+.08,w+.08),(7.76,w+.18,w+.18),(7.88,w+.44,w+.44),(7.98,w+.5,w+.5),(8.02,w+.44,w+.44)],'Granito claro')
     t.block(0,0,8.1,w+.02,w+.02,.18,'Granito')
     for i in (-1,1):
@@ -299,6 +305,16 @@ def galile(q):
             quad(q,a,y+.2,.02,.022,top,'Ferro')
         for z in (.1,.62,h-w/2):
             quad(q,u,y+.19,z,w,.035,'Ferro')
+        for k in range(-2,3):
+            a = u+k*w*.168
+            quad(q,a,y+.177,.569,.032,.111,'Latão')
+            for s in (-1,1):
+                q.tube((a,y+.167,h-w/2-.016),(a+s*.048,y+.167,h-w/2+.122),.016,'Ferro',.009,4)
+        for k in range(7):
+            a = (k+.5)*pi/7
+            r = w/2+.106
+            q.tube((u+r*cos(a),y-.029,h-w/2+r*sin(a)),
+                   (u+r*cos(a),y-.166,h-w/2+r*sin(a)),.079 if k==3 else .048,'Granito claro',n=6)
     q.block(0,1.95,1.36,3.36,.1,2.72,'Granito velho')
     arch(q,0,1.89,.02,.84,1.7,.42,'honey',10)
     for s in (-1,1):
@@ -316,14 +332,16 @@ def galile(q):
     janelao(q,0.,.25,3.42,.66,1.24,.26)
     for s in (-1,1):
         janelao(q,s*1.12,.25,3.52,.44,1.02,.2)
+        pano(q,s*1.124,-.066,3.539,.54,1.103)
+    # Set a carved shield above the iron gates.
+    brasao(q,0.,-.034,2.849,.409)
     q.block(0,1.,5.42,3.4,2.02,.17,'Granito claro')
     q.block(0,1.,5.3,3.4,1.88,.1,'Granito claro')
     gable = [(1.66,5.5),(1.58,5.8),(1.24,5.94),(1.06,6.2),(.98,6.6),(.74,6.86),(.42,6.98),(.2,7.18),(0.,7.24)]
-    outline = [(-u,z) for u,z in gable[:-1]]+gable[::-1]
-    polygon(q,outline[::1] if outline[0][0] > 0 else [(-1.66,5.5),(1.66,5.5)]+gable[1:]+[(-u,z) for u,z in gable[-2:0:-1]],.2,.5,'Granito')
+    polygon(q,[(-1.66,5.5),(1.66,5.5)]+gable[1:]+[(-u,z) for u,z in gable[-2:0:-1]],.2,.5,'Granito')
     for s in (-1,1):
         for (a,b),(c,e) in zip(gable,gable[1:]):
-            q.tube((s*a,.3,b),(s*c,.3,e),.075,'Granito claro',n=5)
+            q.tube((s*a,.154,b),(s*c,.154,e),.075,'Granito claro',n=5)
         pinaculo(q,s*1.5,.42,5.86,.8,.12)
         lathe(q,s*.62,.12,[(5.62,.09),(6.3,.075),(6.34,.12),(6.42,.12)],'Granito claro',8)
     arch(q,0,.185,5.7,.7,1.,.35,'Sombra',10)
@@ -334,6 +352,38 @@ def galile(q):
         lathe(q,0,.1,[(z+.95*h,.05),(z+1.04*h,.095),(z+1.2*h,.095),(z+1.3*h,.03)],'Calcário',8)
     lathe(q,0,.4,[(7.2,.12),(7.3,.16),(7.4,.08)],'Granito claro',8)
     cruz(q,0,.4,7.38,.66,'Granito claro',.07)
+
+
+def pano(q,x,y,z,w,h):
+    """Folded damask over the sill, with a gold hem and a stitched lozenge."""
+    def at(i,t):
+        return x+w*(i/12-.5),y-.038*cos(i*pi/2)-.071*sin(pi*t),z-h*t-.108*sin(pi*i/12)
+    for i in range(12):
+        for lo,hi,m in ((0.,.5,'Damasco'),(.5,.909,'Damasco'),(.909,.952,'Latão'),(.952,1.,'Damasco')):
+            q.face([at(i,hi),at(i+1,hi),at(i+1,lo),at(i,lo)],m)
+    q.tube((x-w*.57,y,z),(x+w*.57,y,z),.032,'Latão',n=7)
+    for s in (-1,1):
+        q.tube((x+w*.542*s,y,z),(x+w*.542*s,y+.336,z),.025,'Ferro',n=5)
+    q.face([(x,y-.123,z-.729*h),(x+w*.244,y-.134,z-.562*h),(x,y-.118,z-.399*h),
+            (x-w*.244,y-.134,z-.562*h)],'Latão')
+
+
+def brasao(q,x,y,z,r):
+    """Small relief with a coronet, bosses and leaf-shaped supports."""
+    f = Plot(q,x,y,z,scale=r)
+    shape = [(0,-1.),(.59,-.61),(.734,-.26),(.734,.575),(.255,.545),
+             (0,.703),(-.255,.545),(-.734,.575),(-.734,-.26),(-.59,-.61)]
+    for k,front,stone in ((1.,-.11,'Granito claro'),(.792,-.179,'Granito escuro')):
+        polygon(f,[(u*k,v*k) for u,v in shape],front,.196,stone)
+    for s in (-1,1):
+        for k in range(3):
+            f.tube((s*.52,-.036,-.694+.223*k),(s*(.83+.155*k),-.074,-.322+.322*k),
+                   .063,'Granito claro',.158,6)
+    for u,v in ((0.,.24),(.286,-.048),(-.286,-.048),(0.,-.369),(0.,-.048)):
+        f.tube((u,-.138,v),(u,-.23,v),.112,'Calcário',.076,6)
+    f.block(0,-.048,.687,1.072,.306,.171,'Granito claro')
+    for i in range(-2,3):
+        f.tube((.178*i,-.071,.749),(.248*i,-.071,1.11-.067*abs(i)),.061,'Latão',.107,6)
 
 
 def duas_aguas(q, u0, u1, v0, v1, z, rise, m, along='v', wall='Granito', over=.1):
@@ -459,6 +509,7 @@ p = city_parts()
 q = Plot(p,*se[:2],0.,se[2],se[3])
 for s in (-1,1):
     torre(q,s)
+    pano(q,2.74*s,-.112,3.473,.77,1.4)
 galile(q)
 nave(q)
 claustro(q,5.15,5.1,3.7,5.6,1.95)
@@ -865,12 +916,8 @@ for s in (-1,1):
         q.tube((s*a,.2,b),(s*c,.2,e),.05,'Granito claro',n=5)
     pinaculo(q,s*1.16,.12,2.38,.78,.12)
     pinaculo(q,s*.5,.4,3.24,.4,.07)
-# The arms of Archbishop Gaspar de Bragança under a crown.
-lathe(q,0,0,[(0.,.01)],'Granito claro',3)
-for z,r,k,y in ((2.86,.3,1.15,.12),(2.86,.2,1.2,.07)):
-    polygon(q,[(r*cos(i*pi/8),z+k*r*sin(i*pi/8)) for i in range(16)],y,.1,'Granito claro' if r > .25 else 'Calcário')
-for i in range(-2,3):
-    q.tube((.08*i,.1,3.18),(.1*i,.1,3.34-.02*abs(i)),.026,'Granito claro',n=5)
+# A second escutcheon over the gateway, carved further in the round.
+brasao(q,0,.118,2.856,.376)
 lathe(q,0,.42,[(3.5,.13),(3.56,.13),(3.6,.09),(3.84,.055),(3.98,.08),(4.08,.03)],'Calcário',8)
 lathe(q,0,.42,[(4.06,.025),(4.1,.05),(4.17,.05),(4.21,.015)],'Calcário',8)
 p.draw('Arco da Porta Nova',0,0,0)
@@ -1443,6 +1490,42 @@ crowns.flush('Crown clusters')['breeze'] = .34
 
 
 group('20  •  Vida na cidade')
+for name,tone,shade in (('Serrim','a63249','75233d'),('Cravo','ffd168','df8a35'),
+                        ('Alecrim','287465','18483b'),('Sal grosso','fff6ce','ebcfab')):
+    surface(name,tone,.84,texture=(shade,(13.,11.,7.),.014))
+
+
+def tapete(q):
+    """A sawdust and salt carpet inspired by the Aclamação de Flores at Largo do Paço."""
+    placa(q,[(-1.19,-9.14),(1.19,-9.14),(1.19,-1.14),(-1.19,-1.14)],'Serrim',.031)
+    for s in (-1,1):
+        a,b = sorted((s*.861,s*1.119))
+        placa(q,[(a,-9.07),(b,-9.07),(b,-1.21),(a,-1.21)],'Alecrim',.039)
+        for i in range(22):
+            v = -8.94+i*.362
+            u = s*.99
+            placa(q,[(u-.116,v),(u,v-.146),(u+.116,v),(u,v+.146)],
+                  'Sal grosso' if i%2 else 'Cravo',.049)
+    for j in range(5):
+        v = -1.94-j*1.6
+        for k in range(12):
+            f = Plot(q,0,v,.041,pi*k/6+j*pi/12,.791 if k%2 else 1.)
+            m = ('Sal grosso','Cravo')[(j+k)%2]
+            placa(f,[(.162,0),(.464,-.109),(.638,-.081),(.737,0),(.638,.081),(.464,.109)],m,0.)
+        for radius,z,m in ((.197,.051,'Alecrim'),(.108,.061,'Cravo')):
+            placa(q,[(radius*cos(i*pi/6),v+radius*sin(i*pi/6)) for i in range(12)],m,z)
+    for s in (-1,1):
+        for i in range(6):
+            u,v = s*1.334,-1.271-i*1.559
+            lathe(q,u,v,[(.014,.076),(.096,.094),(.126,.082)],'Serrim',7)
+            lathe(q,u,v,[(.118,.071),(.22,.083),(.237,.067)],'Candeeiro',7)
+            lathe(q,u,v,[(.233,.106),(.273,.039),(.302,.019)],'Latão',7)
+            lamp('Tapete • lanterna',xyz(*q.point(u,v,.311)),1.43,.08,'ffc168')
+
+
+p = city_parts()
+tapete(Plot(p,*se[:2],0.,se[2],se[3]))
+p.draw('São João • tapete',0,0,0)
 trajes = ['c9503f','2f5d86','e4c15c','f2ece0','4a7a5b','8d5a8c','d98a5b','3a3f4c','8fb0c4','b5483f','efe0c4','5f7f8d']
 p = city_parts()
 
@@ -1468,7 +1551,10 @@ p.draw('Esplanadas',0,0,0)
 passeio = Random(41)
 walks = [(souto(d)+passeio.uniform(-.55,.55),d,.02,passeio.choice((1,2,2,3))) for d in [-25.+1.05*i for i in range(38)]]
 walks += [(paio(d)+passeio.uniform(-.7,.7),d,.02,passeio.choice((1,2,2))) for d in [-25.+1.5*i for i in range(8)]]
-walks += [(passeio.uniform(-1.4,6.6),passeio.uniform(-12.,-4.4),.02,passeio.choice((1,2,2,3,4))) for _ in range(20)]
+q = Plot(city_parts(),*se[:2],0.,se[2],se[3])
+for i in range(20):
+    u,v = (1 if i%2 else -1)*passeio.uniform(1.9,2.65),passeio.uniform(-8.45,-1.52)
+    walks.append((*q.point(u,v)[:2],.024,passeio.choice((1,2,2,3,4))))
 walks += [(passeio.uniform(-10.2,-5.),passeio.uniform(-6.6,-2.2),.02,passeio.choice((1,2,3))) for _ in range(7)]
 walks += [(passeio.uniform(-20.,-12.4),passeio.uniform(-8.6,.6),.02,passeio.choice((1,2,2,3))) for _ in range(12)]
 walks += [(x+passeio.uniform(-.6,.6),frente(x)-passeio.uniform(.35,.8),.02,passeio.choice((1,2,2,3))) for x in range(-21,23,2)]

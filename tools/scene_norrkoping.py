@@ -144,6 +144,16 @@ def forsen():
     bump.inputs['Strength'].default_value, bump.inputs['Distance'].default_value = .55,.06
     g.set(bump.inputs['Height'],g.math('ADD',g.math('MULTIPLY',foam,.7),g.math('MULTIPLY',grain,.6)))
     g.set(g.bs.inputs['Normal'],bump.outputs[0])
+    # Light caught in the breaking water, with the two steps changing colour
+    # together across the horseshoe. Keep the brown river visible between them.
+    cross = g.node('SeparateXYZ',way).outputs[0]
+    ripple = g.math('SINE',g.math('MULTIPLY_ADD',cross,.876,.48))
+    lit = g.blend(g.math('MULTIPLY_ADD',ripple,.5,.5),color('0ceeb7'),color('8651ff'))
+    haze = g.math('MULTIPLY_ADD',fall,.94,.06)
+    shimmer = g.math('MULTIPLY',grain,g.math('MULTIPLY',foam,haze))
+    g.set(g.bs.inputs['Emission Color'],lit)
+    g.set(g.bs.inputs['Emission Strength'],
+          g.math('MULTIPLY',shimmer,g.daily(dict(day=0.,evening=.12,dusk=.9,night=1.32,dawn=.18))))
 
 
 forsen()
@@ -419,6 +429,12 @@ def fönsterfack(f, u0, u1, z0, z1, w, lo, hi, vägg, glas, nx=2, ny=4, djup=.08
 
 
 group('10  •  Strykjärnet')
+# The old cotton mill wears a woven wave across its seven floors on festival
+# nights. Each strand uses the actual recessed glass, leaving the bars intact.
+for shade,dye in (('Lin','ffc37c'),('Varp','53dbeb'),('Inslag','b79bff')):
+    light = bd._Graph(surface(shade,'516475',.235,.17))
+    light.set(light.bs.inputs['Emission Color'],color(dye))
+    light.set(light.bs.inputs['Emission Strength'],light.daily(dict(day=.018,evening=.322,dusk=1.84,night=2.29,dawn=.38)))
 VÅN, GRUND = 1.27, -.62                 # storey, and the top of the granite foundation
 b = city_parts()
 hus = Ram(b,*BOG,0.,KURS)
@@ -439,7 +455,16 @@ for k,(p,q) in enumerate(zip(JÄRN,JÄRN[1:]+JÄRN[:1])):
         z = GRUND+j*VÅN
         for i in range(n):
             lo, hi = z+.27*VÅN, z+(.93 if j < 6 else .8)*VÅN
-            fönsterfack(f,kant+i*t,kant+(i+1)*t,z,z+VÅN if j < 6 else TAK,.6*t,lo,hi,'Puts ljus',paint.choice(rutor))
+            y = f.point(kant+(i+.5)*t,0.)[1]
+            row = round(3+2.44*sin((y+5.8)*.69))
+            glass = paint.choice(rutor)
+            if j==row:
+                glass = 'Varp'
+            elif j==6-row:
+                glass = 'Inslag'
+            elif (j in (0,6) and i%3) or (2*i+j*7)%13==5:
+                glass = 'Lin'
+            fönsterfack(f,kant+i*t,kant+(i+1)*t,z,z+VÅN if j < 6 else TAK,.6*t,lo,hi,'Puts ljus',glass)
     if k == 2:                          # the portal where the footbridge from the right bank arrives
         PORT = f.point(2.5,-.34,.1)
         f.block(2.5,-.17,.72,1.25,.34,1.5,'List')
@@ -973,8 +998,18 @@ def gångbro(p, a, b, bue=.3, w=1., spann=1, blom=1.5, n=20, pil=.62):
                 båge.append((t*L,e*(w/2-.05),höjd(t)-.2-pil*(2*i/m-1)**2))
             for i,(r,t) in enumerate(zip(båge,båge[1:])):
                 q.tube(r,t,.035,'Smide',n=5)
+                if e<0:
+                    # A second strand follows the underside of the arch.
+                    x,y,h = ((u+v)*.5 for u,v in zip(r,t))
+                    q.tube((x,y-.021,h),(x,y-.054,h-.088),.012,'Smide',n=4)
+                    lathe(q,x,y-.054,[(h-.156,.018),(h-.111,.048),(h-.061,.027)],
+                          'Lin' if i%3 else 'Varp',6)
                 if 0 < i:
                     q.tube(r,(r[0],r[1],höjd(r[0]/L)-.12),.014,'Smide',n=4)
+            if e<0:
+                for i in (3,m//2,m-3):
+                    x,y,h = båge[i]
+                    glows.append((q.point(x,y-.163,h-.091),3.8,.113))
         if k:
             for e in (-1,1):
                 lathe(q,a*L,e*.3,[(-4.8,.17),(höjd(a)-.86,.15),(höjd(a)-.84,.2),(höjd(a)-.72,.2)],'Granit',10)
@@ -1033,13 +1068,17 @@ def torg_torn(p, x, d, z, turn, w=1.95):
     for k in range(4):
         f = Ram(q,0,0,0,k*pi/2)
         fönster(f,0,-e,2.14,.4,.62,'honey','List',.3,2)
-        f.block(0,-e-.03,3.1,.86,.1,.78,'List')         # the clock breaks through the cornice
-        f.face([(.33*cos(t),-e-.085,3.2+.33*sin(t)) for t in (2*pi*i/20 for i in range(20))],'bronze')
-        f.face([(.29*cos(t),-e-.09,3.2+.29*sin(t)) for t in (2*pi*i/20 for i in range(20))],'opal')
-        for t,r,h in ((2.35,.17,.02),(.62,.24,.015)):
+        # Bring the clock out beyond the cornice and separate hands from face.
+        f.block(0,-e-.074,3.13,.86,.17,.78,'List')
+        f.tube((0,-e-.154,3.2),(0,-e-.18,3.2),.349,'bronze',n=24)
+        f.face([(.305*cos(t),-e-.193,3.2+.305*sin(t)) for t in (2*pi*i/24 for i in range(24))],'opal')
+        for i in range(12):
+            t = i*pi/6
+            f.tube((.243*cos(t),-e-.208,3.2+.243*sin(t)),(.279*cos(t),-e-.208,3.2+.279*sin(t)),.016,'iron',n=4)
+        for t,r,h in ((2.527,.17,.023),(.5236,.229,.018)):
             u, c = r*cos(t), r*sin(t)
-            f.face([(-h*sin(t),-e-.096,3.2+h*cos(t)),(h*sin(t),-e-.096,3.2-h*cos(t)),(u+.4*h*sin(t),-e-.096,3.2+c-.4*h*cos(t)),(u-.4*h*sin(t),-e-.096,3.2+c+.4*h*cos(t))],'iron')
-        polygon(f,[(-.52,3.47),(.52,3.47),(.36,3.62),(0.,3.74),(-.36,3.62)],-e-.12,.2,'List')
+            f.tube((0,-e-.216,3.2),(u,-e-.216,3.2+c),h,'iron',.65*h,n=6)
+        polygon(f,[(-.52,3.495),(.52,3.495),(.36,3.65),(0.,3.77),(-.36,3.65)],-e-.166,.241,'List')
     q.block(0,0,3.44,w+.22,w+.22,.09,'List')
     kvadrat = [(-1,-1),(1,-1),(1,1),(-1,1)]
     rings(q,[[(r*u,r*v,c) for u,v in kvadrat] for c,r in ((3.485,1.13),(3.53,1.13),(3.66,.98),(3.9,.86),(4.14,.78),(4.34,.64),(4.5,.52),(4.56,.52))],'Koppar')
@@ -1051,7 +1090,6 @@ def torg_torn(p, x, d, z, turn, w=1.95):
     lathe(q,0,0,[(5.22,.5),(5.28,.5),(5.42,.42),(5.6,.38),(5.78,.24),(5.9,.1),(6.06,.05),(6.5,.018)],'Koppar',8,pi/8)
     lathe(q,0,0,[(6.12,.02),(6.18,.075),(6.24,.02)],'bronze',10)
     q.face([(.02,0,6.36),(.3,0,6.33),(.24,0,6.41),(.3,0,6.49),(.02,0,6.47)],'bronze')
-    q.face([(.02,.001,6.47),(.3,.001,6.49),(.24,.001,6.41),(.3,.001,6.33),(.02,.001,6.36)],'bronze')
     return q
 
 
@@ -1580,6 +1618,9 @@ for x in (-11.,-16.,-21.,13.,18.,23.):
 p.draw('Lyktor',0,0,0)
 for (x,d,z),watt,storlek in glows:
     lamp('Norrköping • lykta',xyz(x,d,z),watt,storlek,'ffc47c')
+for x in (-6.,-2.7,.6,3.9,7.2):
+    d = -16.2+hästsko((x+8.6)/17.)
+    lamp('Fallen • ljus',xyz(x,d,-2.35),9.,.78,'74deff' if sin(.876*x+.48)<0 else 'bb8dff')
 for x,d,z,X,D,Z,watt in ((-2.6,-8.6,-1.2,-1.9,-6.7,4.4,260.),(7.7,-3.4,.2,2.6,-2.6,4.6,760.),(8.8,3.,.4,4.2,3.6,5.6,560.),(-7.,.2,.4,-3.6,-1.4,4.2,420.),(-5.9,-35.2,-1.1,-6.4,-33.2,2.6,60.)):
     lamp('Strykjärnet • strålkastare',xyz(x,d,z),watt,.3,'ffd9a4',xyz(X,D,Z))
 

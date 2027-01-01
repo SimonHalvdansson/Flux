@@ -14,6 +14,7 @@ from random import Random
 from mathutils import Vector
 
 from city_kit import city_bond, city_parts, city_paving
+from city_details import festoon
 from country_homes import Frame, finish, haze
 from hillside import aim_camera, color, focus, foliage, key, moments, sunrise, sunset
 
@@ -308,7 +309,7 @@ def ikkuna(f, x, z, w, h, rng, karmi='Valkoinen', d=0., warm=False, risti=True):
     pinta(f,x,d-.034,z,w,h,lasi(rng,warm))
     if risti:
         pinta(f,x,d-.05,z,.03,h,karmi)
-        pinta(f,x,d-.05,z+.17*h,w,.028,karmi)
+        pinta(f,x,d-.06,z+.17*h,w,.028,karmi)
 
 
 def suippo(x, z, w, jalka, k=1., n=5):
@@ -507,7 +508,10 @@ def poyta(f, rng, r=.24, varjossa=None):
     """A café table with its chairs, below a parasol if a cloth is given."""
     f.tube((0.,0.,0.),(0.,0.,.42),.025,'Rauta',n=4)
     sorvi(f,[(.42,r),(.46,r)],'Puu',8)
-    for a in (rng.uniform(0.,6.28)+k*2.09 for k in range(3)):
+    # One rotation per table, with a little variation in each chair's
+    # position. Independent full turns could put two seats on one spot.
+    start = rng.uniform(0.,2*pi)
+    for a in (start,start+2*pi/3+rng.uniform(-.15,.15),start+4*pi/3+rng.uniform(-.15,.15)):
         g = f.child(.46*cos(a),.46*sin(a),0.,degrees(a)-90.)
         g.box(0.,0.,.24,.24,.24,.04,'Puu')
         g.box(0.,.12,.38,.24,.03,.26,'Puu')
@@ -1068,8 +1072,10 @@ def laatta(name, s0, s1, t0, t1, z, mat, ns=1, nt=1):
 def alusta():
     """The paving of the square, Rantakatu in front of it and the pedestrian street that leads up from the town."""
     laatta('Hand-laid limestone paving',-38.,40.,-12.2,reuna-.24,0.,'Kiveys',26,9)
-    laatta('Road bed',-40.,44.,-17.,-12.9,-.04,'Asfaltti',28,2)
-    laatta('Towpath',-40.,44.,-12.9,-12.2,-.02,'Pyörätie',28,1)
+    # Extend the lower surface under the next one. From a low angle
+    # the camera used to see through both changes of level.
+    laatta('Road bed',-40.,44.,-17.2,-12.7,-.04,'Asfaltti',28,2)
+    laatta('Towpath',-40.,44.,-12.9,-12.,-.02,'Pyörätie',28,1)
     for s0,s1 in ((-40.,-3.4),(5.2,44.)):
         laatta('Service lane',s0,s1,-18.6,-17.,0.,'Kiveys',12,1)
         laatta('Service lane',s0,s1,-25.4,-18.6,0.,'Kiveys',12,2)
@@ -1164,6 +1170,50 @@ def lokit(rng):
 
 
 # --- The square -------------------------------------------------------------------------------
+
+def valokalat():
+    """An imagined Lumo installation. A shoal of pleated lanterns over the market."""
+    colours = (('Loisto','f7d991','ffe5a2'),('Valolohi','dd543e','ff6446'),
+               ('Muikku','3cabb6','58dfdf'),('Ahven','e19439','ffae39'))
+    for name,tone,tint in colours:
+        surface(name,tone,.69)
+        hehku(name,tint,2.,(.55,.04,.5,.95,1.))
+
+    def lantern(g, size, tone):
+        # Short paper ribs, two side fins and a notched, folded tail.
+        profile = ((-.33,.03),(-.19,.114),(-.12,.15),(.09,.171),(.15,.16),(.27,.127),(.34,.045))
+        def band(x, r):
+            return [(size*x,.62*size*r*cos(i*pi/3),size*r*sin(i*pi/3)) for i in range(6)]
+        rows = [band(*p) for p in profile]
+        for k,(a,b) in enumerate(zip(rows,rows[1:])):
+            for i in range(6):
+                j = (i+1)%6
+                g.face((a[i],a[j],b[j],b[i]),'Loisto' if k in (1,3) else tone)
+        g.face(rows[0][::-1],tone)
+        g.face(rows[-1],tone)
+        for sign in (-1,1):
+            tail = ((-.3,0.,.04*sign),(-.52,.04,.16*sign),(-.46,-.03,0.),(-.3,0.,0.))
+            fin = ((.04,sign*.09,-.01),(-.1,sign*.165,-.105),(-.09,sign*.075,.02))
+            for points,mat in ((tail,tone),(fin,'Loisto')):
+                g.face([tuple(size*u for u in p) for p in points],mat)
+            g.lump(.218*size,sign*.085*size,.029*size,.027*size,.015*size,.026*size,'Laivasto',n=5,bands=2)
+
+    f, wind = paikka('Kauppatori • valokalat',0.,0.), Random(2013)
+    for side,posts in ((1,(-13.,-7.,-1.95)),(-1,(4.8,11.95,18.4))):
+        for s in posts:
+            f.tube((s,-12.04,0.),(s,-12.04,3.24),.038,'Rauta',.022,n=6)
+            f.lump(s,-12.04,3.24,.057,.057,.084,'Pronssi kirkas',n=6)
+        for a,b in zip(posts,posts[1:]):
+            wire = festoon(f,(a,-12.04,3.18),(b,-12.04,3.18),5,sag=.35,cord='Rauta',radius=.017)
+            for i,(s,t,h) in enumerate(wire):
+                drop = .34+.28*(i%2)+wind.uniform(-.1,.1)
+                f.lump(s,t,h,.039,.039,.045,'Loisto',n=5,bands=2)
+                f.tube((s,t,h),(s,t,h-drop),.013,'Rauta',n=4)
+                g = f.child(s,t,h-drop,(180. if side < 0 else 0.)+wind.uniform(-18.,18.))
+                lantern(g,wind.uniform(.82,1.22),colours[(i+int(b))%3+1][0])
+                if i == 2:
+                    g.light('Valokalat',(0.,0.,-.27),26.,.4,'ffd698')
+
 
 def torin_kalusteet(rng):
     """Lamps, benches, birches, barrels, flags, bicycles and the people of the square."""
@@ -1314,7 +1364,7 @@ def talo(f, w, l, n, vari, pelti, rng, *, h=1.12, r=None, muoto='auma', takt=1.0
     if n > 1 and rng.random() < .6:
         for x in ((.05*w,) if w < 6. else (-.02*w,.17*w)):
             y, z = -.62*b, top+.38*r
-            f.box(x,y+.42,z+.2,.78,1.,.74,vari)
+            f.box(x,y+.42,z+.195,.78,1.,.73,vari)
             ikkuna(f.child(x,y-.08,0.),0.,z+.24,.44,.46,rng)
             for s in (-1,1):
                 f.face([(x+s*.48,y-.18,z+.54),(x+s*.48,y+1.,z+.54),(x,y+1.,z+.92),(x,y-.18,z+.92)][::s],pelti)
@@ -2051,6 +2101,7 @@ lansipuoli(rng)
 hotelli(rng)
 kojut(rng)
 torin_kalusteet(rng)
+valokalat()
 liikenne(rng)
 group('11  •  Kaupunki')
 kaupunki(rng)

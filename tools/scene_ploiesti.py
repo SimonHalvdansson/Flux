@@ -527,11 +527,15 @@ for i in range(6):
 fire.draw('Tramvai • rețea',0,0,0)
 
 
+sticla_tramvai = surface('Geam de tramvai','334655',.19,.32,glow=1.02)
+sticla_tramvai.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = color('ffcf86')
+
+
 def vagon(q, x, d, a, bot):
     """One part of the tram. bot is the end with the driver's cab, 1 or -1."""
     f, L, w = Loc(q,x,d,.022,a), 1.85, .235
     b0, b1 = (-L/2+(.08 if bot < 0 else 0.)), (L/2-(.08 if bot > 0 else 0.))
-    for z0,z1,o,m,cap in ((.05,.09,.94,'Fier',False),(.09,.27,1.,'Tramvai galben',False),(.27,.47,.965,'cool',False),(.47,.52,1.,'Tramvai galben',False),(.52,.575,.9,'Tramvai crem',True)):
+    for z0,z1,o,m,cap in ((.05,.09,.94,'Fier',False),(.09,.27,1.,'Tramvai galben',False),(.27,.47,.965,'Geam de tramvai',False),(.47,.52,1.,'Tramvai galben',False),(.52,.575,.9,'Tramvai crem',True)):
         e0, e1 = (-L/2 if z1 <= .27 or z0 >= .52 else b0), (L/2 if z1 <= .27 or z0 >= .52 else b1)
         rings(f,[[(e0,-w*o,z),(e1,-w*o,z),(e1,w*o,z),(e0,w*o,z)] for z in (z0,z1)],m,cap)
     for i in range(7):                                             # window posts and doors
@@ -549,7 +553,9 @@ def vagon(q, x, d, a, bot):
         for e in (-.13,.13):
             f.block(u+bot*.016,e,.15,.014,.06,.05,'opal')
         f.block(u-bot*.06,0.,.62,.1,.3,.07,'Tramvai galben')
-        f.block(u-bot*.01,0.,.62,.012,.2,.05,'cool')
+        f.block(u-bot*.01,0.,.62,.012,.2,.05,'amber')
+        if bot > 0:
+            lamp('Faruri',xyz(*f.point(u+.041,0,.21)),8.,.1,'ffe2aa',xyz(*f.point(u+1.05,0,-.02)))
     if bot > 0:                                                    # the pantograph
         f.tube((-.2,-.1,.575),(-.05,-.1,.8),.012,'Fier',n=4)
         f.tube((-.05,-.1,.8),(-.2,-.1,1.13),.012,'Fier',n=4)
@@ -632,6 +638,10 @@ def taraba(q, x, d, a, fel, tone):
                 f.block(u,-.46,.045,.19,.15,.09,'Lemn')
                 f.block(u,-.46,.095,.16,.12,.03,look.choice(marfa))
     f.block(0.,-.08,.5,.04,.04,.03,bd._spark('ffd08c',7.))
+    if fel == 'flori':
+        for u in (-.36,0,.36):
+            f.vertical(u,-.344,.371,.429,.025,'opal',n=6)
+        lamp('Florar',xyz(*f.point(0,-.421,.41)),1.65,.082,'ffd49a')
     roof = look.random()
     if roof < .45:
         for u in (-.42,.42):
@@ -680,6 +690,56 @@ for t,s,fel in locuri:
     taraba(p,x,d,axa+look.uniform(-.03,.03),fel,look.choice(tende))
 p.draw('Tarabe',0,0,0)
 print('TARABE',len(locuri))
+
+
+def poarta_cu_flori():
+    """Florists' arch on the way to the hall. Two wooden handcarts carry the extra buckets."""
+    b = city_parts()
+    f = Loc(b,*pt(0,7.55),0,axa)
+    rng = Random(105)
+    for s in (-1,1):
+        g = Loc(f,3.21*s,-.28,0,-s*.22)
+        for v in (-.35,.35):
+            for u in (-.43,.43):
+                g.tube((u,v-.033,.115),(u,v+.033,.115),.115,'Fier',n=10)
+                g.tube((u,v-.04,.115),(u,v+.04,.115),.077,'Aur',n=8)
+            g.block(0,v,.295,1.26,.035,.117,'Tablă verde')
+            g.block(.73*s,v,.22,.47,.034,.038,'Lemn')
+        g.block(0,0,.22,1.26,.71,.08,'Lemn')
+        for j in range(7):
+            for k in range(3):
+                galeata(g,(j-3)*.176,(k-1)*.209,.264,flori[(j//2+k+s)%6])
+        for edge in (-1.04,1.04):
+            g.vertical(edge,0,0,1.28,.019,'Bronz',n=5)
+        # Decorative strings across the carts. Avoid the overhead tram wires in the loop.
+        def wire(t):
+            return (2.08*(t-.5),0,1.28-.68*t*(1-t))
+        for j in range(12):
+            a, c = wire(j/12), wire((j+1)/12)
+            g.tube(a,c,.008,'Fier',n=3)
+            g.vertical(a[0],0,a[2]-.072,a[2],.03,'opal',n=5)
+        lamp('Cărucior',xyz(*g.point(0,0,.917)),6.,.14,'ffd399')
+    # An arched trellis between the stalls. The colours repeat the beds in the tram loop.
+    for s in (-1,1):
+        f.block(s*1.34,0,.565,.09,.17,1.13,'Tablă verde')
+        lathe(f,s*1.34,0,[(0,.19),(.24,.23),(.27,.24)],'Tablă roșie',7)
+    def arc(i):
+        a = i*pi/20
+        return (1.34*cos(a),0,1.12+.99*sin(a))
+    for i in range(21):
+        x,_,z = arc(i)
+        if i:
+            f.tube(arc(i-1),arc(i),.066,'Gard viu',n=6)
+        f.vertical(x,-.08,z-.105,z-.035,.037,'opal',n=5)
+        for j in range(5):
+            u, v, h = x+rng.uniform(-.103,.103),rng.uniform(-.108,.05),z+rng.uniform(0,.133)
+            lathe(f,u,v,[(h-.096,.024),(h,.096),(h+.074,.049)],rng.choice([flori[0],flori[2],flori[3],'Gard viu']),6)
+    for s in (-1,1):
+        lamp('Poartă',xyz(*f.point(s*.97,-.46,1.42)),8.,.14,'ffc289')
+    b.draw('Intrarea în piața de flori',0,0,0)
+
+
+poarta_cu_flori()
 
 
 def masina(p, x, d, a, culoare, fel='mic', z=0.):
@@ -752,7 +812,12 @@ for i in range(70):                                                # in front of
 for f,r in ((10.,1.9),(100.,1.55),(190.,1.8),(280.,1.6),(320.,2.6),(135.,2.2),(225.,2.7),(45.,2.4)):
     a = radians(f)+axa
     oameni.append((gx+r*cos(a),gd+r*sin(a),.07,look.choice((1,2))))
-strollers('Oameni la târg',71,oameni,ruhe,.34)
+# Keep parcels, shoppers and flower buckets out of one another's way.
+florari = [pt(t,7.66) for t in (-4.,-3.,-2.35,-1.34,1.34,2.35,3.,4.)]
+oameni = [(x,d,z,n) for x,d,z,n in oameni if all(hypot(x-u,d-v) > .47 for u,v in florari)]
+for t,s,n in ((-.42,7.75,2),(.54,7.3,2),(-3.,8.54,3),(2.83,8.64,2),(1.78,8.42,1),(.14,9.2,3)):
+    oameni.append((*pt(t,s),0.,n))
+strollers('Oameni la târg',71,oameni,ruhe,.375)
 print('OAMENI',len(oameni))
 
 

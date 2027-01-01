@@ -13,7 +13,7 @@ from city_plots import Plots, fit_plot
 from civic import arch, archivolt, frieze, lathe, rings, saloon, strollers, tricolour, tyre_offset
 from hillside import aim_camera, color
 
-distance, pitch, target = 231.4, 7.183, 4.976
+distance, pitch, target = 218.6, 7.32, 5.122
 aim_camera(xyz(0, -distance*cos(radians(pitch)), target+distance*sin(radians(pitch))),
            pitch, 394.4)
 sc['orbit_target'] = tuple(xyz(0., 0., target))
@@ -331,8 +331,11 @@ surface('Quai','d7c5b2',.689,texture=('95897b',(5.63,3.161,8.789),.011))
 city_paving(material('Quai'),.469,.314,heading-yaw)
 def quay_plane(i,j):
     x = i-63
-    v = j/72.*(50.16-x*quay_s)/quay_c
-    return xyz(*wharf(x,v),.314)
+    # Finish beneath the Prado slope before the baked distance. On the
+    # last tab a slab continuing up the ridge leaves a dark horizontal lip.
+    v = j/72.*(46.47-x*quay_s)/quay_c
+    u,d = wharf(x,v)
+    return xyz(u,d,.314-.179*max(0.,d-38.17)**2)
 
 
 grid_mesh('Road bed',126,72,quay_plane,'Quai')
@@ -664,6 +667,10 @@ wooden = ['286055','387b86','29557f','c8412a','daa03b','709e98','dae6da']
 fibreglass = ['eee6d8','f8f2e8','eee4d2','315988','faf2dc','fdfaf4','46868e']
 sailcloth = ['f5eee4','cba36d','e7e4dd','d88657']
 surface('Enseigne','ffbe66',.236,.36,glow=2.7)
+surface('Écume','d6eeec',.486,glow=.118)
+surface('Cellules','2d466d',.276,.281,('15274b',(12.,6.,8.),.007))
+surface('Passerelle','386077',.213,.146,glow=.232)
+surface('Cabine','ffe1ae',.356,glow=2.31)
 
 
 def voilier(u,v,length,bearing,*,fishing=False,detail=False,set_sail=False,mooring=None):
@@ -702,9 +709,11 @@ def voilier(u,v,length,bearing,*,fishing=False,detail=False,set_sail=False,moori
                        size*.018,'timber',.011*size,6)
         b.block(.238*size,0,.159*size,.218*size,beam*1.252,.067*size,
                 choice(['2a5168','3d7a75','7b8c89']))
-        for t in range(3):
-            b.vertical(-.329*size,.49*beam,.122*size,.143*size+t*.011,.049*size,
-                       'eacf8a' if t%2==0 else '754433',n=10)
+        # Three bands on the reel. Keep their sides separate, even on
+        # the smallest boats at the far end of the harbour.
+        for base,top,r,tone in ((.122,.133,.049,'eacf8a'),(.129,.148,.041,'754433'),
+                                (.144,.155,.049,'eacf8a')):
+            b.vertical(-.329*size,.49*beam,base*size,top*size,r*size,tone,n=10)
         if detail:
             b.tube((-.437*size,-beam*.19,.157*size),(.268*size,beam*.331,.212*size),
                    .009*size,'timber',n=6)
@@ -783,6 +792,20 @@ def voilier(u,v,length,bearing,*,fishing=False,detail=False,set_sail=False,moori
                 b.add([((-.446-t*.027)*size,.019*sin(1.41*t)*size,
                         (.344-t*.007-y*.059)*size) for t,y in [(j,0),(j+1,0),(j+1,1),(j,1)]],
                       [(0,1,2,3)],m)
+    if set_sail:
+        # A pool of deck light on the lower panels and two broken trails
+        # of foam on either side of the keel.
+        a = bearing+heading
+        ox,od = wharf(u,v)
+        def at(x,y,z):
+            return xyz(ox+size*(x*cos(a)-y*sin(a)),od+size*(x*sin(a)+y*cos(a)),z*size)
+        lamp('Voilier • au pied du mât',at(-.219,-.134,.203),.584*size**2,.092*size,
+             'ffca87',at(-.062,.012,.563))
+        for side in (-1,1):
+            def wave(t,r):
+                return (.407-t)*size,side*((.437+t)*beam+.081*t*size+r),.047+.009*sin(t*14)
+            for a0,a1 in ((0.,.272),(.292,.584),(.671,.823),(.836,1.12),(1.31,1.51)):
+                b.face([wave(a0,0),wave(a0,.061),wave(a1,.031),wave(a1,0)][::side],'Écume')
     if mooring:
         # Both ends belong to real fittings. Bring the shore attachment
         # into the boat's axes so the line follows the individual yaw.
@@ -801,16 +824,16 @@ def voilier(u,v,length,bearing,*,fishing=False,detail=False,set_sail=False,moori
 def ponton(origin,start,orientation,l,rows,both=True):
     c,s = cos(orientation),sin(orientation)
     deck = city_parts()
-    deck.block(0,0,.089,.498,l,.193,'timber')
+    deck.block(0,0,.067,.498,l-.036,.148,'timber')
     deck.block(0,0,.183,.546,l,.084,choice(['c29260','b8a591','ccae90']))
     for sign in [-1,1]:
-        deck.block(sign*.231,0,.231,.051,l,.048,'e2d8bc')
+        deck.block(sign*.231,0,.249,.051,l-.015,.048,'e2d8bc')
         for j in range(6):
             y = (j-2.5)*(l-.119)/5.
             deck.vertical(sign*.238,y,-.191,.435,.059,'timber',n=7)
             deck.vertical(sign*.238,y,.377,.444,.064,edge,n=7)
     for j in range(int(l/.244)):
-        deck.block(0,j*.244-l/2,.222,.387,.012,.014,'timber')
+        deck.block(0,(j+.5)*.244-l/2,.229,.387,.012,.008,'timber')
     dock(deck,'Estacade',origin+s*l*.5,start-c*l*.5,0,orientation)
     for j in range(rows):
         # Leave turning room beside the angled finger pier, especially
@@ -833,12 +856,109 @@ def ponton(origin,start,orientation,l,rows,both=True):
 for i,u in enumerate([-34.33,-26.142,-18.314,-10.8,-2.93,5.54,13.741,22.404,31.721]):
     ponton(u,-.058,-.227,uniform(12.418,18.795),9 if i%3 else 8)
 # The middle of the channel remains open for the ferry and visiting craft.
-for u,v,l,r,f in [(-8.256,-19.764,1.798,.047,True),(1.974,-20.967,3.136,-.584,True),
+for u,v,l,r,f in [(-8.256,-19.764,1.798,.047,True),(-2.632,-23.861,2.831,-.584,True),
                   (12.379,-25.969,3.661,.382,False),(-18.727,-31.474,4.769,.487,False),
-                  (-1.339,-41.85,4.678,-.347,False),(-6.824,-34.294,2.019,1.063,True),
+                  (-1.339,-41.85,4.678,-.347,False),(-12.567,-38.294,2.019,1.063,True),
                   (15.451,-46.631,3.975,2.491,False),(-14.8,-44.36,3.01,.134,True),
                   (-5.261,-57.358,2.116,.634,True)]:
     voilier(u,v,l,r,fishing=f,detail=True,set_sail=-44.<v< -25. and u>-16 and not f)
+
+
+def ferry(u,v,bearing):
+    """A double-ended solar catamaran crossing to the Quai Rive Neuve."""
+    b = city_parts()
+    # Curved white cheeks, a black rub rail and the boarding apron at
+    # either end of the passenger deck. The hulls part below the apron.
+    for side in (-1,1):
+        for profile,paint in [(((-.185,.084,2.071),(.065,.183,2.31)),'1c2b37'),
+                              (((.061,.187,2.314),(.214,.202,2.33),(.401,.154,2.224)),'white')]:
+            rings(b,[[(l*cos(a),side*.562+r*sin(a),z) for a in (tau*i/24 for i in range(24))]
+                     for z,r,l in profile],paint)
+        b.block(0,side*.701,.187,3.957,.088,.18,'white')
+        b.block(0,side*.745,.089,3.931,.034,.042,iron)
+        b.block(side*2.108,0,.205,.448,.891,.119,iron)
+        b.block(side*2.315,0,.212,.061,.582,.091,'white')
+        for y in (-.518,.518):
+            b.tube((side*2.17,y,.304),(side*2.051,y,.894),.069,'white',.115,7)
+            b.block(side*2.195,y,.38,.046,.084,.065,'Cabine')
+        for y in (-.265,0,.265):
+            b.block(side*1.915,y,.619,.055,.25,.512,'Passerelle')
+        b.block(side*1.986,0,.519,.042,.773,.026,'Zinc')
+        b.block(0,side*.651,.355,3.931,.077,.155,'white')
+        for j in range(9):
+            x = (j-4)*.459
+            b.block(x,side*.659,.63,.035,.067,.548,'white' if j%4==0 else iron)
+            if j<8:
+                b.block(x+.229,side*.65,.446,.452,.034,.056,'Passerelle')
+                b.block(x+.229,side*.652,.843,.45,.032,.094,'Passerelle')
+                b.block(x+.229,side*.677,.76,.293,.025,.033,'Cabine')
+                b.block(x+.229,side*.483,.372,.322,.195,.107,'276688')
+                if (j+side)%5:
+                    cloth = ('cd472f','e6c48c','459681','eeeadd','b55d49')[j%5]
+                    b.vertical(x+.226,side*.481,.391,.586,.078,cloth,.093,7)
+                    b.vertical(x+.221,side*.497,.581,.711,.063,'d0996b',.056,7)
+                    b.vertical(x+.221,side*.497,.676,.737,.068,'56372e',.049,7)
+        b.tube((-1.97,.704*side,.511),(1.97,.704*side,.511),.014,'white',n=5)
+        # Navy cell strings on a shallow pitched roof.
+        for j in range(8):
+            x = (j-3.5)*.453
+            for y in (.167,.483):
+                b.face([(x+dx,side*(y+dy),1.088-.124*(y+dy))
+                        for dx,dy in ((-.209,-.147),(.209,-.147),(.209,.147),(-.209,.147))][::side],
+                       'Cellules')
+    b.block(0,0,.275,4.213,1.438,.092,'white')
+    b.block(0,0,.909,4.291,1.514,.097,'white')
+    b.block(0,0,.962,4.005,1.437,.029,'Zinc')
+    rings(b,[[(x,y,z) for y,z in ((-.662,.969),(.662,.969),(.662,1.),(0.,1.079),(-.662,1.))]
+             for x in (-1.844,1.844)],'white')
+    b.vertical(-1.917,0,.957,1.413,.021,'white',n=6)
+    b.vertical(-1.917,0,1.413,1.488,.047,'Cabine',n=6)
+    for i,m in enumerate(('214d81','white','d93b2c')):
+        b.face([(-1.917-.156*k,.063*sin(1.7*k),1.382-.016*k-.259*j)
+                for k,j in ((i,0),(i+1,0),(i+1,1),(i,1))],m)
+    # Trailing ripples widen from the two bows, with foam between them.
+    for s in (-1,1):
+        for i in range(2):
+            def trail(t,w):
+                y = (.58+.162*t+.153*(1-exp(-2*t))) if i==0 else .496-.056*t
+                return 2.19-t,s*(y+w),.051+.008*sin(2.3*t+s)
+            for t,span in ((0.,.74),(.74,1.396),(2.182,1.51),(3.84,.414),(4.31,1.16),(5.56,.457),(6.243,.875)):
+                if i and t<4.: continue
+                b.face([trail(t,0),trail(t,.081+.021*i),trail(t+span,.025),trail(t+span,0)][::s],'Écume')
+    dock(b,'Vieux-Port • traversée',u,v,0.,bearing)
+    for x in (-1.421,0.,1.421):
+        lamp('Ferry • salon',xyz(*wharf(u+x*cos(bearing),v+x*sin(bearing)),.712),1.14,.22,'ffbd73')
+
+
+ferry(-8.12,-31.77,.507)
+
+
+def goeland(x,d,z,size,turn,bank):
+    """A gull turning on the breeze above the roofs."""
+    b = city_parts()
+    def p(a,v,h):
+        return (a*cos(bank)-h*sin(bank))*size,v*size,(a*sin(bank)+h*cos(bank))*size
+    rings(b,[[p(radius*cos(j*tau/8),v,h+.81*radius*sin(j*tau/8)) for j in range(8)]
+             for v,radius,h in ((-.198,.029,.044),(-.127,.056,.03),(.017,.064,0.),(.134,.033,-.017))],
+          'f9f4df')
+    b.tube(p(0,-.19,.042),p(0,-.272,.028),.019*size,'e39942',.004*size,n=5)
+    b.face([p(-.024,.085,0),p(.024,.085,0),p(.075,.236,-.041),p(-.075,.236,-.041)],'cdd4dc')
+    for s in (-1,1):
+        airfoil = []
+        for a,v,h,chord in ((.025,-.06,.019,.161),(.214,-.104,.178,.17),(.389,-.124,.19,.142),
+                            (.557,-.053,.147,.128),(.686,.046,.085,.079),(.784,.167,.019,.012)):
+            airfoil.append([p(a*s,v+chord*f,h+camber) for f,camber in ((0.,0.),(.33,.025),(1.,-.01),(.35,-.012))])
+        for j,(root,tip) in enumerate(zip(airfoil,airfoil[1:])):
+            for k in range(4):
+                n = (k+1)%4
+                tone = '384354' if j>2 else ('a7b5c6' if k<2 else 'f5f5e8')
+                b.face([root[k],tip[k],tip[n],root[n]][::s],tone)
+    b.draw('Goélands • au-dessus des toits',x,d,z,turn)
+
+
+goeland(5.59,-7.31,14.42,1.159,-.47,-.187)
+goeland(8.58,4.46,11.96,.773,-.714,.274)
+goeland(6.84,6.22,11.331,.614,-.32,.097)
 
 # A small section of the near promenade enters the bottom left of
 # the wide view. Keep open water in front of the chart on a tall phone.

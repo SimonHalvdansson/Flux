@@ -50,6 +50,8 @@ input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outlin
 #counts small{min-height:18px;margin-top:2px}
 #render{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);border-top:1px solid var(--line)}
 #render h2{font-size:22px}
+#work{min-width:0;display:flex;flex-direction:column;justify-content:center;container-type:inline-size}
+#work:has(+ #next[hidden]){grid-column:1/-1}
 #job{display:flex;align-items:center;gap:20px;padding:20px 22px}
 #job a{border-radius:14px}
 #job figure{width:92px;border-radius:14px}
@@ -63,14 +65,54 @@ input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outlin
 #next{padding:20px 22px 12px;border-left:1px solid var(--line)}
 #next div{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}
 #next h2{font-size:14px;font-weight:530;letter-spacing:0}
-#next figure{width:26px;border-radius:5px}
-#next .line small{display:none}
+#next figure{width:30px;border-radius:6px}
+#next .line small{font-size:12px;color:var(--dim)}
 #next .line{padding-block:4px}
+
+.steps{display:flex;gap:4px;margin:14px 0 2px;max-width:640px}
+.steps li{flex:1 1 auto;border-top:4px solid var(--edge);padding-top:5px;color:var(--dim);font-size:11.5px;line-height:1.2;transition:border-color .35s,color .35s}
+.steps [data-step=Complete]{border-color:var(--done);color:var(--accent)}
+.steps [data-step=Current]{border-color:var(--busy);color:var(--busy)}
+#parallel>li{display:flex;align-items:center;gap:16px;border-top:1px solid var(--line);padding:15px 22px}
+#parallel figure{width:48px;border-radius:8px}
+#parallel .text{flex:1;min-width:0}
+#parallel .pair{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;justify-content:space-between}
+#parallel p{margin-top:4px;color:var(--soft);font-size:14px}
+#parallel .steps{margin-top:10px}
+#parallel small{font-variant-numeric:tabular-nums}
+#performance{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 20px;border-top:1px solid var(--line);padding:15px 22px;background:#ffffff02}
+#performance li{display:flex;align-items:baseline;gap:7px}
+#performance strong{color:var(--ink);font-variant-numeric:tabular-nums;font-size:14px}
+#performance li:first-child strong{color:var(--accent)}
+@container (max-width:567px){
+    #job{gap:13px}
+    #job figure{width:64px}
+    .steps{flex-wrap:wrap;gap:7px 12px}
+    .steps li{display:inline-flex;gap:5px;align-items:center;flex:none;border:0;padding:0;font-size:12px}
+    .steps li:before{content:'';width:6px;height:6px;border:1px solid var(--dim);border-radius:50%}
+    .steps [data-step=Complete]:before{content:'✓';width:auto;height:auto;border:0}
+    .steps [data-step=Current]:before{background:var(--busy);border-color:var(--busy)}
+}
+@container (max-width:400px){
+    #job,#parallel>li{align-items:start;padding:16px;gap:12px}
+    #job figure,#parallel figure{width:43px;border-radius:8px}
+    #job .times{flex-wrap:wrap;gap:4px 10px}
+    #parallel p{min-height:36px}
+    #job .steps,#parallel .steps,#job .times{margin-left:-55px}
+    #job .times{margin-top:14px}
+}
+@media(max-width:860px){
+    #performance{display:grid;grid-template-columns:repeat(3,1fr)}
+    #performance li{display:grid;align-content:start;gap:3px}
+}
+@media(max-width:540px){
+    #performance{grid-template-columns:repeat(2,1fr);padding:15px 16px;gap:12px 8px}
+    #performance strong{font-size:13px}
+}
 
 /* Keep an empty queue to one line. Counter links can still open empty lists. */
 #fresh:not(:empty)::before{content:"";display:inline-block;width:6px;height:6px;margin:0 8px 2px 0;border-radius:50%;background:var(--done)}
 #job.idle{padding-block:15px}
-#job.idle:has(+ #next[hidden]){grid-column:1/-1}
 #job.idle .text{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
 #job.idle .state{color:var(--soft);padding-right:14px;border-right:1px solid var(--edge)}
 #job.idle h2{margin:0;font-size:15px;font-weight:560;letter-spacing:0}
@@ -206,4 +248,4 @@ input:hover,select:hover{border-color:#56605a}
     .card[href] figure{transition:translate .35s var(--ease)}
     .card[href]:hover figure{translate:0 -3px}
 }
-@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}.state:before{animation:none!important}.meter div,.card,#counts a,input,select{transition:none}}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}.state:before{animation:none!important}.steps li,.meter div,.card,#counts a,input,select{transition:none}}

@@ -15,12 +15,105 @@ from PIL import Image
 
 import model_layers as layers
 import sightlines
+from compact_models import compact
+from model_streams import BLOCK, decoded, encode
 from match_painting import Match
-from pack_landscapes import split_canopy
+from pack_landscapes import PHASES, canopy_matte, canopy_quality, split_canopy
 from pack_models import (GROUND_BANDS, MAX_HEIGHT, WIDTH, Pack, Patch, carry_down, clean_canopy, nearest_leaves,
-                         passes_fit, shaded_ground_under, skyline_rows, soften_noise, uncover)
+                         draw_order, passes_fit, shaded_ground_under, skyline_rows, soften_noise, uncover)
 from surface_samples import (HEADER, LIGHTS, align_charts, covered_surrounds, exposed,
                              match, preserves_shade, raster, recover, recover_reveals)
+
+
+class CompressionTests(unittest.TestCase):
+    def test_signed_byte_stream_preserves_boundaries_coverage_and_full_width_jumps(self):
+        n = BLOCK + 2
+        taps = np.array([-32768, -129, -128, -127, -1, 0, 1, 127, 128, 129, 32767], '<i2')
+        values = np.resize(taps, (6,n))
+        indices = np.resize(np.array([1,1,-1,-128,128,440002,-440002,0],'<i4'), n+2)
+        coverage = bytes(range(256))
+        header = HEADER.pack(b'FLM3', 3, len(indices), n, 16, 16, 0, *([0.] * 17), 3)
+        raw = values.tobytes()+indices.tobytes()+coverage
+        for mode in (True, False):
+            data = encode(header, raw, zlib.compress, compact=mode)
+            self.assertEqual(data[:4], b'FLM4' if mode else b'FLM3')
+            self.assertEqual(data[4:HEADER.size],header[4:])
+            self.assertEqual(decoded(data),raw)
+
+    def test_malformed_byte_streams_and_empty_escape_tables(self):
+        header = HEADER.pack(b'FLM4', 3, 3, 3, 8, 8, 8, *([0.] * 17), 3)
+        base = (b'\x00\x00'+bytes([127,129,0]))*7
+        self.assertEqual(len(decoded(header + zlib.compress(base))),48)
+        for corrupted in (base[:-1],base+b'x',b'\x04\x00'+base[2:], b'\0\0\x80'+base[3:],
+                          base[:-5]+b'\x01\x00\x80\0\0'):
+            with self.assertRaises(ValueError):
+                decoded(header + zlib.compress(corrupted))
+
+    def test_compaction_can_read_and_reencode_both_layouts(self):
+        header = HEADER.pack(b'FLM3', 3, 3, 3, 8, 8, 8, *([0.] * 17), 3)
+        raw = bytes(48)
+        plain = header+zlib.compress(raw,0)
+        def compressor(data, **kw):
+            return zlib.compress(data,9)
+        result = compact(plain,compressor,narrow=True)
+        self.assertEqual(result[:4],b'FLM4')
+        self.assertEqual(raw,decoded(result))
+        self.assertEqual(raw,decoded(compact(result,compressor)))
+
+    def test_compact_model_preserves_header_and_all_decoded_streams(self):
+        header = HEADER.pack(b'FLM3', 3, 3, 3, 8, 8, 6, *([0.] * 17), 3)
+        raw = bytes(3*12 + 3*4 + 8*2)
+        model = header + zlib.compress(raw, 0)
+        encoded = compact(model, lambda data, **kw: zlib.compress(data, 9))
+        self.assertLess(len(encoded), len(model))
+        self.assertEqual(header, encoded[:HEADER.size])
+        self.assertEqual(raw, zlib.decompress(encoded[HEADER.size:]))
+        self.assertEqual(encoded, compact(encoded, lambda data, **kw: zlib.compress(data, 0)))
+        with self.assertRaises(ValueError):
+            compact(model, lambda data, **kw: zlib.compress(data[:-1]))
+        with self.assertRaises(ValueError):
+            compact(header + zlib.compress(raw[:-1]), None)
+
+
+class DrawOrderTests(unittest.TestCase):
+    def test_ground_under_flowers_and_trees(self):
+        triangles = np.zeros((5, 3, 6), np.float32)
+        triangles[:,:,0] = np.arange(5)[:,None]
+        triangles[:,:,1] = np.array([12, 2, 13, 6, 12])[:,None]
+        triangles[:,:,3] = np.array([layers.FOLIAGE, layers.PAVING, layers.GLASS,
+                                     layers.PAVING, layers.FOLIAGE])[:,None]
+        vertices = triangles.reshape(-1,6)
+        np.testing.assert_array_equal(draw_order(vertices, False, ground_paving=True),
+                                      triangles[[3,1,2,0,4]].reshape(-1,6))
+        # Pitched roof inlay still follows ordinary back-to-front order.
+        np.testing.assert_array_equal(draw_order(vertices, False),
+                                      triangles[[2,0,4,3,1]].reshape(-1,6))
+        np.testing.assert_array_equal(draw_order(vertices, True, ground_paving=True),
+                                      draw_order(vertices, True))
+
+
+class CanopyTests(unittest.TestCase):
+    def test_shared_matte_preserves_thin_shapes_across_every_light(self):
+        source = bytes(range(256))
+        alpha = Image.frombytes('L',(16,16),source)
+        reduced = canopy_matte(alpha)
+        self.assertEqual(reduced.tobytes(),canopy_matte(reduced).tobytes())
+        for a,b in zip(source,reduced.tobytes()):
+            self.assertLessEqual(abs(a-b),4)
+            self.assertEqual(a == 0,b == 0)
+            self.assertEqual(a == 255,b == 255)
+        for wide in (False,True):
+            frames = []
+            for i,phase in enumerate(PHASES):
+                frame = Image.new('RGBA',alpha.size,(45*i,20,50))
+                frame.putalpha(reduced)
+                frames.append(split_canopy(frame,canopy_quality(wide,phase)))
+            shared = frames[0][0]
+            for header,rgb in frames:
+                self.assertEqual(shared,header)
+                size = struct.pack('<I',len(rgb)+len(shared)-8)
+                with Image.open(io.BytesIO(b'RIFF'+size+b'WEBP'+shared+rgb[12:])) as restored:
+                    self.assertEqual(restored.getchannel('A').tobytes(),reduced.tobytes())
 
 
 class SampleTests(unittest.TestCase):
@@ -214,6 +307,27 @@ class SampleTests(unittest.TestCase):
 
 
 class AtlasTests(unittest.TestCase):
+    def test_wurzburg_filters_vine_colour_only(self):
+        view = dict(site='wurzburg', resolution=44, focal=164., pivot=190.)
+        for layer in ('leaves_0', 'leaves_6', 'water', 'land', 'flowers'):
+            self.assertEqual(Patch(view,layer,(0,0,32,32)).park_tree, layer.startswith('leaves_'))
+
+    def test_sky_effects_do_not_extend_the_painted_skyline(self):
+        for name in ('Sky', 'Afterglow', 'Valley • Wolkenbank 3', 'Sky • northern lights',
+                     'Valley • Vuurwerk • Drie October', 'Valley • steam', 'Valley • pennacchio'):
+            self.assertFalse(layers.forms_skyline(name), name)
+        for name in ('Valley • horizon', 'Valley • Kagerplassen', 'Low woods'):
+            self.assertTrue(layers.forms_skyline(name), name)
+
+    def test_barcelona_moves_the_sea_and_glints_but_keeps_the_sails_independent(self):
+        for name, mat, kind in (('Mediterranean', 'Mediterranean', 'water'),
+                                ('Sea glints.001', 'Sea foam', 'water'),
+                                ('Barceloneta beach', 'Beach', 'land'),
+                                ('Port • white sails', 'White hull', 'architecture')):
+            mesh = SimpleNamespace(name=name, get={}.get, data=SimpleNamespace(
+                materials=[SimpleNamespace(name=mat)]))
+            self.assertEqual(layers.layer('barcelona', mesh), kind, name)
+
     def test_near_ridges_keep_the_slope_and_trees_in_separate_layers(self):
         face = SimpleNamespace(vertices=(0, 1, 2, 3))
         ridge = SimpleNamespace(name='Wooded ridge • Kaskisaari',
@@ -948,6 +1062,27 @@ class MatchTests(unittest.TestCase):
         out = self.match()
         for x,z in ((-5.,-3.), (4.,6.), (7.,-8.)):
             np.testing.assert_allclose(self.wall(out,x,z), self.pattern(x,z), atol=3)
+
+    def test_dense_texel_lookup_matches_sorting_four_neighbours(self):
+        c = np.concatenate(self.corners)
+        match = Match(c[:,:3], c[:,3:5], c[:,5].astype(int), len(c), self.coverage,
+                      self.VIEW, self.atlas, self.painting, False)
+        firm = match.parts[0]
+        y, x = np.divmod(firm['pixel'], match.picture[0])
+        # Straight per-pixel barycentric interpolation, independent of plane().
+        tri = match.tri[match.face[y,x]]
+        base = tri[:,0,:2]
+        delta = np.stack((tri[:,1,:2]-base, tri[:,2,:2]-base), axis=2)
+        pos = np.column_stack((x+.5, y+.5))-base
+        weights = np.linalg.solve(delta, pos[...,None])[...,0]
+        weights = np.column_stack((1-weights.sum(1), weights))
+        q,u,v = np.einsum('nk,nkc->nc', weights, tri[:,:,3:6]).T
+        cells, _ = match.around(u/q, v/q)
+        used, inverse = np.unique(cells, return_inverse=True)
+        self.assertGreater(len(used), 1000)
+        np.testing.assert_array_equal(firm['used'], used)
+        np.testing.assert_array_equal(firm['cell'], inverse.reshape(-1, 4))
+        self.assertEqual(match.parts[1]['cell'].shape, (0, 4))
 
     def test_the_joint_beside_a_cornice_is_not_black(self):
         out = self.match()

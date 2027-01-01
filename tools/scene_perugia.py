@@ -909,6 +909,54 @@ for x,d,t,w,l,n,k in ((7.35,-8.45,.74,2.3,1.9,3,dict(muro='Intonaco terracotta',
     if not costruisci(x,d,t,w,l,n,liv=2 if x < 16. else 1,**k):
         print('NIENTE POSTO',x,d,flush=True)
 
+def gonfaloni(b):
+    """Five districts of Perugia. Hang the standards over alternate spandrels, clear of the steps."""
+    surface('Filato d’oro','ffcf69',.48,.23,glow=.45)
+    surface('Avorio','fff4d9',.6,glow=.27)
+    for i,(nome,tinta) in enumerate((('Eburnea','107457'),('San Pietro','ffbd23'),
+                                    ('Sant’Angelo','b51b31'),('Santa Susanna','1b559d'),('Sole','fffaeb'))):
+        c = ARCHI[2*i+1][0]-PASSO/2
+        x,d,t = PONTE.su(c)
+        q = Assi(b,x,d,quota(c)+.12,t)
+        surface(nome,tinta,.85,glow=.16)
+        v, oro, avorio = -LARGO-.14, 'Filato d’oro', 'Avorio'
+        q.tube((-.52,v,0),(.52,v,0),.026,oro)
+        for s in (-1,1):
+            q.tube((s*.38,v,0),(s*.38,-LARGO+.03,0),.019,'Ferro',n=6)
+        for cloth,w,h,y in ((oro,.431,1.32,v),(nome,.396,1.265,v-.009)):
+            q.face([(-w,y,0),(-w,y,-h+.29),(0,y,-h),(w,y,-h+.29),(w,y,0)],cloth)
+        # Small, high-contrast emblems for the phone crop. The two ends of the causeway
+        # turn away from the camera, so keep the charges clear of the side borders.
+        def emblem(points,thread=avorio):
+            q.face([(u,v-.019,z-.56) for u,z in points],thread)
+        if i == 0:                                            # the elephant and ivory tower
+            emblem([(-.29,.05),(-.24,-.21),(-.14,-.21),(-.13,-.1),(.05,-.1),(.09,-.21),
+                    (.17,-.21),(.15,-.045),(.2,0),(.23,-.15),(.31,-.1),(.26,.115),(.14,.16),
+                    (.06,.085),(-.185,.085)])
+            emblem([(-.15,.11),(.036,.11),(.046,.285),(-.16,.285)],oro)
+        elif i == 1:                                          # crossed keys
+            for s in (-1,1):
+                y = v-.022-.017*s
+                q.tube((-.245*s,y,-.79),(.165*s,y,-.4),.037,'Ombra',n=6)
+                q.tube((-.19*s,y,-.75),(-.26*s,y,-.66),.04,'Ombra',n=6)
+                q.tube((.17*s,y+.025,-.4),(.17*s,y-.025,-.4),.1,'Ombra',n=8)
+        elif i == 2:                                          # a winged sword
+            for s in (-1,1):
+                emblem([(s*.048,-.085),(s*.224,.014),(s*.323,.198),(s*.054,.095)],oro)
+            emblem([(-.04,-.24),(.04,-.24),(.035,.214),(0,.324),(-.035,.214)])
+            q.block(0,v-.046,-.71,.29,.021,.048,oro)
+        elif i == 3:                                          # the chain above the lake
+            for z in (-.16,-.025):
+                emblem([(u*.072,z+.048*cos(u*pi*.5)+w) for w,s in ((0,1),(.058,-1))
+                        for u in range(-4*s,5*s,s)])
+            for j in range(-2,3):
+                q.block(.111*j,v-.025-.005*(j%2),-.41,.114,.032,.104-.051*(j%2),oro)
+        else:                                                 # radiant sun
+            emblem([(r*cos(j*pi/10),r*sin(j*pi/10)) for j in range(20)
+                    for r in [(.35,.161)[j%2]]],'San Pietro')
+            q.tube((0,v-.023,-.56),(0,v-.041,-.56),.12,'Sant’Angelo',n=12)
+
+
 acq = city_parts()
 acquedotto(acq)
 for s in (-1,1):
@@ -919,6 +967,7 @@ for s in (-1,1):
 for p in PONTICELLI:
     ponticello(acq,*p)
 scaletta(Lungo(acq,ASSE))
+gonfaloni(acq)
 acq.draw('Acquedotto medievale',0,0,0)
 pavimento()
 
@@ -1356,11 +1405,13 @@ def via_appia():
     filo = [(0.,z)]
     for r in range(rampe):
         for i in range(n):
-            a = v+corsa+(piano if i == n-1 and r < rampe-1 else .02 if i == n-1 else 0.)
+            # The last flag continues into the street behind the city wall.
+            landing = piano if r < rampe-1 else .2
+            a = v+corsa+(landing if i == n-1 else 0.)
             q.face([(-w,v,z),(w,v,z),(w,v,z+alzata),(-w,v,z+alzata)],'Cantaria')
             q.face([(-w,v-.012,z+alzata),(w,v-.012,z+alzata),(w,a,z+alzata),(-w,a,z+alzata)],'Cantonale')
             v, z = a, z+alzata
-        filo += [(v-(piano if r < rampe-1 else .02),z),(v,z)]
+        filo += [(v-landing,z),(v,z)]
     for s in (-1,1):
         u0, u1 = sorted((s*w,s*(w+.2)))
         for (a,h),(e,k) in zip(filo,filo[1:]):

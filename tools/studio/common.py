@@ -5,6 +5,8 @@ build/studio, which git ignores: sheets/ has pictures to look at, reports/ one r
 Blender loads this file too, so nothing that its Python lacks is imported at the top.
 """
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import partial
 import argparse
 import filecmp
@@ -27,11 +29,23 @@ RENDERS = ROOT/'build/mobile'
 PASSES = ROOT/'build/models'
 PREVIEWS = ROOT/'build/previews'
 LIGHTS = 'day', 'evening', 'night', 'dawn', 'dusk'
+_review_folder = ContextVar('review_folder', default=None)
+
+
+@contextmanager
+def review_output(folder):
+    """Keep comparison reports separate without moving the cached phone rasteriser."""
+    token = _review_folder.set(folder)
+    try:
+        yield
+    finally:
+        _review_folder.reset(token)
 
 
 def out(*parts):
     """A file below build/studio. Its folder is made if necessary."""
-    path = STUDIO.joinpath(*parts)
+    folder = _review_folder.get() if parts and parts[0] in ('sheets', 'reports') else None
+    path = (folder or STUDIO).joinpath(*parts)
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 

@@ -41,7 +41,16 @@ for name,tone in (('Bianco','fbf7ec'), ('Verde persiana','4c7159'), ('Bruno pers
                   ('Tenda verde','4d8a68'), ('Tenda rossa','c8604a'), ('Tenda blu','4f7ba3'), ('Tenda gialla','e2b04a'), ('Tenda crema','efe0bf'),
                   ('Fenicottero','f4705f'), ('Fenicottero chiaro','fb9c86'), ('Fenicottero vivo','de2c40'), ('Zampe','d3303c'), ('Penna nera','29262b'), ('Penna bianca','fbf8f0'),
                   ('Zampe rosse','dd5a55'), ('Azzurro','4f8fc0'), ('Blu','2b4f7f'), ('Nero','2b2b2f'), ('Salvia','8aa085'), ('Corda','d8c7a0')):
-    surface(name,tone,.6)
+    mat = surface(name,tone,.6)
+    if name.startswith('Fenicottero') or name == 'Penna bianca':
+        # Soft bounce off the open water. Keep the black tips and legs dark.
+        bs = mat.node_tree.nodes['Principled BSDF']
+        bounce = {'Fenicottero':'ffabb1','Fenicottero chiaro':'ffcede','Fenicottero vivo':'ed647d','Penna bianca':'deebff'}
+        bs.inputs['Emission Color'].default_value = color(bounce[name])
+        for frame,phase in moments:
+            key(bs.inputs['Emission Strength'],'default_value',dict(dawn=.01,day=0.,evening=0.,dusk=.025,night=.066)[phase],frame)
+surface('Lanterna di ottone','ffcf7e',.32,glow=3.9)
+surface('Trattore','257071',.46,.18)
 surface('Ferro','474a4c',.45,.45)
 surface('Cupola','a9b7a8',.5,.1,('8b9b8e',(1.6,1.6,2.2),.006))
 surface('Sale','fdf9f3',.75,texture=('e6dcde',(2.6,2.6,2.6),.02))
@@ -472,7 +481,7 @@ def tetto(q, w, l, z, alza, m, gronda=.07, orlo='Bianco'):
     a, b = w/2+gronda, l/2+gronda
     r = max(.03,a-.92*b)
     q.add([(-a,-b,z),(a,-b,z),(a,b,z),(-a,b,z),(-r,0,z+alza),(r,0,z+alza)],((0,1,5,4),(2,3,4,5),(1,2,5),(3,0,4)),m)
-    q.add([(i*a,j*b,z+k) for k in (-.028,-.001) for i,j in ((-1,-1),(1,-1),(1,1),(-1,1))],((0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(3,2,1,0)),orlo)
+    q.add([(i*a,j*b,z+k) for k in (-.028,0.) for i,j in ((-1,-1),(1,-1),(1,1),(-1,1))],((0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(3,2,1,0)),orlo)
 
 
 def edificio(p, x, d, z, giro, w, l, n, rng, *, h=.4, muro='Intonaco crema', bordo='Bianco', copri='piano', persiana='Verde persiana', rullo=None, balconi=0, lunghi=False, ferro=False,
@@ -782,7 +791,7 @@ def idrovora(q):
     q.tube((-a,0,z+.465),(a,0,z+.465),.028,'Coppi bruni',n=6)
     for u in (-1.1,-.55,.55,1.1):
         arch(q,u,-L/2-.008,.3,.3,.7,.15,c)
-        arch(q,u,-L/2-.015,.33,.23,.62,.115,'honey' if u in (-.55,1.1) else 'smoke')
+        arch(q,u,-L/2-.015,.33,.23,.62,.115,'honey' if u in (-.55,1.1) else 'amber' if u == -1.1 else 'smoke')
         for t in (-.04,.04):
             q.block(u+t,-L/2-.02,.6,.012,.008,.54,c)
         for t in (.5,.68,.83):
@@ -791,6 +800,14 @@ def idrovora(q):
     arch(q,0,-L/2-.008,.02,.46,.9,.23,c)
     arch(q,0,-L/2-.015,.02,.37,.83,.185,'Porta')
     q.block(0,-L/2-.02,.4,.012,.008,.76,'Legno')
+    arch(q,0,-L/2-.03,.67,.35,.17,.17,'amber')
+    for i in range(1,6):
+        a = pi*i/6
+        q.tube((0,-L/2-.04,.67),(.172*cos(a),-L/2-.04,.67+.17*sin(a)),.009,'Legno',n=4)
+    for u in (-1.3,1.3):
+        q.tube((u,-L/2,.98),(u,-.94,1.06),.018,'Ferro',n=6)
+        lathe(q,u,-.94,[(1.01,.063),(1.06,.035),(1.09,.014)],'Trattore',8)
+        lathe(q,u,-.94,[(.92,.032),(.94,.045),(1.007,.046)],'Lanterna di ottone',8)
     for s in (-1,1):
         f = Posto(q,giro=s*pi/2)
         for u in (-.32,.32):
@@ -837,6 +854,29 @@ def vagoncino(q, carico=True):
     for u in (-.14,.14):
         for s in (-1,1):
             q.tube((u,s*.1,.05),(u,s*.075,.05),.05,'Ferro',n=8)
+
+
+def trattore(q):
+    """A narrow-gauge shunter, in profile between the white heaps and their reflections."""
+    q.block(0,0,.14,.85,.38,.08,'Ferro')
+    q.block(0,0,.205,.91,.41,.05,'Tenda rossa')
+    for x in (-.24,.24):
+        for s in (-1,1):
+            q.tube((x,s*.077,.08),(x,s*.135,.08),.08,'Nero',n=10)
+            q.tube((x,s*.134,.08),(x,s*.146,.08),.043,'Tenda rossa',n=8)
+    q.block(-.21,0,.33,.35,.36,.21,'Trattore')
+    q.block(.18,0,.338,.418,.316,.226,'Trattore')
+    for u in (.08,.13,.18,.23,.28):
+        riquadro(q,u,-.16,.276,.019,.13,'Nero')
+    for x in (-.369,-.052):
+        for v in (-.158,.158):
+            q.block(x,v,.586,.032,.045,.308,'Trattore')
+    q.block(-.21,0,.578,.26,.282,.255,'honey')
+    q.block(-.21,0,.734,.45,.444,.045,'Tenda crema')
+    lathe(q,.305,.055,[(.443,.023),(.64,.023),(.66,.033)],'Ferro',6)
+    q.tube((.36,0,.439),(.4,0,.439),.057,'Ferro',n=8)
+    q.tube((.399,0,.439),(.414,0,.439),.046,'Lanterna di ottone',n=8)
+    q.block(-.396,0,.29,.035,.145,.065,'Lanterna di ottone')
 
 
 def mucchio(p, x, d, r, h, seme):
@@ -1285,7 +1325,7 @@ def saline(rng):
     chiusa(Posto(p,3.15,-12.1,.02,.2,.9))
     p.draw('Idrovora delle saline',0,0,0)
     p = city_parts()
-    for x,d,r,h,seme in ((8.25,-9.5,.95,.92,1),(9.9,-10.7,1.15,1.12,2),(10.6,-8.7,.8,.66,3),(8.75,-11.5,.5,.36,4)):
+    for x,d,r,h,seme in ((8.25,-9.5,.95,.92,1),(9.9,-10.6,1.15,1.12,2),(10.6,-8.7,.8,.66,3),(8.62,-11.04,.5,.36,4)):
         mucchio(p,x,d,r,h,seme)
     disegna(p,'Mucchi di sale')
     p = city_parts()
@@ -1296,6 +1336,8 @@ def saline(rng):
         p.block(6.4+.2*i,-11.92,z,.045,.26,.02,'Legno')
     for x,carico in ((7.,True),(7.55,True),(8.1,False)):
         vagoncino(Posto(p,x,-11.92,z+.03),carico)
+        p.tube((x+.21,-11.92,z+.135),(x+.36,-11.92,z+.135),.018,'Ferro',n=5)
+    trattore(Posto(p,8.93,-11.92,z+.03))
     # Planks, a barrow way and stacked timber beside the hall.
     for i in range(3):
         p.block(2.95+.02*i,-9.3,z+.03+.05*i,.24,.9-.1*i,.04,'Legno grigio')
@@ -1583,7 +1625,9 @@ def specchio_del_porto(d):
 
 def porto():
     d = np.append(np.arange(30.,FONDO,1.6),FONDO)
-    us = np.linspace(-26.,-3.6,46)
+    # Continue below the eastern end of the breakwater. The last camera
+    # can see past the open side of the Pisan tower to the harbour below.
+    us = np.linspace(-26.,-2.5,48)
     X = np.array([[lens.at(u,lens.see(0.,q,specchio_del_porto(q))[1],q)[0] for q in d.tolist()] for u in us.tolist()])
     D = np.broadcast_to(d,X.shape)
     Z = np.broadcast_to(np.array([specchio_del_porto(q) for q in d.tolist()]),X.shape)
@@ -1670,7 +1714,9 @@ for x,d in ((-3.1,3.6),(-1.6,6.2),(1.1,5.8),(2.3,3.3),(.9,8.8),(-5.62,3.),(-4.28
     city_lamp(x,d,float(terra(x,d)),.7,'globe',6.)
 for x in (-1.4,.7,2.8,4.9,7.):                                                               # lower terrace
     city_lamp(x,float(piede(x))+.3,float(terrapieno(x)),.6,'globe',5.)
-lamp('Idrovora • lanterna',xyz(5.,-11.3,1.35),3.,.06,'ffbd74')
+for u in (-1.3,1.3):
+    lamp('Idrovora • lanterna',xyz(5.05+u*cos(.16)+.19,-11.08+u*sin(.16),quota(5.05,-9.9)+.9),3.,.075,'ffbe76')
+lamp('Trattore • faro',xyz(9.68,-12.,quota(7.,-12.)+.46),1.65,.09,'ffcf92')
 lamp('Saint Remy • arco',xyz(-4.95,11.2,2.1),7.,.08,'ffbd74')
 
 for ob in bpy.data.objects:                                                                  # the panes shine in the water, not the bulbs behind them

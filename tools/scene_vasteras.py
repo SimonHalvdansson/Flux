@@ -523,6 +523,10 @@ def panncentral(q):
             står(q,u+a,v-.3-.1*(i%2),z+.02,dice.choice(KLÄDER),.34)
 
 
+for lack,ljus,ton in (('Lack turkos','37ebe9','268e98'),('Lack gul','ffb544','efbc3c'),('Lack röd','ff4233','b8352a')):
+    glöd('Bad • '+lack,ljus,ton,day=0.,evening=.044,dusk=.24,night=.34,dawn=.095)
+
+
 def badhuset(q):
     """The water park: a brick hall and a tower from which coloured slides wind down outside the walls."""
     w, l, h = 4.,4.2,3.3
@@ -545,12 +549,12 @@ def badhuset(q):
     def snurra(m, start, mitt, r, z0, z1, varv, a0, slut, pelare=()):
         a1 = a0+tau*varv
         way = list(start)+[(mitt[0]+r*cos(a),mitt[1]+r*sin(a),z0+(z1-z0)*(a-a0)/(a1-a0)) for a in np.linspace(a0,a1,round(abs(varv)*26)+1)]+list(slut)
-        slang(q,way,.19,m,12)
+        slang(q,way,.19,'Bad • '+m,12)
         for x,d,z in pelare:
             q.vertical(x,d,0.,z,.035,'Stål',n=6)
     snurra('Lack gul',[(-.9,-.1,4.95),(-.93,-.6,4.9),(-1.,-1.1,4.78),(-1.1,-1.7,4.6),(-1.19,-2.15,4.44),(-1.21,-2.6,4.3)],(-.55,-3.),.66,4.2,1.25,-1.75,pi*.86,[(.1,-2.3,1.1),(.1,-1.9,1.08)],((-.55,-3.,4.1),(.2,-3.3,2.6)))
     snurra('Lack turkos',[(-1.4,.9,4.8),(-1.8,.88,4.66),(-2.2,.82,4.45),(-2.45,.74,4.26)],(-2.72,.05),.62,4.1,1.3,1.5,pi*.4,[(-2.3,-.7,1.1),(-1.9,-.72,1.08)],((-2.72,.05,3.9),))
-    slang(q,[(-.1,.2,4.6),(.25,-.3,4.52),(.6,-.9,4.38),(.9,-1.5,4.18),(1.1,-2.1,3.96),(1.15,-2.42,3.82)]+[(1.15+.42*sin(2.1*t),-2.54-.12*(1-cos(2.1*t)),3.72-.62*t) for t in np.linspace(0.,4.,49)],.17,'Lack röd',12)
+    slang(q,[(-.1,.2,4.6),(.25,-.3,4.52),(.6,-.9,4.38),(.9,-1.5,4.18),(1.1,-2.1,3.96),(1.15,-2.42,3.82)]+[(1.15+.42*sin(2.1*t),-2.54-.12*(1-cos(2.1*t)),3.72-.62*t) for t in np.linspace(0.,4.,49)],.17,'Bad • Lack röd',12)
     for x,z in ((1.15,2.9),(1.5,1.6)):
         q.vertical(x,-2.62,0.,z,.035,'Stål',n=6)
 
@@ -782,6 +786,15 @@ def hus(q, u0, u1, b, z, h, n, m='Lack vit', glas=('Fönster','cool','Fönster',
             yta(f,(i-1.5)*.3*b+.02,(i-.5)*.3*b-.02,.32*h,.8*h,-.012,'cool')
 
 
+def krans(q, x, d, z, r):
+    """Birch wreath with a few white, blue and golden flowers."""
+    slang(q,[(x+r*cos(tau*i/16),d,z+r*sin(tau*i/16)) for i in range(17)],.19*r,'3c823d',6)
+    for i in range(11):
+        t = tau*i/11
+        u, h = x+r*cos(t), z+r*sin(t)
+        q.tube((u,d-.09*r,h),(u,d-.28*r,h),.146*r,('Lykta','f9ae48','7292df')[i%3],n=5)
+
+
 def ångare(q, L=7.4, B=1.8):
     """The white steamer: a slender hull, a varnished upper house, an awning and a tall buff funnel."""
     h = skrov(q,L,B,(.6,.55,.86),'Lack vit','Lack marin','Teak',.5,'Lack röd')
@@ -814,6 +827,20 @@ def ångare(q, L=7.4, B=1.8):
         q.vertical(u*L,0,.7,t,.032,'Mahogny',.015,n=6)
     for a,b in (((.385*L,0,2.8),(.5*L,0,.9)),((.385*L,0,2.8),(-.01*L,0,2.6)),((-.01*L,0,2.6),(-.43*L,0,2.42)),((-.43*L,0,2.42),(-.49*L,0,.62))):
         q.tube(a,b,.0055,'Järn',n=3)
+    # Dress the stays between masts and funnel for a Midsummer excursion.
+    for u,z in ((.385,2.8),(-.43,2.42)):
+        for j in range(1,10):
+            x, h = L*(-.01+(u+.01)*j/10), 2.6+(z-2.6)*j/10
+            m = ('Flagg blå','Flagg gul','Lack vit','Lack röd')[(j+(u>0))%4]
+            q.face([(x-.103,0,h-.103*(z-2.6)/(L*(u+.01))),(x+.063,-.038,h-.267),
+                    (x+.103,0,h+.103*(z-2.6)/(L*(u+.01)))],m)
+            q.vertical(x-.103,0,h-.038,h+.035,.034,'Lykta',n=6)
+    for u in (-.43,.385):
+        lampor.append((q.plats(L*u,-.28,1.57),8.))
+    for i in range(14):
+        x = (-.395+.052*i)*L
+        q.vertical(x,-.445*B,1.369,1.452,.033,'Lykta',n=5)
+    krans(q,-.013*L,-.477*B,1.19,.18)
     for u,v,z in ((.36,.24,.6),(.33,-.3,.6),(.31,.1,.6),(-.42,.3,.55),(-.44,-.2,.55),(-.3,-.62,1.03),(-.24,-.6,1.03),(-.35,.4,1.03),(-.17,-.66,1.03),(.24,-.5,1.03),(.27,.4,1.03),(.22,.1,1.03),(-.31,-.1,1.03)):
         står(q,u*L,v,z,dice.choice(KLÄDER),.36)
 
@@ -1332,6 +1359,23 @@ for s in (-1,1):
 hus_ = Del(q,.3,.55,.28)
 stuga(hus_,2.8,2.,1.25,.95,(('f',-.88),('d',0.),('f',.88)),.06,.05)
 ring(hus_,1.32,-1.05,.66,.12)
+# A miniature midsommarstång opposite the flagpole, with twin birch rings.
+q.vertical(2.11,-.55,.275,2.65,.055,'386f39',.042,n=6)
+q.tube((1.434,-.55,2.221),(2.786,-.55,2.221),.062,'44803a',n=6)
+for s in (-1,1):
+    x = 2.11+s*.458
+    q.vertical(x,-.55,2.039,2.21,.018,'Lack gul',n=5)
+    krans(q,x,-.55,1.835,.223)
+    for i,m in enumerate(('Flagg blå','Flagg gul')):
+        a = 2.11+s*(.643-.067*i)
+        q.face([(a-.032,-.55,2.2),(a+.069,-.58,1.771-.169*i),
+                (a+.134,-.58,1.789-.169*i),(a+.032,-.55,2.2)],m)
+    hus_.block(.879*s,-1.092,.461,.63,.15,.121,'Vit')
+    for i in range(6):
+        u = .879*s+(i-2.5)*.091
+        lathe(hus_,u,-1.112,[(.511,.056),(.578,.052),(.609,.02)],
+              ('cf3842','f9b743','fff7e4')[i%3],6)
+lampor.append((q.plats(1.919,-.91,2.18),3.))
 räcke(p,[q.plats(u,v,.28) for u,v in ((-2.4,-.7),(-2.4,.2),(-2.4,1.1),(-2.4,1.88),(-1.4,1.88),(-.2,1.88),(1.,1.88),(2.4,1.88),(2.4,.9),(2.4,-.1),(2.4,-1.))],.36,'Vit',1,.014)
 bord(q,-1.55,-1.05,.28,.2,2)
 parasoll(q,-1.55,-1.05,.28,'Duk gul',.5,.84)

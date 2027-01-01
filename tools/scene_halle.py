@@ -214,14 +214,14 @@ def bewachsen(name, tone, shade, moos, gras, von=.93, bis=1.12, ufer=None, bump=
         out = g.blend(share,out,turf)
         out = g.blend(g.node('MapRange',z,-.42,-.12,1.,0.).outputs[0],out,color(ufer))
     else:
-        fleck = g.node('MapRange',g.noise(.55,2.,(1.,1.,.6)),.42,.62,0.,.6).outputs[0]
-        out = g.blend(fleck,out,color('a08a80'))                       # weathered grey over the red
-        out = g.blend(g.math('MULTIPLY',g.node('Attribute',attribute_name='Kluft').outputs['Fac'],.8),out,color('452b28'))
+        fleck = g.node('MapRange',g.noise(.84,3.,(1.,1.,.8)),.42,.62,0.,.72).outputs[0]
+        out = g.blend(fleck,out,color('877c70'))                       # weathered grey over the red
+        out = g.blend(g.math('MULTIPLY',g.node('Attribute',attribute_name='Kluft').outputs['Fac'],.92),out,color('3e2926'))
         out = g.blend(share,out,turf)
     g.set(g.bs.inputs['Base Color'],out)
 
 
-bewachsen('Porphyr','a2745d','6f4a3e','4a5a30','7f9548')
+bewachsen('Porphyr','945e4a','553a38','394724','738238',.79,1.08,bump=.124,scale=(3.,3.,5.3))
 bewachsen('Saalewiese','8c9a5c','6a7a40','668239','93ac55',.4,.9,'b9a37c',.02,(1.1,1.1,1.1))
 
 
@@ -287,8 +287,12 @@ group('10  •  Gelände und Saale')
 X, D = np.meshgrid(np.arange(-34.,34.01,.5),np.concatenate((np.arange(-76.,-57.9,.9),np.arange(-57.5,20.6,.5))),indexing='ij')
 Z = boden(X,D)
 breit = np.vectorize(lens.reach)(D)+4.
-decke('Continuous park',X,D,Z,(ecken(Z) > -1.1)&(ecken(np.abs(X)-breit,np.minimum) < 0.)&((ecken(D) < NEAR+1.)|(ecken(X) > 1.)),'Saalewiese')
+# Slip the far bank beneath the irregular edge of the Altstadt. A half-cell
+# overlap leaves daylight along the tramway when the terrain is simplified.
+Z -= .12*glatt((D-NEAR-1.75)/1.25)*(X < 1.)
+decke('Continuous park',X,D,Z,(ecken(Z) > -1.1)&(ecken(np.abs(X)-breit,np.minimum) < 0.)&((ecken(D) <= NEAR+3.)|(ecken(X) > 1.)),'Saalewiese')
 vorsprung = []                                        # places on the ledges where a shrub can root
+efeu = []
 
 
 def klippe(rand, oben, steil=lambda p, q: .9, seed=3, takt=.17):
@@ -330,6 +334,13 @@ def klippe(rand, oben, steil=lambda p, q: .9, seed=3, takt=.17):
             vs.append(xyz(x+p*aus+e[0],d+q*aus+e[1],lerp(oben-.02,fuss,t)+e[2]))
             if j in (reihen*3//10,reihen*6//10) and bauch[i,j] > .02 and i%4 == 0 and q*aus < .4:
                 vorsprung.append((x+p*aus,d+q*aus,lerp(oben,fuss,t)))
+        # Use the actual joints in the river-facing cliff. Follow each
+        # shelf outwards as the ivy hangs down from the lip of the crag.
+        if seed==3 and q < .4 and i%2==0 and sin(i*.19)+.73*cos(i*.49)+.43*sin(i*.88) > -.19:
+            start = 0 if i%10 else reihen//3
+            length = 3+round(3.73*(1+sin(i*.317))+.96*cos(i*.97))
+            sprigs = [vs[i*reihen+j]+xyz(p,q,0)*.079 for j in range(start,min(start+length,reihen-2))]
+            efeu.append((x,d,oben,sprigs))
     ob = mesh('Castle hill',vs,[(i*reihen+j+1,(i+1)%n*reihen+j+1,(i+1)%n*reihen+j,i*reihen+j) for i in range(n) for j in range(reihen-1)],'Porphyr')
     ob.data.attributes.new(name='Kluft',type='FLOAT',domain='POINT').data.foreach_set('value',np.clip(fest*kluft,0.,1.).astype(np.float32).ravel())
     mx, md = sum(x for x,_ in ps)/n, sum(d for _,d in ps)/n
@@ -595,10 +606,13 @@ for k in range(4):
     for i in range(int((HOF+TH-1.3)/.26)):           # quoins
         for t in (-1,1):
             f.block(t*(TW/2-(.13 if i%2 else .09)),-TW/2-.006,1.36+.26*i,(.26 if i%2 else .18),.03,.2,'Sandstein')
-    for u in (-.45,.45):
-        glasfeld(f,u,-TW/2,HOF+2.95,.34,.52,('amber','honey')[u > 0])
-    glasfeld(f,.1,-TW/2,HOF+1.78,.34,.56,'smoke')
-    glasfeld(f,-.2 if k else .32,-TW/2,HOF+.55,.26,.5,'curtain')
+    for u,z,w,h,glas in ((-.45,2.95,.374,.55,'amber'),(.45,2.95,.374,.55,'honey'),
+                         (.1,1.78,.34,.56,'smoke'),(-.2 if k else .32,.55,.26,.5,'curtain')):
+        glasfeld(f,u,-TW/2,HOF+z,w,h,glas,'Holz')
+        f.block(u,-TW/2-.05,HOF+z-.03,w+.2,.158,.069,'Sandstein')
+        f.block(u,-TW/2-.033,HOF+z+h+.061,w+.18,.087,.086,'Sandstein')
+        for s in (-1,1):
+            f.block(u+s*(w/2+.058),-TW/2-.037,HOF+z+h/2,.066,.091,h+.02,'Sandstein')
 zelt(q,0,0,HOF+TH+.02,TW,DH,'Dachziegel',ueber=.17,first=.05,knick=.12)
 for k in range(4):
     f = Plot(q,0,0,0,k*pi/2)
@@ -1008,12 +1022,23 @@ def strassenbahn(p, x, d, z, turn, wagen=3):
         u = (i-(wagen-1)/2)*1.12
         q.block(u,0,.15,1.07,.44,.2,'Tram rot')
         q.block(u,0,.36,1.07,.43,.24,'smoke')
-        q.block(u,0,.36,1.075,.3,.2,'honey')
+        q.block(u,0,.36,1.075,.3,.2,'smoke')
         q.block(u,0,.52,1.07,.44,.1,'Tram weiß')
         q.block(u,0,.59,.7,.3,.06,'Zink')
         for a in (-.36,-.12,.12,.36):
             for s in (-1,1):
                 q.block(u+a,s*.212,.36,.045,.02,.24,'Tram weiß')
+        for s in (-1,1):
+            for k in range(3):
+                if (i+k)%4:
+                    q.block(u+.24*(k-1),s*.216,.37,.181,.009,.159,'honey')
+            q.block(u-.433,s*.221,.237,.105,.014,.354,'Eisen')
+            q.block(u-.433,s*.231,.263,.074,.012,.285,'smoke')
+        if i==0 or i==wagen-1:
+            nose = u+(.549 if i else -.549)
+            for s in (-1,1):
+                q.block(nose,s*.14,.183,.036,.069,.059,'honey' if i else 'Tram rot')
+            q.block(nose,0,.476,.038,.234,.054,'Eisen')
         q.block(u,0,.05,.6,.36,.09,'Eisen')
         if i < wagen-1:
             q.block(u+.56,0,.33,.07,.38,.38,'Eisen')
@@ -1022,7 +1047,7 @@ def strassenbahn(p, x, d, z, turn, wagen=3):
 
 
 b = city_parts()
-strassenbahn(b,*bruecke(-.5,-.39),FAHRBAHN+.04,QUER)
+strassenbahn(b,*bruecke(-.5,-.39),FAHRBAHN+.04,QUER,wagen=4)
 x, d, h = WESTEN.at(8.4,.39)
 strassenbahn(b,x,d,hoehe(x,d)+.04,h)
 b.draw('Straßenbahn',0,0,0)
@@ -1527,6 +1552,19 @@ for rand,oben in FELSEN[1:]:                                 # and along the upp
         for t in (.2,.55,.85):
             if wuchs.random() < .6:
                 busch(lerp(a,u,t),lerp(b_,v,t),wuchs.uniform(.36,.62),oben-.04,wuchs.choice((LINDE,AHORN,EICHE)))
+# Castle garden. A copper beech and limes break up the hard line
+# between the roof of the art school and the tops of the ruined walls.
+state = wuchs.getstate()
+for u,v,h,ton in ((-2.,.46,2.21,BLUTBUCHE),(.69,1.71,2.18,LINDE),(4.69,-.53,1.82,EICHE)):
+    baum(*burg(u,v),h,ton,1.32,24,12,HOF)
+for x,d,z,sprigs in efeu:
+    span = TreeSpan(x,d,z,kronen)
+    ton = wuchs.choice((FICHTE,EICHE,LINDE))
+    for i,point in enumerate(sprigs):
+        r = wuchs.uniform(.206,.344)*(1-.57*i/len(sprigs))
+        tuff(point,r,.923*r,ton,9,.96)
+    span.finish()
+wuchs.setstate(state)
 pflanzen()
 for m in steps(-24.,-4.,1.):                                 # a hedge between the walk and the park
     if abs(m+9.6) > .9 and abs(m+19.) > .7:
@@ -1544,6 +1582,7 @@ for x,d,l,w,k,n,ton in ((-13.6,-13.2,2.6,1.,.9,150,(ROSA,WEISS)),(-15.6,-13.9,2.
                         (.9,-27.6,4.,1.3,1.5,190,(WEISS,GELB)),(1.4,-35.,4.6,1.4,1.5,200,(MOHN,WEISS)),(1.,-41.,4.,1.3,1.5,180,(GELB,WEISS)),(2.6,-21.6,2.6,1.,1.1,120,(WEISS,BLAU)),
                         (8.2,-60.4,3.4,1.2,-.3,150,(MOHN,WEISS)),(15.,-61.4,2.8,1.2,.4,130,(GELB,WEISS)),(.5,-55.2,3.,.9,1.5,120,(WEISS,BLAU))):
     beet(x,d,l,w,k,n,ton)
+hecke([(-22.,15.4),(-17.,15.9),(-11.,15.5)],.52,AHORN)   # lower edge of the water tower gardens
 pflanzen()
 
 # --- People and lamps ------------------------------------------------------------------------------------------------------
@@ -1690,6 +1729,8 @@ for (m,t),(u,v,z),watt in (((4.6,.2),(-3.8,-2.8,4.4),52.),((8.,.15),(-.6,-3.2,4.
 strahler('Burg • Strahler',(*burg(-7.6,-3.4),1.6),(*burg(-4.6,1.),6.2),90.)
 strahler('Burg • Strahler',(*burg(-2.4,-1.6),HOF+.3),(*burg(-4.1,1.),7.4),40.)
 strahler('Burg • Strahler',(*burg(1.4,.4),HOF+.2),(*burg(1.4,-3.),HOF+1.4),34.)
+strahler('Burg • Fenster',(*burg(.1,-4.35),HOF+.13),(*burg(1.21,-3.),HOF+1.34),11.,.44,'ffcd93')
+strahler('Burg • Tor',(*burg(-4.67,-1.54),HOF+.23),(*burg(-4.59,.41),HOF+2.71),17.,.33,'ffdaae')
 strahler('Burg • Strahler',(*burg(-8.6,9.),1.6),(*burg(-5.,10.4),3.6),60.)
 strahler('Petrus • Strahler',(*kirche(-2.,-3.2),3.2),(*kirche(-.6,-1.7),5.4),42.)
 strahler('Petrus • Strahler',(*kirche(2.5,.2),3.2),(*kirche(1.,1.6),6.),42.)
@@ -1854,4 +1895,5 @@ for u,h,dampf in ((10.1,1.25,1.9),(10.95,1.25,2.2)):          # the power statio
 bd.put(bd.chimney(1.9,bands=None),'Schkopau • Schornstein',*rand.crest(11.7)[:2],rand.crest(11.7)[2]-.2,haze=.3,paint=True)
 los = Random(22)
 for k,(u,h) in enumerate(((-19.4,1.5),(-18.,1.7),(-16.8,1.4),(-8.4,1.6),(-7.2,1.4),(-1.6,1.5),(-.3,1.7),(1.,1.4),(11.2,1.5),(12.4,1.7),(18.6,1.5),(19.8,1.7))):
-    bd.put(bd.turbine(1.5*h,angle=los.uniform(0,2)),f'Ebene • Windrad {k}',*rand.crest(u),haze=.2,paint=True)
+    x,d,z = rand.crest(u)
+    bd.put(bd.turbine(1.5*h,angle=los.uniform(0,2)),f'Ebene • Windrad {k}',x,d,z-.3,haze=.17,paint=True)

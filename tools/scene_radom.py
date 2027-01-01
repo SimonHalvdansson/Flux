@@ -121,7 +121,12 @@ za_mlynem = lens.recede(STOK,0.,MIASTO,.467)
 TABLICA = np.arange(-90.,MIASTO+4.,.5)
 WYSOKO = np.array([za_mlynem(d) for d in TABLICA])
 # The smaller mills: place, bearing, scale, angle of the sails, walls, roof, height of the knoll.
-KOZLAKI = ((9.55,25.4,-150.,.3,40.,'Deski szare','Gont',1.1), (-8.3,24.6,24.,.3,31.,'Deski ciemne','Gont ciemny',.8), (15.1,25.4,-62.,.32,38.,'Deski rude','Gont',.9), (-21.4,26.,-24.,.33,20.,'Deski szare','Gont',.6))
+# Turn the two mills flanking the knoll inwards. Even the outer sail
+# tips should clear the phone edge with the standard crop.
+KOZLAKI = ((7.94,25.4,-29.,.285,36.,'Deski szare','Gont',1.1),
+           (-7.93,24.6,24.,.3,31.,'Deski ciemne','Gont ciemny',.8),
+           (15.1,25.4,-62.,.32,38.,'Deski rude','Gont',.9),
+           (-21.4,26.,-24.,.33,20.,'Deski szare','Gont',.6))
 WZGORKI = ((*KOPIEC,3.3,1.), *((x,d,2.1,h) for x,d,*_,h in KOZLAKI), (17.2,1.4,3.1,1.7))        # knolls, the last one is the mill dam
 
 
@@ -183,6 +188,7 @@ deski('Bale białe','dcd6c8','f8f4ea',.25*K,leza=True,fuga='c4beb0',spoina=.12,o
 deski('Bale niebieskie','9fbccb','c6dbe2',.25*K,leza=True,fuga='8aa7b6',spoina=.12,okraglo=.16)
 for name,tone,shade in (
         ('Śmigi','5b3f2c','3a281b'), ('Śmiga','4b3323','30211a'), ('Belki','6b4c34','45301f'), ('Drewno','8a6442','5f432b'), ('Drewno szare','8f867a','655d53'), ('Drewno jasne','c39d6c','96744b'),
+        ('Zapierzenie','e1be89','b18552'), ('Zapierzenie jasne','f0d3a1','c7955f'),
         ('Tynk biały','f7f2e6','dfd8c8'), ('Tynk cokół','cfc6b4','a89f8d'), ('Kamień polny','a59c8f','746c62'), ('Rama biała','fbf8f0','e4dfd2'), ('Okiennice zielone','4f7d5c','355a41'),
         ('Okiennice niebieskie','4f7fa8','365d80'), ('Okiennice czerwone','a8453a','7a3029'), ('Drzwi','7a4f33','52341f'), ('Cegła','a9583f','7d3e2d'), ('Kora','6d5744','46372a'),
         ('Kora sosny','a8683f','6f432a'), ('Kora brzozy','eae5d9','8d877c'), ('Słoma','c9a466','96753f'), ('Słoma ciemna','8d7750','62512f'), ('Snopy','e2bd6c','b48b43'), ('Glina','b9744c','8a5236')):
@@ -660,11 +666,11 @@ KLOSY.flush('Ground cover • kłosy')
 group('12  •  Wiatraki')
 
 
-def smigi(q, kat, v, w, R=7.4, pochyl=.09, krok=.44):
+def smigi(q, kat, v, w, R=7.4, pochyl=.09, krok=.44, boarded=False):
     """Four lattice sails. Their plane leans back a little, as the windshaft rises towards the front."""
-    def na(r_, s):
+    def na(r_, s, thickness=0.):
         u, z = r_*cos(a)-s*sin(a), r_*sin(a)+s*cos(a)
-        return u, v+pochyl*z, w+z
+        return u, v+pochyl*z+thickness, w+z
     for i in range(4):
         a = kat+i*pi/2
         belka(q,na(-.3,0),na(R,0),.27,.2,'Śmiga',.6)
@@ -674,8 +680,24 @@ def smigi(q, kat, v, w, R=7.4, pochyl=.09, krok=.44):
             belka(q,na(r_,-.34),na(r_,1.46),.085,.06,'Śmigi')
         for s in (-.34,.5,.98,1.46):
             belka(q,na(1.6,s),na(R-.08,s),.085,.07,'Śmigi')
+        if boarded:
+            # Shutters on the working mill only. The outer three bays
+            # are open, so sky and roof show through the lattice tips.
+            for j in range(n-3):
+                r = 1.65+j*(R-.12-1.65)/n
+                edge = 1.42 if j < n-6 else .94
+                for k in range(2):
+                    foot = r+(k+.05)*(R-.12-1.65)/(2*n)
+                    head = foot+.45*(R-.12-1.65)/n
+                    q.face([na(foot,.1,.053),na(head,.1,.053),
+                            na(head,edge,.095),na(foot,edge,.095)],
+                           'Zapierzenie jasne' if (j+k)%3 else 'Zapierzenie')
+            for station in (.74,1.52,4.36):
+                belka(q,na(station-.06,0),na(station+.06,0),.31-station*.013,.23,'Żelazo')
     belka(q,(0,v+1.7,w-.12),(0,v-.42,w+.07),.62,.62,'Śmiga')
     belka(q,(0,v-.4,w+.07),(0,v-.52,w+.08),.44,.44,'Żelazo')
+    if boarded:
+        q.tube((0,v-.54,w+.08),(0,v-.64,w+.08),.17,'Drewno jasne',n=10)
 
 
 def dach_naczolkowy(q, w, l, ze, zr, zh, hip, m, sciana, zw, *, over=.42, front=.4, t=.18):
@@ -721,12 +743,17 @@ def wiatrak(x, d, turn, k, kat, sciana, dach='Gont', *, bogato=False):
     for f in (prawa,lewa):
         if f.widac():
             for u,h in ((-1.5,3.3),(1.2,5.6),(-1.1,7.9)):
-                okno(f,u,h,.6,.72,rama='Drewno szare')
+                if bogato:
+                    okno(f,u,h,.72,.86,okiennice='Drzwi',rama='Drewno jasne')
+                    f.block(u,-.114,h-.126,1.38,.25,.099,'Belki')
+                    f.block(u,-.112,h+1.,1.34,.22,.094,'Belki')
+                else:
+                    okno(f,u,h,.6,.72,rama='Drewno szare')
     if przod.widac():
         okno(przod,-1.6,3.4,.6,.7,rama='Drewno szare')
         okno(przod,1.5,5.7,.55,.65,rama='Drewno szare')
         przod.block(0,-.06,8.8,1.5,.14,1.7,'Belki')
-    smigi(q,kat,-l/2-1.15,8.75)
+    smigi(q,kat,-l/2-1.15,8.75,boarded=bogato)
     # The back: a landing with its roof, the stair, the tail beam and the hoist above.
     v0 = l/2
     q.block(1.1,v0+.65,z0+.1,2.6,1.4,.16,'Drewno')
@@ -756,7 +783,7 @@ def wiatrak(x, d, turn, k, kat, sciana, dach='Gont', *, bogato=False):
     return q
 
 
-DUZY = wiatrak(*KOPIEC,radians(-33.),M,radians(28.),'Deski młyna','Gont młyna')
+DUZY = wiatrak(*KOPIEC,radians(-33.),M,radians(28.),'Deski młyna','Gont młyna',bogato=True)
 for x,d,turn,k,kat,sciana,dach,_ in KOZLAKI:
     wiatrak(x,d,radians(turn),k,radians(kat),sciana,dach)
 
@@ -2007,7 +2034,7 @@ def fabryka(naw=5):
 
 
 town = bd.City('Radom',642,near=MIASTO,far=98.,top=.4185,level=ziemia(0.,MIASTO)-.05,turn=.24,shrink=.5,cell=(6.8,5.6),storey=.33,pitch=.28,street=.42,haze=(.1,.42),paint=76.)
-KAT, WAC, RAT, PAL = town.spot(6.6,.4365), town.spot(-5.15,.4385), town.spot(-4.2,.4315), town.spot(3.5,.4365)
+KAT, WAC, RAT, PAL = town.spot(4.47,.4365), town.spot(-5.15,.4385), town.spot(-4.2,.4315), town.spot(2.52,.4365)
 town.put(katedra(),*KAT,-.68,name='Katedra',flood=.42,scale=.074)
 town.put(palac(),*PAL,.12,name='Pałac Corazziego',flood=.42,scale=.058)
 town.put(swiety_waclaw(),*WAC,-.72,name='Święty Wacław',flood=.4,scale=.074)

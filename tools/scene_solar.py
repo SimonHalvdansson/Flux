@@ -2,13 +2,13 @@
 
 from math import atan, degrees, hypot, radians, sqrt
 from random import Random
-from country_homes import Frame, finish
-from hillside import aim_camera, color, key, moments, palettes, sunset
+from country_homes import Frame, broadleaf, finish
+from hillside import aim_camera, color, foliage, key, moments, palettes, sunset
 
-# Look down on a level polder. The higher, distant eye separates the panel
-# rows and lets both cameras show the arrays around the storage yard.
+# Keep the rows separate, with the batteries at the centre and the two
+# fields meeting at the canal just below them.
 portrait = 'wide' not in args
-distance, elevation, centre_x = (417.,25.5,1.8) if portrait else (372.,26.,7.16)
+distance, elevation, centre_x = (361.,25.5,1.8) if portrait else (342.,26.,6.25)
 centre_z = 4.05 if portrait else 1.92
 angle = radians(elevation)
 eye = xyz(centre_x,-distance*cos(angle),centre_z+distance*sin(angle))
@@ -42,7 +42,7 @@ grass = next(n.color_ramp for n in pasture.node_tree.nodes if n.type=='VALTORGB'
 grass.elements.new(.501).color = color('6d7d2e')
 surface('Aggregate', 'beb5a8', texture=('756e6b', (11,11,10), .022))
 surface('Wheel tracks', 'baae9d', texture=('746d65', (8,8,10), .013))
-surface('Mint', '4cd6ac', .35, .24)
+surface('Mint', '00b791', .35, .24)
 surface('Signal', '82ffd4', glow=1.45)
 surface('Hardware', '5a6c74', .41, .38)
 surface('Fin', 'a4afb0', .33, .27)
@@ -51,7 +51,7 @@ surface('Service lane', 'ada495', .65, texture=('837d77', (5,7,2), .009))
 surface('Inverter', '597578', .36, .23, ('465860', (3,3,7), .012))
 surface('Enclosure', 'faf6e8', .32, .079)
 surface('Warning', 'edb24d')
-surface('Drain', '899bab', .12, .58, ('345f70', (1,4,1), .007))
+surface('Drain', '6ca69e', .14, .42, ('235e69', (1,5,1), .019))
 details = Batch([])
 
 
@@ -145,7 +145,7 @@ rng.getrandbits(32*55641)     # As many draws as the earlier hedges, which leave
 land = Random(735)
 bd.air(dawn='c79db0',day='a8c3e2',evening='b7a0b6',dusk='7d6790',night='2a3766')
 lens, eye_height, level = bd.Lens(), 36., 2.31
-horizon, sunrise = (.375,1.6) if portrait else (.349,5.9)
+horizon, sunrise = (.37,2.29) if portrait else (.343,6.47)
 sc.objects['Sun and sky'].location += xyz(0,sin(angle),cos(angle))*sunrise
 mist, low_sky = (18.,.0,106.,.5), .12
 vanish, fields_turn = 2.6, .62
@@ -606,6 +606,13 @@ def battery(x, y):
         rib(x+side*1.551,y,1.675,.054,1.16,.04,'Lid')
     for k in range(4):
         rib(x-1.131+.754*k,y,1.662,.733,1.083,.026,'Lid')
+    # Cooling fans and a painted service end, legible from the higher eye.
+    for side in (-1,1):
+        p = plot(x+1.118,y+.279*side,1.675)
+        rod(p,p+up*.036,.219,'Fin',n=10)
+        rod(p+up*.036,p+up*.048,.173,'Hardware',n=10)
+        rod(p+up*.048,p+up*.061,.059,'Galvanized',n=6)
+    rib(x-1.49,y,1.682,.156,1.094,.025,'Mint')
     for k in range(3):
         end = x-1.495+k*.672
         rib(end+.323,y-.642,.93,.624,.05,1.154,'Lid')
@@ -720,13 +727,17 @@ for x in (-7.21,2.94,12.1):
 
 # A high-roof maintenance van gives the aisle a familiar scale.
 def service_van(x, y):
-    block(x,y,.452,.885,2.05,.427,'Enclosure',.073)
-    block(x,y+.392,.847,.873,1.267,.574,'Enclosure',.058)
+    block(x,y,.452,.885,2.05,.427,'Warning',.073)
+    block(x,y+.392,.847,.873,1.267,.574,'Warning',.058)
     block(x,y-.508,.853,.849,.641,.411,'Blue glass',.067)
     block(x,y-.482,1.06,.864,.622,.111,'Lid',.044)
     rib(x,y-.995,.391,.886,.106,.12,'Slate')
     rib(x,y-1.032,.539,.421,.02,.106,'Hardware')
-    rib(x,y+.384,1.124,.558,1.23,.03,'Enclosure')
+    rib(x,y+.384,1.124,.558,1.23,.03,'Lid')
+    for rail in (-.19,.19):
+        rib(x+rail,y+.18,1.176,.055,1.89,.068,'Hardware')
+    for step in range(7):
+        rib(x,y-.62+.25*step,1.212,.433,.049,.048,'Enclosure')
     for side in (-1,1):
         offset = x+.436*side
         for axle in (y-.674,y+.697):
@@ -901,11 +912,19 @@ for j in range(18 if portrait else 21):
         right = x+width*.5
         table(left,right,y)
 
-# The gate road continues over a box culvert into the lower fields.
-# A single maintenance aisle breaks the rows, leaving both banks readable.
+# A strip of dehesa follows an old wall through the lower field. End each
+# table at a whole bay on either side of the trees and grazing land.
+def meadow(y):
+    t = -y-19
+    middle = 22.6+.59*t+4.35*sin(t*.14+.22)
+    half = 4.93+1.43*cos(.31*t-2.27)+.54*sin(t*.19)
+    return middle,half
+
+
 rows = 38 if portrait else 31
 for j in range(rows):
     y = -19.4 - j*2.96
+    middle,half = meadow(y)
     for side in (-1,1):
         for k in range(10):
             # Leave a grass headland for grazing and maintenance vehicles
@@ -913,7 +932,12 @@ for j in range(rows):
             if side == -1 and j == k == 0:
                 continue
             x = track + side*(5.79+k*9.55)
-            table(x-4.565,x+4.565,y)
+            left,right = x-4.565,x+4.565
+            for a,b in ((left,min(right,middle-half)),(max(left,middle+half),right)):
+                bays = int((b-a+.01)/.38)
+                if bays >= 7:
+                    start = a if a == left else b-bays*.38
+                    table(start,start+bays*.38,y)
 
 # Distant arrays recede toward the flat agricultural horizon.
 veiled(surface('Remote cells','344872',.34,.42))
@@ -982,6 +1006,12 @@ for s in (-1,1):
     for y in (-17.81,-14):
         block(track+s*.79,y,.369,.088,.088,.42,'Hardware')
         block(track+s*.79,y,.51,.092,.092,.084,'Warning')
+    for h in (.309,.515):
+        block(track+s*.79,-15.905,h,.054,3.81,.044,'Warning')
+    for y in (-16.86,-15.91,-14.95):
+        block(track+s*.79,y,.36,.058,.06,.339,'Galvanized')
+    block(track+s*.785,-17.83,.594,.145,.145,.077,'Amber')
+    lamp('Culvert light',plot(track+s*.786,-17.84,.67),3.1,.17,'ffcc8c')
     # Rack-side junction cabinets, accessible from the gravel lane.
     for y in (-21,-32.84,-44.68):
         x = track + s*.998
@@ -990,6 +1020,33 @@ for s in (-1,1):
         block(x,y,.698,.306,.619,.039,'Slate',.006)
         block(x-s*.137,y,.526,.012,.461,.031,'Mint')
         block(x-s*.137,y-.172,.427,.013,.068,.079,'Warning')
+        block(x-s*.138,y+.16,.41,.015,.074,.068,'Signal')
+
+# A compact tractor with a low flail mower. Its tyres sit in the two
+# worn tracks of the service lane.
+def mower(x,y):
+    block(x,y,.453,.562,1.64,.218,'Slate')
+    block(x,y-.435,.716,.633,.827,.389,'Oxide',.048)
+    block(x,y-.853,.67,.51,.027,.25,'Hardware')
+    block(x,y+.301,.683,.83,.722,.251,'Oxide',.018)
+    block(x,y+.318,1.054,.775,.659,.548,'Blue glass',.055)
+    block(x,y+.319,1.377,.943,.852,.13,'Enclosure',.047)
+    for side in (-1,1):
+        for axle,r in ((-.554,.26),(.485,.393)):
+            tip = plot(x+.57*side,y+axle,.063+r)
+            rod(tip,tip-row*.249*side,r,'252631',n=14)
+            rod(tip,tip+row*.019*side,r*.56,'Warning',n=10)
+        for dy in (.02,.624):
+            block(x+.368*side,y+dy,1.068,.051,.059,.558,'Hardware')
+        block(x+.503*side,y+.402,.887,.369,.767,.054,'Oxide')
+        block(x+.251*side,y-.873,.813,.093,.039,.071,'Amber')
+        rod(plot(x+.22*side,y+.83,.434),plot(x+.412*side,y+1.26,.314),.035,'Hardware',n=6)
+    block(x,y+1.437,.321,1.317,.59,.317,'Warning',.055)
+    block(x,y+1.75,.252,1.27,.045,.145,'Hardware')
+    rod(plot(x-.309,y-.132,.877),plot(x-.309,y-.132,1.37),.036,'Slate',n=7)
+
+
+mower(track,-27.4)
 
 
 def verge(x,offset):
@@ -1043,6 +1100,61 @@ for i in range(680):
         a,b = x+rand(-.63,.63),y+rand(-.29,.29)
         tuft(plot(a,b,ground_level(a,b)-.042),rand(.182,.317),.226,14,1 if i%6==0 else 0)
 
+# The dry-stone wall breaks at the farm crossing. The taller trees and the
+# stones have depth. Grass, poppies and broom are captured with the ground.
+group('12  •  Cañada')
+surface('Aged limb','896449',texture=('3c281c',(14,11,2),.037))
+greens = ('303d23','435526','606c31','818643','a8a95e')
+for i,tone in enumerate(greens):
+    foliage('Olive leaf %d'%i,tone,(greens[max(0,i-1)],(8,9,8),.023))
+wall_stones = ('938065','a89b7e','89795f','bbaa87','796b57')
+field = Frame('Dry stone boundary',z=origin.z,turn=-degrees(turn))
+prairie = Random(781)
+for k in range(2):
+    y = -18.33-.16*k
+    while y > -83:
+        length = prairie.uniform(.36,.75)
+        v = y-.5*length
+        y -= length
+        if abs(v-crossing)<1.35 or -33.7<v<-31.4:
+            continue
+        x = meadow(v)[0]+1.24
+        dx = meadow(v+.5)[0]-meadow(v-.5)[0]
+        f = field.child(x,v,ground_level(x,v),-degrees(atan(dx)))
+        f.box(0,0,.048+.22*k,.42-.073*k,length*hypot(1,dx)+.013,
+              prairie.uniform(.285,.388),prairie.choice(wall_stones))
+for y,offset,height in ((-23.3,-.86,4.15),(-28.2,2.49,2.84),(-38.6,-.73,3.35),
+                        (-53.6,2.63,3.46),(-64.7,-1.08,4.11),(-71.3,-.72,2.78)):
+    x = meadow(y)[0]+offset
+    root = field.child(x,y,ground_level(x,y)-.07,name='Encina')
+    broadleaf(root,height,prairie,'Olive',spread=1.38)
+
+seedheads = Batch(['66832d','768432','b0a348','d5bb61','ffcd32','f67519','e63118','fff2b4'])
+for i in range(1720):
+    if i < 1280:
+        y = prairie.uniform(-81,-18.1)
+        mid,half = meadow(y)
+        x = mid+prairie.uniform(-half,half)
+        if abs(y-crossing)<1.09 or abs(x-mid-1.24)<.17:
+            continue
+    else:
+        x = prairie.uniform(-23,44)
+        y = prairie.choice((-17.37,-14.36))+prairie.uniform(-.13,.13)
+        if abs(x-track)<1.4:
+            continue
+    p = plot(x,y,ground_level(x,y)-.062)
+    patch = sin(1.15*x-.48*y)+.64*cos(1.16*y+.4*x)
+    h = prairie.uniform(.28,.59)
+    for j in range(12):
+        a = j*2.4
+        tip = p+row*cos(a)*h+aisle*sin(a)*h+up*h*prairie.uniform(.51,1.14)
+        blade = (row*sin(a)-aisle*cos(a))*.047
+        seedheads.face([p-blade,p+blade,tip],prairie.randrange(4))
+        if patch>.76 or patch<-1.08:
+            tone = (6 if patch<0 else prairie.choice((4,4,4,5,7)))
+            seedheads.leaf(tip-blade*1.3,tip+blade*1.3+up*.06,.081,a-yaw-turn,tone,.051)
+seedheads.flush('Ground cover • poppies and broom')
+
 # Sheep graze the strips between tables, where a mower cannot reach.
 # Keep a clear path along both banks and through the service gates.
 surface('Fleece','efe5ce',.91,texture=('c8b890',(9.,9.,9.),.007))
@@ -1072,6 +1184,11 @@ for lamb in ((5.16,-19.66,-11.),(6.12,-19.44,193.,.71),(7.32,-17.94,166.,1.03,Tr
              (10.19,-20.48,-21.),(11.54,-20.04,-7.),(24.32,-20.41,164.),
              (25.27,-20.74,142.,.76),(22.18,-35.4,176.,1.09),(20.77,-35.28,8.)):
     sheep(*lamb)
+for y,offset,heading,size in ((-20.3,-1.1,211,1.05),(-21.,-2.7,89,.79),(-24.1,-3.4,30,1.2),
+                              (-29.,-1.68,175,1.14),(-28.9,-.3,122,.74),(-30.2,-.8,0,1.2),
+                              (-40.,2.87,36,1.17),(-41.,2.74,-9,.81),(-51.,-.2,-46,1.16),
+                              (-58.,-1.18,187,1.13),(-59.,-2.71,154,.71),(-62.,2.67,-25,1.1)):
+    sheep(meadow(y)[0]+offset,y,heading,1.13*size,heading in (30,175,187))
 finish()
 
 # Thin steel lattice and sagging conductors against the sky.

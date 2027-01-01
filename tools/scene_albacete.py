@@ -812,7 +812,7 @@ def puerta():
     for i in (-1,1):
         f.box(i*(r+.06),deep/2-.02,spring/2,.15,deep+.06,spring,'Piedra')
         f.box(i*(r+.05),deep/2-.02,spring,.24,deep+.1,.1,'Imposta')
-    reja(f,0.,r-.02,spring,.17,.52)
+    reja(f,0.,r-.02,spring,.17,.72)
     escudo(f,0.,-.1,alto+.36,1.05)
     g = f.child(0.,.1)                             # iron cresting beside the arms
     for i in (-1,1):
@@ -1327,6 +1327,47 @@ def coche_de_caballos(f, rng, tono):
         sentado(f.child(x,d,.5),rng,.34,'ella' if x < 0. else None)
 
 
+def cabalgata(f):
+    """An imagined float at the end of the opening parade, drawn towards the open iron gate."""
+    rng = Random(1710)
+    for s in (-1,1):
+        caballo(f.child(s*.204,1.1,0.,180.),'Caballo gris',k=1.12)
+        f.tube((s*.26,.43,.31),(s*.31,1.23,.456),.015,'Tablas',n=4)
+        f.line([(s*.19,1.4,.68),(s*.33,.93,.48),(s*.24,.47,.62)],.01,'Granate',n=3)
+        for v in (-.48,.42):
+            f.tube((s*.37,v,.177),(s*.43,v,.177),.171,'Forja',n=10)
+            f.tube((s*.43,v,.177),(s*.455,v,.177),.09,'Oro',n=8)
+        for i in range(7):
+            persona(f.child(s*.817,-.84+.38*i,.015,180.+s*18.),rng,.424,'ella' if i%2 else 'él',i%2==1)
+    # The skirt is fringed in gold, with red and white flowers round the deck.
+    f.box(0.,0.,.33,.93,1.42,.228,'Granate')
+    f.box(0.,0.,.246,.951,1.438,.05,'Oro')
+    f.box(0.,0.,.464,1.,1.47,.058,'Amarillo')
+    for s in (-1,1):
+        for x,v in [(s*.44,(k-5)*.13) for k in range(11)]+[((k-3)*.127,s*.68) for k in range(7)]:
+            f.lump(x,v,.54,.085,.082,.074,rng.choice(('Rojo','Blanco','Rojo','Rosa')),n=6,bands=3)
+        for j in (-1,1):
+            f.tube((s*.316,j*.411,.5),(s*.316,j*.411,1.482),.026,'Oro',n=6)
+            f.lump(s*.396,j*.621,.738,.063,.063,.092,'Bombilla',n=6)
+            f.tube((s*.396,j*.621,.54),(s*.396,j*.621,.7),.021,'Forja',n=4)
+        luces(f,(s*.428,-.56,1.388),(s*.428,.56,1.388),.156,'Bombilla',r=.03)
+    # Embroidered mantle and gilded sunburst under the canopy.
+    f.tube((0.,0.,.5),(0.,0.,.644),.265,'Oro',.218,n=10)
+    f.tube((0.,0.,.635),(0.,0.,1.052),.246,'Marino',.084,n=10)
+    f.lump(0.,-.013,1.094,.084,.086,.098,'Piel',n=7)
+    f.tube((0.,0.,1.154),(0.,0.,1.269),.062,'Oro',.109,n=8)
+    for i in range(21):
+        a = pi*i/20
+        f.tube((.154*cos(a),.082,1.035+.142*sin(a)),(.258*cos(a),.082,1.035+.253*sin(a)),.017,'Oro',.006,n=4)
+    f.box(0.,0.,1.466,.872,1.177,.096,'Granate')
+    f.box(0.,0.,1.52,.9,1.206,.035,'Oro')
+    for s in (-1,1):
+        f.face([(-.431,s*.58,1.54),(.431,s*.58,1.54),(.212,s*.28,1.68),(-.212,s*.28,1.68)][::-s],'Granate')
+        f.face([(s*.431,-.58,1.54),(s*.431,.58,1.54),(s*.212,.28,1.68),(s*.212,-.28,1.68)][::s],'Granate')
+    f.box(0.,0.,1.68,.47,.61,.047,'Oro')
+    f.light('Carroza',(0.,-.31,1.277),2.4,.074,'ffe4a1',(0.,0.,.812))
+
+
 def paseo_de_la_feria(rng):
     """Trees, stalls, garlands, light arches, beds, benches and the crowd between the mills and the gate."""
     p, t = Frame('Paseo',*portal,.076,degrees(sesgo)), Frame('Troncos',*portal,.06,degrees(sesgo))
@@ -1386,6 +1427,8 @@ def paseo_de_la_feria(rng):
     f = Frame('Fuente • luz',*paseo(0.,fuente_u),.08)
     f.light('Fuente',(0.,-.8,.3),12.,.12,'cfe6ff',(0.,0.,.9))
     libre.append((0.,fuente_u,2.05))
+    cabalgata(p.child(0.,-1.98,.012))
+    libre += [(0.,-2.83+i*.56,1.109) for i in range(6)]
     for u,v,a in ((-10.6,-.75,176.),(-31.4,.7,8.)):  # carriages going both ways
         coche_de_caballos(p.child(v,u,0.,a),rng,'Caballo gris' if v < 0. else 'Caballo')
         libre += [(v,u+.5,.62),(v,u-.5,.62),(v,u,.62)]

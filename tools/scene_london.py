@@ -12,7 +12,7 @@ Loaded by landscapes.py. Both camera crops use the same geometry and lights.
 """
 
 from collections import defaultdict
-from math import atan2, hypot, tan
+from math import atan2, exp, hypot, tan
 from random import Random
 from civic import frieze as hipped, lathe as turned, polygon, rings, saloon, strollers, tyre_offset
 from hillside import TreeSpan, aim_camera, color, key, moments
@@ -2547,6 +2547,27 @@ def ensign(i,j):
     return 'c8281f'
 
 
+def tower_flags():
+    """The Union and the City of London, picked out in the same breeze as the barge."""
+    red,white,blue='c61f35','f7f4ea','15346c'
+    def union(i,j):
+        x,y=i-14.5,j-14.5
+        if abs(x)<1.5 or abs(y)<3: return red
+        if abs(x)<2.5 or abs(y)<5: return white
+        dist=abs(x)-abs(y)
+        if abs(dist)>2.3: return blue
+        return red if (x*y<0 and dist>=0) or (x*y>0 and dist<0) else white
+    def city(i,j):
+        sword=(i==4 and 1<=j<=8) or (j==6 and 3<=i<=5)
+        return red if sword or 9<=i<=10 or 8<=j<=11 else white
+    for f,paint,n in ((near_tower,union,30),(far_tower,city,20)):
+        f.spindle(0,0,15.743,.031,1.618,'Cable white',.023,n=7)
+        f.spindle(0,0,17.34,.052,.079,gilt,.028,n=8)
+        p=f(0,0,17.269)
+        point=p.dot(xyz(1,0,0)),p.dot(xyz(0,1,0)),p.z
+        flag('Tower Bridge • '+paint.__name__,point,1.132,.566,-.37,paint,n)
+
+
 def shrub(q,x,y,z,w,h,n,r,tones=(0,2,1,2,3,1,2,0)):
     """A bush of loose leaves, w wide and h high, darker inside than where the sun falls."""
     u,v,level=q.where(x,y,z)
@@ -2930,6 +2951,88 @@ def gull(q,x,y,z,turn,k=.15,flying=False):
         f.face([(.12,s*.09,.13),(-.34,s*.05,.12),(-.12,s*.1,.05)][::-s],'9aa4ad')
 
 
+def rescue_launch():
+    """A Thames lifeboat in a turn. Orange collar, open cockpit and a low arch over the jets."""
+    group('13  •  Lower Pool')
+    b,r=city_parts(),Random(421)
+    x,d,turn,k=2.37,-36.42,-.253,.206
+    q=Berth(b,x,d,river,turn,k)
+    surface('Rescue orange','ff5c15',.45,glow=.094)
+    surface('Rescue blue','3a99ff',.29,glow=8.)
+    orange='Rescue orange'
+    rim=lambda x: .79+.48*max(0.,(x-1.2)/3.8)**1.9
+    plan=[(-5.,1.36),(-4.52,1.59),(-3.,1.682),(.28,1.698),(1.87,1.616),
+          (3.26,1.314),(4.23,.839),(4.91,.312),(5.02,.059)]
+    shell(q,plan,[(.62,-.42,'River navy'),(.82,.23,'Barge black'),
+                  (.96,lambda x:rim(x)-.33,orange),(1.,lambda x:rim(x)-.12,'Tyre'),
+                  (1.,lambda x:rim(x)+.017,orange),(.94,lambda x:rim(x)+.23,orange),
+                  (.78,rim,'River navy'),(.77,.55,'')],.55,'Deck grey')
+    for s in (-1,1):
+        rope(q,[(a,s*.881*w,rim(a)+.247) for a,w in plan],.047,'Tyre',5)
+        for u in (-4.1,-2.66,-1.22,.22,1.66):
+            q.block(u,s*1.46,1.013,.26,.299,.108,'River white')
+        q.block(-4.91,s*.74,.348,.796,.56,.4,'Tyre')
+        rope(q,[(-3.83,s*1.2,.592),(-4.08,s*.83,2.55),(-4.08,0,2.55)],.077,orange,6)
+        q.tube((-3.07,s*1.22,.58),(-4.01,s*.87,2.29),.055,'Deck grey',n=5)
+        q.block(-4.08,s*.77,2.679,.4,.33,.18,'Rescue blue')
+        q.block(-1.23,s*.571,.786,.671,.43,.43,'Tyre')
+        q.block(-1.516,s*.571,1.154,.149,.42,.725,'Tyre')
+    q.vertical(-4.08,0,2.55,3.97,.049,'Deck grey',.028,n=6)
+    q.vertical(-4.08,0,3.81,4.03,.098,bulb,n=5)
+    q.block(-4.07,0,2.843,.379,.876,.241,'River white')
+    q.block(.25,0,.89,1.186,2.082,.748,orange)
+    for s in (-1,1):
+        q.block(.271,1.055*s,1.285,.943,.112,.5,'River navy')
+        q.tube((.934,s*1.015,1.1),(.57,s*1.016,1.842),.041,'River white',n=5)
+    q.face([(.854,-1.,1.207),(.854,1.,1.207),(.552,1.,1.815),(.552,-1.,1.815)],'Sea glass')
+    q.tube((.544,-1.03,1.857),(.544,1.03,1.857),.044,'Deck grey')
+    q.block(2.23,0,.82,1.37,1.67,.554,'River navy')
+    q.block(2.43,0,1.103,.71,.7,.067,'River white')
+    for u,v in ((-1.18,-.567),(-1.18,.567),(-2.595,-.81),(-2.595,.81)):
+        crew=person(q,u,v,.985 if u>-2 else .56,pose='sit' if u>-2 else 'stand',
+                    h=.354,coat='ffbf29',legs='River navy',hat='River white',
+                    hands=((.34,-.14,.709),(.34,.14,.709)),r=r)
+        rounds(crew,[(0,0,.13 if u>-2 else .55,.104,.136),
+                      (0,0,.359 if u>-2 else .779,.1,.153)],orange,6)
+    for u,v in ((-.19,-1.07),(-.19,1.07),(4.85,0)):
+        tuft(q,u,v,1.493,.148,bulb)
+    b.draw('Lower Pool • rescue launch',0,0,0)
+    lamp('Launch • work light',xyz(*q.where(-3.33,0,2.54)),6.71,.105,'ffcf88')
+    lamp('Launch • console',xyz(*q.where(-.46,-.64,1.62)),2.42,.08,'ffbf71')
+    # The wake bends away from the straight line of the pier. Stagger the crests so
+    # that each rises above the ripples and reflections remain broken between them.
+    spray=city_parts()
+    wake=Berth(spray,x,d,river,turn)
+    for edge in (False,True):
+        for side in (-1,1):
+            for i in range(116):
+                t=r.random()**1.54
+                u=(.88-7.34*t) if edge else (-.878-4.73*t)
+                spread=(.065+.427*(1-exp(-2.85*(.88-u)))+.188*(.88-u)) if edge else .106
+                scatter=.128+.502*t if edge else .249+.183*t
+                v=.067*min(0,u)**2+side*spread+scatter*r.uniform(-.7,1.)
+                length=r.uniform(.071,.32)*(1-.44*t)
+                w=r.uniform(.014,.091)*(1-.52*t)
+                slope=.134*min(0,u)+r.uniform(-.275,.231)
+                if edge:
+                    slope-=side*(.188+1.217*exp(-2.85*(.88-u)))
+                z=r.uniform(.045,.11)+(.071 if edge else .03)*(1.-t)**5
+                crest=r.uniform(.002,.053)*(1.-t)
+                wake.face([(u-length,v-length*slope,z),(u,v-w,z+crest),
+                           (u+length,v+length*slope,z+.011),(u,v+w,z+.005)],
+                          ('Wash white','Wash pale','Wash thin')[min(2,int(2.61*t+r.random()*.94))])
+            # Detached spray above the shoulders of the bow.
+            if edge:
+                for i in range(24):
+                    u=r.uniform(-.307,.81)
+                    v=side*(.414-.238*u+r.uniform(.014,.188))
+                    z=r.uniform(.092,.245)
+                    wake.face([(u,v,z),(u-.14,v+side*.114,z-.058),
+                               (u-.041,v+side*.073,z+.035)],'Wash white')
+    foam=spray.draw('Lower Pool • turning wake',0,0,0)
+    foam.visible_shadow=foam.visible_glossy=False
+
+
 def under_way():
     """What moves on the river. The tow and the barge head for the bridge, the river bus comes from it."""
     r=Random(1894)
@@ -2987,7 +3090,9 @@ def under_way():
         wash(x,d,a,.8,.11,7,.2,.8)
 
 
+tower_flags()
 under_way()
+rescue_launch()
 
 
 def wharf_frame(b,s,out=0.,z=0.,turn=0.,k=1.):

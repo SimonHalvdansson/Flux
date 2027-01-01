@@ -437,6 +437,9 @@ def bake(objects, view):
              samples=samples)
     if view.mesh_only:
         return
+    if getattr(view, 'sync', None):
+        from render_pipeline import wait_for_gpu
+        wait_for_gpu(view.sync)
     # Keep the static originals for bevels, indirect light and shadows.
     # Only the bus and train travel across the set. Keep their shadows
     # off the route. Moored floats still shade the sea and one another.
@@ -523,4 +526,6 @@ def bake(objects, view):
     image.pixels.foreach_get(value)
     value = value.reshape(height,WIDTH,4)[::-1,:,0]
     np.save(view.out/'cover.npy', np.rint(255*np.clip(value,0,1)).astype(np.uint8))
-    print('Baked cover', flush=True)
+    # The parent reports completion after both Blender processes have
+    # released the GPU, including a staggered experiment.
+    print('Coverage complete' if getattr(view, 'sync', None) else 'Baked cover', flush=True)

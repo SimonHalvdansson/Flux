@@ -4,7 +4,7 @@ Behind the rotors: a fishing village and a farm on two islands joined by a road 
 ridge with a row of still turbines, and the fells on both sides of a fjord.
 """
 
-from math import hypot, radians
+from math import degrees, hypot, radians
 from random import Random
 from mathutils.bvhtree import BVHTree
 from city_kit import city_parts
@@ -151,6 +151,9 @@ for foot,peak,side in ((-.787,1.867,-1),(.831,1.596,1)):
         sloop.face([cloth(a,0),cloth(b,0),cloth(b,.071),cloth(a,.071)][::side],'Reef canvas')
         sloop.face([cloth(a,.071),cloth(b,.071),cloth(0.,1.)][::side],'Sail linen')
 sloop.face([(.143,0,1.951),(-.138,.036,1.883),(.143,0,1.847)],'Rescue orange')
+sloop.lump(.032,0,1.864,.032,.032,.048,'Light')
+sloop.light('Masthead',(.03,-.074,1.864),1.35,.132)
+sloop.light('Cabin',(-.147,-.234,.297),2.2,.214,'ffce88')
 finish()
 
 def track(d):
@@ -210,11 +213,20 @@ for i in range(210):
     r=rand(.21,.91)*(.88+.3*sin(d*1.73))
     if d>-1: r*=.61
     rock(land(x,d)-up*.25,(r,1.13*r,.69*r))
-# Low grass continues around the edge of the turning apron.
+# Tall seed heads break the silhouette of the turning apron against the
+# sound. Keep this fringe in the transparent foliage pass. Painting it
+# down onto the ground clips everything rising above the skyline.
+tussock.flush('Ornamental grasses')
 for i in range(370):
     x,d=rand(pad_x-1.5,10.8),rand(-.67,6.43)
     if on_apron(x,d): continue
     tuft(land(x,d)-up*.071,rand(.27,.68),rand(.22,.43),36,choose([0,0,1,2]))
+state=rng.getstate()
+for i in range(143):
+    x,d=rand(10.8,19.3),rand(1.01,4.65)
+    tuft(land(x,d)-up*.065,rand(.21,.57),rand(.19,.31),27,choose([0,1,0,0,2]))
+rng.setstate(state)
+tussock.flush('Wind • Coastal foliage')
 
 # Two receding islands on the other side of the sound.
 for hub,l in zip(hubs[1:],(3.11,3.29)):
@@ -298,6 +310,114 @@ for i in range(55):
             rod(p+up*h,mid,.015,'Driftwood',n=7)
             rod(prev+up*h,mid,.015,'Driftwood',n=7)
     prev=p
+
+
+def gravel_ride(d,offset,k,jersey,paint,helmet,stroke):
+    """A touring bike on the two contact points of one wheel track."""
+    def point(t):
+        return road(offset,t)+up*.008
+    x=track(d)+offset*.84
+    a=atan2(.24,track(d+.12)-track(d-.12))
+    # Tilt the whole frame uphill, including the pedal axes. The wheelbase
+    # is measured along the trail, so turns do not separate the wheels.
+    rear,front=point(d-.54*k*sin(a)),point(d+.54*k*sin(a))
+    f=Frame('West cape • cycle tour',x,d,0,degrees(a))
+    f.origin=(rear+front)*.5
+    f.x=(front-rear).normalized()
+    f.z=f.x.cross(f.d).normalized()
+    f.d=f.z.cross(f.x)
+    f.x*=k
+    f.d*=k
+    f.z*=k
+    carbon,tyre,skin='1c2436','171721','bd8567'
+    for s in (-1,1):
+        x=.54*s
+        rim=[(x+.327*cos(i*pi/13),0,.36+.327*sin(i*pi/13)) for i in range(26)]
+        f.line(rim+rim[:1],.037,tyre,5)
+        for i in range(0,26,3):
+            f.tube((x,0,.36),rim[i],.008,'Aluminium',n=4)
+        f.tube((x,-.074,.36),(x,.074,.36),.044,carbon,n=6)
+        y=s*.053
+        f.line([(-.225,y,.742),(-.54,y,.36),(-.09,y,.309)],.022,paint)
+        f.tube((.54,y,.36),(.375,y,.77),.024,paint)
+    f.line([(-.229,0,.921),(-.09,0,.309),(.369,0,.746),(.313,0,.872),(-.207,0,.834)],.037,paint)
+    f.line([(.37,0,.746),(.298,0,.961),(.454,0,1.012)],.029,carbon)
+    f.tube((.45,-.257,1.018),(.45,.257,1.018),.032,carbon)
+    f.tube((-.28,0,.92),(-.123,0,.92),.065,tyre,.045)
+    f.lump(-.369,0,.862,.132,.079,.087,carbon)
+    f.box(-.51,0,.871,.042,.107,.052,'Signal')
+    f.lump(.498,0,.973,.059,.071,.066,'Light')
+    f.light('Touring light',(.578,0,.975),21,.186,'fff3cc',(2.16,0,.042))
+    f.light('Tail light',(-.582,0,.877),1.4,.164,'ff2215')
+    # Helmet, shoulder panels and three rear pockets in the rider's shirt.
+    f.lump(-.205,0,1.058,.171,.181,.147,carbon,n=9,bands=4)
+    f.tube((-.164,0,1.111),(.211,0,1.384),.197,jersey,.162,9)
+    f.lump(.192,0,1.368,.168,.23,.149,jersey,n=9,bands=4)
+    for j in (-1,0,1):
+        f.lump(-.182,j*.106,1.246,.08,.06,.092,paint)
+    f.tube((.207,0,1.414),(.344,0,1.52),.089,skin)
+    f.lump(.357,0,1.551,.139,.126,.153,skin,n=10,bands=4)
+    f.lump(.315,0,1.58,.151,.138,.116,tyre)
+    f.lump(.352,0,1.654,.214,.157,.124,helmet,n=10,bands=5)
+    for j in (-1,1):
+        f.lump(.338,j*.066,1.747,.118,.019,.019,carbon)
+        f.lump(.464,j*.074,1.561,.058,.067,.035,carbon)
+    for s in (-1,1):
+        pedal=(-.09+.144*stroke*s,.125*s,.31+.104*stroke*s)
+        ankle=(pedal[0]-.078,pedal[1],pedal[2]+.094)
+        knee=(.032+stroke*s*.107,s*.148,.717+stroke*s*.107)
+        f.tube((-.09,.032*s,.31),pedal,.023,carbon)
+        f.tube((-.217,s*.083,1.049),knee,.117,carbon,.078)
+        f.tube(knee,ankle,.078,skin,.045)
+        f.lump(*knee,.086,.072,.073,carbon)
+        f.lump(pedal[0]-.027,pedal[1],pedal[2]+.044,.142,.068,.067,'Enamel')
+        arm=(.284,s*.252,1.158)
+        hand=(.453,s*.226,1.023)
+        f.tube((.188,s*.159,1.374),arm,.097,jersey,.069)
+        f.tube(arm,hand,.071,skin,.047)
+        f.lump(*hand,.068,.061,.06,carbon)
+
+
+group('10  •  Coastal ride')
+gravel_ride(-10.23,.34,.83,'ff4824','f9b42c','fff7da',1)
+gravel_ride(-14.08,-.29,.88,'ffc82a','17818a','f55233',-1)
+
+# An old blue waymarker on the inland verge, with two routes meeting
+# beside the turn in the shingle. The painted chevron faces the riders.
+d=-20.63
+x=track(d)+1.16
+marker=Frame('West cape • waymarker',x,d,hill(x,d),-17)
+marker.box(0,0,.726,.122,.133,1.918,'Driftwood')
+marker.box(0,0,1.695,.151,.163,.058,'Enamel')
+for s,z,tint in ((-1,1.466,'256188'),(1,1.154,'be4331')):
+    u=.33*s
+    marker.box(u,-.101,z,1.08,.074,.253,tint)
+    marker.face([(u+.53*s,-.135,z-.126),(u+.71*s,-.135,z),(u+.53*s,-.135,z+.126)],tint)
+    marker.line([(u+.251*s,-.151,z-.078),(u+.36*s,-.151,z),(u+.251*s,-.151,z+.078)],.023,'Enamel')
+    marker.box(u,-.148,z,.53,.015,.038,'Enamel')
+finish()
+
+# Wind-pruned heads of thrift in patches on the grass, never in the
+# wheel tracks. Their short stems and flowers go in the ground painting.
+flowers=Random(116)
+for x0,d0,r in ((3.27,-12.4,1.42),(-.88,-7.01,.74),(-1.18,-17.36,1.6),
+                (4.91,-20.61,1.98),(-1.53,-21.61,1.11),(-5.27,-10.25,.84),
+                (7.42,-4.22,1.88),(-3.31,-27.19,1.56),(-2.37,-35.62,1.62)):
+    for _ in range(round(24*r)):
+        x=x0+r*flowers.gauss(0,.65)
+        d=d0+r*flowers.gauss(0,.88)
+        if abs(x-track(d))<1.07 or x<sea_edge(d)+.29 or on_apron(x,d):
+            continue
+        f=Frame('Marram fringe • thrift',x,d,hill(x,d))
+        colour=flowers.choice(('eb5491','ffd067','ff98c4','ed7287','ffdacf'))
+        for i in range(flowers.randrange(3,8)):
+            a=i*2.399
+            radius=.06*sqrt(i)
+            top=(radius*cos(a),radius*sin(a),flowers.uniform(.16,.37))
+            f.tube((0,0,-.051),top,.009,'627136',n=3)
+            f.lump(*top,.051,.051,.045,colour,n=5,bands=3)
+finish()
+
 group('09  •  Turbine towers')
 k=machine_scale
 for index,(x,d,z,r) in enumerate(hubs):

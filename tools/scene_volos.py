@@ -57,6 +57,7 @@ surface('Deck','c9a678',.74,texture=('a17d52',(1.6,1.6,4.),.006))
 surface('Planks','c2ab88',.8,texture=('967f5f',(4.,1.6,2.),.01))
 surface('Varnish','93562f',.42,.05,('6a3a20',(1.4,6.,3.),.005))
 surface('Lamp glow','ffd693',.32,glow=6.)
+surface('Fire','ff8a2a',.42,glow=3.5)
 surface('Bulb','ffe7b2',.32,glow=7.)
 surface('Red light','ff3a2c',.32,glow=6.)
 surface('Green light','35e596',.32,glow=6.)
@@ -456,6 +457,11 @@ def ground():
     for a,b in zip(ss,ss[1:]):
         for p,q in ((.12,3.),(3.,inner+.5)):
             f.face([(*quay(a,p),0.),(*quay(b,p),0.),(*quay(b,q),0.),(*quay(a,q),0.)],'Paving' if p < 3. else 'Concrete')
+    # The paving turns inland at Saints Constantine and Helen, where
+    # the straight quay joins the sand in front of the church.
+    from city_details import ground_patch
+    ground_patch('Paving',(quay_end-.48,quay_end+1.25),(1.45,6.8),0.,
+                 place=quay,cells=(4,9),below=.044)
     g = waterfront('Προκυμαία')
     for a,b in zip(ss,ss[1:]):
         g.box((a+b)*.5,.2,-.45,b-a,.36,.8,'Stone')
@@ -518,14 +524,45 @@ def argonaut(f, h, tunic, cloak=None, hair='Hair', reach=None, helmet=False):
                 f.face([p[i],p[i+1],q[i+1],q[i]],cloak)
 
 
-def rower(f, lean, tunic, hair):
+def rower(f, side, tunic, hair):
     """An oarsman on his bench, his face towards the stern (+x of his own frame)."""
+    lean = .035
     f.tube((0.,0.,0.),(lean,0.,.33),.082,tunic,.1,n=6)
     f.lump(.06,0.,.03,.15,.1,.06,tunic,n=6,bands=2)
     f.lump(lean*1.25,0.,.44,.056,.054,.07,'Skin',n=6)
     f.lump(lean*1.25-.016,0.,.468,.064,.062,.052,hair,n=6,bands=2)
     for s in (-1,1):
-        f.tube((lean,s*.1,.29),(.27,s*.045,.24),.026,'Skin',.02,n=4)
+        # Grip the shaft at two different points, mirrored on the two banks.
+        t = (.2-side*s*.066)/2.72
+        elbow = (.15,s*.127,.19)
+        f.tube((lean,s*.1,.29),elbow,.029,tunic,.026,n=4)
+        f.tube(elbow,(.30+.22*t,s*.066,.25-.83*t),.025,'Skin',.02,n=4)
+
+
+def sun_shield(f):
+    """Painted timber with a hammered boss. Each point sits on the curved face."""
+    rim = [(.148*cos(i*pi/8),0.,.148*sin(i*pi/8)) for i in range(16)]
+    inside = [(.87*x,-.019,.87*z) for x,_,z in rim]
+    for i in range(16):
+        f.face([rim[i-1],rim[i],inside[i],inside[i-1]],'Gold')
+    f.face(inside,'Navy')
+    f.face([(x*(.91 if i%2 == 0 else .37),-.024,z*(.91 if i%2 == 0 else .37))
+            for i,(x,_,z) in enumerate(inside)],'Yellow')
+    f.lump(0.,-.027,0.,.04,.025,.04,'Gold',n=8,bands=2)
+
+
+def brazier(f, x, y, deck, rim, h, power):
+    """Deck standard with a flared basket and a flame caught by the wind."""
+    f.tube((x,y,deck),(x,y,rim-.06),.032,'Strake 3',.024,n=6)
+    g = f.child(x,y,rim)
+    lathe(g,[(-.14,.036),(-.065,.094),(-.02,.113),(0.,.108)],'Bronze',8)
+    for i in range(8):
+        a = pi*i/4
+        g.tube((.08*cos(a),.08*sin(a),-.065),(.114*cos(a),.114*sin(a),.034),.01,'Gold',n=4)
+    g.tube((0.,0.,-.01),(-.022,.006,h*.43),.083,'Fire',.06,n=7)
+    g.tube((-.022,.006,h*.43),(-.14,0.,h),.06,'Lamp glow',.002,n=7)
+    g.tube((.049,-.044,.002),(.013,-.058,h*.58),.04,'Bulb',.003,n=5)
+    lit_lamp(g,(0.,0.,h*.7),power,.128,'ffac56')
 
 
 def argo():
@@ -583,12 +620,19 @@ def argo():
         half, high = rail_at(x)
         f.box(x,0.,.52,.13,2.*half-.2,.04,'Strake 1')
         for s in (-1,1):
-            f.box(x+.03,s*half,high+.075,.035,.05,.1,'Strake 3')
-            rower(f.child(x+.06,s*.5,.55,180.),-.06,rng.choice(('Linen','Linen','Limewash')),rng.choice(('Hair','Hair','Hair','Timber','Straw')))
+            if i%4 == 2:
+                sun_shield(f.child(x-.12,s*(half+.072),high-.132,0. if s < 0 else 180.))
+            rower(f.child(x+.06,s*.5,.55,180.),s,rng.choice(('Linen','Linen','Limewash')),rng.choice(('Hair','Hair','Hair','Timber','Straw')))
             # The oars all lie at the same angle, their blades just in the water.
             a, b = (x-.24,s*.3,.8), (x-.46,s*3.02,-.03)
-            f.tube(a,b,.029,'Strake 2',.024,n=5)
             u = [q-p for p,q in zip(a,b)]
+            t = (half-.3)/2.72
+            x0, z0 = a[0]+t*u[0], a[2]+t*u[2]
+            # A dark, bronze-edged oar port at the actual intersection with the planking.
+            y0 = beam_at(x0,z0)
+            f.tube((x0,s*(y0-.015),z0),(x0,s*(y0+.041),z0),.061,'Bronze',n=8)
+            f.tube((x0,s*(y0+.04),z0),(x0,s*(y0+.046),z0),.048,'Pitch',n=8)
+            f.tube(a,b,.029,'Strake 2',.024,n=5)
             wide = .088
             p, q = [b[k]-.09*u[k] for k in range(3)], [b[k]+.07*u[k] for k in range(3)]
             f.shape([(p[0]-.02,p[1],p[2]+.012),(p[0]+.02,p[1],p[2]+.012),(q[0]+wide,q[1],q[2]+.012),(q[0]-wide,q[1],q[2]+.012),(b[0]-.05-wide*.7,b[1]+s*.42,b[2]-.08),(b[0]-.05+wide*.7,b[1]+s*.42,b[2]-.08)],
@@ -626,20 +670,25 @@ def argo():
     for a,b in (((.16,-.16,.34),(.2,-.24,.62)),((.16,-.02,.34),(.2,.06,.62)),((.2,-.24,.6),(.2,.06,.6)),((.16,-.16,.35),(.16,-.02,.35))):
         bard.tube(a,b,.016,'Gold',n=4)
     argonaut(f.child(1.55,0.,.53),.78,'Linen','Yellow',hair='Straw')
-    for i,(x,mat,inner_) in enumerate(((-4.62,'Bronze','Crimson'),(-5.02,'White','Blue'),(-5.4,'Crimson','Gold'))):                       # shields on the rail aft
+    for x,mat,inner_ in ((-4.62,'Bronze','Crimson'),(-5.02,'White','Blue'),(-5.42,'Crimson','Gold')):
         for s in (-1,1):
             y, z = rail_at(x)
             g = f.child(x,s*(y+.05),z-.1,0. if s < 0 else 180.)
-            for r,out,m in ((.215,.0,mat),(.15,.02,inner_),(.075,.035,mat)):
+            for r,out,m in ((.189,.0,mat),(.137,.02,inner_),(.069,.035,mat)):
                 loop = [(r*cos(2*pi*k/14),-out,r*sin(2*pi*k/14)) for k in range(14)]
                 g.face(loop,m)
+            g.lump(0.,-.038,0.,.035,.025,.035,'Gold',n=7,bands=2)
     rigging(f)
-    for x,y,z,watt in ((2.5,-1.5,1.25,20.),(-3.4,-2.7,1.7,17.),(.2,-2.9,1.6,17.),(3.8,-2.6,1.6,17.)):                                       # their glow on the sail and along the side
-        lit_lamp(f,(x,y,z),watt,.2,'ffb872')
-    for x,y,z,watt in ((-5.9,0.,2.5,16.),(4.9,0.,1.9,14.),(.1,0.,1.7,16.)):                                                               # fires in bronze baskets
-        lathe(f.child(x,y,z-.12),[(0.,.03),(.05,.08),(.1,.09)],'Bronze',8)
-        f.lump(x,y,z+.04,.055,.055,.09,'Lamp glow',n=7)
-        lit_lamp(f,(x,y,z+.2),watt,.1,'ffb164')
+    brazier(f,-5.46,-.2,.82,1.94,.29,27.)
+    brazier(f,5.23,.03,.86,1.71,.225,24.)
+    for i,x in enumerate((-3.13,-1.1,.93,2.94)):
+        half, high = rail_at(x)
+        for s in (-1,1):
+            brazier(f,x,s*half,high,high+.51,.185+s*(.018,-.022,.031,-.009)[i],11.)
+    # Raking light on the fabric picks up the belly between the bolt ropes.
+    f.light('Αργώ • πανί',(3.05,-1.74,1.74),99.,1.1,'ffd186',(.83,-.27,3.61))
+    for x in (-4.,-.3,3.35):
+        f.light('Αργώ • κουπιά',(x,-3.1,2.2),33.,1.75,'ffbc74',(x,-.7,.62))
 
 
 def splash(f, x, y, rng):
@@ -1009,13 +1058,16 @@ def flats(f, w, l, floors, storey, rng, wall, fine=True, shop=True, tone=None):
             for q in (-.26,.24):
                 if rng.random() < .8:
                     g.box(q*l,-.006,(k+.5)*storey,.17,.02,storey*.5,pane(rng))
-    for a,b,c,e in ((0.,.03,w,.06),(0.,l-.03,w,.06),(-w*.5+.03,l*.5,.06,l-.12),(w*.5-.03,l*.5,.06,l-.12)):
+    # The coping projects beyond the plaster. Its foot used to share a strip
+    # of the façade, enough to flicker after mobile vertex quantisation.
+    for a,b,c,e in ((0.,.022,w+.032,.076),(0.,l-.022,w+.032,.076),
+                    (-w*.5+.022,l*.5,.076,l-.12),(w*.5-.022,l*.5,.076,l-.12)):
         f.box(a,b,h+.045,c,e,.11,wall if rng.random() < .5 else 'White')
     f.box(0.,l*.5,h+.004,w-.13,l-.13,.008,rng.choice(('Roof felt','Concrete','Terrace tile','Limewash')))
     if w > 1.2 and rng.random() < .75:                                                    # the set-back floor on top
         a = w*rng.uniform(.4,.6)
         x = rng.choice((-1,1))*(w-a)*.32
-        f.box(x,l*.6,h+storey*.42,a,l*.56,storey*.84,wall)
+        f.box(x,l*.6,h+storey*.42-.009,a,l*.56,storey*.84+.018,wall)
         f.box(x,l*.6,h+storey*.85,a+.12,l*.56+.12,.03,'White')
         f.box(x-.1*a,l*.32-.006,h+storey*.42,a*.5,.02,storey*.56,pane(rng))
         roof = [(-x*.9,l*.5)]
@@ -1502,7 +1554,7 @@ def anavros(rng):
     for x in (-.84,-.56,.56,.84):
         opening(g,x,.2,.16,.36,rng)
     g.prism([(-.4,.78),(.4,.78),(0.,.98)],-.28,.5,'Trim')
-    g.box(0.,-.1,.05,.92,.4,.1,'Marble')
+    g.box(0.,-.175,.05,.92,.25,.1,'Marble')
     for x in (-.33,-.11,.11,.33):
         g.tube((x,-.22,.1),(x,-.22,.74),.034,'Marble',.029,n=9)
     lit_lamp(g,(0.,-.6,.3),7.,.1,'ffd29c')

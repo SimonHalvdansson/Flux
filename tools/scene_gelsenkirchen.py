@@ -71,6 +71,10 @@ glas('Arenaglas','8fa3b6','4a90ff',2.6,evening=.35)
 glas('Arenadach','f4f5f2','cfe2ff',.16,.6,0.,.2)
 glas('Zeltbahn','fbf6ea','eef3c4',.42,.62,0.,0.)
 glas('Flamme','ffa648','ff7d22',7.,.6,0.,.9)
+glas('Bühnenlicht warm','f5a45e','ff903b',4.3,.45,0.,.21)
+glas('Bühnenlicht kühl','5b9baf','45c3ff',3.8,.45,0.,.24)
+glas('Backbord','cc271c','ff290d',5.5,evening=.69)
+glas('Steuerbord','217f65','34ff8c',4.,evening=.74)
 
 
 class Plot(city_parts):
@@ -346,7 +350,10 @@ for t,s in ((a0-.06,1),(a1+.06,-1)):         # walls close both ends of the tier
         r = R0+.03+.17*i
         z = min(oben+.03,-.18+(int((r-R0)/TIEFE)+1)*HOCH) if r < RA+.4 else oben-(r-RA-.4)*.75
         if z > .02:
-            Plot(q,(r+.04)*cos(t),(r+.04)*sin(t),0.,t).block(0.,0.,(z-1.)/2,.07,.12,z+1.,'Rost')
+            rib = Plot(q,(r+.04)*cos(t),(r+.04)*sin(t),0.,t)
+            rib.block(0.,0.,(z-1.)/2,.054,.083*r+.035,z+1.,'723823')
+            if i%2:
+                rib.block(0.,-s*(.042*r+.031),z-.237,.034,.019,.287,'Bühnenlicht warm')
     for k in range(len(profil)-1):
         q.face([seite[0][k+1],seite[0][k],seite[1][k],seite[1][k+1]],'Beton hell')
 b.draw('Amphitheater • Wangen',0,0,0)
@@ -728,7 +735,44 @@ def frachter(b, X, Y, lang, turn=0., deckel=('Stahl weiß','Stahl')):
     for u in (h-.2,h-1.5):
         q.block(u,.36,.56,.2,.12,.08,'Brückenrot')
     q.block(h-.18,.0,.74,.02,.012,.36,'Stahl weiß')
-    q.block(h-.05,.0,.86,.26,.01,.15,'Gold')
+    for i,m in enumerate(('Gold','Brückenrot','Rumpf schwarz')):
+        q.block(h-.05,.0,.789+.05*i,.26,.01,.049,m)
+    # Navigation lights, raised gunwales, access ladders and rubbing strips.
+    for side in (-1,1):
+        m = 'Backbord' if side<0 else 'Steuerbord'
+        q.block(h-1.27,side*.42,.922,.114,.052,.077,m)
+        q.block(.135,side*.616,.341,2*h-3.23,.046,.061,'Schiffsblau')
+        q.block(.135,side*.623,.393,2*h-3.23,.034,.027,'Schiffsweiß')
+        for i in range(7):
+            u = (i/6-.5)*(2*h-3.89)
+            q.block(u,side*.629,.226,.077,.033,.303,'Stahl dunkel')
+            q.block(u,side*.615,.449,.057,.023,.091,'Gold')
+        for u in (-h+1.46,h-1.23):
+            q.block(u,side*.623,.32,.395,.036,.056,'Stahl weiß')
+            for j in range(6):
+                q.block(u-.169+.063*j,side*.645,.32,.017,.01,.043,'Rumpf schwarz')
+    q.vertical(h-.97,0,.917,1.167,.021,'Stahl dunkel',n=6)
+    q.block(h-.97,0,1.182,.086,.44,.058,'Stahl weiß')
+    for k in range(9):
+        u = (-.68+.171*k)*h
+        q.block(u,.0,.65,.106*h,.071,.019,'Aluminium hell')
+        for s in (-1,1):
+            q.tube((u-.066*h,0,.649),(u-.066*h,s*.461,.593),.016,'Stahl dunkel',n=4)
+
+    # Low broken wash on either side of the prow and in the propeller stream.
+    foam = Random(1852)
+    for side in (-1,1):
+        for k in range(102):
+            u = foam.uniform(-h+.25,h+3.51)
+            v = .21+.512*min(1,(u+h)/.79)+.046*(u+h)+foam.gauss(0,.096)
+            if u>h and foam.random()<.5:
+                v *= foam.random()
+            if abs(v)<.643 and u<h:
+                continue
+            r = foam.uniform(.057,.271)
+            q.face([(u-r,side*v,.026),(u,side*(v-.029),.029),
+                    (u+r,side*(v+.044),.024),(u,side*(v+.056),.031)],
+                   foam.choice(('9cbcb3','78a7a5','c1d4c7')))
 
 
 def fahrgastschiff(b, X, Y):
@@ -835,7 +879,7 @@ def beet(p0, p1, q0, q1, tones, per=110, h=.12):
         gruen = garten_hand.random() < .3
         hoch = h*(.7+.5*sin(pi*(p-p0)/(p1-p0)))
         x, d = garten(p,q)
-        bluete(x,d,hoch*(garten_hand.uniform(.35,.65) if gruen else garten_hand.uniform(.75,1.1)),garten_hand.uniform(.032,.056),
+        bluete(x,d,hoch*(garten_hand.uniform(.35,.65) if gruen else garten_hand.uniform(.75,1.1)),garten_hand.uniform(.042,.069),
                garten_hand.choice((8,9,10)) if gruen else garten_hand.choice(tones))
 
 
@@ -1525,15 +1569,53 @@ for i in range(STUFEN):                     # the audience
     r = R0+(i+.62)*TIEFE
     for k in range(5,52):
         t = a0+(a1-a0)*(k+.5)/57
-        if garten_hand.random() < .62 and min(abs(t-a0-(a1-a0)*j/6) for j in range(7)) > .07:
+        if garten_hand.random() < .89 and min(abs(t-a0-(a1-a0)*j/6) for j in range(7)) > .061:
             u, v, z = r*cos(t), r*sin(t), -.18+(i+1)*HOCH
             q.vertical(u,v,z,z+.12,.035,garten_hand.choice(jacken),.028,5)
             q.vertical(u,v,z+.12,z+.17,.022,garten_hand.choice(('c1845a','ebad87','875644')),.018,5)
-for u,v,m in ((-.35,-.2,'2f3d52'),(0.,.1,'c8442f'),(.4,-.15,'f2ece0'),(.75,.2,'3f6fa4')):
-    q.vertical(u,v,-.27,-.12,.04,'293445',.05,6)
-    q.vertical(u,v,-.12,.0,.055,m,.04,6)
-    q.vertical(u,v,.0,.06,.028,'ebad87',.02,6)
+for u,v,m in ((-.49,.03,'2f3d52'),(.0,.44,'c8442f'),(.06,-.46,'f2ece0'),(.56,.08,'3f6fa4')):
+    for side in (-1,1):
+        q.tube((u+.051*side,v,-.274),(u+.021*side,v,-.138),.021,'293445',.027,5)
+        q.tube((u+.047*side,v,-.049),(u+.087*side,v+.08,-.121),.018,m,.014,5)
+    q.vertical(u,v,-.144,-.032,.054,m,.047,6)
+    q.vertical(u,v,-.027,.039,.03,'ebad87',.022,6)
+    if abs(u)>.3:
+        q.tube((u-.093,v+.097,-.161),(u+.157,v+.113,-.068),.013,'Holz',n=5)
+        q.tube((u-.043,v+.077,-.131),(u-.043,v+.119,-.131),.06,'Gold',n=8)
 b.draw('Amphitheater • Publikum',0,0,0)
+
+# The round stage floats just in front of the open tent. Seen from the far
+# bank the low backlights and band sit clear of the terraced seating.
+b = city_parts()
+q = Plot(b,*kanal(TX,TY),-.264,A)
+for side in (-1,1):
+    x = side*1.071
+    tone = 'Bühnenlicht kühl' if side<0 else 'Bühnenlicht warm'
+    for u in (x-.073,x+.073):
+        q.vertical(u,0,0,1.277,.019,'Stahl dunkel',n=5)
+    for j in range(7):
+        q.tube((x-.073*(-1)**j,0,.181*j),(x+.073*(-1)**j,0,.181*(j+1)),.013,'Stahl',n=4)
+    for i in range(4):
+        q.block(x,-.067,.119+i*.133,.214,.192,.129,'17212c')
+        q.block(x,-.169,.142+i*.133,.141,.014,.019,tone)
+        q.tube((x,.016,.731+.132*i),(x,-.152,.731+.132*i),.062,'Stahl dunkel',n=8)
+        q.tube((x,-.151,.731+.132*i),(x,-.176,.731+.132*i),.05,tone,n=8)
+    for j in range(7):
+        t = -.991+.117*j
+        u,v = side*1.01*cos(t),1.01*sin(t)
+        h = .19+.443*sin(.67*j+.16)**2
+        q.vertical(u,v,0,h,.047,'Stahl dunkel',n=5)
+        q.vertical(u,v-.023,.056,h-.014,.041,tone,n=5)
+    q.block(.43*side,-.517,.106,.243,.141,.216,'18182b')
+    q.tube((.424*side,-.592,.106),(.424*side,-.608,.106),.071,'Stahl dunkel')
+    q.vertical(.201*side,-.276,.0,.292,.008,'Stahl',n=5)
+    lathe(q,.201*side,-.276,[(.292,.079),(.312,.025)],'Gold',9)
+q.tube((.016,-.427,.099),(.016,-.187,.099),.102,'Brückenrot',n=12)
+q.tube((.016,-.443,.099),(.016,-.427,.099),.097,'Stahl weiß',n=12)
+for j in range(23):
+    a = -pi*j/22
+    q.block(1.359*cos(a),1.359*sin(a),-.072,.054,.054,.044,'Bühnenlicht warm')
+b.draw('Konzert am Kanal',0,0,0)
 
 b = city_parts()
 
@@ -1617,10 +1699,17 @@ for s in (-1,1):
         x, y, _ = bogen(s,t)
         strahler('Bogenbrücke • Strahler',K.point(x+.5,y-.6 if t < 0 else y-.9,.15),K.point(*bogen(s,.35*t-s*1.2)),190.,'ffcfc0',.25)
 q = Plot(None,*kanal(TX,TY),0.,A)
-for u,v,z,tint,power in ((-.9,1.2,1.5,'eaffd2',34.),(.9,1.2,1.5,'ffe6b8',34.),(0.,2.,1.7,'ffe6b8',22.),(-.5,.0,.9,'ff8fc8',14.),(.6,.0,.9,'8fb4ff',14.)):
+for u,v,z,tint,power in ((-.9,1.2,1.5,'8198ff',17.),(.9,1.2,1.5,'ffa674',19.),(0.,2.,1.7,'ff94a4',8.),
+                         (-.5,-.47,.66,'ff647b',23.),(.6,-.4,.69,'68baff',24.),(.08,.68,.96,'ffe29a',13.)):
     ob = licht('Amphitheater',*q.point(u,v,z),power,.2,tint)
     for frame,m in moments:
         key(ob.data,'energy',power*nachts[m],frame)
+for s in (-1,1):
+    strahler('Konzert',q.point(.84*s,-.73,.633),q.point(2.46*s,-.431,.13),14.,
+             '6eabff' if s<0 else 'ff6c48',.31)
+q = Plot(None,*kanal(-2.1,1.55),WASSER,A)
+for x in (-4.67,4.65):
+    strahler('Deck',q.point(x,-.47,1.043),q.point(x*.49,-.632,.39),9.,'ffcc82',.147)
 q = Plot(None,*SPIEL,0.,A)
 for u in (-2.6,2.6):                        # an evening match
     for v in (-1.95,1.95):

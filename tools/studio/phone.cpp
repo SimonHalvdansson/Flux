@@ -9,6 +9,7 @@
 using namespace std;
 
 struct Corner { float x, y, z, q, u, v, tag; };
+struct Sun { float across, height, along; };
 
 enum { LAMP = 258, LEAVES = 263, STEAM = 264, SKY = 265, PAVING = 266, GLAZING = 267, HALO = 272, BRIGHT_HALO = 273 };
 
@@ -16,7 +17,7 @@ inline float edge(Corner a, Corner b, float x, float y) { return (b.x-a.x)*(y-a.
 
 extern "C" void draw(int w, int h, int tw, int th, int alphaTop, const uint8_t* tex, const uint8_t* mask, const Corner* corners,
                      const unsigned* ids, int count, int solid, uint8_t* out, float* depth, uint16_t* kind, int* face,
-                     const float* heights, int phase) {
+                     const float* heights, const Sun* sunlight, int phase) {
     for (int i = 0; i < count; i += 3) {
         Corner a = corners[ids[i]], b = corners[ids[i+1]], c = corners[ids[i+2]];
         const int tag = c.tag;
@@ -59,6 +60,22 @@ extern "C" void draw(int w, int h, int tw, int th, int alphaTop, const uint8_t* 
                 const float colour[5][3] = {{.45f, .097f, .032f}, {.45f, .097f, .032f}, {.14f, .18f, .26f},
                                             {.4f-.34f*t, .117f+.053f*t, .172f+.098f*t}, {.21f, .535f, .62f}};
                 for (int k = 0; k < 3; k++) tint[k] = colour[phase][k];
+            }
+            if (sunlight && (tag == 259 || tag >= 512)) {
+                // The bottom right corner of the atlas, as in pack_sun.
+                const Sun &p = sunlight[ids[i]], &q = sunlight[ids[i+1]], &s = sunlight[ids[i+2]];
+                float along = p.along*l+q.along*m+s.along*n;
+                float sx = (14.65f+(p.across*l+q.across*m+s.across*n)/along)/14.f;
+                float sy = (6.f-(p.height*l+q.height*m+s.height*n)*r)/35.f;
+                if (sx > 0 && sx < 1 && sy > 0 && sy < 1) {
+                    float tx = tw-604.5f+600*sx, ty = th-748.5f+744*sy;
+                    int offset = int(ty)*tw+int(tx);
+                    tx -= int(tx); ty -= int(ty);
+                    for (int k = 0; k < 3; k++) {
+                        const auto v = tex+3*offset+k;
+                        tint[k] = ((v[0]*(1-tx)+v[3]*tx)*(1-ty)+(v[3*tw]*(1-tx)+v[3*tw+3]*tx)*ty)/255.f;
+                    }
+                }
             }
             for (int k = 0; k < 3; k++) {
                 auto p = tex+3*t+k;

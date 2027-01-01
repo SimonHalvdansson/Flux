@@ -5,6 +5,7 @@ along the tracks and the neighbourhood slopes down towards the Tagus.
 """
 from random import Random
 from city_districts import District
+from country_homes import Frame, finish
 from hillside import aim_camera, bevel, foliage, key, moments
 
 # Look down the hill from well above the crossing. The long lens keeps the
@@ -82,7 +83,8 @@ frame = surface('Carriage red', '792c1d', .38, .27)
 tin = surface('Canvas roof', 'a69584', .39, .18, ('6c5d55',(3,4,6),.009))
 bulb = surface('Filament', 'ffe699', glow=8)
 stop = surface('Marker light', 'ff6519', glow=2.75)
-cabin = surface('Saloon interior', '624536', .21, .38, glow=.57)
+cabin = surface('Saloon interior', '7a4930', .21, .38, glow=.68)
+saloon = surface('Saloon windows', 'eca45c', .26, .18, glow=1.36)
 blinds = surface('Buttercup lamp', 'ffb651', glow=3.3)
 steel = surface('Nickel rail', 'b4aea0', .21, .73)
 ground = surface('Setts', '685b54', .45, .1, ('312e2d',(4,5,4),.022))
@@ -174,8 +176,14 @@ for d in (1.33,10.04):
 for i in range(7):
     l = 2.2+(i+.5)
     car.block(2.13,l,4.57,.12,.97,2.25,teak)
-    car.block(2.205,l,4.56,.05,.84,2.06,cabin)
+    car.block(2.205,l,4.56,.05,.84,2.06,saloon)
     car.block(2.241,l,5.22,.05,.81,.44,'aa794b' if i%3 else 'b58161')
+    if i in (0,1,3,6):
+        # Heads and shoulders in silhouette, inside the brass mullions.
+        h=4.267+.21*sin(5*i)
+        car.face([(2.239,l-.349,3.516),(2.239,l+.349,3.516),(2.239,l+.283,h-.207),
+                  (2.239,l+.178,h-.128),(2.239,l-.178,h-.128),(2.239,l-.283,h-.207)],'513632')
+        car.shaft((2.24,l-.039,h+.021),(2.251,l-.039,h+.021),.209,'493031',n=9)
     car.block(2.25,l-.5,4.61,.092,.095,2.36,cream)
     car.block(2.26,l,4.96,.075,.98,.061,bronze)
     car.block(2.26,l+.32,4.32,.026,.043,1.12,'976749')
@@ -295,6 +303,18 @@ for j in range(7):
     car.block(1.516,1.947+j*1.041,7.302,.054,.918,.051,'4b4541')
 for x in (-1.21,1.21):
     car.shaft((x,.831,6.849),(x,10.103,6.849),.019,'594c42')
+# The driver leans towards the controller under the split front sash.
+car.shaft((0,1.32,3.28),(.044,1.177,4.249),.427,'203945',.486,n=10)
+car.shaft((.024,1.133,4.187),(.018,1.087,4.744),.246,'c47b50',.28,n=10)
+car.shaft((.018,1.087,4.597),(.018,1.087,4.816),.305,'173444',.332,n=10)
+car.block(0,.861,4.616,.581,.347,.062,iron)
+for s in (-1,1):
+    car.line([(.405*s,1.137,4.161),(.51*s,1.061,3.769),(.191*s,.675,3.836)],.142,'203945')
+    car.shaft((s*.19,.741,3.836),(s*.174,.581,3.882),.115,'cb8c64')
+# Short brass guard and a pair of corner lamps pick out the yellow bow.
+for s in (-1,1):
+    car.shaft((s*1.964,.126,1.83),(s*1.964,.126,3.147),.036,bronze)
+    car.shaft((s*1.946,.133,2.558),(s*1.946,.026,2.558),.102,blinds)
 car.finish('Tram • details',.016)
 lamp('Remodelado • vestibule',tram(0,1.321,5.302),35*coach_scale**2,.531*coach_scale,'ffc471')
 for ob in set(sc.objects)-before_coach:
@@ -628,7 +648,7 @@ def stone_bands(p, mid, span, z0, top):
     p.block(mid,-.081,z0+1.227,span,.179,.171,mould)
     for dz,w,h,mat in ((-.383,.228,.181,plinth),(-.194,.359,.249,mould),
                        (-.023,.47,.131,plinth),(.071,.559,.095,cream)):
-        p.block(mid,-w/2+.017,top+dz,span+.03,w,h,mat)
+        p.block(mid,-w/2+.017,top+dz,span+.137*w,w,h,mat)
 
 
 def corner_windows(side, wall, span, z0, stories, floor_h, title):
@@ -685,7 +705,8 @@ def frontage(side, x0, x1, da, db, stories, floor_h, bays, paint, title, entry=0
         pattern(p,a,b,z0+1.2,top)
     # plinth, quoin blocks and cornices
     stone_bands(p,mid,span,z0,top)
-    for x in (a+.091,b-.091):
+    # Stand the quoins slightly proud of the plinth at the return.
+    for x in (a+.079,b-.079):
         for j in range(int((top-z0+2)/.799)):
             p.block(x,-.063,z0-1.68+j*.799,.182,.152,.779,mould)
     hipped_roof(p, a, b, span, top)
@@ -974,7 +995,9 @@ for i in range(855):
             bank.block(x+.179*(1-2*k),d-.399,waterline+h*.46,.135,.036,.167,choose([warm,shade,lit]))
 seawall = Pieces()
 seawall.block(0,96.136,waterline+.014,181,4.63,.126,south.tone('93887b'))
-seawall.finish('Almada • hillside • seawall')
+# A continuation of the terrain. The shore cottages are projected onto
+# this narrow quay as well as the slope behind it.
+seawall.finish('Almada • hillside')
 for part in (bank,woods):
     part.ma = {south.tone(m): i for m,i in part.ma.items()}
 bank.finish('Almada • villas')
@@ -1288,6 +1311,120 @@ esplanada(8.14,-39.24,terracotta)
 esplanada(8.97,-44.51,terracotta)
 esplanada(9.95,-49.2,terracotta)
 esplanada(-8.98,-35.06,olive)
+
+
+def quiosque():
+    """A little green coffee kiosk on a level plinth beside the calçada."""
+    x,d = 7.16,-30.91
+    z = level(d)+.39
+    p = Frame('Quiosque • cast iron',x,d,z,-19)
+    green,teal = '215751','39827b'
+    # Eight-sided zinc roof, a deep apron of cream paint, brass finial.
+    roof = [(2.89,2.05,green),(3.04,2.19,bronze),(3.13,2.21,teal),(3.25,2.08,green),
+            (3.31,1.83,teal),(3.59,1.25,teal),(3.98,.92,teal),(4.21,.41,green),(4.23,.04,bronze)]
+    p.tube((0,0,-.58),(0,0,-.09),2.25,plinth,n=8)
+    p.tube((0,0,-.088),(0,0,0),2.23,mould,n=8)
+    p.tube((0,0,.012),(0,0,.98),1.51,green,n=8)
+    p.tube((0,0,.974),(0,0,1.09),1.771,teak,n=8)
+    p.tube((0,0,2.54),(0,0,2.89),1.8,cream,2.055,n=8)
+    for (h,r,_),(top,q,m) in zip(roof,roof[1:]):
+        p.tube((0,0,h),(0,0,top),r,m,q,n=8)
+    p.tube((0,0,4.19),(0,0,4.74),.177,bronze,.034,n=8)
+    p.lump(0,0,4.55,.145,.145,.145,bronze,n=9,bands=4)
+    for i in range(8):
+        f = p.child(turn=45*i)
+        f.tube((0,-1.48,1.074),(0,-1.48,2.65),.066,green)
+        f.tube((0,-1.48,2.29),(0,-1.48,2.58),.061,green,.17)
+        f.line([(0,-r-.01,h) for h,r,_ in roof[3:]],.032,green)
+        f.lump(0,-1.836,2.729,.092,.088,.096,bulb)
+        g = f.child(turn=22.5)
+        g.box(0,-1.408,.518,.848,.052,.63,teal)
+        g.box(0,-1.451,.518,.74,.044,.522,green)
+        g.lump(0,-1.484,.518,.118,.026,.124,bronze)
+        if i in (0,5,6,7):
+            g.box(0,-1.311,1.1,.807,.412,.037,'eae6d2')
+            for j in range(6):
+                u,v = (j%3-1)*.241,-1.428+.185*(j//3)
+                g.tube((u,v,1.119),(u,v,1.198),.088,'ba5929',.109)
+                g.lump(u,v,1.207,.099,.087,.022,'fac55a')
+        else:
+            g.box(0,-1.355,1.82,1.09,.093,1.463,lit if i!=1 else shade)
+            g.box(0,-1.418,1.82,.045,.039,1.463,green)
+    p.light('Coffee counter',(-.5,-.68,2.23),32,.52,'ffb658')
+    # A small chalkboard with the two daily specials.
+    menu=p.child(-1.71,-1.2,.01,-16)
+    menu.box(0,0,.59,.692,.13,.883,teak)
+    menu.box(0,-.081,.59,.599,.047,.761,'234641')
+    for j in range(5):
+        menu.box(0,-.112,.833-j*.111,.362 if j!=3 else .232,.013,.023,cream)
+    for s in (-1,1):
+        menu.box(.29*s,0,.145,.071,.08,.29,teak)
+        menu.tube((.29*s,.31,0),(.29*s,.04,.935),.038,teak)
+    finish()
+
+
+def festas():
+    # The cords run above the contact wire. Each paper pennant folds
+    # along its centre, catching a different amount of the late sun.
+    p = Frame('Festas • lanterns and paper flags')
+    flags = Random(103)
+    dyes = ['d74644','f3b633','378d9a','ed7660','fbdd91','358879']
+    for x,d,h,u,v,k,sag,count in [(-17.61,-46.97,4.77,19.47,-49.48,5.12,1.385,41),
+                                  (7.16,-30.91,2.37,10.67,-23.71,3.29,.51,12),
+                                  (7.16,-30.91,2.37,15.46,-38.31,3.61,.73,14)]:
+        def knot(t):
+            return x+t*(u-x),d+t*(v-d),h+t*(k-h)-4*sag*t*(1-t)
+        p.line([knot(i/count) for i in range(count+1)],.017,iron,n=4)
+        for j in range(count):
+            a,b,c = [knot((j+f)/count) for f in (.103,.478,.853)]
+            r,t,y = b
+            if j%4==2:
+                p.tube(b,(r,t,y-.236),.022,iron)
+                p.lump(r,t,y-.332,.129,.121,.169,bulb,n=8,bands=4)
+            else:
+                tip = r+.086,t-.195,y-flags.uniform(.53,.84)
+                m = flags.choice(dyes)
+                p.face([a,tip,(r,t-.075,y-.018)],m)
+                p.face([(r,t-.075,y-.018),tip,c],m)
+    finish()
+
+
+def visitors():
+    p = Frame('Alfama • tram stop and café')
+    # The turn of the stop flag faces approaching passengers.
+    d=-22.13
+    sign=p.child(5.939,d,level(d)+.21,17)
+    sign.tube((0,0,0),(0,0,3.21),.051,iron)
+    sign.tube((0,0,0),(0,0,.52),.131,iron,.079)
+    sign.box(0,0,2.738,.742,.103,.981,enamel)
+    sign.box(0,-.063,2.82,.576,.042,.491,'263946')
+    sign.box(0,-.092,2.866,.405,.032,.218,cream)
+    sign.box(0,-.063,2.414,.572,.042,.125,cream)
+    for x,d,h,a,coat,bottom in [(path(1,-18.58)+.64,-18.58,1.,-9,'e0883f','314979'),
+                                (path(1,-19.41)+1.79,-19.41,.93,-42,'328384','e2c6a6'),
+                                (path(-1,-25.37)-.779,-25.37,1.,161,'edb08a','543b68'),
+                                (path(-1,-26.22)-1.16,-26.22,.96,133,'f1e6d0','436575'),
+                                (5.13,-30.98,1.,-78,'cf4343','423339'),
+                                (7.16,-31.47,1.,111,'faf2de','3b4346')]:
+        f=p.child(x,d,level(-30.91)+.39 if x>3.5 and d< -30 else level(d)+.222,a)
+        for s in (-1,1):
+            foot=(s*.126,s*(.149 if x<0 else .045))
+            f.box(*foot,.066,.162,.302,.121,'372726')
+            f.tube((*foot,.116),(s*.105,0,.838*h),.074,bottom,.106)
+            f.line([(s*.175,0,1.278*h),(s*.267,.06,1.016*h),(s*.161,.225,.921*h)],.077,coat)
+        f.tube((0,0,.764*h),(0,0,1.32*h),.202,coat,.225,n=9)
+        f.lump(0,0,1.296*h,.227,.18,.142,coat,n=8,bands=4)
+        f.lump(0,.031,1.532*h,.136,.151,.19,'cb845d',n=9,bands=4)
+        f.lump(0,-.019,1.62*h,.147,.163,.135,'522e23',n=9,bands=4)
+        if coat in ('328384','f1e6d0'):
+            f.tube((0,0,1.612*h),(0,0,1.663*h),.236,'ffdf9d',n=10)
+            f.lump(0,0,1.689*h,.173,.179,.092,'ecd395',n=10,bands=4)
+    finish()
+
+
+quiosque()
+festas()
+visitors()
 for d in (-61,-79,-94,-111):
     city_lamp(path(1,d)+.659,d,level(d)+.21,5.21,power=209)
 for x in (-46,-30,-8,13,29,45):

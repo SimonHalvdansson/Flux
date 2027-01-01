@@ -24,7 +24,9 @@ from city_plots import Plots, fit_plot
 from hillside import Batch, TreeSpan, aim_camera, camera, foliage, leaves
 from model_layers import TREE_ROWS
 
-distance,pitch,focus=248.313,9.187,4.832
+# Lower the sightline across the festival so both crosses clear the far
+# towers while the tram and its whole bend still fit above the chart.
+distance,pitch,focus=235.,6.92,5.09
 aim_camera(xyz(0,-distance*cos(radians(pitch)),focus+distance*sin(radians(pitch))),
            pitch,480)
 sc['orbit_target']=tuple(xyz(0,0,focus))
@@ -69,9 +71,9 @@ for name,hi,lo,rough,metal,glow in [
         ('Zlato','ffce39','b97019',.274,.683,.175),
         ('Odraz','4a6576','15172a',.371,.257,.0),
         ('Stín','253547','161523',.283,.388,.0),
-        ('Růže','903922','5a323d',.281,.341,.31),
-        ('Kůr','c38e5c','3a2b2a',.249,.373,.56),
-        ('Varhany','eb9243','5e3a20',.268,.258,.71),
+        ('Růže','b53b2c','773454',.281,.341,.63),
+        ('Kůr','e7a45d','643920',.249,.373,1.23),
+        ('Varhany','ffad49','974320',.268,.258,1.73),
         ('Okno','ffe1a3','b65f1f',.262,.133,1.687),
         ('Baroko','fff0d5','ecddbd',.721,0,.031),
         ('Štít','ffe077','daad65',.81,0,.015),
@@ -138,13 +140,21 @@ def lancet(b,x,y,z,w,h,n=2,*,m=None,fine=True):
     for j in range(n):
         x0=x+step*(j-(n-1)/2)
         spear(b,x0,y-.031,z+.068,step*.871,low-.039+step*.428,m or pick(glass))
+        # Tiny coloured lights between the lead bars of the choir windows.
+        # Keep the heavy stone tracery legible after the atlas is reduced.
+        if h>1.5 and n>1:
+            for t,colour in ((.219,amber),(.514,rose),(.845,ochre)):
+                q=z+t*low
+                r=.335*step
+                b.face([(x0,y-.037,q-r*1.6),(x0+r,y-.037,q),
+                        (x0,y-.037,q+r*1.6),(x0-r,y-.037,q)],colour)
         if j:
             b.block(x0-step*.499,y-.047,z+low*.5,.024,.045,low,sand)
     if fine:
         for t in [.348,.689]:
             b.block(x,y-.049,z+low*t,.853*w,.033,.019,umber)
         if n>1:
-            puncture(b,x,y-.05,z+h-w*.325,w*.129,ochre if rand()<.47 else shade)
+            puncture(b,x,y-.05,z+h-w*.325,w*.141,amber if rand()<.47 else rose)
             for s in [-1,1]:
                 b.tube((x+s*w*.322,y-.051,z+low),(x,y-.054,z+low+.188*w),
                        .017,carve,n=5)
@@ -158,9 +168,9 @@ def puncture(b,x,y,z,r,m):
 
 def gold_cross(b,x,y,z,scale):
     s=scale
-    lathe(b,x,y,[(z-.031*s,.031*s),(z+.063*s,.087*s),(z+.137*s,.058*s),
-                 (z+.181*s,.021*s),(z+.519*s,.017*s)],gold,8)
-    b.block(x,y,z+.386*s,.276*s,.037*s,.041*s,gold)
+    lathe(b,x,y,[(z-.031*s,.037*s),(z+.063*s,.121*s),(z+.137*s,.077*s),
+                 (z+.181*s,.034*s),(z+.519*s,.029*s)],gold,8)
+    b.block(x,y,z+.386*s,.354*s,.056*s,.068*s,gold)
 
 
 def pinnacle(b,x,d,z,h,r,material=carve):
@@ -320,7 +330,9 @@ for s in [-1,1]:
         for v in [-1,1]:
             b.tube((v*.553,-.797,6.287),(0,-.797,7.219),.047,light,n=5)
         pinnacle(b,0,-.747,7.043,.551,.061)
-        puncture(b,0,-.828,6.543,.146,shade)
+        puncture(b,0,-.828,6.543,.166,amber)
+        for v in (-1,1):
+            b.tube((-.105,-.869,6.543+v*.105),(.105,-.869,6.543-v*.105),.022,carve,n=5)
         for v in [-1,1]:
             lancet(b,v*.207,-.668,5.678,.239,.473,1,m=ochre,fine=False)
         place(b,'Petrov • zvonice',x,y,a)
@@ -2027,6 +2039,16 @@ for line,t,o in ((first,.16,-1.5),(first,.45,-1.5),(first,.6,1.5),(right,.45,-1.
     if free(x,y,.4):
         seat(f,x,y,on(x,y,.026),a+(pi/2 if o>0 else -pi/2),crowd.choice((1,2,2)))
 f.draw('Lidé v parku',0,0,0)
+
+# A few visitors on the paved walk under the east end of the cathedral.
+# These figures have the scale of the distant tram passengers.
+state=crowd.getstate()
+visitors=city_parts()
+for u,v,a in ((1.2,-3.27,.4),(1.61,-3.19,2.8),(3.25,-2.51,1.1),
+              (3.41,-2.46,1.5),(4.6,-1.19,.7),(4.6,-.94,.4),(-.1,-3.81,-.7)):
+    person(visitors,*petrov(u,v),court+.026,a+heading,'walk',h=.278)
+visitors.draw('Návštěvníci Petrova',0,0,0)
+crowd.setstate(state)
 for line,t,o in ((first,.3,-1.35),(first,.62,1.35),(first,.9,1.35),(right,.28,1.35),(right,.62,1.4),(right,.9,-1.35),
                  (walks_[2],.5,1.),(walks_[2],.86,1.),(low,.55,1.),(low,.84,-1.)):
     x,y,_=beside(line,t,o)
@@ -2108,7 +2130,7 @@ for s in [-1,1]:
             (1.83,1.72,5.341,.013,2.158,6.543,.622,9.811,'ffe4a6')]:
         if s==1 and x<0:
             continue  # behind the nave
-        lamp('Petrov',xyz(*petrov(x,s*y),court+h),p*2.124,w,colour,xyz(*petrov(u,v*s),court+z))
+        lamp('Petrov',xyz(*petrov(x,s*y),court+h),p*2.56,w,colour,xyz(*petrov(u,v*s),court+z))
     lamp('Špilberk',xyz(*move(*keep,ka,s*2.148,-3.367),hilltop+.25),24.274,.696,'ffb858',
          xyz(*move(*keep,ka,s*1.966,-1.744),hilltop+1.06))
     lamp('Obelisk',xyz(-8.583+s*1.251,-7.683,2.724),12.193,.483,'ffb760',xyz(-8.583,-6.523,4.737))

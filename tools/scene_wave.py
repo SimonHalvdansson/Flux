@@ -232,8 +232,11 @@ def ocean_band(name, front, far, rows):
         phase = phase_at(x,depth)
         shear = cos(.424*x+.117*depth)+.577*sin(.612*depth-.275*x)+.358*sin(.848*x+.316*depth)
         peak = ease((sin(phase+.094)-.942)*18)
-        cross = ease((sin(.283*x+.657*depth+.729*cos(.288*x-.181*depth))-.946)*19)
-        foam = .488*peak*ease(shear+.136)+.214*cross*ease(.146-shear)
+        # Use the same cross-swell as sea(). Break up the foam on the
+        # shoulder of each crest, leaving dark water between the streaks.
+        cross = ease((sin(.283*x+.657*depth+.729*cos(.288*depth-.181*x))-.946)*19)
+        gust = .087*sin(2.57*x+.39*depth)+.135*cos(1.19*x-.77*depth)
+        foam = .698*peak*ease(shear+.184+gust)+.317*cross*ease(.15-shear+gust)
         bubbles.append(foam*(1-ease((depth-107)/97)))
         return xyz(x,depth,sea(x,depth))
     ob = grid_mesh(name,432,rows,wave,'Fjord')
@@ -342,14 +345,15 @@ def string(index,x,d,heading,heights):
         # barrel. Rings along the centreline let it ride the live swell.
         nose = [(.001,.076,0),(.018,.238,2),(.061,.446,0),(.127,.614,0),
                 (.238,.802,0),(.387,.936,0),(.539,.997,0),(.583,1,2),
-                (.609,1,1),(.644,1.003,2),(.688,1,0),(.799,1,3)]
+                (.609,1,1),(.644,1.003,2),(.688,1,0),(.86,1,3)]
         lip = [(.139,.791,1),(.159,.889,1),(.177,.966,0),(.211,1.012,2),
-               (.262,1.014,2),(.287,.991,1),(.375,1,0),(.512,1,3)]
+               (.262,1.014,2),(.287,.991,1),(.375,1,0),(.579,1,3)]
         front = nose if j==0 else lip
         aft = nose if j==3 else lip
         profile = list(front)
-        for offset in (.976,1.79,2.62,3.34,4.19,4.747):
-            profile.append((offset,1,0))
+        # Two narrow welds catch the sun across the long red barrels.
+        for offset in (1.69, length-1.69):
+            profile.extend(((offset-.042,1.,0),(offset,1.013,2),(offset+.031,1.,1)))
         for i in range(len(aft)-1,-1,-1):
             t,r,_ = aft[i]
             profile.append((length-t,r,aft[i+1][2] if i+1<len(aft) else 0))
@@ -670,6 +674,59 @@ for k in range(-1,10):
             continue
         whitecap(x,crest,pick(1.32,4.67))
 surf.flush('Windblown whitecaps')
+
+
+def gannet(b, x, d, h, turn, bank, wing):
+    """A low glide over the swell. Bank the whole bird around the line of flight."""
+    c, s = cos(turn), sin(turn)
+    cr, sr = cos(bank), sin(bank)
+    def at(span, forward, up):
+        u = cr*span-sr*up
+        return x+c*u-s*forward, d-s*u-c*forward, h+sr*span+cr*up
+
+    white, pearl, ink = 'fffdf3', 'e6e7e1', '272c39'
+    # The wedge tail runs into a full breast, a long neck and a buff head.
+    body = []
+    for t,w,r,z,tone in ((-.48,.018,.007,.023,pearl),(-.34,.082,.016,.017,pearl),
+                          (-.23,.055,.052,.006,white),(-.066,.105,.104,0,white),
+                          (.085,.10,.095,.004,white),(.207,.053,.058,.011,white),
+                          (.30,.058,.058,.023,'ffe6af'),(.351,.038,.036,.016,'f7cb75')):
+        ring = [at(w*cos(i*pi/4),t,z+r*sin(i*pi/4)) for i in range(8)]
+        if body:
+            for i in range(8):
+                b.face([body[i-1],body[i],ring[i],ring[i-1]],tone)
+        else:
+            b.face(ring[::-1],pearl)
+        body = ring
+    b.face(body,'d7c292')
+    b.tube(at(0,.347,.014),at(0,.51,-.021),.034,'9eaeb6',.003,n=6)
+    for side in (-1,1):
+        b.tube(at(side*.047,.309,.029),at(side*.033,.376,.014),.014,ink,.004,n=5)
+        # A cambered hollow section gives the long primaries a lit top and
+        # shaded underside even as the bird banks away from the camera.
+        previous = None
+        for u,trail,lead,z,r,tone in (
+                (.046,-.168,.119,.022,.048,white),(.278,-.119,.143,.085,.032,white),
+                (.492,-.072,.166,.115+wing*.15,.027,white),
+                (.674,-.088,.125,.089+wing*.46,.018,pearl),
+                (.767,-.105,.086,.054+wing*.63,.014,ink),
+                (.937,-.118,-.025,-.017+wing*.91,.009,ink),
+                (1.03,-.101,-.099,-.07+wing,.002,ink)):
+            section = [at(side*u,t,q) for t,q in ((trail,z-.011),(.35*trail+.65*lead,z+r),
+                                                   (lead,z),(.35*trail+.65*lead,z-r))]
+            if previous:
+                for i in range(4):
+                    quad = [previous[i-1],previous[i],section[i],section[i-1]]
+                    b.face(quad if side > 0 else quad[::-1],tone)
+            previous = section
+
+
+group('10  •  Above the swell')
+birds = city_parts()
+gannet(birds,.91,-28.3,1.49,.69,.36,-.09)
+gannet(birds,3.76,-24.2,1.65,.57,-.29,.18)
+gannet(birds,7.22,-19.8,1.16,.83,.13,.028)
+birds.draw('Gannets',0,0,0)
 
 
 # --- The coast behind the machines ---------------------------------------------------------------

@@ -136,6 +136,8 @@ for name,tone in (
 surface('Järn','33363c',.45,.4)
 surface('Plåt','3a3f47',.42,.45,('2b2f36',(2.,2.,1.4),.005))
 surface('Lykta','ffd08a',.32,glow=6.)
+lysande('Stjärnpapp','fff0bf','ffdf96',dict(dawn=1.2,day=.06,evening=2.,dusk=4.,night=5.))
+lysande('Stjärnveck','dd8e43','ff992e',dict(dawn=.55,day=.02,evening=.78,dusk=1.8,night=2.3))
 reds = ('a4352a','7c251e'), ('97301f','6f2218'), ('b03f2f','872c22'), ('8a2a22','651c19')
 for i,(tone,shade) in enumerate(reds):
     rand_('Timmer %d'%i,tone,shade,.2)
@@ -162,9 +164,13 @@ def snöfläckar(name):
     base = g.bs.inputs['Base Color']
     z = g.node('SeparateXYZ',g.node('NewGeometry').outputs['Position']).outputs[2]
     t = g.node('MapRange',z,2.5,6.5,0.,1.).outputs[0]
-    mitt = g.math('MULTIPLY',g.math('MULTIPLY',t,g.math('SUBTRACT',1.,t)),4.)
-    gräns = g.math('MULTIPLY_ADD',mitt,.13,.445)
-    lapp = g.node('MapRange',g.math('SUBTRACT',g.noise(1.,5.,(1.05,1.05,.62)),gräns),0.,.03,0.,1.).outputs[0]
+    # Sample along the eaves to leave a ragged dusting just above the gutter.
+    plats = g.node('NewGeometry').outputs['Position']
+    längs = g.node('VectorMath',plats,xyz(-.707,.707,0.),operation='DOT_PRODUCT').outputs['Value']
+    uv = g.node('CombineXYZ',längs,g.math('MULTIPLY',z,.38),0.).outputs[0]
+    våg = g.node('TexNoise',uv,None,.84,4.,.54).outputs[0]
+    kant = g.math('MULTIPLY_ADD',g.math('SUBTRACT',våg,.5),.62,t)
+    lapp = g.node('MapRange',kant,.096,.157,1.,0.).outputs[0]
     vit = g.node('RGB').outputs[0]
     for frame,phase in moments:
         key(vit,'default_value',color('dfe6f1',ljus[phase]),frame)
@@ -491,6 +497,35 @@ def drivor(S, f, w, l, s, rng, dörrsida):
     S.nät(rader,True)
 
 
+def adventsstjärna(f, x, z, r):
+    """A pleated seven-point paper lantern under the ridge."""
+    g = f.child(x,-.116*r,z)
+    for i in range(7):
+        a = 2*pi*i/7
+        tip = (r*sin(a),0.,r*cos(a))
+        for s in (-1,1):
+            b = a+s*pi/7
+            valley = (.383*r*sin(b),-.056*r,.383*r*cos(b))
+            g.face([(0.,-.31*r,0.),tip,valley][::-s],'Stjärnpapp' if s < 0 else 'Stjärnveck')
+
+
+def julkrans(f,x,z,r):
+    """Overlapping spruce tips tied with a red bow and brass bells."""
+    g = f.child(x,-.09*r,z)
+    for i in range(18):
+        a = pi*i/9
+        def point(u,v,d):
+            return r*(u*sin(a)+v*cos(a)),d*r,r*(u*cos(a)-v*sin(a))
+        g.face([point(.54,0.,0.),point(.59,-.29,-.12),point(1.04,-.35,0.),point(.91,.24,-.19)],
+               'Granris %d'%(i%3+1))
+        if i%3==0:
+            g.lump(*point(.75,0.,-.17),.12*r,.1*r,.12*r,'Stjärnveck',n=5,bands=2)
+    for s in (-1,1):
+        g.face([(0.,-.23*r,-.73*r),(.42*s*r,-.24*r,-.52*r),
+                (.31*s*r,-.25*r,-.95*r)][::-s],'Röd')
+        g.tube((s*.1*r,-.24*r,-.76*r),(s*.21*r,-.22*r,-1.14*r),.096*r,'Mässing',.18*r,n=6)
+
+
 def stuga(p, S, rng):
     """A church cottage from its plot: walls, joinery, a chimney and a thick white roof."""
     x, d, turn, w, l, s = (p[k] for k in ('x','d','turn','w','l','s'))
@@ -534,6 +569,16 @@ def stuga(p, S, rng):
                 lyst.append((var,u))
         if gavel and p['vind']:
             fönster(g,0.,h+.33*(m-h),.24*s,.3*s,s,rng,rng.choice(('utan','stängd')),'Vit',False,rng.random() < .4)
+        if gavel and d < -9. and nx*syn[0]+nd*syn[1] > .49:
+            # Keep this independent of the placement and lighting seeds.
+            val = Random(round(100*x)+100003*round(d*100)).random()
+            if val < .28:
+                r = min(.485*s,.37*(m-h))
+                z = h+.35*(m-h)
+                adventsstjärna(g.child(0.,-.132*s),0.,z,r)
+                g.light('Stjärna',(0.,-.344*s,z),2.25*s*s,.185*s,'ff962e',(0.,0.,z))
+            elif val < .49 and not p['vind']:
+                julkrans(g,0.,h+.38*(m-h),min(.404*s,.332*(m-h)))
     p['ljusa'] = lyst
     if p['skorsten']:
         q, y = rng.choice((-1,1))*.12*w, rng.uniform(-.22,.22)*l
@@ -643,6 +688,34 @@ def spåntak(f, a, y0, y1, låg, topp, sidor=(-1,1)):
             f.face([(q*a,y,låg-.09),(q*a,y,låg),(q*a*.86,y,låg+.124*(topp-låg)),(0.,y,topp),(0.,y,topp-.13),(q*a*.84,y,låg+.03*(topp-låg))][::-q*e],'Tjära')
 
 
+def snötäcke(f,S,a,låg,topp):
+    """Roll the wind-packed cap over the ridge and curl its broken edge into the pitch."""
+    lut = .876*(topp-låg)/(.86*a)
+    rng = Random(1507)
+    rows = []
+    for j in range(115):
+        y = -.099+(L+.198)*j/114
+        lip = min(1.,j*.58,(114-j)*.58)
+        row = [f.p(0.,y,topp+.135*lip-.022)]
+        for s in (-1,1):
+            edge = .616+.057*sin(1.26*y+s)+.027*sin(4.4*y)+rng.uniform(-.014,.014)
+            for at,reach,w in ((1.62,.089,.49),(3.82,.115,.48),(6.87,.094,.73),(9.14,-.061,.85)):
+                edge += reach*exp(-((at-y)/w)**2)
+            width = a*edge
+            thick = lip*(.225+.044*sin(y*2.3)+rng.uniform(-.008,.008))
+            for u,r in ((.05,.8),(.32,1.),(.73,.93),(.92,1.),(.994,.78),(1.,.46),(.993,0.)):
+                x = width*u
+                p = f.p(s*x,y,topp-lut*x+r*thick-.03)
+                if s<0:
+                    row.insert(0,p)
+                else:
+                    row.append(p)
+        rows.append(row)
+        if 1. < y < 6.99 and rng.random() < .23:
+            f.tube((-a,y,låg-.034),(-a,y,låg-rng.uniform(.16,.32)),.038,'Taksnö',.004,n=5)
+    S.nät(rows)
+
+
 def kyrkan(rng):
     """A hall of mixed stone under a steep shingle roof, with brick gables and a sacristy on its north side."""
     f = Frame('Kyrkan',*kyrka,mark(*kyrka)-.02,45.)
@@ -683,6 +756,7 @@ def kyrkan(rng):
         kyrkfönster(n,u,.85,.56,1.4)
     ut, k = .17, lut
     spåntak(f,a+ut,-.1,L+.1,hv-k*ut*.55,hr+.03)
+    snötäcke(f,S,a+ut,hv-k*ut*.55,hr+.03)
     # The sacristy near the east end shows its own brick gable.
     g = n.child(-2.75,-1.9,0.,0.)
     b, h1, h2 = 1.28, 1.7, 3.55
@@ -701,8 +775,6 @@ def kyrkan(rng):
         return eav
     for y0,y1,b_ in ((-.05,2.9,.34),(3.1,4.3,.22),(4.5,6.9,.36)):
         snökant(S,takfot(y0,y1),max(6,round((y1-y0)*7)),rng,b_,.07)
-    for y0,y1 in ((-.05,1.9),(2.4,5.1),(5.5,8.1),(8.4,L+.05)):
-        S.sträng(f,(0.,y0,hr-.03),(0.,y1,hr-.03),.17,.1,rng,.5)
     S.sträng(g,(0.,-.05,h2-.02),(0.,1.6,h2-.02),.13,.08,rng,.4)
     foten = [f.p(x,y,0.) for x,y in ((-a,0.),(-a,.6),(-a,1.6),(-a,2.8),(-a,4.),(-a,5.2),(-a,6.4),(-a,7.1))]
     for u0,u1 in ((-1.3,5.35),(-5.35,-4.2)):
@@ -711,6 +783,11 @@ def kyrkan(rng):
         S.sträng(f,(x0,-.12,-.03),(x1,-.12,-.03),.32,.17,rng,.5)
     S.sträng(g,(-1.4,-.12,-.03),(1.4,-.12,-.03),.3,.18,rng,.5)
     f.light('Kyrkport',(0.,-1.1,1.5),16.,.12,'ffc27c')
+    julkrans(f,0.,2.2,.366)
+    for s in (-1,1):
+        f.light('Gavel',(s*1.56,-1.74,.37),43.,.91,'ffc688',(s*.78,0.,3.64))
+    for u in (-.27,1.47,3.23,4.96):
+        n.light('Kyrksten',(u,-.83,.28),16.,.46,'ffb563',(u,0.,1.9))
     tomter.reserve(*lokal(f,0.,L*.5),W+1.,L+1.,pi/4,fixed=True)
 
 
@@ -768,8 +845,8 @@ def klocktornet(rng):
             return g.p((1.-2.*u)*q,-q,float(np.interp(q,(.7,.86,1.12,1.3),(z+.8,z+.48,z+.22,z+.1)))+t)
         snökant(S,eav,22,rng,.2)
     ring(f,[(z+.79,.72),(z+.84,.7),(z+.87,.6)],'Taksnö')
-    f.light('Klocktorn',(.2,-2.7,.4),20.,.5,'ffc88a',(0.,-1.,5.4))
-    f.light('Klocktorn',(-2.7,.2,.4),15.,.5,'ffc88a',(-1.,0.,5.4))
+    f.light('Klocktorn',(.2,-2.7,.4),38.,.69,'ffc88a',(0.,-1.,5.4))
+    f.light('Klocktorn',(-2.7,.2,.4),29.,.66,'ffc88a',(-1.,0.,5.4))
     tomter.reserve(*torn,3.6,3.6,pi/4,fixed=True)
 
 
@@ -1628,7 +1705,7 @@ def skärgården():
 
 fältsten('Kyrksten',('8f8b8a','a09b97','827d7b','9a8078','aaa39d','8d7169','96928f','777372'),'a8a099',.17)
 city_bond(surface('Kyrktegel','a05541',.8,texture=('70382e',(3.,3.,3.),.01)),course=.075)
-city_bond(surface('Tjärspån','433936',.78,texture=('2b2423',(1.6,1.8,2.2),.012)),course=.09)
+city_bond(surface('Tjärspån','5a504d',.78,texture=('372e2b',(1.6,1.8,2.2),.012)),course=.09)
 snöfläckar('Tjärspån')
 surface('Kalkputs','ebe3d1',.85,texture=('d6ccb7',(1.2,1.3,1.6),.01))
 surface('Glasgrund','2b2a30',.4)
@@ -1666,4 +1743,5 @@ staden(hus_,skog_,Random(1621))
 skärgården()
 Mjuk.klar()
 finish()
-bd.northern_lights(((-30.,30.,.345,.2,1.),(-12.,31.,.29,.17,.5)),seed=11)
+bd.northern_lights(((-27.,15.,.329,.18,.89),(-11.,28.,.295,.21,.73),(-4.,22.,.348,.127,.42)),
+                   green='3bf6ad',crown='9766f3',seed=131,glow=1.32)

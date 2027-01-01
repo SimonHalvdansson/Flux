@@ -25,6 +25,7 @@ sc['orbit_target'] = tuple(xyz(0.,0.,target))
 import backdrop as bd  # reads the camera above
 from city_kit import city_bond, city_pantiles, city_parts
 from civic import lathe, polygon, rings, strollers, tricolour
+from dutch_gables import gabled_roof
 from hillside import TreeSpan, color, foliage, key, moments
 
 lot, peil = Random(1425), -.75            # the year in which the gate was finished. The water lies this far below the quays
@@ -377,38 +378,6 @@ def schilddak(q, w, l, h, rise, dak, over=.07):
              [(s*e,t*f,h+rise) for s,t in ((-1,-1),(1,-1),(1,1),(-1,1))]],dak)
 
 
-def spiegel(rechts):
-    """Close the right half of a gable, given from the foot to the top, into a full outline."""
-    return [(-rechts[0][0],rechts[0][1]),*rechts,*((-u,h) for u,h in rechts[:0:-1])]
-
-
-def gevel(q, soort, w, z, rise, y, dik, muur, dek):
-    """The gables of the Low Countries: stepped, bell, neck and spout. y is the front, z the eaves."""
-    a = w/2
-    if soort == 'trap':
-        n = 5 if w > 1.8 else 4
-        s = a/n
-        polygon(q,spiegel([(a-s*k,z+rise*(k+t)/n+(.06 if t else .06*(k > 0))) for k in range(n) for t in (0,1)]),y,dik,muur)
-        for k in range(n):
-            for t in (-1,1) if k < n-1 else (0,):
-                q.block(t*(a-s*(k+.5)),y+dik/2,z+rise*(k+1)/n+.08,(s if t else 2*s)+.05,dik+.06,.04,dek)
-        return
-    if soort == 'klok':
-        r = [(a,z),(a,z+.1*rise),(.9*a,z+.2*rise),(.7*a,z+.34*rise),(.52*a,z+.55*rise),(.42*a,z+.8*rise),(.42*a,z+.92*rise),(.2*a,z+1.06*rise)]
-    elif soort == 'hals':
-        r = [(a,z),(a,z+.08*rise),(.44*a,z+.1*rise),(.42*a,z+.98*rise),(.3*a,z+1.1*rise),(.04,z+1.2*rise)]
-        for t in (-1,1):
-            q.face([(t*.98*a,y-.012,z+.09*rise),(t*.44*a,y-.012,z+.09*rise),(t*.44*a,y-.012,z+.66*rise),(t*.56*a,y-.012,z+.4*rise),
-                    (t*.78*a,y-.012,z+.22*rise)][::-t],dek)
-    else:
-        r = [(a,z),(a,z+.1*rise),(.2*a,z+.9*rise),(.2*a,z+1.12*rise)]
-    polygon(q,spiegel(r),y,dik,muur)
-    for (u,h),(U,H) in zip(r[1:],r[2:]):
-        for t in (-1,1):
-            q.tube((t*u,y,h),(t*U,y,H),.03,dek,n=4)
-    q.block(0,y+dik/2,r[-1][1],2*r[-1][0]+.08,dik+.06,.045,dek)
-
-
 def kapel(q, u, v0, t, h, k, w, f, muur, dak):
     """A dormer t metres up a roof of pitch k that starts at v0 and the height h."""
     v, z = v0+t, h+k*t
@@ -481,9 +450,7 @@ def huis(p, x, d, turn, w, l, h, lagen, muur, dak, stijl='trap', rise=None, *, l
     k = 0.
     if stijl in ('trap','klok','hals','tuit'):
         rise = rise or .74*w
-        zadel(q,0,.06,w,l-.24,h,rise,dak,None if stijl == 'trap' else muur,.04)
-        for y in (-b,b-.16):
-            gevel(q,stijl,w,h,rise,y,.16,muur,lijst)
+        gabled_roof(q,stijl,w,l,h,rise,dak,muur,lijst)
         for u,v in ((-.18*w,.12),(.18*w,.12),(0,.5)) if stijl != 'hals' else ((0,.14),(0,.56)):
             raam(q,u,-b,h+v*rise,.24*s,.4*s,lijst,fijn)
         for i in range(round(.7*rise/.2)) if spek else ():
@@ -651,8 +618,17 @@ def waterpoort(p):
     boog = [(GAT*cos(pi*i/28),GEBOORTE+(KRUIN-GEBOORTE)*sin(pi*i/28)) for i in range(29)]
     doorgang(q,boog,peil-.5,0.,DIEP,B,DAKVOET,'Poortsteen')
     boogstenen(q,boog,0.,.27,33,'Baksteen donker','Natuursteen')
+    # The low ribs inside the barrel vault pick up light from the two side lamps.
+    for v in (.43,DIEP-.45):
+        for (a,z),(b,h) in zip(boog,boog[1:]):
+            q.tube((a,v,z),(b,v,h),.085,'Poortsteen',n=6)
     for t in (-1,1):                                                       # stone at the waterline of the piers
         q.block(t*(GAT-.02),DIEP/2,peil+.05,.09,DIEP+.06,.5,'Hardsteen')
+        u = t*(GAT-.42)
+        q.tube((u,.5,.18),(u,.5,1.16),.023,'Gietijzer',n=5)
+        lathe(q,u,.5,[(.07,.065),(.12,.1),(.29,.115)],'Lichtraam',6)
+        lathe(q,u,.5,[(.29,.15),(.39,.04)],'Gietijzer',6)
+        lichten.append((q.point(u-t*.16,.46,.16),.68))
     a, c = B+.13, DIEP/2+.13
     r = Vak(q,0.,DIEP/2)
     r.block(0,0,DAKVOET+.02,2*a-.06,2*c-.06,.1,'Baksteen donker')
@@ -1284,7 +1260,47 @@ def roeiboot(p, x, d, a, kleur, volk=2, L=1.75):
     return q
 
 
+def rondvaart(p):
+    """A low open launch turning out of the water gate. The back seats fit under a short canvas hood."""
+    L, B = 4.4, 1.34
+    x, d, a = vaar(-2.52,-3.24,-2.19,L,B,.42)
+    q = Vak(p,x,d,grond(d)+peil,a)
+    romp(q,L,B,'Scheepsblauw',(.28,.22,.33),.18,.14,.73,'Wit','Eikplank licht')
+    vlag_achter(q,-2.12,.27,.39)
+    kleuren = Random(1967)
+    for s in (-1,1):
+        q.tube((-1.83,s*.59,.26),(1.39,s*.59,.26),.024,'Mast',n=6)
+        for u in (-1.8,-.77):
+            q.tube((u,s*.55,.23),(u,s*.55,.92),.016,'Metaal',n=5)
+        q.face([(-1.9,0,1.02),(-.67,0,1.02),(-.67,s*.61,.92),(-1.9,s*.61,.92)][::s],'cf572e')
+        q.block(-1.285,s*.61,.88,1.23,.02,.08,'Zeil')
+        for u in (-1.38,.87):
+            lathe(q,u,s*.69,[(.04,.027),(.09,.056),(.21,.052),(.27,.019)],'Brugwit',6)
+    q.block(-1.58,0,.345,.31,.85,.28,'Eik')
+    mens(q,-1.26,-.09,.26,'Scheepsblauw',.51,'Zeil')
+    for i in range(5):
+        u = -.48+i*.445
+        q.block(u,0,.32,.23,1.1,.08,'Eik')
+        q.block(u-.09,0,.418,.043,1.1,.16,'Mast')
+        for j,v in enumerate((-.38,0,.38)):
+            if (i,j) in ((0,0),(2,1),(3,2)):
+                continue
+            h = kleuren.uniform(.385,.51)
+            jas = kleuren.choice(zomer)
+            mens(q,u,v,.17,jas,h,kleuren.choice(haar))
+            if (i+j)%4 == 1:
+                z = .17+h
+                lathe(q,u,v,[(z,.089),(z+.013,.089),(z+.014,.052),(z+.06,.041)],'Zeil',8)
+            if (i,j)==(3,0):                                               # a wave to the quay
+                q.tube((u,v-.042,.49),(u+.04,v-.12,.665),.024,jas,n=5)
+                q.tube((u+.04,v-.12,.66),(u+.04,v-.13,.73),.024,'d9a27c',n=5)
+    lathe(q,1.94,0,[(.27,.049),(.4,.032)],'Metaal',6)
+    lathe(q,1.94,0,[(.4,.057),(.51,.057),(.55,.02)],'Lichtraam',6)
+    lichten.append((q.point(1.84,0,.59),.21))
+
+
 p = city_parts()                          # a tjalk under sail in the middle of the harbour
+rondvaart(p)
 q = schip(p,*vaar(3.4,-15.2,pi+.34,5.8,1.7),'tjalk','Teer',luik='Scheepsgroen',zeil=True)
 mens(q,-2.62,.3,.44,'3f5a78',.46,'2f3a4c')
 mens(q,1.9,.34,.4,'e2ad55',.44)

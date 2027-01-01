@@ -101,6 +101,21 @@ for u in [-1,1]:
     for v in [-1,1]:
         pitchside.vertical(5.575*u,.396*v,.111,.407,.021,cream,n=4)
         pitchside.tube((5.575*u,.396*v,.406),(5.879*u,.369*v,.133),.012,cream,n=4)
+# Two teams in open play. At park scale the kits and the running poses
+# are visible long before individual faces would be.
+match = Random(1966)
+for side,shirt in ((1,yellow),(-1,cream)):
+    for x,y in ((5.07,.31),(3.12,-2.35),(3.28,-.85),(2.98,.57),(3.13,2.51),
+                (1.42,-2.87),(1.18,-.106),(.96,1.81),(-.45,2.72),(-1.82,.31),(-1.39,-2.41)):
+        u = side*(x+match.uniform(-.28,.28))
+        v = side*(y+match.uniform(-.15,.15))
+        kit = ('d63e37' if side>0 else '238c98') if x>4 else shirt
+        shorts = black if side>0 else '2462a8'
+        for s in (-1,1):
+            pitchside.tube((u+s*.048,v+s*.022,.13),(u,v+s*.018,.213),.016,shorts,n=4)
+        pitchside.vertical(u,v,.207,.284,.029,kit,.044,5)
+        pitchside.vertical(u,v,.286,.327,.024,'74463a',n=5)
+pitchside.vertical(-1.721,.492,.126,.165,.026,cream,n=6)
 place(pitchside,'Spielfeld')
 
 
@@ -113,6 +128,63 @@ def interpolate(p,q,t):
     return tuple(a+(b-a)*t for a,b in zip(p,q))
 
 
+def stand_flags(b,base,along,pattern):
+    x,y,z=base
+    dx,dy=along
+    b.vertical(x,y,z,z+.956,.018,black,n=4)
+    def flag_corner(i,j):
+        u=i*.204
+        v=.16*sin(6.*u+2.4*x)
+        return (x+u*dx-v*dy,y+u*dy+v*dx,z+.946-.217*j-.15*u+.55*v)
+    for i in range(6):
+        for j in range(3):
+            shade=(j==1, i//2==1, (j+i//2)%2==1, False)[pattern]
+            b.face([flag_corner(i,j+1),flag_corner(i+1,j+1),flag_corner(i+1,j),flag_corner(i,j)],
+                   'Trikot' if shade else 'Fahne')
+
+
+def stand_row(b,i,j,a,c):
+    """Small, uneven groups of shoulders follow the rake of each occupied row."""
+    length=hypot(c[0]-a[0],c[1]-a[1])
+    dx,dy=(c[0]-a[0])/length,(c[1]-a[1])/length
+    count=round(length/.176)
+    sectors=2 if j%2 else 6
+    for k in range(count):
+        t=(k+.5)/count
+        # Keep the vertical aisles and the tunnel entrances open.
+        aisle=abs((t*sectors)%1-.5)*length/sectors
+        if aisle<(.239 if i%5 in (0,1) else .094) or match.random()<.048:
+            continue
+        x,y,z=interpolate(a,c,t)
+        x,y=x+.062*dy,y-.062*dx
+        w=length*.445/count
+        h=match.uniform(.137,.214)
+        # Fans hold up yellow and black cards in a wave across the far
+        # stands. A few empty places break the edge of the choreography.
+        wave=(t*2.5 if j%2==0 else t)
+        centre=7.5+3.86*sin(wave*tau)
+        dark=abs(i-centre)<2.67 or abs(i-16-centre)<2.67
+        if j==2:
+            dark=i in (7,8,9,21,22,23)
+        shade=match.choice(('Trikot','Trikot',black)) if dark else match.choice(('Fahne','Fahne',yellow))
+        if match.random()<.034:
+            shade=match.choice((foot,black,cream))
+        if j==5 and i>17:
+            shade=match.choice((cream,'2462a8','294d77',black))
+        # Trapezoids rise out of the treads, facing into the pitch.
+        b.face([(x-w*dx,y-w*dy,z+.003),(x-.84*w*dx,y-.84*w*dy,z+h),
+                (x+.84*w*dx,y+.84*w*dy,z+h),(x+w*dx,y+w*dy,z+.003)],shade)
+        if (k+3*i)%7==1:
+            b.face([(x-w*.46*dx,y-w*.46*dy,z+h),(x,y,z+h+.072),
+                    (x+w*.46*dx,y+w*.46*dy,z+h)],match.choice(('6a4330','c38048',black)))
+        elif (k+5*i)%13==2:
+            b.face([(x+s*1.5*w*dx,y+s*1.5*w*dy,z+h+r) for s,r in
+                    ((-1,.017),(-1,.063),(1,.081),(1,.035))],yellow if shade!='Fahne' else black)
+
+
+surface('Fahne','ffe838',.56,texture=('eba400',(43.,37.,51.),.007),glow=.124)
+surface('Trikot','212831',.78,texture=('0b1119',(32.,29.,43.),.008))
+fans = city_parts()
 bowl = city_parts()
 for i in range(32):
     t = i/32
@@ -130,7 +202,30 @@ for i in range(32):
                 a = (k+.5)/(2 if j%2 else 6)
                 p = interpolate(rows[0][j],rows[0][(j+1)%8],a)
                 bowl.block(*p,.228,.227,.142,black)
+        if i>1 and i not in (14,15) and j not in (0,1):
+            stand_row(fans,i,j,rows[0][j],rows[0][(j+1)%8])
+        if i in (3,19) and j in (2,3,4,5,6):
+            a,c = rows[0][j],rows[0][(j+1)%8]
+            length=hypot(c[0]-a[0],c[1]-a[1])
+            along=((c[0]-a[0])/length,(c[1]-a[1])/length)
+            flags=1 if j%2 else (5 if j==2 else 3)
+            for k in range(flags):
+                u=(k+match.uniform(.12,.6))/flags
+                if j==2 or match.random()>.22:
+                    stand_flags(fans,interpolate(a,c,u),along,match.randrange(3))
+        if i==15:
+            # Curved perimeter strip with bright chevrons at the halfway break.
+            n=12 if j%2 else 32
+            a,c=rows[0][j],rows[0][(j+1)%8]
+            def led(t,h):
+                x_,y_,z_=interpolate(a,c,t)
+                return x_*.984,y_*.984,z_+h
+            for k in range(n):
+                u,v=k/n,(k+.95)/n
+                bowl.face([led(u,.021),led(u+.006,.196),led(v,.196),led(v-.006,.021)],
+                          (glow,yellow,black,glow,glow,black)[k%6])
 place(bowl,'Ränge und Logen')
+place(fans,'Heimspiel • Schwarzgelb')
 
 
 group('13  •  Haupttribüne')

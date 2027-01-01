@@ -1,5 +1,6 @@
 """Pack Cycles renders for Android and the scene studio. Requires Pillow with AVIF and WebP."""
 import argparse
+import json
 from io import BytesIO
 import re
 from pathlib import Path
@@ -16,6 +17,7 @@ PHASES = ('evening', 'day', 'night', 'dawn', 'dusk')
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scene_cache import catalog
 from scene_paths import art
+from render_memory import render_finished
 CATALOG = {scene['id']:scene for scene in catalog()}
 
 
@@ -40,8 +42,24 @@ def bake_command(site, wide, blender='blender'):
     return cmd
 
 
+def canopy_matte(alpha):
+    """Bound the error to four levels and preserve the footprint of every stem.
+
+    Transparent and opaque pixels stay exact. Keep a sliver of coverage at
+    either end, so rounding never erases a fine branch or closes a gap.
+    """
+    return alpha.point([0] + [max(1, min(254, round(round(i*31/255)*255/31)))
+                              for i in range(1, 255)] + [255])
+
+
+def canopy_quality(wide, phase):
+    # These colours are filtered and blended over the full-resolution still.
+    # The two brightest exposures carry the most leaf detail.
+    return (78 if wide else 80) if phase in ('day', 'evening') else 76
+
+
 def split_canopy(frame, quality):
-    """Keep libwebp's alpha-aware colour encoding, store the lossless matte once.
+    """Keep libwebp's alpha-aware colour encoding, store the shared matte once.
 
     The encodings here have no ICC or EXIF chunks. VP8X describes the dimensions
     and ALPH carries the coverage. Each VP8 picture is still a valid opaque WebP
@@ -198,7 +216,6 @@ def pack(site, wide, destination, only=False):
         return
     city = CATALOG[site].get('collection') == 'Cities'
     target.mkdir(parents=True, exist_ok=True)
-    quality = 84 if wide else 88
     size = (1728, 1536) if wide else (1222, 2600)
     if city:
         size = (2304, 2438)
@@ -231,27 +248,33 @@ def pack(site, wide, destination, only=False):
         if city:
             simplify_city_corners(frame)
         # Keep the old image readable in the studio during a long AVIF encode.
-        encoded = encode_still(frame, 60 if city else 67 if wide else 72)
+        quality = (64 if wide else 66) if phase in ('day','evening') else 62
+        encoded = encode_still(frame, 60 if city else quality)
         (target / f'{phase}.avif').write_bytes(encoded)
         if not foreground:
+            print(f'Encoded painting {phase}', flush=True)
             continue
         front = read_render(source / f'wind_{phase}.png', size, foreground=True)
         if matte is None:
+            # Test registration at the full precision of the render.
             matte = front.getchannel('A')
+            packed_matte = canopy_matte(matte)
             trim_canopy(source, target, matte, size[1], site in ('geothermal', 'coal', 'nuclear'))
-            header, color = split_canopy(front, quality)
-            (target / 'canopy.alpha').write_bytes(header)
         else:
             # A moving canopy between exposures would introduce fringes when
             # blending. Subpixel differences from path sampling are harmless.
             delta = ImageChops.difference(matte, front.getchannel('A'))
             if ImageStat.Stat(delta).mean[0] > .25:
                 raise ValueError(f'Check {site} canopy registration for {phase}')
-            front.putalpha(matte)
-            check, color = split_canopy(front, quality)
-            if check != header:
-                raise ValueError('WebP coverage changed with the lighting')
+        front.putalpha(packed_matte)
+        check, color = split_canopy(front, canopy_quality(wide, phase))
+        if phase == PHASES[0]:
+            header = check
+            (target / 'canopy.alpha').write_bytes(header)
+        elif check != header:
+            raise ValueError('WebP coverage changed with the lighting')
         (target / f'wind_{phase}.webp').write_bytes(color)
+        print(f'Encoded painting {phase}', flush=True)
     if not wide:
         gallery_thumbnail(site, source, destination)
     print(f'Packed {site} {"wide" if wide else "portrait"}', flush=True)
@@ -265,6 +288,7 @@ if __name__ == '__main__':
     mode.add_argument('--thumbnails-only', action='store_true')
     mode.add_argument('--bake', action='store_true', help='Run Blender before packing the selected cameras')
     parser.add_argument('--blender', default='blender', help='Blender executable for --bake')
+    parser.add_argument('--prepared-portrait', type=json.loads, help=argparse.SUPPRESS)
     parser.add_argument('--destination', type=Path, default=ROOT, help='Stage a build in a separate directory')
     args = parser.parse_args()
     # Catch an incomplete Pillow build before starting a long Cycles bake.
@@ -279,5 +303,10 @@ if __name__ == '__main__':
             if not args.thumbnails_only and args.camera == ('portrait' if wide else 'wide'):
                 continue
             if args.bake:
-                subprocess.run(bake_command(name, wide, args.blender), cwd=ROOT, check=True)
+                command = None
+                if args.prepared_portrait and not wide and CATALOG[name].get('collection') == 'Cities':
+                    from render_pipeline import take_portrait
+                    command = take_portrait(name, args.prepared_portrait, args.blender)
+                subprocess.run(command or bake_command(name, wide, args.blender), cwd=ROOT, check=True)
+                render_finished()
             pack(name, wide, args.destination, args.thumbnails_only)

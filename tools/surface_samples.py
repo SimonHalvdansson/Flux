@@ -7,6 +7,7 @@ The model keeps its own shading. Nothing is projected onto moving objects
 and the AVIF atlases do not need another encode.
 """
 from io import BytesIO
+from functools import partial
 import struct
 import zlib
 
@@ -14,10 +15,10 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 import model_layers as layers
+from model_streams import HEADER, decoded, encode
 
 
 LIGHTS = ('day', 'evening', 'night', 'dawn', 'dusk')
-HEADER = struct.Struct('<4s6I17fI')
 
 
 def inset(span, quad):
@@ -207,12 +208,11 @@ def clear_foliage(model, reference, city, vertices, faces, alpha, top, meta):
 
 
 def recover(model, reference, city, *, legacy=False, foliage=False):
-    """Return a repaired FLM3 stream and number of corrected samples."""
+    """Return a repaired stream in its original format and number of corrected samples."""
     original = (model/'mesh.bin').read_bytes()
     magic, solid, total, n, w, h, top, *meta = HEADER.unpack_from(original)
-    if magic != b'FLM3':
-        raise ValueError(f'Unsupported model in {model}')
-    data = zlib.decompress(original[HEADER.size:])
+    data = decoded(original)
+    repack = partial(encode, original[:HEADER.size], compress=partial(zlib.compress, level=9), compact=magic == b'FLM4')
     vertices = np.frombuffer(data,'<u2',n*6).reshape(6,n).cumsum(axis=1,dtype='<u2')
     indices = np.frombuffer(data,'<u4',total,n*12).cumsum(dtype='<u4').reshape(-1,3)
     if foliage:
@@ -221,14 +221,14 @@ def recover(model, reference, city, *, legacy=False, foliage=False):
         count = clear_foliage(model,reference,city,vertices,indices[solid//3:],alpha,top,meta)
         if not count:
             return original, 0
-        return original[:HEADER.size]+zlib.compress(data[:cells]+alpha.tobytes(),9), count
+        return repack(data[:cells]+alpha.tobytes()), count
     count = align_charts(vertices,indices[:solid//3],w,h) if legacy else 0
     count += recover_reveals(model,reference,city,vertices,indices,solid,w,h,meta)
     if not count:
         return original, 0
     vertices[:,1:] -= vertices[:,:-1]
     stream = vertices.tobytes() + data[vertices.nbytes:]
-    return original[:HEADER.size]+zlib.compress(stream,9), count
+    return repack(stream), count
 
 
 def covered_surrounds(points, faces, tile, sample, counts):

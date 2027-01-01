@@ -31,7 +31,7 @@ def axes(angle):
 # a point just above the second deck. The extra setback clears both the
 # interval control and the chart on a short phone. Move the atmosphere
 # with the eye so the last few blocks retain the same depth in the haze.
-setback=70.
+setback=33.
 incline=12.65
 angle=incline*pi/180
 aim_camera(xyz(0,-158.664-setback*cos(angle),91.394+setback*sin(angle)),incline,500+setback)
@@ -145,6 +145,9 @@ surface('Paris stone','f2dab1',.64,texture=('bba286',(2,4,5),.013))
 surface('Parapet','fae9cd',.59,texture=('d8bd9a',(1.4,1.8,2.1),.009))
 surface('Soot','272428',.377,.561)
 surface('Old brass','af7f48',.306,.71)
+surface('Boulevard headlamp','fff4ce',glow=5.3)
+surface('Boulevard stop light','ff3b1c',glow=3.1)
+surface('River salon','ffbc73',glow=.98)
 
 
 # The drawings for the esplanade and bridge use 25 metres per unit.
@@ -662,7 +665,7 @@ plane_trees['breeze']=.32
 tree_mesh=plane_trees.data
 tree_mesh.polygons.foreach_set('use_smooth',[True]*len(tree_mesh.polygons))
 slab(0,11.712,-2.031,15.57,11.389,1.766,'Paris stone')
-surface('Esplanade','a2a449',texture=('465539',(2.9,2.51,1.7),.021))
+surface('Esplanade','8da148',texture=('364e28',(2.9,2.51,1.7),.021))
 site=Pieces()
 
 
@@ -706,7 +709,7 @@ for sign in (-1,1):
     slab(sign*4.483,11.712,-1.148,6.166,10.64,.034,'Esplanade')
     slab(sign*2.65,12,-1.119,5.15,8.821,.048,'Paris stone')
     for k in range(3):
-        city_lamp((1.36+1.281*k)*sign,6.964,-1.144,.713,power=.37)
+        city_lamp((1.36+1.281*k)*sign,6.964,-1.144,.713,power=0)
     for k in (1,-1):
         q=iron(53*sign,53*k,0)
         lamp('Golden uplight',q+up*.26-east*.062-north*.417,2.663,.206,'ffab52',q+up*1.476)
@@ -722,11 +725,11 @@ place_block(tower|(set(sc.objects)-park_start),base,esplanade,2.5)
 # Five low arches lead from the avenue to the gardens under the tower.
 quays_start=set(sc.objects)
 group('10  •  Pont d’Iéna')
-seine=surface('Seine','84a9c2',.168,.532,('395677',(.852,8.791,2),.033))
+seine=surface('Seine','5f9698',.136,.528,('254c58',(.852,8.791,2),.051))
 bs=seine.node_tree.nodes.get('Principled BSDF')
 bs.inputs['Emission Color'].default_value=color('90acc8')
 for frame,phase in moments:
-    gain={'day':.298,'dawn':.117,'evening':.284,'dusk':.109,'night':.041}[phase]
+    gain={'day':.154,'dawn':.069,'evening':.119,'dusk':.068,'night':.027}[phase]
     key(bs.inputs['Emission Strength'],'default_value',gain,frame)
 grid_mesh('Seine',39,5,lambda i,j: xyz(2*i-39,1.924*j-3.64,-2.142),'Seine')
 # Continue the bank behind the individual facing stones. At grazing
@@ -735,8 +738,10 @@ slab(0,8.22,-1.888,78,4.455,1.186,'Paris stone',0).name='Paris quay fill'
 city_quay(-39,5.971,39,5.971,-1.151,h=1.217,depth=.323,mat='sandstone')
 slab(0,5.936,-1.129,78,.354,.089,'Parapet')
 slab(0,6.225,-1.039,78,.798,.107,'Paris stone')
+# The glass of the small lamps still shines. Reserve the actual lights
+# for the bridge and for wider, overlapping pools on the paths and roads.
 for i in range(-1,12):
-    city_lamp(i*3.62-17.92,5.95,-1.09,.438)
+    city_lamp(i*3.62-17.92,5.95,-1.09,.438,power=0)
 
 # Below the tree walk, steps descend to the landing stages. Leave the
 # bridge mouth clear so the middle arch reads across the entire channel.
@@ -754,7 +759,7 @@ for first,last in [(-39,-2.19),(.936,39)]:
         q=xyz(first+i*3.274+.32,5.778,-1.478)
         landing.block(q,east*.109,north*.09,up*.379,'Paris stone')
         landing.block(q+up*.341,east*.147,north*.135,up*.04,'Parapet')
-        city_lamp(q.dot(east)+.241,5.181,-1.762,.216,'classic',.117)
+        city_lamp(q.dot(east)+.241,5.181,-1.762,.216,'classic',0)
 for x in (-28.3,-13.2,-4.45,8.71,18.94,32):
     for i in range(13):
         q=xyz(x+i*.119,5.63,-1.764+.051*i)
@@ -799,6 +804,14 @@ for edge in (-.447,.447):
         t=span*5*i/95
         bridge.bar(voussoir(t,edge,1.217),voussoir(t,edge,1.371),.021,'Soot')
     bridge.bar(voussoir(0,edge,1.371),voussoir(span*5,edge,1.371),.037,'Soot')
+# Little groups crossing the bridge. Leave the middle of the deck open.
+walkers=Random(1897)
+for i in range(29):
+    t=walkers.uniform(.18,span*5-.18)
+    for j in range(walkers.choice([1,2,2,3])):
+        p=voussoir(t+.068*j,walkers.uniform(.173,.337)*(-1)**i,1.104)
+        bridge.bar(p,p+up*.078,.023,walkers.choice(('Oxide','Patina','Slate','Soot','Old brass')))
+        bridge.bar(p+up*.076,p+up*.103,.017,'Parapet')
 # The fifth arch meets a splayed abutment and the promenade on the far bank.
 abutment=voussoir(5*span,0,0)
 bridge.block(abutment+u*1.868+up*.412,u*1.941,v*.784,up*.621,'Concrete')
@@ -826,7 +839,7 @@ city_quay(-39,-3.47,39,-3.47,-2.008,h=.496,depth=.197,mat='sandstone')
 for i in range(30):
     x=i*1.78-25
     if abs(x-2.32)>1:
-        city_lamp(x,-3.66,-2.008,.227,'classic',.062)
+        city_lamp(x,-3.66,-2.008,.227,'classic',0)
 
 group('12  •  Understorey')
 for sign in (-1,1):
@@ -839,15 +852,32 @@ for sign in (-1,1):
 craft=Pieces()
 bow=xyz(-7.953,1.715,-2.135)
 run,beam=axes(.065)
-shape=[(-.89,-.109),(.761,-.135),(1,0),(.761,.135),(-.89,.109)]
+shape=[(-1.17,-.163),(.842,-.192),(1.21,0),(.842,.192),(-1.17,.163)]
 def hull(level,w):
     return [bow+run*x+beam*y*w+up*level for x,y in shape]
-craft.join([hull(-.05,.75),hull(.094,1)],'Blue steel')
+craft.join([hull(-.05,.75),hull(.094,1)],'Oxide')
 craft.join([hull(.094,1),hull(.131,1)],'Pearl')
-craft.block(bow+up*.176-run*.09,run*.624,beam*.097,up*.061,'Blue glass')
-craft.block(bow+up*.24-run*.09,run*.65,beam*.113,up*.013,'Pearl')
-for i in range(10):
-    craft.block(bow+up*.17+run*(i*.137-.714),run*.011,beam*.102,up*.06,'Pearl')
+craft.block(bow+up*.19-run*.16,run*.797,beam*.139,up*.062,'River salon')
+craft.block(bow+up*.267-run*.16,run*.842,beam*.167,up*.017,'Pearl')
+for i in range(12):
+    craft.block(bow+up*.192+run*(i*.147-.969),run*.017,beam*.149,up*.065,'Blue steel')
+for i in range(9):
+    craft.block(bow+up*.292+run*(i*.138-.845),run*.056,beam*.125,up*.014,'Blue glass')
+craft.block(bow+up*.194+run*.775,run*.112,beam*.105,up*.085,'Pearl')
+craft.block(bow+up*.237+run*.781,run*.116,beam*.112,up*.031,'Blue glass')
+craft.bar(bow+up*.12-run*1.027,bow+up*.55-run*1.027,.012,'Old brass')
+for i,tone in enumerate(('Blue steel','Pearl','Oxide')):
+    q=bow+up*.525-run*(1.027+.076*i)
+    craft.patch([q,q-up*.126,q-run*.076-up*.143,q-run*.076-up*.017],tone)
+# Two broken bow waves, tapering towards the stern.
+for side in (-1,1):
+    for i in range(16):
+        def wake(t,offset):
+            return bow+run*(1.17-3.12*t)+beam*(side*(.029+.63*t+.072*sin(t*3.)+offset))+up*.024
+        t=i/16.
+        a=.021*(1.-t*.88)
+        end=t+.061-.017*t
+        craft.patch([wake(t,-a),wake(t,a),wake(end,a),wake(end,-a)][::side],'b8ceca')
 # Moored bateaux along the stone walk. Canopies and gunwales are picked
 # out separately so each boat has a readable profile at phone size.
 for i,x in enumerate((-24.18,-16.92,-14.13,-5.981,6.849,11.492,23.467)):
@@ -859,7 +889,7 @@ for i,x in enumerate((-24.18,-16.92,-14.13,-5.981,6.849,11.492,23.467)):
     boat=[p+r*(length*a)+t*b for a,b in [(-.48,-.158),(.41,-.158),(.5,0),(.41,.158),(-.48,.158)]]
     craft.join([[q-up*.11 for q in boat],[q+up*.097 for q in boat]],hull_color)
     craft.join([[q+up*.095 for q in boat],[q+up*.122 for q in boat]],'Parapet')
-    craft.block(p-r*.174+up*.186,r*(length*.267),t*.126,up*.067,'Blue glass')
+    craft.block(p-r*.174+up*.186,r*(length*.267),t*.126,up*.067,'Blue glass' if i%2 else 'River salon')
     craft.block(p-r*.174+up*.256,r*(length*.287),t*.146,up*.016,cover)
     for j in range(8):
         craft.block(p+r*(length*(j-3.5)*.071-.174)+up*.181,r*.011,t*.129,up*.071,'Pearl')
@@ -885,6 +915,35 @@ for x,width,tone in [(0,21,'Paris stone'),(0,8,'Esplanade'),(-7.96,3.81,'Esplana
         d=208.12+48.69*j/10
         return xyz(a,d,grade(a,d)+(.13 if tone=='Esplanade' else .086))
     grid_mesh('Allée',3,10,grass,tone)
+
+# The four rectangles of lawn need to read even in a view only a few
+# pixels deep. Carry the paths across the slope, with circular junctions.
+def gravel(x,d,h=.175):
+    return xyz(x,d,grade(x,d)+h)
+
+
+for i in range(5):
+    d=208.6+11.84*i
+    for s in (-1,1):
+        site.patch([gravel(s*x,d+y) for x,y in
+                    [(0.,-.32),(4.27,-.32),(4.27,.32),(0.,.32)]][::s],'Parapet')
+        if i==4:
+            continue
+        # Long sight lines from the École to the tower, with diagonal
+        # cut-throughs between the tree walks and the rond-points.
+        for side in (-1,1):
+            path=[(s*.21,d+5.92+side*.03),(s*4.02,d+5.92+side*4.43),
+                  (s*4.02,d+5.92+side*5.27),(s*.21,d+5.92+side*.87)]
+            site.patch([gravel(x,z,.192) for x,z in path][::side*s],'Paris stone')
+    if i<4:
+        z=d+5.92
+        circle=[gravel(1.42*cos(j*pi/12),z+1.42*sin(j*pi/12),.219) for j in range(24)]
+        site.patch(circle,'Parapet')
+        site.patch([gravel(.946*cos(j*pi/12),z+.946*sin(j*pi/12),.25) for j in range(24)],'Esplanade')
+        for j in range(10):
+            x,t=.72*cos(.2*pi*j),z+.72*sin(.2*pi*j)
+            site.block(gravel(x,t,.335),east*.149,north*.143,up*.094,'Oxide' if i%2 else 'Old brass')
+site.flush('Allées et ronds-points')
 for hand in (-1,1):
     for i in range(20):
         x=hand*(8.126+rand(-.49,.48))
@@ -903,8 +962,8 @@ for hand in (-1,1):
     for i in range(6):
         x,d=hand*5.365,212.3+i*6.893
         z=grade(x,d)
-        city_lamp(x,d,z+.062,.661,'classic',.867)
-        pool('Allée',xyz(x,d,z+1.735),xyz(x+hand*2.53,d,z+1.216),4.476,1.226,'ffc66a')
+        city_lamp(x,d,z+.062,.661,'classic',0)
+        pool('Allée',xyz(x,d,z+2.42),xyz(x-hand*1.83,d,z+.08),21.26,1.69,'ffc66a')
 
 # The pale wings and pavilion at the head of the formal gardens.
 academy=Pieces()
@@ -1150,7 +1209,7 @@ for hand in (-1,1):
         treetop(p.dot(east),p.dot(north),.246,rand(1.991,2.847),rand(.862,1.371))
         if i%5==1:
             p-=u*hand*.794
-            city_lamp(p.dot(east),p.dot(north),.25,.618,'double',.513)
+            city_lamp(p.dot(east),p.dot(north),.25,.618,'double',0)
 for i in range(49):
     x=-85+3.45*i
     if abs(x-6.634)<4.681: continue
@@ -1160,7 +1219,7 @@ for i in range(49):
     treetop(x,148.189+rand(-.239,.238),.226,rand(1.512,2.216),rand(.906,1.327))
     canopy,trunks=kept
     if i%4==0:
-        city_lamp(x-.882,149.983,.218,.577,'classic',.347)
+        city_lamp(x-.882,149.983,.218,.577,'classic',0)
 verges.flush('Avenue verges')
 lathe(crossing,[(-.127,1.755),(.107,1.746),(.149,1.635)],'Paris stone')
 lathe(crossing,[(.139,1.498),(.199,1.498)],'Esplanade')
@@ -1200,20 +1259,34 @@ for sign in (-1,1):
         bus=j%11==1
         p=crossing-v*(4.477+5.066*j+rand(.067,3.181))+u*(sign*choose([1.013,1.941]))
         shade='Patina' if bus else choose(['Pearl','Blue steel','Oxide','Paris stone','Soot','Slate'])
-        w,l,h=(.142,.642,.294) if bus else (.099,.231,.137)
+        w,l,h=(.181,.749,.361) if bus else (.139,.278,.182)
         traffic.block(p+up*(h*.374),u*w,v*l,up*(h*.273),shade)
         traffic.block(p+up*(h*.773),u*(w*.903),v*l*(.951 if bus else .669),up*(h*.181),'Blue glass')
         traffic.block(p+up*(h*.986),u*(w*.941),v*l*(.968 if bus else .691),up*(h*.044),'Pearl' if bus else shade)
         for side in (-1,1):
-            traffic.block(p+u*side*w*.718+v*sign*l+up*h*.441,u*(w*.208),v*.014,up*.021,'Amber')
+            for end,light in ((1,'Boulevard headlamp'),(-1,'Boulevard stop light')):
+                traffic.block(p+u*side*w*.63+v*sign*l*end+up*h*.47,u*(w*.31),v*.038,up*.035,light)
         if bus:
             for k in range(7):
                 traffic.block(p+v*l*(k-3)*.258+up*(h*.773),u*(w*.919),v*.013,up*(h*.181),'Pearl')
+# A second, broken line of city traffic. Give it a separate seed so
+# changing a particular vehicle never moves the rooftops of Passy.
+cars=Random(1807)
+for sign in (-1,1):
+    for j in range(44):
+        p=crossing-v*(5.21+j*2.98+cars.uniform(-.58,.58))+u*sign*cars.choice([.637,1.473,2.396])
+        paint=cars.choice(('Oxide','Old brass','Soot','Patina','Pearl','Pearl','Slate'))
+        traffic.block(p+up*.087,u*.139,v*.286,up*.073,paint)
+        traffic.block(p+up*.166,u*.123,v*.183,up*.041,'Blue glass')
+        traffic.block(p+up*.211,u*.117,v*.161,up*.016,paint)
+        for end,light in ((1,'Boulevard headlamp'),(-1,'Boulevard stop light')):
+            for side in (-1,1):
+                traffic.block(p+u*side*.087+v*sign*.28*end+up*.097,u*.043,v*.038,up*.033,light)
 traffic.flush('Taxis and buses')
 for hand in (-1,1):
     for i in range(13):
         p=crossing-v*(4.294+i*10.772)+u*(2.861*hand)
-        pool('Boulevard',p+up*2.894,p-u*hand*.918,8.774,2.329,'ffc177')
+        pool('Boulevard',p+up*2.894,p-u*hand*1.345,24.7,2.329,'ffc177')
 
 
 def frontage(poly):

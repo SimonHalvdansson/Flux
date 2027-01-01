@@ -429,10 +429,16 @@ def jet_d_eau(x, d, z, h, seed=11):
     warp = .35*grain(X*.9,Z*.7,8,3)
     streak = np.clip(.5+1.05*grain(p*13.+warp,fall*4.6+.8*warp,3,5),0,1.3)*(.8+.5*grain(X*.8,Z*.6,9,3))
     veil = (q > 0)*lisse((1.+.06*grain(p*3.,t*3.,4)-p)/.17)*lisse((p-.14)/.5)*np.exp(-.8*fall)*(.27+1.02*streak)
+    # Break up the long strands as they fall. Leave room between them for
+    # the houses and the light on the lake to show through.
+    drift = grain(17*X+3.*Z,1.8*Z+2.*warp,13,3)
+    veil *= np.clip(.99-.38*fall+.33*drift+.097*grain(31*X,8*Z,10,2),.42,1.12)
     lift = np.clip(-q,0,None)
     left = t+(lift/.05)**(1/.8)
     drops = (q <= 0)*lisse((.97-left)/.2)*lisse((left-.3)/.4)*lisse((t-.22)/.4)*(.1+.8*np.clip(.5+1.2*grain(X*4.,Z*.8,6),0,1))*.6
     mist = .85*np.exp(-np.clip(t,0,None)/(.022+.018*np.clip(grain(X*1.4,Z*.5,7)+.6,0,2)))*lisse((q+.055)/.05)*lisse((.36-q)/.3)
+    mist = np.maximum(mist,.42*lisse((q+.023)/.12)*lisse((.398-q)/.25)
+                      *lisse((.117+.094*grain(2.6*X,2.4*Z,15,3)-t)/.108))
     veil = np.clip(np.maximum(veil,drops),0,1)*.9
     cover = np.clip(1.-(1.-.985*core)*(1.-veil)*(1.-mist),0,1)*lisse((Z+.014*h)/(.012*h))
     # The veil lets light through. The column has a lit and a shaded side.
@@ -750,6 +756,12 @@ def rives():
     xs = [-46.+.5*i for i in range(185)]
     for a,b in zip(xs,xs[1:]):
         f.face([(a,across(bord,a)+.2,.02),(b,across(bord,b)+.2,.02),(b,across(fronts,b)+.4,.02),(a,across(fronts,a)+.4,.02)],'Dalles')
+        # The shopfronts sit lower than the quay at the bend behind the
+        # flower clock. Return the stone facing down to the street there.
+        if 5.5 <= a < 9.:
+            y, z = across(fronts,a)+.4, across(fronts,b)+.4
+            f.face([(a,y,.02),(b,z,.02),(b,z,-.48),(a,y,-.48)],'Calcaire')
+            f.face([(a,y,-.015),(b,z,-.015),(b,z+1.1,-.16),(a,y+1.1,-.16)],'Dalles')
         for r0,r1 in ((.3,2.),(2.,5.),(5.,10.),(10.,20.)):
             g.face([(x,across(fronts,x)+r,ville.ground(x,across(fronts,x)+r)-.12) for x,r in ((a,r0),(b,r0),(b,r1),(a,r1))],bd._matter('9a9488',(14.,.0,100.,.34)).name)
 
@@ -942,6 +954,76 @@ def ile_rousseau(rng):
 
 # --- The baths and the jetties ---------------------------------------------------------------
 
+surface('Buvette • opaline','fff1d4',.42)
+lueur('Buvette • opaline','ffb04f',3.4,(.63,.08,.84,1.,1.))
+surface('Bouée','ff4c1c',.29)
+
+
+def terrasse(f):
+    """The summer buvette and swimming pontoon at the Bains des Pâquis."""
+    rng = Random(1932)
+    g = f.child(15.6,.5,.02)
+    # A ring of fabric sunshades, with a short scalloped skirt.
+    for i in range(32):
+        a,b = i*pi/16,(i+1)*pi/16
+        def at(t,r,h):
+            return r*cos(t),r*sin(t),h
+        tone = 'Rouge' if i%2 else 'Blanc'
+        g.face([at(a,1.29,.478),at(b,1.29,.478),at(b,1.067,.633),at(a,1.067,.633)],tone)
+        g.face([at(a,1.29,.41),at((a+b)/2,1.29,.382),at(b,1.29,.41),
+                at(b,1.29,.478),at(a,1.29,.478)],tone)
+        if i%2:
+            g.lump(*at(a,1.17,.332),.038,.038,.048,'Buvette • opaline',n=6,bands=2)
+        g.tube(at(a,1.053,.694),at(b,1.053,.694),.014,'Laiton',n=4)
+    # Strings above the courtyard and the front row of cabins.
+    for v,z in ((2.88,.85),(-1.274,.036)):
+        for i in range(5):
+            g = f.child(11.16+2*i,v,z)
+            g.tube((0,0,0),(0,0,.744),.018,'Fer',n=5)
+            if i==4: break
+            def cable(t):
+                return 2*t,0.,.744-.205*4*t*(1-t)
+            for j in range(8):
+                p,q = cable(j/8),cable((j+1)/8)
+                g.tube(p,q,.008,'Fer',n=3)
+                if j%2:
+                    g.lump(p[0],0,p[2]-.066,.057,.057,.076,
+                           'Buvette • opaline' if j!=3 else 'Rouge',n=7)
+    # Slatted floating dock, ladder, striped towels, ropes and life rings.
+    g = f.child(14.4,4.7,lac+.17)
+    for i in range(38):
+        g.box((i-18.5)*.157,0,.009,.149,.89,.018,'Ponton' if i%3 else 'Bois')
+    for i,tone in enumerate(('Azur','Rouge','Jaune','Turquoise','Orange')):
+        h = g.child(-2.12+i*.975,.04,.021,rng.uniform(-8,12))
+        h.box(0,0,.007,.42,.65,.014,tone)
+        for s in (-1,1):
+            h.box(0,s*.242,.017,.424,.05,.007,'Blanc')
+        if i in (0,2,3):
+            parasol(h.child(-.1,-.217,.023),.348,tone,.548)
+            passant(h.child(.28,.117,.02,40.),rng,.302)
+    for s in (-1,1):
+        h = g.child(s*2.86,0,0)
+        for side in (-1,1):
+            h.tube((side*.091,.16,0),(side*.091,.16,.195),.014,'Acier',n=5)
+            h.tube((side*.091,.16,.195),(side*.091,.53,.195),.014,'Acier',n=5)
+            h.tube((side*.091,.53,.195),(side*.091,.53,-.28),.014,'Acier',n=5)
+            h.tube((side*.128,-.4,-.24),(side*.128,-.4,.464),.017,'Blanc',n=5)
+        for j in range(3):
+            h.tube((-.09,.53,.064-j*.113),(.09,.53,.064-j*.113),.012,'Acier',n=5)
+        def ring(a):
+            return .166*cos(a),-.352,.271+.166*sin(a)
+        for j in range(16):
+            h.tube(ring(j*pi/8),ring((j+1)*pi/8),.048,'Bouée' if j%4 else 'Blanc',n=5)
+    for u in (11.52,17.41):
+        g = f.child(u,3.97,lac+.38)
+        g.tube((0,0,-.42),(0,0,.69),.025,'Fer',n=5)
+        g.lump(0,0,.69,.081,.081,.11,'Buvette • opaline',n=6)
+        lamp('Bains • ponton',g.p(0,.32,.59),5.8,.19,'ffb35d').visible_glossy=False
+    for i in range(23):
+        u,v = 11.+.3*i,6.45+.12*sin(i*.52)
+        f.lump(u,v,lac+.029,.063,.063,.067,'Bouée' if i%4 else 'Blanc',n=6,bands=2)
+
+
 def bains_des_paquis(rng):
     """The white concrete baths of 1932 on their jetty: cabins round a court, the rotunda, a beach and the diving tower."""
     (a,b), (p,q) = bains[0], bains[-1]
@@ -991,6 +1073,7 @@ def bains_des_paquis(rng):
         g.tube((.22,.3+.52*r,z+.2),(.22,-.2,z+.2),.012,'Acier',n=4)
     f.box(14.4,4.7,lac+.1,6.,.9,.14,'Ponton')
     f.box(23.2,1.6,lac+.1,3.,.8,.14,'Ponton')
+    terrasse(f)
     # The beach to the lee of the jetty.
     strand = Frame('Fine shingle',a,b,0.,turn)
     n = 14
@@ -1021,6 +1104,8 @@ def bains_des_paquis(rng):
     g = Frame('Bains • Nageurs',a,b,lac,turn)
     for i in range(18):
         x, y = rng.uniform(4.,22.), rng.choice((rng.uniform(-5.,-2.9),rng.uniform(5.4,7.4)))
+        if y>0 and 11.<x<17.8:
+            y = 5.43+.38*(y-5.4)
         g.lump(x,y,.03,.05,.05,.055,rng.choice(('Cheveux','Blond','Rouge','Blanc','Peau')),n=6,bands=2)
         g.box(x-.12,y,.01,.2,.12,.02,'Peau')
     for i in range(9):
@@ -1109,7 +1194,8 @@ def horloge_fleurie(f, r, rng):
     for q0,q1,o,tones in ((0.,.34*r,.05,('Jaune','Orange')),(.34*r,.62*r,.04,('Rouge','Rouge','Blanc')),(.62*r,.9*r,.03,('Rose','Violet')),(.9*r,1.08*r,.06,('Pelouse',))):
         for i in range(n):
             a, b = 2*pi*i/n, 2*pi*(i+1)/n
-            f.face([p(q0,a,o),p(q0,b,o),p(q1,b,o),p(q1,a,o)][::-1],'Pelouse')
+            loop = [p(q0,a,o),p(q0,b,o),p(q1,b,o),p(q1,a,o)]
+            f.face(loop if q0 else loop[1:],'Pelouse')
             for k in range(3 if q1 > .3*r else 2):
                 q, t = sqrt(rng.uniform(q0*q0,q1*q1)), rng.uniform(a,b)
                 f.lump(*p(q,t,o+.02),.05,.05,.045,tones[int(i/n*len(tones)*(6 if len(tones) > 1 else 1))%len(tones)],rng,n=5,bands=2)
@@ -1117,9 +1203,12 @@ def horloge_fleurie(f, r, rng):
         a = pi*i/6
         for k in range(3 if i%3 else 6):
             f.lump(*p((.8-.05*(k%3))*r,a+(.05 if k > 2 else 0.),.08),.05,.05,.05,'Blanc',n=5,bands=2)
-    for a,l,w in ((radians(304.),.52*r,.055*r),(radians(62.),.84*r,.04*r)):
-        c, e = a+pi/2, .15
-        f.face([p(w,c,e),p(l,a,e),p(w,c+pi,e),p(.14*r,a+pi,e)],'Blanc')
+    for a,l,w,e in ((radians(304.),.52*r,.084*r,.176),(radians(62.),.84*r,.061*r,.21)):
+        c = a+pi/2
+        for k,mat in ((1.38,'Fer'),(1.,'Buvette • opaline')):
+            f.face([p(k*w,c,e),p(l,a,e),p(k*w,c+pi,e),p(.14*r,a+pi,e)],mat)
+            e += .017
+    f.lump(*p(0,0,.245),.093,.083,.079,'Laiton',n=8)
     f.shape([p(1.09*r,2*pi*i/n,-.02) for i in range(n)]+[(p(1.09*r,2*pi*i/n)[0],p(1.09*r,2*pi*i/n)[1],-.05) for i in range(n)],
             [(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)],'Pelouse')
 
@@ -1344,7 +1433,8 @@ def flotte(rng):
     voilier(at[3],bateaux[3][3],'Rouge',-1.)
     mouette(at[4],bateaux[4][3],rng)
     neptune(f.child(-5.4,1.2,lac+.02,164.),3.)
-    for x,d,yaw,l in ((-19.6,1.,24.,1.3),(-17.2,-17.,150.,1.5),(-21.,-9.,30.,1.5),(-9.,3.6,160.,1.2),(-11.8,-43.,24.,1.8),(-15.8,-6.,155.,1.3),(-7.8,-31.,30.,1.5)):
+    # Pass outside the buoyed swimming area in front of the baths.
+    for x,d,yaw,l in ((-19.6,1.,24.,1.3),(-17.2,-17.,150.,1.5),(-21.,-9.,30.,1.5),(-9.,3.6,160.,1.2),(-11.8,-43.,24.,1.8),(-15.8,-6.,155.,1.3),(-10.71,-31.6,30.,1.5)):
         voilier(f.child(x,d,lac+.02,yaw),l,'Bleu',1. if yaw < 90. else -1.)
     g = Frame('Cygnes')
     for x,d in ((1.6,-39.6),(2.2,-38.9),(-3.2,-46.2),(-3.9,-45.3),(-7.4,-53.6),(6.4,-36.6),(-8.6,-56.4),(9.8,-32.4)):

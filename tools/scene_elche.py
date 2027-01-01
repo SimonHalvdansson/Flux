@@ -121,6 +121,8 @@ surface('Nervi','a5583f',.4,.0,('7c3c2b',(7.,7.,7.),.004))
 surface('Nervi clar','e9ddc4',.4)
 surface('Pedra blanca','fbf0d8',.6,texture=('e2cda4',(4.,4.,4.),.01))
 surface('Esfera','fff4da',.5,glow=.8)
+surface('Palma blanca','fff1b3',.62,glow=.105)
+surface('Palma trenada','f9ce63',.56,glow=.065)
 surface('Userda','6c9240',.9,0.,('47702f',(6.5,6.5,6.5),.07))
 surface('Gespa','7c9c48',.9,0.,('5a8138',(3.4,3.4,3.4),.03))
 surface('Bronze clar','9b7c45',.4,.5)
@@ -804,6 +806,11 @@ def vinalopo(rng):
         if eix[b][1] < -15.:
             continue
         f = close if eix[b][1] < 74. else distant
+        if 1. < eix[b][1] < 19.:
+            # Continue the walk past the shrine on the far bank. The extreme
+            # landscape tilt looks down behind the bridge and its parapet.
+            bank = [vora(t,s) for t,s in ((a,-7.8),(a,-4.99),(b,-4.99),(b,-7.8))]
+            close.face([(*p,pla(*p)+.028) for p in bank],stone)
         for j,((o,y),(p,z)) in enumerate(zip(llit,llit[1:])):
             def at(t, s, h):
                 x, d = vora(t,s)
@@ -1624,9 +1631,9 @@ def camins(rng):
     f = Frame('Road bed',-1.5,-8.,0.,8.3)
     f.face([(-14.2,-75.,-.03),(60.,-75.,-.03),(60.,-1.8,-.03),(-12.4,-1.8,-.03),(-14.2,-14.1,-.03)],'Terra d\'hort')
     f.face([(-60.,-75.,-.03),(-14.2,-75.,-.03),(-14.2,-14.1,-.03),(-60.,-7.5,-.03)],'Terra d\'hort')
-    f.face([(-.8,-75.,.01),(.85,-75.,.01),(.85,-1.8,.01),(-.8,-1.8,.01)],'Camí')
+    f.face([(-.8,-75.,.01),(.85,-75.,.01),(.85,-1.8,.01),(-.8,-1.8,.01)],'Terra d\'hort')
     for x in (-.42,.42):
-        f.face([(x-.09,-75.,.016),(x+.09,-75.,.016),(x+.09,-1.8,.016),(x-.09,-1.8,.016)],'Sorra')
+        f.face([(x-.09,-75.,.016),(x+.09,-75.,.016),(x+.09,-1.8,.016),(x-.09,-1.8,.016)],'Camí')
     verge = horts.child(name='Terrace flowers • marges')
     for i in range(1500):
         x, d = rng.choice((-1.,1.02))+rng.uniform(-.17,.15), rng.uniform(-62.,-2.6)
@@ -1930,6 +1937,52 @@ def feina(rng):
         c.beam((.2,s*.11,.24),(1.,s*.11,.3),.02,.02,'Fusta fosca')
 
 
+def palma_blanca(f, tall, lean, braided):
+    """Cut leaves carried upright, some plaited into pairs of pointed loops."""
+    straw, gold = 'Palma blanca', 'Palma trenada'
+    f.tube((0.,0.,.085),(lean,0.,tall),.014,gold,.006,4)
+    for s in (-1,1):
+        for i in range(4):
+            w = .066 if braided else .091
+            a, b = .25+i*.115, .25+i*.115+(.21 if braided else .32)
+            x, z = (a+b)/2, (a+b)*tall/2
+            start, end = (lean*a,0.,a*tall), (lean*b+s*(.005 if braided else w),.017,b*tall)
+            corner = (lean*x+s*w*(1.-i*.12),-.026,z)
+            if braided:
+                f.tube(start,corner,.016,straw,n=4)
+                f.tube(corner,end,.013,gold,n=4)
+            else:
+                f.face([start,corner,end,(lean*x+s*.027,.014,z)],straw)
+    f.tube((lean*.73,0.,.73*tall),(lean,0.,tall),.029,straw,.004,5)
+    f.lump(lean*.32,-.012,.32*tall,.033,.024,.028,'Roig',n=6,bands=2)
+
+
+def rams(rng):
+    """A few families walking in from the orchards on Palm Sunday."""
+    for d in (-23.7,-22.45,-17.15,-16.1,-13.5,-12.45,-9.6,-7.2,-6.2,-5.2,-4.2):
+        for i,x in enumerate((-.54,-.12,.38)):
+            if i == 1 and d in (-22.45,-13.5,-7.2):
+                continue
+            g = horts.child(x+rng.uniform(-.052,.052),d+rng.uniform(-.14,.14),.016,rng.uniform(-20.,20.))
+            child = i == 1 and rng.random() < .55
+            persona(g,rng,.24 if child else .336,rng.choice(('Lli','Roig','Blau nit','Rosa','Lli','Blau')))
+            s = rng.choice((-1,1))
+            palm = g.child(.04*s,.006,-.033 if child else 0.)
+            palma_blanca(palm,rng.uniform(.46,.66) if child else rng.uniform(.61,.91),s*rng.uniform(.04,.25),not child and rng.random() < .48)
+
+    # Tied palm sprays, alternating with the low path lights so the procession
+    # reads between the deep shadows of the date trees.
+    for d in (-23.,-18.,-12.,-6.):
+        for s in (-1,1):
+            g = horts.child(.895*s,d)
+            g.tube((0.,0.,0.),(0.,0.,.95),.044,'Fusta fosca',.025,6)
+            g.tube((0.,0.,.88),(0.,0.,1.09),.058,'Fanal',.079,6)
+            for i in (-1,0,1):
+                palma_blanca(g.child(.04*i,0.,.38),1.3-.21*abs(i),i*.45,i == 0)
+            g.lump(0.,-.04,.77,.134,.078,.078,'Roig',n=6,bands=3)
+            g.light('Rams',(-s*.12,0.,1.03),4.7,.14,'ffcc82')
+
+
 # --- Streets and squares --------------------------------------------------------------------------
 
 def carrers(rng):
@@ -2112,6 +2165,7 @@ camins(Random(371))
 jardi(Random(378))
 mas(Random(385))
 feina(Random(392))
+rams(Random(396))
 palmerar(Random(399))
 group('10  •  Santa María')
 for loop,h in (([lloc(*p) for p in ((-31.5,-16.),(8.5,-17.),(17.,9.),(-31.5,16.))],3.7),([lloc(*p) for p in ((8.,-24.),(32.,-24.),(32.,-8.),(8.,-8.))],2.6),

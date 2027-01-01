@@ -239,7 +239,8 @@ def maison(p, x, d, z, w, l, h, floors, wall, roof, turn=0., style='gable', rise
                 lucarne(g,((i+.5)/dormers-.5)*room,b,h,k,.2,width,.46*s,wall,roof,trim)
     across, flip = style in ('front','step','volute'), paint.choice((-1,1))
     for i in range(stacks):
-        u = (1 if i else -1)*(.3*w*flip if across else w/2-.22)
+        # The Grande Garde has four stacks along its ridge.
+        u = (2*i/max(1,stacks-1)-1)*(.3*w*flip if across else w/2-.22)
         v = paint.uniform(-.1,.35)*l if across else paint.uniform(-.05,.12)*l
         cheminee(q,u,v,h,top+paint.uniform(.1,.36)*s,.2 if s < .9 else .24)
 
@@ -921,6 +922,112 @@ for x,d,a,m in ((-2.6,-14.4,-.3,'Toile rouge'),(-1.2,-15.,-.3,'Toile verte'),(.2
     fleuriste(p,x,d,a,m)
 p.draw('Terrasses',0,0,0)
 
+surface('Parquet','da9856',.53,texture=('994c2a',(2.,15.,1.),.026))
+surface('Marqueterie','79422f',.57,texture=('461e15',(3.,12.,2.),.022))
+surface('Ruban','a71f39',.54,texture=('771933',(3.,7.,6.),.008))
+surface('Bouquiniste','14716d',.68,texture=('125152',(6.,3.,2.),.018))
+
+
+def couple(p,x,y,a,cloth):
+    """Two dancers in a turn, one long step and a gathered skirt."""
+    q=Plot(p,x,y,.082,a,1.182)
+    dark, skin, hair = '252737','d08b66','48251f'
+    for s,shirt in ((-1,dark),(1,cloth)):
+        for t in (-1,1):
+            shoe=(s*.108+t*.104,t*.061,.017)
+            knee=(s*.072+t*.052,t*.035,.105)
+            q.tube(shoe,knee,.016,dark if s<0 else skin,.022,n=5)
+            q.tube(knee,(s*.086,t*.02,.195),.024,shirt,.032,n=5)
+            q.tube(shoe,(shoe[0]-.046*s,t*.062,.014),.019,hair,n=5)
+        q.tube((.082*s,0,.176),(.061*s,0,.326),.039,shirt,.062,n=7)
+        q.vertical(.053*s,0,.314,.356,.021,skin,n=6)
+        q.vertical(.052*s,0,.34,.414,.041,skin,.036,7)
+        q.vertical(.062*s,0,.388,.439,.046,hair,.026,7)
+        q.tube((s*.063,-.04,.308),(s*.092,-.105,.281),.019,shirt,n=5)
+        q.tube((s*.092,-.105,.281),(0.,-.154,.333),.017,skin,n=5)
+        q.tube((s*.072,.041,.304),(-s*.068,.055,.271+.03*s),.019,shirt,n=5)
+    for i in range(12):
+        def fold(k,low):
+            angle=k*pi/6
+            radius=(.136+.019*(k%2)) if low else .044
+            return ((.146 if low else .082)+radius*cos(angle),radius*sin(angle),
+                    .125+.042*cos(angle) if low else .202)
+        q.face([fold(i,True),fold(i+1,True),fold(i+1,False),fold(i,False)],cloth)
+    q.vertical(.096,0,.394,.436,.038,hair,.029,6)
+
+
+def milonga(x,d):
+    """Open-air version of the summer dancing in the Vieille Bourse courtyard."""
+    p=city_parts()
+    q=Plot(p,x,d,.007,-.17)
+    lathe(q,0,0,[(-.028,2.798),(.051,2.798),(.073,2.748)],'Marqueterie',48)
+    for i in range(48):
+        a,b=i*pi/24,(i+1)*pi/24
+        for inner,outer,wood in ((.0,.465,'Marqueterie'),(.465,2.483,'Parquet'),(2.557,2.647,'Bourse crème')):
+            pts=[(r*cos(t),r*sin(t),.081) for r,t in ((inner,a),(outer,a),(outer,b),(inner,b))]
+            q.face(pts if inner else pts[:3],wood)
+        if i%2:
+            q.face([(r*cos(t),r*sin(t),.087) for r,t in ((.414,a-.131),(.755,a),(.414,b))],'Dorure')
+    # Vary the steps, keeping each pair legible from the starting camera.
+    for i,turn in enumerate((.28,.91,2.61,3.53,5.89,6.38,8.82,9.8)):
+        angle=i*pi/4+.061
+        couple(q,1.69*cos(angle),1.69*sin(angle),turn,('Ruban','Toile','Bouquiniste','e99543')[i%4])
+    couple(q,.097,-.16,-.532,'Ruban')
+    # Keep the near edge of the floor open. Bulbs run round the back,
+    # hanging from narrow striped standards by the audience.
+    for i in range(7):
+        a = (i-3)*.596
+        u,v=2.73*sin(a),2.73*cos(a)
+        q.vertical(u,v,.06,1.656,.028,'Fonte',n=6)
+        q.vertical(u,v,.07,.25,.068,'Dorure',.034,7)
+        q.vertical(u,v,1.615,1.76,.082,'Globe',.064,7)
+        if i%2:
+            lamp('Bal • guirlande',xyz(*q.point(.814*u,.814*v,1.318)),19.,.439,'ffbc75')
+        if i:
+            for j in range(1,9):
+                t=j/8
+                point=(U+(u-U)*t,V+(v-V)*t,1.612-.262*sin(pi*t))
+                q.tube(last,point,.011,'Fonte',n=4)
+                if j%2:
+                    q.vertical(*point[:2],point[2]-.114,point[2]-.008,.054,'Globe',.032,n=6)
+                last=point
+        U,V,last=u,v,(u,v,1.612)
+    for u in (-1.,1.):
+        lamp('Bal • piste',xyz(*q.point(u,-1.051,1.938)),43.,.689,'ffcf99')
+    plots.reserve(x,d,5.571,5.57,-.17,fixed=True)
+    p.draw('Tango sur la Grand’Place',0,0,0)
+
+
+def livres(p,x,d,turn,tint):
+    q=Plot(p,x,d,.012,turn)
+    q.block(0.,0.,.134,1.557,.541,.268,'Bouquiniste')
+    q.block(0.,0.,.304,1.664,.596,.081,'Bois')
+    q.block(0.,.28,.466,1.603,.044,.411,'Bouquiniste')
+    for j in range(5):
+        for k in range(2):
+            for i in range(7):
+                u=(j-2)*.307+(i-3)*.039
+                v=(k-.5)*.215
+                h=livres_rng.uniform(.096,.171)
+                q.block(u,v,.34+h*.5,.035,.119,h,livres_rng.choice(('Bourse crème','Ruban','225980','d59841','Toile verte','Brique','Toile')))
+    for s in (-1,1):
+        q.vertical(.791*s,.217,0.,1.029,.024,'Bois',n=5)
+    for k in range(9):
+        m=tint if k%2==0 else 'Toile'
+        a,b=(k-4.5)*.201,(k-3.5)*.201
+        q.face([(a,-.337,.914),(b,-.337,.914),(b,.397,1.083),(a,.397,1.083)],m)
+        q.face([(a,-.337,.914),(a,-.337,.842),((a+b)/2,-.337,.791),(b,-.337,.842),(b,-.337,.914)],m)
+    lamp('Bouquinistes',xyz(*q.point(0.,-.042,.761)),2.9,.211,'ffc382')
+    plots.reserve(x,d,1.87,.749,turn,fixed=True)
+
+
+milonga(.236,-9.763)
+livres_rng=Random(1908)
+p=city_parts()
+for i in range(4):
+    livres(p,-9.148+1.904*i,-16.22-.371*i,-.192,('Bouquiniste','Toile rouge')[i%2])
+p.draw('Bouquinistes',0,0,0)
+
 
 group('18  •  Tilleuls et platanes')
 crowns = Batch([foliage('Feuillage '+h,h) for h in
@@ -1032,6 +1139,11 @@ for _ in range(40):
 for _ in range(34):
     x, d = r.uniform(-2.8,12.4), r.uniform(9.,19.6)
     walks.append((x,d,town.ground(x,d)+.01,r.choice((1,2,2))))
+for i in range(32):
+    a=2*pi*i/32
+    walks.append((.236+3.182*cos(a),-9.763+3.182*sin(a),.019,1+i%2))
+for i in range(12):
+    walks.append((-9.614+.635*i,-16.855-.124*i,.012,1+i%2))
 strollers('Lillois',9,walks,coats,.37)
 for i,(x,d,turn,tone) in enumerate(((13.4,3.9,.53,'e9e4da'),(15.7,5.6,.53,'39506a'),(18.4,6.4,.53+pi,'b3392c'),(21.6,9.2,.53,'d9d5cc'),
                                     (24.6,10.,.53+pi,'4a5a50'),(4.2,15.4,.1,'2f3a4a'),(9.,16.4,.25,'c9c4ba'))):

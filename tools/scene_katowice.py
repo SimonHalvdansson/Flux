@@ -263,10 +263,28 @@ def biurowiec(b, x, d, turn, w, l, n, tone='Tynk szary', pas_=.52, share=.35, sl
                     a, c = L*i/m+.03,L*(i+1)/m-.03
                     lo, hi = .1+K*(j+.5*(1-pas_)),.1+K*(j+1-.5*(1-pas_))
                     f.face([(a,.02,lo),(c,.02,lo),(c,.02,hi),(a,.02,hi)],los.choice(('Okno ciepłe','Okno jasne','Okno jasne','smoke')))
-    q.face([(-w/2+.05,-l/2+.05,h+.056),(w/2-.05,-l/2+.05,h+.056),(w/2-.05,l/2-.05,h+.056),(-w/2+.05,l/2-.05,h+.056)],dach)
-    q.block(.18*w,.1*l,h+.18,.24*w,.4*l,.3,tone)
+    # The original membrane and small plant sat inside the last floor slab.
+    roof = h+.05+.5*K*(1-pas_)
+    q.face([(-w/2+.05,-l/2+.05,roof+.009),(w/2-.05,-l/2+.05,roof+.009),
+            (w/2-.05,l/2-.05,roof+.009),(-w/2+.05,l/2-.05,roof+.009)],dach)
+    q.block(.18*w,.1*l,roof+.121,.24*w,.4*l,.251,tone)
+    q.block(.18*w,.1*l,roof+.255,.24*w+.05,.4*l+.05,.037,'Blacha')
+    q.block(.122*w,-.1*l,roof+.107,.144,.032,.222,'Pręt')
     for i in range(max(2,round(w*l/2.2))):
-        q.block(los.uniform(-.42,.0)*w,los.uniform(-.34,.34)*l,h+.1,los.uniform(.1,.24),los.uniform(.1,.18),.11,'Blacha')
+        q.block(los.uniform(-.42,.0)*w,los.uniform(-.34,.34)*l,roof+.061,los.uniform(.1,.24),los.uniform(.1,.18),.11,'Blacha')
+    if d < -14 and w>4.:
+        for i in range(4):
+            u = (.121+.087*i)*w
+            for j in range(3):
+                v = (-.391+.095*j)*l
+                q.face([(u+dx*.04*w,v+dy*.039*l,roof+.049+.026*dy)
+                        for dx,dy in ((-1,-1),(1,-1),(1,1),(-1,1))],'27486a')
+            q.block(u,-.303*l,roof+.035,.031,.264*l,.046,'Pręt')
+        for i in range(3):
+            u = w*(.09*i-.377)
+            q.block(u,-l*.5-.024,.51*h,.031*w,.068,h-.11,('de8637','eaaf46','37719b')[i])
+        q.block(.146*w,-.5*l-.159,.424,.313*w,.371,.031,'Pręt')
+        q.block(.146*w,-.5*l-.317,.398,.306*w,.013,.022,'opal')
     plots.reserve(x,d,w+.4,l+.4,turn,fixed=True)
 
 
@@ -641,10 +659,22 @@ for p in (.78,1.14,1.5,1.86,2.22):            # rows of steps to sit on, on both
             if max(abs(c),abs(f)) < ML/2-.12:
                 q.face([(a,c-.045,dolina(a,c-.045)+.02),(e,f-.045,dolina(e,f-.045)+.02),(e,f+.045,dolina(e,f+.045)+.03),(a,c+.045,dolina(a,c+.045)+.03)],'Beton')
 brzegi = ([dol[i][0] for i in range(nu+1)],[dol[nu][j] for j in range(nv+1)],[dol[i][nv] for i in range(nu,-1,-1)],[dol[0][j] for j in range(nv,-1,-1)])
+
+
+def attyka(u, v):
+    # The inside follows the slope down to the grass. Mitre the corners
+    # by offsetting along both normals where two edges meet.
+    x, y = u*(1.-.11/MW), v*(1.-.11/ML)
+    return (u,v,dolina(u,v)+.07),(x,y,dolina(u,v)+.07),(x,y,dolina(x,y)-.035)
+
+
 for linia in brzegi:
     for (a,c),(e,f) in zip(linia,linia[1:]):
-        q.face([(a,c,-.2),(e,f,-.2),(e,f,dolina(e,f)+.07),(a,c,dolina(a,c)+.07)],'Siatka')
-        q.face([(e,f,dolina(e,f)-.02),(a,c,dolina(a,c)-.02),(a,c,dolina(a,c)+.07),(e,f,dolina(e,f)+.07)],'Siatka')
+        front0,tyl0,dol0 = attyka(a,c)
+        front1,tyl1,dol1 = attyka(e,f)
+        q.face([(a,c,-.2),(e,f,-.2),front1,front0],'Siatka')
+        q.face([front0,front1,tyl1,tyl0],'Pręt')
+        q.face([tyl0,tyl1,dol1,dol0],'Siatka')
         x, y = (a+e)/2,(c+f)/2
         L = hypot(e-a,f-c)
         o = (f-c)/L*.02,-(e-a)/L*.02
@@ -1235,7 +1265,9 @@ AUTOBUSY = ((OLIMPIJSKA,o0-6.4,-.42,'Żółty'),(OLIMPIJSKA,o0-14.4,-.42,'Niebie
 
 
 def pas_wolny(droga, s, u):
-    """No bus within a car's length of this place in the lane."""
+    """Keep motor traffic out of the finishing straight and clear of buses."""
+    if droga is ALEJA and u<0 and ALEJA.cross(-26.,1)<s<ALEJA.cross(3.,1):
+        return False
     return all(way is not droga or abs(u-v) > .32 or not -.45 < s-t < 1.75 for way,t,v,_ in AUTOBUSY)
 
 
@@ -1285,6 +1317,100 @@ for u,t in ((-.57,1),(.57,-1)):
         q.block(0,0,.297,.7,.14,.012,'honey')
 b.draw('Przystanek Rondo',0,0,0)
 STROJE = ('a83e35','2f4f6f','d8a33c','e9e2d4','3f6a4a','7b4a6b','c66b3d','45526b','d9c7a2')
+
+
+def finisz():
+    """A sprint on the carriageway closest to Spodek, after the Tour de
+    Pologne. Keep the tram median, cycle route and opposing lanes separate."""
+    rng = Random(1956)
+    b = city_parts()
+    finish = ALEJA.cross(-17.91,1)
+    blue,gold = '184887','ffd02c'
+
+    def road(s,u=-1.185):
+        x,d,h = ALEJA.at(finish+s,u)
+        return Bryla(b,x,d,.058,h+pi)
+
+    gate = road(0.)
+    for side in (-1,1):
+        v = .54*side
+        gate.block(0,v,.059,.42,.133,.113,'Pręt')
+        gate.vertical(0,v,.097,.843,.077,blue,n=8)
+        gate.vertical(0,v,.213,.651,.081,gold,n=8)
+        gate.tube((0,v,.811),(0,.411*side,.991),.089,gold,n=8)
+        gate.tube((0,v,.611),(-.341,v,.022),.012,'Biel',n=4)
+        gate.tube((0,v,.611),(.341,v,.022),.012,'Biel',n=4)
+        for j in range(4):
+            gate.block(.081,v,.284+j*.066,.012,.077,.027,'Biel')
+        for j in range(5):
+            x,d,_ = ALEJA.at(finish-2.72+3.49*j,-1.185+.416*side)
+            lamp('Finisz',xyz(x,d,.879),5.9,.14,'ffefda')
+    gate.block(0,0,.982,.177,.901,.203,gold)
+    gate.block(.093,0,.981,.017,.434,.144,blue)
+    for j in range(10):
+        for k in range(3):
+            if (j+k)%2:
+                gate.block(.105,.039*(j-4.5),.981+.039*(k-1),.013,.038,.038,'opal')
+    for i in range(12):
+        for j in range(2):
+            gate.block(.073*(j-.5),.075*(i-5.5),.013,.072,.074,.008,'Biel' if (i+j)%2 else 'iron')
+    fans = []
+    for side in (-1,1):
+        for i in range(40):
+            s = -3.81+i*.437
+            m = (blue,blue,'Biel',gold,gold,'Biel')[i%6]
+            q = road(s)
+            q.block(0,side*.516,.103,.433,.026,.163,m)
+            q.block(0,side*.516,.194,.435,.03,.018,'Biel')
+            if i%4==2 and (side<0 or s>0):
+                q.vertical(.13,side*.528,.06,.834,.01,'Pręt',n=5)
+                for j in range(5):
+                    q.face([(.127-.051*t,side*.53+.037*sin(t*1.2),z+.029*sin(.7*t))
+                            for t,z in ((j,.516),(j+1,.519),(j+1,.821),(j,.819))],
+                           ('Czerwień','Biel',blue,gold)[(i//4)%4])
+            if side>0 and rng.random()<.93:
+                fans.append((*ALEJA.at(finish+s,-1.971)[:2],.095,rng.choice((2,3,3))))
+    strollers('Kibice',209, fans,STROJE,.22)
+    b.draw('Aleja • Meta',0,0,0)
+    b = city_parts()
+    # Group by wheel gaps. Lead-out riders sprint in a staggered line
+    # before the bunch fans out, with alternating pedal angles.
+    for row in range(30):
+        front = row<5
+        count = (1,1,2,1,2)[row] if front else rng.choice((2,2,3))
+        for i in range(count):
+            s = -1.786 if row==0 else .31+row*.429+rng.uniform(-.044,.044)
+            u = -1.185+(i-(count-1)/2)*.239+rng.uniform(-.051,.051)+.07*sin(row*2.3)
+            q = road(s,u)
+            m = gold if row==0 else rng.choice(('ef3c3e','fdf7ec','258fe2','3ba68a','fbb927','e5559d'))
+            for x in (-.09,.09):
+                pts = [(x+.057*cos(t*pi/5),0,.062+.057*sin(t*pi/5)) for t in range(10)]
+                for a,c in zip(pts,pts[1:]+pts[:1]):
+                    q.tube(a,c,.007,'iron',n=3)
+            for a,c in (((-.09,0,.062),(-.039,0,.16)),((-.09,0,.062),(0,0,.061)),
+                        ((0,0,.061),(-.039,0,.16)),((-.039,0,.151),(.073,0,.146)),
+                        ((0,0,.061),(.073,0,.146)),((.073,0,.169),(.09,0,.062))):
+                q.tube(a,c,.008,m,n=3)
+            shoulder = (.047,0,.213) if row else (-.019,0,.264)
+            x,_,z = shoulder
+            q.tube((-.041,0,.163),shoulder,.037,m,.046,5)
+            q.tube(shoulder,(x+.019,0,z+.04),.028,'e1a579',.022,5)
+            q.vertical(x+.02,0,z+.026,z+.062,.037,m,.026,6)
+            for side in (-1,1):
+                pedal = (-1)**(row+i)*side
+                knee = (.029,.027*side,.128+.027*pedal)
+                q.tube((-.042,0,.165),knee,.023,'16243e',.019,4)
+                q.tube(knee,(.016*pedal,.027*side,.064+.03*pedal),.016,'daa174',.011,4)
+                if row:
+                    q.tube((.043,.038*side,.216),(.086,.044*side,.149),.014,m,.011,4)
+                else:
+                    q.tube((x,.033*side,z),(x,.094*side,.302),.022,m,.018,5)
+                    q.tube((x,.094*side,.302),(.0,.131*side,.364),.018,'e1a579',.013,5)
+                    q.vertical(0,.131*side,.36,.393,.017,'iron',n=5)
+    b.draw('Aleja • Peleton',0,0,0)
+
+
+finisz()
 strollers('Tarasy • przechodnie',1,[(*na_tarasie(ruch.choice((.1,.46,.85)),ruch.uniform(-3.1,.5))[:2],0.,ruch.choice((1,2,2,3,4))) for _ in range(62)],STROJE,.21,
           ground=lambda x,d,_: fala(min(1.,max(0.,(hypot(x-SX,d-SD)-3.3)/(skraj(atan2(d-SD,x-SX))-3.3)))))
 strollers('Aleja • przechodnie',2,[(*ALEJA.at(s,ruch.choice((-1.95,1.95)))[:2],.09,ruch.choice((1,2,2,3))) for s in kroki(3.,KRAJ-1.,1.2)],STROJE,.21)

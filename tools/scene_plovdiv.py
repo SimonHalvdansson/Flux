@@ -104,6 +104,10 @@ surface(door,'8d562b',.653,texture=('4e2d20',(17,7,.7),.019))
 surface(bark,'5a4931',.921,texture=('261c0f',(12,7,2),.024))
 surface(gold,'dcac65',.413,.387,('7d532b',(7,5,9),.007))
 surface(globe,'ffce74',.367,.1,glow=5.31)
+surface('Concert • lacquer','26253a',.276,.21,('13111a',(6,8,4),.004))
+surface('Concert • maple','d17a3f',.361,.17,('813518',(7,21,2),.007))
+surface('Concert • paper','fceac6',.767,glow=.37)
+surface('Concert • velvet','a92735',.921,texture=('55192b',(14,14,2),.012))
 stone = (marmo,sand,sand,ivory,cut,peach)
 blocks = (cut,sand,ochre,cut,peach,ochre)
 
@@ -281,6 +285,139 @@ def stage():
     place(b,'Orchestra • Ficus')
 
 
+class Player(city_parts):
+    """Local coordinates for a seated figure, facing the conductor."""
+    def __init__(self, into, x, d, z, angle):
+        super().__init__()
+        self.into, self.at = into, (x,d,z)
+        self.c, self.s = cos(angle), sin(angle)
+
+    def add(self, vs, fs, mat):
+        x,d,z = self.at
+        self.into.add([(x+u*self.c-v*self.s,d+v*self.c+u*self.s,z+w) for u,v,w in vs],fs,mat)
+
+
+def seated(p, coat, hair, skin, instrument=None):
+    """The local origin is on the seat, one step up from the feet."""
+    dark = '242335'
+    foot = -.239 if instrument=='piano' else -.209 if instrument else -riser
+    for s in (-1,1):
+        p.tube((s*.048,0,.025),(s*.058,-.171,.034),.042,dark,n=5)
+        p.tube((s*.058,-.171,.033),(s*.061,-.192,foot+.018),.036,dark,.024,5)
+        p.block(s*.061,-.222,foot+.018,.061,.109,.036,dark)
+    p.tube((0.,.007,.014),(0,-.038,.246),.079,coat,.102,7)
+    lathe(p,0,-.059,[(.218,.041),(.294,.067),(.354,.054)],skin,7)
+    lathe(p,0,-.049,[(.301,.07),(.344,.074),(.38,.034)],hair,7)
+    for s in (-1,1):
+        elbow = (s*.147,-.111,.144)
+        hand = (s*.062,-.202,.086)
+        if instrument == 'cello':
+            hand = (-.027,-.179,.346) if s < 0 else (.116,-.244,.108)
+        elif instrument == 'violin':
+            hand = (-.217,-.191,.245) if s < 0 else (.041,-.226,.174)
+        elif instrument == 'piano':
+            hand = (s*.111,-.294,.146)
+        p.tube((s*.071,-.016,.213),elbow,.035,coat,.028,5)
+        p.tube(elbow,hand,.027,coat,.023,5)
+        p.tube(hand,(hand[0],hand[1]-.022,hand[2]+.015),.026,skin,.018,5)
+    maple = 'Concert • maple'
+    if instrument == 'cello':
+        p.vertical(0,-.212,-.206,-.102,.009,dark,n=4)
+        lathe(p,0,-.207,[(-.108,.062),(-.056,.117),(.056,.11),(.098,.066),
+                         (.158,.093),(.219,.07),(.231,.034)],maple,10,stretch=.57)
+        p.tube((0,-.262,.082),(-.031,-.161,.448),.024,dark,.013,5)
+        p.tube((-.236,-.274,.065),(.174,-.274,.119),.009,ivory,n=4)
+    elif instrument == 'violin':
+        p.tube((-.045,-.138,.243),(-.146,-.176,.259),.052,maple,.039,7)
+        p.tube((-.091,-.172,.263),(-.302,-.211,.25),.014,maple,.011,5)
+        p.tube((.074,-.23,.157),(-.206,-.134,.409),.009,ivory,n=4)
+
+
+def concert():
+    """An open rehearsal on the wooden orchestra floor."""
+    group('08b  •  Концерт')
+    b, rng = city_parts(), Random(1124)
+    black, velvet = 'Concert • lacquer', 'Concert • velvet'
+    skin, hair = ('efa974','bd794f','ce8d67','ae6943'), ('503124','241d24','654131','e3ae61')
+    # Arcs of strings, leaving the three gates free.
+    for row,(radius,count) in enumerate(((2.054,6),(3.261,9),(4.467,11))):
+        for i in range(count):
+            a = (i/(count-1)-.5)*(2.812-.156*row)
+            x,v = radius*sin(a),-1.936+radius*cos(a)
+            if x < -2.061 and v < 1.37: continue
+            q = Player(b,x,v,.211,-a)
+            q.block(0,0,-.019,.253,.235,.04,velvet)
+            q.block(0,.115,.087,.242,.032,.152,black)
+            for s in (-1,1):
+                q.vertical(s*.093,.093,-.214,-.027,.016,black,n=4)
+                q.vertical(s*.093,-.066,-.214,-.027,.016,black,n=4)
+            seated(q,'272535' if (i+row)%4 else ivory,rng.choice(hair),rng.choice(skin),
+                   'cello' if x>.17 and row!=2 else 'violin')
+            q.vertical(.119,-.435,-.212,.223,.014,black,n=5)
+            q.block(.119,-.435,-.198,.127,.119,.023,black)
+            q.face([(-.047,-.379,.16),(.288,-.379,.16),(.288,-.48,.327),(-.047,-.48,.327)],'Concert • paper')
+    # A grand piano with the lid propped open over a brass frame. The
+    # keyboard and pedals face the pianist at stage left.
+    px,pv,bearing = -3.5,-1.294,-.946
+    piano = Player(b,px,pv,.006,bearing)
+    outline = [(-.42,-.31),(.41,-.31),(.41,.074),(.236,.361),(.217,.978),
+               (.166,1.089),(.021,1.165),(-.235,1.165),(-.42,1.076)]
+    rings(piano,[[(x,v,z) for x,v in outline] for z in (.334,.484)],black)
+    panel(piano,[(x*.909,v*.946,.491) for x,v in outline],gold)
+    for x,v in ((-.34,-.221),(.342,-.221),(-.151,1.063)):
+        piano.vertical(x,v,0,.36,.027,black,.046,6)
+    piano.block(0,-.381,.353,.824,.18,.029,ivory)
+    for j in range(23):
+        if j%7 not in (2,6):
+            piano.block((j-11)*.034,-.354,.375,.017,.091,.016,black)
+    rings(piano,[[(x*.855-.059,v,.5+.54*(x+.42)+t) for x,v in outline] for t in (0.,.028)],black)
+    piano.tube((.174,.17,.488),(.247,.161,.891),.013,gold,n=5)
+    piano.block(0,-.721,.221,.436,.256,.042,velvet)
+    for s in (-1,1):
+        piano.vertical(s*.161,-.718,0,.214,.032,black,n=5)
+    seated(Player(b,*rotate(px,pv,bearing,0,-.721),.244,pi+bearing),
+           velvet,'36202a',skin[0],'piano')
+    # Short banks of electric candles curve around the edge of the floor.
+    for j in range(-6,7):
+        a = .211*j
+        x,v,_ = polar(inner-.772,a,0.)
+        for i in range(5):
+            u,d,_ = polar(inner-(.709 if i%2 else .812),a+(i-2)*.027,0.)
+            h = .121+.117*abs(sin(i*1.08+j*2.4))
+            b.vertical(u,d,.002,h,.059,'Concert • paper',n=6)
+            b.vertical(u,d,h,h+.052,.041,globe,.015,n=5)
+        if j%2:
+            wash('Концерт • свещи',(x,v,.358),(x,v+.12,.02),1.287,.176,'ff9a45')
+    # The conductor's open arms and baton read against the red podium.
+    lathe(b,0,-2.562,[(0.,.631),(.087,.631),(.099,.605)],gold,24)
+    lathe(b,0,-2.562,[(.092,.597),(.112,.597)],velvet,24)
+    q = Player(b,0,-2.562,.112,pi)
+    for s in (-1,1):
+        q.tube((s*.087,.054*s,0.),(s*.047,0,.366),.039,black,.058,6)
+        q.tube((s*.097,0,.581),(s*.233,-.069,.54+s*.068),.042,ivory,.032,6)
+        q.tube((s*.233,-.069,.54+s*.068),(s*.258,-.227,.68+s*.129),.033,ivory,.025,6)
+    q.tube((.258,-.227,.809),(.193,-.273,1.09),.01,'Concert • paper',.005,5)
+    q.tube((0,0,.323),(0.,-.025,.616),.096,ivory,.132,8)
+    lathe(q,0,-.032,[(.613,.052),(.694,.071),(.754,.042)],skin[0],7)
+    lathe(q,0,-.027,[(.694,.077),(.743,.072),(.782,.026)],'b9ae92',7)
+    place(b,'Концерт • струнен оркестър')
+    for x,v,tone in ((-3.59,-1.12,'ffc693'),(.0,-2.51,'fff3da'),(2.73,.82,'ffcd86'),(-.463,1.862,'ffd4a0')):
+        wash('Концерт • прожектор',(x*.81,v-1.68,3.712),(x,v,.289),73.,.44,tone)
+    # Family groups occupy part of the lower tier. Keep the radial
+    # stairways open and the weathered upper courses visible.
+    b = city_parts()
+    for sector in range(7):
+        for row in (2,3,5,7,8,10):
+            if rng.random()<.337: continue
+            r = inner+row*depth+.123
+            for i in range(rng.randint(2,6)):
+                a = ((sector+.5)/7-.5)*pi+((i-2.5)*.369+rng.uniform(-.076,.076))/r
+                x,v,z = polar(r,a,lip+(row+1)*riser-.014)
+                seated(Player(b,x,v,z,pi+a),rng.choice(('932d34','edab44','40556a','1d6263','496d92',ivory)),
+                       rng.choice(hair),rng.choice(skin))
+    place(b,'Концерт • публика')
+
+
 def entablature(b,x,v,z,w,d,high=1.):
     for dz,h,extra,m in ((.043,.111,.0,ivory),(.169,.141,-.037,sand),
                          (.251,.041,.036,marmo),(.339,.134,-.014,peach),
@@ -389,7 +526,9 @@ def cella():
         u = x+w*.5
         z = (3.361 if u<-5.931 else 5.393 if u<2.143 else 7.887 if u<7.09 else 6.471)
         high = z+rng.uniform(-.517,.217)
-        b.block(u,8.347,(high+apron)*.5-.044,w+.009,1.031,high-apron+.086,wall)
+        # Neighbouring blocks meet along their side edges. Even a thin
+        # overlap leaves two coplanar faces on the front of the wall.
+        b.block(u,8.347,(high+apron)*.5-.044,w,1.031,high-apron+.086,wall)
         b.block(u,8.33,high-.044,w-.007,1.127,.141,rng.choice(blocks))
         n = max(1,round((high-apron)/.323))
         step = (high-apron)/n
@@ -524,8 +663,8 @@ def wings():
             x = s*(9.414+i*.67)
             v = 5.194+.279*i
             h = (2.791,2.477,1.161,1.797)[i]
-            b.block(x,v,h*.5-.297,.741,2.461,h+.549,wall)
-            b.block(x,v,h,.741,2.519,.163,stone[(i+1)%6])
+            b.block(x,v,h*.5-.297,.67,2.461,h+.549,wall)
+            b.block(x,v,h,.697,2.519,.163,stone[(i+1)%6])
         for i in range(3):
             x = s*(9.637+i*.817)
             v = 3.177
@@ -1539,6 +1678,7 @@ def visitors():
 landscape()
 seating()
 stage()
+concert()
 podium()
 theatre()
 antiquities()

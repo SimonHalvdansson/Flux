@@ -336,6 +336,54 @@ flank = Plot(c,0,0,0,-pi/2)
 fatada(flank,-8.3,-2.4,8.5,9,2.55,dormers=(1.5,4.5,7.5))
 
 
+surface('Cadran','fff0c2',.41,.094,glow=.93)
+surface('Email','1e405b',.281,.271,('2e6387',(16.,4.,14.),.011))
+
+
+def cadran(f):
+    """Three stained-glass dials. Enlarge the indices for the distant view,
+    keeping the ratio between the two hands of the palace clock."""
+    def disc(x,z,d,r,m,n=36):
+        f.face([(x+r*cos(2*pi*i/n),-d,z+r*sin(2*pi*i/n)) for i in range(n)],m)
+
+    f.block(0,0,0,1.116,.077,1.132,'Piatră albă')
+    for d,r,m in ((.041,.522,'Soclu'),(.046,.486,'Email'),(.052,.446,'Aur'),
+                  (.057,.424,'Cadran'),(.061,.281,'Email'),(.065,.251,'Cadran')):
+        disc(0,0,d,r,m)
+    for u in (-1,1):
+        for v in (-1,1):
+            disc(.411*u,.417*v,.056,.065,'Email',9)
+            disc(.411*u,.417*v,.059,.031,'Aur',7)
+    bars = {'I':((0,-1,0,1),),'V':((-.53,1,0,-1),(0,-1,.53,1)),
+            'X':((-.54,1,.54,-1),(.54,1,-.54,-1))}
+    for i,digits in enumerate(('XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI')):
+        a = i*pi/6
+        def pos(u,v,d=.072):
+            return u*cos(a)+v*sin(a),-d,v*cos(a)-u*sin(a)
+        for j,digit in enumerate(digits):
+            u = (j-(len(digits)-1)*.5)*.036
+            for x,z,X,Z in bars[digit]:
+                f.tube(pos(u+.031*x,.349+.047*z),pos(u+.031*X,.349+.047*Z),.009,'Fontă',n=4)
+        f.tube(pos(0,.113),pos(0,.24),.008,'Aur',n=4)
+        f.face([pos(-.046,.158),pos(0,.084),pos(.046,.158),pos(0,.233)],'Email')
+    for a,l in ((.994,.328),(-.941,.236)):
+        f.tube(pos(0,-.057,.091),pos(0,l,.091),.023,'Fontă',.013,n=6)
+    disc(0,0,.12,.039,'Aur',10)
+    for s in (-1,1):
+        # Frescoes sit between the white surround and the engaged columns.
+        x = .692*s
+        f.block(x,-.051,-.013,.247,.042,.991,'b48641')
+        f.block(x,-.078,-.043,.212,.016,.87,'704c34')
+        for j in (-1,1):
+            f.tube((x+.033*j,-.102,-.133),(x+.057*j,-.102,-.413),.031,'f8e6bc',.02,n=5)
+            f.tube((x+.063*j,-.109,.136),(x+.09*j,-.109,-.018),.031,'f5e6cc',.021,n=4)
+        f.block(x,-.101,.079,.126,.031,.299,'f4ecdc')
+        f.block(x,-.127,-.071,.146,.021,.051,'9f311f')
+        f.block(x,-.103,.259,.084,.014,.119,'e4a16c')
+        f.block(x,-.119,.331,.108,.014,.071,'332d2c')
+        f.tube((x-.093*s,-.141,-.394),(x-.095*s,-.141,.387),.011,'Aur',n=4)
+
+
 def donjon(q):
     """The clock tower: a fortified keep over the main door."""
     t = Plot(q,0.,-.15)
@@ -351,17 +399,7 @@ def donjon(q):
     for k in range(4):
         f = Plot(t,0,0,0,k*pi/2)
         if k in (0,1,3):
-            # The dial of stained glass, with a painted guard on either side.
-            f.block(0,-a-.02,4.98,1.12,.08,1.12,'Piatră albă')
-            f.face([(.42*cos(i*pi/12),-a-.075,4.98+.42*sin(i*pi/12)) for i in range(24)],'Aur')
-            f.face([(.36*cos(i*pi/12),-a-.09,4.98+.36*sin(i*pi/12)) for i in range(24)],'opal')
-            f.block(.0,-a-.1,5.09,.035,.012,.26,'Fontă')
-            f.block(.08,-a-.1,4.98,.2,.012,.035,'Fontă')
-            for i in (-1,1):
-                # The young men in national costume are painted on gold.
-                f.block(i*.72,-a-.015,4.95,.2,.05,.84,'c9a557')
-                for z,h,w,m in ((4.68,.24,.07,'f4ecdc'),(4.9,.16,.1,'f4ecdc'),(4.82,.05,.1,'b23a30'),(5.05,.12,.12,'6b4630'),(5.17,.09,.06,'c98a63')):
-                    f.block(i*.72,-a-.045,z,w,.012,h,m)
+            cadran(Plot(f,0,-a-.037,4.98))
         for i in range(7):
             f.block((i-3)*.3,-a-.12,5.72,.12,.26,.2,'Piatră albă')
         f.block(0,-a-.16,5.88,2*a+.5,.36,.12,'Piatră albă')
@@ -371,10 +409,20 @@ def donjon(q):
         fereastra(f,.28,-.72,6.25,.26,.62,glass='reveal',b=.04)
         lucarna(f,0,.7,7.05,.36,.34,.5)
     f = Plot(t,0,0)
-    f.face([(u,-a-.32,w) for u,w in ogiva(0,0.,.82,1.42,6)],'timber')
     corp(f,-.72,.72,-a-.3,-a,0.,1.9,'Piatră')
-    f.face([(u,-a-.315,w) for u,w in ogiva(0,0.,.76,1.36,6)],'timber')
+    f.face([(u,-a-.315,w) for u,w in ogiva(0,0.,.82,1.42,6)],'302624')
     rama(f,ogiva(0,0.,.76,1.36,6),ogiva(0,0.,1.06,1.58,6),-a-.3,'Piatră albă',.1)
+    rama(f,ogiva(0,0.,1.04,1.56,6),ogiva(0,0.,1.19,1.716,6),-a-.386,'Soclu',.051)
+    for s in (-1,1):
+        f.block(.177*s,-a-.34,.396,.337,.023,.779,'timber')
+        for k in range(3):
+            f.block(.177*s,-a-.359,.14+.257*k,.25,.027,.184,'593424')
+        f.block(.051*s,-a-.387,.384,.026,.029,.159,'Aur')
+        for k in range(3):
+            x = (.439+.084*k)*s
+            lathe(f,x,-a-.441,[(0,.061),(.143,.059),(.194,.033),(.837,.036),(.889,.06)],'Piatră albă',7)
+        fereastra(f,.163*s,-a-.367,.836,.263,.366,glass='honey',b=.022,out=.023)
+        lathe(f,.691*s,-a-.534,[(.76,.032),(.817,.079),(.976,.069),(1.058,.013)],'opal',7)
     polygon(f,[(-.72,1.86),(.72,1.86),(0,2.62)],-a-.34,.3,'Piatră albă')
     polygon(f,[(-.46,1.93),(.46,1.93),(0,2.4)],-a-.36,.05,'Piatră')
     f.block(0,-a-.38,2.08,.2,.04,.24,'Aur')
@@ -385,8 +433,14 @@ def donjon(q):
         wing = [(i*.03,2.86),(i*.16,2.92),(i*.44,3.12),(i*.36,2.86),(i*.2,2.7),(i*.05,2.68)]
         polygon(f,wing if i > 0 else wing[::-1],-a-.3,.05,'Bronz')
     lathe(f,0,-a-.28,[(2.58,.03),(2.66,.08),(2.86,.09),(2.95,.045),(3.03,.05),(3.08,.015)],'Bronz',6)
-    fereastra(f,0,-a,2.72,.78,1.46,b=.07,out=.07)
-    f.face([(.17*cos(i*pi/6),-a-.02,3.86+.17*sin(i*pi/6)) for i in range(12)],'honey')
+    fereastra(f,0,-a-.037,2.631,.997,1.584,glass='reveal',b=.077,out=.093)
+    for j in (-1,0,1):
+        fereastra(f,.293*j,-a-.091,2.662,.251,.97,glass='honey' if j==0 else 'Email',b=.031,out=.037)
+    for r,y,m in ((.208,.109,'Piatră albă'),(.173,.123,'Email'),(.124,.132,'Cadran')):
+        f.face([(r*cos(i*pi/12),-a-y,3.778+r*sin(i*pi/12)) for i in range(24)],m)
+    for j in range(8):
+        t0=j*pi/4
+        f.tube((0,-a-.146,3.778),(.133*cos(t0),-a-.146,3.778+.133*sin(t0)),.013,'Aur',n=4)
     corp(t,-.72,.72,-.72,.72,5.7,7.05,'Piatră')
     t.block(0,0,7.06,1.6,1.6,.1,'Piatră albă')
     frieze(t,0,0,[(7.08,1.62,1.62),(7.26,1.42,1.42),(8.3,.52,.52)],'Ardezie')
@@ -685,7 +739,7 @@ def bloc(p, x, d, w, l, floors, wall, band, a=0., *, z=.04, s=.42, shop=True):
                 u = (i+.5)*t-span/2
                 if side%2 == 0 and i%4 in (1,2):
                     f.face([(u+e*.47*t,-out-.012,b) for e,b in ((-1,(j+.1)*s),(1,(j+.1)*s),(1,(j+.94)*s),(-1,(j+.94)*s))],look.choice(('reveal','smoke','reveal','honey')))
-                    f.block(u,-out-.07,(j+.23)*s,t+.01,.14,.4*s,band)
+                    f.block(u,-out-.07,(j+.23)*s,t-.008,.14,.4*s,band)
                 else:
                     geam(f,u,-out,(j+.3)*s,.52*t if side%2 == 0 else .2,.44*s,'Alb',rich=False)
         if side%2 == 0:
@@ -791,6 +845,9 @@ teren('Plain',[(-34.,-18.4),(-14.4,-18.4),(-14.4,-17.7),(-34.,-17.7)],.036,'Dale
 teren('Continuous park',[(11.1,-18.8),(31.,-18.8),(31.,-14.8),(11.1,-14.8)],.02,'Gazon')
 
 
+pier_ends = set()
+
+
 def zid_jos(a, b, h=.2, m='Piatră'):
     """A low wall with a coping between two points of the plan."""
     x0, d0 = la(*a)
@@ -798,8 +855,14 @@ def zid_jos(a, b, h=.2, m='Piatră'):
     q, l = Plot(p,(x0+x1)/2,(d0+d1)/2,0.,atan2(d1-d0,x1-x0)), hypot(x1-x0,d1-d0)
     q.block(0,0,h/2,l,.09,h,m)
     q.block(0,0,h+.015,l+.03,.13,.03,'Piatră albă')
-    for i in range(round(l/1.1)+1):
-        q.block(-l/2+l*i/max(1,round(l/1.1)),0,.5*h+.06,.13,.13,h+.12,m)
+    spans = max(1, round(l/1.1))
+    for i in range(spans+1):
+        if i in (0,spans):
+            end = a if i == 0 else b
+            if end in pier_ends:
+                continue
+            pier_ends.add(end)
+        q.block(-l/2+l*i/spans,0,.5*h+.06,.13,.13,h+.12,m)
 
 
 for a,b in (((-12.6,-14.4),(-3.8,-14.4)),((-3.8,-14.4),(-3.8,-17.3)),((-3.8,-18.5),(-3.8,-22.4)),((-12.6,-22.4),(-12.6,-18.8)),
@@ -1072,6 +1135,17 @@ def manastire(gate='Olane'):
     p.block(-.5,-1.32,.6,.6,.5,1.2,'white')
     lathe(p,-.5,-1.32,[(1.2,.46),(1.75,.02)],'redtile',4,pi/4)
     p.block(-.5,-1.58,.26,.24,.04,.46,'smoke')
+    p.block(-.5,-1.593,.821,.163,.037,.313,'smoke')
+    for j in range(13):
+        u = 1.45-j*.233
+        if abs(u+.5)>.346:
+            p.block(u,-1.366,.339,.049,.036,.139,'smoke')
+            p.block(u,-1.391,.49,.069,.097,.056,'redtile')
+    for s in (-1,1):
+        lathe(p,1.7*s,-1.3,[(.628,.289),(.69,.31),(.742,.297)],'dad2bf',8)
+        p.block(1.7*s,-1.59,.45,.074,.032,.153,'smoke')
+    p.block(-.5,-1.32,1.74,.036,.028,.34,'583b29')
+    p.block(-.5,-1.32,1.812,.141,.028,.039,'583b29')
     p.block(1.,.7,.36,1.1,.5,.72,'white')
     frieze(p,1.,.7,[(.72,1.24,.64),(1.02,.7,.04)],'redtile')
     p.block(.1,-.1,.5,1.8,.62,1.,'white')

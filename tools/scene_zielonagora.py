@@ -110,8 +110,13 @@ lampy = []                                             # (name, place, power, ra
 
 # The panes of the Palm House. The front ones are clear, the back is milky and glows green and gold after dark.
 szklo = bd._Graph(material('Low iron glass'))
-szklo.bs.inputs['Base Color'].default_value = color('a5d2d6')
-szklo.nt.nodes['Mix Shader'].inputs[0].default_value = .167
+szklo.bs.inputs['Base Color'].default_value = color('9ed1d2')
+szklo.bs.inputs['Roughness'].default_value = .119
+# Cycles mixes the bright sky with the palms in linear light. The model puts
+# a .167 film over the finished colours. Match the daylight through the roof
+# without dulling the green and gold glow of the rear panes after dark.
+szklo.set(szklo.nt.nodes['Mix Shader'].inputs[0],szklo.daily(
+    dict(day=.081, evening=.092, night=.149, dawn=.119, dusk=.134)))
 
 
 def mleczne(nazwa, dol, gora, noc_dol, noc_gora, z0, z1, moc):
@@ -544,6 +549,50 @@ def dach_czterospadowy(q, w, l, z, h, m, okap=.1, u=0., v=0.):
     q.add([(u+x,v+y,z) for x,y in d]+[(u+x,v+y,z+h) for x,y in g],[(i,(i+1)%4,(i+1)%4+4,i+4) for i in range(4)],m)
 
 
+surface('Winobranie • owoc','5a356f',.28,.23)
+surface('Winobranie • liść','23816a',.38,.28)
+surface('Winobranie • bugenwilla','e53662',.52)
+swiecace('Klosz','ffc97a','fff4cb',day=.05,evening=.48,dusk=1.9,night=2.65,dawn=1.)
+
+
+def wejscie(q, m, v):
+    """Harvest garlands, an enamel grape cluster and two terrace lanterns."""
+    r = Random(1907)
+    # A bunch under the coping, with a pair of folded vine leaves.
+    for j in range(4):
+        for i in range(4-j):
+            u = m+.098*(i-1.5+.5*j)
+            kula(q,(u,v-.283-.02*sin(i*3+j),1.987-.091*j),.055,
+                 'Winobranie • owoc' if (i+j)%3 else 'Złoto',6,.064)
+    for s in (-1,1):
+        q.tube((m,v-.28,1.99),(m+s*.16,v-.273,2.13),.017,'Złoto',n=5)
+        q.tube((m,v-.252,2.24),(m+s*.537,v-.252,1.874),.032,'Złoto',n=5)
+        leaf = [(.04,2.049),(.182,2.139),(.194,2.09),(.29,2.095),(.278,2.042),
+                (.371,1.963),(.198,1.983),(.192,1.945)]
+        q.add([(m+.175*s,v-.326,2.033)]+[(m+s*u,v-.276,z) for u,z in leaf],
+              [(0,i+1,(i+1)%len(leaf)+1) for i in range(len(leaf))],'Winobranie • liść')
+        # A low garland leaves the feather palms visible above it.
+        def at(t):
+            return m+s*(.413+1.55*t),v-.103,1.52-.387*sin(pi*t)+.083*t
+        for i in range(15):
+            u,d,z = at(i/15)
+            q.tube((u,d,z),at((i+1)/15),.025,'Brąz',n=4)
+            for j in (-1,1):
+                x,y,h = u+s*r.uniform(0,.12),d+r.uniform(-.064,.0),z+j*r.uniform(.01,.09)
+                q.face([(x-.116,y,h),(x,y-.057,h+.092),(x+.11,y,h+.03),(x+.02,y,h-.092)],
+                       r.choice(LISCIE_PALM[:3]))
+                if r.random()<.7:
+                    kula(q,(x,y-.074,h),r.uniform(.053,.085),
+                         'Winobranie • bugenwilla' if i%4 else 'Strój róż',5)
+            if i%3==1:
+                kula(q,(u,d-.105,z-.109),.039,'Żarówka',5)
+        x = m+s*.512
+        q.tube((m+s*.37,v-.193,1.453),(x,v-.44,1.453),.025,'Brąz',n=5)
+        toczone(q,x,v-.44,[(1.194,.05),(1.379,.092),(1.404,.084)],'Klosz',6)
+        toczone(q,x,v-.44,[(1.39,.115),(1.464,.043),(1.522,.012)],'Brąz',6)
+        kula(q,(x,v-.44,1.18),.044,'Brąz',5)
+
+
 def palmiarnia():
     b = city_parts()
     q = Uklad(b,*PAL,PIETRO,SKRET)
@@ -585,6 +634,7 @@ def palmiarnia():
         tafla(q,m+s*.145,v0-.004,.14,.2,1.12,'Okno')
     q.block(m,v0-.1,1.8,.98,.34,.16,'Tynk biały')
     polygon(q,[(m-.5,1.88),(m+.5,1.88),(m,2.22)],v0-.2,.16,'Tynk biały')
+    wejscie(q,m,v0)
     q.face([(u0+.03,v0+.03,.04),(u1-.03,v0+.03,.04),(u1-.03,v1-.02,.04),(u0+.03,v1-.02,.04)],'Drewno jasne')
     gotowe(b,'Palmiarnia')
 
@@ -651,7 +701,9 @@ def taras():
         q.block(0,-.02,z0+.3,.22,1.5,1.1,'Mur kamienny')
         q.block(0,-.02,z0+.87,.3,1.58,.07,'Kamień jasny')
         q.block(0,-.7,z0+1.06,.26,.26,.34,'Kamień jasny')
-        kula(q,(0,-.7,z0+1.37),.16,'Kamień jasny')
+        toczone(q,0,-.7,[(z0+1.22,.144),(z0+1.266,.095),(z0+1.306,.13)],'Brąz')
+        kula(q,(0,-.7,z0+1.41),.144,'Klosz')
+        toczone(q,0,-.7,[(z0+1.511,.116),(z0+1.547,.052),(z0+1.612,.012)],'Brąz')
     # White railing with flower boxes.
     def porecz(a, c):
         n = max(1,round(hypot(c[0]-a[0],c[1]-a[1])/.62))
@@ -1036,8 +1088,18 @@ def zuzel():
     for x,y in ((-5.2,-2.7),(5.2,-2.7),(-5.4,2.7),(5.4,2.7)):
         z = .3*(y+3.)
         b.vertical(x,y,-.4,z+3.6,.07,'Stal biała',.04,6)
-        b.block(x*.99,y*.98,z+3.7,.95,.1,.56,'Stal biała')
-        b.block(x*.99,y*.98-.07,z+3.7,.85,.05,.46,'Reflektor')
+        # Individual reflectors tilted down at the track. A solid emissive
+        # panel here used to read as a white rectangle over the treetops.
+        head = Uklad(b,x,y,z+3.7,-.32 if x>0 else .32)
+        for side in (-1,1):
+            head.tube((0,0,-.71),(side*.31,0,-.138),.028,'Stal biała',n=4)
+            head.block(0,0,side*.129,.97,.082,.079,'Metal masztu')
+            for col in range(-2,3):
+                a = col*.201
+                head.tube((a,.021,side*.129+.033),(a,-.102,side*.129-.016),
+                          .067,'Metal masztu',.098,n=6)
+                head.tube((a,-.104,side*.129-.017),(a,-.13,side*.129-.027),
+                          .077,'Reflektor',n=6)
     for k,a in enumerate((.2,.5,.95,1.2)):                      # riders on the bend
         x, y = 2.2+1.95*cos(a), 1.95*sin(a)
         b.block(x,y,.24+.3*(y+3.),.2,.2,.24,('Strój czerwień','Strój granat','Strój krem','Strój złoto')[k])
@@ -1048,7 +1110,8 @@ surface('Murawa','79a24c',.9,texture=('5f873c',(1.6,1.6,1.6),.01))
 surface('Szlaka','c4553a',.92,texture=('8c3626',(1.6,1.6,1.6),.01))
 for nazwa,ton in (('Krzesła zielone','4f9a55'),('Krzesła żółte','f0c23f'),('Krzesła białe','f1efe6')):
     surface(nazwa,ton,.6)
-swiecace('Reflektor','f4f6ff','d9dde0',day=.1,evening=.6,dusk=5.,night=6.,dawn=.8)
+surface('Metal masztu','5c6c76',.58,.2)
+swiecace('Reflektor','f4f6ff','d9dde0',day=.1,evening=.6,dusk=2.6,night=3.,dawn=.8)
 
 
 def wieza_braniborska():
@@ -2313,7 +2376,10 @@ def reflektor(nazwa, p, q, moc, r, ton='ffca8c'):
 pal = Uklad(city_parts(),*PAL,PIETRO,SKRET)
 for (u,v,w),moc,ton in (((-.4,2.6,.9),44.,'c8e070'),((1.1,2.5,2.9),40.,'ffcf62'),((-.5,3.6,4.6),40.,'d4e070'),((.4,3.,6.6),26.,'ffd36a'),((4.2,1.6,.9),30.,'c4de6c'),((3.7,2.6,3.2),28.,'ffcb5e'),
                         ((-3.4,3.3,1.1),20.,'c4de6c'),((-3.4,3.5,3.4),22.,'ffcb5e'),((6.3,1.9,1.4),12.,'d4e070'),((.4,.1,1.1),10.,'ffc25a')):
-    lamp('Palmiarnia • Światło',xyz(*pal.punkt(u,v,w)),moc,.22,ton)
+    lamp('Palmiarnia • Światło',xyz(*pal.punkt(u,v,w)),moc,.22,ton).visible_glossy=False
+lamp('Palmiarnia • Winobranie',xyz(*pal.punkt(.4,-1.56,1.52)),13.,.37,'ffb96c').visible_glossy=False
+lamp('Taras • Schody',xyz(SCIEZKA.at(SCIEZKA.dlug)[0],TARAS[2]-1.5,PIETRO+.81),
+     14.,.46,'ffc577').visible_glossy=False
 for x,d,moc in ((-1.2,-3.4,15.),(1.4,-3.7,14.),(3.6,-4.,13.),(5.7,-3.2,15.),(8.,-3.5,15.),(9.7,-2.2,11.)):
     lamp('Taras • Światło',xyz(x,d,PIETRO+.95),moc,.16,'ffb765')
 for (a,c),moc in zip(slup,(16.,22.,22.,22.,24.)):

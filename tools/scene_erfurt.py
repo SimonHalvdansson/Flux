@@ -20,6 +20,7 @@ sc['orbit_target'] = tuple(xyz(0.,0.,target))
 import backdrop as bd  # reads the camera above
 from city_plots import Plots
 from civic import archivolt, frieze, lathe, polygon, rings, strollers, tricolour
+from city_details import festoon
 from hillside import TreeSpan, color, foliage
 
 NEAR, WASSER = 17., -1.6        # where the far town begins, and the level of the Gera
@@ -142,7 +143,9 @@ ramp.elements[0].color, ramp.elements[1].color = color('31594a'), color('8c9c72'
 def welle(i, j):
     v = -58.+.25*i
     m, h = lauf(v)
-    x, d = ort(m+(h+.45)*(j/16-1),v)
+    # In the sharp bend the channel and the stone wall use different
+    # sampling intervals. Let the river run under the far abutment.
+    x, d = ort(m+(h+.45+.81*glatt((v-10.)/4.))*(j/16-1),v)
     t = sin(.9*x+.5*d)+.5*sin(.3*x-1.1*d)
     return xyz(x,d,pegel(d)+.012*cos(1.9*x-.7*d+t)+.006*sin(4.1*x+1.3*d+.6*t)+.004*sin(2.3*x-6.2*d))
 
@@ -493,6 +496,15 @@ for i,w in enumerate(BÖGEN):
             br.face([(a,s*STEIN,z),(b,s*STEIN,t),(b,s*STEIN,deck(b)),(a,s*STEIN,deck(a))][::-s],'Bruchstein')
         br.face([(a,STEIN,z),(b,STEIN,t),(b,-STEIN,t),(a,-STEIN,z)],'Bruchstein')
     archivolt(br,u+w/2,-STEIN-.035,fuß,w/2,kopf-fuß,.17,.055,'Sandstein',n)
+    # Lanterns hung beneath the springers during the festival. The spans
+    # are lit from within, so each arch keeps its dark outer rim.
+    if i in (1,2,3,4):
+        x, d = ort(u+w/2,-STEIN+.36)
+        lamp('Brückenfest • Gera',xyz(x,d,kopf-.45),18.,.19,'ffa752')
+    if i < 5:
+        br.block(u+w+.27,-STEIN-.46,-.694,.182,.295,.1,'Eisen')
+        lathe(br,u+w+.27,-STEIN-.51,[(-.65,.056),(-.57,.089),(-.43,.074)],'Leuchte',7)
+        lathe(br,u+w+.27,-STEIN-.51,[(-.426,.1),(-.37,.033)],'Eisen',7)
     u += w
     if i < 5:
         c, h = u+PFEILER/2, deck(u+PFEILER/2)
@@ -577,6 +589,28 @@ def brückenhaus(u, w, s, wall, holz, roof, rise, muster, gauben, form, extra=''
             c = ((i+.5)/gauben-.5)*.92*w
             if not quer or abs(c) > .3*w:
                 form(g,c,L/2,top,k,.28,min(.66 if form is schlepp else .36,(.7 if form is schlepp else .5)*w/gauben),.19*rise,wall,roof)
+    if nord and 'altan' not in extra:
+        # Window boxes at slightly different levels. Let the nasturtiums
+        # trail down the timbers without hiding a whole storey.
+        garden = Random(round((u+HALB)*100))
+        bed = ('db412d','ea8e32','ee7d99','f2e9d2','bd3745')[int(u+HALB)%5]
+        level = 1. if 'kasten' not in extra else 2.
+        height = (level+.16)*s
+        for j in range(n):
+            if (j+int(u+HALB))%3 == 0:
+                continue
+            pos = ((j+.5)/n-.5)*w
+            ledge = -b-level*out-.118
+            h.block(pos,ledge,height,.45,.194,.093,'Eiche braun')
+            for i in range(8):
+                a = pos+(i-3.5)*.052
+                y = ledge-.076+garden.uniform(-.056,.055)
+                z = height+garden.uniform(.069,.143)
+                h.tube((a,ledge,height+.033),(a,y,z),.059,'48702f',.038,n=4)
+                h.vertical(a,y,z-.04,z+.041,.065,bed if i%3 else 'f9dfbe',.04,n=5)
+                if i%4 == 0:
+                    h.tube((a,y,z),(a+.03,ledge-.158,height-.14),.039,'779747',.013,n=4)
+                    h.vertical(a+.036,ledge-.158,height-.155,height-.062,.049,bed,.033,n=5)
     if 'altan' in extra:
         altan(h,-b-out,s+.04,.62*w,dunkel)
     schornstein(h,paint.choice((-.3,.3))*w,paint.uniform(.1,.24)*l,top,top+rise+paint.uniform(.16,.34),.2)
@@ -893,7 +927,7 @@ def giebelhaus(p, w, l, s, wall, trim, roof, glanz=False):
 
 
 teile = city_parts()
-for x0,x1,d1 in ((-2.05,12.,38.),(-17.,-5.35,28.)):
+for x0,x1,d1 in ((-2.05,12.,38.),(-17.,-5.16,28.)):
     for i in range(8):
         a, b = NEAR-.02+(d1-NEAR)*i/8, NEAR-.02+(d1-NEAR)*(i+1)/8
         teile.face([(x,d,town.base(d)+(.03 if d < d1 else -.25)) for x,d in ((x0,a),(x1,a),(x1,b),(x0,b))],'Platten' if x0 > -5 else 'Pflaster')
@@ -1354,6 +1388,52 @@ lathe(q,0,0,[(.36,.8),(.38,.8)],'cool',12)
 lathe(q,0,0,[(.36,.16),(1.1,.1),(1.16,.24),(1.24,.24)],'Sandstein',8)
 lathe(q,0,0,[(1.24,.1),(1.5,.12),(1.62,.05),(1.7,.09),(1.82,.03)],'Eiche grau',7)
 p.draw('Schirme, Bänke und Brunnen',0,0,0)
+
+
+def brückenfest():
+    """The market ends in a juggler's ring. A small band plays behind him."""
+    p = city_parts()
+    q = Plot(p,*ort(-21.72,-3.86),.036,WINKEL-.52)
+    for i in range(20):
+        a,b = pi*i/10,pi*(i+1)/10
+        q.face([(t*cos(r),t*sin(r),.005) for r,t in ((a,.06),(a,1.45),(b,1.45),(b,.06))],
+               'Tuch rot' if i%2 else 'Tuch creme')
+    for j,x in enumerate((-1.92,1.92)):
+        q.vertical(x,.93,-.03,2.2,.037,'Eiche braun',n=6)
+        lathe(q,x,.93,[(2.21,.02),(2.29,.086),(2.4,.013)],'Gold',7)
+    row = festoon(q,(-1.92,.93,2.16),(1.92,.93,2.16),13,sag=.27,cord='Eisen',
+                  flags=('Tuch rot','Tuch creme','Laden blau','e4b342'),drop=.29,breeze=-.13)
+    for x,d,z in row[::2]:
+        lathe(q,x,d,[(z,.035),(z+.053,.052),(z+.089,.017)],'Leuchte',6)
+    for j,(x,v,m) in enumerate(((-.28,-.51,'d84936'),(-.94,.44,'42597a'),(.61,.61,'41765f'),(1.04,.19,'ac6637'))):
+        g = Plot(q,x,v,.014,.22*(j-2))
+        for s in (-1,1):
+            g.tube((s*.099,.0,0.),(s*.027,0,.26),.032,'364354',n=5)
+            g.tube((s*.067,0,.404),(s*.184,-.1,.59 if not j else .31),.025,m,n=5)
+        g.vertical(0,0,.21,.449,.068,m,.089,n=7)
+        lathe(g,0,0,[(.43,.036),(.5,.056),(.553,.051)],'d9a378',7)
+        lathe(g,0,0,[(.536,.11),(.55,.069),(.62,.043)],'Tuch creme' if j else 'e0ae34',7)
+        if j == 1:
+            g.vertical(0,-.148,.195,.356,.131,'b64b33',n=9)
+            g.vertical(0,-.148,.355,.372,.136,'Tuch creme',n=9)
+        elif j:
+            g.tube((0,-.049,.49),(.16,-.354,.452),.018,'Gold',.093,n=7)
+        else:
+            for x,z,m in ((-.24,.77,'facf46'),(-.13,1.055,'478bbc'),(.15,1.18,'d5412e'),(.24,.83,'facf46')):
+                lathe(g,x,-.089,[(z-.052,.021),(z,.058),(z+.052,.018)],m,6)
+    lamp('Wenigemarkt',xyz(*q.point(.1,-.57,1.53)),72.,.18,'ffd17f')
+    p.draw('Krämerbrückenfest • Gaukler',0,0,0)
+    watchers = []
+    for j in range(14):
+        a = -.92*pi+.99*pi*j/13
+        r = 1.85+.157*cos(j*4.)
+        x,d,_ = q.point(r*cos(a),r*sin(a))
+        watchers.append((x,d,.027,1+(j%3 == 0)))
+    strollers('Krämerbrückenfest • Publikum',342,watchers,
+              ('b64232','3c6682','ddbb68','467064','f8ebda'),.396)
+
+
+brückenfest()
 
 sommer = ['c9503f','f1e6d2','3f6a8f','e2ad55','5e7f63','8d5f86','d98a70','eff0ea','39506a','b7c3b0']
 wege = [(*ort(r.uniform(-32.6,-21.6),r.uniform(-9.6,3.2)),.02,r.choice((1,2,2,3))) for _ in range(36)]
