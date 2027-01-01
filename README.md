@@ -6,6 +6,8 @@ This is a work-in-progress Android app whose main purpose is to provide a widget
 
 ## Building Flux
 
+Flux requires Android 13 (API 33) for the interactive market globe used during setup and in European prices. Widgets use the system palette on Android 13 and the corresponding named colors on Android 14 and newer.
+
 See [AGENTS.md](AGENTS.md) for Android setup and build commands. Flux shares its landscapes with [Elsewhere](https://github.com/SimonHalvdansson/Elsewhere). Both use [Diorama](https://github.com/SimonHalvdansson/Diorama) for rendering, artwork and [Play delivery](https://github.com/SimonHalvdansson/Diorama/tree/main/scenes).
 
 Gradle reads [diorama.version](diorama.version) and uses a sibling checkout at that commit or fetches it automatically with Git. Allow about 2.3 GB for the initial transfer and 5 GB for the cached checkout. Use `./gradlew assembleDebug -PdioramaDir=../Diorama` to try a local version. See the [Diorama handoff](https://github.com/SimonHalvdansson/Diorama/tree/main/docs/scenes) to add scenes or collections.

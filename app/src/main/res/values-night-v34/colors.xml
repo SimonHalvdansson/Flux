@@ -1,4 +1,6 @@
 <resources>
+    <color name="widget_text">@android:color/system_on_secondary_container_dark</color>
+    <color name="widget_price_text">@android:color/system_on_surface_dark</color>
     <color name="widget_plan_surface">@android:color/system_secondary_container_dark</color>
     <color name="plan_widget_badge">@android:color/system_secondary_dark</color>
     <color name="plan_widget_badge_text">@android:color/system_on_secondary_dark</color>
