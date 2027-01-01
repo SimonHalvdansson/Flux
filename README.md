@@ -4,6 +4,10 @@
 
 This is a work-in-progress Android app whose main purpose is to provide a widget with current and future spotprices on the European electricity market. For data we use a <a href="https://github.com/SimonHalvdansson/Entsoe-Mirror">mirror of the ENTSOE</a> which I've set up in a separate repository.
 
-## Finding your way around
+## Building Flux
 
-[AGENTS.md](AGENTS.md) has a map of the repository and the build commands. Blender scripts draw the landscapes behind the prices: start with [docs/scenes](docs/scenes/README.md) to change or add one. [scenes](scenes/README.md) explains the cities that Google Play delivers on request.
+See [AGENTS.md](AGENTS.md) for Android setup and build commands. Flux shares its landscapes with [Elsewhere](https://github.com/SimonHalvdansson/Elsewhere). Both use [Diorama](https://github.com/SimonHalvdansson/Diorama) for rendering, artwork and [Play delivery](https://github.com/SimonHalvdansson/Diorama/tree/main/scenes).
+
+Gradle reads [diorama.version](diorama.version) and uses a sibling checkout at that commit or fetches it automatically with Git. Allow about 2.3 GB for the initial transfer and 5 GB for the cached checkout. Use `./gradlew assembleDebug -PdioramaDir=../Diorama` to try a local version. See the [Diorama handoff](https://github.com/SimonHalvdansson/Diorama/tree/main/docs/scenes) to add scenes or collections.
+
+In PowerShell, quote the local path argument as `'-PdioramaDir=../Diorama'` to keep it in one piece.

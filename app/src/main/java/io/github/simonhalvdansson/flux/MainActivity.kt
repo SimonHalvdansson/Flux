@@ -1,5 +1,6 @@
 package io.github.simonhalvdansson.flux
 
+import io.github.simonhalvdansson.diorama.*
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
@@ -45,7 +46,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.chrisbanes.haze.hazeSource
-import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
+import io.github.simonhalvdansson.diorama.AppearancePreferences.Scene
 import io.github.simonhalvdansson.flux.PriceFetcher.PriceEntry
 import java.io.IOException
 import java.time.Instant

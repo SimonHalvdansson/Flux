@@ -1,5 +1,6 @@
 package io.github.simonhalvdansson.flux
 
+import io.github.simonhalvdansson.diorama.*
 import android.icu.text.ListFormatter
 import android.text.format.Formatter
 import androidx.compose.animation.AnimatedContent
@@ -44,7 +45,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
-import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
+import io.github.simonhalvdansson.diorama.AppearancePreferences.Scene
 
 private val bright = Color(0xffd5f6ff)
 private val onBright = Color(0xff12344a)
@@ -162,8 +163,9 @@ internal fun DeliveryPanel(
                         when (state) {
                             is Delivery.Offered -> {
                                 val with = pluralStringResource(R.plurals.scene_download_with, others.size, list)
+                                val problem = state.problem
                                 Detail(
-                                    if (state.problem != null) stringResource(deliveryProblem(state.problem))
+                                    if (problem != null) stringResource(deliveryProblem(problem))
                                     else if (state.bytes == 0L) stringResource(R.string.scene_download_asking)
                                     else stringResource(R.string.scene_download_detail, size(state.bytes)) +
                                         if (others.isEmpty()) "" else " $with"

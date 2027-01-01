@@ -1,8 +1,9 @@
 package io.github.simonhalvdansson.flux
 
+import io.github.simonhalvdansson.diorama.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
-import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
+import io.github.simonhalvdansson.diorama.AppearancePreferences.Scene
 import kotlin.math.abs
 import org.junit.Assert.*
 import org.junit.Test

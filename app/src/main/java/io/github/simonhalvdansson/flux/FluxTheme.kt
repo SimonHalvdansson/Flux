@@ -1,5 +1,6 @@
 package io.github.simonhalvdansson.flux
 
+import io.github.simonhalvdansson.diorama.*
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*

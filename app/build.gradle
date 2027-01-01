@@ -44,26 +44,9 @@ android {
         compose true
         buildConfig true
     }
-
-    // Only an app bundle can hand its packs to Google Play. A plain APK shows the previews of those cities, unless
-    // -Pscenes=dk_aarhus,no_bergen (or -Pscenes=all) puts the packs into the APK itself.
-    def packs = findProject(':scenes')?.childProjects?.keySet() ?: []
-    def inside = providers.gradleProperty('scenes').getOrElse('').tokenize(', ')
-    if ('all' in inside) inside = packs
-    if (inside - packs) throw new GradleException("-Pscenes names packs that this build does not have: ${(inside - packs).join(', ')}. They are listed in app/src/main/assets/scene_packs.txt")
-    assetPacks = (packs - inside).collect { ":scenes:$it".toString() }
-    sourceSets.main.assets.srcDirs(inside.collect { rootProject.file("scenes/$it/src/main/assets") })
-
-    // The scene tests read these files straight from the repository. Gradle has to know, or a changed picture would
-    // get the result of the last run instead of a test.
-    testOptions.unitTests.all {
-        inputs.files(
-            fileTree('src/main/assets'),
-            rootProject.fileTree('scenes') { include '*/src/main/assets/**' },
-            rootProject.file('viewer/catalog.json'),
-        ).withPropertyName('sceneFiles').withPathSensitivity(PathSensitivity.RELATIVE)
-    }
 }
+
+apply from: new File(project(':diorama').projectDir.parentFile, 'android.app.gradle')
 
 dependencies {
 
@@ -92,4 +75,10 @@ java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(17)
     }
+}
+
+def cityCenters = project(':diorama').file('src/main/assets/globe/scene-cities.csv')
+tasks.withType(Test).configureEach {
+    inputs.file(cityCenters).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty 'diorama.centers', cityCenters.absolutePath
 }

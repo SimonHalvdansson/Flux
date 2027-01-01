@@ -1,12 +1,13 @@
 package io.github.simonhalvdansson.flux
 
-import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
+import io.github.simonhalvdansson.diorama.*
+import io.github.simonhalvdansson.diorama.AppearancePreferences.Scene
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
 
 class CitySuggestionsTest {
-    private val cities = File("src/main/assets/globe/scene-cities.csv").useLines(block = ::cityCenters)
+    private val cities = File(checkNotNull(System.getProperty("diorama.centers"))).useLines(block = ::cityCenters)
 
     @Test fun everyCityHasOneCenter() {
         assertEquals(Scene.entries.filter { it.isCity }.toSet(), cities.map { it.scene }.toSet())

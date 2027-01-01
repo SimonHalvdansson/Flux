@@ -1,5 +1,6 @@
 package io.github.simonhalvdansson.flux
 
+import io.github.simonhalvdansson.diorama.*
 import android.Manifest
 import android.content.pm.PackageManager
 import android.widget.Toast
@@ -25,6 +26,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -62,24 +65,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.hazeSource
-import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
+import io.github.simonhalvdansson.diorama.AppearancePreferences.Scene
 import java.text.Collator
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-internal enum class SceneGroup(val title: Int) {
-    Houses(R.string.scenes_houses), Energy(R.string.scenes_energy), Cities(R.string.scenes_cities)
-}
-
-internal val Scene.group: SceneGroup
-    get() = when (this) {
-        Scene.ALPINE, Scene.CITY, Scene.BEACON, Scene.VINEYARD, Scene.POLDER,
-        Scene.TUSCANY, Scene.LOCH, Scene.AZULEJO -> SceneGroup.Houses
-        else -> if (isCity) SceneGroup.Cities else SceneGroup.Energy
-    }
 
 private val groups = Scene.entries.groupBy { it.group }
 
@@ -302,7 +294,8 @@ private fun GalleryControls(
                 }
                 Box(Modifier.width(240.dp * scale)) {
                     GlassPane(haze, tint, Modifier.matchParentSize(), 24.dp, 7.dp, smoothEdge = true)
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                        .then(if (SceneGroup.entries.size > 3) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
                         SceneGroup.entries.forEach { collection ->
                             val active = group == collection
                             val fill by animateColorAsState(
@@ -312,8 +305,8 @@ private fun GalleryControls(
                                 if (active) Color(0xff12344a) else Color.White, tween(180)
                             )
                             Box(
-                                Modifier.weight(1f).heightIn(min = 48.dp)
-                                    .pressTab(active) { choose(collection) }
+                                (if (SceneGroup.entries.size > 3) Modifier.widthIn(min = 72.dp) else Modifier.weight(1f))
+                                    .heightIn(min = 48.dp).pressTab(active) { choose(collection) }
                                     .padding(vertical = 5.dp)
                                     .background(fill, CircleShape)
                                     .padding(horizontal = 4.dp, vertical = 8.dp),

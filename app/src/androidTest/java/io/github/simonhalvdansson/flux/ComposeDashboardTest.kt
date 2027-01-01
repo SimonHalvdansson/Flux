@@ -1,5 +1,6 @@
 package io.github.simonhalvdansson.flux
 
+import io.github.simonhalvdansson.diorama.*
 import android.content.Context
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -25,7 +26,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.chrisbanes.haze.hazeSource
-import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
+import io.github.simonhalvdansson.diorama.AppearancePreferences.Scene
 import java.time.Instant
 import java.time.ZoneId
 import org.junit.Assert.*

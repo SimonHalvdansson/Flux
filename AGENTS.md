@@ -6,12 +6,11 @@ Flux is an Android app (Kotlin, Compose, Glance) that shows spot prices of the E
 
 | Folder | What is in it | Read first |
 | --- | --- | --- |
-| `app/` | The app, with the houses, the energy scenes and eight cities | [File Guide](#file-guide) |
-| `scenes/` | All other cities, in packs that Google Play delivers when the user asks for them | [scenes/README.md](scenes/README.md) |
-| `tools/` | One Blender script per scene (`scene_ID.py`), the bakers and the packers. `tools/studio/` has the helpers to check, bake and publish | [tools/HILLSIDE.md](tools/HILLSIDE.md), [tools/studio/README.md](tools/studio/README.md) |
-| `viewer/` | The scene studio, a local web page with a gallery, a 3D view and the status of the work | [viewer/README.md](viewer/README.md) |
-| `docs/scenes/` | State of the scene work, how to draw, directions and research per city, the log | [docs/scenes/README.md](docs/scenes/README.md) |
-| `build/` | Working files, not in git. It holds the lossless renders, so never run `gradlew clean` or `git clean` | |
+| `app/` | Android client, price logic, widgets and dashboard | [File guide](#file-guide) |
+| `tools/` | Flux-specific artwork, launcher and data tools | [App](app/) |
+| `viewer/` | Flux launcher icon studies, optionally mounted by the Diorama studio | [Studio](https://github.com/SimonHalvdansson/Diorama/tree/main/viewer) |
+| `gradle/diorama.gradle` | Shared landscape dependency pinned in [diorama.version](diorama.version) | [Diorama](https://github.com/SimonHalvdansson/Diorama) |
+| `build/` | Local working files, including large caches | Never run `gradlew clean` or `git clean` |
 
 ## Android CLI
 
@@ -78,27 +77,22 @@ android layout --device=emulator-5554
 android screen capture --device=emulator-5554 -o build/flux-ui.png
 ```
 
-A plain APK can't download cities, because Google Play only serves apps that were installed from there. [scenes/README.md](scenes/README.md#trying-the-downloads) shows how to try the downloads with bundletool.
+A plain APK can't download cities, because Google Play only serves apps that were installed from there. [Diorama’s pack guide](https://github.com/SimonHalvdansson/Diorama/blob/main/scenes/README.md#trying-the-downloads) shows how to try the downloads with bundletool.
 
-## Blender scene review
+## Landscape dependency
 
-Start with [the scene handoff](docs/scenes/README.md) and `python tools/studio/brief.py`. Check the current worker and any warnings before adding work. Give `brief.py` scene IDs for intent, previous changes, remaining weaknesses and next steps. Use `python tools/studio/brief.py --next 3` to wait for results without repeatedly printing full status or logs.
+All scene art, metadata, Blender work, delivery packs, the Android renderer and the local studio now live in [Diorama](https://github.com/SimonHalvdansson/Diorama). Start scene work with its [contributor guide](https://github.com/SimonHalvdansson/Diorama/blob/main/AGENTS.md) and [handoff](https://github.com/SimonHalvdansson/Diorama/tree/main/docs/scenes). Run `python viewer/serve.py --from-scripts --icons ../Flux/viewer` from the sibling Diorama checkout for the [gallery](http://127.0.0.1:8765/), [status](http://127.0.0.1:8765/status), [review](http://127.0.0.1:8765/review) and optional Flux icon studies. Do not clean either working directory.
 
-Follow [the studio workflow](tools/studio/README.md#review-a-batch). Preview and check the script, then queue it once. Use `python tools/studio/screen.py --stage ID` for automatic regression checks and `python tools/studio/compare.py ID` for paired views with full-resolution details. Inspect the art and the flagged areas in both cameras before publication. Update `python tools/studio/record.py ID` with the relevant fields. Keep the existing worker running. Windows can overlap CPU preparation and lighting. On a MacBook use the standard Metal worker.
-
-Whenever a Blender landscape changes, regenerate both camera variants and the gallery image in the same pass. Register any new scene in `viewer/catalog.json` (`tools/register_scene.py` does that and the rest). To work without the queue, follow `viewer/README.md` to bake both Android renderers with `python tools/pack_landscapes.py --bake <scene-id>` followed by `python tools/pack_models.py --bake <scene-id>`, then run `python viewer/serve.py --export <scene-id>` from this directory. Use `--export all` for shared material, geometry, or exporter changes. It takes hours for all scenes. Packing the portrait assets also writes `viewer/thumbnails/<scene-id>.webp` from the evening render. Include it alongside scene changes. A city in a pack also needs its small previews: `python tools/pack_previews.py <scene-id>`. A fresh checkout has no models for the studio. It builds the view of a scene with Blender when you open it for the first time, in about 12 seconds.
-
-Run `python viewer/serve.py` and open [the local scene studio](http://127.0.0.1:8765/). Check the thumbnail, reset framing, free orbit, wireframe, lighting at noon and night, and motion in both orientations. Keep generated Blender, GLB, and Three.js caches outside app resources and version control. Commit pictures only in their final form, since git keeps every version of them (5 to 10 MB per city). This workflow runs independently of the Android emulator.
+Gradle uses a matching sibling checkout or fetches the commit from `diorama.version` once into the Gradle user home. Use `-PdioramaDir=../Diorama` to test local edits. Publish Diorama first, then update the full SHA here. Keep the resolver in sync with [Elsewhere](https://github.com/SimonHalvdansson/Elsewhere). Do not copy scenes into Flux. Run `assembleDebug testDebugUnitTest` after a pin change and verify the release bundle after changing packs.
 
 ## File Guide
 
 - `app/src/main/java/io/github/simonhalvdansson/flux/`: Kotlin sources for Compose screens, renderers, widgets, and price logic.
-- `app/src/main/assets/hillside/`: pictures, masks and 3D models of the scenes in the app. `python tools/scene_paths.py <scene-id>` prints the folder of any scene. Open their files with `Context.openScene(path)` from `SceneStore.kt`, never with `assets.open`, because most cities live in a pack.
-- `app/src/main/assets/scene_packs.txt`: which pack holds which city. `app/src/main/assets/previews/`: their small pictures.
+- Open shared assets through Diorama's `Context.openScene(path)` and use `SceneStore` to check availability. Most cities live in on-demand packs.
 - `app/src/main/res/layout/`: launcher widget previews and loading layouts.
 - `app/src/main/res/drawable/`: shapes, icons, and widget/app UI drawables.
 - `app/src/main/res/values/`: strings, styles, colors, dimens.
 - `app/src/main/AndroidManifest.xml`: app manifest, launcher activity, services, widget receivers.
 - `app/build.gradle`: app module build config and dependencies.
-- `build.gradle` and `settings.gradle`: top-level Gradle configuration. `scenes/pack.gradle` builds every pack.
+- `build.gradle` and `settings.gradle`: top-level Gradle configuration.
 - `docs/grid-fee-estimates.md`: where the estimates of the grid fees come from.

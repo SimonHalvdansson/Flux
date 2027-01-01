@@ -1,11 +1,12 @@
 package io.github.simonhalvdansson.flux
 
+import io.github.simonhalvdansson.diorama.*
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.CancellationSignal
-import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
+import io.github.simonhalvdansson.diorama.AppearancePreferences.Scene
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.suspendCancellableCoroutine

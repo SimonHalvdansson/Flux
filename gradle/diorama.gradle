@@ -1,0 +1,71 @@
+// A ValueSource lets Gradle recheck the checkout on configuration-cache hits
+// without recording temporary Git processes as build inputs.
+abstract class DioramaCheckout implements ValueSource<String, DioramaCheckout.Params> {
+    interface Params extends ValueSourceParameters {
+        Property<String> getRevision()
+        DirectoryProperty getSibling()
+        DirectoryProperty getCache()
+        Property<Boolean> getOffline()
+    }
+
+    private static Process start(File dir, List<String> command) {
+        def builder = new ProcessBuilder(command).directory(dir).redirectErrorStream(true)
+        // Windows Gradle daemons can omit empty values from Git's indexed settings.
+        def env = builder.environment()
+        int count = (env.get('GIT_CONFIG_COUNT') ?: '0') as int
+        for (int i = 0; i < count; i++) {
+            env.putIfAbsent("GIT_CONFIG_VALUE_$i".toString(), '')
+        }
+        return builder.start()
+    }
+
+    private static String head(File dir) {
+        if (!new File(dir, '.git').exists()) return ''
+        def git = start(dir, ['git', 'rev-parse', 'HEAD'])
+        def result = git.inputStream.getText('UTF-8').trim()
+        return git.waitFor() == 0 ? result : ''
+    }
+
+    private static void runGit(File dir, String... args) {
+        def process = start(dir, ['git'] + args.toList())
+        def output = process.inputStream.getText('UTF-8').trim()
+        if (process.waitFor() != 0) throw new GradleException("Git ${args[0]} failed. Check Git or set -PdioramaDir. $output")
+    }
+
+    @Override String obtain() {
+        String pin = parameters.revision.get()
+        File sibling = parameters.sibling.get().asFile
+        if (head(sibling) == pin) return sibling.absolutePath
+        File cache = parameters.cache.get().asFile
+        File target = new File(cache, pin)
+        if (!target.isDirectory()) {
+            if (parameters.offline.get()) throw new GradleException('Diorama is not cached. Set -PdioramaDir or build online once.')
+            cache.mkdirs()
+            File temp = java.nio.file.Files.createTempDirectory(cache.toPath(), 'fetch-').toFile()
+            try {
+                println "Fetching Diorama ${pin.take(10)} with the complete scene collection (about 2.3 GB)"
+                runGit(temp, 'init', '-q')
+                runGit(temp, 'fetch', '--depth=1', '--no-tags', 'https://github.com/SimonHalvdansson/Diorama.git', pin)
+                runGit(temp, '-c', 'core.longpaths=true', 'checkout', '-q', '--detach', pin)
+                if (!temp.renameTo(target) && !target.isDirectory()) throw new GradleException("Cannot move Diorama into $target")
+            } finally {
+                if (temp.exists()) temp.deleteDir()
+            }
+        }
+        if (head(target) != pin) throw new GradleException("Unexpected Diorama revision in $target")
+        return target.absolutePath
+    }
+}
+
+def pin = new File(settingsDir, 'diorama.version').text.trim()
+if (!(pin ==~ /[a-f0-9]{40}/)) throw new GradleException('Expected a full commit in diorama.version')
+def localDir = providers.gradleProperty('dioramaDir').orNull
+def source = localDir ? settingsDir.toPath().resolve(localDir).normalize().toFile() :
+    new File(providers.of(DioramaCheckout) {
+        parameters.revision.set(pin)
+        parameters.sibling.set(new File(settingsDir, '../Diorama').canonicalFile)
+        parameters.cache.set(new File(gradle.gradleUserHomeDir, 'diorama'))
+        parameters.offline.set(gradle.startParameter.offline)
+    }.get())
+settings.ext.dioramaHome = source
+apply from: new File(source, 'android.settings.gradle')

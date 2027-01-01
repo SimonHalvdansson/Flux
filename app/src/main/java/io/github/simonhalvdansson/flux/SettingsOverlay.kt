@@ -1,5 +1,6 @@
 package io.github.simonhalvdansson.flux
 
+import io.github.simonhalvdansson.diorama.*
 import android.content.Intent
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*

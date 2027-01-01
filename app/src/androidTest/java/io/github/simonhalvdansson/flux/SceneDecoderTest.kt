@@ -1,8 +1,9 @@
 package io.github.simonhalvdansson.flux
 
+import io.github.simonhalvdansson.diorama.*
 import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.simonhalvdansson.flux.AppearancePreferences.Scene
+import io.github.simonhalvdansson.diorama.AppearancePreferences.Scene
 import java.io.DataInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
