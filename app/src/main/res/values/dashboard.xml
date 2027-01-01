@@ -98,6 +98,7 @@
     <string name="scene_download_size">Download · %1$s</string>
     <string name="scene_download_title">Download %1$s?</string>
     <string name="scene_download_detail">%1$s from Google Play.</string>
+    <string name="scene_download_direct">%1$s from Diorama on GitHub. Available offline after download.</string>
     <plurals name="scene_download_with">
         <item quantity="one">%1$s comes with it.</item>
         <item quantity="other">%1$s come with it.</item>
@@ -126,6 +127,7 @@
     <string name="scene_locating">Finding a nearby city…</string>
     <string name="scene_location_denied">Location access is off. Choose a city from the list.</string>
     <string name="scene_location_missing">No nearby city found. Choose a city from the list.</string>
+    <string name="scene_index_github">From GitHub</string>
     <string name="scene_index_play">From Google Play</string>
     <string name="scene_wide">Wide</string>
     <string name="scene_standard">Standard</string>

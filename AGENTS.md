@@ -77,7 +77,7 @@ android layout --device=emulator-5554
 android screen capture --device=emulator-5554 -o build/flux-ui.png
 ```
 
-A plain APK can't download cities, because Google Play only serves apps that were installed from there. [Diorama’s pack guide](https://github.com/SimonHalvdansson/Diorama/blob/main/scenes/README.md#trying-the-downloads) shows how to try the downloads with bundletool.
+Debug, debugFast and sideload APKs can download one city at a time from the pinned Diorama commit on GitHub. Use `-PdirectScenes=false` for local Play tests. Release uses only Play packs. Keep the Games pack out of Flux. [Diorama’s pack guide](https://github.com/SimonHalvdansson/Diorama/blob/main/scenes/README.md#trying-the-downloads) shows how to try the downloads with bundletool.
 
 ## Landscape dependency
 

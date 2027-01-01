@@ -16,7 +16,7 @@ import kotlin.coroutines.resume
 internal data class CityCenter(val scene: Scene, val area: String, val lat: Double, val lon: Double)
 
 internal fun cityCenters(lines: Sequence<String>): List<CityCenter> {
-    val scenes = Scene.entries.filter { it.isCity }.associateBy { it.folder }
+    val scenes = Scene.entries.filter { it.group == SceneGroup.Cities }.associateBy { it.folder }
     return lines.filterNot { it.isBlank() || it.startsWith('#') }.map { line ->
         val (id, area, lat, lon) = line.split(',')
         CityCenter(scenes.getValue(id), area, lat.toDouble(), lon.toDouble())

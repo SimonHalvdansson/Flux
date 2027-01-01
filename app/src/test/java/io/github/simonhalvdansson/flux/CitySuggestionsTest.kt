@@ -10,7 +10,7 @@ class CitySuggestionsTest {
     private val cities = File(checkNotNull(System.getProperty("diorama.centers"))).useLines(block = ::cityCenters)
 
     @Test fun everyCityHasOneCenter() {
-        assertEquals(Scene.entries.filter { it.isCity }.toSet(), cities.map { it.scene }.toSet())
+        assertEquals(Scene.entries.filter { it.group == SceneGroup.Cities }.toSet(), cities.map { it.scene }.toSet())
         assertEquals(cities.size, cities.distinctBy { it.scene }.size)
         assertTrue(cities.all { it.lat in 30.0..72.0 && it.lon in -12.0..36.0 })
     }

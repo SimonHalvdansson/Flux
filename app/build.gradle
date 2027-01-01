@@ -29,6 +29,12 @@ android {
         debug {
             buildConfigField "boolean", "DEBUG_SETTINGS_ENABLED", "true"
         }
+        sideload {
+            initWith release
+            signingConfig = signingConfigs.debug
+            debuggable = false
+            matchingFallbacks.add("release")
+        }
         debugFast {
             // Run without debugger overhead and skip R8 during local iteration.
             initWith(release)
@@ -46,6 +52,7 @@ android {
     }
 }
 
+ext.dioramaDirectBuilds = ['debug', 'debugFast', 'sideload']
 apply from: new File(project(':diorama').projectDir.parentFile, 'android.app.gradle')
 
 dependencies {

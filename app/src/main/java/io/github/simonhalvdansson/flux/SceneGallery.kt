@@ -73,7 +73,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val groups = Scene.entries.groupBy { it.group }
+private val groups = Scene.entries.filter { !it.isCity || it.group == SceneGroup.Cities }.groupBy { it.group }
+private val collections = SceneGroup.entries.filter { it in groups }
 
 @Composable
 internal fun SceneGallery(
@@ -86,10 +87,10 @@ internal fun SceneGallery(
     preview: @Composable (Scene) -> Unit = {},
     select: (Scene, SceneFraming) -> Unit,
 ) {
-    val start = Scene.entries.getOrElse(initial) { Scene.ALPINE }
+    val start = Scene.entries.getOrNull(initial)?.takeIf { it.group in groups } ?: Scene.ALPINE
     var group by rememberSaveable { mutableStateOf(start.group) }
     // Keep a stable pager for each collection, including during a crossfade.
-    val pagers = SceneGroup.entries.associateWith { collection ->
+    val pagers = collections.associateWith { collection ->
         val items = groups.getValue(collection)
         rememberPagerState(items.indexOf(start).coerceAtLeast(0)) { items.size }
     }
@@ -295,8 +296,8 @@ private fun GalleryControls(
                 Box(Modifier.width(240.dp * scale)) {
                     GlassPane(haze, tint, Modifier.matchParentSize(), 24.dp, 7.dp, smoothEdge = true)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)
-                        .then(if (SceneGroup.entries.size > 3) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
-                        SceneGroup.entries.forEach { collection ->
+                        .then(if (collections.size > 3) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
+                        collections.forEach { collection ->
                             val active = group == collection
                             val fill by animateColorAsState(
                                 if (active) Color(0xffd5f6ff) else Color.Transparent, tween(180)
@@ -305,7 +306,7 @@ private fun GalleryControls(
                                 if (active) Color(0xff12344a) else Color.White, tween(180)
                             )
                             Box(
-                                (if (SceneGroup.entries.size > 3) Modifier.widthIn(min = 72.dp) else Modifier.weight(1f))
+                                (if (collections.size > 3) Modifier.widthIn(min = 72.dp) else Modifier.weight(1f))
                                     .heightIn(min = 48.dp).pressTab(active) { choose(collection) }
                                     .padding(vertical = 5.dp)
                                     .background(fill, CircleShape)
@@ -333,14 +334,7 @@ private fun GalleryControls(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (delivery != Delivery.Here) {
-                        Lens(
-                            Modifier.testTag("download-scene"),
-                            radius = 26.dp, tint = tint, small = true,
-                            click = { if (!pager.isScrollInProgress) errand = Errand.Download },
-                        ) { DownloadLabel(delivery, short = checkOnly) }
-                        return@Row
-                    }
+                    if (delivery != Delivery.Here) return@Row
                     if (store.removable(scene)) {
                         Lens(
                             Modifier.testTag("remove-scene"),
@@ -477,11 +471,25 @@ private fun GalleryControls(
                     .clearAndSetSemantics {}
                     .clickable(interactionSource = null, indication = null) { errand = null }
             )
+        }
+        // The collapsed label and the open panel share the same composition,
+        // including the last frame of a predictive-back cancellation.
+        val modal = asking || offer > 0f
+        if (modal || (reveal < 1f && !store.has(scene))) {
             BoxWithConstraints(controls) {
+                val split = sideBySide()
+                val room = if (split) maxWidth - selectorWidth - 12.dp else maxWidth
+                val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val compact = room < 140.dp + 80.dp * scale
                 DeliveryPanel(
-                    subject[0], store, errand, offer.coerceIn(0f, 1f), allow, { errand = null },
-                    Modifier.align(if (sideBySide()) Alignment.BottomEnd else Alignment.BottomCenter)
-                        .widthIn(max = 372.dp).fillMaxWidth(),
+                    if (modal) subject[0] else scene, store, errand, offer, allow, { errand = null },
+                    room, compact, {
+                        if (!pager.isScrollInProgress && !browsing) errand = Errand.Download
+                    },
+                    Modifier.align(if (split) Alignment.BottomEnd else Alignment.BottomCenter)
+                        .widthIn(max = 372.dp)
+                        .graphicsLayer { alpha = 1f - reveal }
+                        .then(if (browsing) Modifier.clearAndSetSemantics {} else Modifier),
                 )
             }
         }
@@ -583,7 +591,8 @@ private fun CityIndex(
             if (pages.isEmpty()) emptyList()
             else listOf(IndexRow(emptyList(), title)) + pages.chunked(columns).map { IndexRow(it) }
         if (others.isEmpty()) mine.chunked(columns).map { IndexRow(it) }
-        else section(R.string.scene_index_here, mine) + section(R.string.scene_index_play, others)
+        else section(R.string.scene_index_here, mine) +
+            section(if (store.direct) R.string.scene_index_github else R.string.scene_index_play, others)
     }
     val selectedRow = rows.indexOfFirst { current in it.pages }
     val compact = available < 150.dp || LocalDensity.current.fontScale > 1.6f
